@@ -240,7 +240,7 @@ public final class Recommendations {
 
     /// Show Discography…: asks for a Discogs artist, release or master, pasted or typed, and
     /// shows its discography.
-    public func askForDiscography() {
+    func askForDiscography() {
         let controller = controller ?? makeWindow()
         controller.showWindow(nil)
         guard let window = controller.window, window.attachedSheet == nil else { return }
