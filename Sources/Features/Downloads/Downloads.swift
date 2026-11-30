@@ -355,12 +355,7 @@ package final class Downloads {
             autoTag: canTag ? tagging : nil,
             damagedAudio: { try await Analysis.damagedAudio($0) },
             recover: {
-                let root: String
-                do {
-                    root = try await places().stagingRoot
-                } catch {
-                    return ["the staging folder wasn't found: \(error)"]
-                }
+                let root = try await places().stagingRoot
                 let writer = StagedWriter(stagingRoot: root, dataDirectory: setup.dataDirectory)
                 let report = await blockingFileWork { writer.recoverInterrupted() }
                 return report.failures.map(\.description)
@@ -370,7 +365,7 @@ package final class Downloads {
                 do {
                     root = try await places().stagingRoot
                 } catch {
-                    return .error(["the staging folder wasn't found: \(error)"])
+                    return .error([stagingNotFound(error)])
                 }
                 let writer = StagedWriter(stagingRoot: root, dataDirectory: setup.dataDirectory)
                 return await blockingFileWork { writer.write(run, mapping: mapping) }

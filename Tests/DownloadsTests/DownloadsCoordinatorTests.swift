@@ -26,6 +26,12 @@ private final class Calls: @unchecked Sendable {
         }
     }
     func recover() { lock.withLock { events.append("recover") } }
+    private var stagingMissing = false
+    /// Whether the recovery finds the staging folder unmounted, as at a launch before the share.
+    var isStagingMissing: Bool {
+        get { lock.withLock { stagingMissing } }
+        set { lock.withLock { stagingMissing = newValue } }
+    }
     private var recoveryGate: CheckedContinuation<Void, Never>?
     private var holdingRecovery = false
     /// Makes the recovery wait until `openRecovery`.
@@ -186,6 +192,7 @@ private final class Setup {
                 recover: {
                     calls.recover()
                     await calls.waitForRecovery()
+                    if calls.isStagingMissing { throw POSIXError(.ENOENT) }
                     return recovery
                 },
                 write: { run in
@@ -610,6 +617,23 @@ private let firstSizes = ["01 First Song.flac": 105, "02 Second Song.flac": 105]
     let coordinator = setup.coordinator()
     await coordinator.take([job(1)])
     #expect(await coordinator.problems.first == "01.flac couldn't be put back")
+}
+
+@Test func aRecoveryThatDidntFindTheStagingFolderRunsAgainOnceItsThere() async throws {
+    let setup = try Setup([job(1)])
+    try setup.stage(1)
+    setup.calls.isStagingMissing = true
+    let coordinator = setup.coordinator()
+    await coordinator.take([job(1)])
+    await coordinator.take([job(1)])
+    #expect(setup.calls.order == ["recover", "recover"], "nothing tagged before a recovery")
+    #expect(await coordinator.problems.count == 1)
+    #expect(await coordinator.problems.first?.hasPrefix("the staging folder wasn't found") == true)
+    setup.calls.isStagingMissing = false
+    await coordinator.take([job(1)])
+    #expect(setup.calls.order == ["recover", "recover", "recover", "tag"])
+    let problems = await coordinator.problems
+    #expect(problems.isEmpty, "found now, so no longer a problem")
 }
 
 @Test func anIdlePollNeverLooksAtTheOutbox() async throws {

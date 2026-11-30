@@ -57,8 +57,9 @@ actor DownloadsCoordinator {
         /// one is (ADR 0222). Throws only when cancelled.
         var damagedAudio: @Sendable ([String]) async throws -> [String]
         /// Finishes the writes a crash left unconfirmed in the staged journal (ADR 0146),
-        /// giving the failures; the first tag run after launch waits for it.
-        var recover: @Sendable () async -> [String]
+        /// giving the failures; the first tag run after launch waits for it. Throws when the
+        /// staging folder isn't found, so nothing was recovered and a later poll tries again.
+        var recover: @Sendable () async throws -> [String]
         /// Writes a clean run's edits through `StagedWriter` and reads them back, returning
         /// the verdict to report.
         var write: @Sendable (AutoTagRun) async -> AutoTagRun.Verdict
@@ -78,8 +79,11 @@ actor DownloadsCoordinator {
     private var opened: LibraryIndex?
     private var releasedStaleLeases = false
     /// The one recovery of the staged journal, started by the first tag-capable poll; every
-    /// poll waits for it, so none tags a job while a torn file is still being put back.
-    private var recovery: Task<Void, Never>?
+    /// poll waits for it, so none tags a job while a torn file is still being put back. True
+    /// once it ran; one that didn't find the staging folder is dropped, for the next poll.
+    private var recovery: Task<Bool, Never>?
+    /// Why the recovery last couldn't run, until one does.
+    private var unrecovered: String?
     /// The state each job had at the newest poll that listed it, with the revision that gave it.
     /// Polls run at once, so an older one never replaces a newer.
     private(set) var states: [Int: (revision: Int, state: JobState)] = [:]
@@ -105,8 +109,10 @@ actor DownloadsCoordinator {
     /// `fitting()`, once read.
     private var fittingReleases: [Int: TaggedRelease]?
     /// What went wrong that no call returns: reports the service refused, which the outbox
-    /// dropped, and the index's failures, for the window to show.
-    private(set) var problems: [String] = []
+    /// dropped, and the index's failures, for the window to show, and why the staged journal
+    /// couldn't be recovered while it still can't.
+    var problems: [String] { noted + [unrecovered].compactMap { $0 } }
+    private var noted: [String] = []
 
     /// `databaseURL` is the library index's, which holds the outbox and the import ledger.
     init(machine: String, databaseURL: URL, effects: Effects) {
@@ -150,16 +156,17 @@ actor DownloadsCoordinator {
             }
         }
         guard let autoTag = effects.autoTag else { return }
-        let recovering: Task<Void, Never>
+        let recovering: Task<Bool, Never>
         if let recovery {
             recovering = recovery
         } else {
-            recovering = Task { [self] in
-                for problem in await effects.recover() { note(problem) }
-            }
+            recovering = Task { [self] in await recover() }
             recovery = recovering
         }
-        await recovering.value
+        guard await recovering.value else {
+            if recovery == recovering { recovery = nil }
+            return
+        }
         for job in jobs.sorted(by: { $0.id < $1.id }) where Self.needsTagging(job) {
             guard tagging == nil else { return }
             await tag(job, with: autoTag)
@@ -710,6 +717,25 @@ actor DownloadsCoordinator {
 
     private func note(_ problem: String) {
         logger.error("\(problem)")
-        problems.append(problem)
+        noted.append(problem)
+    }
+
+    /// Recovers the staged journal, noting its failures; false when the staging folder wasn't
+    /// found, which the problems say until a recovery runs.
+    private func recover() async -> Bool {
+        do {
+            let failures = try await effects.recover()
+            unrecovered = nil
+            for problem in failures { note(problem) }
+            return true
+        } catch {
+            let why = stagingNotFound(error)
+            if why != unrecovered { logger.error("\(why)") }
+            unrecovered = why
+            return false
+        }
     }
 }
+
+/// Why a staged job couldn't be read or written: its staging folder wasn't found.
+func stagingNotFound(_ error: any Error) -> String { "the staging folder wasn't found: \(error)" }
