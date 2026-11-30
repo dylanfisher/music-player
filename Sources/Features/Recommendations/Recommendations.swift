@@ -216,6 +216,28 @@ public final class Recommendations {
         model.show(query)
     }
 
+    /// Show Discography… with a track or album selected: shows the discography of its release's
+    /// main artists after choosing among them when there are several, or says why there is none.
+    /// With no selected release, or one that can't be read, asks as `askForDiscography` does
+    /// (ADR 0225).
+    public func showDiscographyOfSelection(release: () throws -> Int?) {
+        let id: Int?
+        do {
+            id = try release()
+        } catch {
+            beep()
+            return model.tell(terminalSafe("Couldn't read the track's release: \(error)"))
+        }
+        guard id != nil else { return askForDiscography() }
+        switch DiscographyChoice.of(release: id, discographyArtists().release) {
+        case .unavailable(let why):
+            beep()
+            model.tell(why)
+        case .artists(let artists) where artists.count == 1: showDiscography(artists[0])
+        case .artists(let artists): chooseDiscography(artists)
+        }
+    }
+
     /// Show Discography…: asks for a Discogs artist, release or master, pasted or typed, and
     /// shows its discography.
     public func askForDiscography() {
@@ -265,7 +287,9 @@ public final class Recommendations {
 
     /// Asks which of several artists' discography to show.
     private func chooseDiscography(_ artists: [RecommendationPage.Named]) {
-        guard let window = controller?.window, window.attachedSheet == nil else { return }
+        let controller = controller ?? makeWindow()
+        controller.showWindow(nil)
+        guard let window = controller.window, window.attachedSheet == nil else { return }
         let popUp = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26))
         popUp.addEveryItem(withTitles: artists.map(artistName))
         let question = NSAlert()

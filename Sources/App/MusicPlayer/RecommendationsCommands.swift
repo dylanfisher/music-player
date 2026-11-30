@@ -30,7 +30,8 @@ extension AppDelegate {
             }
         }
         dispatcher.handle(.showDiscography, enabled: hasWindow) { [weak self] in
-            self?.recommendations.askForDiscography()
+            guard let self else { return }
+            recommendations.showDiscographyOfSelection { try self.browser?.firstSelectedRelease() }
         }
         dispatcher.handle(.sendLibraryProfile, enabled: serviceIsSet) { [weak self] in
             self?.recommendations.sendProfile()

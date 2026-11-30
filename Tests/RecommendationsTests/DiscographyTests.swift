@@ -182,3 +182,32 @@ private struct Unreadable: Error, CustomStringConvertible {
     #expect(item.title == "Show Discography" && item.submenu?.items.count == 2)
     #expect(!recommendations.discographyItem(release: nil).isEnabled)
 }
+
+@MainActor
+@Test func theCommandUsesTheSelectedTracksReleaseAndAsksOnlyWithoutOne() throws {
+    let recommendations = Recommendations(
+        databaseURL: URL(fileURLWithPath: "/dev/null", isDirectory: false))
+    recommendations.discographyArtists = { catalogReads() }
+    var beeps = 0
+    recommendations.beep = { beeps += 1 }
+
+    recommendations.showDiscographyOfSelection { 11 }
+    #expect(recommendations.model.notice == "This Mac's Discogs catalog doesn't have release 11")
+    #expect(recommendations.controller?.window?.attachedSheet == nil && beeps == 1)
+
+    recommendations.showDiscographyOfSelection { throw Unreadable() }
+    #expect(recommendations.model.notice?.contains("made-up failure") == true && beeps == 2)
+
+    recommendations.discographyArtists = {
+        DiscographyArtists(release: { _ in [gus] }, master: { _ in nil }, name: { _ in nil })
+    }
+    recommendations.showDiscographyOfSelection { 12 }
+    #expect(
+        recommendations.model.query.seed == .discography(artistID: 23, name: "Gus Other"))
+    #expect(recommendations.controller?.window?.attachedSheet == nil)
+
+    recommendations.showDiscographyOfSelection { nil }
+    let sheet = try #require(recommendations.controller?.window?.attachedSheet)
+    _ = sheet
+    recommendations.controller?.close()
+}

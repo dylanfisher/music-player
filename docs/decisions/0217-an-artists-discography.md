@@ -37,7 +37,8 @@ typed in, and to leave it out of the web remote.
   artist is a plain item, several a submenu, and none a disabled item whose tooltip says why
   (no release id, a release the catalog doesn't have, a catalog that can't be read, or only
   Various Artists). Various Artists (194) is never offered, since the service refuses it.
-  Show Discography… (palette, File menu and a button in the window) takes a release id, or a
+  Show Discography… (palette, File menu and a button in the window) uses the selected track's release when there is
+  one ([0225](0225-show-discography-from-the-selection.md)), else takes a release id, or a
   discogs.com release, master or artist page, with a slug or a locale prefix; several artists
   are chosen in a sheet. `pastedReleaseID` reads through the same parser and still takes
   releases only. There is no search by name. The command doesn't run from links or the web
