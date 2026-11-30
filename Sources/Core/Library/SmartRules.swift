@@ -320,6 +320,7 @@ let trackJoins = """
     LEFT JOIN ratings r ON r.path_id = t.file_id
     LEFT JOIN \(lovedTable) lv ON lv.path_id = t.file_id
     LEFT JOIN \(downloadSourcesTable) ds ON ds.release_id = t.discogs_release_id
+    LEFT JOIN \(communityRatingsTable) cr ON cr.release_id = t.discogs_release_id
     LEFT JOIN \(currentMeasuresJoin)
     """
 

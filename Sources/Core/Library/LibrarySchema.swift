@@ -81,6 +81,10 @@ enum SchemaPart: String, CaseIterable {
     /// Where each release downloaded through music-recommender came from (ADR 0207), by
     /// Discogs release id, so an index rebuild keeps it. Synced, the earliest import winning.
     case downloadSources
+    /// The Discogs community rating of the library's releases, by release id, as
+    /// music-recommender's community sync last answered it (ADR 0227). A cache: rebuilding it
+    /// discards nothing the next fetch can't get again.
+    case community
 
     /// The part's SQL, the index's built with Separate Releases as given (ADR 0143); the other
     /// parts don't depend on it.
@@ -108,6 +112,7 @@ enum SchemaPart: String, CaseIterable {
         case .neverUpgrade: neverUpgradeSchema
         case .autoUpgrades: autoUpgradesSchema
         case .downloadSources: downloadSourcesSchema
+        case .community: communitySchema
         }
     }
 
@@ -167,6 +172,7 @@ enum SchemaPart: String, CaseIterable {
         case .neverUpgrade: [neverUpgradeTable]
         case .autoUpgrades: [autoUpgradeJobsTable, upgradeMissesTable]
         case .downloadSources: [downloadSourcesTable]
+        case .community: [communityRatingsTable]
         }
     }
 }
@@ -203,6 +209,7 @@ let neverUpgradeTable = "never_upgrade"
 let autoUpgradeJobsTable = "auto_upgrade_jobs"
 let upgradeMissesTable = "upgrade_misses"
 let downloadSourcesTable = "download_sources"
+let communityRatingsTable = "community_ratings"
 let shareRootsTable = "share_roots"
 let importedPlaysTable = "imported_plays"
 let importedLastPlaysTable = "imported_last_plays"
@@ -592,6 +599,16 @@ private let downloadSourcesSchema = """
         release_id INTEGER PRIMARY KEY,
         source TEXT NOT NULL,
         imported_seconds REAL NOT NULL
+    );
+    """
+
+private let communitySchema = """
+    -- Each of the library's releases the service has a rating for, with at least one vote:
+    -- Discogs's community rating average and its count of votes.
+    CREATE TABLE \(communityRatingsTable) (
+        release_id INTEGER PRIMARY KEY,
+        rating_average REAL NOT NULL,
+        rating_count INTEGER NOT NULL
     );
     """
 

@@ -4,9 +4,9 @@ extension TrackColumn {
     /// What `LibraryIndex`'s track query orders by first. Its tables are `t` (tracks), `f`
     /// (files), `pa` (paths), `ar` (artist), `aa` (album artist), `ga` (the Artist pane's album
     /// artist), `al` (album), `g` (genre), `p` (plays), `r` (ratings), `lv` (loved), `m` (the
-    /// measures analysis stored for the file as it is now) and, for playlist order, `pe` (the
-    /// shown playlist's entries). Text the tags hold as written sorts without regard to ASCII
-    /// case.
+    /// measures analysis stored for the file as it is now), `cr` (the release's community
+    /// rating) and, for playlist order, `pe` (the shown playlist's entries). Text the tags hold
+    /// as written sorts without regard to ASCII case.
     var expression: String {
         switch self {
         case .rowNumber: preconditionFailure("the row number can't be sorted by")
@@ -68,6 +68,7 @@ extension TrackColumn {
         // The IDs sort as numbers, so 9 comes before 10; a master's has an "m" before it.
         case .discogsReleaseID: "CAST(t.discogs_release_id AS INTEGER)"
         case .discogsMasterID: "CAST(ltrim(t.discogs_master_id, 'm') AS INTEGER)"
+        case .communityRating: "cr.rating_average"
         case .copyright: "t.copyright COLLATE NOCASE"
         case .encoder: "t.encoder COLLATE NOCASE"
         case .comment: "t.comment COLLATE NOCASE"

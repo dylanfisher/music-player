@@ -10,7 +10,8 @@ public enum TrackColumn: String, Codable, CaseIterable, Sendable {
         key, codec, fileType, bitRate, sampleRate, bitDepth, channels, cutoff, effectiveBits,
         dynamicRange, truePeak, size, fileName, path,
         dateAdded, dateCreated, dateModified, playCount, skipCount, lastPlayed, rating, loved,
-        publisher, catalogNumber, barcode, discogsReleaseID, discogsMasterID, copyright, encoder,
+        publisher, catalogNumber, barcode, discogsReleaseID, discogsMasterID, communityRating,
+        copyright, encoder,
         comment, description,
         playlistOrder
 

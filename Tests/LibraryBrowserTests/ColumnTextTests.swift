@@ -35,6 +35,14 @@ import Testing
     #expect(TrackColumn.allCases.filter { !$0.isSortable } == [.rowNumber, .nowPlaying])
 }
 
+@MainActor @Test func theCommunityRatingShowsItsAverageAndVotes() {
+    var rated = row
+    rated.communityRating = CommunityRating(average: 4.25, votes: 1203)
+    #expect(TrackColumn.communityRating.text(rated, position: 0) == "4.25 (1,203)")
+    #expect(TrackColumn.communityRating.text(row, position: 0) == "")
+    #expect(TrackColumn.communityRating.isNumeric && TrackColumn.communityRating.isSortable)
+}
+
 @MainActor @Test func aDSDRateShowsAsItsMultiple() {
     var dsd = row
     dsd.codec = "dsd"

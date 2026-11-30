@@ -2,6 +2,7 @@ import DisplayText
 import Foundation
 import Library
 import Metadata
+import Recommender
 import Settings
 
 extension TrackColumn {
@@ -11,7 +12,7 @@ extension TrackColumn {
         case .rowNumber, .trackNumber, .trackTotal, .trackOfTotal, .discNumber, .discTotal,
             .discOfTotal, .year, .duration, .sampleRate, .bitDepth, .bitRate, .channels, .size,
             .bpm, .movementNumber, .playCount, .skipCount, .playlistOrder, .cutoff, .effectiveBits,
-            .dynamicRange, .truePeak:
+            .dynamicRange, .truePeak, .communityRating:
             true
         default: false
         }
@@ -35,6 +36,7 @@ extension TrackColumn {
         case .rating: 50
         case .bitRate, .effectiveBits: 55
         case .cutoff, .truePeak: 70
+        case .communityRating: 80
         case .sampleRate: 76
         case .trackOfTotal, .discOfTotal: 84
         case .dateAdded, .dateCreated, .dateModified, .lastPlayed: 86
@@ -104,6 +106,9 @@ extension TrackColumn {
         case .barcode: row.barcode ?? ""
         case .discogsReleaseID: row.discogsReleaseID ?? ""
         case .discogsMasterID: row.discogsMasterID ?? ""
+        case .communityRating:
+            row.communityRating.map { communityRatingText(average: $0.average, votes: $0.votes) }
+                ?? ""
         case .copyright: row.copyright ?? ""
         case .encoder: row.encoder ?? ""
         case .comment: row.comment ?? ""

@@ -59,6 +59,7 @@ extension TrackColumn {
         case .barcode: "Barcode"
         case .discogsReleaseID: "Discogs Release ID"
         case .discogsMasterID: "Discogs Master ID"
+        case .communityRating: "Community Rating"
         case .copyright: "Copyright"
         case .encoder: "Encoder"
         case .comment: "Comment"

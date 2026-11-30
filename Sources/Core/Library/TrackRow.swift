@@ -75,6 +75,8 @@ public struct TrackRow: Equatable, Sendable {
     public var effectiveBits: Int? = nil
     public var dynamicRange: Int? = nil
     public var truePeakDBTP: Double? = nil
+    /// Nil for a track with no release, or one the service has no rating for.
+    public var communityRating: CommunityRating? = nil
 
     /// The year the date tag starts with, which is what the year column sorts by.
     public var year: Int? {

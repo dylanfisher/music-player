@@ -576,7 +576,7 @@ private let rowSelect = """
         t.conductor, t.lyricist, t.publisher, t.copyright, t.encoder, t.description,
         t.disc_subtitle, t.work, t.movement_number, t.movement_name, t.original_date,
         \(lovedSQL), m.cutoff_hz, m.effective_bits, m.dynamic_range, m.true_peak_dbtp, t.mood,
-        t.discogs_release_id, t.discogs_master_id
+        t.discogs_release_id, t.discogs_master_id, cr.rating_average, cr.rating_count
     FROM tracks t
     \(trackJoins)
     LEFT JOIN artists al_ar ON al_ar.id = al.artist_id
@@ -638,6 +638,9 @@ private func trackRow(_ row: Row) throws -> TrackRow {
     track.mood = row.optionalText(58)
     track.discogsReleaseID = row.optionalText(59)
     track.discogsMasterID = row.optionalText(60)
+    track.communityRating = try row.optionalDouble(61).map {
+        CommunityRating(average: $0, votes: try row.int(62))
+    }
     return track
 }
 
