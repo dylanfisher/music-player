@@ -1,6 +1,9 @@
 import Foundation
 import Log
 
+/// The state file's name, in the data folder.
+public let stateFileName = "state.json"
+
 /// Where the app keeps its files: the config file, and the folder of the library database,
 /// the state file and the device record.
 public struct AppPaths: Sendable {
@@ -36,7 +39,7 @@ public struct AppPaths: Sendable {
             cacheDirectory: try directory(.cachesDirectory))
     }
 
-    public var stateFile: URL { dataDirectory.appendingPathComponent("state.json") }
+    public var stateFile: URL { dataDirectory.appendingPathComponent(stateFileName) }
     /// The Discogs catalog the dumps are imported into, unless `discogs.catalogPath` names
     /// another file (ADR 0130).
     var discogsCatalogFile: URL { dataDirectory.appendingPathComponent("discogs.sqlite") }

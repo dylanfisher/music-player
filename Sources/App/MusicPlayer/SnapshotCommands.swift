@@ -164,7 +164,7 @@ extension AppDelegate {
     private func restore(_ snapshot: LibraryDatabase.Snapshot) {
         guard let folder = snapshotFolder else { return }
         let paths = self.paths
-        let source = URL(fileURLWithPath: snapshot.path, isDirectory: false)
+        let source = URL(fileURLWithPath: snapshot.path, isDirectory: true)
         let job: @Sendable () -> Void = { [weak self] in
             let prepared = Result {
                 try prepareRestore(

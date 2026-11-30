@@ -17,7 +17,8 @@ private func mode(_ url: URL) throws -> Int {
 private func copy(_ part: SnapshotPart, of name: SnapshotName, in library: SnapshotTestLibrary)
     -> URL
 {
-    library.snapshotFolder.appendingPathComponent(name.fileName(of: part), isDirectory: false)
+    library.snapshotFolder.appendingPathComponent(name.folderName, isDirectory: true)
+        .appendingPathComponent(part.fileName, isDirectory: false)
 }
 
 @Test func aSnapshotKeepsTheStateFileAndTheConfigFileWithoutItsSecrets() throws {
@@ -51,8 +52,9 @@ private func copy(_ part: SnapshotPart, of name: SnapshotName, in library: Snaps
         to: library.paths.configFile)
     try writeSnapshot(
         of: library.index(), keeping: library.paths, into: library.snapshotFolder, on: date)
-    let names = try FileManager.default.contentsOfDirectory(atPath: library.snapshotFolder.path)
-    #expect(names == [name.fileName])
+    let names = try FileManager.default.contentsOfDirectory(
+        atPath: library.snapshotFolder.appendingPathComponent(name.folderName).path)
+    #expect(names == [SnapshotName.indexFileName])
 }
 
 /// Snapshot, change the state, the settings and the tokens, restore: the next launch has the

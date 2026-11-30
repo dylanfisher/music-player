@@ -47,12 +47,12 @@ import Testing
     let library = try SnapshotTestLibrary()
     let folder = library.snapshotFolder
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-    let stuck = folder.appendingPathComponent("library-2000-01-01.sqlite.gz")
-    try Data("old".utf8).write(to: stuck)
-    for day in 2...8 {
-        try Data("old".utf8).write(
-            to: folder.appendingPathComponent("library-2000-02-0\(day).sqlite.gz"))
+    for day in ["2000-01-01"] + (2...8).map({ "2000-02-0\($0)" }) {
+        let snapshot = folder.appendingPathComponent(day, isDirectory: true)
+        try FileManager.default.createDirectory(at: snapshot, withIntermediateDirectories: false)
+        try Data("old".utf8).write(to: indexFile(snapshot))
     }
+    let stuck = indexFile(folder.appendingPathComponent("2000-01-01"))
     try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: stuck.path)
     defer { try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: stuck.path) }
     let scheduler = SnapshotScheduler(paths: library.paths)
@@ -62,14 +62,14 @@ import Testing
     #expect(problem.hasPrefix("The last snapshot was written, but older ones couldn't be deleted"))
 }
 
-/// An entry named as a snapshot whose size can't be read is left out, not the whole list.
+/// An entry named as a snapshot that isn't a folder holding the index is left out, not the
+/// whole list.
 @Test func anUnreadableEntryIsLeftOutOfTheList() throws {
     let library = try SnapshotTestLibrary()
     let folder = library.snapshotFolder
     try writeSnapshot(of: library.index(), keeping: library.paths, into: folder, on: Date())
-    // A folder has no file size to read.
     try FileManager.default.createDirectory(
-        at: folder.appendingPathComponent("library-2000-01-01.sqlite.gz"),
-        withIntermediateDirectories: false)
+        at: folder.appendingPathComponent("2000-01-01"), withIntermediateDirectories: false)
+    try Data("old".utf8).write(to: folder.appendingPathComponent("2000-01-02"))
     #expect(try snapshots(in: folder).map(\.day) == [SnapshotName(of: Date()).day])
 }

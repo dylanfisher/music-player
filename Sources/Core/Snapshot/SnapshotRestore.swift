@@ -7,15 +7,15 @@ import Settings
 
 private let logger = moduleLogger()
 
-/// Restore…: unpacks `snapshot` beside the index in `paths`, checks that SQLite reads it
-/// whole, copies the snapshot's state and config files beside theirs, snapshots the current
-/// index and files into `snapshotFolder`, and leaves a marker naming the snapshot, so the next
-/// launch puts them all in place before any is read (ADR 0142, 0181). A snapshot that doesn't
-/// unpack, or unpacks damaged, or a config file whose secrets can't be kept, throws with
-/// nothing replaced. The current index's snapshot has a name of its own, so it never replaces
-/// the day's, which may be the one chosen. The snapshot must be in a folder on a local volume,
-/// as the snapshot folder must, and it and its copies regular files with one name each; it
-/// may unpack to 4 GiB at most (ADR 0025, row 75).
+/// Restore…: unpacks the index in `snapshot`, a snapshot's folder, beside the index in `paths`,
+/// checks that SQLite reads it whole, copies the snapshot's state and config files beside
+/// theirs, snapshots the current index and files into `snapshotFolder`, and leaves a marker
+/// naming the snapshot, so the next launch puts them all in place before any is read (ADR 0142,
+/// 0181, 0226). A snapshot that doesn't unpack, or unpacks damaged, or a config file whose
+/// secrets can't be kept, throws with nothing replaced. The current index's snapshot has a name
+/// of its own, so it never replaces the day's, which may be the one chosen. The snapshot must
+/// be a folder, not a link, in a folder on a local volume, as the snapshot folder must, and its
+/// files regular files with one name each; it may unpack to 4 GiB at most (ADR 0025, row 75).
 public func prepareRestore(
     of snapshot: URL, paths: AppPaths, snapshotFolder: URL, now: Date
 ) throws {
@@ -34,13 +34,15 @@ func prepareRestore(
 ) throws {
     let databaseURL = libraryFileURL(in: paths.dataDirectory)
     let restoring = restoringFileURL(databaseURL)
-    guard let name = SnapshotName(fileName: snapshot.lastPathComponent) else {
+    guard SnapshotName(folderName: snapshot.lastPathComponent) != nil else {
         throw SnapshotError.file(snapshot.path, "it isn't named as a snapshot is")
     }
     let folder = snapshot.deletingLastPathComponent()
     try requireLocal(folder, isLocal: try isLocal(folder))
-    guard try isRegularFile(snapshot) else {
-        throw SnapshotError.file(snapshot.path, "it isn't there")
+    try requireFolder(snapshot)
+    let index = snapshot.appendingPathComponent(SnapshotName.indexFileName, isDirectory: false)
+    guard try isRegularFile(index) else {
+        throw SnapshotError.file(index.path, "it isn't there")
     }
     // An earlier restore's marker goes first: left beside no unpacked file, it would read as
     // a restore made at the next launch. Its copies go too, so a snapshot without one
@@ -55,10 +57,10 @@ func prepareRestore(
     }
     try removeRestoringCopies(paths)
     do {
-        try GzipFile.decompress(snapshot, to: restoring, limit: unpackLimit)
+        try GzipFile.decompress(index, to: restoring, limit: unpackLimit)
         try checkWhole(restoring, name: snapshot.lastPathComponent)
         for part in SnapshotPart.allCases {
-            let kept = folder.appendingPathComponent(name.fileName(of: part), isDirectory: false)
+            let kept = snapshot.appendingPathComponent(part.fileName, isDirectory: false)
             guard try isRegularFile(kept), let data = try readIfThere(kept) else { continue }
             // Here as well as at launch, so a config file that can't keep its secrets stops
             // the restore before the app quits for it.
@@ -86,7 +88,7 @@ func prepareRestore(
 /// What a launch's look for a prepared restore found.
 public enum PendingRestore: Equatable, Sendable {
     case none
-    /// The snapshot, by its file's name, is the index now.
+    /// The snapshot, by its folder's name, is the index now.
     case applied(String)
     /// The restore waits for the next launch, for this reason.
     case waiting(String)
@@ -273,6 +275,18 @@ private func isRegularFile(_ url: URL) throws(SnapshotError) -> Bool {
         throw .file(url.path, "it isn't a regular file with one name, so it isn't restored")
     }
     return true
+}
+
+/// Throws unless a folder is at `url`, as `lstat` says, without following a link: a link could
+/// make a restore read files from a folder other than the snapshot's.
+private func requireFolder(_ url: URL) throws(SnapshotError) {
+    var info = stat()
+    guard lstat(url.path, &info) == 0 else {
+        throw .file(url.path, String(cString: strerror(errno)))
+    }
+    guard info.st_mode & S_IFMT == S_IFDIR else {
+        throw .file(url.path, "it isn't a folder, so it isn't restored")
+    }
 }
 
 /// Throws unless SQLite's integrity check of the database at `url` passes.

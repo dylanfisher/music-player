@@ -3,6 +3,7 @@ import Settings
 
 @testable import Fixtures
 @testable import Library
+@testable import Snapshot
 
 /// A few fixture files, generated once for the target, apart from the other targets' copies.
 private let sourceMusic = Result { () throws -> URL in
@@ -72,4 +73,9 @@ struct SnapshotTestLibrary {
 /// The plays the index at `url` holds over all time, and its tracks.
 func counts(_ index: LibraryIndex) throws -> (tracks: Int, plays: Int) {
     (try index.trackCount(), try index.playCount(in: PlaySpan(start: 0, end: .max)))
+}
+
+/// The index's file in the snapshot's folder at `snapshot`.
+func indexFile(_ snapshot: URL) -> URL {
+    snapshot.appendingPathComponent(SnapshotName.indexFileName, isDirectory: false)
 }

@@ -41,7 +41,7 @@ private func names(in folder: URL) throws -> [String] {
 
     // The index before the restore is a snapshot, with the play the restore undid.
     let unpacked = library.directory.appendingPathComponent("before-restore.sqlite")
-    try GzipFile.decompress(saved[0].url, to: unpacked)
+    try GzipFile.decompress(indexFile(saved[0].url), to: unpacked)
     #expect(try counts(LibraryIndex(at: unpacked)).plays == before.plays + 1)
 }
 
@@ -50,8 +50,8 @@ private func names(in folder: URL) throws -> [String] {
     let snapshot = try writeSnapshot(
         of: library.index(), keeping: library.paths, into: library.snapshotFolder,
         on: Date().addingTimeInterval(-86_400))
-    let whole = try Data(contentsOf: snapshot)
-    try whole.prefix(whole.count / 2).write(to: snapshot)
+    let whole = try Data(contentsOf: indexFile(snapshot))
+    try whole.prefix(whole.count / 2).write(to: indexFile(snapshot))
     let before = try names(in: library.directory)
     let snapshotsBefore = try names(in: library.snapshotFolder)
     #expect(throws: SnapshotError.self) {
@@ -69,10 +69,9 @@ private func names(in folder: URL) throws -> [String] {
     let plain = library.directory.appendingPathComponent("notes.txt")
     try Data(String(repeating: "not a database ", count: 400).utf8).write(to: plain)
     let packed = library.snapshotFolder.appendingPathComponent(
-        SnapshotName(of: Date().addingTimeInterval(-86_400)).fileName)
-    try FileManager.default.createDirectory(
-        at: library.snapshotFolder, withIntermediateDirectories: true)
-    try GzipFile.compress(plain, to: packed)
+        SnapshotName(of: Date().addingTimeInterval(-86_400)).folderName)
+    try FileManager.default.createDirectory(at: packed, withIntermediateDirectories: true)
+    try GzipFile.compress(plain, to: indexFile(packed))
     #expect {
         try prepareRestore(
             of: packed, paths: library.paths, snapshotFolder: library.snapshotFolder,
@@ -102,7 +101,7 @@ private func names(in folder: URL) throws -> [String] {
     let daily = try #require(saved.first { !$0.isBeforeRestore })
     #expect(daily.url.lastPathComponent == today.lastPathComponent)
     let unpacked = library.directory.appendingPathComponent("daily.sqlite")
-    try GzipFile.decompress(today, to: unpacked)
+    try GzipFile.decompress(indexFile(today), to: unpacked)
     #expect(try counts(LibraryIndex(at: unpacked)) == before)
     _ = try applyPendingRestore(paths: library.paths)
     #expect(try counts(library.index()) == before)
@@ -249,8 +248,9 @@ private struct Refused: Error {}
 @Test func aFailedSecondRestoreLeavesNoMarkerBehind() throws {
     let (library, before) = try preparedRestore()
     let damaged = library.snapshotFolder.appendingPathComponent(
-        SnapshotName(of: Date().addingTimeInterval(-2 * 86_400)).fileName)
-    try Data("not gzip".utf8).write(to: damaged)
+        SnapshotName(of: Date().addingTimeInterval(-2 * 86_400)).folderName)
+    try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: false)
+    try Data("not gzip".utf8).write(to: indexFile(damaged))
     #expect(throws: SnapshotError.self) {
         try prepareRestore(
             of: damaged, paths: library.paths,
@@ -298,25 +298,34 @@ private func expectNothingPending(_ library: SnapshotTestLibrary) throws {
     try expectNothingPending(library)
 }
 
-/// A link, a folder or a second name for another file, in place of the snapshot or one of its
-/// copies, is refused before anything is read.
+/// A link in place of the snapshot's folder, or a link, a folder or a second name for another
+/// file in place of its index or one of its copies, is refused before anything is read.
 @Test func onlyRegularFilesWithOneNameAreRestored() throws {
     let (library, snapshot) = try yesterdaysSnapshot()
-    let elsewhere = library.directory.appendingPathComponent("elsewhere.sqlite.gz")
+    let elsewhere = library.directory.appendingPathComponent("elsewhere", isDirectory: true)
     try FileManager.default.moveItem(at: snapshot, to: elsewhere)
     try FileManager.default.createSymbolicLink(at: snapshot, withDestinationURL: elsewhere)
-    #expect(
-        throws: SnapshotError.file(
-            snapshot.path, "it isn't a regular file with one name, so it isn't restored")
-    ) {
+    #expect(throws: SnapshotError.file(snapshot.path, "it isn't a folder, so it isn't restored")) {
         try restore(snapshot, library)
     }
     try FileManager.default.removeItem(at: snapshot)
     try FileManager.default.moveItem(at: elsewhere, to: snapshot)
 
-    let name = try #require(SnapshotName(fileName: snapshot.lastPathComponent))
+    let index = indexFile(snapshot)
+    let elsewhereIndex = library.directory.appendingPathComponent("elsewhere.sqlite.gz")
+    try FileManager.default.moveItem(at: index, to: elsewhereIndex)
+    try FileManager.default.createSymbolicLink(at: index, withDestinationURL: elsewhereIndex)
+    #expect(
+        throws: SnapshotError.file(
+            index.path, "it isn't a regular file with one name, so it isn't restored")
+    ) {
+        try restore(snapshot, library)
+    }
+    try FileManager.default.removeItem(at: index)
+    try FileManager.default.moveItem(at: elsewhereIndex, to: index)
+
     for part in SnapshotPart.allCases {
-        let kept = library.snapshotFolder.appendingPathComponent(name.fileName(of: part))
+        let kept = snapshot.appendingPathComponent(part.fileName)
         let original = library.directory.appendingPathComponent("original-\(part).json")
         try FileManager.default.moveItem(at: kept, to: original)
         try FileManager.default.createSymbolicLink(at: kept, withDestinationURL: original)
@@ -344,12 +353,12 @@ private func expectNothingPending(_ library: SnapshotTestLibrary) throws {
 @Test func aSnapshotThatUnpacksPastTheCapIsRefused() throws {
     let (library, snapshot) = try yesterdaysSnapshot()
     let unpacked = library.directory.appendingPathComponent("unpacked.sqlite")
-    try GzipFile.decompress(snapshot, to: unpacked)
+    try GzipFile.decompress(indexFile(snapshot), to: unpacked)
     let size = try #require(
         try FileManager.default.attributesOfItem(atPath: unpacked.path)[.size] as? Int)
     #expect(
         throws: SnapshotError.file(
-            snapshot.path, "it's too large: it unpacks to over \(size - 1) bytes")
+            indexFile(snapshot).path, "it's too large: it unpacks to over \(size - 1) bytes")
     ) {
         try restore(snapshot, library, unpackLimit: size - 1)
     }
@@ -364,12 +373,8 @@ private func expectNothingPending(_ library: SnapshotTestLibrary) throws {
     let (library, written) = try yesterdaysSnapshot()
     let other = library.directory.appendingPathComponent("Other", isDirectory: true)
     try FileManager.default.createDirectory(at: other, withIntermediateDirectories: false)
-    let name = try #require(SnapshotName(fileName: written.lastPathComponent))
-    for file in [name.fileName] + SnapshotPart.allCases.map(name.fileName(of:)) {
-        try FileManager.default.moveItem(
-            at: library.snapshotFolder.appendingPathComponent(file),
-            to: other.appendingPathComponent(file))
-    }
+    let moved = other.appendingPathComponent(written.lastPathComponent, isDirectory: true)
+    try FileManager.default.moveItem(at: written, to: moved)
     /// Each file under the library's folder, by its path from there, with its size and date.
     func listing() throws -> [String: [String]] {
         let walker = try #require(FileManager.default.enumerator(atPath: library.directory.path))
@@ -382,7 +387,7 @@ private func expectNothingPending(_ library: SnapshotTestLibrary) throws {
         return found
     }
     let before = try listing()
-    try restore(other.appendingPathComponent(name.fileName), library)
+    try restore(moved, library)
     let changed = try listing().filter { before[$0.key] != $0.value }.map(\.key)
     #expect(!changed.isEmpty)
     let dataFolder = library.paths.dataDirectory.standardizedFileURL.path
@@ -390,8 +395,9 @@ private func expectNothingPending(_ library: SnapshotTestLibrary) throws {
         library.paths.configFile.deletingLastPathComponent().standardizedFileURL.path == dataFolder)
     for path in changed {
         let folder = (path as NSString).deletingLastPathComponent
+        let snapshots = library.snapshotFolder.lastPathComponent
         #expect(
-            folder.isEmpty || folder == library.snapshotFolder.lastPathComponent,
+            folder.isEmpty || folder == snapshots || folder.hasPrefix(snapshots + "/"),
             "\(path) is outside the app's folders")
     }
 }

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import Library
 import Log
@@ -15,10 +16,11 @@ private let leftoverSeconds = 3600.0
 /// A snapshot in the snapshot folder, as Settings lists it.
 public struct SnapshotFile: Equatable, Sendable {
     let name: SnapshotName
+    /// Its folder.
     public let url: URL
-    /// Its size on disk, compressed.
+    /// The index's size on disk, compressed.
     public let bytes: Int
-    /// When it was written, from the file.
+    /// When it was written, from the index's file.
     public let written: Date
 
     /// The local day it's of, `YYYY-MM-DD`.
@@ -27,16 +29,16 @@ public struct SnapshotFile: Equatable, Sendable {
     public var isBeforeRestore: Bool { name.beforeRestoreTime != nil }
 }
 
-/// Writes the index as `library-YYYY-MM-DD.sqlite.gz` in `folder`, for the local day `date`
+/// Writes the index as `YYYY-MM-DD/library.sqlite.gz` in `folder`, for the local day `date`
 /// falls on, replacing that day's snapshot if there is one, or with `beforeRestore` under a
-/// name of its own for that second, then deletes the snapshots rotation
-/// no longer keeps, and returns where it wrote (ADR 0142). The index is copied with
-/// `VACUUM INTO`, a read, which leaves it as it was; the copy is compressed beside the
-/// snapshot, then renamed over it, so the folder never holds a snapshot cut short under a
-/// snapshot's name. Beside it go copies of the state and config files in `paths`, the config
-/// file's without its secrets, each written whole before any is renamed into place (ADR 0181).
-/// When only the rotation fails, it throws `SnapshotError.notRotated`, with the snapshot
-/// written.
+/// name of its own for that second, then deletes the snapshots rotation no longer keeps, and
+/// returns the snapshot's folder (ADR 0142, 0226). The index is copied with `VACUUM INTO`, a
+/// read, which leaves it as it was. The copy is compressed in a hidden folder of the write's
+/// own, beside it go copies of the state and config files in `paths`, the config file's without
+/// its secrets (ADR 0181), and only then is that folder renamed to the snapshot's name, so the
+/// folder never holds a snapshot cut short under a snapshot's name. The day's earlier snapshot
+/// is moved aside for that rename and deleted after it. When only the rotation fails, it throws
+/// `SnapshotError.notRotated`, with the snapshot written.
 @discardableResult
 func writeSnapshot(
     of index: LibraryIndex, keeping paths: AppPaths, into folder: URL, on date: Date,
@@ -48,38 +50,26 @@ func writeSnapshot(
         try requireLocal(
             folder, isLocal: try folder.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal)
         try removePartials(in: folder, olderThan: Date().addingTimeInterval(-leftoverSeconds))
-        let token = UUID().uuidString
-        let copy = folder.appendingPathComponent(name.copyFileName(token), isDirectory: false)
-        let packed = folder.appendingPathComponent(
-            name.partialFileName(token), isDirectory: false)
-        let snapshot = folder.appendingPathComponent(name.fileName, isDirectory: false)
-        defer { removeLeftover(copy) }
-        try index.copy(to: copy)
-        var partials = [packed]
+        let partial = folder.appendingPathComponent(
+            name.partialFolderName(UUID().uuidString), isDirectory: true)
+        let snapshot = folder.appendingPathComponent(name.folderName, isDirectory: true)
         do {
-            try GzipFile.compress(copy, to: packed)
-            var parts: [(kept: URL, partial: URL?)] = []
+            try FileManager.default.createDirectory(
+                at: partial, withIntermediateDirectories: false)
+            let copy = libraryFileURL(in: partial)
+            try index.copy(to: copy)
+            try GzipFile.compress(
+                copy,
+                to: partial.appendingPathComponent(SnapshotName.indexFileName, isDirectory: false))
+            try FileManager.default.removeItem(at: copy)
             for part in SnapshotPart.allCases {
-                let kept = folder.appendingPathComponent(
-                    name.fileName(of: part), isDirectory: false)
-                guard let data = try keptCopy(of: part, at: part.liveFile(paths)) else {
-                    parts.append((kept, nil))
-                    continue
-                }
-                let partial = folder.appendingPathComponent(
-                    name.partialFileName(token, of: part), isDirectory: false)
-                partials.append(partial)
-                try writePrivate(data, to: partial)
-                parts.append((kept, partial))
+                guard let data = try keptCopy(of: part, at: part.liveFile(paths)) else { continue }
+                try writePrivate(
+                    data, to: partial.appendingPathComponent(part.fileName, isDirectory: false))
             }
-            // The index's first, so a copy is never there without the snapshot it's of.
-            try rename(packed, to: snapshot)
-            for (kept, partial) in parts {
-                // A file with no copy now keeps none from an earlier snapshot of the day.
-                if let partial { try rename(partial, to: kept) } else { try removeIfThere(kept) }
-            }
+            try replaceFolder(snapshot, with: partial, name: name)
         } catch {
-            partials.forEach(removeLeftover)
+            removeLeftover(partial)
             throw error
         }
         do {
@@ -89,6 +79,31 @@ func writeSnapshot(
         }
         return snapshot
     }
+}
+
+/// Renames the folder `partial` to `snapshot`, moving the folder there aside first and
+/// deleting it after, as `rename(2)` doesn't replace a folder with files in it. When the
+/// rename fails, the folder moved aside goes back.
+private func replaceFolder(_ snapshot: URL, with partial: URL, name: SnapshotName)
+    throws(SnapshotError)
+{
+    let aside = snapshot.deletingLastPathComponent().appendingPathComponent(
+        name.partialFolderName(UUID().uuidString), isDirectory: true)
+    let replacing = FileManager.default.fileExists(atPath: snapshot.path)
+    if replacing { try rename(snapshot, to: aside) }
+    do {
+        try rename(partial, to: snapshot)
+    } catch {
+        if replacing {
+            do {
+                try rename(aside, to: snapshot)
+            } catch let putBack {
+                logger.error("the day's earlier snapshot is left at \(aside.path): \(putBack)")
+            }
+        }
+        throw error
+    }
+    if replacing { removeLeftover(aside) }
 }
 
 /// What a snapshot keeps of `part`'s file at `url`: the state file as it is, the config file
@@ -110,44 +125,77 @@ private func keptCopy(of part: SnapshotPart, at url: URL) throws -> Data? {
 }
 
 /// The snapshots in `folder`, the newest written first, and none while there is no folder.
-/// Other files there are left out, and so is a snapshot whose size or date can't be read,
-/// which is logged.
+/// Each is a folder named as a snapshot; anything else there is left out, and so is a
+/// snapshot whose index's size or date can't be read, which is logged. The size and date are
+/// the index's file's.
 public func snapshots(in folder: URL) throws -> [SnapshotFile] {
-    let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
+    let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey]
+    let kinds: Set<URLResourceKey> = [.isDirectoryKey, .isSymbolicLinkKey]
     let urls: [URL]
     do {
         urls = try FileManager.default.contentsOfDirectory(
-            at: folder, includingPropertiesForKeys: keys)
+            at: folder, includingPropertiesForKeys: Array(kinds))
     } catch CocoaError.fileReadNoSuchFile {
         return []
     }
     return urls.compactMap { url in
-        guard let name = SnapshotName(fileName: url.lastPathComponent) else { return nil }
+        guard let name = SnapshotName(folderName: url.lastPathComponent) else { return nil }
+        // A link isn't followed, so rotation never deletes in a folder elsewhere.
         do {
-            let values = try url.resourceValues(forKeys: Set(keys))
-            guard let bytes = values.fileSize, let written = values.contentModificationDate
-            else { throw SnapshotError.file(url.path, "its size or date can't be read") }
-            return SnapshotFile(name: name, url: url, bytes: bytes, written: written)
+            let kind = try url.resourceValues(forKeys: kinds)
+            guard kind.isDirectory == true, kind.isSymbolicLink == false else { return nil }
         } catch {
             logger.error("leaving out the snapshot \(url.path): \(error)")
+            return nil
+        }
+        let snapshot = folder.appendingPathComponent(name.folderName, isDirectory: true)
+        let index = snapshot.appendingPathComponent(SnapshotName.indexFileName, isDirectory: false)
+        do {
+            let values = try index.resourceValues(forKeys: keys)
+            guard let bytes = values.fileSize, let written = values.contentModificationDate
+            else { throw SnapshotError.file(index.path, "its size or date can't be read") }
+            return SnapshotFile(name: name, url: snapshot, bytes: bytes, written: written)
+        } catch {
+            logger.error("leaving out the snapshot \(snapshot.path): \(error)")
             return nil
         }
     }
     .sorted { ($0.written, $0.name) > ($1.written, $1.name) }
 }
 
-/// Deletes the snapshots in `folder` that rotation no longer keeps, with their copies of the
-/// state and config files, and only those: nothing else in the folder is touched.
+/// Deletes the snapshots in `folder` that rotation no longer keeps, each its folder whole, and
+/// only those: nothing else in the folder is touched.
 private func rotateSnapshots(in folder: URL, calendar: Calendar) throws {
     let found = try snapshots(in: folder)
     let expired = Set(SnapshotRotation.expired(found.map(\.name), calendar: calendar))
     for snapshot in found where expired.contains(snapshot.name) {
-        // The copies first, so a delete that fails leaves none without its snapshot.
-        for part in SnapshotPart.allCases {
-            try removeIfThere(
-                folder.appendingPathComponent(snapshot.name.fileName(of: part), isDirectory: false))
-        }
-        try FileManager.default.removeItem(at: snapshot.url)
+        try removeSnapshotFolder(snapshot.url)
+    }
+}
+
+/// What Finder leaves in a folder it shows, which a snapshot's folder may hold too.
+private let finderFileName = ".DS_Store"
+
+/// Deletes the snapshot's folder at `url`, or throws with nothing deleted when it holds a file
+/// a snapshot doesn't, which is someone else's. The index's file goes after its copies, so a
+/// delete that fails leaves no copy without its snapshot, and the folder by `rmdir`, which
+/// refuses one with anything left in it.
+private func removeSnapshotFolder(_ url: URL) throws {
+    let known = SnapshotName.fileNames + [finderFileName]
+    let others = try FileManager.default.contentsOfDirectory(atPath: url.path).filter {
+        !known.contains($0)
+    }
+    guard others.isEmpty else {
+        throw SnapshotError.file(
+            url.path,
+            "it holds files a snapshot doesn't (\(others.sorted().joined(separator: ", "))),"
+                + " so it isn't deleted")
+    }
+    for file in known {
+        try removeIfThere(url.appendingPathComponent(file, isDirectory: false))
+    }
+    guard Darwin.rmdir(url.path) == 0 else {
+        throw SnapshotError.file(url.path, String(cString: strerror(errno)))
     }
 }
 
@@ -158,12 +206,12 @@ func requireLocal(_ folder: URL, isLocal: Bool?) throws(SnapshotError) {
     guard isLocal == true else { throw .networkFolder(folder.path) }
 }
 
-/// Deletes the files in `folder` that writes stopped partway left, last changed before
-/// `cutoff`.
+/// Deletes the folders in `folder` that writes stopped partway left, last changed before
+/// `cutoff`, each whole.
 func removePartials(in folder: URL, olderThan cutoff: Date) throws {
     for name in try FileManager.default.contentsOfDirectory(atPath: folder.path)
     where SnapshotName.isPartial(name) {
-        let url = folder.appendingPathComponent(name, isDirectory: false)
+        let url = folder.appendingPathComponent(name, isDirectory: true)
         guard let changed = try modificationDate(url), changed < cutoff else { continue }
         try removeIfThere(url)
     }
@@ -180,7 +228,7 @@ func modificationDate(_ url: URL) throws -> Date? {
     }
 }
 
-/// Deletes the writer's own file at `url`, logging a failure, which leaves a file the next
+/// Deletes the writer's own folder at `url`, logging a failure, which leaves a folder the next
 /// write deletes.
 private func removeLeftover(_ url: URL) {
     do {

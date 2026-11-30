@@ -1,22 +1,25 @@
 import Foundation
 import Settings
 
-/// A snapshot's file name, by the local day it was written (ADR 0142): the day's,
-/// `library-YYYY-MM-DD.sqlite.gz`, one a day, a second replacing the first; or one a restore
-/// writes of the index it replaces, `library-YYYY-MM-DD-before-restore-HHMMSS.sqlite.gz`,
-/// which never takes a day's name. The state and config files a snapshot keeps take the same
-/// name with a prefix of their own, `state-` and `config-`, and `.json` (ADR 0181).
+/// A snapshot's folder name, by the local day it was written (ADR 0142, 0226): the day's,
+/// `YYYY-MM-DD`, one a day, a second replacing the first; or one a restore writes of the index
+/// it replaces, `YYYY-MM-DD-before-restore-HHMMSS`, which never takes a day's name. The folder
+/// holds the index's copy, `library.sqlite.gz`, and the state and config files' (ADR 0181).
 struct SnapshotName: Hashable, Comparable, Sendable {
     /// `YYYY-MM-DD`, which sorts as the days do.
     let day: String
     /// `HHMMSS` for a snapshot before a restore; nil for the day's.
     let beforeRestoreTime: String?
 
-    private static let prefix = "library-"
-    private static let suffix = ".sqlite.gz"
     private static let beforeRestore = "-before-restore-"
-    /// What a snapshot's file is called while it's written, before the rename that finishes it.
+    /// The start of a folder's name while a write has it, hidden as Finder shows the folder.
+    private static let partialPrefix = ".snapshot-"
+    /// The end of a folder's name while a write has it, and of a file's while it's replaced.
     static let partialSuffix = ".partial"
+    /// The index's copy in a snapshot's folder.
+    static let indexFileName = "library.sqlite.gz"
+    /// Every file a snapshot's folder holds, the index's last.
+    static let fileNames = SnapshotPart.allCases.map(\.fileName) + [indexFileName]
 
     /// The name for the local day `date` falls on, or with `beforeRestore`, for its second.
     init(of date: Date, beforeRestore: Bool = false, calendar: Calendar = .current) {
@@ -25,13 +28,11 @@ struct SnapshotName: Hashable, Comparable, Sendable {
             beforeRestore ? Self.formatter("HHmmss", calendar.timeZone).string(from: date) : nil
     }
 
-    /// The name `fileName` is, or nil for any other file.
-    init?(fileName: String) {
-        guard fileName.hasPrefix(Self.prefix), fileName.hasSuffix(Self.suffix) else { return nil }
-        let middle = String(fileName.dropFirst(Self.prefix.count).dropLast(Self.suffix.count))
-        let parts = middle.components(separatedBy: Self.beforeRestore)
-        // Each part formats back the same, so `library-2026-1-5.sqlite.gz` isn't one. In UTC,
-        // which has a midnight every day; some zones skip one for daylight saving time.
+    /// The name `folderName` is, or nil for anything else.
+    init?(folderName: String) {
+        let parts = folderName.components(separatedBy: Self.beforeRestore)
+        // Each part formats back the same, so `2026-1-5` isn't one. In UTC, which has a
+        // midnight every day; some zones skip one for daylight saving time.
         func exact(_ text: String, _ format: String) -> Bool {
             let formatter = Self.formatter(format, utc)
             return formatter.date(from: text).map(formatter.string) == text
@@ -43,34 +44,20 @@ struct SnapshotName: Hashable, Comparable, Sendable {
         beforeRestoreTime = parts.count == 2 ? parts[1] : nil
     }
 
-    var fileName: String { Self.prefix + stem + Self.suffix }
-
-    /// The file `part`'s copy is kept in, beside the index's.
-    func fileName(of part: SnapshotPart) -> String { part.prefix + stem + ".json" }
-
     /// The day, and the time for a snapshot before a restore.
-    private var stem: String { day + (beforeRestoreTime.map { Self.beforeRestore + $0 } ?? "") }
+    var folderName: String { day + (beforeRestoreTime.map { Self.beforeRestore + $0 } ?? "") }
 
-    /// The gzip file while one write, `token`, writes it. Hidden, as Finder shows the folder,
-    /// and the write's own, so two writes never share a file.
-    func partialFileName(_ token: String) -> String {
-        "." + Self.prefix + day + "-" + token + Self.suffix + Self.partialSuffix
+    /// The folder one write, `token`, fills before renaming it to `folderName`, or moves the
+    /// day's earlier snapshot to while it replaces it. The write's own, so two writes never
+    /// share one.
+    func partialFolderName(_ token: String) -> String {
+        Self.partialPrefix + folderName + "-" + token + Self.partialSuffix
     }
 
-    /// `part`'s copy while one write, `token`, writes it.
-    func partialFileName(_ token: String, of part: SnapshotPart) -> String {
-        "." + Self.prefix + day + "-" + token + "-" + part.prefix + "json" + Self.partialSuffix
-    }
-
-    /// The index's copy for one write, `token`, before it's compressed.
-    func copyFileName(_ token: String) -> String {
-        "." + Self.prefix + day + "-" + token + ".sqlite" + Self.partialSuffix
-    }
-
-    /// Whether `fileName` is a file a write makes and deletes, left only when it's stopped
-    /// partway.
-    static func isPartial(_ fileName: String) -> Bool {
-        fileName.hasPrefix("." + prefix) && fileName.hasSuffix(partialSuffix)
+    /// Whether `name` is a folder a write makes and renames or deletes, left only when it's
+    /// stopped partway.
+    static func isPartial(_ name: String) -> Bool {
+        name.hasPrefix(partialPrefix) && name.hasSuffix(partialSuffix)
     }
 
     /// The start of the day in `calendar`.
@@ -110,10 +97,11 @@ enum SnapshotPart: CaseIterable, Sendable {
     /// The config file, kept without its secrets.
     case config
 
-    fileprivate var prefix: String {
+    /// The copy's name in a snapshot's folder: the file's own.
+    var fileName: String {
         switch self {
-        case .state: "state-"
-        case .config: "config-"
+        case .state: stateFileName
+        case .config: configFileName
         }
     }
 
