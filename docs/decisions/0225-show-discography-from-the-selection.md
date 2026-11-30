@@ -14,9 +14,12 @@ pasted again.
 
 - The command reads the first selected track's Discogs release, as the track menu does, and
   goes through the release's main artists: one opens its discography, several are chosen in the
-  "Whose discography?" sheet. An album selected in the browser counts as the track menu's
-  selection does: whatever `firstSelectedRelease` reads.
-- With no selection, or a selected track without a release id, it asks as before.
+  "Whose discography?" sheet.
+- With no row selected but a genre, artist or album picked in a pane, the list is narrowed, and
+  the command takes the release of the first track the table shows (`releaseOfSelection`). The
+  unfiltered library is no selection. The track menu keeps `firstSelectedRelease`: a right-click
+  selects its row.
+- With no selection, or a track without a release id, it asks as before.
 - With a release the catalog doesn't have, only Various Artists, or an unreadable catalog, it
   beeps and says why in the Recommendations status line, as the pasted flow does, and doesn't
   ask: pasting would only reach the same release.

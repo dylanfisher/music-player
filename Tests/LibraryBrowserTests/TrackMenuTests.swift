@@ -123,6 +123,21 @@ private func selectedTrack(_ browser: LibraryBrowser) -> Int64? {
     #expect(beeps == 1)
 }
 
+/// Show Discography takes the selected row's release, else the first shown track's while a pane
+/// selection narrows the list, and none from the whole library.
+@MainActor @Test func theDiscographyCommandTakesAnAlbumPickedInThePane() async throws {
+    let (browser, index) = try await browser(selecting: [])
+    #expect(try browser.releaseOfSelection() == nil, "the whole library is no selection")
+    let track = browser.model.trackIDs[3]
+    let row = try #require(try index.rows(ids: [track]).first)
+    try index.database.prepare("UPDATE tracks SET discogs_release_id = '42' WHERE album_id = ?")
+        .run(row.albumID)
+    await browser.model.select(.album, id: row.albumID)
+    #expect(browser.table.table.selectedRowIndexes.isEmpty)
+    #expect(try browser.releaseOfSelection() == 42)
+    #expect(try browser.firstSelectedRelease() == nil, "the right-click item is unchanged")
+}
+
 @MainActor @Test func addToPlaybackQueueSendsTheSelectedFiles() async throws {
     let (browser, _) = try await browser(selecting: [2, 5])
     let expected = try await browser.model.urls(ofRows: [2, 5])
