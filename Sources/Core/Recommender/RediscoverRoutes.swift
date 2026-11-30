@@ -6,10 +6,16 @@ extension RecommenderClient {
     /// The days Not Now leaves an album out for.
     package static let notNowDays = 30
 
-    /// The albums of `day`, `YYYY-MM-DD` as `RediscoverDay.day(of:)` makes it. The service
-    /// answers from scores it has, within the usual timeout.
+    /// Longest the day's read waits. The service answers from scores it has, at once, but
+    /// the first read after it starts may wait on it loading them, and a Mac just off sleep
+    /// takes seconds to find the network; 30 s covers both, where the usual timeout didn't.
+    static let rediscoverTimeoutSeconds = 30.0
+
+    /// The albums of `day`, `YYYY-MM-DD` as `RediscoverDay.day(of:)` makes it.
     package func rediscover(day: String) async throws(RecommenderError) -> RediscoverDay {
-        try await call("/v1/rediscover", body: RediscoverRequest(day: day), as: RediscoverDay.self)
+        try await call(
+            "/v1/rediscover", body: RediscoverRequest(day: day), as: RediscoverDay.self,
+            timeoutSeconds: Self.rediscoverTimeoutSeconds)
     }
 
     /// Leaves the album the service names `id` out of Rediscover for `days` days from now, in

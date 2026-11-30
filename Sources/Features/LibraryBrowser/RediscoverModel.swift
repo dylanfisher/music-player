@@ -46,6 +46,12 @@ final class RediscoverModel {
     /// A Not Now or its undo that failed, said beside the day until Refresh or the next open.
     private(set) var notice: String?
     private(set) var isReading = false
+    /// The try of the day's read now out, from 1; above 1 while it tries again.
+    private(set) var attempt = 1
+    /// Tries the day's read makes while the service isn't reached, `retryWait` seconds apart.
+    /// Not Now and its undo change state, so they're tried once.
+    static let attempts = 3
+    static let retryWait = 3.0
     /// The album of the first selected track, whose reasons the panel shows.
     var selectedAlbumID: Int64? {
         didSet { if selectedAlbumID != oldValue { changed() } }
@@ -64,16 +70,21 @@ final class RediscoverModel {
 
     private let show: ([(id: Int64, title: String)]) async throws -> [Int64]
     private let now: () -> Date
+    private let sleep: @Sendable (TimeInterval) async throws -> Void
     private let timeZone: () -> TimeZone
     private var session = 0
 
     /// `show` lists albums for the `.rediscover` source and answers those the index doesn't
-    /// have; `now` and `timeZone` make the day asked for.
+    /// have; `now` and `timeZone` make the day asked for; `sleep` waits between tries.
     init(
         show: @escaping ([(id: Int64, title: String)]) async throws -> [Int64],
-        now: @escaping () -> Date = Date.init, timeZone: @escaping () -> TimeZone = { .current }
+        now: @escaping () -> Date = Date.init, timeZone: @escaping () -> TimeZone = { .current },
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void = {
+            try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000))
+        }
     ) {
         self.show = show
+        self.sleep = sleep
         self.now = now
         self.timeZone = timeZone
     }
@@ -107,7 +118,7 @@ final class RediscoverModel {
             for sentAgain in [false, true] {
                 let reply: RediscoverDay
                 do throws(RecommenderError) {
-                    reply = try await service.day(today)
+                    reply = try await day(service, today, mine)
                 } catch {
                     return finish(Problem(error), mine)
                 }
@@ -176,6 +187,27 @@ final class RediscoverModel {
                 }
             }
             await read(keepingNotice: true).value
+        }
+    }
+
+    /// Asks for `today`, again after `retryWait` seconds while the service isn't reached, up to
+    /// `attempts` tries in all. Any answer, even an error, is final. `isReading` holds between
+    /// tries, so the panel doesn't show the error until the last.
+    private func day(_ service: RediscoverService, _ today: String, _ mine: Int)
+        async throws(RecommenderError) -> RediscoverDay
+    {
+        defer { attempt = 1 }
+        while true {
+            do throws(RecommenderError) {
+                return try await service.day(today)
+            } catch {
+                guard case .unreachable = error.kind, attempt < Self.attempts, mine == session
+                else { throw error }
+                attempt += 1
+                changed()
+                let unreached = error
+                do { try await sleep(Self.retryWait) } catch { throw unreached }
+            }
         }
     }
 

@@ -55,7 +55,7 @@ func rediscoverModel(
                 .map(\.id)
         },
         now: { Date(timeIntervalSince1970: 1_794_484_800) },
-        timeZone: { TimeZone(identifier: "UTC")! })
+        timeZone: { TimeZone(identifier: "UTC")! }, sleep: { _ in })
     calls.replies = replies
     model.service = {
         RediscoverService(
@@ -235,6 +235,8 @@ func rediscoverModel(
         [
             .success(rediscoverDay(["a7"])),
             .failure(serviceError(.unreachable(.timedOut))),
+            .failure(serviceError(.unreachable(.timedOut))),
+            .failure(serviceError(.unreachable(.timedOut))),
             .failure(serviceError(.unauthorized)),
         ], known: [7], calls: calls)
     await model.read().value
@@ -260,4 +262,44 @@ func rediscoverModel(
     panel.show(model)
     #expect(panel.statusLabel.stringValue == "Token refused")
     #expect(panel.factsText.stringValue.contains("player_token"))
+}
+
+@MainActor
+@Test func aDayThatIsntReachedTwiceIsAskedForAgainAndShown() async {
+    let calls = RediscoverCalls()
+    let down = serviceError(.unreachable(.refused("connection refused")))
+    let model = rediscoverModel(
+        [.failure(down), .failure(down), .success(rediscoverDay(["a7"]))], known: [7],
+        calls: calls)
+    var seen: [Int] = []
+    model.changed = { seen.append(model.attempt) }
+    await model.read().value
+    #expect(calls.calls.filter { $0.hasPrefix("day") }.count == 3)
+    #expect(model.albumIDs == [7] && model.problem == nil && !model.isReading)
+    #expect(seen.contains(2) && seen.contains(3) && model.attempt == 1)
+}
+
+@MainActor
+@Test func aDayThatIsntReachedThreeTimesIsTheError() async {
+    let calls = RediscoverCalls()
+    let down = serviceError(.unreachable(.timedOut))
+    let model = rediscoverModel(
+        [.failure(down), .failure(down), .failure(down)], known: [], calls: calls)
+    var problems: [RediscoverModel.Problem?] = []
+    model.changed = { problems.append(model.problem) }
+    await model.read().value
+    #expect(calls.calls.filter { $0.hasPrefix("day") }.count == 3)
+    #expect(model.problem == .notAnswering("\(down)") && !model.isReading)
+    #expect(problems.dropLast().allSatisfy { $0 == nil })
+}
+
+@MainActor
+@Test func anHTTPErrorIsNotAskedAgain() async {
+    let calls = RediscoverCalls()
+    let error = serviceError(.status(503, code: nil))
+    let model = rediscoverModel(
+        [.failure(error), .success(rediscoverDay([]))], known: [], calls: calls)
+    await model.read().value
+    #expect(calls.calls.filter { $0.hasPrefix("day") }.count == 1)
+    #expect(model.problem == .failed("\(error)"))
 }

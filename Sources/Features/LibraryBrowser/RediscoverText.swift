@@ -77,3 +77,9 @@ func rediscoverProblemText(_ problem: RediscoverModel.Problem) -> String {
         }
     }
 }
+
+/// What the panel header says while the day's read tries the service again, on try `attempt`
+/// of `attempts`.
+func rediscoverRetryingText(_ attempt: Int, of attempts: Int) -> String {
+    "Still trying to reach music-recommender (try \(attempt) of \(attempts))…"
+}
