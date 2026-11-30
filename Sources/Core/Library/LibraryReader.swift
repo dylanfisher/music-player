@@ -1,6 +1,7 @@
 import DisplayText
 import Foundation
 import Log
+import Recommender
 import Settings
 
 /// The library window's queries on a connection of their own, run off the main thread so a slow
@@ -80,6 +81,15 @@ public actor LibraryReader {
     /// Removes the Discogs API's entries of `kind` for `ids`.
     public func removeDiscogs(kind: String, ids: [Int]) throws {
         try index.removeDiscogs(kind: kind, ids: ids)
+    }
+
+    /// Each Discogs release id the library's tracks carry, once, for the Community Rating
+    /// column's fetch (ADR 0227).
+    package func discogsReleaseIDs() throws -> [Int] { try index.discogsReleaseIDs() }
+
+    /// Keeps the community ratings in `rows` in place of every one before.
+    package func replaceCommunityRatings(_ rows: [CommunityValues]) throws {
+        try index.replaceCommunityRatings(rows)
     }
 
     /// A connection for Listening Stats' reads, opened off the main thread.

@@ -49,14 +49,20 @@ extension AppDelegate {
         }
     }
 
-    /// Rediscover and Threads in `browser` (ADR 0206, 0208): the service's calls as set now, the
-    /// profile sent through Recommendations' sender, and their rows in the sidebar and Threads'
-    /// filters as the settings say.
+    /// Rediscover, Threads and the Community Rating column in `browser` (ADR 0206, 0208, 0227):
+    /// the service's calls as set now, the profile sent through Recommendations' sender, and
+    /// their rows in the sidebar and Threads' filters as the settings say.
     func wireRediscover(_ browser: LibraryBrowser, _ settings: ConfigStore<AppSettings>) {
         browser.rediscoverService = { [weak self] in self?.rediscoverService() }
         browser.threadsService = { [weak self] in
             guard let (address, port, token) = self?.serviceAddress() else { return nil }
             return ThreadsService { () throws(RecommenderError) in
+                try RecommenderClient(address: address, port: port, token: token)
+            }
+        }
+        browser.communityService = { [weak self] in
+            guard let (address, port, token) = self?.serviceAddress() else { return nil }
+            return CommunityService { () throws(RecommenderError) in
                 try RecommenderClient(address: address, port: port, token: token)
             }
         }
@@ -76,8 +82,8 @@ extension AppDelegate {
         }
     }
 
-    /// `events`, the Library Analysis standing shown again and the profile sent, if it
-    /// changed, after each scan that changed the library.
+    /// `events`, the Library Analysis standing shown again, the profile sent, if it changed,
+    /// and the community ratings fetched again, after each scan that changed the library.
     func standingAndProfileFollowing(
         _ events: @escaping @Sendable (WatcherEvent) -> Void
     ) -> @Sendable (WatcherEvent) -> Void {
@@ -97,7 +103,10 @@ extension AppDelegate {
                 }
             guard changed else { return }
             DispatchQueue.main.async {
-                MainActor.assumeIsolated { _ = self?.recommendations.sendProfileIfChanged() }
+                MainActor.assumeIsolated {
+                    _ = self?.recommendations.sendProfileIfChanged()
+                    self?.browser?.refreshCommunityRatings()
+                }
             }
         }
     }

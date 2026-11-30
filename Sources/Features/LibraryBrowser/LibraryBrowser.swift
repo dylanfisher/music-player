@@ -180,6 +180,8 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     /// Threads' panel and its model (ADR 0208).
     let threadsPanel = ThreadsPanel()
     private(set) lazy var threads = makeThreads()
+    /// The Community Rating column's fetches (ADR 0227).
+    private(set) lazy var communityRatings = makeCommunityRatings()
     /// The album Show Threads takes from the selection, once it's read; nil for a selection
     /// that gives none.
     var selectionSeed: Int64?
@@ -413,6 +415,7 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         content.addChild(statsPanel)
         wireRediscover()
         wireThreads()
+        wireCommunityRatings()
     }
 
     private func makeContent() -> NSView {
