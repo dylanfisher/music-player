@@ -1,4 +1,12 @@
+import DisplayText
+import Foundation
 import StrictKeys
+
+/// `4.25 (87)`: a release's community rating average and its votes, as the Recommendations
+/// window's Rating column and the track table's Community Rating column show them.
+package func communityRatingText(average: Double, votes: Int) -> String {
+    String(format: "%.2f", average) + " (\(number(votes)))"
+}
 
 /// The values the service's community sync stored for one Discogs release: its rating and
 /// votes, have, want and what is for sale (`docs/api.md` there, section Community values).

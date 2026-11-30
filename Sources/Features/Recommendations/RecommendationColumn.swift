@@ -107,7 +107,7 @@ private func name(_ name: String?) -> String { name.map(terminalSafe) ?? "?" }
 private func ratingText(_ community: CommunityValues?) -> String {
     guard let community else { return "" }
     if let values = community.values {
-        return String(format: "%.2f", values.ratingAverage) + " (\(number(values.ratingCount)))"
+        return communityRatingText(average: values.ratingAverage, votes: values.ratingCount)
     }
     return community.status.rawValue
 }
