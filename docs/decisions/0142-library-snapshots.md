@@ -2,6 +2,10 @@
 
 - **Date:** 2026-11-08
 - **Status:** accepted
+- **Amended by:** [0226](0226-a-folder-for-each-snapshot.md): each snapshot is a folder,
+  `YYYY-MM-DD/` or `YYYY-MM-DD-before-restore-HHMMSS/`, holding `library.sqlite.gz`,
+  written under a hidden partial name and renamed into place whole; rotation deletes whole
+  snapshot folders, and flat snapshots from before are left for the owner to delete.
 - **See also:** [0023](0023-failure-table.md) (moving an unreadable index aside),
   [0038](0038-sync-logs.md) (the sync folder), [0130](0130-discogs-catalog.md)
   (the Discogs catalog)

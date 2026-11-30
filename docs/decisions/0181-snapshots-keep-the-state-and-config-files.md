@@ -2,6 +2,9 @@
 
 - **Date:** 2026-11-09
 - **Status:** accepted
+- **Amended by:** [0226](0226-a-folder-for-each-snapshot.md): the copies are `state.json`
+  and `config.json` in the snapshot's folder, beside `library.sqlite.gz`, and the folder is
+  renamed into place once all three are written.
 - **See also:** [0142](0142-library-snapshots.md) (the snapshots and the restore),
   [0137](0137-the-discogs-token.md) and [0144](0144-the-service-token.md) (the two secrets),
   [0166](0166-a-stale-state-key-drops-only-itself.md) (reading an older state file),
