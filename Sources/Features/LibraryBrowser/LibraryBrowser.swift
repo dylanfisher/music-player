@@ -2050,17 +2050,6 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         await model.setGroupings(groupings)
     }
 
-    /// Reports the track table's changed columns, which the timeline shows too until it has
-    /// its own.
-    private func trackTableLayoutChanged(_ layout: TrackTableLayout) {
-        tableLayoutChanged(layout)
-        timeline.follow(layout)
-    }
-
-    /// Shows the timeline's own columns, saved after the user changed them there; until then
-    /// it shows the track table's.
-    public func showTimelineColumns(_ layout: TimelineLayout) { timeline.showOwn(layout) }
-
     /// Follows the track table's `appearance.` settings.
     public func setTableAppearance(_ appearance: TableAppearance) {
         table.apply(appearance)
