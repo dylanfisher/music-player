@@ -16,7 +16,7 @@ public final class ReceiverControl {
         case searching
         case connecting(String)
         case connected(String)
-        /// Why; a command from the owner searches and connects again, nothing else does.
+        /// Why; a command from the owner tries again, nothing else does.
         case unreachable(String)
     }
 
@@ -50,6 +50,21 @@ public final class ReceiverControl {
     /// How many updates from the connection wait for the main actor; past this the oldest are
     /// dropped, so a receiver flooding lines can't queue work without bound.
     static let updateBufferCap = 64
+    /// Seconds between tries of a receiver whose connection dropped, and how many tries: a
+    /// receiver whose network restarts is back within about 20 s, and one switched off isn't
+    /// tried for good (ADR 0229).
+    static let reconnectSeconds = 3.0
+    static let reconnectTries = 10
+
+    /// How the connection open now came about, which decides what follows its end.
+    private enum Attempt {
+        /// From a search, or the configured address after one.
+        case found
+        /// The address the receiver last answered at, tried by a command before any search.
+        case known
+        /// A try after a dropped connection, with how many tries are left after it.
+        case again(triesLeft: Int)
+    }
 
     public private(set) var state = ReceiverState()
     public private(set) var status = Status.stopped
@@ -61,12 +76,19 @@ public final class ReceiverControl {
     private let interfaces: () throws -> [NetworkInterface]
     private let problem: (Problem) -> Void
     private let port: UInt16
+    private let reconnectSeconds: Double
     /// Where the receiver is and what it's called, while connected or connecting.
     private var receiver: (address: LocalNetwork.IPAddress, name: String)?
+    /// Where the receiver last answered, until `stop`: a command with no connection tries it
+    /// before searching.
+    private var known: (address: LocalNetwork.IPAddress, name: String)?
+    private var attempt = Attempt.found
+    /// The wait before the next try after a dropped connection.
+    private var reconnecting: Task<Void, Never>?
     private var connection: ReceiverConnection?
     private(set) var listening: Task<Void, Never>?
     private var searching: Task<Void, Never>?
-    /// Commands the owner gave while a search ran, sent once it connects.
+    /// Commands the owner gave with no connection, sent once one answers.
     private var pending: [ReceiverCommand] = []
     /// Bumped on each start and stop, so a search or a connection from before is dropped.
     private var session = 0
@@ -87,13 +109,15 @@ public final class ReceiverControl {
     init(
         discover: @escaping Discover, fallback: @escaping () -> LocalNetwork.IPAddress?,
         interfaces: @escaping () throws -> [NetworkInterface],
-        problem: @escaping (Problem) -> Void, port: UInt16
+        problem: @escaping (Problem) -> Void, port: UInt16,
+        reconnectSeconds: Double = reconnectSeconds
     ) {
         self.discover = discover
         self.fallback = fallback
         self.interfaces = interfaces
         self.problem = problem
         self.port = port
+        self.reconnectSeconds = reconnectSeconds
     }
 
     /// Whether receiver control runs, and with it the Mac's volume and mute keys drive the
@@ -148,13 +172,17 @@ public final class ReceiverControl {
         session += 1
         searching?.cancel()
         searching = nil
+        reconnecting?.cancel()
+        reconnecting = nil
         endConnection()
+        known = nil
         pending = []
         set(.stopped)
     }
 
-    /// Sends `command`. With no connection, it searches again first, since the receiver may
-    /// have moved; this and a setting change are the only things that search or connect.
+    /// Sends `command`. With no connection, it tries the address the receiver last answered at,
+    /// and searches when that doesn't answer, since the receiver may have moved; this, a
+    /// setting change and a dropped connection's tries are the only things that connect.
     public func run(_ command: ReceiverCommand) {
         if let connection {
             switch connection.send(command.line) {
@@ -175,7 +203,12 @@ public final class ReceiverControl {
             return
         }
         pending.append(command)
-        if searching == nil { search() }
+        guard searching == nil, reconnecting == nil else { return }
+        if let known {
+            connect(to: known.address, name: known.name, attempt: .known)
+        } else {
+            search()
+        }
     }
 
     private func search() {
@@ -265,9 +298,12 @@ public final class ReceiverControl {
         connect(to: address, name: "the receiver at \(address)")
     }
 
-    private func connect(to address: LocalNetwork.IPAddress, name: String) {
+    private func connect(
+        to address: LocalNetwork.IPAddress, name: String, attempt: Attempt = .found
+    ) {
         endConnection()
         receiver = (address, name)
+        self.attempt = attempt
         let (updates, continuation) = AsyncStream.makeStream(
             of: ReceiverConnection.Update.self,
             bufferingPolicy: .bufferingNewest(Self.updateBufferCap))
@@ -286,17 +322,21 @@ public final class ReceiverControl {
             }
         }
         connection.start()
+        // Kept until it connects, for the search or the next try should it not.
         for command in pending { connection.send(command.line) }
-        pending = []
     }
 
     private func handle(_ update: ReceiverConnection.Update, from connection: ReceiverConnection) {
         switch update {
         case .connected:
+            pending = []
             // Answers come first, so the model starts from the receiver's state.
             for query in statusQueries { connection.send(query) }
         case .line(let line, let text):
-            if case .connecting(let name) = status { set(.connected(name)) }
+            if case .connecting(let name) = status {
+                known = receiver
+                set(.connected(name))
+            }
             switch line {
             case .event(let event):
                 if event == .input(nil) { ignore("an input it has no name for: \(text)") }
@@ -314,8 +354,47 @@ public final class ReceiverControl {
                 ignore("a line that isn't printable ASCII")
             }
         case .ended(let reason):
+            let wasConnected = if case .connected = status { true } else { false }
+            let target = receiver
             endConnection()
-            fail("\(reason)")
+            ended(reason, at: target, wasConnected: wasConnected)
+        }
+    }
+
+    /// After a connection ends: one that had answered and dropped is tried again, as is a try
+    /// after a drop with tries left; a try of the known address that didn't answer searches.
+    /// Anything else, and an end that waiting won't change, is unreachable (ADR 0229).
+    private func ended(
+        _ reason: ReceiverConnection.End,
+        at target: (address: LocalNetwork.IPAddress, name: String)?, wasConnected: Bool
+    ) {
+        let triesLeft: Int? =
+            if wasConnected {
+                Self.reconnectTries - 1
+            } else if case .again(let left) = attempt, left > 0 {
+                left - 1
+            } else {
+                nil
+            }
+        if let target, let triesLeft, reason.mayPass {
+            return reconnect(to: target, triesLeft: triesLeft)
+        }
+        if case .known = attempt, !wasConnected { return search() }
+        fail("\(reason)")
+    }
+
+    /// Connects to `target` again after `reconnectSeconds`. Commands given meanwhile wait.
+    private func reconnect(
+        to target: (address: LocalNetwork.IPAddress, name: String), triesLeft: Int
+    ) {
+        set(.connecting(target.name))
+        let session = session
+        reconnecting = Task {
+            // Cancelled when the receiver is stopped or a command connects first; the guard sees it.
+            try? await Task.sleep(nanoseconds: UInt64(reconnectSeconds * 1e9))
+            guard session == self.session, !Task.isCancelled else { return }
+            reconnecting = nil
+            connect(to: target.address, name: target.name, attempt: .again(triesLeft: triesLeft))
         }
     }
 

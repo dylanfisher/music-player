@@ -77,7 +77,6 @@ private final class ProblemLog: @unchecked Sendable {
     var all: [ReceiverControl.Problem] { lock.withLock { heard } }
 }
 
-/// A control aimed at `port`, with what it reported.
 /// What a fake discovery finds, which a test can change, and how often it ran.
 private final class Discovery: @unchecked Sendable {
     private let lock = NSLock()
@@ -103,6 +102,8 @@ private final class Discovery: @unchecked Sendable {
     }
 }
 
+/// A control aimed at `port`, with what it reported. It tries a dropped connection again
+/// sooner than the app does, so tests don't wait.
 @MainActor
 private func control(
     port: UInt16, renderers: [Renderer] = [denon()], fallback: String? = nil,
@@ -112,7 +113,7 @@ private func control(
     let log = ProblemLog()
     let control = ReceiverControl(
         discover: { discovery.run() }, fallback: { fallback.flatMap(IPAddress.init) },
-        interfaces: { interfaces }, problem: log.add, port: port)
+        interfaces: { interfaces }, problem: log.add, port: port, reconnectSeconds: 0.05)
     return (control, log)
 }
 
@@ -284,7 +285,7 @@ private func isUnreachable(_ control: ReceiverControl) -> Bool {
     #expect(discovery.runs == 2)
 }
 
-@MainActor @Test func aDroppedConnectionIsFoundAgainOnlyByACommand() async throws {
+@MainActor @Test func aDroppedConnectionIsTriedAgainAtItsAddressWithoutASearch() async throws {
     let receiver = try await SimulatedReceiver()
     defer { receiver.stop() }
     let discovery = Discovery([denon()])
@@ -292,18 +293,57 @@ private func isUnreachable(_ control: ReceiverControl) -> Bool {
     control.start()
     let peer = try await connected(control, log, receiver)
     peer.close()
-    try await wait(control, log, "unreachable") { isUnreachable(control) }
-    #expect(log.all.count == 1)
-    try await Task.sleep(nanoseconds: 300_000_000)
-    #expect(receiver.server.connectionCount == 1)
-    #expect(discovery.runs == 1)
-    // The command searches again, since the receiver may have moved, then is sent.
-    control.run(.mute(true))
     let second = try await receiver.peer(1)
-    #expect(try await second.lines(1) == ["MUON"])
-    #expect(discovery.runs == 2)
+    #expect(control.status == .connecting("AVR-X1800H"))
+    // A command while it tries again goes out on the new connection, with the queries, in
+    // whichever order the connection's opening and the command reached the control.
+    control.run(.mute(true))
+    #expect(Set(try await second.lines(6)) == ["MUON", "PW?", "MV?", "MU?", "SI?", "MS?"])
     try await second.send("MUON\r")
     try await wait(control, log, "connected again") { control.status == .connected("AVR-X1800H") }
+    #expect(control.state.isMuted == true)
+    #expect(discovery.runs == 1)
+    #expect(log.all == [])
+}
+
+@MainActor @Test func aReceiverThatStaysAwayIsUnreachableAfterItsTries() async throws {
+    let receiver = try await SimulatedReceiver()
+    defer { receiver.stop() }
+    let discovery = Discovery([denon()])
+    let (control, log) = control(port: receiver.port, discovery: discovery)
+    control.start()
+    _ = try await connected(control, log, receiver)
+    receiver.stop()
+    try await wait(control, log, "unreachable") { isUnreachable(control) }
+    #expect(log.all.count == 1)
+    #expect(log.all.first?.description.contains("refused") == true, "\(log.all)")
+    #expect(discovery.runs == 1)
+    // The owner's command tries the address it answered at, which refuses, then searches.
+    control.run(.volumeUp)
+    try await wait(control, log, "a second report") { log.all.count == 2 }
+    #expect(discovery.runs == 2)
+}
+
+@MainActor @Test func aCommandTriesTheAddressTheReceiverAnsweredAtBeforeSearching() async throws {
+    let receiver = try await SimulatedReceiver()
+    defer { receiver.stop() }
+    let discovery = Discovery([denon()])
+    let (control, log) = control(port: receiver.port, discovery: discovery)
+    control.start()
+    let peer = try await connected(control, log, receiver)
+    peer.close()
+    // The try after the drop finds the slot taken, which isn't tried again.
+    _ = try await receiver.peer(1)
+    try await wait(control, log, "unreachable") { isUnreachable(control) }
+    #expect(log.all == [.unreachable("\(ReceiverConnection.End.silent)")])
+    try await Task.sleep(nanoseconds: 300_000_000)
+    #expect(receiver.server.connectionCount == 2)
+    control.run(.mute(true))
+    let third = try await receiver.peer(2)
+    #expect(try await third.lines(1) == ["MUON"])
+    try await third.send("MUON\r")
+    try await wait(control, log, "connected again") { control.status == .connected("AVR-X1800H") }
+    #expect(discovery.runs == 1)
 }
 
 @MainActor @Test func aReceiverNotFoundAtFirstIsFoundByACommand() async throws {

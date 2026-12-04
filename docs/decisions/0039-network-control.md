@@ -6,7 +6,9 @@
 - **Amended by:** [0093](0093-signal-path-stages-sonos-groups-receiver-keys.md):
   `receiver.enabled` also takes the volume keys, and the address sits under a disclosure;
   [0214](0214-the-web-remote-server.md): the web remote advertises and browses
-  `_music-player._tcp`, so `Info.plist` names it in `NSBonjourServices`.
+  `_music-player._tcp`, so `Info.plist` names it in `NSBonjourServices`;
+  [0229](0229-riding-out-a-receiver-dropout.md): a dropped receiver connection is tried
+  again, and a command tries the last address before searching
 
 ## Context
 

@@ -52,6 +52,16 @@ final class ReceiverConnection: @unchecked Sendable {
         case silent
         case flooding
 
+        /// Whether trying again later may connect: a receiver whose network restarts refuses,
+        /// drops or doesn't answer for a while. A silent one has its control slot taken by
+        /// another app, which a try would fight for, and the rest are a receiver misbehaving.
+        var mayPass: Bool {
+            switch self {
+            case .refused, .dropped, .timedOut: true
+            case .silent, .overlongLine, .flooding: false
+            }
+        }
+
         var description: String {
             switch self {
             case .refused(let why): "it refused the connection (\(why))"
