@@ -27,7 +27,6 @@ import Snapshot
 import TagEditor
 import TagWriter
 import UPnPOutput
-import WindowPlacement
 
 private let logger = moduleLogger()
 
@@ -264,17 +263,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } catch {
             fail("The library couldn't open", error)
         }
-    }
-
-    /// Every other window opens where it was left, or centered on the main window's screen,
-    /// and its frame goes to the state file as it changes (ADR 0158).
-    private func keepWindowFrames(_ state: StateStore<AppState>, _ saver: LayoutSaver) {
-        let placed = PlacedWindows.shared
-        placed.frames = state[\.windowFrames].frames.mapValues(\.rect)
-        placed.framesChanged = { frames in
-            saver.set(\.windowFrames, WindowFrames(frames.mapValues(WindowFrame.init)))
-        }
-        placed.anchor = { [weak self] in self?.window?.window }
     }
 
     /// The file of the track the engine has loaded.
