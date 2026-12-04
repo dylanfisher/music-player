@@ -37,6 +37,11 @@ public struct SettingsActions {
     public var backUpNow: () async -> Void
     /// Restore… on a snapshot: asks first, then relaunches into it.
     public var restoreSnapshot: (LibraryDatabase.Snapshot) -> Void
+    /// Whether the macOS service that opens Apple Music from the Play key is off from the next
+    /// login, as the Media Keys section shows it (ADR 0229).
+    public var playKeyStopped: () throws -> Bool
+    /// Turns that service off, or back on.
+    public var stopPlayKey: (Bool) throws -> Void
 
     public init(
         openConfigFile: @escaping () -> Void, revealConfigFile: @escaping () -> Void,
@@ -50,7 +55,8 @@ public struct SettingsActions {
         showHealth: @escaping () -> Void,
         libraryDatabase: @escaping () async throws -> LibraryDatabase,
         revealIndex: @escaping () -> Void, backUpNow: @escaping () async -> Void,
-        restoreSnapshot: @escaping (LibraryDatabase.Snapshot) -> Void
+        restoreSnapshot: @escaping (LibraryDatabase.Snapshot) -> Void,
+        playKeyStopped: @escaping () throws -> Bool, stopPlayKey: @escaping (Bool) throws -> Void
     ) {
         self.openConfigFile = openConfigFile
         self.revealConfigFile = revealConfigFile
@@ -71,5 +77,7 @@ public struct SettingsActions {
         self.revealIndex = revealIndex
         self.backUpNow = backUpNow
         self.restoreSnapshot = restoreSnapshot
+        self.playKeyStopped = playKeyStopped
+        self.stopPlayKey = stopPlayKey
     }
 }

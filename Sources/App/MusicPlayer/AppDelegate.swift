@@ -257,6 +257,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             showConfigProblems()
             settings.startWatching()
+            askAboutPlayKey()
         } catch LibraryError.rescanDeclined {
             // Quit at the rescan question, which left the index as it was.
             NSApp.terminate(nil)

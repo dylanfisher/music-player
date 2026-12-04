@@ -180,7 +180,8 @@ private func select(_ field: DiscogsField, in pane: TaggingPane) {
                     indexPath: "/tmp/library.sqlite", indexBytes: 0, snapshots: [],
                     lastProblem: nil)
             },
-            revealIndex: {}, backUpNow: {}, restoreSnapshot: { _ in }),
+            revealIndex: {}, backUpNow: {}, restoreSnapshot: { _ in }, playKeyStopped: { false },
+            stopPlayKey: { _ in }),
         remote: remoteControls(), value: value, set: { _, _ in })
     defer { controller.window.close() }
     #expect(controller.tagging == nil, "made as it's first shown")

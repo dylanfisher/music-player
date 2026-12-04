@@ -82,8 +82,9 @@ public final class GeneralModel {
 
     /// The panes' groups of rows, each in a titled box, by what the setting's key starts with.
     enum Section: CaseIterable {
-        /// The Playback pane's.
-        case output, playCounts
+        /// The Playback pane's; Media Keys has no setting of its own, only the system's (ADR
+        /// 0229).
+        case output, playCounts, mediaKeys
         case sync, receiver, downloads
         /// The Remote pane's, above its pairing.
         case remote
@@ -102,6 +103,7 @@ public final class GeneralModel {
             switch self {
             case .output: "Audio Output"
             case .playCounts: "Play Counts"
+            case .mediaKeys: "Media Keys"
             case .browsing: "Browsing"
             case .database: "Database"
             case .sync: "Sync"
@@ -124,6 +126,7 @@ public final class GeneralModel {
         var prefixes: [String] {
             return switch self {
             case .output: ["output."]
+            case .mediaKeys: []
             case .playCounts: ["playback."]
             // `library.` is every library key's prefix, so a new one shows here until it's
             // given a section.
@@ -190,13 +193,14 @@ public final class GeneralModel {
     /// A row for each setting the window shows; the rest are edited in the config file.
     public let rows: [Row]
     /// The sections in order, each with its rows in schema order; the Watched Folders pane
-    /// shows the watched folders in a list of their own.
+    /// shows the watched folders in a list of their own. A section without rows is left out,
+    /// but for Media Keys, whose pane adds its one row.
     var sections: [(section: Section, rows: [Row])] {
         let shown = Dictionary(
             grouping: rows.filter { ![.folders, .renderer].contains($0.control) },
             by: { Section(key: $0.key) })
         return Section.allCases.compactMap { section in
-            shown[section].map { (section, $0) }
+            (shown[section] ?? (section == .mediaKeys ? [] : nil)).map { (section, $0) }
         }
     }
     /// The watched folders' row, which the Watched Folders pane shows.
