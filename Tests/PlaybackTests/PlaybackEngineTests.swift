@@ -59,8 +59,17 @@ private final class FakeOutput: Output, @unchecked Sendable {
     func close() {}
 }
 
-private func playing(_ urls: [URL], _ output: FakeOutput) async -> PlaybackEngine {
-    let engine = PlaybackEngine(output: output, shuffled: { $0.reversed() })
+private final class Clock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = 1000.0
+    var now: Double { lock.withLock { time } }
+    func advance(_ seconds: Double) { lock.withLock { time += seconds } }
+}
+
+private func playing(
+    _ urls: [URL], _ output: FakeOutput, clock: Clock = Clock()
+) async -> PlaybackEngine {
+    let engine = PlaybackEngine(output: output, shuffled: { $0.reversed() }, now: { clock.now })
     await engine.setQueue(urls)
     await engine.play()
     return engine
@@ -192,25 +201,68 @@ private func playing(_ urls: [URL], _ output: FakeOutput) async -> PlaybackEngin
         ])
 }
 
-@Test func losingTheDevicePausesAndPlayResumesWhereItWas() async {
+@Test func losingTheDevicePausesAndItsReturnResumesWhereItWas() async {
     let output = FakeOutput()
-    let engine = await playing(urls, output)
+    let clock = Clock()
+    let engine = await playing(urls, output, clock: clock)
     await engine.handle(.trackStarted(1, info))
     await engine.handle(.deviceLost(1, positionSeconds: 42))
     #expect(await engine.state.status == .paused)
     #expect(await engine.state.device == .lost)
     #expect(await engine.position() == 42)
-
-    await engine.handle(.deviceReturned)
-    #expect(await engine.state.device == .returned)
     _ = output.takeCalls()
-    await engine.play()
+
+    clock.advance(PlaybackEngine.resumeWithinSeconds)
+    let seen = await published(engine) { await engine.handle(.deviceReturned()) }
+    #expect(seen.map(\.event) == [.resumed, .deviceReturned])
+    #expect(seen.last?.state.status == .playing)
     #expect(
         output.takeCalls() == [
             .load(3, urls[0], startSeconds: 42, playing: true), .setNext(4, urls[1]),
         ])
     await engine.handle(.trackStarted(3, info))
     #expect(await engine.state.device == .connected)
+}
+
+@Test func aDeviceBackAfterTheResumeWindowStaysPausedUntilPlay() async {
+    let output = FakeOutput()
+    let clock = Clock()
+    let engine = await playing(urls, output, clock: clock)
+    await engine.handle(.trackStarted(1, info))
+    await engine.handle(.deviceLost(1, positionSeconds: 42))
+    _ = output.takeCalls()
+    clock.advance(PlaybackEngine.resumeWithinSeconds + 1)
+    await engine.handle(.deviceReturned())
+    #expect(await engine.state.device == .returned)
+    #expect(await engine.state.status == .paused)
+    #expect(output.takeCalls() == [])
+    await engine.play()
+    #expect(output.takeCalls().first == .load(3, urls[0], startSeconds: 42, playing: true))
+}
+
+@Test func aPauseDuringTheLossKeepsTheReturnPaused() async {
+    let output = FakeOutput()
+    let engine = await playing(urls, output)
+    await engine.handle(.trackStarted(1, info))
+    await engine.handle(.deviceLost(1, positionSeconds: 42))
+    // Paused already, the press still says the owner wants it paused.
+    await engine.pause()
+    _ = output.takeCalls()
+    await engine.handle(.deviceReturned())
+    #expect(await engine.state.status == .paused)
+    #expect(output.takeCalls() == [])
+}
+
+@Test func aDeviceLostWhilePausedStaysPausedOnItsReturn() async {
+    let output = FakeOutput()
+    let engine = await playing(urls, output)
+    await engine.handle(.trackStarted(1, info))
+    await engine.pause()
+    await engine.handle(.deviceLost(1, positionSeconds: 42))
+    _ = output.takeCalls()
+    await engine.handle(.deviceReturned())
+    #expect(await engine.state.status == .paused)
+    #expect(output.takeCalls() == [])
 }
 
 @Test func aSpotReadsThePlaceAndRestoringItLoadsThereWithoutStopping() async {
@@ -1199,8 +1251,10 @@ private func eventually(_ what: String, _ check: @escaping @Sendable () async ->
 
 /// Playing on `renderer`, which is lost 42 s into the first track, and the engine fallen back
 /// to `device`.
-private func fallenBack(_ renderer: FakeOutput, to device: FakeOutput) async -> PlaybackEngine {
-    let engine = await playing(urls, renderer)
+private func fallenBack(
+    _ renderer: FakeOutput, to device: FakeOutput, clock: Clock = Clock()
+) async -> PlaybackEngine {
+    let engine = await playing(urls, renderer, clock: clock)
     await engine.handle(.trackStarted(1, info))
     await engine.handle(.deviceLost(1, positionSeconds: 42))
     _ = renderer.takeCalls()
@@ -1235,14 +1289,31 @@ private func fallenBack(_ renderer: FakeOutput, to device: FakeOutput) async -> 
     #expect(renderer.takeCalls() == [])
 }
 
-@Test func theLostOutputsReturnMovesPlaybackBackStillPaused() async {
+@Test func theLostOutputsReturnMovesPlaybackBackAndResumes() async {
     let renderer = FakeOutput()
     let device = FakeOutput()
     let engine = await fallenBack(renderer, to: device)
     let updates = await Updates(engine)
+    renderer.emit.yield(.deviceReturned())
+    #expect(await eventually { updates.events == [.resumed, .deviceReturned] })
+    #expect(device.takeCalls() == [.stop])
+    #expect(
+        renderer.takeCalls() == [
+            .load(3, urls[0], startSeconds: 42, playing: false), .setNext(4, urls[1]), .play,
+        ])
+    #expect(await engine.state.status == .playing)
+}
+
+@Test func theLostOutputsLateReturnMovesPlaybackBackStillPaused() async {
+    let renderer = FakeOutput()
+    let device = FakeOutput()
+    let clock = Clock()
+    let engine = await fallenBack(renderer, to: device, clock: clock)
+    clock.advance(PlaybackEngine.resumeWithinSeconds + 1)
+    let updates = await Updates(engine)
     // The lost output's other events don't count.
     renderer.emit.yield(.failed(nil, Broken()))
-    renderer.emit.yield(.deviceReturned)
+    renderer.emit.yield(.deviceReturned())
     await eventually("playback back on the renderer") { await engine.state.device == .returned }
     #expect(updates.events == [.deviceReturned])
     #expect(device.takeCalls() == [.stop])
@@ -1264,7 +1335,7 @@ private func fallenBack(_ renderer: FakeOutput, to device: FakeOutput) async -> 
     device.setPosition(OutputPosition(item: 3, seconds: 50))
     _ = device.takeCalls()
     let updates = await Updates(engine)
-    renderer.emit.yield(.deviceReturned)
+    renderer.emit.yield(.deviceReturned())
     #expect(await eventually { updates.events == [.deviceReturned] })
     #expect(device.takeCalls() == [.stop])
     #expect(
@@ -1280,7 +1351,7 @@ private func fallenBack(_ renderer: FakeOutput, to device: FakeOutput) async -> 
     let device = FakeOutput()
     let engine = await fallenBack(renderer, to: device)
     await engine.use(device)
-    renderer.emit.yield(.deviceReturned)
+    renderer.emit.yield(.deviceReturned())
     // Long enough for the return to have been handled.
     try? await Task.sleep(nanoseconds: 100_000_000)
     #expect(renderer.takeCalls() == [])
@@ -1317,7 +1388,7 @@ private func fallenBack(_ renderer: FakeOutput, to device: FakeOutput) async -> 
     #expect(renderer.takeCalls() == [])
     #expect(await engine.position() == 50)
     // Its return is the current output's, and Play loads there where it was.
-    renderer.emit.yield(.deviceReturned)
+    renderer.emit.yield(.deviceReturned())
     await eventually("the return") { await engine.state.device == .returned }
     await engine.play()
     #expect(renderer.takeCalls().first == .load(5, urls[0], startSeconds: 50, playing: true))

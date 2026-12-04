@@ -1039,7 +1039,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         } else if deviceMissing, provider.isConnected() {
             deviceMissing = false
             provider.deviceReturned()
-            emit(.deviceReturned)
+            emit(.deviceReturned())
         }
     }
 
@@ -1055,7 +1055,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
             "\(returnTo.provider.deviceName, privacy: .public) is back, so output returns to it")
         returnTo.provider.deviceReturned()
         use(returnTo, remembering: false)
-        if reporting { emit(.deviceReturned) }
+        if reporting { emit(.deviceReturned()) }
         returnContinuation.yield(uid)
     }
 
@@ -1101,7 +1101,10 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         signalDirty = true
         deviceMissing = false
         failedResume = nil
-        if wasMissing, next.provider.isConnected() { emit(falling ? .fellBack : .deviceReturned) }
+        // A device the user chose in place of the lost one doesn't resume (ADR 0229).
+        let back = OutputEvent.deviceReturned(
+            resuming: !remembering || next.provider === previous.provider)
+        if wasMissing, next.provider.isConnected() { emit(falling ? .fellBack : back) }
         guard let resume else { return }
         loadTrack(
             resume.item, startSeconds: resume.seconds, playing: wasPlaying, announcing: false)

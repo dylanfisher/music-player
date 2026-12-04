@@ -26,6 +26,10 @@ public actor PlaybackEngine {
     private var resumeSeconds: Double?
     /// The output lost while in use, after `fallBack(to:)`: its return moves playback back to it.
     private var lostOutput: (any Output)?
+    /// When a loss paused what played, until Play, Pause or Stop: the lost output's return
+    /// within `resumeWithinSeconds` plays again.
+    private var pausedByLossAt: Double?
+    private let now: @Sendable () -> Double
     /// Tracks that failed since one last started. Once it reaches `failureLimit`, or the queue's
     /// length, the engine stops instead of trying more.
     private var failuresInARow: [FailedTrack] = []
@@ -54,13 +58,20 @@ public actor PlaybackEngine {
     /// "Previous" within this many seconds of a track's start goes back a track; later, it
     /// restarts the track.
     private static let restartThresholdSeconds = 3.0
+    /// How long after a loss the output's return resumes what the loss paused: a receiver whose
+    /// network restarts is back within a minute, and one switched off and on again later
+    /// shouldn't start playing by itself (ADR 0229).
+    static let resumeWithinSeconds = 120.0
 
-    /// `shuffled` returns its argument in a random order; tests pass a fixed one.
+    /// `shuffled` returns its argument in a random order, and `now` is the time in seconds;
+    /// tests pass fixed ones.
     public init(
-        output: any Output, shuffled: @escaping @Sendable ([Int]) -> [Int] = { $0.shuffled() }
+        output: any Output, shuffled: @escaping @Sendable ([Int]) -> [Int] = { $0.shuffled() },
+        now: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime }
     ) {
         self.output = output
         self.shuffled = shuffled
+        self.now = now
         reading.insert(ObjectIdentifier(output))
         Self.read(output, into: self)
     }
@@ -90,6 +101,7 @@ public actor PlaybackEngine {
     /// When it replaces a lost output, or keeps the fallback from one as the choice, the loss is
     /// over: the device reads connected, and `outputChanged` says so.
     public func use(_ newOutput: any Output) {
+        pausedByLossAt = nil
         let replacesLost = state.device == .lost && (newOutput !== output || lostOutput != nil)
         move(to: newOutput)
         guard replacesLost else { return }
@@ -150,7 +162,7 @@ public actor PlaybackEngine {
             resumeSeconds = seconds
             cursor = item.position
         }
-        if state.status == .playing { state.status = .paused }
+        pauseForLoss()
         state.device = .lost
         publish(.deviceLost)
     }
@@ -297,6 +309,7 @@ public actor PlaybackEngine {
     }
 
     public func play() {
+        pausedByLossAt = nil
         switch state.status {
         case .playing: return
         case .paused where currentItem != nil && resumeSeconds == nil:
@@ -311,6 +324,7 @@ public actor PlaybackEngine {
     }
 
     public func pause() {
+        pausedByLossAt = nil
         guard state.status == .playing else { return }
         output.pause()
         state.status = .paused
@@ -322,6 +336,7 @@ public actor PlaybackEngine {
     }
 
     public func stop() {
+        pausedByLossAt = nil
         guard state.status != .stopped else { return }
         if let currentItem { cursor = currentItem.position }
         unload()
@@ -614,6 +629,24 @@ public actor PlaybackEngine {
         output.setNext(OutputItem(id: lastItemID, url: queue.url(at: position)))
     }
 
+    /// A loss pauses what plays, and notes when, for the output's return to resume it.
+    private func pauseForLoss() {
+        guard state.status == .playing else { return }
+        state.status = .paused
+        pausedByLossAt = now()
+    }
+
+    /// The lost output returned: what the loss paused plays again, if it came back soon enough
+    /// and nobody has pressed Play, Pause or Stop or chosen another device since (ADR 0229).
+    private func resumeAfterLoss(_ resuming: Bool) {
+        guard let since = pausedByLossAt else { return }
+        pausedByLossAt = nil
+        guard resuming, state.status == .paused, now() - since <= Self.resumeWithinSeconds else {
+            return
+        }
+        play()
+    }
+
     private func unload() {
         if currentItem != nil || resumeSeconds != nil { output.stop() }
         forgetLoaded()
@@ -629,9 +662,10 @@ public actor PlaybackEngine {
 
     private func handle(_ event: OutputEvent, from id: ObjectIdentifier) {
         if let lostOutput, id == ObjectIdentifier(lostOutput) {
-            guard case .deviceReturned = event else { return }
+            guard case .deviceReturned(let resuming) = event else { return }
             move(to: lostOutput)
             if state.device == .lost { state.device = .returned }
+            resumeAfterLoss(resuming)
             return publish(.deviceReturned)
         }
         guard id == ObjectIdentifier(output) else { return }
@@ -740,12 +774,13 @@ public actor PlaybackEngine {
                 resumeSeconds = 0
             }
             nextItem = nil
-            if state.status == .playing { state.status = .paused }
+            pauseForLoss()
             state.device = .lost
             publish(.deviceLost)
-        case .deviceReturned:
+        case .deviceReturned(let resuming):
             guard state.device == .lost else { return }
             state.device = .returned
+            resumeAfterLoss(resuming)
             publish(.deviceReturned)
         case .fellBack: publish(.fellBack)
         case .seekFailed(let id, let seconds):

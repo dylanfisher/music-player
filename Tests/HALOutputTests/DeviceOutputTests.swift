@@ -210,7 +210,7 @@ func contiguousFrames(of album: RampAlbum, from first: Int = 0, in samples: [Int
     #expect(after.count == album.trackFrames[0] - from)
 }
 
-@Test func losingTheDevicePausesAndItsReturnLetsPlaybackResume() async throws {
+@Test func losingTheDevicePausesAndItsReturnResumes() async throws {
     let album = try album(96_000, 24)
     let rig = try await Rig(speed: 1)
     await rig.engine.setQueue(album.tracks)
@@ -228,9 +228,9 @@ func contiguousFrames(of album: RampAlbum, from first: Int = 0, in samples: [Int
     rig.device.plugIn()
     let returned = try await rig.wait { $0.event == .deviceReturned }
     #expect(returned.state.device == .returned)
+    #expect(returned.state.status == .playing)
     #expect(rig.device.defaultsRestoredCount == 1)
 
-    await rig.engine.play()
     try await rig.wait(for: .finished)
     // Faded in, since it carries on mid-track.
     let resumed = try #require(rig.device.captured.last)

@@ -285,16 +285,14 @@ private func fellBackFromTheDAC(playing: Bool) async throws -> (TwoDevices, resu
     #expect(rig.speakers.openedSessionCount == 0)
 }
 
-@Test func theDeviceFallenBackFromGetsOutputBackStillPaused() async throws {
+@Test func theDeviceFallenBackFromGetsOutputBackAndResumes() async throws {
     let (rig, _) = try await fellBackFromTheDAC(playing: true)
     rig.dac.plugIn()
     #expect(try await rig.returns.next() == "DAC")
     try await rig.wait(for: .deviceReturned)
     try await rig.waitForSink("DAC")
-    #expect(await rig.engine.state.status == .paused)
-    #expect(await rig.engine.state.device == .returned)
+    #expect(await rig.engine.state.status == .playing)
 
-    await rig.engine.play()
     try await rig.wait(for: .finished)
     #expect(rig.speakers.captured.isEmpty)
     #expect(rig.dac.captured.count == 2)

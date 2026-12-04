@@ -1190,7 +1190,7 @@ private final class SpareOutput: Output, @unchecked Sendable {
     func close() {}
 }
 
-@Test func aLostRendererTheEngineFellBackFromGetsPlaybackBackWhenItAnswers() async throws {
+@Test func aLostRendererTheEngineFellBackFromGetsPlaybackBackAndPlaysWhenItAnswers() async throws {
     let fake = try await FakeRenderer.denon()
     // The engine reads the events itself, so no log shares them.
     let output = try RendererOutput(
@@ -1214,15 +1214,18 @@ private final class SpareOutput: Output, @unchecked Sendable {
         }
         if event == .deviceReturned { break }
     }
-    #expect(events.suffix(3) == [.deviceLost, .fellBack, .deviceReturned])
-    #expect(await engine.state.status == .paused)
-    // Back on the renderer, which is handed the track again, paused where it was lost.
-    await eventually("the track handed over again") {
-        fake.actions.filter { $0 == "SetAVTransportURI" }.count == 2
+    // Back soon after the loss, so playing again (ADR 0229).
+    #expect(events.suffix(4) == [.deviceLost, .fellBack, .resumed, .deviceReturned])
+    #expect(await engine.state.status == .playing)
+    // Back on the renderer, which is handed the track again and told to play it.
+    await eventually("the track handed over again and played") {
+        let handedAgain = fake.actions.split(
+            separator: "SetAVTransportURI", omittingEmptySubsequences: false
+        ).dropFirst(2)
+        return handedAgain.first?.contains("Play") == true
     }
     // An action is recorded before its fetch, which closing the output would cut short.
     await eventually("the track fetched again") { fake.fetched.count == 2 }
-    #expect(!fake.actions.suffix(3).contains("Play"))
 }
 
 /// The head and body `GET path` gets from the server at `port`.

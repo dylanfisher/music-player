@@ -209,6 +209,7 @@ private final class Player: @unchecked Sendable {
         case .underrun(let frames): log("! underrun: \(frames) frames of silence")
         case .deviceLost:
             log("device lost: paused. Plug it back in, then press space to resume.")
+        case .deviceReturned where state.status == .playing: log("device is back: playing")
         case .deviceReturned: log("device is back: press space to resume")
         case .paused: log("paused")
         case .resumed: log("playing")

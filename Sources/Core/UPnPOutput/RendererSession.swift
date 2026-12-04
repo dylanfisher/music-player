@@ -739,7 +739,7 @@ actor RendererSession {
         guard lost, current == nil else { return }
         lost = false
         logger.notice("\(self.renderer.name, privacy: .public) answers again")
-        emit(.deviceReturned)
+        emit(.deviceReturned())
     }
 
     /// Searches for the renderer by its UDN after a loss, since a renderer that left and came

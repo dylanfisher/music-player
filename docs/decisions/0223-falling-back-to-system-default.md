@@ -6,6 +6,8 @@
   [0023](0023-failure-table.md) (the unplugged DAC's row and the rejected alternative),
   [0037](0037-device-profiles.md) (returning while the other device plays),
   [0045](0045-output-picker.md) (the check mark and the search)
+- **Amended by:** [0229](0229-riding-out-a-receiver-dropout.md): a return within 2 minutes
+  resumes what the loss paused
 
 ## Context
 

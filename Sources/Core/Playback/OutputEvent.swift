@@ -16,8 +16,9 @@ public enum OutputEvent: Sendable {
     /// The device went away. The output has dropped everything; playback can resume at
     /// `positionSeconds` into the item once the device is back.
     case deviceLost(OutputItem.ID?, positionSeconds: Double)
-    /// The lost device is connected again.
-    case deviceReturned
+    /// The lost device is connected again, or, with `resuming` false, the user chose another
+    /// device in its place, which ends the loss without resuming what it paused (ADR 0229).
+    case deviceReturned(resuming: Bool = true)
     /// After a loss, the output moved to another device the user didn't choose, with nothing
     /// loaded, and it goes back to the lost one when that returns (ADR 0223).
     case fellBack
