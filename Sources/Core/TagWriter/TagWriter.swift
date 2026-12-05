@@ -81,8 +81,17 @@ public struct TagWriter: Sendable {
         files: while next < paths.count {
             // A rewrite that stopped the batch starts no new file.
             if rewrites.hasStopped { break }
-            let group = next..<min(next + preparesAtOnce, paths.count)
-            next = group.upperBound
+            // A group ends before a file it already holds under another spelling, which is
+            // planned once the earlier one is written, against its new bytes.
+            var end = next
+            var held = Set<String>()
+            while end < min(next + preparesAtOnce, paths.count),
+                held.insert((paths[end] as NSString).standardizingPath).inserted
+            {
+                end += 1
+            }
+            let group = next..<end
+            next = end
             let preparedGroup = concurrently(group.count, atOnce: preparesAtOnce) {
                 [self] offset in
                 let index = group.lowerBound + offset

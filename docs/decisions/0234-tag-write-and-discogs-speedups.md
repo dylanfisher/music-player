@@ -26,8 +26,11 @@ written, rows, keys, scores and order.
   place run four at once (ADR 0108). Their results are taken in the batch's order, so chunks,
   rewrites, progress, log lines and failures come in the order and for the files they did. A
   group of four is planned together, so a batch stopped by a full disk or a rewrite may have
-  read up to three files it then doesn't write, reading only. ADR 0196 planned each file before
-  reading the next; that part is amended.
+  read up to three files it then doesn't write, reading only. A group ends before a path it
+  already holds under another spelling (compared standardized), so that file is planned after
+  the earlier one is written, against its new bytes, as before; hard links to one file under
+  different paths aren't covered. ADR 0196 planned each file before reading the next; that
+  part is amended.
 - **The hasher keeps its 4 MB read buffer** across the ranges of one copy, where it made one
   per range.
 - **`CatalogKey.fold` and `matchKey` fold ASCII text in one pass over its bytes,** as

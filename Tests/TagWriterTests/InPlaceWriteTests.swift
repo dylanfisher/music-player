@@ -407,6 +407,25 @@ func markers(_ writer: TagWriter) throws -> [String] {
     #expect(calls.all.filter { if case .read = $0 { true } else { false } }.count == 1)
     #expect(try source.read(50..<150) == Array(bytes[50..<150]), "past the kept read")
     #expect(calls.all.filter { if case .read = $0 { true } else { false } }.count == 2)
+    #expect(try source.read(0..<150) == Array(bytes[0..<150]), "across two kept reads")
+    #expect(calls.all.filter { if case .read = $0 { true } else { false } }.count == 3)
+}
+
+/// A source keeps reads up to what one `ByteReader` holds; one past that is read each time.
+@Test func aSourceKeepsReadsUpToItsCap() throws {
+    let cap = ByteReader.maximumRangeBytes
+    let url = try grownCopy(.flac, by: cap)
+    var writer = scratchWriter()
+    let calls = FileCalls(&writer)
+    let source = try MeteredSource(path: url.path, faults: writer.faults, keepsReads: true)
+    func reads() -> Int { calls.all.filter { if case .read = $0 { true } else { false } }.count }
+    _ = try source.read(0..<cap)
+    _ = try source.read(10..<20)
+    #expect(reads() == 1, "the cap's worth is kept")
+    let past = cap..<cap + 10
+    let bytes = try source.read(past)
+    #expect(try source.read(past) == bytes)
+    #expect(reads() == 3, "a read past the cap isn't kept")
 }
 
 /// Planning a write in place and reading it back each read the file once per open (ADR 0234):

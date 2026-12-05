@@ -290,3 +290,24 @@ private final class PreparesAtOnce: @unchecked Sendable {
 
     var most: Int { lock.withLock { mostSeen } }
 }
+
+/// A file named twice under two spellings, the second 1 or 2 files after the first, which ends
+/// a chunk: the second is planned after the first is written, so it's unchanged, as when files
+/// were planned one at a time (ADR 0234).
+@Test(arguments: [1, 2])
+func aFileNamedTwiceIsPlannedAfterItsFirstWrite(_ apart: Int) throws {
+    let broken = scratchFolder().appendingPathComponent("broken.flac")
+    try Data("not a flac".utf8).write(to: broken)
+    let chunk = try (0..<chunkFiles).map { _ in try paddedCopy(.flac) }
+    let between = try (1..<apart).map { _ in try paddedCopy(.flac) }
+    let last = chunk[chunkFiles - 1]
+    let again =
+        last.deletingLastPathComponent().path + "/./" + last.lastPathComponent
+    // The broken file shifts the chunk's end into the middle of a group of plans.
+    let paths = [broken.path] + chunk.map(\.path) + between.map(\.path) + [again]
+    let report = scratchWriter().write(titleEdit, to: paths)
+    #expect(report.failures.map(\.path) == [broken.path])
+    #expect(report.changed == (chunk + between).map(\.path))
+    #expect(report.unchanged == [again])
+    #expect(try tags(last).title == "Edited")
+}
