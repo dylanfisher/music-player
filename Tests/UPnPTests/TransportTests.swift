@@ -1,3 +1,4 @@
+import Fixtures
 import Foundation
 import Testing
 
@@ -165,4 +166,42 @@ private let track = DIDLTrack(
     #expect(
         document.contains("<dc:title>\(String(repeating: "x", count: DIDLTrack.tagCap))</dc:title>")
     )
+}
+
+@Test func aDTDIsFoundInAnyCaseAnywhereAsTheUppercasedCopyFoundIt() {
+    func wasDeclared(_ bytes: [UInt8]) -> Bool {
+        let upper = bytes.map { $0 >= 0x61 && $0 <= 0x7A ? $0 - 0x20 : $0 }
+        return upper.firstRange(of: Array("<!DOCTYPE".utf8)) != nil
+            || upper.firstRange(of: Array("<!ENTITY".utf8)) != nil
+    }
+    var documents = [
+        "<root/>", "<!DOCTYPE x><x/>", "<!doctype x><x/>", "<!DocType x><x/>",
+        "<?xml version=\"1.0\"?>\n  <!dOcTyPe x><x/>", "<!-- c --><!doctype x><x/>",
+        "<x><!-- <!doctype --></x>", "<x>&lt;!DOCTYPE</x>", "<x><!ENTITY</x>", "<x><!entity</x>",
+        "<x><!DOCTYP</x>", "<x><! DOCTYPE</x>", "<x><<!DOCTYPE</x>", "<!DOCTYPE", "<!DOCTYP",
+        "\u{FEFF}<!doctype x><x/>", " <!doctype x><x/>", "<x>\u{130}<!doctype</x>", "<",
+        "<x><!ENTITYx</x>", "<x>\u{17F}<!ENTİTY</x>",
+    ].map { Array($0.utf8) }
+    // Bytes near the needles, in both cases, past the ASCII range too, from a fixed seed.
+    let alphabet = Array("<!DOCTYPEdoctypeENTITYentity x".utf8) + [0x7B, 0xC4, 0xB0, 0xE0]
+    var random = SplitMix64(seed: 98)
+    for _ in 0..<3000 {
+        documents.append(
+            (0..<Int.random(in: 1...24, using: &random)).map { _ in
+                alphabet.randomElement(using: &random)!
+            })
+    }
+    for bytes in documents {
+        #expect(declaresEntities(bytes) == wasDeclared(bytes), "\(bytes)")
+    }
+    for text in [
+        "<!doctype x><x/>", "<?xml version=\"1.0\"?> <!DocType x><x/>", "<x><!-- <!entity --></x>",
+    ] {
+        #expect(throws: XMLProblem.declaresEntities) { try XMLTree.parse(Array(text.utf8)) }
+    }
+    for text in ["\u{FEFF}<!doctype x><x/>", " <!doctype x><x/>"] {
+        #expect(throws: XMLProblem.notUTF8XML("it has a NUL or a BOM, or doesn't start with <")) {
+            try XMLTree.parse(Array(text.utf8))
+        }
+    }
 }

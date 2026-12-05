@@ -35,10 +35,7 @@ struct XMLTree: Equatable {
         if let declared = declaredEncoding(bytes), declared.lowercased() != "utf-8" {
             throw .notUTF8XML("it declares the encoding \(declared)")
         }
-        let upper = bytes.map { $0 >= 0x61 && $0 <= 0x7A ? $0 - 0x20 : $0 }
-        guard upper.firstRange(of: Array("<!DOCTYPE".utf8)) == nil,
-            upper.firstRange(of: Array("<!ENTITY".utf8)) == nil
-        else { throw .declaresEntities }
+        guard !declaresEntities(bytes) else { throw .declaresEntities }
         let reader = TreeReader()
         let parser = XMLParser(data: Data(bytes))
         parser.shouldResolveExternalEntities = false
@@ -167,4 +164,27 @@ private final class TreeReader: NSObject, XMLParserDelegate {
         stop(parser, .declaresEntities)
         return nil
     }
+}
+
+/// Whether `<!DOCTYPE` or `<!ENTITY` is anywhere in `bytes`, ASCII letters in any case, read in
+/// place rather than from an uppercased copy of the document.
+func declaresEntities(_ bytes: [UInt8]) -> Bool {
+    var index = bytes.startIndex
+    while let open = bytes[index...].firstIndex(of: UInt8(ascii: "<")) {
+        let rest = bytes[open...]
+        if startsASCIIUppercased(rest, with: doctype) || startsASCIIUppercased(rest, with: entity) {
+            return true
+        }
+        index = open + 1
+    }
+    return false
+}
+
+private let doctype = Array("<!DOCTYPE".utf8)
+private let entity = Array("<!ENTITY".utf8)
+
+/// Whether `bytes`, a-z taken as A-Z, start with `prefix`.
+private func startsASCIIUppercased(_ bytes: ArraySlice<UInt8>, with prefix: [UInt8]) -> Bool {
+    bytes.count >= prefix.count
+        && zip(bytes, prefix).allSatisfy { ($0 >= 0x61 && $0 <= 0x7A ? $0 - 0x20 : $0) == $1 }
 }
