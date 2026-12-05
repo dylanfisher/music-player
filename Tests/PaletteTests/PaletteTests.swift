@@ -430,3 +430,30 @@ private func waitFor(_ condition: () -> Bool) async throws {
     #expect(PaletteQuery("song: dream").text == "song: dream")
     #expect(PaletteItem.Kind.track.queryPrefixes == "track: or t:")
 }
+
+/// Row heights are measured once a row and width, and follow new results and a new width.
+@MainActor @Test func rowHeightsFollowTheResultsAndTheWidth() async throws {
+    let palette = PaletteController(
+        model: PaletteModel(frecency: Frecency(VisitLog(visits: [])), now: { 0 }))
+    let window = NSWindow(
+        contentRect: NSRect(x: 0, y: 0, width: 300, height: 100), styleMask: [.titled],
+        backing: .buffered, defer: false)
+    let long = String(repeating: "A very long album title that wraps ", count: 4)
+    palette.show(
+        .goToItem, items: [item("Abba", .album), item(long, .album)], over: window, place: nil)
+    func expectMeasured() {
+        let width = palette.table.bounds.width
+        for row in palette.shown.indices {
+            let height = Double(palette.tableView(palette.table, heightOfRow: row))
+            #expect(height == PaletteRow.height(of: palette.shown[row], width: width))
+        }
+    }
+    expectMeasured()
+    #expect(palette.tableView(palette.table, heightOfRow: 1) > PaletteRow.minimumHeight)
+    await palette.model.setQuery("a very")
+    #expect(palette.shown.map(\.item.title) == [long])
+    expectMeasured()
+    palette.table.setFrameSize(NSSize(width: palette.table.bounds.width * 2, height: 100))
+    expectMeasured()
+    palette.close()
+}

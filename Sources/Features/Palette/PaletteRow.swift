@@ -18,6 +18,12 @@ final class PaletteRow: NSTableCellView {
     private let detail = NSTextField(labelWithString: "")
     private let chord = NSTextField(labelWithString: "")
     private var ranked: RankedItem?
+    /// The title as `show` made it, with its matched letters bold.
+    private var titleText = NSAttributedString()
+    /// The metrics `layout` last measured, and the width it measured them at.
+    private var measured: (width: Double, metrics: Metrics)?
+    /// Each kind's icon, made once.
+    private static var symbols: [PaletteItem.Kind: NSImage] = [:]
 
     init() {
         super.init(frame: .zero)
@@ -36,9 +42,9 @@ final class PaletteRow: NSTableCellView {
     func show(_ ranked: RankedItem) {
         self.ranked = ranked
         let item = ranked.item
-        icon.image = NSImage(
-            systemSymbolName: Self.symbol(item.kind), accessibilityDescription: nil)
-        title.attributedStringValue = Self.title(ranked)
+        icon.image = Self.icon(item.kind)
+        titleText = Self.title(ranked)
+        measured = nil
         detail.stringValue = item.detail ?? ""
         chord.stringValue = item.chord ?? ""
         updateColors()
@@ -58,8 +64,8 @@ final class PaletteRow: NSTableCellView {
         let secondary: NSColor =
             selected ? .alternateSelectedControlTextColor : .secondaryLabelColor
         title.textColor = primary
-        if let ranked {
-            let text = NSMutableAttributedString(attributedString: Self.title(ranked))
+        if ranked != nil {
+            let text = NSMutableAttributedString(attributedString: titleText)
             text.addAttribute(
                 .foregroundColor, value: primary, range: NSRange(location: 0, length: text.length))
             title.attributedStringValue = text
@@ -72,7 +78,10 @@ final class PaletteRow: NSTableCellView {
     override func layout() {
         super.layout()
         guard let ranked else { return }
-        let metrics = Self.metrics(ranked, width: bounds.width)
+        let metrics =
+            measured.flatMap { $0.width == bounds.width ? $0.metrics : nil }
+            ?? Self.metrics(ranked, title: titleText, width: bounds.width)
+        measured = (bounds.width, metrics)
         let middle = bounds.height / 2
         icon.frame = NSRect(
             x: Self.side, y: middle - Self.iconSize / 2, width: Self.iconSize, height: Self.iconSize
@@ -90,13 +99,18 @@ final class PaletteRow: NSTableCellView {
 
     /// The row's height for `width`, from the title's height where it wraps.
     static func height(of ranked: RankedItem, width: Double) -> Double {
-        max(minimumHeight, metrics(ranked, width: width).titleHeight + 14)
+        max(minimumHeight, metrics(ranked, title: title(ranked), width: width).titleHeight + 14)
     }
 
-    /// The widths the title, detail and chord take; the detail keeps up to a third of the row.
-    private static func metrics(_ ranked: RankedItem, width: Double) -> (
+    private typealias Metrics = (
         titleWidth: Double, titleHeight: Double, detailWidth: Double, chordWidth: Double
-    ) {
+    )
+
+    /// The widths the title, detail and chord take; the detail keeps up to a third of the row.
+    /// `title` is `title(ranked)`.
+    private static func metrics(_ ranked: RankedItem, title: NSAttributedString, width: Double)
+        -> Metrics
+    {
         let item = ranked.item
         let chordWidth =
             item.chord.map {
@@ -109,7 +123,7 @@ final class PaletteRow: NSTableCellView {
                 ceil(($0 as NSString).size(withAttributes: [.font: detailFont]).width) + 8
             } ?? 0)
         let titleWidth = max(40, room - detailWidth)
-        let bounds = title(ranked).boundingRect(
+        let bounds = title.boundingRect(
             with: NSSize(width: titleWidth, height: 1000),
             options: [.usesLineFragmentOrigin, .usesFontLeading])
         return (
@@ -125,6 +139,13 @@ final class PaletteRow: NSTableCellView {
             text.addAttribute(.font, value: bold, range: range)
         }
         return text
+    }
+
+    private static func icon(_ kind: PaletteItem.Kind) -> NSImage? {
+        if let image = symbols[kind] { return image }
+        let image = NSImage(systemSymbolName: symbol(kind), accessibilityDescription: nil)
+        symbols[kind] = image
+        return image
     }
 
     private static func symbol(_ kind: PaletteItem.Kind) -> String {

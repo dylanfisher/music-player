@@ -55,7 +55,11 @@ public final class PaletteController: NSObject, NSTextFieldDelegate, NSTableView
     private var shownAt: NSRect?
     /// The results the table shows, kept apart from the model's so the selected row's item can
     /// be read after the model has new ones.
-    private(set) var shown: [RankedItem] = []
+    private(set) var shown: [RankedItem] = [] {
+        didSet { heights = nil }
+    }
+    /// Each shown row's height, measured once at the table's width.
+    private var heights: (width: CGFloat, rows: [CGFloat?])?
 
     public init(model: PaletteModel) {
         self.model = model
@@ -408,7 +412,12 @@ public final class PaletteController: NSObject, NSTextFieldDelegate, NSTableView
     }
 
     public func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
-        PaletteRow.height(of: shown[row], width: tableView.bounds.width)
+        let width = tableView.bounds.width
+        if heights?.width != width { heights = (width, Array(repeating: nil, count: shown.count)) }
+        if let height = heights?.rows[row] { return height }
+        let height = PaletteRow.height(of: shown[row], width: width)
+        heights?.rows[row] = height
+        return height
     }
 
     public func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
