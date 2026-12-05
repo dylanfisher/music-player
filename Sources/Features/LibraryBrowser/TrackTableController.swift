@@ -49,6 +49,11 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
     private(set) var artViewer: ArtViewer?
     /// The model's `emptyText`, centered over the table, hidden while it's nil.
     let emptyLabel = NSTextField(labelWithString: "")
+    /// The headers' titles of the user's own (ADR 0239), which `setColumnTitles` sets.
+    var columnTitles = ColumnTitles()
+    /// Called with the titles a rename in the header's menu asks for. The headers change only
+    /// through `setColumnTitles`, once the config file has them.
+    var titlesChosen: (ColumnTitles) -> Void = { _ in }
     /// Called after every change of the selection, the keys' and a reload's too.
     var selectionChanged: () -> Void = {}
     /// A click in the Rating column: the clicked track and the stars to give it, 0 to clear.
@@ -161,8 +166,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
         let order = shown + TrackColumn.allCases.filter { !shown.contains($0) }
         for column in order {
             let tableColumn = NSTableColumn(identifier: columnIdentifier(column))
-            // Now Playing is too narrow for its name, which the menu and the tooltip give.
-            tableColumn.title = column == .nowPlaying ? "" : column.headerTitle
+            tableColumn.title = header(column)
             tableColumn.headerToolTip = column.title
             tableColumn.width =
                 layout.columns.first { $0.column == column }?.width
@@ -891,6 +895,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
+        addTitleItems(to: menu, for: clickedHeaderColumn())
         let visible = table.tableColumns.filter { !$0.isHidden }.count
         for column in TrackColumn.allCases {
             guard let tableColumn = table.tableColumn(withIdentifier: columnIdentifier(column))
@@ -898,7 +903,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
                 continue
             }
             let item = NSMenuItem(
-                title: column.title, action: #selector(toggleColumn(_:)), keyEquivalent: "")
+                title: menuTitle(column), action: #selector(toggleColumn(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = column.rawValue
             item.state = tableColumn.isHidden ? .off : .on

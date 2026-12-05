@@ -362,17 +362,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         browser.restorePlayback = { [weak self] spot in await self?.engine?.restore(spot) }
         browser.addToQueue = { [weak self] urls in self?.addToQueue(urls) }
         window.browserStateChanged = { [weak self] in self?.resumeSaver?.changed() }
-        browser.groupingsChosen = { [weak self] groupings in
-            do {
-                try settings.set(\.browserGroupings, to: groupings)
-            } catch {
-                self?.fail("Couldn't change the browser's columns", error)
-                return
-            }
-            // Here too, not only on the config's change: a file that didn't name the key held
-            // the default, which may be what was chosen, so nothing changed there.
-            Task { await browser.setGroupings(groupings) }
-        }
+        connectHeaderMenus(browser, settings)
         browser.selectionChanged = { [weak self] in self?.resumeSaver?.changed() }
         makeGoToListings(browser)
         browser.libraryRefreshed = { [weak self] in

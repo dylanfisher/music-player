@@ -412,6 +412,38 @@ private struct FolderSchema: SettingsSchema {
     }
 }
 
+@MainActor @Test func theColumnTitlesAreAnObjectByColumnThatABadValueBlocks() throws {
+    let schema = AppSettings()
+    // Written from the track table's header menu, so the settings window has no row for it.
+    #expect(schema.columnTitles.kind == .windowState)
+    let url = configURL()
+    try write("{\n  \"appearance.glass\": true\n}\n", to: url)
+    let settings = ConfigStore(schema, fileURL: url, check: { _, _, _ in nil }, creating: true)
+    #expect(settings[\.columnTitles] == ColumnTitles())
+
+    try settings.set(\.columnTitles, to: ColumnTitles([.communityRating: "Rating"]))
+    let text = try read(url)
+    #expect(text.contains(#""browser.columnTitles": {"#))
+    #expect(text.contains(#""communityRating" : "Rating""#), "\(text)")
+    let reread = ConfigStore(schema, fileURL: url, check: { _, _, _ in nil }, creating: false)
+    #expect(reread.problems.isEmpty)
+    #expect(reread[\.columnTitles] == ColumnTitles([.communityRating: "Rating"]))
+
+    for (value, problem) in [
+        (#"{"communityRating": "  "}"#, "communityRating: the title is empty"),
+        (#"{"stars": "Rating"}"#, "expected column titles by track column name"),
+        (#"["Rating"]"#, "expected column titles by track column name"),
+    ] {
+        try write(#"{"appearance.glass": true, "browser.columnTitles": \#(value)}"#, to: url)
+        let bad = ConfigStore(schema, fileURL: url, check: { _, _, _ in nil }, creating: false)
+        #expect(bad.blocked, "\(value)")
+        #expect(
+            bad.problems.map(\.description).joined().contains(problem),
+            "\(value): \(bad.problems.map(\.description))")
+        #expect(bad.fileValue(\.columnTitles) == nil)
+    }
+}
+
 @MainActor @Test func aFileThatCantBeReadIsAProblem() throws {
     let url = configURL()
     try write(#"{"a.count": 3}"#, to: url)

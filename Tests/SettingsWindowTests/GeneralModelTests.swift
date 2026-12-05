@@ -94,6 +94,7 @@ private var appearanceChoices: [SettingKind.Choice] {
         isBlocked: { false })
     let inTheFileOnly: Set<String> = [
         schema.networkScanReaders.key, schema.resume.key, schema.browserGroupings.key,
+        schema.columnTitles.key,
         schema.discogsDumpsFolder.key, schema.discogsCatalogPath.key, schema.discogsToken.key,
         schema.discogsMapping.key, schema.discogsSavedMappings.key,
         schema.discogsKeepExistingValues.key, schema.discogsSkipVideo.key,
@@ -363,7 +364,7 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
     let windowTitle = model.rows.first { $0.key == schema.windowTitle.key }
     #expect(titleFormat?.control != nil && titleFormat?.control == windowTitle?.control)
     let listed = sections.flatMap(\.rows).map(\.key)
-    #expect(listed.count == AppSettings().settings.count - 19)
+    #expect(listed.count == AppSettings().settings.count - 20)
     #expect(!listed.contains(AppSettings().resume.key))
     #expect(!listed.contains(AppSettings().browserGroupings.key))
     #expect(!listed.contains(AppSettings().watchedFolders.key))

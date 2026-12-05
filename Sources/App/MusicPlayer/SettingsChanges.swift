@@ -17,6 +17,33 @@ extension AppDelegate {
             AppCommands.all(), overrides: overrides, rules: AppMenus.rules(appName: appName))
     }
 
+    /// The header menus' choices, each written to the config file: the browser's groupings
+    /// (ADR 0106) and the track table's titles of the user's own (ADR 0239), which the
+    /// headers show from launch. Each is shown here too, not only on the config's change: a
+    /// file that didn't name the key held the default, which may be what was chosen, so nothing
+    /// changed there.
+    func connectHeaderMenus(_ browser: LibraryBrowser, _ settings: ConfigStore<AppSettings>) {
+        browser.groupingsChosen = { [weak self, weak browser] groupings in
+            do {
+                try settings.set(\.browserGroupings, to: groupings)
+            } catch {
+                self?.fail("Couldn't change the browser's columns", error)
+                return
+            }
+            Task { await browser?.setGroupings(groupings) }
+        }
+        browser.setColumnTitles(settings[\.columnTitles])
+        browser.columnTitlesChosen = { [weak self, weak browser] titles in
+            do {
+                try settings.set(\.columnTitles, to: titles)
+            } catch {
+                self?.fail("Couldn't rename the column", error)
+                return
+            }
+            browser?.setColumnTitles(titles)
+        }
+    }
+
     /// A toggle for each Boolean setting and a command for each choice, all through the config
     /// file, plus Settings…, Open Config File and Copy Default Config.
     func registerSettingCommands(_ dispatcher: CommandDispatcher) {
@@ -185,6 +212,9 @@ extension AppDelegate {
             let groupings = settings.fileValue(\.browserGroupings)
         {
             Task { await browser.setGroupings(groupings) }
+        }
+        if keys.contains(schema.columnTitles.key) {
+            browser?.setColumnTitles(settings[\.columnTitles])
         }
         if !keys.isDisjoint(with: TableAppearance.keys) {
             // The glass first: taking it off puts back the lists' rows, which the track table's
