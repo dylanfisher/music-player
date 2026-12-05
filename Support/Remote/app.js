@@ -2,9 +2,9 @@
 // `textContent`, never as markup. Logic that needs no page is in logic.js.
 import {
   RANGE_SIZE, SETTLE_MS, RangeCache, SearchQueue, EventParser, afterQueueEdit, backoff,
-  chooseMac, clock, failuresAfter, isSilent, keepsArrival, letterOffsets, libraryMac,
-  SENT_HOLD_MS, listChanged, nowAlbumKey, planFetches, sliderValue, playListArgument, positionNow, reach, scrubbed, startedAgo, tokenKey,
-  wantedRanges,
+  chooseMac, clock, failuresAfter, isSilent, keepsArrival, letterOffsets, libraryMac, macMenuOrder,
+  SENT_HOLD_MS, listChanged, nowAlbumKey, planFetches, sliderValue, playListArgument, positionNow, reach, scrubbed,
+  scrubSpeed, startedAgo, swipeAxis, swipeCommits, tokenKey, wantedRanges,
 } from "./logic.js";
 import { ICONS } from "./icons.js";
 
@@ -819,6 +819,48 @@ async function readAlbum(mac, album) {
 
 let seeking = false;
 
+/// Makes `input`, a range, follow a drag that starts anywhere on a taller strip around it, not
+/// only on its thumb, which on iOS is a small target that a touch beside it misses. The value
+/// moves with the finger from where it was, so a touch alone changes nothing: a stray tap
+/// can't put a volume at its loudest. It sends `slidestart` when a drag starts, `input` as the
+/// value moves, `change` on a lift that moved it, and then `slideend`, cancelled or not.
+function dragSlider(input) {
+  const strip = document.createElement("span");
+  strip.className = "slider";
+  input.replaceWith(strip);
+  strip.appendChild(input);
+  let drag = null;
+  strip.addEventListener("pointerdown", (event) => {
+    if (drag || input.disabled) return;
+    event.preventDefault();
+    strip.setPointerCapture(event.pointerId);
+    drag = { id: event.pointerId, x: event.clientX, from: Number(input.value), start: input.value };
+    input.dispatchEvent(new Event("slidestart"));
+  });
+  strip.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const min = Number(input.min);
+    const max = Number(input.max);
+    const step = Number(input.step) || 1;
+    const moved = ((event.clientX - drag.x) / input.getBoundingClientRect().width) * (max - min);
+    const value = Math.min(max, Math.max(min, min + Math.round((drag.from + moved - min) / step) * step));
+    if (String(value) === input.value) return;
+    input.value = String(value);
+    input.dispatchEvent(new Event("input"));
+  });
+  const end = (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const changed = event.type === "pointerup" && input.value !== drag.start;
+    drag = null;
+    if (changed) input.dispatchEvent(new Event("change"));
+    input.dispatchEvent(new Event("slideend"));
+  };
+  strip.addEventListener("pointerup", end);
+  strip.addEventListener("pointercancel", end);
+}
+
+for (const id of ["seek", "volume", "receiver-slider"]) dragSlider($(id));
+
 /// A volume slider that sends `name` with its value on release and shows the value in `text`
 /// while dragged. After release it shows the value sent until the state echoes it or
 /// SENT_HOLD_MS pass, so a state event from before the change doesn't snap it back.
@@ -829,6 +871,7 @@ class SentSlider {
     this.sent = null;
     /// The state's value last shown, what a send is held against.
     this.stateValue = null;
+    slider.addEventListener("slidestart", () => (this.dragging = true));
     slider.addEventListener("input", () => {
       this.dragging = true;
       text.textContent = slider.value + " dB";
@@ -841,14 +884,12 @@ class SentSlider {
       setTimeout(renderNow, SENT_HOLD_MS);
     });
     // A cancelled touch, or a drag back to where it started, sends no `change`: the slider goes
-    // back to following the state. After a lift, `change` comes first when there is one.
-    const end = () => {
+    // back to following the state.
+    slider.addEventListener("slideend", () => {
       if (!this.dragging) return;
       this.dragging = false;
       renderNow();
-    };
-    for (const cancel of ["pointercancel", "touchcancel", "blur"]) slider.addEventListener(cancel, end);
-    for (const lift of ["pointerup", "touchend"]) slider.addEventListener(lift, () => setTimeout(end, 0));
+    });
   }
 
   /// The value to show for the state's `value`.
@@ -886,11 +927,14 @@ function renderReceiver(receiver) {
   $("receiver-power").classList.toggle("on", receiver.isOn !== false);
   $("receiver-mute").classList.toggle("on", !!receiver.isMuted);
   const slider = $("receiver-slider");
-  slider.hidden = receiver.volumeFloorDecibels == null || receiver.volumeCeilingDecibels == null;
-  slider.disabled = receiver.volumeDecibels == null;
-  // A receiver that's off or lost shows no volume at once, even mid-drag.
-  if (!receiverVolume.dragging || receiver.volumeDecibels == null) {
-    if (!slider.hidden) {
+  const strip = slider.parentElement;
+  strip.hidden = receiver.volumeFloorDecibels == null || receiver.volumeCeilingDecibels == null;
+  // The receiver says no volume for a moment whenever its connection starts again. The slider
+  // keeps the last one, dimmed, and stays draggable rather than being disabled under the
+  // finger; a drag sends the volume once it's back.
+  strip.classList.toggle("stale", receiver.volumeDecibels == null);
+  if (!receiverVolume.dragging) {
+    if (!strip.hidden) {
       slider.min = String(receiver.volumeFloorDecibels);
       slider.max = String(receiver.volumeCeilingDecibels);
     }
@@ -920,6 +964,7 @@ $("repeat").addEventListener("click", () => {
   const mode = chosen()?.state?.repeatMode;
   command(mode === "off" ? "playback.repeatAll" : mode === "all" ? "playback.repeatOne" : "playback.repeatOff");
 });
+$("seek").addEventListener("slidestart", () => (seeking = true));
 $("seek").addEventListener("input", () => {
   seeking = true;
   tick();
@@ -927,6 +972,10 @@ $("seek").addEventListener("input", () => {
 $("seek").addEventListener("change", () => {
   seeking = false;
   command("playback.seekTo", $("seek").value);
+});
+$("seek").addEventListener("slideend", () => {
+  seeking = false;
+  tick();
 });
 $("receiver-up").addEventListener("click", () => command("receiver.raiseVolume"));
 $("receiver-down").addEventListener("click", () => command("receiver.lowerVolume"));
@@ -944,6 +993,10 @@ const queueView = {
   selected: null,
   source: null,
   list: null,
+  /// The Mac the list is of and how long it was, so a reload of the same Mac's queue, or
+  /// coming back to the tab, keeps the place (`places.queue`).
+  macID: null,
+  total: null,
 
   /// Reads the queue again from the start; `stamp` is the one a range said it has now.
   reload(stamp) {
@@ -952,12 +1005,15 @@ const queueView = {
     $("queue-actions").hidden = true;
     if (!mac || !mac.paired) {
       this.stamp = null;
+      this.macID = null;
       $("queue-list").replaceChildren();
       $("queue-count").textContent = "";
       return;
     }
     this.stamp = stamp ?? (mac.state ? mac.state.queueStamp : null);
     if ($("view-queue").hidden) return;
+    const same = mac.id === this.macID;
+    this.macID = mac.id;
     if (this.source) this.source.dispose();
     const source = new RangedSource("/api/queue", (element, row, index) => this.render(element, row, index), (page) => {
       // A range from before the queue changed names other tracks: start over.
@@ -967,12 +1023,13 @@ const queueView = {
       }
       this.stamp = page.stamp;
       this.position = page.position;
+      this.total = page.total;
       $("queue-count").textContent = page.total === 1 ? "1 track" : page.total + " tracks";
       return true;
     });
     this.source = source;
-    source.count = 1;
-    this.list = new VirtualList($("queue-list"), source);
+    source.count = same ? this.total ?? 1 : 1;
+    this.list = new VirtualList($("queue-list"), source, ROW, same ? places.queue : 0);
     source.list = this.list;
   },
 
@@ -1015,8 +1072,12 @@ $("queue-remove").addEventListener("click", () => queueView.edit("queue.removeIt
 
 // MARK: Browse.
 
-/// Where Browse is: a stack of levels, each a list of one kind with the filter that led to it.
-const browse = { kind: "artists", stack: [], list: null };
+/// Where Browse is: a stack of levels, each a list of one kind with the filter that led to it,
+/// and `ahead`, the level Back last left, which Forward opens again. A level keeps its own list
+/// element while it's in either, so Back and Forward show it as it was, at the same place, and
+/// a swipe shows it under the one it moves. `tops` keeps where each kind's top was scrolled
+/// to, for the next time it's chosen.
+const browse = { kind: "artists", stack: [], ahead: null, tops: {} };
 
 function level() {
   return browse.stack[browse.stack.length - 1];
@@ -1028,40 +1089,98 @@ function query(filter) {
     .join("&");
 }
 
-function openLevel(next) {
-  // Kept, so Back comes back to the same place in the list.
-  if (level()) {
-    level().scroll = $("browse-list").scrollTop;
-    if (browse.list) level().total = browse.list.source.total();
+/// `current`'s list element, made on first use, under the jump bar and the scrubber. It keeps
+/// its own scroll in `current.scroll` while it's the one shown, since a list that's hidden
+/// may lose its place.
+function levelElement(current) {
+  if (!current.element) {
+    const element = document.createElement("div");
+    element.className = "vlist away";
+    element.addEventListener("scroll", () => {
+      if (!element.classList.contains("away") && !$("view-browse").hidden) current.scroll = element.scrollTop;
+    });
+    $("browse-frame").insertBefore(element, $("jump"));
+    current.element = element;
   }
+  return current.element;
+}
+
+/// Shows `current`'s element, at the place it was left.
+function reveal(current) {
+  const element = levelElement(current);
+  element.classList.remove("away");
+  if (current.scroll != null && element.scrollTop !== current.scroll) element.scrollTop = current.scroll;
+}
+
+/// Keeps how long `current`'s list was, so a list read by ranges has room for its place before
+/// its first range arrives.
+function keepLength(current) {
+  if (current && current.list) current.total = current.list.source.total();
+}
+
+/// A level that's left the stack and `ahead`: its fetches stop and its element goes.
+function dropLevel(gone) {
+  if (!gone) return;
+  if (gone.list && gone.list.source.dispose) gone.list.source.dispose();
+  if (gone.element) gone.element.remove();
+  gone.element = null;
+  gone.list = null;
+  gone.bind = null;
+}
+
+function dropLevels() {
+  for (const gone of browse.stack) dropLevel(gone);
+  dropLevel(browse.ahead);
+  browse.stack = [];
+  browse.ahead = null;
+}
+
+function openLevel(next) {
+  keepLength(level());
+  dropLevel(browse.ahead);
+  browse.ahead = null;
   browse.stack.push(next);
   showLevel();
 }
 
-function disposeBrowseList() {
-  if (browse.list && browse.list.source.dispose) browse.list.source.dispose();
-}
-
 function showLevel() {
-  disposeBrowseList();
   const current = level();
   const mac = library();
   renderLibraryName();
   $("back").hidden = browse.stack.length <= 1;
-  $("kinds").hidden = browse.stack.length > 1;
   $("browse-title").textContent = current.title;
   $("browse-play").hidden = !current.album;
   $("browse-queue").hidden = !current.album;
   $("jump").replaceChildren();
-  $("browse-list").classList.remove("lettered");
   $("scrub").hidden = true;
+  for (const other of browse.stack.concat(browse.ahead ? [browse.ahead] : [])) {
+    if (other !== current && other.element) other.element.classList.add("away");
+  }
+  reveal(current);
+  const element = current.element;
   if (!mac || !mac.paired) {
-    $("browse-list").replaceChildren(empty("No Mac to browse"));
+    element.replaceChildren(empty("No Mac to browse"));
+    return;
+  }
+  if (current.list) {
+    current.bind();
+    current.list.draw();
     return;
   }
   if (current.kind === "tracks") return showTracks(current, mac);
   if (current.kind === "grid") return showGrid(current, mac);
   showEntries(current, mac);
+}
+
+/// Binds the jump bar and the scrubber to `current`'s list once it's built, now if it's shown.
+function bound(current, bind) {
+  current.bind = bind;
+  if (level() === current) bind();
+}
+
+/// Whether a list read for `current` from `mac` still has a place to go.
+function stillWanted(current, element, mac) {
+  return current.element === element && library() === mac;
 }
 
 function empty(text) {
@@ -1075,33 +1194,36 @@ const routes = { genres: "/api/genres", artists: "/api/artists", albums: "/api/a
 
 function showEntries(current, mac) {
   const path = routes[current.kind] + (Object.keys(current.filter).length ? "?" + query(current.filter) : "");
-  const shown = current;
-  $("browse-list").replaceChildren(empty("Loading"));
+  const element = current.element;
+  element.replaceChildren(empty("Loading"));
   wholeList(mac, path).then(
     (list) => {
-      if (level() !== shown || library() !== mac) return;
+      if (!stillWanted(current, element, mac)) return;
       // An artist's albums start with all of the artist's songs.
       const rows = current.kind === "albums" && current.filter.artist != null
         ? [ALL_SONGS].concat(list.rows)
         : list.rows;
-      if (rows.length === 0) return $("browse-list").replaceChildren(empty("Nothing here"));
+      if (rows.length === 0) return element.replaceChildren(empty("Nothing here"));
       const source = {
         total: () => rows.length,
         row: (index) => rows[index],
         need: () => {},
-        render: (element, row) => {
-          fillRow(element, { line1: row[1], line2: current.kind === "albums" ? row[2] ?? "" : undefined });
-          element.onclick = () =>
+        render: (rowElement, row) => {
+          fillRow(rowElement, { line1: row[1], line2: current.kind === "albums" ? row[2] ?? "" : undefined });
+          rowElement.onclick = () =>
             row === ALL_SONGS
               ? openLevel({ kind: "tracks", title: current.title, filter: { artist: current.filter.artist, sort: "album" } })
               : enter(current, row);
         },
       };
-      browse.list = new VirtualList($("browse-list"), source, ROW, current.scroll ?? 0);
-      jumpBar(rows.map((row) => row[1]), browse.list);
-      scrubber(browse.list, (index) => rows[index][1]);
+      const shown = new VirtualList(element, source, ROW, current.scroll ?? 0);
+      current.list = shown;
+      bound(current, () => {
+        jumpBar(rows.map((row) => row[1]), shown, element);
+        scrubber(shown, (index) => rows[index][1]);
+      });
     },
-    (error) => $("browse-list").replaceChildren(empty(error.message))
+    (error) => stillWanted(current, element, mac) && element.replaceChildren(empty(error.message))
   );
 }
 
@@ -1145,30 +1267,33 @@ function showTracks(current, mac) {
       if (row[0] != null) command("playback.playList", playListArgument(current.filter, row[0]), mac);
     };
   }, null, mac);
-  // The length it had, so the place Back returns to is in the list before its first range.
+  // The length it had, so the place it was left at is in the list before its first range.
   source.count = current.total ?? 1;
-  browse.list = new VirtualList($("browse-list"), source, ROW, current.scroll ?? 0);
-  source.list = browse.list;
+  const list = new VirtualList(current.element, source, ROW, current.scroll ?? 0);
+  current.list = list;
+  source.list = list;
   // A track by its artist, as Songs is sorted, or by its title in an album.
-  scrubber(browse.list, (index) => {
-    const row = source.row(index);
-    return row === undefined ? null : current.album ? row[1] : row[2] ?? row[1];
-  });
+  bound(current, () =>
+    scrubber(list, (index) => {
+      const row = source.row(index);
+      return row === undefined ? null : current.album ? row[1] : row[2] ?? row[1];
+    })
+  );
 }
 
 /// The album grid: rows of covers, each row a few albums, with their covers' IDs read for the
 /// rows in view.
 function showGrid(current, mac) {
-  const shown = current;
-  $("browse-list").replaceChildren(empty("Loading"));
+  const element = current.element;
+  element.replaceChildren(empty("Loading"));
   wholeList(mac, "/api/albums").then(
     (list) => {
-      if (level() !== shown || library() !== mac) return;
+      if (!stillWanted(current, element, mac)) return;
       const albums = list.rows;
-      if (albums.length === 0) return $("browse-list").replaceChildren(empty("Nothing here"));
+      if (albums.length === 0) return element.replaceChildren(empty("Nothing here"));
       // The tiles' insets: 12 px on the left and the scrubber's strip on the right.
-      const across = Math.max(2, Math.floor(($("browse-list").clientWidth - 40) / 150));
-      const width = ($("browse-list").clientWidth - 40 - (across - 1) * 12) / across;
+      const across = Math.max(2, Math.floor((element.clientWidth - 40) / 150));
+      const width = (element.clientWidth - 40 - (across - 1) * 12) / across;
       const ids = new Map();
       const asked = new Set();
       const source = {
@@ -1190,8 +1315,8 @@ function showGrid(current, mac) {
             (error) => say(error.message)
           );
         },
-        render: (element, row) => {
-          element.replaceChildren();
+        render: (rowElement, row) => {
+          rowElement.replaceChildren();
           const tiles = document.createElement("div");
           tiles.className = "tiles";
           for (const album of row) {
@@ -1211,23 +1336,23 @@ function showGrid(current, mac) {
             tile.onclick = () => enter({ kind: "albums" }, album);
             tiles.appendChild(tile);
           }
-          element.appendChild(tiles);
+          rowElement.appendChild(tiles);
         },
       };
-      const grid = new VirtualList($("browse-list"), source, Math.ceil(width + 52), current.scroll ?? 0);
-      browse.list = grid;
-      scrubber(grid, (index) => albums[index * across]?.[1] ?? null);
+      const grid = new VirtualList(element, source, Math.ceil(width + 52), current.scroll ?? 0);
+      current.list = grid;
+      bound(current, () => scrubber(grid, (index) => albums[index * across]?.[1] ?? null));
     },
-    (error) => $("browse-list").replaceChildren(empty(error.message))
+    (error) => stillWanted(current, element, mac) && element.replaceChildren(empty(error.message))
   );
 }
 
-function jumpBar(names, list) {
+function jumpBar(names, list, element) {
   const bar = $("jump");
   const offsets = letterOffsets(names);
   bar.replaceChildren();
   if (offsets.length < 2) return;
-  $("browse-list").classList.add("lettered");
+  element.classList.add("lettered");
   for (const [letter] of offsets) {
     const label = document.createElement("div");
     label.textContent = letter;
@@ -1246,21 +1371,31 @@ function jumpBar(names, list) {
   bar.onclick = jump;
 }
 
+const SPEED_NAMES = { 1: "Full speed", 0.5: "Half speed", 0.25: "Quarter speed", 0.125: "Eighth speed" };
+
 /// The strip on the right of Browse's list: a drag moves through the whole list in proportion,
 /// slower the further left of the strip the finger goes, with the name at the top of the view
-/// beside the finger. `label(index)` gives a row's name, or null while it isn't read yet.
+/// and the speed beside the finger. `label(index)` gives a row's name, or null while it isn't
+/// read yet.
 function scrubber(list, label) {
   const strip = $("scrub");
   const bubble = $("scrub-label");
+  const bars = bubble.querySelectorAll(".scrub-speed span");
   strip.hidden = false;
   let share = 0;
   let lastY = 0;
   let pointer = null;
-  const show = (y) => {
+  const show = (y, leftOfStrip) => {
     const container = list.container;
     container.scrollTop = share * (container.scrollHeight - container.clientHeight);
     const [first] = list.visible;
-    bubble.textContent = label(first) ?? (first + 1).toLocaleString() + " of " + list.source.total().toLocaleString();
+    $("scrub-name").textContent =
+      label(first) ?? (first + 1).toLocaleString() + " of " + list.source.total().toLocaleString();
+    const speed = scrubSpeed(leftOfStrip);
+    // Four bars at full speed, one fewer for each halving.
+    const lit = 4 + Math.log2(speed);
+    bars.forEach((bar, index) => bar.classList.toggle("lit", index < lit));
+    $("scrub-speed").textContent = SPEED_NAMES[speed];
     bubble.style.top = y - strip.getBoundingClientRect().top + "px";
     bubble.hidden = false;
   };
@@ -1271,14 +1406,15 @@ function scrubber(list, label) {
     const box = strip.getBoundingClientRect();
     share = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
     lastY = event.clientY;
-    show(event.clientY);
+    show(event.clientY, 0);
   };
   strip.onpointermove = (event) => {
     if (event.pointerId !== pointer) return;
     const box = strip.getBoundingClientRect();
-    share = scrubbed(share, event.clientY - lastY, box.height, box.left - event.clientX);
+    const left = box.left - event.clientX;
+    share = scrubbed(share, event.clientY - lastY, box.height, left);
     lastY = event.clientY;
-    show(event.clientY);
+    show(event.clientY, left);
   };
   strip.onpointerup = strip.onpointercancel = (event) => {
     if (event.pointerId !== pointer) return;
@@ -1294,26 +1430,187 @@ const kinds = {
   songs: { kind: "tracks", title: "Songs", filter: { sort: "artist" } },
 };
 
+/// Kind `kind`'s top level, at the place it was last left.
+function topLevel(kind) {
+  return Object.assign({}, kinds[kind], browse.tops[kind]);
+}
+
 /// Browse's top, where it follows the chosen Mac again.
 function chooseKind(kind) {
-  const bound = libraryMac(libraryID, chosenID, "top", pairedIDs(), true);
-  if (bound !== libraryID) $("results").replaceChildren();
-  libraryID = bound;
+  const following = libraryMac(libraryID, chosenID, "top", pairedIDs(), true);
+  if (following !== libraryID) {
+    $("results").replaceChildren();
+    browse.tops = {};
+  } else if (browse.stack.length > 0) {
+    const top = browse.stack[0];
+    keepLength(top);
+    browse.tops[browse.kind] = { scroll: top.scroll, total: top.total };
+  }
+  libraryID = following;
+  dropLevels();
   browse.kind = kind;
   for (const button of $("kinds").children) button.classList.toggle("chosen", button.dataset.kind === kind);
-  browse.stack = [Object.assign({}, kinds[kind])];
+  browse.stack = [topLevel(kind)];
   showLevel();
 }
+
+/// Back a level, keeping the one left for Forward. A level opened from a search result goes
+/// back to the search.
+function back() {
+  if (browse.stack.length <= 1) return;
+  const left = browse.stack.pop();
+  keepLength(left);
+  dropLevel(browse.ahead);
+  browse.ahead = left;
+  if (browse.stack.length === 1 && libraryMac(libraryID, chosenID, "top", pairedIDs(), true) !== libraryID) {
+    chooseKind(browse.kind);
+  } else {
+    showLevel();
+  }
+  if (left.fromSearch) showView("search");
+}
+
+function forward() {
+  const next = browse.ahead;
+  if (!next) return;
+  keepLength(level());
+  browse.ahead = null;
+  browse.stack.push(next);
+  showLevel();
+}
+
+/// A sideways drag on Browse's list goes Back (to the right) or Forward (to the left): the list
+/// follows the finger over the level it goes to, as iOS's back swipe does, and on release goes
+/// on or springs back. The browser only scrolls the lists up and down (`touch-action: pan-y`),
+/// so a drag that starts mostly sideways is the page's, and one that starts mostly up or down
+/// is a scroll, which cancels the pointer.
+function swipes() {
+  const frame = $("browse-frame");
+  const SHIFT = 0.3;
+  let drag = null;
+  let settling = false;
+
+  const place = (element, x) => (element.style.transform = x === 0 ? "" : "translateX(" + x + "px)");
+
+  // `progress` from 0, where it started, to 1, the next level fully shown.
+  const layout = (progress) => {
+    const width = drag.width;
+    if (drag.back) {
+      place(drag.front, progress * width);
+      if (drag.behind) place(drag.behind, -SHIFT * width * (1 - progress));
+    } else {
+      place(drag.front, (1 - progress) * width);
+      place(drag.behind, -SHIFT * width * progress);
+    }
+  };
+
+  const start = (dx) => {
+    const back = dx > 0;
+    if (back ? browse.stack.length <= 1 : !browse.ahead) return false;
+    const current = level();
+    if (!current.element) return false;
+    if (back) {
+      const under = browse.stack[browse.stack.length - 2];
+      drag.front = current.element;
+      drag.behind = under.element ?? null;
+      if (under.element) reveal(under);
+    } else {
+      drag.front = levelElement(browse.ahead);
+      drag.behind = current.element;
+      reveal(browse.ahead);
+    }
+    drag.back = back;
+    drag.width = frame.clientWidth;
+    drag.front.classList.add("front", "moving");
+    if (drag.behind) drag.behind.classList.add("moving");
+    frame.classList.add("swiping");
+    frame.setPointerCapture(drag.id);
+    // A row under the finger isn't tapped by the lift.
+    frame.addEventListener("click", swallow, { capture: true, once: true });
+    return true;
+  };
+
+  const swallow = (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+  };
+
+  const finish = (commit) => {
+    const { front, behind, back: wentBack } = drag;
+    const elements = behind ? [front, behind] : [front];
+    settling = true;
+    for (const element of elements) element.style.transition = "transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1)";
+    layout(commit ? 1 : 0);
+    let done = false;
+    const settle = () => {
+      if (done) return;
+      done = true;
+      for (const element of elements) {
+        element.style.transition = "";
+        element.style.transform = "";
+        element.classList.remove("front", "moving");
+      }
+      frame.classList.remove("swiping");
+      settling = false;
+      if (commit) {
+        if (wentBack) back();
+        else forward();
+      } else {
+        showLevel();
+      }
+      // The click a lift makes comes before this; one that didn't come mustn't eat a later tap.
+      frame.removeEventListener("click", swallow, { capture: true });
+    };
+    front.addEventListener("transitionend", settle, { once: true });
+    setTimeout(settle, 400);
+    drag = null;
+  };
+
+  frame.addEventListener("pointerdown", (event) => {
+    if (drag || settling || !event.isPrimary) return;
+    if (event.target.closest(".jump, .scrub")) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: null, last: null, velocity: 0 };
+  });
+  frame.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const dx = event.clientX - drag.x;
+    if (drag.axis === null) {
+      drag.axis = swipeAxis(dx, event.clientY - drag.y);
+      if (drag.axis === null) return;
+      if (drag.axis !== "swipe" || !start(dx)) {
+        drag = null;
+        return;
+      }
+    }
+    const moved = drag.back ? dx : -dx;
+    const now = event.timeStamp;
+    if (drag.last && now > drag.last.at) drag.velocity = (moved - drag.last.moved) / (now - drag.last.at);
+    drag.last = { moved, at: now };
+    layout(Math.min(1, Math.max(0, moved / drag.width)));
+  });
+  frame.addEventListener("pointerup", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (drag.axis !== "swipe") {
+      drag = null;
+      return;
+    }
+    const moved = drag.back ? event.clientX - drag.x : drag.x - event.clientX;
+    finish(swipeCommits(moved, drag.velocity, drag.width));
+  });
+  frame.addEventListener("pointercancel", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (drag.axis === "swipe") finish(false);
+    else drag = null;
+  });
+}
+
+swipes();
 
 $("kinds").addEventListener("click", (event) => {
   const kind = event.target.dataset.kind;
   if (kind) chooseKind(kind);
 });
-$("back").addEventListener("click", () => {
-  if (browse.stack.length > 1) browse.stack.pop();
-  if (browse.stack.length === 1) return chooseKind(browse.kind);
-  showLevel();
-});
+$("back").addEventListener("click", back);
 $("browse-play").addEventListener("click", () => command("playback.playTracks", "album:" + level().album, library()));
 $("browse-queue").addEventListener("click", () => command("playback.queueTracks", "album:" + level().album, library()));
 
@@ -1358,11 +1655,20 @@ function searched(text, found, mac) {
 /// Browse at Artists on `mac`'s library, where a search result was found, whichever Mac is
 /// chosen.
 function browseFrom(mac) {
+  if (mac.id !== libraryID) browse.tops = {};
+  dropLevels();
   libraryID = mac.id;
   browse.kind = "artists";
   for (const button of $("kinds").children) button.classList.toggle("chosen", button.dataset.kind === "artists");
-  browse.stack = [Object.assign({}, kinds.artists)];
+  browse.stack = [topLevel("artists")];
   showView("browse");
+}
+
+/// Opens the level a search result leads to, from which Back goes back to the search.
+function openFound(mac, open) {
+  browseFrom(mac);
+  open();
+  level().fromSearch = true;
 }
 
 /// Says whose library Browse and Search show when it isn't the chosen Mac's.
@@ -1390,17 +1696,11 @@ function showResults(found, text, mac) {
   };
   section("Artists", found.artists, (element, row) => {
     fillRow(element, { line1: row[1] });
-    element.onclick = () => {
-      browseFrom(mac);
-      enter(level(), row);
-    };
+    element.onclick = () => openFound(mac, () => enter(level(), row));
   });
   section("Albums", found.albums, (element, row) => {
     fillRow(element, { line1: row[1], line2: row[2] ?? "" });
-    element.onclick = () => {
-      browseFrom(mac);
-      enter({ kind: "albums" }, row);
-    };
+    element.onclick = () => openFound(mac, () => enter({ kind: "albums" }, row));
   });
   section("Songs", found.tracks, (element, row) => {
     fillRow(element, {
@@ -1418,13 +1718,27 @@ $("search").addEventListener("input", searchTyped);
 
 // MARK: Views and the strip.
 
+/// Where Now Playing, the queue and the search results were scrolled to, kept as they scroll,
+/// since a view that's hidden may lose its place; Browse's levels keep their own.
+const places = { now: 0, queue: 0, search: 0 };
+const scrollers = { now: $("view-now"), queue: $("queue-list"), search: $("results") };
+for (const [name, scroller] of Object.entries(scrollers)) {
+  scroller.addEventListener("scroll", () => {
+    if (!$("view-" + name).hidden) places[name] = scroller.scrollTop;
+  });
+}
+
 function showView(name) {
   for (const view of ["now", "queue", "browse", "search"]) $("view-" + view).hidden = view !== name;
   for (const button of $("tabs").children) button.classList.toggle("chosen", button.dataset.view === name);
   if (name === "queue") queueView.reload();
   if (name === "browse" && browse.stack.length === 0) chooseKind(browse.kind);
-  if (name === "browse" && browse.list) browse.list.draw();
+  else if (name === "browse" && level().list) {
+    reveal(level());
+    level().list.draw();
+  }
   if (name === "now") renderNow();
+  if (name === "now" || name === "search") scrollers[name].scrollTop = places[name];
 }
 
 $("tabs").addEventListener("click", (event) => {
@@ -1434,48 +1748,108 @@ $("tabs").addEventListener("click", (event) => {
 
 /// Another Mac's library: what Browse, Search and Queue showed was the last one's.
 function libraryChanged() {
-  disposeBrowseList();
-  browse.stack = [];
-  browse.list = null;
+  dropLevels();
+  browse.tops = {};
   $("results").replaceChildren();
   if (!$("view-browse").hidden) chooseKind(browse.kind);
 }
 
+/// A span of class `name` holding `text`.
+function span(name, text = "") {
+  const element = document.createElement("span");
+  element.className = name;
+  element.textContent = text;
+  return element;
+}
+
+/// `mac`'s state as the dot beside its name shows it, and the dot.
+function macState(mac) {
+  return !mac.paired ? "unpaired" : mac.state ? mac.state.state : "stopped";
+}
+
+function macDot(mac) {
+  return span("dot " + macState(mac) + (mac.paired && !mac.online ? " offline" : ""));
+}
+
+/// What the picker and its menu last drew, so a state event that changes neither leaves them
+/// alone, and a row isn't replaced under a finger tapping it.
+let drawnPicker = null;
+let drawnMenu = null;
+
+/// The Mac picker: one button naming the chosen Mac, which opens a menu of every Mac.
 function renderStrip() {
   renderLibraryName();
-  const strip = $("macs");
-  const auto = $("auto");
-  auto.hidden = picked === null;
-  const buttons = [auto];
-  for (const mac of macs.values()) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "mac";
-    button.classList.toggle("chosen", mac.id === chosenID);
-    button.classList.toggle("picked", mac.id === picked);
-    const dot = document.createElement("span");
-    const state = !mac.paired ? "unpaired" : mac.state ? mac.state.state : "stopped";
-    dot.className = "dot " + state + (mac.paired && !mac.online ? " offline" : "");
-    const name = document.createElement("span");
-    name.textContent = mac.name;
-    button.append(dot, name);
-    button.setAttribute("aria-label", mac.name + ", " + state);
-    button.onclick = () => {
+  const mac = chosen();
+  const several = macs.size > 1;
+  const pickerKey = JSON.stringify([mac && [mac.id, mac.name, macState(mac), mac.online], picked === null, several]);
+  if (pickerKey !== drawnPicker) {
+    drawnPicker = pickerKey;
+    const parts = mac ? [macDot(mac), span("name", mac.name)] : [span("name", macs.size > 0 ? "Choose a Mac" : "No Mac")];
+    if (mac && picked === null && several) parts.push(span("note", "Auto"));
+    parts.push(span("chevron"));
+    $("mac-picker").replaceChildren(...parts);
+    $("mac-picker").setAttribute("aria-label", mac ? mac.name + ", " + macState(mac) + ", choose a Mac" : "Choose a Mac");
+  }
+  if (!$("mac-menu").hidden) renderMenu();
+}
+
+function renderMenu() {
+  const ids = macMenuOrder(Array.from(macs.keys()), chosenID);
+  const key = JSON.stringify([
+    ids.map((id) => [id, macs.get(id).name, macState(macs.get(id)), macs.get(id).online]), chosenID, picked,
+  ]);
+  if (key === drawnMenu) return;
+  drawnMenu = key;
+  const items = ids.map((id) => {
+    const mac = macs.get(id);
+    const note = !mac.paired ? "Pair" : !mac.online ? "Offline" : "";
+    return menuItem(id === chosenID, [macDot(mac), span("name", mac.name), span("note", note)], () => {
       if (!mac.paired) return askToPair(mac);
       picked = mac.id;
       choose("picked");
       render();
-    };
-    buttons.push(button);
+    });
+  });
+  if (macs.size > 1) {
+    items.push(menuItem(picked === null, [span("name", "Automatic"), span("note", "The playing Mac")], () => {
+      picked = null;
+      choose("picked");
+      render();
+    }));
   }
-  strip.replaceChildren(...buttons);
+  $("mac-menu").replaceChildren(...items);
 }
 
-$("auto").addEventListener("click", () => {
-  picked = null;
-  choose("picked");
-  render();
-});
+function menuItem(checked, parts, act) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.setAttribute("role", "menuitemradio");
+  button.setAttribute("aria-checked", String(checked));
+  button.append(span("check", checked ? "✓" : ""), ...parts);
+  button.onclick = () => {
+    closeMenu();
+    act();
+  };
+  return button;
+}
+
+function openMenu() {
+  drawnMenu = null;
+  $("mac-menu").hidden = false;
+  $("mac-picker").setAttribute("aria-expanded", "true");
+  renderMenu();
+}
+
+function closeMenu() {
+  $("mac-menu").hidden = true;
+  $("mac-picker").setAttribute("aria-expanded", "false");
+}
+
+$("mac-picker").addEventListener("click", () => ($("mac-menu").hidden ? openMenu() : closeMenu()));
+// A touch anywhere else closes the menu.
+document.addEventListener("pointerdown", (event) => {
+  if (!$("mac-menu").hidden && !event.target.closest(".macs")) closeMenu();
+}, true);
 
 function render() {
   renderStrip();

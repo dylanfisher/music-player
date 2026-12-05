@@ -410,16 +410,52 @@ private func run(_ context: JSContext, _ script: String) -> String? {
 
 @Test func theScrubberHalvesItsSpeedAtEachStepLeftOfItsStrip() throws {
     let context = try logic()
-    #expect(run(context, "return SCRUB_STEPS_PX") == "[32,96,160]")
+    #expect(run(context, "return SCRUB_STEPS_PX") == "[12,40,80]")
     #expect(
-        run(context, "return [-10, 0, 31, 32, 95, 96, 159, 160, 400].map(scrubSpeed)")
+        run(context, "return [-10, 0, 11, 12, 39, 40, 79, 80, 400].map(scrubSpeed)")
             == "[1,1,1,0.5,0.5,0.25,0.25,0.125,0.125]")
     // A strip 400 px tall: 100 px on it is a quarter of the list, and an eighth of that far left.
     #expect(
         run(
             context,
-            "return [scrubbed(0.5, 100, 400, 0), scrubbed(0.5, -100, 400, 200),"
+            "return [scrubbed(0.5, 100, 400, 0), scrubbed(0.5, -100, 400, 100),"
                 + " scrubbed(0.9, 100, 400, 0), scrubbed(0.1, -100, 400, 0), scrubbed(0.3, 50, 0, 0)]"
         )
             == "[0.75,0.46875,1,0,0.3]")
+}
+
+/// The Mac picker's menu lists the chosen Mac first, then the rest in their order (ADR 0240).
+@Test func theMacMenuListsTheChosenMacFirst() throws {
+    let context = try logic()
+    #expect(
+        run(
+            context,
+            "return [macMenuOrder(['a', 'b', 'c'], 'c'), macMenuOrder(['a', 'b'], 'a'),"
+                + " macMenuOrder(['a', 'b'], null), macMenuOrder([], 'a')]"
+        ) == #"[["c","a","b"],["a","b"],["a","b"],[]]"#)
+}
+
+/// A touch on a list is a swipe once it moves mostly sideways past the slop, a scroll once it
+/// moves mostly up or down, and undecided before (ADR 0240).
+@Test func aTouchIsASwipeOnlyWhenItMovesMostlySideways() throws {
+    let context = try logic()
+    #expect(run(context, "return SWIPE_SLOP_PX") == "10")
+    #expect(
+        run(
+            context,
+            "return [swipeAxis(5, 5), swipeAxis(12, 2), swipeAxis(-12, 3), swipeAxis(3, 12),"
+                + " swipeAxis(12, 11), swipeAxis(0, -15)]"
+        ) == #"[null,"swipe","swipe","scroll","scroll","scroll"]"#)
+}
+
+/// A released swipe goes on past half the width or with a flick its way, and springs back with
+/// a flick the other way or short of half (ADR 0240).
+@Test func aSwipeGoesOnPastHalfwayOrWithAFlick() throws {
+    let context = try logic()
+    #expect(
+        run(
+            context,
+            "return [swipeCommits(201, 0, 400), swipeCommits(199, 0, 400), swipeCommits(40, 0.5, 400),"
+                + " swipeCommits(300, -0.5, 400), swipeCommits(0, 1, 400), swipeCommits(-20, 1, 400)]"
+        ) == "[true,false,true,false,false,false]")
 }

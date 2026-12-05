@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Music">
@@ -14,8 +14,9 @@
 <title>Music Player Remote</title>
 </head>
 <body>
-<header id="macs" class="macs" aria-label="Macs">
-  <button id="auto" class="mac auto" type="button" hidden>Auto</button>
+<header class="macs">
+  <button id="mac-picker" class="mac" type="button" aria-haspopup="menu" aria-expanded="false"></button>
+  <div id="mac-menu" class="mac-menu" role="menu" aria-label="Macs" hidden></div>
 </header>
 
 <main>
@@ -86,11 +87,13 @@
       <button type="button" data-kind="genres">Genres</button>
       <button type="button" data-kind="songs">Songs</button>
     </div>
-    <div class="list-frame">
-      <div id="browse-list" class="vlist"></div>
+    <div id="browse-frame" class="list-frame">
       <div id="jump" class="jump" aria-hidden="true"></div>
       <div id="scrub" class="scrub" aria-hidden="true" hidden></div>
-      <p id="scrub-label" class="scrub-label" aria-hidden="true" hidden></p>
+      <div id="scrub-label" class="scrub-label" aria-hidden="true" hidden>
+        <p id="scrub-name" class="scrub-name"></p>
+        <div class="scrub-speed"><span></span><span></span><span></span><span></span><em id="scrub-speed"></em></div>
+      </div>
     </div>
   </section>
 

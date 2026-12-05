@@ -28,7 +28,18 @@
   }
 }
 
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Nothing selects on a long press or a double tap, and a double tap doesn't zoom: the page is
+   controls, not text. The fields still take text. */
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
+}
+
+input[type="search"], input[inputmode] { -webkit-user-select: text; user-select: text; }
 
 html, body {
   margin: 0;
@@ -59,18 +70,16 @@ button:disabled { opacity: 0.35; }
 
 .icon { display: block; width: 1em; height: 1em; fill: currentColor; }
 
-/* The strip of Macs. */
+/* The Mac picker: the chosen Mac, and a menu of every Mac under it. */
 .macs {
   display: flex;
-  gap: 8px;
-  overflow-x: auto;
   padding: 8px 12px;
   flex: none;
-  scrollbar-width: none;
+  position: relative;
+  z-index: 3;
 }
 
 .mac {
-  flex: none;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -79,13 +88,51 @@ button:disabled { opacity: 0.35; }
   background: var(--surface);
   border: 1px solid var(--line);
   white-space: nowrap;
-  max-width: 60vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 80vw;
 }
 
-.mac.chosen { border-color: var(--accent); color: var(--accent); }
-.mac.picked { box-shadow: 0 0 0 1px var(--accent); }
+.mac .name { overflow: hidden; text-overflow: ellipsis; }
+.mac .note { color: var(--secondary); font-size: 14px; }
+
+/* A chevron drawn with borders, so it needs no icon. */
+.mac .chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  margin-left: 4px;
+  flex: none;
+  color: var(--secondary);
+}
+
+.mac-menu {
+  position: absolute;
+  top: calc(100% - 2px);
+  left: 12px;
+  min-width: 220px;
+  max-width: calc(100vw - 24px);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  overflow: hidden;
+}
+
+.mac-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--line);
+}
+
+.mac-menu button:last-child { border-bottom: 0; }
+.mac-menu .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mac-menu .check { color: var(--accent); flex: none; width: 1em; text-align: center; }
+.mac-menu .note { color: var(--secondary); font-size: 13px; flex: none; }
 
 .dot {
   width: 8px;
@@ -148,7 +195,21 @@ main {
 
 .seek, .volume { width: 100%; }
 
-input[type="range"] { width: 100%; accent-color: var(--accent); }
+input[type="range"] { width: 100%; accent-color: var(--accent); margin: 0; }
+
+/* A slider's touch area: taller than the range it holds, which takes no touches itself, so a
+   touch anywhere on it moves the value (app.js's `dragSlider`). */
+.slider {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  touch-action: none;
+}
+
+.slider input[type="range"] { pointer-events: none; }
+.slider.stale input[type="range"] { opacity: 0.5; }
 
 .times {
   display: flex;
@@ -192,7 +253,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   border-top: 1px solid var(--line);
 }
 
-.receiver select, .receiver input[type="range"] { flex: 1; min-width: 0; }
+.receiver select { flex: 1; min-width: 0; }
 
 .pill {
   border-radius: 14px;
@@ -259,7 +320,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .kinds button { flex: 1; border-radius: 7px; padding: 6px 0; font-size: 14px; }
 .kinds button.chosen { background: var(--accent); color: #ffffff; }
 
-.list-frame { flex: 1; min-height: 0; position: relative; }
+.list-frame { flex: 1; min-height: 0; position: relative; overflow: hidden; }
 
 .vlist {
   position: absolute;
@@ -268,6 +329,19 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
 }
+
+/* Browse's levels: one list each, the one shown on top of those it keeps for Back and Forward.
+   A sideways drag is the page's own (app.js's `swipes`), so the browser only scrolls them up
+   and down. */
+.list-frame .vlist {
+  background: var(--background);
+  touch-action: pan-y;
+}
+
+.list-frame .vlist.away { visibility: hidden; }
+.list-frame .vlist.moving { will-change: transform; }
+.list-frame .vlist.front { z-index: 1; box-shadow: -6px 0 18px rgba(0, 0, 0, 0.18); }
+.list-frame.swiping .jump, .list-frame.swiping .scrub { visibility: hidden; }
 
 #queue-list { position: relative; flex: 1; }
 
@@ -323,6 +397,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .tile img:not([src]) { visibility: visible; }
 
 .jump {
+  z-index: 2;
   position: absolute;
   left: 0;
   top: 0;
@@ -342,6 +417,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 /* The scrubber: a strip with a thin track, and the name beside the finger. */
 .scrub {
+  z-index: 2;
   position: absolute;
   right: 0;
   top: 0;
@@ -364,20 +440,25 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 }
 
 .scrub-label {
+  z-index: 2;
   position: absolute;
   left: 50%;
   transform: translate(-50%, -50%);
   max-width: 70%;
-  margin: 0;
   padding: 6px 12px;
   border-radius: 10px;
   background: var(--text);
   color: var(--background);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   pointer-events: none;
 }
+
+.scrub-name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The scrubber's speed: four bars, one lit per halving left, and its name. */
+.scrub-speed { display: flex; align-items: center; gap: 3px; margin-top: 4px; }
+.scrub-speed span { width: 14px; height: 4px; border-radius: 2px; background: currentColor; opacity: 0.25; }
+.scrub-speed span.lit { opacity: 1; }
+.scrub-speed em { font-style: normal; font-size: 11px; margin-left: 6px; opacity: 0.8; }
 
 .actions {
   display: flex;

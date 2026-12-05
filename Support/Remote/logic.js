@@ -267,8 +267,8 @@ function firstLetter(name) {
 }
 
 /// How far left of the scrubber's strip, in CSS pixels, the finger must go to halve its speed
-/// once, twice and three times (ADR 0219).
-export const SCRUB_STEPS_PX = [32, 96, 160];
+/// once, twice and three times (ADR 0219, ADR 0240).
+export const SCRUB_STEPS_PX = [12, 40, 80];
 
 /// The scrubber's speed with the finger `leftOfStrip` pixels left of the strip: full on it,
 /// then a half, a quarter and an eighth, as iOS slows a seek bar's drag.
@@ -321,6 +321,32 @@ export function playListArgument(filter, id) {
 /// later.
 export function libraryMac(bound, chosen, event, paired, untouched) {
   return bound === null || event !== "auto" || untouched || !paired.includes(bound) ? chosen : bound;
+}
+
+/// The Mac menu's entries in order: the chosen Mac first, then the others as listed.
+export function macMenuOrder(ids, chosen) {
+  return ids.includes(chosen) ? [chosen].concat(ids.filter((id) => id !== chosen)) : ids.slice();
+}
+
+/// How far a finger moves, in CSS pixels, before a touch on a list is taken for a drag one way.
+export const SWIPE_SLOP_PX = 10;
+
+/// What a touch on a list that moved `dx` and `dy` pixels is: "swipe" once it's mostly
+/// sideways past the slop, "scroll" once it's mostly up or down, or null while it's too short
+/// to tell.
+export function swipeAxis(dx, dy) {
+  if (Math.abs(dx) < SWIPE_SLOP_PX && Math.abs(dy) < SWIPE_SLOP_PX) return null;
+  return Math.abs(dx) > Math.abs(dy) * 1.2 ? "swipe" : "scroll";
+}
+
+/// Whether a swipe released `moved` pixels along, of a list `width` wide, at `velocity` pixels
+/// a millisecond the same way, goes to the next screen: past half the width, or flicked that way
+/// past a third of a pixel a millisecond, as iOS's back swipe does.
+export function swipeCommits(moved, velocity, width) {
+  if (moved <= 0) return false;
+  if (velocity > 0.3) return true;
+  if (velocity < -0.3) return false;
+  return moved > width / 2;
 }
 
 /// What the Queue does after an edit: a refused one, as when the queue moved since it was
