@@ -77,7 +77,7 @@ final class FakeDiscogs: @unchecked Sendable {
     }
 
     func queue(_ path: String, status: Int, headers: [String: String] = [:], body: [UInt8] = []) {
-        queue(path, .success(HTTPSResponse(status: status, headers: headers, body: body)))
+        queue(path, .success(HTTPSResponse(status: status, headers: headers, body: Data(body))))
     }
 
     var requests: [Request] { lock.withLock { log } }
@@ -118,7 +118,7 @@ final class FakeDiscogs: @unchecked Sendable {
         let headers = ["X-Discogs-Ratelimit": "60", "X-Discogs-Ratelimit-Remaining": "59"]
         let parts = url.pathComponents
         let ok = { (name: String) in
-            HTTPSResponse(status: 200, headers: headers, body: apiFixture(name))
+            HTTPSResponse(status: 200, headers: headers, body: Data(apiFixture(name)))
         }
         if parts.count == 3, parts[1] == "releases", let id = Int(parts[2]),
             let name = Self.releases[id]
@@ -132,7 +132,7 @@ final class FakeDiscogs: @unchecked Sendable {
             if query.contains("release_title=Stockholm") { return ok("search-title") }
             return ok("search-empty")
         }
-        return HTTPSResponse(status: 404, headers: headers, body: Array(#"{"message": "x"}"#.utf8))
+        return HTTPSResponse(status: 404, headers: headers, body: Data(#"{"message": "x"}"#.utf8))
     }
 
     /// The covers this fake's APIs keep, in a temp folder of their own.

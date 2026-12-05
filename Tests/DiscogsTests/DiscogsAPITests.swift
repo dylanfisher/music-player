@@ -190,7 +190,7 @@ private func changedRelease(_ change: (inout [String: Any]) -> Void) -> [UInt8] 
     fake.queue("/releases/1001", status: 429, headers: ["Retry-After": "40"])
     #expect(try await api.release(id: 1001).release.id == 1001)
     #expect(fake.sleeps.contains(40))
-    let refused = HTTPSResponse(status: 429, headers: [:], body: [])
+    let refused = HTTPSResponse(status: 429, headers: [:], body: Data())
     fake.queue("/releases/1002", .success(refused), .success(refused), .success(refused))
     await #expect(throws: DiscogsAPIError.rateLimited) { try await api.release(id: 1002) }
     #expect(fake.sleeps.filter { $0 == 60 }.count == 2)
@@ -260,12 +260,16 @@ private func changedRelease(_ change: (inout [String: Any]) -> Void) -> [UInt8] 
     let api = fake.api()
     for (reply, error) in [
         (
-            Result<HTTPSResponse, HTTPSError>.success(.init(status: 401, headers: [:], body: [])),
+            Result<HTTPSResponse, HTTPSError>.success(
+                .init(status: 401, headers: [:], body: Data())),
             DiscogsAPIError.unauthorized
         ),
-        (.success(.init(status: 404, headers: [:], body: [])), .notFound),
-        (.success(.init(status: 500, headers: [:], body: [])), .status(500)),
-        (.success(.init(status: 302, headers: ["Location": "https://x"], body: [])), .status(302)),
+        (.success(.init(status: 404, headers: [:], body: Data())), .notFound),
+        (.success(.init(status: 500, headers: [:], body: Data())), .status(500)),
+        (
+            .success(.init(status: 302, headers: ["Location": "https://x"], body: Data())),
+            .status(302)
+        ),
         (.failure(.offline), .offline), (.failure(.timedOut), .timedOut),
         (.failure(.tooLarge(cap: 4)), .tooLarge), (.failure(.refusedAddress), .refusedAddress),
         (.failure(.insecure(code: -1202)), .insecure(-1202)),

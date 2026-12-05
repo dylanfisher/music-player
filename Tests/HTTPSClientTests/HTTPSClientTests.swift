@@ -88,7 +88,7 @@ private func get(
     let response = try await get(url, headers: ["User-Agent": "MusicPlayer/1"])
     #expect(response.status == 200)
     #expect(response.header("x-discogs-ratelimit") == "60")
-    #expect(response.body == Array("{}".utf8))
+    #expect(Array(response.body) == Array("{}".utf8))
     let sent = Stub.requests(to: url)
     #expect(sent.count == 1)
     #expect(sent.first?.value(forHTTPHeaderField: "User-Agent") == "MusicPlayer/1")

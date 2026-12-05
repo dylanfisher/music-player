@@ -106,7 +106,7 @@ public actor DiscogsAPI {
         let body = try await get(Self.baseURL.appendingPathComponent("releases/\(id)")).body
         let fetched: FetchedRelease
         do {
-            fetched = try JSONDecoder().decode(ApiRelease.self, from: Data(body))
+            fetched = try JSONDecoder().decode(ApiRelease.self, from: body)
                 .fetched(requested: id, imageHost: Self.imageHost)
         } catch let error as DiscogsAPIError {
             throw error
@@ -143,7 +143,7 @@ public actor DiscogsAPI {
         let body = try await get(Self.baseURL.appendingPathComponent("masters/\(id)")).body
         let master: ApiMaster
         do {
-            master = try JSONDecoder().decode(ApiMaster.self, from: Data(body))
+            master = try JSONDecoder().decode(ApiMaster.self, from: body)
         } catch {
             throw .malformed(Self.decodeProblem(error))
         }
@@ -197,7 +197,7 @@ public actor DiscogsAPI {
         let body = try await get(parts.url!).body
         let results: ApiSearch
         do {
-            results = try JSONDecoder().decode(ApiSearch.self, from: Data(body))
+            results = try JSONDecoder().decode(ApiSearch.self, from: body)
         } catch {
             throw .malformed(Self.decodeProblem(error))
         }
@@ -211,7 +211,7 @@ public actor DiscogsAPI {
     /// is paced as the API's requests are and carries no token.
     func image(at url: URL) async throws(DiscogsAPIError) -> [UInt8] {
         guard HTTPSClient.allows(url, hosts: [Self.imageHost]) else { throw .refusedAddress }
-        return try await get(url, cap: Cover.byteCap).body
+        return Array(try await get(url, cap: Cover.byteCap).body)
     }
 
     // MARK: Requests

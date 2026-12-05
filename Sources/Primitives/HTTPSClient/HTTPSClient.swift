@@ -102,7 +102,7 @@ public final class HTTPSClient: Sendable {
         for (name, value) in response.allHeaderFields {
             if let name = name as? String, let value = value as? String { headers[name] = value }
         }
-        return HTTPSResponse(status: response.statusCode, headers: headers, body: Array(body))
+        return HTTPSResponse(status: response.statusCode, headers: headers, body: body)
     }
 
     static func error(_ error: URLError) -> HTTPSError {

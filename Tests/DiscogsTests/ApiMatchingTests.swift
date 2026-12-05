@@ -169,7 +169,7 @@ private func renumbered(_ name: String, _ id: Int) -> [UInt8] {
     for (reply, thrown) in [
         (Result<HTTPSResponse, HTTPSError>.failure(.offline), DiscogsAPIError.offline),
         (.failure(.timedOut), .timedOut),
-        (.success(HTTPSResponse(status: 401, headers: [:], body: [])), .unauthorized),
+        (.success(HTTPSResponse(status: 401, headers: [:], body: Data())), .unauthorized),
     ] {
         // A fake of its own, whose cache doesn't hold 1006 yet.
         let fresh = FakeDiscogs()
@@ -289,7 +289,7 @@ private func stopping(_ body: () async throws -> [AlbumMatch]) async throws -> A
 
 /// The fake's answer to a barcode search: release 1001.
 private let barcodeReply = HTTPSResponse(
-    status: 200, headers: [:], body: apiFixture("search-barcode"))
+    status: 200, headers: [:], body: Data(apiFixture("search-barcode")))
 
 private func searches(_ fake: FakeDiscogs) -> Int {
     fake.requests.filter { $0.url.path == "/database/search" }.count
