@@ -18,6 +18,28 @@ struct ResumedWindow {
 /// The play state the config file carries across quits and between Macs (ADR 0095). Each read
 /// is a lookup or two in the main thread's index, which touches no music file.
 extension LibraryBrowser {
+    /// The track table's selected tracks and first visible track, which a step keeps. The
+    /// timeline's rows are plays, and it loads afresh each time it shows, so it keeps neither.
+    /// `selected` are the selected tracks' IDs when the caller has them already.
+    func listPlace(selected: [Int64]? = nil) -> (
+        selection: Set<Int64>, scroll: WindowPlace.Scroll?
+    ) {
+        guard !showsTimeline else { return ([], nil) }
+        let anchor = table.scrollAnchor(in: model.trackIDs)
+        return (
+            Set(selected ?? model.ids(ofRows: table.table.selectedRowIndexes)),
+            anchor.map { WindowPlace.Scroll(id: $0.id, offset: $0.offset) }
+        )
+    }
+
+    /// Notes the selection, of the tracks with `ids`, as a step.
+    func recordSelection(_ ids: [Int64]) {
+        guard recordsSelection else { return }
+        let list = listPlace(selected: ids)
+        model.recordSelection(
+            WindowPlace(filter: model.filter, selection: list.selection, scroll: list.scroll))
+    }
+
     /// Where playback and the window are, as the config file keeps them. `playing` is the
     /// loaded track's path and how far into it, nil when none is. Nil when the index couldn't
     /// be read, which is logged, so nothing saved is replaced by less.

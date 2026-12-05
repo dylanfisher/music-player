@@ -56,7 +56,15 @@ package final class TypeSelect {
         return nil
     }
 
+    /// `text` without case or accents. ASCII, most names, only lowercases, without Foundation.
     static func fold(_ text: String) -> String {
+        guard text.utf8.allSatisfy({ $0 < 0x80 }) else { return foldingAny(text) }
+        return String(
+            decoding: text.utf8.map { $0 >= 0x41 && $0 <= 0x5A ? $0 + 0x20 : $0 }, as: UTF8.self)
+    }
+
+    /// `fold` for any text, through Foundation.
+    static func foldingAny(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
     }
 }

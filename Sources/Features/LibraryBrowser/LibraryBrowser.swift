@@ -155,7 +155,7 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     private var timelineLoads = 0
     /// What is changing the track table's selection now, for Undo Selection's steps; nil
     /// while a step is being shown, which records nothing.
-    private var recordsSelection = true
+    var recordsSelection = true
     let panes: PanesController
     let sidebarController: SidebarController
     private let split = DividerDragSplitView()
@@ -294,11 +294,14 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         table = TrackTableController(
             model: model, cache: cache, layout: layout, actions: actions, thumbnails: thumbnails)
         table.selectionChanged = {
-            owner?.readSelectionTotals()
-            owner?.recordSelection()
-            owner?.rediscoverSelectionChanged()
-            owner?.threadsSelectionChanged()
-            owner?.selectionChanged()
+            guard let owner else { return }
+            // Read once for all who follow the selection: it's every row after Select All.
+            let ids = model.ids(ofRows: owner.table.table.selectedRowIndexes)
+            owner.readSelectionTotals(of: ids)
+            owner.recordSelection(ids)
+            owner.rediscoverSelectionChanged()
+            owner.threadsSelectionChanged(ids)
+            owner.selectionChanged()
         }
         table.dropFiles = { urls in Task { await owner?.addFiles(urls) } }
         table.rateClicked = { id, stars in
@@ -929,10 +932,9 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         problemsButton.isHidden = status.problemsTitle == nil
     }
 
-    private func readSelectionTotals() {
-        readTotals(
-            of: model.ids(ofRows: table.table.selectedRowIndexes), into: \.selectionTotals,
-            on: reader)
+    /// Adds up the selected tracks, whose IDs are `ids`.
+    private func readSelectionTotals(of ids: [Int64]) {
+        readTotals(of: ids, into: \.selectionTotals, on: reader)
     }
 
     /// Adds up `ids` on the reader, after the rows show rather than before, then shows the
@@ -1659,7 +1661,7 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         guard !showsTimeline else { return }
         let rows = model.rows(holding: place.selection)
         table.select(rows)
-        if let scroll = place.scroll, let row = model.rows(holding: [scroll.id]).first {
+        if let scroll = place.scroll, let row = model.trackIDs.firstIndex(of: scroll.id) {
             table.restore((scroll.id, scroll.offset), row: row)
         } else if let first = rows.first {
             table.center(first)
@@ -1683,10 +1685,6 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     }
 
     /// Notes the track table's selection for a step, unless a step is being shown.
-    private func recordSelection() {
-        guard recordsSelection else { return }
-        model.recordSelection()
-    }
 
     /// Runs `work` after the steps before it.
     private func inTurn(_ work: @escaping @MainActor () async -> Void) {
@@ -1714,17 +1712,6 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
         let played = PlaybackSpot(
             queue: request.urls, index: request.first, seconds: 0, status: .playing)
         recordPlay(played) { [weak self] in self?.play(request) }
-    }
-
-    /// The track table's selected tracks and first visible track, which a step keeps. The
-    /// timeline's rows are plays, and it loads afresh each time it shows, so it keeps neither.
-    func listPlace() -> (selection: Set<Int64>, scroll: WindowPlace.Scroll?) {
-        guard !showsTimeline else { return ([], nil) }
-        let anchor = table.scrollAnchor(in: model.trackIDs)
-        return (
-            Set(model.ids(ofRows: table.table.selectedRowIndexes)),
-            anchor.map { WindowPlace.Scroll(id: $0.id, offset: $0.offset) }
-        )
     }
 
     /// Selects the model's source in the sidebar, listing the playlists as they are now.
@@ -2350,14 +2337,14 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     private func reveal(trackID id: Int64, in start: TrackFilter?) async -> Bool {
         guard let start, model.exists(start.source) else { return false }
         if start.source?.listsPlays == true { return await revealPlay(ofTrack: id) }
-        if model.filter.source == start.source, let row = model.rows(holding: [id]).first {
+        if model.filter.source == start.source, let row = model.trackIDs.firstIndex(of: id) {
             showRow(row)
             return true
         }
         let alone = TrackFilter(source: start.source)
         for filter in start.search.isEmpty && start.selections.isEmpty ? [alone] : [start, alone] {
             await model.show(WindowPlace(filter: filter), visiting: true)
-            guard let row = model.rows(holding: [id]).first else { continue }
+            guard let row = model.trackIDs.firstIndex(of: id) else { continue }
             searchField.stringValue = model.filter.search
             showSource()
             showRow(row)
@@ -2392,7 +2379,7 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     /// the selection already.
     private func selectPlayingTrack() {
         guard let path = table.playingPath, let id = trackID(path: path),
-            let row = model.rows(holding: [id]).first
+            let row = model.trackIDs.firstIndex(of: id)
         else { return }
         table.selectCentered(row)
     }

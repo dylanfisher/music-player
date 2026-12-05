@@ -797,3 +797,26 @@ private func loadedModel(
     await model.sort(by: .title)
     #expect(!model.ascending, "already sorted by it")
 }
+
+/// The panes' type-to-select names are folded once per reload and follow the entries.
+@MainActor @Test func thePanesFoldedNamesFollowTheirEntries() async throws {
+    let (model, _) = try await loadedModel()
+    let panes = PanesController(
+        model: model, select: { _, _ in }, setGrouping: { _, _ in },
+        keyCommand: { _ in .unbound }, focusPane: { _ in })
+    _ = panes.view
+    panes.reload()
+    func expectFolded() {
+        for column in model.entries.indices {
+            #expect(
+                panes.foldedNames(ofColumn: column)
+                    == model.entries[column].map { TypeSelect.fold($0.name) })
+        }
+    }
+    expectFolded()
+    let artists = panes.foldedNames(ofColumn: 1)
+    await model.setGrouping(.years, ofColumn: 1)
+    panes.reload()
+    #expect(panes.foldedNames(ofColumn: 1) != artists)
+    expectFolded()
+}

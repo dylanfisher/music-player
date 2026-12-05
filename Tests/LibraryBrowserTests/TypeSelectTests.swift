@@ -29,3 +29,16 @@ private final class Clock {
     #expect(TypeSelect.firstIndex(startingWith: "rr", in: names) == 2)
     #expect(TypeSelect.firstIndex(startingWith: "z", in: names) == nil)
 }
+
+/// The ASCII path folds exactly as Foundation does, for every ASCII character and mixes of them.
+@Test func asciiFoldsAsFoundationDoes() {
+    let characters = (0..<0x80).map { String(UnicodeScalar(UInt8($0))) }
+    for character in characters {
+        #expect(TypeSelect.fold(character) == TypeSelect.foldingAny(character), "\(character)")
+    }
+    let printable = characters[0x20..<0x7F].joined()
+    #expect(TypeSelect.fold(printable) == TypeSelect.foldingAny(printable))
+    for text in ["AC/DC", "The B-52's", "Sigur Rós", "", "MiXeD 123 ~^`"] {
+        #expect(TypeSelect.fold(text) == TypeSelect.foldingAny(text), "\(text)")
+    }
+}

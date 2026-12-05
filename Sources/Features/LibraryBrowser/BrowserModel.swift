@@ -436,7 +436,7 @@ public final class BrowserModel {
 
     /// Notes the window as the selection that becomes a step once it stays put for
     /// `SelectionHistory.settleDelay`, after the track table's selection changed.
-    func recordSelection() {
+    func recordSelection(_ place: WindowPlace) {
         selections.note(place)
         settling?.cancel()
         settling = Task { [weak self] in

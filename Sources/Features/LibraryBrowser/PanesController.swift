@@ -26,6 +26,9 @@ final class PanesController: NSViewController, NSTableViewDataSource, NSTableVie
     /// Set while selections are set from the model, so they don't count as clicks.
     private var applying = false
     private var typeSelect: TypeSelect? = TypeSelect()
+    /// Each column's entry names through `TypeSelect.fold`, folded on its first key after a
+    /// reload, which every change of the entries makes.
+    private var folded: [Int: [String]] = [:]
 
     init(
         model: BrowserModel, select: @escaping (BrowserGrouping, BrowserValue?) -> Void,
@@ -86,6 +89,7 @@ final class PanesController: NSViewController, NSTableViewDataSource, NSTableVie
 
     func reload() {
         typeSelect?.reset()
+        folded = [:]
         if tables.count != model.columns.count {
             // The keys were in a table that's going: they go to the first column.
             let hadKeys = tables.contains { $0.window?.firstResponder === $0 }
@@ -124,13 +128,20 @@ final class PanesController: NSViewController, NSTableViewDataSource, NSTableVie
             // Row 0 is All.
             guard
                 let index = TypeSelect.firstIndex(
-                    startingWith: query, in: model.entries[column].lazy.map(\.name))
+                    startingWith: query, inFolded: foldedNames(ofColumn: column))
             else {
                 NSSound.beep()
                 return
             }
             selectRow(index + 1, in: column)
         }
+    }
+
+    func foldedNames(ofColumn column: Int) -> [String] {
+        if let names = folded[column] { return names }
+        let names = model.entries[column].map { TypeSelect.fold($0.name) }
+        folded[column] = names
+        return names
     }
 
     /// Moves a column's selection. Columns select one row, so an extending move is a plain one.

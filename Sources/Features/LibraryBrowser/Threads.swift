@@ -90,11 +90,11 @@ extension LibraryBrowser {
     /// Follows a change of the selection: the seed Show Threads would take from it, and the
     /// threads of the first selected track's album while Threads shows. The seed is nil until
     /// the selection is read, so the command never acts on a selection left behind.
-    func threadsSelectionChanged() {
+    /// `ids` are the selected tracks'.
+    func threadsSelectionChanged(_ ids: [Int64]) {
         selectionSeed = nil
         seedReads += 1
         let mine = seedReads
-        let ids = model.ids(ofRows: table.table.selectedRowIndexes)
         selectionSeedRead =
             ids.isEmpty
             ? nil

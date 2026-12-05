@@ -244,7 +244,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
         let rows = model.rows(holding: selection)
         select(rows)
         if let anchor {
-            restore(anchor, row: model.rows(holding: [anchor.id]).first)
+            restore(anchor, row: model.trackIDs.firstIndex(of: anchor.id))
         } else if let first = rows.first {
             center(first)
         } else if !model.trackIDs.isEmpty {
@@ -720,7 +720,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
     /// with the same art and album; otherwise the art shown may no longer be the list's.
     private func closeArtViewerIfGone() {
         guard artViewer != nil, let shown = viewerTrack else { return }
-        let now = model.rows(holding: [shown.id]).first.flatMap(trackRow)
+        let now = model.trackIDs.firstIndex(of: shown.id).flatMap(trackRow)
         if now?.art != shown.art || now?.albumID != shown.albumID { artViewer?.close() }
     }
 
