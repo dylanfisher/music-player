@@ -2,6 +2,8 @@
 
 - **Date:** 2026-12-03
 - **Status:** accepted
+- **Amended by:** [0230](0230-stopping-the-play-key-at-once.md): turning the service off also
+  unloads it, so it takes effect at once, not at the next login.
 - **See also:** [0093](0093-signal-path-stages-sonos-groups-receiver-keys.md) (the volume
   keys, the other keys the app asks about)
 
@@ -37,6 +39,6 @@ system holds the value, and a config key would be a second copy that could disag
 ## Consequences
 
 - If the service turns out to carry the media keys to other apps too, turning it off stops
-  the keys reaching Music Player as well; unticking the setting and logging in again puts it
-  back.
+  the keys reaching Music Player as well; unticking the setting puts it back
+  (ADR 0230).
 - The app runs `/bin/launchctl`, its first system tool besides the shell that relaunches it.

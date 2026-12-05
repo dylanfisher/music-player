@@ -37,8 +37,8 @@ public struct SettingsActions {
     public var backUpNow: () async -> Void
     /// Restore… on a snapshot: asks first, then relaunches into it.
     public var restoreSnapshot: (LibraryDatabase.Snapshot) -> Void
-    /// Whether the macOS service that opens Apple Music from the Play key is off from the next
-    /// login, as the Media Keys section shows it (ADR 0229).
+    /// Whether the macOS service that opens Apple Music from the Play key is off, as the Media
+    /// Keys section shows it (ADR 0229, 0230).
     public var playKeyStopped: () throws -> Bool
     /// Turns that service off, or back on.
     public var stopPlayKey: (Bool) throws -> Void
