@@ -91,15 +91,14 @@ extension LibraryIndex {
         var albums: [DiscogsAlbum] = []
         for (album, track) in rows {
             if albums.last?.id != album.id { albums.append(album) }
-            var last = albums.removeLast()
-            last.label = last.label ?? album.label
-            last.catalogNumber = last.catalogNumber ?? album.catalogNumber
-            last.barcode = last.barcode ?? album.barcode
-            last.date = last.date ?? album.date
-            last.media = last.media ?? album.media
-            last.country = last.country ?? album.country
-            last.tracks.append(track)
-            albums.append(last)
+            let last = albums.count - 1
+            albums[last].label = albums[last].label ?? album.label
+            albums[last].catalogNumber = albums[last].catalogNumber ?? album.catalogNumber
+            albums[last].barcode = albums[last].barcode ?? album.barcode
+            albums[last].date = albums[last].date ?? album.date
+            albums[last].media = albums[last].media ?? album.media
+            albums[last].country = albums[last].country ?? album.country
+            albums[last].tracks.append(track)
         }
         return albums
     }
