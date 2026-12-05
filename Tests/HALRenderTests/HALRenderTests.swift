@@ -472,3 +472,77 @@ func aSinePausedAndPlayedStepsNoMoreThanTheFadeAllowsAndIsUntouchedOutsideIt(
     }
     #expect(steepest <= allowed, "steepest step \(steepest), allowed \(allowed)")
 }
+
+/// One sample of `kind` scaled by `gain` as the IO proc's C does it: through a double, then
+/// truncated back to the sample's type.
+private func scaled(_ sample: [UInt8], _ kind: HALRenderSampleKind, _ gain: Double) -> [UInt8] {
+    switch kind {
+    case HALRenderSamplesInt16:
+        bytes([Int16(Double(values(sample, as: Int16.self)[0]) * gain)])
+    case HALRenderSamplesInt24:
+        {
+            let value =
+                Int32(
+                    bitPattern: UInt32(sample[0]) << 8 | UInt32(sample[1]) << 16
+                        | UInt32(sample[2]) << 24) >> 8
+            let result = Int32(Double(value) * gain)
+            return [
+                UInt8(truncatingIfNeeded: result), UInt8(truncatingIfNeeded: result >> 8),
+                UInt8(truncatingIfNeeded: result >> 16),
+            ]
+        }()
+    case HALRenderSamplesInt32:
+        bytes([Int32(Double(values(sample, as: Int32.self)[0]) * gain)])
+    default:
+        bytes([Float(Double(values(sample, as: Float.self)[0]) * gain)])
+    }
+}
+
+@Test(arguments: [
+    HALRenderSamplesInt16, HALRenderSamplesInt24, HALRenderSamplesInt32, HALRenderSamplesFloat32,
+])
+func aGainRampAndAFadeOutScaleEverySampleAsTheDoubleMathSays(_ kind: HALRenderSampleKind) throws {
+    let width = sampleBytes(kind)
+    let channels = 2
+    let frames = 8
+    let fixture = try Fixture(samples: kind, channels: channels)
+    var generator = SystemRandomNumberGenerator()
+    func randomFrames() -> [UInt8] {
+        if kind == HALRenderSamplesFloat32 {
+            return bytes(
+                (0..<frames * channels).map { _ in Float.random(in: -1...1, using: &generator) })
+        }
+        return (0..<frames * channels * width).map { _ in
+            UInt8.random(in: 0...255, using: &generator)
+        }
+    }
+    func samples(_ data: [UInt8]) -> [[UInt8]] {
+        stride(from: 0, to: data.count, by: width).map { Array(data[$0..<$0 + width]) }
+    }
+    let gain: Float = 0.6
+
+    // The ramp from unity to `gain` across the buffer's samples.
+    let first = randomFrames()
+    fixture.write(first)
+    HALRenderSetGain(fixture.state, gain)
+    let count = frames * channels
+    let step = (Double(gain) - 1) / Double(count)
+    let ramped = samples(first).enumerated().flatMap { index, sample in
+        scaled(sample, kind, 1 + step * Double(index + 1))
+    }
+    #expect(render(fixture.state, bytes: first.count) == ramped)
+
+    // A fade-out of 4 frames at `gain`, then silence.
+    let second = randomFrames()
+    fixture.write(second)
+    HALRenderSetSilenced(fixture.state, true)
+    var faded: [UInt8] = []
+    for (index, sample) in samples(second).enumerated() {
+        let frame = index / channels
+        guard frame < 4 else { break }
+        let atGain = scaled(sample, kind, Double(gain))
+        faded += scaled(atGain, kind, Double(3 - frame) / 4)
+    }
+    faded += [UInt8](repeating: 0, count: second.count - faded.count)
+    #expect(render(fixture.state, bytes: second.count) == faded)
+}

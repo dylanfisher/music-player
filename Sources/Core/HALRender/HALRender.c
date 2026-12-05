@@ -235,8 +235,10 @@ static size_t sampleWidth(HALRenderSampleKind kind) {
     return kind == HALRenderSamplesInt16 ? 2 : (kind == HALRenderSamplesInt24 ? 3 : 4);
 }
 
-/// Scales one sample of `kind` at `sample` by `gain`.
-static void scaleSample(HALRenderSampleKind kind, uint8_t *sample, double gain) {
+/// Scales one sample of `kind` at `sample` by `gain`. Inlined into loops that pass a constant
+/// `kind`, so the switch folds away and runs once per buffer, not once per sample.
+static inline __attribute__((always_inline)) void scaleSample(HALRenderSampleKind kind,
+                                                              uint8_t *sample, double gain) {
     switch (kind) {
     case HALRenderSamplesInt16: {
         int16_t value;
@@ -275,7 +277,8 @@ static void scaleSample(HALRenderSampleKind kind, uint8_t *sample, double gain) 
 }
 
 /// Scales `bytes` of samples by a gain moving linearly from `from` to `to`.
-static void applyGain(HALRenderSampleKind kind, uint8_t *bytes, size_t size, float from, float to) {
+static inline __attribute__((always_inline)) void
+applyGainOf(HALRenderSampleKind kind, uint8_t *bytes, size_t size, float from, float to) {
     size_t width = sampleWidth(kind);
     size_t count = size / width;
     if (count == 0) return;
@@ -285,13 +288,34 @@ static void applyGain(HALRenderSampleKind kind, uint8_t *bytes, size_t size, flo
     }
 }
 
+static void applyGain(HALRenderSampleKind kind, uint8_t *bytes, size_t size, float from, float to) {
+    switch (kind) {
+    case HALRenderSamplesInt16:
+        applyGainOf(HALRenderSamplesInt16, bytes, size, from, to);
+        break;
+    case HALRenderSamplesInt24:
+        applyGainOf(HALRenderSamplesInt24, bytes, size, from, to);
+        break;
+    case HALRenderSamplesInt32:
+        applyGainOf(HALRenderSamplesInt32, bytes, size, from, to);
+        break;
+    case HALRenderSamplesFloat32:
+        applyGainOf(HALRenderSamplesFloat32, bytes, size, from, to);
+        break;
+    case HALRenderSamplesOpaque:
+        break;
+    }
+}
+
 /// Moves the fade a frame at a time toward `target` across `frames` frames at `bytes`, scaling
 /// each frame by where it is. Frames at full gain are left untouched.
-static void applyFade(HALRender *render, uint8_t *bytes, size_t frames, uint32_t target) {
+static inline __attribute__((always_inline)) void applyFadeOf(HALRenderSampleKind kind,
+                                                              HALRender *render, uint8_t *bytes,
+                                                              size_t frames, uint32_t target) {
     uint32_t step = render->fadeStep;
     uint32_t full = render->fadeFrames;
     if (step == full && target == full) return;
-    size_t width = sampleWidth(render->samples);
+    size_t width = sampleWidth(kind);
     size_t perFrame = render->bytesPerFrame / width;
     for (size_t frame = 0; frame < frames; frame++) {
         if (step < target) {
@@ -302,9 +326,29 @@ static void applyFade(HALRender *render, uint8_t *bytes, size_t frames, uint32_t
         if (step == full) continue;
         double gain = (double)step / (double)full;
         uint8_t *first = bytes + frame * render->bytesPerFrame;
-        for (size_t i = 0; i < perFrame; i++) scaleSample(render->samples, first + i * width, gain);
+        for (size_t i = 0; i < perFrame; i++) scaleSample(kind, first + i * width, gain);
     }
     render->fadeStep = step;
+}
+
+static void applyFade(HALRender *render, uint8_t *bytes, size_t frames, uint32_t target) {
+    switch (render->samples) {
+    case HALRenderSamplesInt16:
+        applyFadeOf(HALRenderSamplesInt16, render, bytes, frames, target);
+        break;
+    case HALRenderSamplesInt24:
+        applyFadeOf(HALRenderSamplesInt24, render, bytes, frames, target);
+        break;
+    case HALRenderSamplesInt32:
+        applyFadeOf(HALRenderSamplesInt32, render, bytes, frames, target);
+        break;
+    case HALRenderSamplesFloat32:
+        applyFadeOf(HALRenderSamplesFloat32, render, bytes, frames, target);
+        break;
+    case HALRenderSamplesOpaque:
+        applyFadeOf(HALRenderSamplesOpaque, render, bytes, frames, target);
+        break;
+    }
 }
 
 OSStatus HALRenderIOProc(AudioObjectID device, const AudioTimeStamp *now,
