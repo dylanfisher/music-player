@@ -303,7 +303,7 @@ public final class LibraryIndex {
                 stored[$0.rawValue] != nil
                     && ![
                         .sync, .scans, .recorded, .measures, .analysisRun, .discogsCache,
-                        .community,
+                        .community, .orphanMark,
                     ].contains($0)
             }
             .compactMap(\.tables).reduce(into: Set<String>()) { $0.formUnion($1) }
@@ -473,6 +473,7 @@ public final class LibraryIndex {
 
     private func storeBatch(_ files: [ScannedFile]) throws {
         try database.transaction {
+            try markOrphans()
             let roots = try syncRoots()
             // One time for the batch's new paths, so a folder's take one line of the log.
             var added = SyncAdded(at: Date().timeIntervalSince1970)
@@ -612,6 +613,7 @@ public final class LibraryIndex {
 
     /// Deletes the file `id` and everything stored for it. Call inside a transaction.
     func deleteFile(_ id: Int64) throws {
+        try markOrphans()
         try statement(.deleteSearch).run(id)
         try statement(.deleteFile).run(id)
     }
@@ -651,11 +653,23 @@ public final class LibraryIndex {
                     AND id NOT IN (SELECT artist_id FROM albums WHERE artist_id IS NOT NULL);
                 DELETE FROM genres WHERE id NOT IN
                     (SELECT genre_id FROM tracks WHERE genre_id IS NOT NULL);
+                DELETE FROM \(orphanMarkTable);
                 """)
         }
         artistIDs = nil
         genreIDs = nil
         albumIDs = nil
+    }
+
+    /// Records that orphans may exist, in the transaction of the write that may leave them, so
+    /// a process killed before `deleteOrphans` leaves the mark for the next scan.
+    func markOrphans() throws {
+        try statement(.markOrphans).run()
+    }
+
+    /// Whether a write since the last `deleteOrphans` may have left orphans.
+    func orphansMayExist() throws -> Bool {
+        try statement(.orphansMarked).map { try $0.int(0) == 1 }[0]
     }
 
     /// How many pages of write-ahead log a commit on this connection leaves before it folds
@@ -771,7 +785,7 @@ private let knownFilesSQL = """
 private enum FileSQL: Int, CaseIterable {
     case knownFile, pathID, insertPath, updateFile, upsertFile, updateFailure, recordFacts
     case deleteSearch, deleteTrack, deleteWarnings, deleteFile
-    case insertTrack, insertSearch, insertWarning
+    case insertTrack, insertSearch, insertWarning, markOrphans, orphansMarked
 
     var rawSQL: String {
         switch self {
@@ -827,6 +841,8 @@ private enum FileSQL: Int, CaseIterable {
             """
         case .insertWarning:
             "INSERT INTO warnings (file_id, kind, offset, detail) VALUES (?, ?, ?, ?)"
+        case .markOrphans: "INSERT OR IGNORE INTO \(orphanMarkTable) (one) VALUES (1)"
+        case .orphansMarked: "SELECT EXISTS (SELECT 1 FROM \(orphanMarkTable))"
         }
     }
 }

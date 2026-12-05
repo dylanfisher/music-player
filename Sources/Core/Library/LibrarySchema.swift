@@ -85,6 +85,11 @@ enum SchemaPart: String, CaseIterable {
     /// music-recommender's community sync last answered it (ADR 0227). A cache: rebuilding it
     /// discards nothing the next fetch can't get again.
     case community
+    /// Whether albums, artists or genres no track refers to may be in the index (ADR 0230): set
+    /// as a write stores or removes tracks, cleared once they're deleted, so a scan that reads
+    /// nothing still deletes those a killed one left. Its own part, so adding it rebuilt nothing
+    /// else.
+    case orphanMark
 
     /// The part's SQL, the index's built with Separate Releases as given (ADR 0143); the other
     /// parts don't depend on it.
@@ -113,6 +118,7 @@ enum SchemaPart: String, CaseIterable {
         case .autoUpgrades: autoUpgradesSchema
         case .downloadSources: downloadSourcesSchema
         case .community: communitySchema
+        case .orphanMark: orphanMarkSchema
         }
     }
 
@@ -173,6 +179,7 @@ enum SchemaPart: String, CaseIterable {
         case .autoUpgrades: [autoUpgradeJobsTable, upgradeMissesTable]
         case .downloadSources: [downloadSourcesTable]
         case .community: [communityRatingsTable]
+        case .orphanMark: [orphanMarkTable]
         }
     }
 }
@@ -192,6 +199,7 @@ let statsTables: Set<String> = [
 let lovedTable = "loved"
 let dislikedTable = "disliked"
 let scannedFoldersTable = "scanned_folders"
+let orphanMarkTable = "orphan_mark"
 let removedTable = "removed"
 let recordedTable = "recorded_paths"
 let historyByPathIndex = "history_path_played"
@@ -614,6 +622,11 @@ private let communitySchema = """
         rating_average REAL NOT NULL,
         rating_count INTEGER NOT NULL
     );
+    """
+
+private let orphanMarkSchema = """
+    -- One row while orphans may exist.
+    CREATE TABLE \(orphanMarkTable) (one INTEGER PRIMARY KEY CHECK (one = 1));
     """
 
 private let lovedSchema = """

@@ -135,12 +135,6 @@ public struct LibraryScanner: Sendable {
             batchSize: batchSize, rescansModifiedFiles: options.rescansModifiedFiles,
             rootIsThere: { directoryDevice(root) == device })
         let outcome = try pipeline.run()
-        // What a scan that stops early stored can leave albums, artists and genres with no
-        // tracks, and the next scan finds those files unchanged, so it deletes them now.
-        func stoppedEarly() throws -> ScanSummary {
-            if summary.read > 0 { try index.deleteOrphans() }
-            return summary
-        }
         summary.read = outcome.read
         summary.failed = outcome.failed
         summary.unchanged = outcome.unchanged
@@ -163,14 +157,14 @@ public struct LibraryScanner: Sendable {
         summary.windows = outcome.windows
         if outcome.cancelled {
             summary.cancelled = true
-            return try stoppedEarly()
+            return summary
         }
         if outcome.rootLost || directoryDevice(root) != device {
             summary.issues.append(
                 ScanIssue(
                     kind: .rootVanished, path: root,
                     detail: "went away during the scan; the index keeps files it didn't see"))
-            return try stoppedEarly()
+            return summary
         }
         if outcome.rootEntries == 0, !known.isEmpty {
             summary.issues.append(
@@ -178,7 +172,7 @@ public struct LibraryScanner: Sendable {
                     kind: .rootEmpty, path: root,
                     detail: "lists nothing but the index holds \(known.count) files from it;"
                         + " the index keeps them"))
-            return try stoppedEarly()
+            return summary
         }
         // A volume that lists a file twice can leave others out with no error, as the NAS did
         // on 8 Nov (ADR 0151), so what the walk didn't see isn't known to be gone.
@@ -190,7 +184,7 @@ public struct LibraryScanner: Sendable {
                         + " \(first); the index keeps the files it didn't see"))
             logger.error(
                 "\(root) listed \(outcome.listedTwice) files more than once; nothing removed")
-            return try stoppedEarly()
+            return summary
         }
 
         // The walk finished, so remove what's gone, except under anything it couldn't see, and
@@ -201,13 +195,14 @@ public struct LibraryScanner: Sendable {
         }
         try index.remove(gone.map(\.value.id))
         summary.removed = gone.count
-        // A scan that changed nothing can't have made a move, nor left an album, artist or
-        // genre without tracks, nor written more log than the two rows of its finished scan.
+        // A scan that changed nothing can't have made a move, nor written more log than the two
+        // rows of its finished scan. Orphans it can't have left either, but an earlier write
+        // killed before deleting its own leaves the mark.
         let changed = summary.read > 0 || summary.removed > 0
         let moves = changed ? try index.matchMoves() : []
         for move in moves { logger.notice("moved the stats of \(move.from) to \(move.to)") }
         summary.moved = moves.count
-        if changed { try index.deleteOrphans() }
+        if try changed || index.orphansMayExist() { try index.deleteOrphans() }
         if subtrees.isEmpty { try index.setFinishedWholeScan(of: root, startedAt: started) }
         if changed { try index.checkpoint() }
         logger.info(

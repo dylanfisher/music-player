@@ -14,14 +14,15 @@ or Threads list. Each change below keeps the same rows, orders, files written an
 
 ## Decision
 
-- **A scan that read, removed and moved nothing skips deleting orphans and the TRUNCATE
-  checkpoint.** Orphans come only from stored or removed files, so such a scan has none to
-  delete, and its log holds only its finished-scan row. Two other paths relied on the next
-  scan to delete orphans and could now be followed by one that reads nothing, so they delete
-  their own: a scan that stops early after storing files (cancelled, root gone, root empty,
-  a file listed twice), and `removeFiles(outside:)` and `relocate` when they dropped files.
-  A scan that throws while storing leaves its failed batch unstored, so the next scan reads
-  those files again and deletes the orphans then, as before.
+- **A scan that read, removed and moved nothing skips the TRUNCATE checkpoint and move
+  matching, and deletes orphans only when the orphan mark is set.** Orphans come only from
+  writes that store or remove tracks, but one killed (a quit, a power cut, a share gone) before
+  its `deleteOrphans` leaves them for a scan that reads nothing. So each such write sets a
+  one-row mark, `orphan_mark`, in its own transaction (a scan's batch, every file deleted, the
+  files a share rewrite drops), and `deleteOrphans` clears it in its transaction. The mark is
+  its own schema part, so adding it rebuilt no other part. `removeFiles(outside:)` and
+  `relocate` delete the orphans they leave themselves, as the scanner's removals and Remove
+  from Library already did.
 - **An open reads the stored schema parts without a lock, and takes `BEGIN IMMEDIATE` only for
   a stale part,** where the rebuild reads them again under the lock as before. An open no
   longer waits up to 5 s behind a scan's batch, and an open during another connection's write
@@ -52,8 +53,11 @@ or Threads list. Each change below keeps the same rows, orders, files written an
 
 - **Keeping a cache of id-list statements and evicting on a new list** — dropped: it needs the
   old list's SQL to find them, and a re-prepare of one query per view change is small.
-- **A flag in the database that orphans may exist** — dropped: the early-stop paths cover the
-  same cases with no new stored state.
+- **Always deleting orphans, skipping only the checkpoint** — dropped: on 43k tracks the
+  delete is five `NOT IN` passes over the tracks and a write lock that waits behind the
+  window's writes, on every launch rescan of every folder.
+- **Deleting orphans when a scan stops early** — dropped: it covers a cancel but not a kill.
+  The mark covers both.
 - **Reading the wall clock once per sync rather than per batch** — dropped: a long sync would
   judge a clock ahead by a stale time. Per batch, the comparison can differ only by the
   milliseconds a batch takes.
@@ -62,4 +66,4 @@ or Threads list. Each change below keeps the same rows, orders, files written an
 
 After a no-op scan the write-ahead log keeps what other connections wrote since the last
 checkpoint, folded by their own auto-checkpoints, until a scan changes something. Orphans
-left by a cancelled scan go at the cancel rather than at the next scan.
+left by `removeFiles(outside:)` and `relocate` go at once rather than at the next scan.

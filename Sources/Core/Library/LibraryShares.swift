@@ -102,6 +102,7 @@ extension LibraryIndex {
         try statement(
             "DELETE FROM track_search WHERE rowid IN (SELECT id FROM files WHERE path >= ? AND path < ?)"
         ).run(newFiles.lowerBound, newFiles.upperBound)
+        try markOrphans()
         try statement("DELETE FROM files WHERE path >= ? AND path < ?").run(
             newFiles.lowerBound, newFiles.upperBound)
 

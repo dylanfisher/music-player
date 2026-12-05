@@ -804,32 +804,55 @@ private func hasOrphanAlbum(_ index: LibraryIndex) throws -> Bool {
     #expect(try !hasOrphanAlbum(index))
 }
 
-/// Cancels its scan once it has read a file.
-private struct CancellingReads: ScanFileAccess {
-    let control: ScanControl
+/// A write killed before its own `deleteOrphans` leaves the mark, so the next scan, though it
+/// reads nothing, deletes what the write left.
+@Test func aScanThatReadsNothingDeletesTheOrphansAKilledWriteLeft() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    let file = library.manifest.files.first { $0.malformation == nil }!
+    let path = library.path(file)
+    let known = try #require(try index.knownFiles(under: library.root)[path])
+    // The file stored again as a scan would, with no cleanup after, and the album it left.
+    try index.store([
+        ScannedFile(
+            path: path, sizeBytes: known.sizeBytes, modifiedSeconds: known.modifiedSeconds,
+            known: known, outcome: .success(try readMetadata(at: URL(fileURLWithPath: path))))
+    ])
+    try addOrphanAlbum(index)
+    #expect(try index.orphansMayExist())
 
-    func volumeIsLocal(_ path: String) throws -> Bool? { true }
-
-    func contentsOfDirectory(_ directory: String, keys: [URLResourceKey]) throws -> [URL] {
-        try SystemFileAccess().contentsOfDirectory(directory, keys: keys)
-    }
-
-    func readMetadata(at path: String) throws(MetadataError) -> ParsedFile {
-        defer { control.cancel() }
-        return try SystemFileAccess().readMetadata(at: path)
-    }
+    let unchanged = try library.scan()
+    #expect(unchanged.read == 0 && unchanged.removed == 0)
+    #expect(try !hasOrphanAlbum(index))
+    #expect(try !index.orphansMayExist())
 }
 
-/// A scan cancelled after it stored files deletes orphans then, since the next scan finds
-/// those files unchanged and reads nothing.
-@Test func aCancelledScanThatStoredFilesDeletesOrphans() throws {
+private func albumCount(_ index: LibraryIndex) throws -> Int {
+    try index.database.prepare("SELECT count(*) FROM albums").map { try $0.int(0) }[0]
+}
+
+/// Removing the files outside the watched folders deletes the albums they leave.
+@Test func removingFilesOutsideTheFoldersDeletesTheirOrphans() throws {
     let library = try TestLibrary()
-    try addOrphanAlbum(try library.index())
-    let control = ScanControl()
-    let scanner = LibraryScanner(
-        databaseURL: library.databaseURL, access: CancellingReads(control: control))
-    let summary = try scanner.scan(library.folder, control: control)
-    #expect(summary.cancelled)
-    #expect(summary.read > 0)
-    #expect(try !hasOrphanAlbum(try library.index()))
+    _ = try library.scan()
+    let index = try library.index()
+    #expect(try albumCount(index) > 0)
+    #expect(try index.removeFiles(outside: []) == library.manifest.files.count)
+    #expect(try albumCount(index) == 0)
+    #expect(try !index.orphansMayExist())
+}
+
+/// A share folder found at a root whose files the index holds drops them, and the albums they
+/// leave.
+@Test func relocatingOverIndexedFilesDeletesTheirOrphans() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    #expect(try albumCount(index) > 0)
+    try index.relocate(share: "smb://nas/orphans", path: "library", to: "/Volumes/elsewhere")
+    try index.relocate(share: "smb://nas/orphans", path: "library", to: library.root)
+    #expect(try index.trackCount() == 0)
+    #expect(try albumCount(index) == 0)
+    #expect(try !index.orphansMayExist())
 }
