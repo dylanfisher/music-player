@@ -729,3 +729,18 @@ private final class Waits: @unchecked Sendable {
     #expect(heard.contains("data: "))
     #expect(RemoteEventHub.heartbeatSeconds == 15)
 }
+
+@Test func aReusedEncoderWritesTheJSONAFreshOneDoes() throws {
+    struct Inner: Encodable {
+        var z = [2, 1]
+        var url = "http://x/y"
+    }
+    struct Outer: Encodable {
+        var b = Inner()
+        var a = 1
+    }
+    let expected = Array(#"{"a":1,"b":{"url":"http://x/y","z":[2,1]}}"#.utf8)
+    #expect(try remoteJSON(Outer()) == expected)
+    let encoder = remoteJSONEncoder()
+    for _ in 0..<3 { #expect(try remoteJSON(Outer(), with: encoder) == expected) }
+}

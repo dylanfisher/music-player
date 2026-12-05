@@ -88,6 +88,7 @@ final class RemoteEventHub: @unchecked Sendable {
     }
 
     private func run() async {
+        let encoder = remoteJSONEncoder()
         var sinceBeat = 0.0
         while !Task.isCancelled {
             let current = await state()
@@ -100,7 +101,9 @@ final class RemoteEventHub: @unchecked Sendable {
             }
             if !targets.isEmpty {
                 do {
-                    let event = try Array("data: ".utf8) + remoteJSON(current) + Array("\n\n".utf8)
+                    var event = Array("data: ".utf8)
+                    event += try remoteJSON(current, with: encoder)
+                    event += "\n\n".utf8
                     for target in targets { target.yield(event) }
                 } catch {
                     problem("the web remote couldn't encode the state: \(error)")
@@ -121,9 +124,16 @@ final class RemoteEventHub: @unchecked Sendable {
     }
 }
 
-/// A reply's JSON: one line, keys sorted, slashes as they are.
-func remoteJSON(_ value: some Encodable) throws -> [UInt8] {
+/// A reply's JSON: one line, keys sorted, slashes as they are. `encoder`, from
+/// `remoteJSONEncoder`, is passed by a caller that encodes again and again in one task.
+func remoteJSON(_ value: some Encodable, with encoder: JSONEncoder = remoteJSONEncoder()) throws
+    -> [UInt8]
+{
+    Array(try encoder.encode(value))
+}
+
+func remoteJSONEncoder() -> JSONEncoder {
     let encoder = JSONEncoder()
     encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-    return Array(try encoder.encode(value))
+    return encoder
 }
