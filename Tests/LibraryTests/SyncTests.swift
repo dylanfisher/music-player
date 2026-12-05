@@ -995,3 +995,21 @@ private extension Array where Element == Machine {
     #expect(track.rating == 2)
     #expect(track.loved)
 }
+
+/// A path maps by the innermost share folder it's under, either way, and a sync path under two
+/// folders of one share path by the first, the one with the longer root here.
+@Test func syncRootsMapByTheInnermostFolder() {
+    let roots = SyncRoots([
+        (share: share, innerPath: "", root: "/Volumes/music"),
+        (share: share, innerPath: "library", root: "/Volumes/lib"),
+        (share: "smb://nas/other", innerPath: "x", root: "/b"),
+        (share: "smb://nas/other", innerPath: "x", root: "/a/longer"),
+    ])
+    #expect(roots.syncPath("/Volumes/lib/A/1.flac") == "music/library/A/1.flac")
+    #expect(roots.syncPath("/Volumes/music/A/1.flac") == "music/A/1.flac")
+    #expect(roots.syncPath("/Volumes/musical/1.flac") == nil)
+    #expect(roots.localPath("music/library/A/1.flac") == "/Volumes/lib/A/1.flac")
+    #expect(roots.localPath("music/A/1.flac") == "/Volumes/music/A/1.flac")
+    #expect(roots.localPath("other/x/1.flac") == "/a/longer/1.flac")
+    #expect(roots.localPath("musical/1.flac") == nil)
+}

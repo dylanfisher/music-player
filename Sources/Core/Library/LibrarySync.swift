@@ -184,14 +184,21 @@ extension LibraryIndex {
         func eligible(_ cursor: SyncCursor) -> Bool {
             cursor.head != nil && (cursor.waitingSince.map { $0 < total } ?? true)
         }
+        /// The eligible log whose head comes first in the merge's order.
+        func nextCursor() -> Int? {
+            var next: Int?
+            for index in cursors.indices where eligible(cursors[index]) {
+                if next.map({ cursors[index].order < cursors[$0].order }) ?? true { next = index }
+            }
+            return next
+        }
         while !stopped, cursors.contains(where: eligible) {
             try database.transaction {
+                // Only a log's clock far ahead of it reads the wall clock, which a batch of
+                // milliseconds doesn't change.
+                let wallMs = wallClockMs()
                 var work = 0
-                while work < Self.syncBatch,
-                    let next = cursors.indices.filter({ eligible(cursors[$0]) }).min(by: {
-                        cursors[$0].order < cursors[$1].order
-                    })
-                {
+                while work < Self.syncBatch, let next = nextCursor() {
                     guard merge.newPaths < maximumNewPathsPerSync else {
                         report.problems.append(
                             "this sync added \(merge.newPaths) paths, the most one does; the"
@@ -214,7 +221,7 @@ extension LibraryIndex {
                                 + " which no log created in \(Self.maximumWaitingSyncs) syncs")
                     }
                     do {
-                        try cursors[next].applied(wallMs: wallClockMs())
+                        try cursors[next].applied(wallMs: wallMs)
                     } catch let error as SyncFileError {
                         // Read no more of that log this pass; the rest waits for the next.
                         cursors[next].note("\(error)")

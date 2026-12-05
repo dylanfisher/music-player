@@ -9,6 +9,16 @@ struct SyncRoots {
         var prefix: String
         /// The folder's path here, in NFC, as `paths.path` starts.
         var root: String
+        /// `prefix` and `root` with a slash after each, as the paths under them start.
+        var prefixSlash: String
+        var rootSlash: String
+
+        init(prefix: String, root: String) {
+            self.prefix = prefix
+            self.root = root
+            prefixSlash = prefix + "/"
+            rootSlash = root + "/"
+        }
     }
 
     private let roots: [Root]
@@ -32,17 +42,22 @@ struct SyncRoots {
     /// The sync path of `path`, a `paths.path` in NFC; nil outside every share folder.
     func syncPath(_ path: String) -> String? {
         for root in roots {
-            if let rest = path.droppingBytes(root.root + "/") { return root.prefix + "/" + rest }
+            if let rest = path.droppingBytes(root.rootSlash) { return root.prefixSlash + rest }
         }
         return nil
     }
 
-    /// Where `syncPath` is on this machine; nil outside its share folders.
+    /// Where `syncPath` is on this machine, by the longest share path it's under, the first of
+    /// those as long; nil outside its share folders.
     func localPath(_ syncPath: String) -> String? {
-        let match = roots.compactMap { root in
-            syncPath.droppingBytes(root.prefix + "/").map { (root, $0) }
-        }.max { $0.0.prefix.utf8.count < $1.0.prefix.utf8.count }
-        return match.map { $0.0.root + "/" + $0.1 }
+        var match: (root: Root, rest: Substring)?
+        for root in roots {
+            guard let rest = syncPath.droppingBytes(root.prefixSlash) else { continue }
+            if match.map({ $0.root.prefix.utf8.count < root.prefix.utf8.count }) ?? true {
+                match = (root, rest)
+            }
+        }
+        return match.map { $0.root.rootSlash + $0.rest }
     }
 }
 
