@@ -237,8 +237,12 @@ func storedSeparateReleases(_ stored: String) -> Bool? {
     [true, false].first { stored.hasPrefix(separateReleasesLine($0)) }
 }
 
+/// Built once each, since every open compares the stored index SQL with this build's.
+private let indexSchemaSeparatingReleases = separateReleasesLine(true) + indexTablesSchema
+private let indexSchemaJoiningReleases = separateReleasesLine(false) + indexTablesSchema
+
 private func indexSchema(separateReleases: Bool) -> String {
-    separateReleasesLine(separateReleases) + indexTablesSchema
+    separateReleases ? indexSchemaSeparatingReleases : indexSchemaJoiningReleases
 }
 
 private let indexTablesSchema = """

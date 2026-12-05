@@ -454,15 +454,17 @@ private func movedAside(in folder: URL) throws -> [String] {
 @Test func aLockedDatabaseAtLaunchFailsAndIsntMovedAside() throws {
     let library = try TestLibrary()
     _ = try library.scan()
-    let other = try Database(at: library.databaseURL)
-    try other.execute("BEGIN EXCLUSIVE")
+    // In WAL mode only a connection in exclusive locking mode keeps others from reading; a
+    // plain write transaction doesn't keep an open of a current library waiting.
+    var other: Database? = try Database(at: library.databaseURL)
+    try other?.execute("PRAGMA locking_mode = EXCLUSIVE; BEGIN EXCLUSIVE")
     #expect {
         try LibraryIndex(at: library.databaseURL, movingAsideIfUnreadable: true)
     } throws: { error in
         ((error as? SQLiteError)?.code ?? 0) & 0xFF == SQLITE_BUSY
     }
     #expect(try movedAside(in: library.databaseURL.deletingLastPathComponent()).isEmpty)
-    try other.execute("ROLLBACK")
+    other = nil
     #expect(
         try LibraryIndex(at: library.databaseURL, movingAsideIfUnreadable: true).trackCount()
             == library.readableCount)
@@ -523,4 +525,25 @@ private final class LockedResults: @unchecked Sendable {
         try rebuilt.database.prepare("SELECT count(*) FROM sqlite_master WHERE name LIKE 'x%'")
             .map { try $0.int(0) } == [0])
     #expect(try rebuilt.database.prepare("SELECT count(*) FROM plays").map { try $0.int(0) } == [1])
+}
+
+/// An open of a library whose parts are all current reads them without the write lock, so a
+/// scan's batch in progress on another connection doesn't keep it waiting; a stale part still
+/// rebuilds.
+@Test func openingACurrentLibraryTakesNoWriteLock() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let writer = try Database(at: library.databaseURL)
+    try writer.execute("BEGIN IMMEDIATE")
+    #expect(try library.index().trackCount() == library.readableCount)
+    try writer.execute("ROLLBACK")
+
+    try writer.execute(
+        "UPDATE \(schemaIdentityTable) SET sql = 'stale' WHERE part = '\(SchemaPart.loved.rawValue)'"
+    )
+    _ = try library.index()
+    let stored = try writer.prepare(
+        "SELECT sql FROM \(schemaIdentityTable) WHERE part = '\(SchemaPart.loved.rawValue)'"
+    ).map { try $0.text(0) }
+    #expect(stored == [SchemaPart.loved.sql()])
 }

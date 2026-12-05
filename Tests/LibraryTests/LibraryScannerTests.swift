@@ -770,3 +770,66 @@ private func readBack(_ path: String) throws -> StampedParse {
         modifiedNanoseconds: Int(info.st_mtimespec.tv_sec) * 1_000_000_000
             + Int(info.st_mtimespec.tv_nsec))
 }
+
+/// An album no track refers to, put in the index the way an unfinished scan could leave one.
+private func addOrphanAlbum(_ index: LibraryIndex) throws {
+    try index.database.execute(
+        "INSERT INTO albums (title, sort_title) VALUES ('No Tracks', 'no tracks')")
+}
+
+private func hasOrphanAlbum(_ index: LibraryIndex) throws -> Bool {
+    try index.database.prepare("SELECT count(*) FROM albums WHERE title = 'No Tracks'").map {
+        try $0.int(0)
+    } == [1]
+}
+
+/// Orphans come only from what a scan stores or removes, so one that did neither leaves the
+/// albums table alone, and the next that reads a file deletes them.
+@Test func onlyAScanThatChangedSomethingDeletesOrphans() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    try addOrphanAlbum(index)
+
+    let unchanged = try library.scan()
+    #expect(unchanged.read == 0 && unchanged.removed == 0)
+    #expect(try hasOrphanAlbum(index))
+
+    let file = library.manifest.files.first { $0.malformation == nil }!
+    let changed = try FileHandle(forWritingTo: URL(fileURLWithPath: library.path(file)))
+    try changed.seekToEnd()
+    try changed.write(contentsOf: Data(count: 16))
+    try changed.close()
+    #expect(try library.scan().read == 1)
+    #expect(try !hasOrphanAlbum(index))
+}
+
+/// Cancels its scan once it has read a file.
+private struct CancellingReads: ScanFileAccess {
+    let control: ScanControl
+
+    func volumeIsLocal(_ path: String) throws -> Bool? { true }
+
+    func contentsOfDirectory(_ directory: String, keys: [URLResourceKey]) throws -> [URL] {
+        try SystemFileAccess().contentsOfDirectory(directory, keys: keys)
+    }
+
+    func readMetadata(at path: String) throws(MetadataError) -> ParsedFile {
+        defer { control.cancel() }
+        return try SystemFileAccess().readMetadata(at: path)
+    }
+}
+
+/// A scan cancelled after it stored files deletes orphans then, since the next scan finds
+/// those files unchanged and reads nothing.
+@Test func aCancelledScanThatStoredFilesDeletesOrphans() throws {
+    let library = try TestLibrary()
+    try addOrphanAlbum(try library.index())
+    let control = ScanControl()
+    let scanner = LibraryScanner(
+        databaseURL: library.databaseURL, access: CancellingReads(control: control))
+    let summary = try scanner.scan(library.folder, control: control)
+    #expect(summary.cancelled)
+    #expect(summary.read > 0)
+    #expect(try !hasOrphanAlbum(try library.index()))
+}

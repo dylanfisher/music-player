@@ -219,13 +219,18 @@ public final class LibraryIndex {
             CREATE TABLE IF NOT EXISTS \(schemaDiscardsTable) (
                 discarded_seconds REAL NOT NULL, detail TEXT NOT NULL)
             """)
-        // A rebuild drops parents and children in any order, and dropping a table deletes its
-        // rows, which foreign keys would check against tables already dropped. The pragma does
-        // nothing inside a transaction, so it goes around it.
-        try database.execute("PRAGMA foreign_keys = OFF")
-        let rebuilt = Result { try rebuildStaleParts(adoptingStoredOption: asked == nil) }
-        try database.execute("PRAGMA foreign_keys = ON")
-        try rebuilt.get()
+        // Nearly every open finds every part current, which the read above says without the
+        // write lock a rebuild takes, and which a scan's batch would keep it waiting for. Only a
+        // stale part takes the lock, and the rebuild reads the parts again under it.
+        if stored.map({ partsToRebuild(stored: $0).isEmpty }) != true {
+            // A rebuild drops parents and children in any order, and dropping a table deletes
+            // its rows, which foreign keys would check against tables already dropped. The
+            // pragma does nothing inside a transaction, so it goes around it.
+            try database.execute("PRAGMA foreign_keys = OFF")
+            let rebuilt = Result { try rebuildStaleParts(adoptingStoredOption: asked == nil) }
+            try database.execute("PRAGMA foreign_keys = ON")
+            try rebuilt.get()
+        }
         try database.execute(healthTracksSchema)
     }
 
@@ -407,25 +412,19 @@ public final class LibraryIndex {
     func knownFiles(under directory: String) throws -> [String: KnownFile] {
         let range = pathRange(under: directory)
         return try knownFiles(
-            where: "f.path >= ? AND f.path < ?", [range.lowerBound, range.upperBound])
+            database.prepare(knownFilesSQL + " WHERE f.path >= ? AND f.path < ?"),
+            [range.lowerBound, range.upperBound])
     }
 
     /// The indexed file at `path`, or nil when the index doesn't hold it.
     func knownFile(at path: String) throws -> KnownFile? {
-        try knownFiles(where: "f.path = ?", [path])[path]
+        try knownFiles(statement(.knownFile), [path])[path]
     }
 
-    private func knownFiles(where condition: String, _ values: [String]) throws
+    private func knownFiles(_ select: Statement, _ values: [String]) throws
         -> [String: KnownFile]
     {
-        let rows = try database.prepare(
-            """
-            SELECT f.path, f.id, f.size_bytes, f.modified_seconds, f.failure_kind,
-                t.file_id IS NOT NULL
-            FROM files f LEFT JOIN tracks t ON t.file_id = f.id
-            WHERE \(condition)
-            """
-        ).map(binding: values) { row in
+        let rows = try select.map(binding: values) { row in
             (
                 try row.text(0),
                 KnownFile(
@@ -490,18 +489,15 @@ public final class LibraryIndex {
             try insertTrack(id, path: file.path, parsed.metadata)
             try recordFacts(id, parsed.metadata)
             for warning in parsed.warnings {
-                try statement(
-                    "INSERT INTO warnings (file_id, kind, offset, detail) VALUES (?, ?, ?, ?)"
-                ).run(id, warning.kind.rawValue, warning.offset, warning.detail)
+                try statement(.insertWarning).run(
+                    id, warning.kind.rawValue, warning.offset, warning.detail)
             }
         case .failure(let error):
             if error.kind == .unreadable, let known = file.known, known.hasTrack {
                 // Most likely the volume going away mid-read: keep what was read before, and its
                 // size and mtime, so the next scan reads it again.
-                try statement(
-                    "UPDATE files SET failure_kind = ?, failure_offset = ?, failure_detail = ?"
-                        + " WHERE id = ?"
-                ).run(error.kind.rawValue, error.offset, error.detail, known.id)
+                try statement(.updateFailure).run(
+                    error.kind.rawValue, error.offset, error.detail, known.id)
                 return
             }
             let id = try upsertFile(file, failure: error, roots, &added)
@@ -519,13 +515,8 @@ public final class LibraryIndex {
             failure?.offset, failure?.detail,
         ]
         if let known = file.known {
-            try statement(
-                """
-                UPDATE files SET size_bytes = ?, modified_seconds = ?, created_seconds = ?,
-                    failure_kind = ?, failure_offset = ?, failure_detail = ?
-                WHERE id = ?
-                """
-            ).run(values[0], values[1], values[2], values[3], values[4], values[5], known.id)
+            try statement(.updateFile).run(
+                values[0], values[1], values[2], values[3], values[4], values[5], known.id)
             return known.id
         }
         // An upsert, since another scan (the command line beside the app) may have added the
@@ -539,18 +530,7 @@ public final class LibraryIndex {
             id = try insertPath(nfc, seenAt: added.at)
             if let path = roots.syncPath(nfc) { added.add(path) }
         }
-        try statement(
-            """
-            INSERT INTO files (id, path, name_offset, size_bytes, modified_seconds,
-                created_seconds, failure_kind, failure_offset, failure_detail)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT (id) DO UPDATE SET size_bytes = excluded.size_bytes,
-                modified_seconds = excluded.modified_seconds,
-                created_seconds = excluded.created_seconds,
-                failure_kind = excluded.failure_kind, failure_offset = excluded.failure_offset,
-                failure_detail = excluded.failure_detail
-            """
-        ).run(
+        try statement(.upsertFile).run(
             id, file.path, nameOffset(file.path), values[0], values[1], values[2], values[3],
             values[4], values[5])
         return id
@@ -567,32 +547,26 @@ public final class LibraryIndex {
 
     /// The ID of `nfc`, a path in NFC, when `paths` has it.
     func existingPathID(_ nfc: String) throws -> Int64? {
-        try statement("SELECT id FROM paths WHERE path = ?").map(nfc) { try $0.int64(0) }.first
+        try statement(.pathID).map(nfc) { try $0.int64(0) }.first
     }
 
     private func insertPath(_ nfc: String, seenAt seconds: Double) throws -> Int64 {
-        try statement("INSERT INTO paths (path, added_seconds) VALUES (?, ?)").run(nfc, seconds)
+        try statement(.insertPath).run(nfc, seconds)
         return database.lastInsertRowID
     }
 
     /// Keeps what move matching compares on the path `id`, since a gone file can't be read.
     private func recordFacts(_ id: Int64, _ metadata: TrackMetadata) throws {
         let audio = metadata.audio
-        try statement(
-            """
-            UPDATE paths SET codec = ?, sample_rate_hz = ?, length_frames = ?, title = ?,
-                lost_dismissed = 0
-            WHERE id = ?
-            """
-        ).run(
+        try statement(.recordFacts).run(
             audio.codec.rawValue, audio.sampleRateHz, audio.lengthFrames,
             metadata.tags.title?.precomposedStringWithCanonicalMapping, id)
     }
 
     private func clearTrack(_ id: Int64) throws {
-        try statement("DELETE FROM track_search WHERE rowid = ?").run(id)
-        try statement("DELETE FROM tracks WHERE file_id = ?").run(id)
-        try statement("DELETE FROM warnings WHERE file_id = ?").run(id)
+        try statement(.deleteSearch).run(id)
+        try statement(.deleteTrack).run(id)
+        try statement(.deleteWarnings).run(id)
     }
 
     private func insertTrack(_ id: Int64, path: String, _ metadata: TrackMetadata) throws {
@@ -608,20 +582,7 @@ public final class LibraryIndex {
         let groupArtist =
             tags.albumArtist != nil
             ? albumArtist : tags.compilation ? try artistID(variousArtists) : artist
-        try statement(
-            """
-            INSERT INTO tracks (file_id, title, sort_title, artist_id, album_artist_id,
-                group_artist_id, album_id, genre_id, date, track_number, track_total,
-                disc_number, disc_total, compilation, composer, comment, grouping,
-                catalog_number, barcode, bpm, musical_key, conductor, lyricist, publisher,
-                copyright, encoder, description, disc_subtitle, work, movement_number,
-                movement_name, original_date, discogs_release_id, discogs_master_id, media,
-                country, mood, codec, sample_rate_hz, bits_per_sample, channels, length_frames, art_offset,
-                art_byte_count, art_mime_type, art_unsynchronised)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """
-        ).run(
+        try statement(.insertTrack).run(
             binding: [
                 id, tags.title, sortKey(displayTitle), artist, albumArtist, groupArtist, album,
                 try genreID(tags.genre), tags.date, tags.trackNumber, tags.trackTotal,
@@ -637,12 +598,7 @@ public final class LibraryIndex {
                 audio.bitsPerSample, audio.channels, audio.lengthFrames, metadata.art?.offset,
                 metadata.art?.byteCount, metadata.art?.mimeType, metadata.art?.unsynchronised,
             ])
-        try statement(
-            """
-            INSERT INTO track_search (rowid, title, artist, album, album_artist, genre, composer)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """
-        ).run(
+        try statement(.insertSearch).run(
             id, displayTitle, tags.artist, tags.album, tags.albumArtist, tags.genre, tags.composer)
     }
 
@@ -656,8 +612,8 @@ public final class LibraryIndex {
 
     /// Deletes the file `id` and everything stored for it. Call inside a transaction.
     func deleteFile(_ id: Int64) throws {
-        try statement("DELETE FROM track_search WHERE rowid = ?").run(id)
-        try statement("DELETE FROM files WHERE id = ?").run(id)
+        try statement(.deleteSearch).run(id)
+        try statement(.deleteFile).run(id)
     }
 
     /// Deletes every file outside `roots`, such as those of a folder no longer watched, and
@@ -667,6 +623,8 @@ public final class LibraryIndex {
             (id: try row.int64(0), path: try row.text(1))
         }.filter { file in !roots.contains { isPath(file.path, under: $0) } }
         try remove(outside.map(\.id))
+        // A scan that reads and removes nothing doesn't delete the orphans these leave.
+        if !outside.isEmpty { try deleteOrphans() }
         let watched = Set(roots.map(canonicalPath))
         let finished = try database.prepare("SELECT root FROM \(scannedFoldersTable)").map {
             try $0.text(0)
@@ -705,6 +663,11 @@ public final class LibraryIndex {
     /// copy the same hot index pages into the file again every few batches.
     func setAutoCheckpointPages(_ pages: Int) throws {
         try database.execute("PRAGMA wal_autocheckpoint = \(pages)")
+    }
+
+    /// How many KiB of pages this connection keeps in its cache, in place of SQLite's 2 MB.
+    func setPageCacheKibibytes(_ kibibytes: Int) throws {
+        try database.execute("PRAGMA cache_size = -\(kibibytes)")
     }
 
     /// Folds the write-ahead log into the database file, so its size is the library's size.
@@ -767,6 +730,8 @@ public final class LibraryIndex {
     }
 
     private(set) var statements: [String: Statement] = [:]
+    /// `FileSQL`'s statements by raw value, nil until first run.
+    private var fileStatements = [Statement?](repeating: nil, count: FileSQL.allCases.count)
 
     /// Prepares each write statement once per connection.
     func statement(_ sql: String) throws -> Statement {
@@ -774,6 +739,92 @@ public final class LibraryIndex {
         let statement = try database.prepare(sql)
         statements[sql] = statement
         return statement
+    }
+
+    /// `statement(sql)`, except that with `caching` off it's prepared for this use only: SQL
+    /// holding a list of ids that changes would add a statement to the cache for each list.
+    func statement(_ sql: String, caching: Bool) throws -> Statement {
+        caching ? try statement(sql) : try database.prepare(sql)
+    }
+
+    /// Prepares each of a scan's per-file statements once per connection, found by number
+    /// rather than by a hash of its SQL.
+    private func statement(_ sql: FileSQL) throws -> Statement {
+        if let statement = fileStatements[sql.rawValue] { return statement }
+        let statement = try database.prepare(sql.rawSQL)
+        fileStatements[sql.rawValue] = statement
+        return statement
+    }
+}
+
+/// What `knownFiles` selects, before its condition.
+private let knownFilesSQL = """
+    SELECT f.path, f.id, f.size_bytes, f.modified_seconds, f.failure_kind,
+        t.file_id IS NOT NULL
+    FROM files f LEFT JOIN tracks t ON t.file_id = f.id
+    """
+
+/// The statements a scan runs for each file it stores, and the rescan of one file.
+private enum FileSQL: Int, CaseIterable {
+    case knownFile, pathID, insertPath, updateFile, upsertFile, updateFailure, recordFacts
+    case deleteSearch, deleteTrack, deleteWarnings, deleteFile
+    case insertTrack, insertSearch, insertWarning
+
+    var rawSQL: String {
+        switch self {
+        case .knownFile: knownFilesSQL + " WHERE f.path = ?"
+        case .pathID: "SELECT id FROM paths WHERE path = ?"
+        case .insertPath: "INSERT INTO paths (path, added_seconds) VALUES (?, ?)"
+        case .updateFile:
+            """
+            UPDATE files SET size_bytes = ?, modified_seconds = ?, created_seconds = ?,
+                failure_kind = ?, failure_offset = ?, failure_detail = ?
+            WHERE id = ?
+            """
+        case .upsertFile:
+            """
+            INSERT INTO files (id, path, name_offset, size_bytes, modified_seconds,
+                created_seconds, failure_kind, failure_offset, failure_detail)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (id) DO UPDATE SET size_bytes = excluded.size_bytes,
+                modified_seconds = excluded.modified_seconds,
+                created_seconds = excluded.created_seconds,
+                failure_kind = excluded.failure_kind, failure_offset = excluded.failure_offset,
+                failure_detail = excluded.failure_detail
+            """
+        case .updateFailure:
+            "UPDATE files SET failure_kind = ?, failure_offset = ?, failure_detail = ? WHERE id = ?"
+        case .recordFacts:
+            """
+            UPDATE paths SET codec = ?, sample_rate_hz = ?, length_frames = ?, title = ?,
+                lost_dismissed = 0
+            WHERE id = ?
+            """
+        case .deleteSearch: "DELETE FROM track_search WHERE rowid = ?"
+        case .deleteTrack: "DELETE FROM tracks WHERE file_id = ?"
+        case .deleteWarnings: "DELETE FROM warnings WHERE file_id = ?"
+        case .deleteFile: "DELETE FROM files WHERE id = ?"
+        case .insertTrack:
+            """
+            INSERT INTO tracks (file_id, title, sort_title, artist_id, album_artist_id,
+                group_artist_id, album_id, genre_id, date, track_number, track_total,
+                disc_number, disc_total, compilation, composer, comment, grouping,
+                catalog_number, barcode, bpm, musical_key, conductor, lyricist, publisher,
+                copyright, encoder, description, disc_subtitle, work, movement_number,
+                movement_name, original_date, discogs_release_id, discogs_master_id, media,
+                country, mood, codec, sample_rate_hz, bits_per_sample, channels, length_frames, art_offset,
+                art_byte_count, art_mime_type, art_unsynchronised)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """
+        case .insertSearch:
+            """
+            INSERT INTO track_search (rowid, title, artist, album, album_artist, genre, composer)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """
+        case .insertWarning:
+            "INSERT INTO warnings (file_id, kind, offset, detail) VALUES (?, ?, ?, ?)"
+        }
     }
 }
 

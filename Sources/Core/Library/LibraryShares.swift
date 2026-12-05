@@ -61,15 +61,19 @@ extension LibraryIndex {
     /// Records that the folder `path` in `share` is at `root`, rewriting every path under the
     /// root it had before, in one transaction, so IDs, Date Added and stats stay.
     func relocate(share: String, path: String, to root: String) throws {
-        try database.transaction {
+        let rewrote = try database.transaction {
             let old = try storedRoot(share: share, path: path)
-            guard old != root else { return }
+            guard old != root else { return false }
             if let old { try rewritePaths(under: old, to: root) }
             try statement(
                 "INSERT OR REPLACE INTO \(shareRootsTable) (share, inner_path, root) VALUES (?, ?, ?)"
             ).run(share, path, root)
             logger.notice("\(share) folder \(path) is at \(root), no longer \(old ?? "unknown")")
+            return old != nil
         }
+        // The files the rewrite dropped can leave albums with no tracks, which a scan that
+        // reads and removes nothing doesn't delete.
+        if rewrote { try deleteOrphans() }
     }
 
     /// Moves every files and paths row under `old` to the same place under `new`. A file the
