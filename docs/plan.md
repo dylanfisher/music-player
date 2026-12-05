@@ -455,19 +455,27 @@ mix (summation order), a libxml2 dump parser, merging the journal's files.
       rebuilt after a job changes the library.
 
 #### 98c. Browser, queue, palette and art (ADR 0232)
-- [ ] Queue panel: on a library refresh, re-look up only the visible rows in one batch off the
+- [x] Queue panel: on a library refresh, re-look up only the visible rows in one batch off the
       main actor and reload only rows that changed.
-- [ ] Pane type-to-select folds each pane's names once per reload.
-- [ ] One selection change computes `ids(ofRows:)` once for its three consumers.
-- [ ] A new thumbnail is returned before it's encoded and stored; a cache hit touches the file's
+- [x] Pane type-to-select folds each pane's names once per reload.
+- [x] One selection change computes `ids(ofRows:)` once for its three consumers.
+- [x] A new thumbnail is returned before it's encoded and stored; a cache hit touches the file's
       date only when it's over an hour old, with `utimes` (amends ADR 0079's "a hit marks it").
-- [ ] Cells stop copying whole `TrackRow`s: album id and path read from `RowCache` directly, one
+- [x] Cells stop copying whole `TrackRow`s: album id and path read from `RowCache` directly, one
       row fetch shared across a row's cells.
-- [ ] Palette rows build their title once, cache their metrics per width and the kind symbols.
-- [ ] Small: `TextCell` keeps prebuilt attribute dictionaries; `ArtworkLoader` LRU without a
+- [x] Palette rows build their title once, cache their metrics per width and the kind symbols.
+- [x] Small: `TextCell` keeps prebuilt attribute dictionaries; `ArtworkLoader` LRU without a
       linear scan; one `NSImage` per cached cover; ASCII fast path in `TypeSelect.fold`;
       `rows(holding:)` stops once every id is found; `QueueModel` compares queue generations if
       its array compares show in the whole-library queue row.
+
+Result: landed 2026-12-04 as 0.58.1. The queue panel re-reads only the rows that have views
+and reloads those whose item changed; the reads stay one lookup per row on the main actor,
+since a batch off it would show old tags until it returned. `rows(holding:)` stops early only
+for a single id, and `QueueModel` keeps its array compare (the engine has no generation, and
+`Array.==` returns at once on shared storage). New bench row: a library refresh with the queue
+panel open. Speedups are measured in 98h. Cost: about 223k tokens for the implementer, 78k
+for one review, no fix round.
 
 #### 98d. Playback, analysis, tags read, spectrum and Now Playing (ADR 0233)
 - [ ] A1: Analyze Library skips the spectrogram bookkeeping its measures don't use. A2: row maxima
