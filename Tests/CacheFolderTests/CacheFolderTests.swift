@@ -65,3 +65,33 @@ private func scratch(
     #expect(reports.all.count == CacheFolder.reportedFailures)
     #expect(reports.all.last == "failure \(CacheFolder.reportedFailures - 1)")
 }
+
+/// A read marks a file used only once its date is over `touchAfterSeconds` old, so a hit
+/// doesn't write the file's date each time.
+@Test func aReadMarksAFileUsedOnlyOnceItsDateIsStale() throws {
+    let reports = Reports()
+    let folder = scratch(reports: reports)
+    func dated(_ name: String, secondsAgo: Double) throws -> Date {
+        folder.store(Data([1]), [name], of: name)
+        let date = Date(timeIntervalSinceNow: -secondsAgo).rounded
+        try FileManager.default.setAttributes(
+            [.modificationDate: date], ofItemAtPath: folder.fileURL([name]).path)
+        return date
+    }
+    func date(_ name: String) throws -> Date {
+        try #require(
+            try folder.fileURL([name]).resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate)
+    }
+    let recent = try dated("recent", secondsAgo: Double(CacheFolder.touchAfterSeconds) - 60)
+    _ = try dated("stale", secondsAgo: Double(CacheFolder.touchAfterSeconds) + 60)
+    #expect(folder.data(["recent"]) != nil && folder.data(["stale"]) != nil)
+    #expect(try date("recent") == recent)
+    #expect(try abs(date("stale").timeIntervalSinceNow) < 30)
+    #expect(reports.all.isEmpty)
+}
+
+extension Date {
+    /// To the whole second, as the test's dates are compared after a round trip to the disk.
+    fileprivate var rounded: Date { Date(timeIntervalSince1970: timeIntervalSince1970.rounded()) }
+}

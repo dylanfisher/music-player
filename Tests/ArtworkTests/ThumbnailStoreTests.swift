@@ -71,9 +71,9 @@ private let stamp = FileStamp(sizeBytes: 9000, modifiedSeconds: 1_700_000_000.5)
     let keys = (0..<4).map { ArtworkKey(path: "/m/\($0).flac", art: art) }
     for (age, key) in keys.enumerated() {
         store.store(try square(16), key, stamp: stamp, pixels: 16)
-        // Oldest first: key 0 was used longest ago.
+        // Oldest first: key 0 was used longest ago, hours ago, so a read marks it again.
         try FileManager.default.setAttributes(
-            [.modificationDate: Date(timeIntervalSinceNow: Double(age - 10) * 60)],
+            [.modificationDate: Date(timeIntervalSinceNow: Double(age - 10) * 3600)],
             ofItemAtPath: store.fileURL(key, stamp: stamp, pixels: 16).path)
     }
     // Reading key 0 marks it used now, so keys 1 and 2 go.
@@ -108,6 +108,8 @@ private let stamp = FileStamp(sizeBytes: 9000, modifiedSeconds: 1_700_000_000.5)
     }
     let first = ArtworkLoader(maxPixelSize: 64, capacity: 4, read: read, thumbnails: store)
     #expect(try first.image(art, path: key.path, stamp: stamp).width == 64)
+    // Stored after it's returned.
+    store.finishStores()
     let second = ArtworkLoader(maxPixelSize: 64, capacity: 4, read: read, thumbnails: store)
     #expect(try second.image(art, path: key.path, stamp: stamp).width == 64)
     #expect(reads.count == 1)

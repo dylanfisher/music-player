@@ -9,6 +9,10 @@ import Foundation
 public final class CacheFolder: @unchecked Sendable {
     /// The most failures reported a session.
     static let reportedFailures = 20
+    /// How stale a file's date gets before a read marks it used again: a trim orders files by
+    /// date, and an hour is nothing to an order of weeks, but a date written on every hit cost
+    /// a write per row drawn.
+    static let touchAfterSeconds = 3600
 
     public let directory: URL
     /// What a file holds, singular, as the failures name it: "thumbnail".
@@ -35,7 +39,8 @@ public final class CacheFolder: @unchecked Sendable {
         self.report = report
     }
 
-    /// The bytes stored under `key`, marked recently used; nil when there are none.
+    /// The bytes stored under `key`, marked recently used unless it was within
+    /// `touchAfterSeconds`; nil when there are none.
     public func data(_ key: [String]) -> Data? {
         let url = fileURL(key)
         let bytes: Data
@@ -47,11 +52,15 @@ public final class CacheFolder: @unchecked Sendable {
             fail("can't read the stored \(noun) \(url.path): \(error)")
             return nil
         }
-        do {
-            try FileManager.default.setAttributes(
-                [.modificationDate: Date()], ofItemAtPath: url.path)
-        } catch {
-            fail("can't mark the stored \(noun) \(url.path) used: \(error)")
+        var info = stat()
+        guard stat(url.path, &info) == 0 else {
+            fail("can't mark the stored \(noun) \(url.path) used: \(errnoText())")
+            return bytes
+        }
+        if abs(time(nil) - info.st_mtimespec.tv_sec) > Self.touchAfterSeconds,
+            utimes(url.path, nil) != 0
+        {
+            fail("can't mark the stored \(noun) \(url.path) used: \(errnoText())")
         }
         return bytes
     }
@@ -154,6 +163,8 @@ public final class CacheFolder: @unchecked Sendable {
         }
     }
 }
+
+private func errnoText() -> String { String(cString: strerror(errno)) }
 
 /// FNV-1a over `bytes` from `basis`.
 private func fnv1a(_ bytes: [UInt8], basis: UInt64) -> UInt64 {
