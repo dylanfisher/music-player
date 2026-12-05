@@ -582,8 +582,18 @@ app grows 26.4 to 27.5 MB. Cost: about 194k tokens for the implementer, 60k for 
 fix round.
 
 #### 98h. Review
-- [ ] A/B of every bench row, main against `89d5cf57`, alternating, on a quiet machine, written
+- [x] A/B of every bench row, main against `89d5cf57`, alternating, on a quiet machine, written
       up for the owner.
+
+Result: landed 2026-12-04 as 0.58.8. All 91 rows ran twice on each side, base, main, main, base,
+in chunks of 8, and 11 rows that looked slower ran three more rounds, with main built without
+cross-module optimization as a third side. Only one regression held: 98a's 64 MB scanner page
+cache took the memory a scan adds from 28 to 47–61 MB, past its 50 MB budget, for 6% on the
+rename rescan alone, so it came out (W5 above is undone; ADR 0230 says why). The rest were
+noise. Faster: in-place tag writes on the slow NAS 3.2x, Discogs Analyze 2.5x and 1.45x, the
+browser pane 1.9x, the remote's Artists list 1.56x and search 1.29x, Organize over 2000 files
+1.29x, Go to Item 1.24x, the Discogs import 1.21x, and the remote's whole-library ranges 100x
+(98g's own A/B). Most other rows moved 0–7%. Cost: about 15k tokens to run and read.
 
 ### 85. The file splits and the performance rerun
 
