@@ -215,8 +215,12 @@ private struct FrameArea {
 }
 
 /// Reads the ID3v2 tag at `start`, which must end by `end`: the end of the file for MP3, or of
-/// the chunk for WAV and AIFF. `container` names that limit in errors.
-func parseID3v2(_ reader: ByteReader, at start: Int, end: Int, container: String)
+/// the chunk for WAV and AIFF. `container` names that limit in errors. Without `readsFrames`
+/// it walks the frame headers alone, for the tag's size and every failure the walk throws, and
+/// returns no tags or pictures.
+func parseID3v2(
+    _ reader: ByteReader, at start: Int, end: Int, container: String, readsFrames: Bool = true
+)
     throws(ParseFailure) -> ID3v2Tag
 {
     guard end - start >= 10 else {
@@ -299,7 +303,7 @@ func parseID3v2(_ reader: ByteReader, at start: Int, end: Int, container: String
         }
         let frame = frameStart..<frameStart + frameSize
         cursor = frame.upperBound
-        guard let kind = frameKinds[id] else { continue }
+        guard readsFrames, let kind = frameKinds[id] else { continue }
 
         // The frame lies inside the tag, so damage within it spoils only this field.
         reader.skippingUnreadableField(at: area.fileOffset(frameStart - headerSize)) {

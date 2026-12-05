@@ -401,3 +401,67 @@ func flacBehindAnID3TagReadsItsVorbisComment(_ version: UInt8) throws {
     #expect(latin1(bytes[0x41..<0x45]) == "ABCD")
     #expect(latin1([UInt8]()) == "")
 }
+
+/// The stated length as playback read it before it walked the tag for its size alone: the whole
+/// tag parsed, then the first frame searched for in the 64 KB after it at once.
+private func wholeReadStatedLength(_ reader: ByteReader) throws(ParseFailure) -> Int? {
+    var audioStart = 0
+    if try reader.bytes(0..<min(3, reader.size)).matches(id3v2Identifier, at: 0) {
+        audioStart =
+            try parseID3v2(reader, at: 0, end: reader.size, container: wholeFileName).byteCount
+    }
+    let area = try reader.bytes(audioStart..<min(reader.size, audioStart + 64 * 1024))
+    for offset in 0..<area.count {
+        guard let header = MPEGFrameHeader(area, at: offset) else { continue }
+        let next = offset + header.byteCount
+        if audioStart + next >= reader.size || MPEGFrameHeader(area, at: next) != nil
+            || next + 4 > area.count
+        {
+            return try storedFrameCount(try area.suffix(from: offset), header).map {
+                $0 * header.samplesPerFrame
+            }
+        }
+    }
+    throw .malformed(at: audioStart, "no frame")
+}
+
+/// The answer, or whether it failed, from a read of `data`.
+private func statedLength(_ data: Data, _ read: (ByteReader) throws(ParseFailure) -> Int?)
+    -> String
+{
+    do throws(ParseFailure) {
+        return "\(try read(ByteReader(MemorySource(data))) as Any)"
+    } catch {
+        return "fails"
+    }
+}
+
+@Test func playbacksStatedMP3LengthIsAWholeReadsWhereverTheFirstFrameLies() throws {
+    var xing =
+        Data(mpeg1Header) + Data(count: 32) + ascii("Xing") + bigEndian32(1) + bigEndian32(1000)
+    xing.append(Data(count: 417 - xing.count))
+    let tag = id3Tag([id3Frame("TIT2", id3Text("Song"))], padding: 300)
+    let pastTag = id3Tag([id3Frame("TIT2", id3Text("Song")) + Data(count: 4)]).prefix(30)
+    var files: [Data] = []
+    // Junk around the bytes searched first, so a frame or its successor straddles their end.
+    for junk in [0, 5, 1200, 1500, 1640, 1650, 2000, 2040, 2046, 2050, 3000, 70_000] {
+        for head in [Data(), tag, Data(pastTag)] {
+            files.append(head + Data(count: junk) + xing + mpegFrames(3))
+            files.append(head + Data(count: junk) + mpegFrames(2))
+            // A false sync: a header whose successor isn't one.
+            files.append(head + Data(count: junk) + Data(mpeg1Header) + Data(count: 500) + xing)
+            files.append(head + Data(count: junk) + xing.prefix(40))
+        }
+    }
+    for file in files {
+        #expect(
+            statedLength(file, mp3StatedLengthFrames) == statedLength(file, wholeReadStatedLength))
+    }
+    let (root, manifest) = try fixtureLibrary.get()
+    for file in manifest.files where file.container == .mp3 {
+        let data = try Data(contentsOf: root.appendingPathComponent(file.path))
+        #expect(
+            statedLength(data, mp3StatedLengthFrames) == statedLength(data, wholeReadStatedLength),
+            "\(file.path)")
+    }
+}

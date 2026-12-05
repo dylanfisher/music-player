@@ -50,6 +50,12 @@ private let mpeg2BitRates = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128,
 
 /// How far past the tag to look for the first frame.
 private let frameSearchBytes = 64 * 1024
+/// The bytes past the tag looked through first, which usually start with the first frame and
+/// fit in the tag's last read. Only when they can't settle the search are all
+/// `frameSearchBytes` read.
+private let firstFrameSearchBytes = 2 * 1024
+/// The bytes of the first frame that the Xing/Info and VBRI headers lie within.
+private let storedCountBytes = 64
 
 /// MP3: an optional ID3v2 tag, then MPEG audio frames. The length comes from a Xing/Info or VBRI
 /// header in the first frame when there is one, otherwise from the file size at the first frame's
@@ -74,16 +80,22 @@ func parseMP3(_ reader: ByteReader) throws(ParseFailure) -> TrackMetadata {
 /// VBR file can miss by seconds. Decoders may estimate even when it's stated.
 public func mp3StatedLengthFrames(at url: URL) throws(MetadataError) -> Int? {
     do throws(ParseFailure) {
-        let first = try firstMP3Frame(ByteReader(try FileSource(path: url.path)))
-        return try storedFrameCount(first.frame, first.header).map {
-            $0 * first.header.samplesPerFrame
-        }
+        return try mp3StatedLengthFrames(ByteReader(try FileSource(path: url.path)))
     } catch {
         throw error.error(path: url.path)
     }
 }
 
-private func storedFrameCount(_ frame: Bytes, _ header: MPEGFrameHeader) throws(ParseFailure)
+/// `mp3StatedLengthFrames(at:)` from `reader`. The tag is walked only for its size and the
+/// failures a whole read throws, so the answer, or the failure, is a whole read's.
+func mp3StatedLengthFrames(_ reader: ByteReader) throws(ParseFailure) -> Int? {
+    let first = try firstMP3Frame(reader, readsTag: false)
+    return try storedFrameCount(first.frame, first.header).map {
+        $0 * first.header.samplesPerFrame
+    }
+}
+
+func storedFrameCount(_ frame: Bytes, _ header: MPEGFrameHeader) throws(ParseFailure)
     -> Int?
 {
     if let count = try xingFrameCount(frame, header) { return count }
@@ -91,37 +103,66 @@ private func storedFrameCount(_ frame: Bytes, _ header: MPEGFrameHeader) throws(
 }
 
 /// The ID3v2 tag, if any, and the first MPEG frame after it, with the bytes from there.
-private func firstMP3Frame(_ reader: ByteReader) throws(ParseFailure) -> (
+/// Without `readsTag` the tag's frames aren't read, only walked for its size and failures.
+private func firstMP3Frame(_ reader: ByteReader, readsTag: Bool = true) throws(ParseFailure) -> (
     tag: ID3v2Tag?, audioStart: Int, frameOffset: Int, header: MPEGFrameHeader, frame: Bytes
 ) {
     var tag: ID3v2Tag?
     var audioStart = 0
     if try reader.bytes(0..<min(3, reader.size)).matches(id3v2Identifier, at: 0) {
-        tag = try parseID3v2(reader, at: 0, end: reader.size, container: wholeFileName)
+        tag = try parseID3v2(
+            reader, at: 0, end: reader.size, container: wholeFileName, readsFrames: readsTag)
         audioStart = tag!.byteCount
     }
 
     let searchEnd = min(reader.size, audioStart + frameSearchBytes)
-    let area = try reader.bytes(audioStart..<searchEnd)
-    var found: (offset: Int, header: MPEGFrameHeader)?
-    for offset in 0..<area.count {
-        guard let header = MPEGFrameHeader(area, at: offset) else { continue }
-        // A real frame is followed by another, or by the end of the file.
-        let next = offset + header.byteCount
-        if audioStart + next >= reader.size || MPEGFrameHeader(area, at: next) != nil
-            || next + 4 > area.count
-        {
-            found = (offset, header)
-            break
-        }
+    let firstEnd = min(searchEnd, audioStart + firstFrameSearchBytes)
+    let first = try reader.bytes(audioStart..<firstEnd)
+    if case .found(let frameOffset, let header) = firstFrame(
+        in: first, audioStart: audioStart, fileSize: reader.size, isWhole: firstEnd == searchEnd),
+        firstEnd == searchEnd || frameOffset + storedCountBytes <= first.count
+    {
+        return (tag, audioStart, frameOffset, header, try first.suffix(from: frameOffset))
     }
-    guard let (frameOffset, header) = found else {
+    let area = try reader.bytes(audioStart..<searchEnd)
+    guard
+        case .found(let frameOffset, let header) = firstFrame(
+            in: area, audioStart: audioStart, fileSize: reader.size, isWhole: true)
+    else {
         throw .malformed(
             at: audioStart,
             "no MPEG Layer III frame in the \(area.count) bytes after the start of the audio")
     }
-
     return (tag, audioStart, frameOffset, header, try area.suffix(from: frameOffset))
+}
+
+private enum FrameSearch {
+    case found(offset: Int, header: MPEGFrameHeader)
+    case none
+    /// The bytes ran out before the search could say, so it needs the rest of the area.
+    case undecided
+}
+
+/// The first frame in `area`, the bytes from `audioStart`: a header followed by another, or by
+/// the end of the file, or, when `area` is the whole search, by the end of `area`.
+private func firstFrame(in area: Bytes, audioStart: Int, fileSize: Int, isWhole: Bool)
+    -> FrameSearch
+{
+    for offset in 0..<area.count {
+        guard let header = MPEGFrameHeader(area, at: offset) else {
+            if !isWhole && offset + 4 > area.count { return .undecided }
+            continue
+        }
+        // A real frame is followed by another, or by the end of the file.
+        let next = offset + header.byteCount
+        if audioStart + next >= fileSize { return .found(offset: offset, header: header) }
+        if next + 4 > area.count {
+            if isWhole { return .found(offset: offset, header: header) }
+            return .undecided
+        }
+        if MPEGFrameHeader(area, at: next) != nil { return .found(offset: offset, header: header) }
+    }
+    return isWhole ? .none : .undecided
 }
 
 /// "Xing" (VBR) or "Info" (CBR) after the side information: flags, then the frame count when
