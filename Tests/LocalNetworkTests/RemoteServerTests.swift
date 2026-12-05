@@ -34,10 +34,12 @@ private final class Fixture: @unchecked Sendable {
                     "\(request.method) \(request.path) \(request.query ?? "-") "
                     + String(decoding: request.body, as: UTF8.self)
                 let size = request.path == "/big" || request.path == "/picture" ? 4000 : 0
-                return .reply(
-                    RemoteReply(
-                        .ok, contentType: request.path == "/picture" ? "image/jpeg" : "text/plain",
-                        body: Array((text + String(repeating: "x", count: size)).utf8)))
+                var reply = RemoteReply(
+                    .ok, contentType: request.path == "/picture" ? "image/jpeg" : "text/plain",
+                    body: Array((text + String(repeating: "x", count: size)).utf8))
+                // As the remote's page gzips its files once, at start.
+                if request.field("X-Precompress") != nil { reply.precompress() }
+                return .reply(reply)
             },
             problem: { [self] message in lock.withLock { heard.append(message) } },
             lost: { [self] in lock.withLock { losses += 1 } }, headSeconds: headSeconds,
@@ -243,6 +245,28 @@ private final class Fixture: @unchecked Sendable {
     #expect(!small.head.contains("Content-Encoding"))
     let picture = try await fixture.get("/picture", "Accept-Encoding: gzip\r\n")
     #expect(!picture.head.contains("Content-Encoding"))
+}
+
+@Test func aReplyGzippedAheadGoesOutAsOneGzippedPerRequest() async throws {
+    let fixture = Fixture()
+    try await fixture.start()
+    for path in ["/big", "/small", "/picture"] {
+        for accept in ["", "Accept-Encoding: gzip\r\n"] {
+            let made = try await fixture.get(path, accept)
+            let ahead = try await fixture.get(path, accept + "X-Precompress: 1\r\n")
+            #expect(ahead.head == made.head, "\(path) \(accept)")
+            #expect(ahead.body == made.body, "\(path) \(accept)")
+        }
+    }
+}
+
+@Test func aReplysGzippedBodyIsDroppedWhenItsBodyChanges() {
+    var reply = RemoteReply(
+        .ok, contentType: "text/plain", body: Array(repeating: 0x61, count: 600))
+    reply.precompress()
+    #expect(reply.gzippedBody == gzip(reply.body))
+    reply.body = Array(repeating: 0x62, count: 600)
+    #expect(reply.gzippedBody == nil)
 }
 
 @Test func anEventStreamSendsEachEventAndIsStoppedWhenItsConnectionCloses() async throws {

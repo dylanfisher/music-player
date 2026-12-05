@@ -295,7 +295,12 @@ public final class RemoteServer: @unchecked Sendable {
                 let request = RemoteRequest(head: head, body: body, peer: client.peer)
                 let gzips = head.value("accept-encoding").map(acceptsGzip) ?? false
                 Task { [self, handler] in
-                    let response = await handler(request)
+                    var response = await handler(request)
+                    // Off the queue, which every connection's handlers share.
+                    if gzips, case .reply(var reply) = response {
+                        reply.precompress()
+                        response = .reply(reply)
+                    }
                     queue.async { [self] in
                         respond(client, response, origin: origin, gzips: gzips, close: close)
                     }
@@ -338,11 +343,8 @@ public final class RemoteServer: @unchecked Sendable {
         case .reply(var reply):
             // Always, so a reply without the CORS field isn't cached for a page that needs it.
             reply.fields += cors(origin) + [("Vary", "Origin")]
-            // A picture is compressed already.
-            if gzips, let type = reply.contentType, !type.hasPrefix("image/"),
-                reply.body.count >= Self.gzipMinimumBytes
-            {
-                reply.body = gzip(reply.body)
+            if gzips, let gzipped = reply.gzippedBody {
+                reply.body = gzipped
                 reply.fields += [("Content-Encoding", gzipCoding), ("Vary", "Accept-Encoding")]
             }
             self.reply(client, reply, close: close || client.peerClosed)

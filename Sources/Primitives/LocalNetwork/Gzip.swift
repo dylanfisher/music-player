@@ -13,10 +13,10 @@ func gzip(_ bytes: [UInt8]) -> [UInt8] {
     defer { deflateEnd(&stream) }
     // gzip's header and trailer are 18 bytes past the deflate stream that `deflateBound` sizes.
     var output = [UInt8](repeating: 0, count: Int(deflateBound(&stream, UInt(bytes.count))) + 18)
-    var input = bytes
-    let written = input.withUnsafeMutableBufferPointer { source in
+    // zlib only reads its input; borrowing it as mutable would copy the body first.
+    let written = bytes.withUnsafeBufferPointer { source in
         output.withUnsafeMutableBufferPointer { target in
-            stream.next_in = source.baseAddress
+            stream.next_in = source.baseAddress.map { UnsafeMutablePointer(mutating: $0) }
             stream.avail_in = UInt32(source.count)
             stream.next_out = target.baseAddress
             stream.avail_out = UInt32(target.count)
@@ -27,7 +27,8 @@ func gzip(_ bytes: [UInt8]) -> [UInt8] {
             return target.count - Int(stream.avail_out)
         }
     }
-    return Array(output.prefix(written))
+    output.removeSubrange(written...)
+    return output
 }
 
 /// The content coding `gzip` makes, as `Accept-Encoding` and `Content-Encoding` name it.

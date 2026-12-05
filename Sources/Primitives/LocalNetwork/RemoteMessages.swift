@@ -45,8 +45,12 @@ public enum RemoteResponse: Sendable {
 public struct RemoteReply: Sendable {
     public var status: HTTPStatus
     public var contentType: String?
-    public var body: [UInt8]
+    /// Setting it drops `gzippedBody`, so a stale one is never sent.
+    public var body: [UInt8] { didSet { gzippedBody = nil } }
     public var fields: [(String, String)]
+    /// `body` gzipped, made by `precompress` for a client that takes gzip; nil when the body
+    /// goes as it is.
+    private(set) var gzippedBody: [UInt8]?
 
     public init(
         _ status: HTTPStatus, contentType: String? = nil, body: [UInt8] = [],
@@ -56,5 +60,14 @@ public struct RemoteReply: Sendable {
         self.contentType = contentType
         self.body = body
         self.fields = fields
+    }
+
+    /// Gzips the body ahead, unless it's a picture, which is compressed already, or too small
+    /// to gain from it, so the server's queue doesn't compress it per request.
+    public mutating func precompress() {
+        guard gzippedBody == nil, let type = contentType, !type.hasPrefix("image/"),
+            body.count >= RemoteServer.gzipMinimumBytes
+        else { return }
+        gzippedBody = gzip(body)
     }
 }

@@ -4,6 +4,7 @@ import Settings
 import Testing
 
 @testable import Commands
+@testable import LocalNetwork
 @testable import Remote
 
 private let folder = URL(fileURLWithPath: #filePath, isDirectory: false)
@@ -52,6 +53,17 @@ private func run(_ context: JSContext, _ script: String) -> String? {
     {
         #expect(page.reply(path, ifNoneMatch: nil) == nil, "\(path)")
     }
+}
+
+@Test func thePagesTextFilesAreGzippedOnceAtStartAndItsPictureIsNot() throws {
+    let big = Array(repeating: UInt8(ascii: "a"), count: 4000)
+    let page = RemotePage(contents: ["app.js": big, "icon.png": big, "logic.js": [2]])
+    let script = try #require(page.reply("/app.js", ifNoneMatch: nil))
+    var fresh = RemoteReply(.ok, contentType: script.contentType, body: big)
+    fresh.precompress()
+    #expect(script.gzippedBody != nil && script.gzippedBody == fresh.gzippedBody)
+    #expect(page.reply("/icon.png", ifNoneMatch: nil)?.gzippedBody == nil)
+    #expect(page.reply("/logic.js", ifNoneMatch: nil)?.gzippedBody == nil)
 }
 
 @Test func thePageSetsNoMarkupFromTheMacsAndRunsOnlyRemoteCommands() throws {

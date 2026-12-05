@@ -56,8 +56,9 @@ public struct RemotePage: Sendable {
                     ("Referrer-Policy", "no-referrer"),
                 ]
             }
-            replies[file.path] = RemoteReply(
-                .ok, contentType: file.type, body: body, fields: fields)
+            var reply = RemoteReply(.ok, contentType: file.type, body: body, fields: fields)
+            reply.precompress()
+            replies[file.path] = reply
         }
         self.replies = replies
     }
