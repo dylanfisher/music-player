@@ -130,6 +130,45 @@ let loopbackSubnet = interface("lo9", 1, "127.0.0.2", 8)
     #expect(HTTPHead.parse(Array(many.utf8)[...], cap: 8192) == .malformed("over 100 fields"))
 }
 
+@Test func aFieldNamesBytesAreTheTokenBytesTheyWere() {
+    func wasTokenByte(_ byte: UInt8) -> Bool {
+        switch byte {
+        case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
+            UInt8(ascii: "0")...UInt8(ascii: "9"):
+            true
+        default:
+            Array("!#$%&'*+-.^_`|~".utf8).contains(byte)
+        }
+    }
+    for byte in UInt8.min...UInt8.max {
+        #expect(isTokenByte(byte) == wasTokenByte(byte), "\(byte)")
+    }
+}
+
+@Test func aFieldIsFoundByNameInAnyCaseAsLowercasingTheNameFoundIt() throws {
+    let text = "GET / HTTP/1.1\r\nContent-Length: 5\r\nKEEP: 1\r\nx-Y: 2\r\nkeep: 3\r\n\r\n"
+    guard case .head(var head, _) = HTTPHead.parse(Array(text.utf8)[...], cap: 1024) else {
+        Issue.record("not parsed")
+        return
+    }
+    // Names no parse makes, which a lookup still compares as `==` did.
+    head.fields += [("ü", "4"), ("\u{1FEF}", "5"), ("straße", "6"), ("i\u{307}d", "7")]
+    let queries = [
+        "content-length", "Content-Length", "CONTENT-LENGTH", "cOnTeNt-LeNgTh", "keep", "KeEp",
+        "\u{212A}eep", "X-y", "x-y", "Ü", "ü", "`", "\u{1FEF}", "STRASSE", "Straße", "İd", "id",
+        "", "content-lengt", "content-lengthh", "x-y ", "content_length",
+    ]
+    for query in queries {
+        let lowered = query.lowercased()
+        #expect(
+            head.values(query) == head.fields.filter { $0.name == lowered }.map(\.value),
+            "\(query)")
+    }
+    #expect(head.values("\u{212A}EEP") == ["1", "3"])
+    #expect(head.value("CONTENT-length") == "5")
+    #expect(head.value("keep") == nil)
+}
+
 @Test func aHostIsNeitherTheSubnetsEdgesNorThisMac() {
     let wifi = interface("en0", 4, "192.168.1.10", 24)
     let wired = interface("en1", 5, "192.168.1.11", 24)

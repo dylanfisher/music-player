@@ -86,8 +86,8 @@ struct HTTPHead: Equatable {
 
     /// The values of every field named `name`, any case.
     func values(_ name: String) -> [String] {
-        let lowered = name.lowercased()
-        return fields.filter { $0.name == lowered }.map(\.value)
+        let name = FieldName(name)
+        return fields.filter { name.matches($0.name) }.map(\.value)
     }
 
     /// The value of the one field named `name`; nil when there's none or more than one.
@@ -101,13 +101,40 @@ private let cr = UInt8(ascii: "\r")
 private let lf = UInt8(ascii: "\n")
 private let space = UInt8(ascii: " ")
 
-/// RFC 9110's token characters, which a field name is made of.
-private func isTokenByte(_ byte: UInt8) -> Bool {
-    switch byte {
+/// RFC 9110's token characters, which a field name is made of, by byte.
+private let tokenBytes: [Bool] = (0...255).map { byte in
+    switch UInt8(byte) {
     case UInt8(ascii: "a")...UInt8(ascii: "z"), UInt8(ascii: "A")...UInt8(ascii: "Z"),
         UInt8(ascii: "0")...UInt8(ascii: "9"):
         true
     default:
-        Array("!#$%&'*+-.^_`|~".utf8).contains(byte)
+        "!#$%&'*+-.^_`|~".utf8.contains(UInt8(byte))
     }
+}
+
+func isTokenByte(_ byte: UInt8) -> Bool { tokenBytes[Int(byte)] }
+
+/// A field name to look up, matched against the lowercased names a head holds as
+/// `name.lowercased()` would match, without lowercasing a copy per lookup: an ASCII name is
+/// compared byte by byte, ASCII letters folded. Any other is lowercased once, as Unicode
+/// lowercasing can make an ASCII name of it (the Kelvin sign lowercases to "k").
+struct FieldName {
+    let name: String
+    private let lowered: String?
+
+    init(_ name: String) {
+        self.name = name
+        lowered = name.utf8.allSatisfy { $0 < 0x80 } ? nil : name.lowercased()
+    }
+
+    func matches(_ stored: String) -> Bool {
+        if let lowered { return stored == lowered }
+        if stored.utf8.elementsEqual(name.utf8, by: { $0 == asciiLowercase($1) }) { return true }
+        // A head's names are tokens, so ASCII; a non-ASCII one is compared as `==` would.
+        return stored.utf8.contains { $0 >= 0x80 } && stored == name.lowercased()
+    }
+}
+
+private func asciiLowercase(_ byte: UInt8) -> UInt8 {
+    (UInt8(ascii: "A")...UInt8(ascii: "Z")).contains(byte) ? byte | 0x20 : byte
 }

@@ -27,8 +27,8 @@ public struct RemoteRequest: Sendable {
 
     /// The value of the one field named `name`, any case; nil when there's none or more than one.
     public func field(_ name: String) -> String? {
-        let lowered = name.lowercased()
-        let found = fields.filter { $0.name == lowered }
+        let name = FieldName(name)
+        let found = fields.filter { name.matches($0.name) }
         return found.count == 1 ? found[0].value : nil
     }
 }
