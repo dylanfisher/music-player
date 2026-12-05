@@ -251,3 +251,42 @@ final class InFlight: @unchecked Sendable {
     #expect(try urls.map { try Data(contentsOf: $0) } == originals)
     #expect(writer.undoLast().nothingToUndo, "one edit for the batch")
 }
+
+/// A batch reads and plans a few files at once (ADR 0234), and each file's result, a failure
+/// among them, keeps its place: files that don't read fail as themselves, in the batch's order.
+@Test func aBatchPlansFilesAtOnceAndKeepsTheirOrder() throws {
+    let good = try batch() + batch()
+    let broken = try (0..<2).map { index in
+        let url = scratchFolder().appendingPathComponent("broken \(index).flac")
+        try Data("not a flac".utf8).write(to: url)
+        return url
+    }
+    let urls = Array(good[0..<3]) + [broken[0]] + Array(good[3..<9]) + [broken[1]] + good[9...]
+    var writer = scratchWriter()
+    let state = PreparesAtOnce()
+    writer.faults.beforeWritingTemp = { _ in state.prepare() }
+    let report = writer.write(titleEdit, to: urls.map(\.path))
+    #expect(report.changed == good.map(\.path))
+    #expect(report.failures.map(\.path) == broken.map(\.path))
+    #expect(state.most > 1, "one file planned at a time")
+    #expect(state.most <= preparesAtOnce)
+}
+
+/// The most plans under way at once, each held for a moment.
+/// `running` and `most` are guarded by `lock`.
+private final class PreparesAtOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var running = 0
+    private var mostSeen = 0
+
+    func prepare() {
+        lock.withLock {
+            running += 1
+            mostSeen = max(mostSeen, running)
+        }
+        usleep(50_000)
+        lock.withLock { running -= 1 }
+    }
+
+    var most: Int { lock.withLock { mostSeen } }
+}

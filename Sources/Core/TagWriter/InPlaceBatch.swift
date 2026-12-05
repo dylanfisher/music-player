@@ -35,6 +35,9 @@ enum BatchStep: CaseIterable, Sendable {
 /// Files a batch writes and reads back at once: SMB is bound by round trips, so a few in
 /// flight hide each other's (ADR 0108). Its journal steps stay one at a time.
 let writesAtOnce = 4
+/// Files a batch reads and plans at once, for the same reason (ADR 0234). What they come to is
+/// taken in the batch's order, so the writes and their order don't change.
+let preparesAtOnce = 4
 /// The most files, and the most of their tag bytes, a chunk of a batch plans before it writes,
 /// so a change to a thousand files' art doesn't hold every plan at once.
 let chunkFiles = 32
@@ -205,7 +208,7 @@ extension TagWriter {
 /// Runs `work` for each of `count` indices, at most `atOnce` at a time, and returns what each
 /// gave, in order. Each worker is a thread of its own: the work blocks on file I/O, and
 /// `concurrentPerform` runs its iterations one after another when the pool's threads are busy.
-private func concurrently<T: Sendable>(
+func concurrently<T: Sendable>(
     _ count: Int, atOnce: Int, _ work: @escaping @Sendable (Int) -> T
 ) -> [T] {
     let slots = Slots<T>(count: count)

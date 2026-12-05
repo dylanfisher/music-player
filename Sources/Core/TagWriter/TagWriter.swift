@@ -24,8 +24,8 @@ public struct TagWriter: Sendable {
     /// disk or a journal that can't be written, which stop the batch after that file. A write
     /// in place an earlier call left unfinished is finished first.
     ///
-    /// Files whose new tags fit are read and planned first, a chunk at a time, then written in
-    /// place together (ADR 0108); any other file goes through its temp file once it's read,
+    /// Files are read and planned a few at once (ADR 0234). Those whose new tags fit are planned
+    /// a chunk at a time, then written in place together (ADR 0108); any other file goes through its temp file once it's read,
     /// several at once (ADR 0196). Each file's result keeps its place in the batch.
     /// `progress` is told of each file read and each written, from the threads writing them.
     /// The journal keeps `origin` with the edit, for `newestEdit()`.
@@ -77,48 +77,60 @@ public struct TagWriter: Sendable {
             chunk = []
             return (stop, crashed)
         }
-        files: for (index, path) in paths.enumerated() {
+        var next = 0
+        files: while next < paths.count {
             // A rewrite that stopped the batch starts no new file.
             if rewrites.hasStopped { break }
-            // A batch can run over an album of large files; each file's buffers go before the
-            // next, but for a chunk's plans.
-            let prepared = autoreleasepool { () -> Result<Prepared, TagWriteError> in
-                do throws(TagWriteError) {
-                    if let error = unclear[path] { throw error }
-                    return .success(try prepare(files[index].edit, path))
-                } catch {
-                    logger.error("\(error.description)")
-                    return .failure(error)
-                }
-            }
-            counter.read()
-            switch prepared {
-            case .success(.done(let outcome)):
-                results[index] = .success(outcome)
-                counter.written()
-            case .success(.inPlace(let job)):
-                chunk.append((index, job))
-                guard chunk.count >= chunkFiles || chunk.map(\.job.bytes).reduce(0, +) >= chunkBytes
-                else { continue }
-                let (stop, crashed) = writeChunk()
-                if crashed { return report }
-                if stop { break files }
-            case .success(.rewrite(let job)):
-                rewrites.start(index) { [self] in
-                    defer { counter.written() }
-                    return autoreleasepool { () -> JobResult in
-                        do throws(TagWriteError) {
-                            return .success(try rewrite(job, entry: entry, rewrites))
-                        } catch {
-                            logger.error("\(error.description)")
-                            return .failure(error)
-                        }
+            let group = next..<min(next + preparesAtOnce, paths.count)
+            next = group.upperBound
+            let preparedGroup = concurrently(group.count, atOnce: preparesAtOnce) {
+                [self] offset in
+                let index = group.lowerBound + offset
+                // A batch can run over an album of large files; each file's buffers go before
+                // the next, but for a chunk's plans.
+                return autoreleasepool { () -> Result<Prepared, TagWriteError> in
+                    do throws(TagWriteError) {
+                        if let error = unclear[paths[index]] { throw error }
+                        return .success(try prepare(files[index].edit, paths[index]))
+                    } catch {
+                        return .failure(error)
                     }
                 }
-            case .failure(let error):
-                results[index] = .failure(error)
-                counter.written()
-                if error.stopsBatch { break files }
+            }
+            for (index, prepared) in zip(group, preparedGroup) {
+                if rewrites.hasStopped { break files }
+                if case .failure(let error) = prepared { logger.error("\(error.description)") }
+                counter.read()
+                switch prepared {
+                case .success(.done(let outcome)):
+                    results[index] = .success(outcome)
+                    counter.written()
+                case .success(.inPlace(let job)):
+                    chunk.append((index, job))
+                    guard
+                        chunk.count >= chunkFiles
+                            || chunk.map(\.job.bytes).reduce(0, +) >= chunkBytes
+                    else { continue }
+                    let (stop, crashed) = writeChunk()
+                    if crashed { return report }
+                    if stop { break files }
+                case .success(.rewrite(let job)):
+                    rewrites.start(index) { [self] in
+                        defer { counter.written() }
+                        return autoreleasepool { () -> JobResult in
+                            do throws(TagWriteError) {
+                                return .success(try rewrite(job, entry: entry, rewrites))
+                            } catch {
+                                logger.error("\(error.description)")
+                                return .failure(error)
+                            }
+                        }
+                    }
+                case .failure(let error):
+                    results[index] = .failure(error)
+                    counter.written()
+                    if error.stopsBatch { break files }
+                }
             }
         }
         // A chunk already read is written, as are the rewrites under way, whatever stopped the
