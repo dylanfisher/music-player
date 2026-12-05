@@ -22,6 +22,10 @@ import Testing
                 ratingAverage: 4.25, ratingCount: 87, have: 1203, want: 340, numForSale: 12,
                 lowestPrice: 18.5))
     #expect(rows.dropFirst().allSatisfy { $0.values == nil })
+    #expect(rows.map(\.master?.masterID) == [723, 724, nil, nil, nil])
+    #expect(rows.first?.master?.ratingAverage == 4.64)
+    #expect(rows.first?.master?.versionsChosen == 20)
+    #expect(rows.dropFirst().first?.master?.ratingCount == nil)
 }
 
 @Test func moreThanAThousandIdsAreAskedAThousandAtATime() async throws {

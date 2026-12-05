@@ -65,23 +65,57 @@ package struct CommunityValues: Equatable, Sendable, Decodable {
         }
     }
 
+    /// The rating of the release's master, as Discogs shows it on a master's page (the
+    /// service's ADR 0038): `/v1/community` sends it with every row, the recommendations don't.
+    struct Master: Equatable, Sendable, Decodable {
+        var masterID: Int
+        /// The votes' mean over the versions counted, and the votes summed; both nil while no
+        /// version counted has a vote.
+        var ratingAverage: Double?
+        var ratingCount: Int?
+        var versionsRated: Int
+        /// How many versions the mean is over; nil until the master's versions are listed.
+        var versionsChosen: Int?
+
+        private enum CodingKeys: String, CodingKey, CaseIterable {
+            case masterID = "master_id"
+            case ratingAverage = "rating_average"
+            case ratingCount = "rating_count"
+            case versionsRated = "versions_rated"
+            case versionsChosen = "versions_chosen"
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try strictContainer(decoder, CodingKeys.self)
+            masterID = try container.decode(Int.self, forKey: .masterID)
+            ratingAverage = try container.decode(Double?.self, forKey: .ratingAverage)
+            ratingCount = try container.decode(Int?.self, forKey: .ratingCount)
+            versionsRated = try container.decode(Int.self, forKey: .versionsRated)
+            versionsChosen = try container.decode(Int?.self, forKey: .versionsChosen)
+        }
+    }
+
     package var releaseID: Int
     package var status: Status
     package var checkedAt: Int?
     package var values: Values?
+    /// Nil when the catalog has no master for the release, and in a recommended album's row.
+    var master: Master?
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case releaseID = "release_id"
         case status
         case checkedAt = "checked_at"
         case values
+        case master
     }
 
-    init(releaseID: Int, status: Status, checkedAt: Int?, values: Values?) {
+    init(releaseID: Int, status: Status, checkedAt: Int?, values: Values?, master: Master? = nil) {
         self.releaseID = releaseID
         self.status = status
         self.checkedAt = checkedAt
         self.values = values
+        self.master = master
     }
 
     package init(from decoder: any Decoder) throws {
@@ -90,5 +124,6 @@ package struct CommunityValues: Equatable, Sendable, Decodable {
         status = try container.decode(Status.self, forKey: .status)
         checkedAt = try container.decode(Int?.self, forKey: .checkedAt)
         values = try container.decode(Values?.self, forKey: .values)
+        master = try container.decodeIfPresent(Master.self, forKey: .master)
     }
 }
