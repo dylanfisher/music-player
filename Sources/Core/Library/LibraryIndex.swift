@@ -681,11 +681,6 @@ public final class LibraryIndex {
         try database.execute("PRAGMA wal_autocheckpoint = \(pages)")
     }
 
-    /// How many KiB of pages this connection keeps in its cache, in place of SQLite's 2 MB.
-    func setPageCacheKibibytes(_ kibibytes: Int) throws {
-        try database.execute("PRAGMA cache_size = -\(kibibytes)")
-    }
-
     /// Folds the write-ahead log into the database file, so its size is the library's size.
     package func checkpoint() throws {
         try database.execute("PRAGMA wal_checkpoint(TRUNCATE)")

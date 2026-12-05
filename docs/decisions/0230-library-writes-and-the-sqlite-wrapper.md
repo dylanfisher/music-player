@@ -2,8 +2,6 @@
 
 - **Date:** 2026-12-04
 - **Status:** accepted
-- **Amends:** [0075](0075-sqlite-connection-settings.md) (no larger page cache), for the
-  scanner's connection only
 
 ## Context
 
@@ -29,9 +27,11 @@ or Threads list. Each change below keeps the same rows, orders, files written an
   transaction now succeeds where it failed with `SQLITE_BUSY`; only a connection in exclusive
   locking mode keeps it out, which the locked-launch test now uses. The index SQL is built once
   for each Separate Releases value.
-- **The scanner's connection keeps a 64 MB page cache.** A first scan touches more of the
-  files, paths, tracks and search indexes than the 2 MB default holds. ADR 0075 found no gain
-  for the window's queries, which this leaves alone.
+- **The scanner's connection keeps SQLite's 2 MB page cache, as ADR 0075 says.** 98a gave it
+  64 MB, and 98h's before-and-after run measured what that bought: a rescan after renaming
+  every fixture file went from 4.85 to 4.56 s, no other scan row moved, and the memory a scan
+  adds at its peak went from 28 to 47–61 MB, past its 50 MB budget. 16 MB added 10 MB and
+  bought nothing, so 98h took the cache out.
 - **The per-file statements are found by an enum's number, not by hashing their SQL,** and
   `knownFile(at:)` goes through that cache instead of preparing each call.
 - **A statement run no longer resets and clears its bindings first.** Each run resets as it

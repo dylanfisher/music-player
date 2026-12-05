@@ -102,9 +102,6 @@ public struct LibraryScanner: Sendable {
         let index = try LibraryIndex(at: databaseURL)
         // About 64 MB of log, which the checkpoint at the end of a finished scan truncates.
         try index.setAutoCheckpointPages(16384)
-        // A first scan's batches touch the files, paths, tracks and search indexes all over,
-        // more pages than SQLite's 2 MB default keeps, so each batch read them again.
-        try index.setPageCacheKibibytes(65536)
         let started = Date()
         if subtrees.isEmpty { try index.setFinishedWholeScan(of: root, startedAt: nil) }
         let filter = FolderFilter(include: folder.include, exclude: folder.exclude)
