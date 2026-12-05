@@ -52,6 +52,24 @@ let remoteBenchmarks = [
         return Measured(
             value: p95(samples), notes: ["\(samples.count) albums' tracks", slowestNote(samples)])
     },
+    Benchmark(
+        name: "remote: the whole library's tracks, a range at a time down the list (p95)",
+        budget: Budget(appleSilicon: 5, oldMac: 25, unit: .milliseconds)
+    ) {
+        let library = try remoteLibrary()
+        let total = try scannedLibrary.get().index.trackCount(TrackFilter())
+        // 50 ranges spread over the list sorted by artist, as a phone scrolls the Tracks page.
+        let samples = try millisecondSamples(
+            (0..<50).map { step in
+                {
+                    try remoteRead(
+                        library, RemoteRoute.tracks,
+                        "sort=artist&offset=\(step * total / 50)&limit=200")
+                }
+            })
+        return Measured(
+            value: p95(samples), notes: ["\(samples.count) ranges", slowestNote(samples)])
+    },
 ]
 
 /// The remote's reads on a connection of their own to the fixture library, opened before any
