@@ -10,6 +10,11 @@ private let logger = moduleLogger()
 /// What each command does in the window: the wiring from command IDs to the features, the
 /// engine and the settings. Each handler says when its command is on.
 extension AppDelegate {
+    /// The Dock menu, of playback commands.
+    @objc func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        dockMenu?.menu()
+    }
+
     func registerCommands(_ dispatcher: CommandDispatcher) {
         registerListCommands(dispatcher)
         registerViewCommands(dispatcher)

@@ -23,6 +23,8 @@ public final class ThumbnailStore: Sendable {
     static let trimEveryBytes = capacityBytes / 10
 
     private let folder: CacheFolder
+    /// Where `storeLater` encodes and writes, one at a time.
+    private let writes = DispatchQueue(label: "ThumbnailStore", qos: .utility)
     var directory: URL { folder.directory }
 
     public convenience init(directory: URL) {
@@ -59,6 +61,15 @@ public final class ThumbnailStore: Sendable {
         guard let data = encoded(image, key) else { return }
         folder.store(data, Self.name(key, stamp: stamp, pixels: pixels), of: key.path)
     }
+
+    /// `store` on a utility queue, so the cover shows without waiting to be encoded and
+    /// written.
+    func storeLater(_ image: CGImage, _ key: ArtworkKey, stamp: FileStamp, pixels: Int) {
+        writes.async { self.store(image, key, stamp: stamp, pixels: pixels) }
+    }
+
+    /// Waits for each `storeLater` called before it, at quit and in tests.
+    public func finishStores() { writes.sync {} }
 
     /// `image` as JPEG when it's opaque, else PNG; nil, reported, when it can't be encoded.
     private func encoded(_ image: CGImage, _ key: ArtworkKey) -> Data? {

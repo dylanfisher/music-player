@@ -86,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var problemWindow = makeProblemWindow()
     /// Media keys, headphone buttons, Now Playing in Control Center, and the Dock menu.
     var mediaControls: MediaControls?
-    private var dockMenu: DockMenu?
+    var dockMenu: DockMenu?
     private(set) var queue: QueuePanel?
     /// What Edit ▸ Copy last copied, for Paste.
     var trackClipboard: TrackClipboard?
@@ -610,6 +610,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloads.stop()
         window?.saveToolbarVisibility()
         saver?.flush()
+        thumbnails.finishStores()
         watcher?.stop()
         // Puts the device and the default outputs back the way they were. The device output's
         // close waits on its control thread, which a read from a share that stopped answering
@@ -626,10 +627,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         {
             logger.error("the outputs didn't close within \(Self.closeWaitSeconds) s; quitting")
         }
-    }
-
-    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-        dockMenu?.menu()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

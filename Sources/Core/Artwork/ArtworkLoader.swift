@@ -17,9 +17,9 @@ public final class ArtworkLoader: @unchecked Sendable {
     private let read: ArtRead
     private let thumbnails: ThumbnailStore?
     private let lock = NSLock()
-    private var images: [ArtworkKey: CGImage] = [:]
-    /// Least recently used first.
-    private var recency: [ArtworkKey] = []
+    /// Each image with the count of uses at its last, so a hit marks it without a search.
+    private var images: [ArtworkKey: (image: CGImage, used: UInt64)] = [:]
+    private var uses: UInt64 = 0
 
     /// `read` reads the art's bytes from its file; the scroll measurement wraps it to add a
     /// NAS's latency. `thumbnails` keeps the images made for a file with a stamp between
@@ -45,7 +45,7 @@ public final class ArtworkLoader: @unchecked Sendable {
     /// The thumbnail if it's cached.
     public func cached(_ key: ArtworkKey) -> CGImage? {
         lock.withLock {
-            guard let image = images[key] else { return nil }
+            guard let image = images[key]?.image else { return nil }
             touch(key)
             return image
         }
@@ -70,16 +70,20 @@ public final class ArtworkLoader: @unchecked Sendable {
                 guard let image = thumbnail(of: bytes, maxPixelSize: maxPixelSize) else {
                     throw ArtworkError.undecodable(path: path, mimeType: art.mimeType)
                 }
-                if let stamp { thumbnails?.store(image, key, stamp: stamp, pixels: maxPixelSize) }
+                if let stamp {
+                    thumbnails?.storeLater(image, key, stamp: stamp, pixels: maxPixelSize)
+                }
                 return image
             }
         lock.withLock {
-            if images.updateValue(image, forKey: key) == nil {
-                recency.append(key)
-            } else {
-                touch(key)
+            uses += 1
+            images[key] = (image, uses)
+            // A load, unlike a hit, can afford the search for the least recently used.
+            while images.count > capacity,
+                let oldest = images.min(by: { $0.value.used < $1.value.used })?.key
+            {
+                images[oldest] = nil
             }
-            while recency.count > capacity { images[recency.removeFirst()] = nil }
         }
         return image
     }
@@ -104,9 +108,8 @@ public final class ArtworkLoader: @unchecked Sendable {
 
     /// Marks `key` most recently used. Runs under `lock`.
     private func touch(_ key: ArtworkKey) {
-        guard let index = recency.firstIndex(of: key) else { return }
-        recency.remove(at: index)
-        recency.append(key)
+        uses += 1
+        images[key]?.used = uses
     }
 }
 
