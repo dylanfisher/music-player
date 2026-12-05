@@ -539,7 +539,7 @@ private final class Reads: @unchecked Sendable {
     let lossy = StagedOrigin(
         path: "/s/job-1/01 First Song.flac",
         verdicts: [Verdict(kind: .lossyOrigin, text: "suspect lossy origin")], failure: nil)
-    downloads.checkedPlan = { job, _, _ in
+    downloads.checkedPlan = { job, _, _, _ in
         ApprovalPlan(
             job: job, resuming: false, moves: job.files.map { ($0.name, "/l/A/\($0.name)") },
             movesProblem: nil, old: [], unmatched: [], upgradeProblem: nil, origins: [lossy],

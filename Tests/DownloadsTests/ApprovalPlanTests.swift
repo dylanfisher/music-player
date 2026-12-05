@@ -591,3 +591,33 @@ func aJobQueuedByHandReplacesTheLibrarysAlbumOfItsRelease(_ byName: Bool) async 
                     places.stagingRoot + "/job-5/" + $0.name
                 }))
 }
+
+/// A run of plans, as Approve Safe Matches Automatically makes, reads the library's albums once
+/// while the index stays as it was, and again once an import has changed it, so the second job
+/// finds the album the first one brought in (ADR 0231).
+@Test func aRunOfPlansReadsTheAlbumsAgainOnceTheLibraryChanges() async throws {
+    let (places, index, sizes) = try stagedShare()
+    let albums = LibraryAlbums(databaseURL: index.fileURL)
+    let first = await ApprovalPlan.build(
+        stagedJob(sizes), places: places, databaseURL: index.fileURL, catalog: nil,
+        albums: albums)
+    #expect(first.replaced == nil)
+    let again = await ApprovalPlan.build(
+        stagedJob(sizes), places: places, databaseURL: index.fileURL, catalog: nil,
+        albums: albums)
+    #expect(again.replaced == nil)
+    #expect(albums.reads == 1)
+
+    // The first job's import, on a connection of its own.
+    try libraryAlbum(places, index, folder: "Imported") { tags in
+        tags.album = "Imported"
+        tags.custom = [DiscogsKey.releaseID: "4242"]
+    }
+    let second = await ApprovalPlan.build(
+        stagedJob(sizes), places: places, databaseURL: index.fileURL, catalog: nil,
+        albums: albums)
+    #expect(second.replaced?.title == "Imported")
+    #expect(second.replaced?.byName == false)
+    // Its upgrade's old files were placed from the same read.
+    #expect(albums.reads == 2)
+}

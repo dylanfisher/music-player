@@ -216,10 +216,13 @@ struct ApprovalPlan: Sendable {
 
     /// The plan for `job`, read from the index at `databaseURL` and the catalog at `catalog`
     /// (nil on a Mac without one), without the lossy-origin check, which `checked(places:)`
-    /// runs after; `checking` says it's to come. Reads off the main thread.
+    /// runs after; `checking` says it's to come. `albums`, a run of plans' (ADR 0231), else one
+    /// of its own, gives the library's albums. Reads off the main thread.
     static func build(
-        _ job: DownloadJob, places: ImportPlaces, databaseURL: URL, catalog: URL?
+        _ job: DownloadJob, places: ImportPlaces, databaseURL: URL, catalog: URL?,
+        albums: LibraryAlbums? = nil
     ) async -> ApprovalPlan {
+        let albums = albums ?? LibraryAlbums(databaseURL: databaseURL)
         let resuming = job.state == .approved || job.state == .importing
         var plan = ApprovalPlan(
             job: job, resuming: resuming, moves: [], movesProblem: nil, old: [], unmatched: [],
@@ -234,7 +237,7 @@ struct ApprovalPlan: Sendable {
         if !resuming {
             let found = await blockingFileWork {
                 Result { () throws -> Found in
-                    try find(job, folder, files, places, databaseURL)
+                    try find(job, folder, files, places, databaseURL, albums)
                 }
             }
             switch found {
@@ -270,7 +273,7 @@ struct ApprovalPlan: Sendable {
                 let old = try await positioned(
                     oldPaths, release: job.release.releaseID,
                     heldToRelease: job.upgrade != nil, places: places,
-                    databaseURL: databaseURL, catalog: catalog)
+                    databaseURL: databaseURL, catalog: catalog, albums: albums)
                 plan.old = old
                 let mapping = UpgradeMapping(
                     old: old, new: files.map { ($0.name, $0.position) })
@@ -300,9 +303,12 @@ struct ApprovalPlan: Sendable {
         plan.checking = false
         guard let folder = job.stagedFolder, let files = job.stagedFiles else { return plan }
         let paths = files.map { places.stagingRoot + "/" + folder + "/" + $0.name }
-        plan.stagedReleases = await blockingFileWork { paths.map(releaseTag) }
+        // Both at once, and the release tags several files at a time: on the share each read
+        // waits on round trips.
+        async let origins = stagedOrigins(paths)
+        plan.stagedReleases = await blockingFileWork { readEach(paths, releaseTag) }
         do {
-            plan.origins = try await stagedOrigins(paths)
+            plan.origins = try await origins
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -315,7 +321,7 @@ struct ApprovalPlan: Sendable {
     /// and where its staged `files` go: replacing that album's, and for Keep Both beside them.
     private static func find(
         _ job: DownloadJob, _ folder: String, _ files: [DownloadJob.File],
-        _ places: ImportPlaces, _ databaseURL: URL
+        _ places: ImportPlaces, _ databaseURL: URL, _ albums: LibraryAlbums
     ) throws -> Found {
         let index = try LibraryIndex(at: databaseURL)
         // The files are held to their sizes since the player's tag write.
@@ -326,7 +332,7 @@ struct ApprovalPlan: Sendable {
             let release = job.release
             switch libraryAlbum(
                 replacedBy: release.releaseID, artist: release.artist, title: release.title,
-                among: try index.discogsAlbums())
+                among: try albums.current())
             {
             case .none: break
             case .several(let count, let byName):
@@ -361,7 +367,7 @@ struct ApprovalPlan: Sendable {
     /// queued, each must carry `release`; otherwise each is held to the one it carries now.
     private static func positioned(
         _ sharePaths: [String], release: Int, heldToRelease: Bool, places: ImportPlaces,
-        databaseURL: URL, catalog: URL?
+        databaseURL: URL, catalog: URL?, albums: LibraryAlbums
     ) async throws -> [UpgradeOldFile] {
         let read = await blockingFileWork {
             Result { () throws -> ([UpgradeOldFile], DiscogsAlbum, [String: Int64]) in
@@ -381,7 +387,7 @@ struct ApprovalPlan: Sendable {
                     if let album = track.albumID { albumIDs.insert(album) }
                 }
                 guard albumIDs.count == 1, let albumID = albumIDs.first,
-                    let album = try index.discogsAlbums().first(where: { $0.id == albumID })
+                    let album = try albums.current().albums.first(where: { $0.id == albumID })
                 else { throw OldFilesNotOneAlbum(albums: albumIDs.count) }
                 return (old, album, ids)
             }

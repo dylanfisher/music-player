@@ -188,16 +188,20 @@ package final class Downloads {
     /// The job being approved unasked, and its task.
     private(set) var approving: (job: Int, task: Task<Void, Never>)?
     private var approvingCount = 0
-    /// Works out Approve's plan for a job approved unasked, checked; tests stand in for it.
-    var checkedPlan: @MainActor (DownloadJob, ImportPlaces, Session) async throws -> ApprovalPlan =
-        {
-            job, places, session in
-            let setup = session.setup
-            return try await ApprovalPlan.build(
-                job, places: places, databaseURL: setup.databaseURL,
-                catalog: session.canTag ? setup.catalog : nil
-            ).checked(places: places)
-        }
+    /// The library's albums for the run of jobs being approved unasked, kept between them
+    /// (ADR 0231); nil between runs.
+    private var approvalAlbums: LibraryAlbums?
+    /// Works out Approve's plan for a job approved unasked, checked, from the run's albums;
+    /// tests stand in for it.
+    var checkedPlan:
+        @MainActor (DownloadJob, ImportPlaces, Session, LibraryAlbums) async throws ->
+            ApprovalPlan = { job, places, session, albums in
+                let setup = session.setup
+                return try await ApprovalPlan.build(
+                    job, places: places, databaseURL: setup.databaseURL,
+                    catalog: session.canTag ? setup.catalog : nil, albums: albums
+                ).checked(places: places)
+            }
 
     /// Upgrade to FLAC Automatically, `downloads.autoUpgrade` (ADR 0200): keeps up to
     /// `autoUpgradesInFlight` upgrades of its own on the service while the app is open.
@@ -326,6 +330,7 @@ package final class Downloads {
         cancelReview()
         approving?.task.cancel()
         approving = nil
+        approvalAlbums = nil
         upgrading?.cancel()
         upgrading = nil
         notClean = []
@@ -778,22 +783,34 @@ package final class Downloads {
     /// it hasn't left for review, one at a time and none during an Approve… on this Mac, then
     /// the next.
     func approveSafe() {
-        guard autoApprove, approving == nil, reviewing == nil, let session,
-            session.coordinator != nil, session.model.connection == .answering
-        else { return }
+        guard approving == nil else { return }
+        guard autoApprove, reviewing == nil, let session, session.coordinator != nil,
+            session.model.connection == .answering
+        else {
+            approvalAlbums = nil
+            return
+        }
         let model = session.model
         let machine = session.setup.machine
         guard
             let job = model.jobs.rows.values.filter({
                 Self.mayApproveUnasked($0, machine: machine) && model.leftForReview[$0.id] == nil
             }).min(by: { $0.id < $1.id })
-        else { return }
+        else {
+            approvalAlbums = nil
+            return
+        }
+        let databaseURL = session.setup.databaseURL
+        let albums =
+            approvalAlbums.flatMap { $0.databaseURL == databaseURL ? $0 : nil }
+            ?? LibraryAlbums(databaseURL: databaseURL)
+        approvalAlbums = albums
         approvingCount += 1
         let number = approvingCount
         approving = (
             job.id,
             Task {
-                await approveUnasked(job, session)
+                await approveUnasked(job, session, albums)
                 guard approvingCount == number else { return }
                 approving = nil
                 refresh()
@@ -806,7 +823,7 @@ package final class Downloads {
     /// Approve's steps without its sheet (ADR 0193): takes the review claim, works out the plan
     /// and its check, and runs the import Approve would when the plan asks nothing; else gives
     /// the claim back and leaves the job staged, saying why in its row.
-    func approveUnasked(_ listed: DownloadJob, _ session: Session) async {
+    func approveUnasked(_ listed: DownloadJob, _ session: Session, _ albums: LibraryAlbums) async {
         guard let coordinator = session.coordinator else { return }
         let model = session.model
         let setup = session.setup
@@ -844,7 +861,7 @@ package final class Downloads {
         let plan: ApprovalPlan
         do {
             // Throws only when cancelled.
-            plan = try await checkedPlan(job, places, session)
+            plan = try await checkedPlan(job, places, session, albums)
         } catch {
             return giveBackApart()
         }

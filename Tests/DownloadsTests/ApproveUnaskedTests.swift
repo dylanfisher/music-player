@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Analysis
+@testable import Discogs
 @testable import Downloads
 @testable import Library
 @testable import Recommender
@@ -82,7 +83,7 @@ private func plan(_ job: DownloadJob, origins: [StagedOrigin] = []) -> ApprovalP
         return ImportPlaces(stagingRoot: nowhere, libraryFolder: nowhere, shareRoot: nowhere)
     }
     during.downloads = downloads
-    downloads.checkedPlan = { job, _, _ in plan(job) }
+    downloads.checkedPlan = { job, _, _, _ in plan(job) }
     await eventually("the first poll") { session.model.job(1) != nil }
     downloads.approveSafe()
     #expect(downloads.approving == nil, "off, nothing is approved")
@@ -116,7 +117,7 @@ private func plan(_ job: DownloadJob, origins: [StagedOrigin] = []) -> ApprovalP
     let lossy = StagedOrigin(
         path: "\(nowhere)/job-1/01 First Song.flac",
         verdicts: [Verdict(kind: .lossyOrigin, text: "suspect lossy origin")], failure: nil)
-    downloads.checkedPlan = { job, _, _ in plan(job, origins: [lossy]) }
+    downloads.checkedPlan = { job, _, _, _ in plan(job, origins: [lossy]) }
     await eventually("the first poll") { session.model.job(1) != nil }
     downloads.autoApprove = true
     await eventually("left for review") { session.model.leftForReview[1] != nil }
@@ -148,8 +149,41 @@ private func plan(_ job: DownloadJob, origins: [StagedOrigin] = []) -> ApprovalP
     let (downloads, session) = try await started(fake.service) { throw NoFolder() }
     await eventually("the first poll") { session.model.job(1) != nil }
     session.model.setTagged([1: TaggedRelease(folder: "job-1", releaseID: 5151)])
-    await downloads.approveUnasked(try #require(fake.job(1)), session)
+    await downloads.approveUnasked(
+        try #require(fake.job(1)), session,
+        LibraryAlbums(databaseURL: session.setup.databaseURL))
     #expect(session.model.leftForReview[1] == Downloads.taggedAsAnotherRelease)
     #expect(fake.eventTypes.isEmpty)
+    downloads.stop()
+}
+
+/// The jobs of one run share the library's albums (ADR 0231), and a run after it reads its own.
+@MainActor
+@Test func theJobsOfARunShareTheLibrarysAlbums() async throws {
+    let fake = FakeService([job(1) { $0.tagging = clean }, job(2) { $0.tagging = clean }])
+    let nowhere = FileManager.default.temporaryDirectory.path + "/\(UUID().uuidString)"
+    let (downloads, session) = try await started(fake.service) {
+        ImportPlaces(stagingRoot: nowhere, libraryFolder: nowhere, shareRoot: nowhere)
+    }
+    var shared: [Int: LibraryAlbums] = [:]
+    let lossy = StagedOrigin(
+        path: "\(nowhere)/job-1/01 First Song.flac",
+        verdicts: [Verdict(kind: .lossyOrigin, text: "suspect lossy origin")], failure: nil)
+    downloads.checkedPlan = { job, _, _, albums in
+        shared[job.id] = albums
+        return plan(job, origins: [lossy])
+    }
+    await eventually("the first poll") { session.model.job(2) != nil }
+    downloads.autoApprove = true
+    await eventually("both left for review") { session.model.leftForReview.count == 2 }
+    await eventually("done") { downloads.approving == nil }
+    #expect(shared.count == 2 && shared[1] === shared[2])
+    let first = try #require(shared[1])
+
+    downloads.autoApprove = false
+    downloads.autoApprove = true
+    await eventually("looked at again") { session.model.leftForReview.count == 2 }
+    await eventually("done again") { downloads.approving == nil }
+    #expect(shared[1] !== first, "a run of its own")
     downloads.stop()
 }
