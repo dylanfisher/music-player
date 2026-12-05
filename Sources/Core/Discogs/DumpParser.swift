@@ -212,8 +212,8 @@ final class DumpParser: NSObject, XMLParserDelegate {
 
     private func endArtistField(_ element: DumpElement) {
         switch element {
-        case .id: artist.id = Int(trimmed(text))
-        case .name: artist.name = trimmed(text)
+        case .id: artist.id = Int(trimmedWhitespace(text))
+        case .name: artist.name = trimmedWhitespace(text)
         case .anv: artist.nameVariation = nonEmpty(text)
         case .join: artist.join = nonEmpty(text)
         case .role: artist.role = nonEmpty(text)
@@ -243,8 +243,8 @@ final class DumpParser: NSObject, XMLParserDelegate {
     /// A label's or an artist's field: their ids are elements, not attributes.
     private func endNamedRecordField(_ element: DumpElement, parent: DumpElement?) {
         switch (parent, element) {
-        case (_, .id) where stack.count == 3: id = Int(trimmed(text))
-        case (_, .name) where stack.count == 3: name = trimmed(text)
+        case (_, .id) where stack.count == 3: id = Int(trimmedWhitespace(text))
+        case (_, .name) where stack.count == 3: name = trimmedWhitespace(text)
         case (.namevariations, .name):
             if let variation = nonEmpty(text) { nameVariations.append(variation) }
         default: break
@@ -253,9 +253,10 @@ final class DumpParser: NSObject, XMLParserDelegate {
 
     private func endMasterField(_ element: DumpElement, parent: DumpElement?) {
         switch (parent, element) {
-        case (.master, .mainRelease): master.mainReleaseID = Int(trimmed(text))
-        case (.master, .title): master.title = trimmed(text)
-        case (.master, .year): master.year = Int(trimmed(text)).flatMap { $0 > 0 ? $0 : nil }
+        case (.master, .mainRelease): master.mainReleaseID = Int(trimmedWhitespace(text))
+        case (.master, .title): master.title = trimmedWhitespace(text)
+        case (.master, .year):
+            master.year = Int(trimmedWhitespace(text)).flatMap { $0 > 0 ? $0 : nil }
         case (.artists, .artist): endArtist(inList: parent)
         case (.genres, .genre): nonEmpty(text).map { master.genres.append($0) }
         case (.styles, .style): nonEmpty(text).map { master.styles.append($0) }
@@ -265,12 +266,12 @@ final class DumpParser: NSObject, XMLParserDelegate {
 
     private func endReleaseField(_ element: DumpElement, parent: DumpElement?) {
         switch (parent, element) {
-        case (.release, .title): release.title = trimmed(text)
+        case (.release, .title): release.title = trimmedWhitespace(text)
         case (.release, .country): release.country = nonEmpty(text)
         case (.release, .released): release.released = nonEmpty(text)
         // The dumps write a release without a master as master 0.
         case (.release, .masterID):
-            release.masterID = Int(trimmed(text)).flatMap { $0 > 0 ? $0 : nil }
+            release.masterID = Int(trimmedWhitespace(text)).flatMap { $0 > 0 ? $0 : nil }
         case (_, .artist): endArtist(inList: parent)
         case (.genres, .genre): nonEmpty(text).map { release.genres.append($0) }
         case (.styles, .style): nonEmpty(text).map { release.styles.append($0) }
@@ -279,9 +280,9 @@ final class DumpParser: NSObject, XMLParserDelegate {
                 release.formats[release.formats.count - 1].descriptions.append(description)
             }
         case (.track, .position): tracks[tracks.count - 1].position = nonEmpty(text)
-        case (.track, .title): tracks[tracks.count - 1].title = trimmed(text)
+        case (.track, .title): tracks[tracks.count - 1].title = trimmedWhitespace(text)
         case (.track, .duration):
-            tracks[tracks.count - 1].durationSeconds = CatalogTrack.seconds(trimmed(text))
+            tracks[tracks.count - 1].durationSeconds = CatalogTrack.seconds(trimmedWhitespace(text))
         case (_, .track): endTrack()
         default: break
         }
@@ -302,13 +303,9 @@ final class DumpParser: NSObject, XMLParserDelegate {
     }
 }
 
-private func trimmed(_ text: String) -> String {
-    text.trimmingCharacters(in: .whitespacesAndNewlines)
-}
-
 private func nonEmpty(_ text: String?) -> String? {
     guard let text else { return nil }
-    let trimmed = trimmed(text)
+    let trimmed = trimmedWhitespace(text)
     return trimmed.isEmpty ? nil : trimmed
 }
 

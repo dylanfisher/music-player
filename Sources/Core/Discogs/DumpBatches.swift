@@ -78,7 +78,10 @@ struct DumpBatches {
             {
                 let reachesPoint = isPast(stream.accessPoint, by: end)
                 if buffer.count < batchBytes, read > 0, !reachesPoint { continue }
-                let document = Data(rootStart) + Data(buffer[..<end]) + Data(rootEnd)
+                var document = Data(capacity: rootStart.count + end + rootEnd.count)
+                document.append(contentsOf: rootStart)
+                buffer.withUnsafeBufferPointer { document.append($0.baseAddress!, count: end) }
+                document.append(contentsOf: rootEnd)
                 let firstLine = line
                 consume(end)
                 return DumpBatch(
