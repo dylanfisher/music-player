@@ -191,3 +191,26 @@ private func state(order: [Int], current: Int?) -> PlaybackState {
     #expect(panel.clickedURL == urls[0])
     #expect(panel.listMenu?.items.map(\.title) == ["Play", "Remove from Queue"])
 }
+
+@MainActor @Test func aLibraryChangeOnScreenNamesTheRowsThatReadDifferently() {
+    var titles = ["/m/1.flac": "One"]
+    let model = QueueModel { path in
+        TrackRow(
+            id: 1, path: path, title: titles[path] ?? "Other", artist: nil, album: nil,
+            albumID: nil, albumArtist: nil, genre: nil, date: nil, trackNumber: nil,
+            discNumber: nil, codec: "flac", sampleRateHz: 44100, bitsPerSample: 16,
+            durationSeconds: 1, addedSeconds: 0, art: nil)
+    }
+    model.apply(state(order: [0, 1, 2], current: 0))
+    for row in 0..<2 { _ = model.item(at: row) }
+    titles["/m/1.flac"] = "Uno"
+    titles["/m/2.flac"] = "Dos"
+    // Row 2 isn't on screen: it's read afresh when it shows.
+    #expect(model.libraryChanged(showing: [0, 1]) == [1])
+    #expect(model.item(at: 1).title == "Uno")
+    #expect(model.item(at: 2).title == "Dos")
+    // A row not yet described is named, whatever it reads.
+    model.libraryChanged()
+    _ = model.item(at: 0)
+    #expect(model.libraryChanged(showing: [0, 1, 2]) == [1, 2])
+}

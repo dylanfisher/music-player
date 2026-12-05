@@ -74,14 +74,18 @@ public final class QueuePanel: NSViewController, NSTableViewDataSource, NSTableV
     }
     private var missedLibraryChange = false
 
-    /// A rescan may have changed the queued tracks' tags.
+    /// A rescan may have changed the queued tracks' tags. Only the rows on screen are read
+    /// again, and only those that changed laid out again: a scan refreshes every 2 s.
     public func libraryChanged() {
-        model.libraryChanged()
         guard isShown else {
+            model.libraryChanged()
             missedLibraryChange = true
             return
         }
-        table.reloadData()
+        var shown = IndexSet()
+        table.enumerateAvailableRowViews { _, row in shown.insert(row) }
+        let changed = model.libraryChanged(showing: shown)
+        table.reloadData(forRowIndexes: changed, columnIndexes: [0])
     }
 
     private static func concernsQueue(_ event: PlaybackEvent) -> Bool {

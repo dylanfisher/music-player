@@ -42,6 +42,17 @@ public final class QueueModel {
         described = [:]
     }
 
+    /// Forgets every row it described, as `libraryChanged()` does, then describes `rows` again
+    /// and returns those that read differently, or weren't described, so only they're redrawn.
+    func libraryChanged(showing rows: IndexSet) -> IndexSet {
+        let before = described
+        described = [:]
+        return IndexSet(
+            rows.filter { row in
+                row < count && before[url(ofRow: row).path] != item(at: row)
+            })
+    }
+
     public var count: Int { state.order.count - firstPosition }
 
     /// Where the current track is in play order. Found once per state, since every row reads
