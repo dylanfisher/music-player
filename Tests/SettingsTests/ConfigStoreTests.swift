@@ -704,3 +704,17 @@ private struct FolderSchema: SettingsSchema {
     #expect(settings.problems.count == 1)
     #expect(reports == 1, "reported with the same problem, for the banner")
 }
+
+@MainActor @Test func isOnAnswersAsTheJSONOfTheValueDoes() throws {
+    let url = configURL()
+    try write(#"{"a.count": 1}"#, to: url)
+    let settings = store(url)
+    for key in ["a.flag", "a.count", "a.missing"] {
+        #expect(settings.isOn(key) == (settings.json(forKey: key) as? Bool == true), "\(key)")
+    }
+    // JSON reads the integer 1 as true.
+    #expect(settings.isOn("a.count"))
+    try settings.set(\.flag, to: true)
+    #expect(settings.isOn("a.flag") == (settings.json(forKey: "a.flag") as? Bool == true))
+    #expect(settings.isOn("a.flag"))
+}

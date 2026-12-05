@@ -71,7 +71,10 @@ public final class NowPlayingBar: NSObject {
     private weak var window: NSWindow?
 
     private let previousButton = NSButton()
-    private let playButton = NSButton()
+    let playButton = NSButton()
+    /// The playing state the play button's symbol shows, so an update that doesn't flip it
+    /// keeps the image.
+    private var shownPlaying: Bool?
     private let nextButton = NSButton()
 
     public init(model: NowPlayingModel, artwork: ArtworkLoader) {
@@ -245,16 +248,21 @@ public final class NowPlayingBar: NSObject {
             // A message says what went wrong even with nothing playing.
             header.showsParts =
                 model.currentURL != nil || model.message != nil || unavailableReason != nil
-            header.titleLabel.stringValue = model.title
-            header.titleLineLabel.stringValue = titleLine
+            // Setting a label lays it out and redraws it even when the text is the same.
+            show(model.title, in: header.titleLabel)
+            show(titleLine, in: header.titleLineLabel)
             // The line truncates at its tail, so the tooltip has all of it.
-            header.titleLineLabel.toolTip = titleLine
+            if header.titleLineLabel.toolTip != titleLine {
+                header.titleLineLabel.toolTip = titleLine
+            }
             // An empty line leaves no blank line in its column.
             header.titleLineLabel.isHidden = titleLine.isEmpty
-            header.subtitleLabel.stringValue = model.subtitle
-            header.formatLabel.stringValue = format
-            header.formatLabel.textColor = formatColor
-            header.formatLabel.toolTip = format
+            show(model.subtitle, in: header.subtitleLabel)
+            show(format, in: header.formatLabel)
+            if header.formatLabel.textColor != formatColor {
+                header.formatLabel.textColor = formatColor
+            }
+            if header.formatLabel.toolTip != format { header.formatLabel.toolTip = format }
         }
         // With nothing playing the art keeps its place unseen, so nothing beside it moves
         // when a track starts.
@@ -268,12 +276,19 @@ public final class NowPlayingBar: NSObject {
             format: format, color: formatColor,
             problem: unavailableReason == nil && model.problem != nil)
         let playing = model.isPlaying
-        let title = AppCommands.title(of: playing ? .pause : .play)
-        playButton.image = NSImage(
-            systemSymbolName: playing ? SymbolName.pause : SymbolName.play,
-            accessibilityDescription: title)
-        playButton.toolTip = title
+        if shownPlaying != playing {
+            shownPlaying = playing
+            let title = AppCommands.title(of: playing ? .pause : .play)
+            playButton.image = NSImage(
+                systemSymbolName: playing ? SymbolName.pause : SymbolName.play,
+                accessibilityDescription: title)
+            playButton.toolTip = title
+        }
         enableSeekBars()
+    }
+
+    private func show(_ text: String, in label: NSTextField) {
+        if label.stringValue != text { label.stringValue = text }
     }
 
     /// The playing track's stars, kept in place unseen with nothing playing, as the art is, and

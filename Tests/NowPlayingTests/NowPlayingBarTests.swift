@@ -1,5 +1,6 @@
 import AppKit
 import Artwork
+import Commands
 import Fixtures
 import Foundation
 import HALOutput
@@ -312,4 +313,21 @@ private func points(of box: SeekBox, in view: NSView) -> [NSPoint] {
     }
     bar.apply(update(.stopped, current: nil, duration: nil))
     #expect(headers.allSatisfy { !$0.showsParts && $0.art.alphaValue == 0 })
+}
+
+@MainActor @Test func thePlaySymbolIsRebuiltOnlyWhenPlayingFlips() throws {
+    let bar = bar()
+    bar.apply(update(.trackStarted(index: 0), duration: 100))
+    let pause = try #require(bar.playButton.image)
+    bar.apply(update(nil, duration: 100))
+    #expect(bar.playButton.image === pause)
+    var paused = update(nil, duration: 100)
+    paused.state.status = .paused
+    bar.apply(paused)
+    let play = try #require(bar.playButton.image)
+    #expect(play !== pause)
+    #expect(bar.playButton.toolTip == AppCommands.title(of: .play))
+    bar.apply(update(nil, duration: 100))
+    #expect(bar.playButton.image !== play)
+    #expect(bar.playButton.toolTip == AppCommands.title(of: .pause))
 }

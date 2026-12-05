@@ -122,7 +122,13 @@ public final class ConfigStore<Schema: SettingsSchema> {
     }
 
     /// Whether the bool setting `key` is on.
-    public func isOn(_ key: String) -> Bool { json(forKey: key) as? Bool == true }
+    /// Menu validation asks this often, so a bool value skips `json(forKey:)`'s round trip,
+    /// which gives the same answer for one; any other value, which JSON may still read as a
+    /// bool (a 1), takes the round trip.
+    public func isOn(_ key: String) -> Bool {
+        if let value = values[key] as? Bool { return value }
+        return json(forKey: key) as? Bool == true
+    }
 
     /// The text of a new file, and of Copy Default Config.
     public var defaultText: String { ConfigFile.defaultText(settings: descriptors) }
