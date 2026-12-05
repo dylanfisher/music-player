@@ -8,7 +8,7 @@ package final class ByteReader {
     static let minimumReadBytes = 16 * 1024
     /// The most this holds in memory at once. Only tag text and unsynchronised ID3 tags come near
     /// it; art and audio are never read.
-    static let maximumRangeBytes = 16 * 1024 * 1024
+    package static let maximumRangeBytes = 16 * 1024 * 1024
 
     /// The most atoms, chunks, blocks, frames and comments one file's walks visit. Each takes a
     /// few bytes, so a hostile file could hold millions; real files hold at most a few thousand.

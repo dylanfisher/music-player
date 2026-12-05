@@ -392,3 +392,31 @@ func markers(_ writer: TagWriter) throws -> [String] {
         $0.hasSuffix(TagUndoJournal.unconfirmedSuffix)
     }
 }
+
+/// A source that keeps its reads serves a range inside one it read from memory, the same
+/// bytes, and reads any other range from the file.
+@Test func aSourceThatKeepsItsReadsReadsARangeOnce() throws {
+    let url = try Sample.flac.copy()
+    let bytes = [UInt8](try Data(contentsOf: url))
+    var writer = scratchWriter()
+    let calls = FileCalls(&writer)
+    let source = try MeteredSource(path: url.path, faults: writer.faults, keepsReads: true)
+    #expect(try source.read(0..<100) == Array(bytes[0..<100]))
+    #expect(try source.read(10..<60) == Array(bytes[10..<60]))
+    #expect(try source.read(0..<100) == Array(bytes[0..<100]))
+    #expect(calls.all.filter { if case .read = $0 { true } else { false } }.count == 1)
+    #expect(try source.read(50..<150) == Array(bytes[50..<150]), "past the kept read")
+    #expect(calls.all.filter { if case .read = $0 { true } else { false } }.count == 2)
+}
+
+/// Planning a write in place and reading it back each read the file once per open (ADR 0234):
+/// the tag reader and the writer's parser share the source's reads, where each made its own.
+@Test(arguments: [Sample.flac, .mp3v24])
+func aWriteInPlaceReadsOncePerOpen(_ sample: Sample) throws {
+    let url = try paddedCopy(sample)
+    var writer = scratchWriter()
+    let calls = FileCalls(&writer)
+    expectChanged(writer.write(titleEdit, to: [url.path]), [url])
+    let reads = calls.all.filter { if case .read = $0 { true } else { false } }.count
+    #expect(reads == calls.all.filter { $0 == .open }.count, "\(calls.all)")
+}

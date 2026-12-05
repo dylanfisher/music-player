@@ -27,23 +27,51 @@ extension WriteFaults {
 }
 
 /// A music file read through `FileSource`, each read told to `faults`, so the parsers' reads
-/// are counted with the writer's own.
+/// are counted with the writer's own. One that keeps its reads serves a range inside one it
+/// already read from memory: the tag reader and the writer's parser each walk the same header
+/// through readers of their own, and on a NAS each read is a round trip.
 struct MeteredSource: ByteSource {
     let file: FileSource
     let faults: WriteFaults
+    private let kept: KeptReads?
 
-    init(path: String, faults: WriteFaults) throws(ParseFailure) {
+    init(path: String, faults: WriteFaults, keepsReads: Bool = false) throws(ParseFailure) {
         self.faults = faults
         faults.called(.open)
         // The descriptor closes when the source goes; on a NAS that's a round trip too.
         faults.called(.close)
         file = try FileSource(path: path)
+        kept = keepsReads ? KeptReads() : nil
     }
 
     var size: Int { file.size }
 
     func read(_ range: Range<Int>) throws(ParseFailure) -> [UInt8] {
+        if let bytes = kept?.bytes(range) { return bytes }
         faults.called(.read(bytes: range.count))
-        return try file.read(range)
+        let bytes = try file.read(range)
+        kept?.keep(bytes, at: range.lowerBound)
+        return bytes
+    }
+}
+
+/// The reads a `MeteredSource` keeps, until they hold as much as one `ByteReader` reads at
+/// once; later ones aren't kept.
+private final class KeptReads {
+    private var reads: [(start: Int, bytes: [UInt8])] = []
+    private var total = 0
+
+    func bytes(_ range: Range<Int>) -> [UInt8]? {
+        for read in reads
+        where read.start <= range.lowerBound && range.upperBound <= read.start + read.bytes.count {
+            return Array(read.bytes[range.lowerBound - read.start..<range.upperBound - read.start])
+        }
+        return nil
+    }
+
+    func keep(_ bytes: [UInt8], at start: Int) {
+        guard total + bytes.count <= ByteReader.maximumRangeBytes else { return }
+        reads.append((start, bytes))
+        total += bytes.count
     }
 }

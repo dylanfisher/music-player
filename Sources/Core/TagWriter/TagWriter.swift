@@ -583,7 +583,7 @@ public struct TagWriter: Sendable {
     ) throws(TagWriteError) -> ParsedFile {
         let source: MeteredSource
         do throws(ParseFailure) {
-            source = try MeteredSource(path: edited, faults: faults)
+            source = try MeteredSource(path: edited, faults: faults, keepsReads: true)
         } catch {
             throw TagWriteError(
                 path: path, kind: .checkFailed,
@@ -614,7 +614,7 @@ public struct TagWriter: Sendable {
         let source: MeteredSource
         let region: [UInt8]
         do throws(ParseFailure) {
-            source = try MeteredSource(path: path, faults: faults)
+            source = try MeteredSource(path: path, faults: faults, keepsReads: true)
             region = try source.size == plan.size ? source.read(plan.region) : []
         } catch {
             throw failed("the new file doesn't read: \(error.error(path: path).detail)")
@@ -693,12 +693,12 @@ public struct TagWriter: Sendable {
     }
 
     /// The file at `path` opened once, with its tags as the reader reads them and its layout as
-    /// the writer parses it, each through a reader of its own.
+    /// the writer parses it, each through a reader of its own, sharing the source's reads.
     private func opened(_ path: String) throws(MetadataError)
         -> (MeteredSource, ParsedFile, TagFile)
     {
         do throws(ParseFailure) {
-            let source = try MeteredSource(path: path, faults: faults)
+            let source = try MeteredSource(path: path, faults: faults, keepsReads: true)
             return (source, try parse(ByteReader(source)), try TagFile(ByteReader(source)))
         } catch {
             throw error.error(path: path)
