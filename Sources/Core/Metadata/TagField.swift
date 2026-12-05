@@ -160,7 +160,8 @@ extension TrackTags {
     ) {
         let text = upToNUL(text, at: offset, &warnings)
         guard !name.isEmpty, !text.isEmpty else { return }
-        custom[name.uppercased()] = custom[name.uppercased()] ?? text
+        let key = name.uppercased()
+        if custom[key] == nil { custom[key] = text }
     }
 
     /// Fields this lacks, taken from `other`.

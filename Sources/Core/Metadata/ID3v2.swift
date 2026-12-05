@@ -278,8 +278,9 @@ func parseID3v2(
         try reader.step(at: area.fileOffset(cursor))
         let frameHeader = try area.bytes(cursor..<cursor + headerSize)
         if try frameHeader.uint8(0) == 0 { break }  // padding
-        let id = latin1(try frameHeader.slice(0..<idLength).array)
-        guard isFrameID(try frameHeader.slice(0..<idLength)) else {
+        let idBytes = try frameHeader.slice(0..<idLength).view
+        let id = latin1(idBytes)
+        guard isFrameID(idBytes) else {
             // Without a valid ID the size can't be trusted either, so nothing after it can be.
             reader.warn(
                 .unreadableField, at: area.fileOffset(cursor),
@@ -303,7 +304,7 @@ func parseID3v2(
         }
         let frame = frameStart..<frameStart + frameSize
         cursor = frame.upperBound
-        guard readsFrames, let kind = frameKinds[id] else { continue }
+        guard readsFrames, let kind = frameKindsByCode[frameCode(idBytes)] else { continue }
 
         // The frame lies inside the tag, so damage within it spoils only this field.
         reader.skippingUnreadableField(at: area.fileOffset(frameStart - headerSize)) {
@@ -406,9 +407,22 @@ func parseID3v2(
 }
 
 /// Four characters from A–Z and 0–9.
-private func isFrameID(_ bytes: Bytes) -> Bool {
-    bytes.array.allSatisfy { (0x41...0x5A).contains($0) || (0x30...0x39).contains($0) }
+private func isFrameID(_ bytes: ArraySlice<UInt8>) -> Bool {
+    bytes.allSatisfy { (0x41...0x5A).contains($0) || (0x30...0x39).contains($0) }
 }
+
+/// A frame ID's bytes as one big-endian number, so the lookup per frame hashes no string. A
+/// three-letter ID is under 2^24 and a four-letter one over it, so the two never meet.
+private func frameCode(_ id: some Collection<UInt8>) -> UInt32 {
+    id.reduce(0) { $0 << 8 | UInt32($1) }
+}
+
+/// `frameKinds` by `frameCode`.
+private let frameKindsByCode = Dictionary(
+    uniqueKeysWithValues: frameKinds.map { id, kind in
+        precondition(id.utf8.count <= 4, "an ID3v2 frame ID is three or four letters")
+        return (frameCode(id.utf8), kind)
+    })
 
 /// A 2.4 frame size is syncsafe, but older iTunes wrote plain integers. Use the syncsafe reading
 /// when it lands on the next frame, padding or the end of the tag; otherwise use the plain reading
@@ -441,7 +455,7 @@ private func landsOnFrame(_ area: FrameArea, _ position: Int) throws(ParseFailur
     guard position < area.range.upperBound else { return position == area.range.upperBound }
     let next = try area.bytes(position..<min(area.range.upperBound, position + 4))
     if try next.uint8(0) == 0 { return true }
-    return next.count == 4 && isFrameID(next)
+    return next.count == 4 && isFrameID(next.view)
 }
 
 /// 2.3 gives the size after its own four bytes; 2.4 gives a syncsafe size that includes them.

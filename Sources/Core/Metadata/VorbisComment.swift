@@ -87,12 +87,12 @@ package func parseVorbisComment(_ block: Bytes, _ reader: ByteReader) throws(Par
         let comment = try block.slice(cursor + 4..<cursor + 4 + length)
         let offset = block.fileOffset(cursor)
         cursor += 4 + length
-        let bytes = comment.array
+        let bytes = comment.view
         guard let equals = bytes.firstIndex(of: UInt8(ascii: "=")) else {
             reader.warn(.unreadableField, at: offset, "Vorbis comment without \"=\"; skipped")
             continue
         }
-        let key = latin1(bytes[..<equals]).uppercased()
+        let key = latin1Uppercased(bytes[..<equals])
         let text = TextEncoding.utf8.decode(
             Array(bytes[(equals + 1)...]), at: offset, warnings: &reader.warnings)
         if let field = vorbisFields[key] {

@@ -30,8 +30,7 @@ struct MPEGFrameHeader {
         let isMPEG1 = version == 3
         let mono = b3 >> 6 == 3
         bitRate = (isMPEG1 ? mpeg1BitRates : mpeg2BitRates)[bitRateIndex] * 1000
-        sampleRateHz =
-            [44_100, 48_000, 32_000][rateIndex] >> (version == 3 ? 0 : version == 2 ? 1 : 2)
+        sampleRateHz = mpeg1SampleRates[rateIndex] >> (version == 3 ? 0 : version == 2 ? 1 : 2)
         channels = mono ? 1 : 2
         samplesPerFrame = isMPEG1 ? 1152 : 576
         byteCount = samplesPerFrame / 8 * bitRate / sampleRateHz + Int(b2 >> 1 & 1)
@@ -47,6 +46,8 @@ struct MPEGFrameHeader {
 
 private let mpeg1BitRates = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]
 private let mpeg2BitRates = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]
+/// MPEG-2 halves them and MPEG-2.5 quarters them.
+private let mpeg1SampleRates = [44_100, 48_000, 32_000]
 
 /// How far past the tag to look for the first frame.
 private let frameSearchBytes = 64 * 1024

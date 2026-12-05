@@ -43,7 +43,10 @@ package struct Bytes {
         return try slice(offset..<count)
     }
 
-    package var array: [UInt8] { Array(storage[start..<start + count]) }
+    package var array: [UInt8] { Array(view) }
+
+    /// The bytes without a copy, indexed as in `storage`.
+    var view: ArraySlice<UInt8> { storage[start..<start + count] }
 
     package func uint8(_ offset: Int) throws(ParseFailure) -> UInt8 {
         try check(offset, 1)
@@ -87,7 +90,7 @@ package struct Bytes {
 
     /// Whether the bytes at `offset` are `ascii`; false when they'd run past the end.
     package func matches(_ ascii: String, at offset: Int) -> Bool {
-        let expected = Array(ascii.utf8)
+        let expected = ascii.utf8
         guard offset >= 0, offset + expected.count <= count else { return false }
         return storage[start + offset..<start + offset + expected.count].elementsEqual(expected)
     }
@@ -122,6 +125,20 @@ package struct Bytes {
         try check(offset, length)
         return storage[start + offset..<start + offset + length].reversed()
             .reduce(0) { $0 << 8 | UInt64($1) }
+    }
+}
+
+/// Bytes as Latin-1, uppercased: ASCII ones a byte at a time, and the rest as `uppercased()`
+/// does, which can lengthen them, as ß to SS.
+func latin1Uppercased(_ bytes: some Collection<UInt8>) -> String {
+    guard bytes.allSatisfy({ $0 < 0x80 }) else { return latin1(bytes).uppercased() }
+    return String(unsafeUninitializedCapacity: bytes.count) { utf8 in
+        var count = 0
+        for byte in bytes {
+            utf8[count] = (0x61...0x7A).contains(byte) ? byte - 0x20 : byte
+            count += 1
+        }
+        return count
     }
 }
 

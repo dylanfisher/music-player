@@ -465,3 +465,18 @@ private func statedLength(_ data: Data, _ read: (ByteReader) throws(ParseFailure
             "\(file.path)")
     }
 }
+
+@Test func aVorbisKeyIsUppercasedAsUppercasedDoesIt() {
+    var keys: [[UInt8]] = (0...255).map { [UInt8($0)] }
+    keys += ["title", "Album Artist", "replaygain_track_gain", "ß", "straße", "mixed-ÿ_µ"].map {
+        Array($0.unicodeScalars.map { UInt8(truncatingIfNeeded: $0.value) })
+    }
+    var generator = SystemRandomNumberGenerator()
+    for _ in 0..<500 {
+        keys.append(
+            (0..<Int.random(in: 0...20, using: &generator)).map { _ in
+                UInt8.random(in: 0...0x7F, using: &generator)
+            })
+    }
+    for key in keys { #expect(latin1Uppercased(key) == latin1(key).uppercased(), "\(key)") }
+}
