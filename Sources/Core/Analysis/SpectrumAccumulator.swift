@@ -30,13 +30,18 @@ final class SpectrumAccumulator {
     private var rowPower = [Float](repeating: 0, count: Spectrogram.rows)
     private var powerSum = [Float](repeating: 0, count: bins)
     private var cellPower: [Float]
+    /// Whether the windows go into `cellPower`, for `spectrogram`. Without it only
+    /// `averageRowDB` is kept.
+    let keepsSpectrogram: Bool
     private(set) var windows = 0
 
-    init(channels: Int, expectedWindows: Int) {
+    init(channels: Int, expectedWindows: Int, keepsSpectrogram: Bool = true) {
         self.channels = channels
+        self.keepsSpectrogram = keepsSpectrogram
         let columns = Spectrogram.maximumColumns
         windowsPerColumn = max(1, (expectedWindows + columns - 1) / columns)
-        cellPower = [Float](repeating: 0, count: columns * Spectrogram.rows)
+        cellPower = [Float](
+            repeating: 0, count: keepsSpectrogram ? columns * Spectrogram.rows : 0)
         guard let setup = vDSP_create_fftsetup(Self.log2Points, FFTRadix(kFFTRadix2)) else {
             preconditionFailure("vDSP couldn't set up an FFT of \(Self.points) points")
         }
@@ -54,7 +59,12 @@ final class SpectrumAccumulator {
     /// Adds one window: `samples[channel]` holds `points` frames of each channel.
     func add(_ samples: [[Float]]) {
         vDSP_vclr(&framePower, 1, vDSP_Length(Self.bins))
-        for channel in samples {
+        for (index, channel) in samples.enumerated() {
+            // A channel the same as the one before has its power, still in `binPower`.
+            if index > 0 && sameSamples(channel, samples[index - 1]) {
+                vDSP_vadd(binPower, 1, framePower, 1, &framePower, 1, vDSP_Length(Self.bins))
+                continue
+            }
             vDSP_vmul(channel, 1, window, 1, &windowed, 1, vDSP_Length(Self.points))
             real.withUnsafeMutableBufferPointer { real in
                 imaginary.withUnsafeMutableBufferPointer { imaginary in
@@ -76,11 +86,13 @@ final class SpectrumAccumulator {
         var scale = 1 / (Float(channels) * Self.fullScalePower)
         vDSP_vsmul(framePower, 1, &scale, &framePower, 1, vDSP_Length(Self.bins))
         vDSP_vadd(framePower, 1, powerSum, 1, &powerSum, 1, vDSP_Length(Self.bins))
+        guard keepsSpectrogram else {
+            windows += 1
+            return
+        }
         framePower.withUnsafeBufferPointer { power in
-            for row in 0..<Spectrogram.rows {
-                vDSP_maxv(
-                    power.baseAddress! + row * Self.binsPerRow, 1, &rowPower[row],
-                    vDSP_Length(Self.binsPerRow))
+            rowPower.withUnsafeMutableBufferPointer { rows in
+                Self.rowMaxima(power.baseAddress!, into: rows.baseAddress!)
             }
         }
         if windows / windowsPerColumn == Spectrogram.maximumColumns { fold() }
@@ -90,6 +102,18 @@ final class SpectrumAccumulator {
             vDSP_vmax(rowPower, 1, cell, 1, cell, 1, vDSP_Length(Spectrogram.rows))
         }
         windows += 1
+    }
+
+    /// Each row's maximum of the `binsPerRow` bins of `power` it holds, into `rows`: a strided
+    /// pass per bin of a row, as a pass per row is `rows` short calls. A maximum is exact
+    /// whatever the order.
+    static func rowMaxima(_ power: UnsafePointer<Float>, into rows: UnsafeMutablePointer<Float>) {
+        let stride = vDSP_Stride(binsPerRow)
+        let count = vDSP_Length(Spectrogram.rows)
+        vDSP_vmax(power, stride, power + 1, stride, rows, 1, count)
+        for bin in 2..<binsPerRow {
+            vDSP_vmax(power + bin, stride, rows, 1, rows, 1, count)
+        }
     }
 
     /// Halves the columns, each new one the maxima of two, for twice the windows a column.
@@ -122,6 +146,7 @@ final class SpectrumAccumulator {
 
     /// The spectrogram, as far as the windows reached.
     func spectrogram(nyquistHz: Double, durationSeconds: Double) -> Spectrogram {
+        precondition(keepsSpectrogram, "a spectrogram comes only from the windows kept for it")
         let reached = max(1, (windows + windowsPerColumn - 1) / windowsPerColumn)
         let cells = cellPower.prefix(reached * Spectrogram.rows).map {
             Spectrogram.cell(decibels(Double($0)))
@@ -129,6 +154,15 @@ final class SpectrumAccumulator {
         return Spectrogram(
             columns: reached, cells: cells, averageDB: averageRowDB.map(Float.init),
             nyquistHz: nyquistHz, durationSeconds: durationSeconds)
+    }
+}
+
+/// Whether two windows hold the same bits.
+private func sameSamples(_ one: [Float], _ other: [Float]) -> Bool {
+    one.withUnsafeBytes { one in
+        other.withUnsafeBytes { other in
+            one.count == other.count && memcmp(one.baseAddress!, other.baseAddress!, one.count) == 0
+        }
     }
 }
 

@@ -254,3 +254,58 @@ private func clippedRuns(_ stream: [Bool], channels: Int) -> Int {
         }
     }
 }
+
+@Test(arguments: [AnalysisFixture.fullBand, .identicalChannels, .aac, .hiRes])
+func measuresAloneAndEveryReadSizeGiveWhatTheFullPassGives(_ fixture: AnalysisFixture) throws {
+    let url = try analysisFixture(fixture, in: try defaultPlaybackFixturesDirectory())
+    let full = try analyzeFile(at: url)
+    #expect(try measureFile(at: url) == full.measures)
+    let hopAtATime = try analysisPass(
+        at: url, latency: nil, keepsSpectrogram: true, readFrames: SpectrumAccumulator.hopFrames,
+        progress: { _ in })
+    #expect(hopAtATime.measures == full.measures)
+    let spectrogram = hopAtATime.spectrum.spectrogram(
+        nyquistHz: full.measures.sampleRateHz / 2, durationSeconds: full.measures.durationSeconds)
+    #expect(spectrogram == full.spectrogram)
+}
+
+@Test func theRowMaximaAreEachRowsLargestBin() {
+    var generator = SystemRandomNumberGenerator()
+    let bins = SpectrumAccumulator.points / 2
+    let power = (0..<bins).map { _ in Float.random(in: 0..<1, using: &generator) }
+    var rows = [Float](repeating: -1, count: Spectrogram.rows)
+    power.withUnsafeBufferPointer { power in
+        rows.withUnsafeMutableBufferPointer { rows in
+            SpectrumAccumulator.rowMaxima(power.baseAddress!, into: rows.baseAddress!)
+        }
+    }
+    let perRow = bins / Spectrogram.rows
+    let expected = (0..<Spectrogram.rows).map {
+        power[$0 * perRow..<($0 + 1) * perRow].max()!
+    }
+    #expect(rows == expected)
+}
+
+@Test func aChannelTheSameAsTheOneBeforeAddsTheSamePower() {
+    let points = SpectrumAccumulator.points
+    let tone = (0..<points).map { Float(0.5 * sin(Double($0) / 3)) }
+    let other = (0..<points).map { Float(0.25 * sin(Double($0) / 7)) }
+    func spectrum(_ channels: [[Float]]) -> SpectrumAccumulator {
+        let spectrum = SpectrumAccumulator(channels: channels.count, expectedWindows: 1)
+        spectrum.add(channels)
+        return spectrum
+    }
+    // Twice a channel's power over twice the channels is its power, exactly.
+    let mono = spectrum([tone])
+    let twin = spectrum([tone, tone])
+    #expect(twin.averageRowDB == mono.averageRowDB)
+    #expect(
+        twin.spectrogram(nyquistHz: 22_050, durationSeconds: 1)
+            == mono.spectrogram(nyquistHz: 22_050, durationSeconds: 1))
+    // A reused power is the one before it, not the first channel's: the third channel here is
+    // reused, there computed, and a sum of two is the same in either order.
+    let reused = spectrum([other, tone, tone])
+    let computed = spectrum([tone, other, tone])
+    #expect(reused.averageRowDB == computed.averageRowDB)
+    #expect(reused.averageRowDB != spectrum([other, tone, other]).averageRowDB)
+}

@@ -41,6 +41,34 @@ let losslessFormatIDs = Set(
 public func analyzeFile(
     at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
 ) throws -> AnalysisResult {
+    let pass = try analysisPass(
+        at: url, latency: latency, keepsSpectrogram: true, progress: progress)
+    return AnalysisResult(
+        measures: pass.measures,
+        spectrogram: pass.spectrum.spectrogram(
+            nyquistHz: pass.measures.sampleRateHz / 2,
+            durationSeconds: pass.measures.durationSeconds))
+}
+
+/// `analyzeFile(at:latency:progress:)`'s measures alone, without the spectrogram's work.
+func measureFile(
+    at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
+) throws -> FileMeasures {
+    try analysisPass(at: url, latency: latency, keepsSpectrogram: false, progress: progress)
+        .measures
+}
+
+/// The frames each decoder read asks for, eight hops, so a file takes fewer calls into
+/// AudioToolbox. Its buffer is 1 MB for 8 channels.
+let analysisReadFrames = 8 * SpectrumAccumulator.hopFrames
+
+/// One pass over the file: its measures, and the spectrum that holds the spectrogram when
+/// `keepsSpectrogram`. `readFrames`, a multiple of the hop, is for the test that proves any
+/// read size gives the same result.
+func analysisPass(
+    at url: URL, latency: FileLatency?, keepsSpectrogram: Bool,
+    readFrames: Int = analysisReadFrames, progress: (Double) -> Void
+) throws -> (measures: FileMeasures, spectrum: SpectrumAccumulator) {
     guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {
         throw AnalysisError.dsd
     }
@@ -56,13 +84,19 @@ public func analyzeFile(
     let hop = SpectrumAccumulator.hopFrames
     let spectrum = SpectrumAccumulator(
         channels: channels,
-        expectedWindows: SpectrumAccumulator.windowCount(frames: decoder.lengthFrames))
+        expectedWindows: SpectrumAccumulator.windowCount(frames: decoder.lengthFrames),
+        keepsSpectrogram: keepsSpectrogram)
     let samples = SampleMeasures(
         channels: channels, sampleRateHz: format.sampleRateHz,
         storedBits: integer ? storedBits : nil)
-    let decoded = UnsafeMutableRawPointer.allocate(
-        byteCount: hop * channels * MemoryLayout<Int32>.size, alignment: 16)
-    defer { decoded.deallocate() }
+    precondition(readFrames % hop == 0, "the analysis reads whole hops")
+    let bytesPerFrame = channels * MemoryLayout<Int32>.size
+    let chunk = UnsafeMutableRawPointer.allocate(
+        byteCount: readFrames * bytesPerFrame, alignment: 16)
+    defer { chunk.deallocate() }
+    var chunkFrames = 0
+    var chunkStart = 0
+    var readError: Error?
     var block = [Float](repeating: 0, count: hop)
     var windows = Array(repeating: [Float](repeating: 0, count: points), count: channels)
     var filled = 0
@@ -70,8 +104,22 @@ public func analyzeFile(
     var reported = -1
     while true {
         try Task.checkCancellation()
-        let frames = try readHop(decoder, into: decoded, frames: hop)
-        guard frames > 0 else { break }
+        if chunkStart == chunkFrames {
+            if let readError { throw readError }
+            let (got, error) = readChunk(decoder, into: chunk, frames: readFrames)
+            // On a failed read the hops read in full are measured before it throws, as when
+            // each hop was a read of its own.
+            chunkFrames = error == nil ? got : got / hop * hop
+            readError = error
+            chunkStart = 0
+        }
+        let frames = min(hop, chunkFrames - chunkStart)
+        guard frames > 0 else {
+            if let readError { throw readError }
+            break
+        }
+        let decoded = chunk + chunkStart * bytesPerFrame
+        chunkStart += frames
         if integer {
             samples.addIntegers(decoded.assumingMemoryBound(to: Int32.self), frames: frames)
         } else {
@@ -118,10 +166,10 @@ public func analyzeFile(
         spectrum.add(windows)
     }
     samples.finish()
-    let nyquistHz = format.sampleRateHz / 2
     let durationSeconds = Double(framesRead) / format.sampleRateHz
     let cutoff = Cutoff(
-        rowDB: spectrum.averageRowDB, rowHz: nyquistHz / Double(Spectrogram.rows))
+        rowDB: spectrum.averageRowDB,
+        rowHz: format.sampleRateHz / 2 / Double(Spectrogram.rows))
     let measures = FileMeasures(
         formatID: format.formatID, sampleRateHz: format.sampleRateHz, storedBits: storedBits,
         channels: channels, isFloat: !integer, durationSeconds: durationSeconds,
@@ -129,9 +177,7 @@ public func analyzeFile(
         effectiveBits: samples.effectiveBits, identicalChannels: samples.identicalChannels,
         peakDBFS: samples.peakDBFS, truePeakDBTP: samples.truePeakDBTP,
         clippedRuns: samples.clippedRuns, dynamicRange: samples.dynamicRange)
-    return AnalysisResult(
-        measures: measures,
-        spectrogram: spectrum.spectrogram(nyquistHz: nyquistHz, durationSeconds: durationSeconds))
+    return (measures, spectrum)
 }
 
 /// Whether `format`'s samples are read as integers, for exact effective bits: a lossless
@@ -169,6 +215,27 @@ func readHop(_ decoder: FileDecoder, into buffer: UnsafeMutableRawPointer, frame
         read += Int(got)
     }
     return read
+}
+
+/// `readHop`, but a failed read returns the frames that came in before it with its error,
+/// so the analysis can measure the hops read in full first.
+private func readChunk(_ decoder: FileDecoder, into buffer: UnsafeMutableRawPointer, frames: Int)
+    -> (frames: Int, error: Error?)
+{
+    let bytesPerFrame = Int(decoder.fileFormat.mChannelsPerFrame) * MemoryLayout<Int32>.size
+    var read = 0
+    while read < frames {
+        let got: UInt32
+        do {
+            got = try decoder.read(
+                into: buffer + read * bytesPerFrame, frames: UInt32(frames - read))
+        } catch {
+            return (read, error)
+        }
+        guard got > 0 else { break }
+        read += Int(got)
+    }
+    return (read, nil)
 }
 
 /// One channel of `frames` interleaved frames as float from -1 to 1.

@@ -99,9 +99,8 @@ public actor LibraryAnalysis {
             cache: cache,
             analyze: { path in
                 try await offMain(priority: .utility) {
-                    try analyzeFile(
-                        at: URL(fileURLWithPath: path, isDirectory: false), latency: latency
-                    ).measures
+                    try measureFile(
+                        at: URL(fileURLWithPath: path, isDirectory: false), latency: latency)
                 }
             }, scanRunning: scanRunning, report: report)
     }
