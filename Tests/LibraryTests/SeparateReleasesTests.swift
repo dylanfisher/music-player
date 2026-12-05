@@ -264,3 +264,44 @@ private func tablePaths(_ index: LibraryIndex, groupByAlbumArtist: Bool) throws 
     }
     #expect(try folders(byYear) == ["b", "old", "new", "none"])
 }
+
+/// Album pane and Albums by Year orders as they were before ADR 0236, with the year subquery
+/// sorted `IS NULL` first, for the comparison below.
+private func oldAlbumOrder(_ index: LibraryIndex, byYear: Bool) throws -> [Int64] {
+    let year = """
+        (SELECT min(CASE WHEN substr(t.date, 1, 4) GLOB '[0-9][0-9][0-9][0-9]'
+            THEN CAST(substr(t.date, 1, 4) AS INTEGER) END)
+        FROM tracks t WHERE t.album_id = albums.id)
+        """
+    let order =
+        byYear
+        ? "\(year) IS NULL, \(year), sort_title" : "sort_title, \(year) IS NULL, \(year)"
+    return try index.database.prepare(
+        "SELECT id FROM albums WHERE id IN (SELECT album_id FROM tracks) ORDER BY \(order), id"
+    ).map { row in try row.int64(0) }
+}
+
+@Test(arguments: [false, true])
+func bothAlbumOrdersMatchTheirOldSQL(separate: Bool) throws {
+    let index = try LibraryIndex(at: libraryURL(), separateReleases: separate)
+    // Few titles and years, so titles and years tie; dates with no year, or none, and albums
+    // whose tracks' years differ.
+    let titles = ["A", "a", "B", "The C", "C"]
+    let dates: [String?] = [nil, "1975", "2025-03-01", "1975", "abcd", "19", "", "0999"]
+    var generator = SystemRandomNumberGenerator()
+    let tracks = (0..<400).map { n in
+        Crafted(
+            path: "/m/\(n).flac", artist: "Artist \(n % 3)",
+            album: titles.randomElement(using: &generator), number: n,
+            custom: n % 4 == 0 ? [:] : release(n % 7), date: dates.randomElement(using: &generator)!
+        )
+    }
+    try index.store(tracks.map(\.scanned))
+    #expect(try index.albums().map(\.id) == oldAlbumOrder(index, byYear: false))
+    let byYear = try index.columnEntries(.albumsByYear, TrackFilter(), ignoring: []).map {
+        entry in
+        guard case .id(let id) = entry.value else { throw CocoaError(.featureUnsupported) }
+        return id
+    }
+    #expect(byYear == (try oldAlbumOrder(index, byYear: true)))
+}

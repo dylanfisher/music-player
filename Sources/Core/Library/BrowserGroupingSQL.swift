@@ -18,7 +18,8 @@ let albumRows = """
     FROM albums
     """
 
-/// An album's year, its earliest track's, for an `albums` row.
+/// An album's year, its earliest track's, for an `albums` row. Orders sort it `NULLS LAST`, not
+/// by `IS NULL` first, so the subquery runs once a row, not twice.
 private let albumYear =
     "(SELECT min(\(TrackColumn.year.expression)) FROM tracks t WHERE t.album_id = albums.id)"
 
@@ -44,12 +45,12 @@ extension BrowserGrouping {
             // with no year last as in Albums by Year.
             return .table(
                 rows: albumRows, column: "album_id",
-                order: "sort_title, \(albumYear) IS NULL, \(albumYear)", albums: true)
+                order: "sort_title, \(albumYear) NULLS LAST", albums: true)
         case .albumsByYear:
             // Albums with no year come last.
             return .table(
                 rows: albumRows, column: "album_id",
-                order: "\(albumYear) IS NULL, \(albumYear), sort_title", albums: true)
+                order: "\(albumYear) NULLS LAST, sort_title", albums: true)
         case .years:
             let year = TrackColumn.year.expression
             return .value(value: "CAST(\(year) AS TEXT)", order: year, caseless: false)
