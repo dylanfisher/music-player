@@ -148,3 +148,14 @@ func waitFor(_ condition: @escaping () -> Bool) async throws {
         try await Task.sleep(nanoseconds: 5_000_000)
     }
 }
+
+@Test func aTokenHashIsTheSHA256InLowercaseHexAsFormattedBefore() {
+    #expect(tokenHash("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    for token in ["", "0123456789abcdef0123456789abcdef", "é∑🎵"] {
+        let digest = Array(tokenHash(token).utf8)
+        let bytes = stride(from: 0, to: digest.count, by: 2).map {
+            UInt8(String(decoding: digest[$0...$0 + 1], as: UTF8.self), radix: 16)!
+        }
+        #expect(tokenHash(token) == bytes.map { String(format: "%02x", $0) }.joined())
+    }
+}

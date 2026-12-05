@@ -112,8 +112,16 @@ func tokenHash(_ token: String) -> String {
     let bytes = Array(token.utf8)
     var digest = [UInt8](repeating: 0, count: Int(CC_SHA256_DIGEST_LENGTH))
     _ = CC_SHA256(bytes, CC_LONG(bytes.count), &digest)
-    return digest.map { String(format: "%02x", $0) }.joined()
+    var hex = [UInt8]()
+    hex.reserveCapacity(digest.count * 2)
+    for byte in digest {
+        hex.append(lowerHexDigits[Int(byte >> 4)])
+        hex.append(lowerHexDigits[Int(byte & 0x0F)])
+    }
+    return String(decoding: hex, as: UTF8.self)
 }
+
+private let lowerHexDigits = Array("0123456789abcdef".utf8)
 
 private func isLowerHex(_ byte: UInt8) -> Bool {
     (0x30...0x39).contains(byte) || (0x61...0x66).contains(byte)
