@@ -49,6 +49,11 @@ func startIsIncluded(_ start: String, root: String, filter: FolderFilter) -> Boo
     }
 }
 
+/// `path`, inside the watched folder `root`, as the filter's patterns are relative to it.
+private func relativePath(_ path: String, root: String) -> String {
+    String(path.dropFirst(root.count + 1))
+}
+
 /// Lists `directory`, skipping hidden entries such as `.DS_Store` and the `._` files macOS
 /// leaves on SMB shares. `root` is the watched folder, which the filter's patterns are relative
 /// to. Files and subdirectories keep the order the volume lists them in.
@@ -70,7 +75,6 @@ func list(
         // Built from `directory`, not `entry.path`, so every path keeps the root's spelling
         // even where Foundation would resolve a symbolic link such as /var.
         let path = directory + "/" + entry.lastPathComponent
-        let relative = String(path.dropFirst(root.count + 1))
         let values: URLResourceValues
         do {
             values = try entry.resourceValues(forKeys: walkKeySet)
@@ -84,13 +88,15 @@ func list(
             result.issues.append(
                 ScanIssue(kind: .symbolicLink, path: path, detail: "not followed"))
         } else if values.isDirectory == true {
-            if filter.includesDirectory(relative) { result.directories.append(path) }
+            if filter.includesDirectory(relativePath(path, root: root)) {
+                result.directories.append(path)
+            }
         } else if values.isRegularFile == true {
             guard audioFileExtensions.contains(entry.pathExtension.lowercased()) else {
                 result.otherFiles += 1
                 continue
             }
-            guard filter.includesFile(relative) else { continue }
+            guard filter.includesFile(relativePath(path, root: root)) else { continue }
             guard let size = values.fileSize, let modified = values.contentModificationDate
             else {
                 result.issues.append(

@@ -195,6 +195,10 @@ final class ScanPipeline: @unchecked Sendable {
     }
 
     private func add(_ listed: DirectoryListing, of directory: String) {
+        // Outside the lock the readers and the other listers wait on.
+        let files =
+            removed.isEmpty
+            ? listed.files : listed.files.filter { !removed.contains(precomposed($0.path)) }
         condition.withLock {
             listing -= 1
             if directory == root { outcome.rootEntries = listed.entries }
@@ -212,12 +216,7 @@ final class ScanPipeline: @unchecked Sendable {
                 !skipped.contains { isPath(directory, inOrAt: $0) }
             }
             found += listed.files.count
-            for file in listed.files {
-                if !removed.isEmpty,
-                    removed.contains(file.path.precomposedStringWithCanonicalMapping)
-                {
-                    continue
-                }
+            for file in files {
                 guard outcome.seen.insert(file.path).inserted else {
                     if outcome.listedTwice == 0 { outcome.firstListedTwice = file.path }
                     outcome.listedTwice += 1
@@ -431,4 +430,10 @@ final class ScanPipeline: @unchecked Sendable {
         outcome.cancelled = true
         condition.broadcast()
     }
+}
+
+/// `path` in NFC, as removed paths are kept; an ASCII path already is, without the bridge to
+/// NSString that converting costs.
+private func precomposed(_ path: String) -> String {
+    path.utf8.allSatisfy { $0 < 0x80 } ? path : path.precomposedStringWithCanonicalMapping
 }

@@ -65,3 +65,24 @@ import Testing
     _ = try library.scan()
     #expect(try index.rows(ids: [id]).first?.rating == 2)
 }
+
+/// A removed path is kept in NFC, so a name the volume lists decomposed still matches it.
+@Test func aRemovedTrackWithAnAccentedNameStaysOutOfRescans() throws {
+    let library = try TestLibrary()
+    let file = try #require(library.manifest.files.first { $0.malformation == nil })
+    let decomposed =
+        ((library.path(file) as NSString).deletingLastPathComponent + "/Cafe\u{301}.flac")
+    try FileManager.default.moveItem(atPath: library.path(file), toPath: decomposed)
+    _ = try library.scan()
+    let index = try library.index()
+    let path = try #require(
+        try index.knownFiles(under: library.root).keys.first {
+            $0.hasSuffix(".flac") && $0.unicodeScalars.contains("\u{301}")
+        })
+    let id = try #require(try index.track(path: path)).id
+    try index.removeFromLibrary(trackIDs: [id])
+
+    let rescan = try library.scan()
+    #expect(rescan.read == 0)
+    #expect(try index.track(path: path) == nil)
+}

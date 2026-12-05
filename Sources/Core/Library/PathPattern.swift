@@ -45,12 +45,18 @@ struct FolderFilter: Sendable {
         self.exclude = exclude.map(PathPattern.init)
     }
 
-    func includesDirectory(_ relativePath: String) -> Bool {
-        !exclude.contains { $0.matches(relativePath) }
+    /// The path is made only when a pattern reads it, since most folders have none and a walk
+    /// asks of every entry.
+    func includesDirectory(_ relativePath: @autoclosure () -> String) -> Bool {
+        guard !exclude.isEmpty else { return true }
+        let path = relativePath()
+        return !exclude.contains { $0.matches(path) }
     }
 
-    func includesFile(_ relativePath: String) -> Bool {
-        (include.isEmpty || include.contains { $0.matches(relativePath) })
-            && !exclude.contains { $0.matches(relativePath) }
+    func includesFile(_ relativePath: @autoclosure () -> String) -> Bool {
+        guard !include.isEmpty || !exclude.isEmpty else { return true }
+        let path = relativePath()
+        return (include.isEmpty || include.contains { $0.matches(path) })
+            && !exclude.contains { $0.matches(path) }
     }
 }
