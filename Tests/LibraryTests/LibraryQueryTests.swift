@@ -247,3 +247,44 @@ private func indexedTags(_ library: TestLibrary) -> [(path: String, tags: Fixtur
     #expect(albums["A"].flatMap { found[$0] }.flatMap { paths[$0] } == "/m/a/2.flac")
     #expect(albums["C"].flatMap { found[$0] }.flatMap { paths[$0] } == "/m/c/9.flac")
 }
+
+/// Rediscover's queries carry its album ids in their SQL, so each new list would add
+/// statements to the cache for good; they're prepared for one use instead, and list the same
+/// tracks and albums in the same order. Only an id the index lacks comes back.
+@Test func listedAlbumsQueriesAddNoCachedStatements() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    let albums = try index.albums()
+    #expect(albums.count >= 3)
+    let filter = TrackFilter(source: .rediscover)
+    func listed(_ chosen: [BrowserEntry]) throws -> (tracks: [Int64], albums: [Int64]) {
+        let missing = try index.showRediscover(
+            chosen.map { ($0.id, $0.name) } + [(-5, "Not Here"), (chosen[0].id, "Wrong Title")])
+        #expect(missing == [-5])
+        let tracks = try index.trackIDs(filter, sortedBy: .playlistOrder)
+        #expect(try index.trackCount(filter) == tracks.count)
+        _ = try index.trackNames(filter, sortedBy: .playlistOrder)
+        _ = try index.columnEntries(.years, filter, ignoring: [])
+        return (tracks, try index.albums(filter).map(\.id))
+    }
+    _ = try listed([albums[0], albums[1]])
+    let before = index.statements.count
+    let reversed = try listed([albums[2], albums[1]])
+    #expect(index.statements.count == before)
+    let byTrack = try index.albumIDs(ids: reversed.tracks)
+    let order = reversed.tracks.map { byTrack[$0] }
+    #expect(order == order.sorted { ($0 == albums[2].id ? 0 : 1) < ($1 == albums[2].id ? 0 : 1) })
+    #expect(Set(order) == [albums[2].id, albums[1].id])
+    #expect(Set(reversed.albums) == [albums[2].id, albums[1].id])
+}
+
+/// A track's name is its title, or with none its file name, which only those tracks read.
+@Test func trackNamesFallBackToTheFileNameOnlyWithoutATitle() throws {
+    let index = try craftedIndex([
+        Crafted(path: "/m/a/01 Untitled.flac").scanned,
+        Crafted(path: "/m/a/02 Named.flac", title: "Named").scanned,
+    ])
+    #expect(
+        try index.trackNames(sortedBy: .title).map(\.title).sorted() == ["01 Untitled", "Named"])
+}

@@ -757,6 +757,9 @@ public final class LibraryIndex {
     }
 }
 
+/// A condition on the one file `f` at the path bound.
+let filePathCondition = " WHERE f.path = ?"
+
 /// What `knownFiles` selects, before its condition.
 private let knownFilesSQL = """
     SELECT f.path, f.id, f.size_bytes, f.modified_seconds, f.failure_kind,
@@ -772,7 +775,7 @@ private enum FileSQL: Int, CaseIterable {
 
     var rawSQL: String {
         switch self {
-        case .knownFile: knownFilesSQL + " WHERE f.path = ?"
+        case .knownFile: knownFilesSQL + filePathCondition
         case .pathID: "SELECT id FROM paths WHERE path = ?"
         case .insertPath: "INSERT INTO paths (path, added_seconds) VALUES (?, ?)"
         case .updateFile:

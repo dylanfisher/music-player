@@ -24,11 +24,13 @@ extension LibraryIndex {
     ) throws -> [Int64] {
         let titles = Dictionary(
             try statement(
-                "SELECT id, title FROM albums WHERE id IN (\(sqlList(albums.map(\.id))))"
+                "SELECT id, title FROM albums WHERE id IN (\(sqlList(albums.map(\.id))))",
+                caching: false
             ).map { (try $0.int64(0), try $0.text(1)) }, uniquingKeysWith: { first, _ in first })
         let known = albums.filter { titles[$0.id] == $0.title }.map(\.id)
         self[keyPath: listed] = listing.map { listing in known.filter(listing.contains) } ?? known
-        return albums.map(\.id).filter { !known.contains($0) }
+        let knownSet = Set(known)
+        return albums.map(\.id).filter { !knownSet.contains($0) }
     }
 
     /// The albums `source` lists, in order, when it lists albums the window was told of:

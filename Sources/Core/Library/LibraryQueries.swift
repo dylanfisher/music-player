@@ -92,13 +92,13 @@ extension LibraryIndex {
         ascending: Bool = true, window: Range<Int>? = nil
     ) throws -> [TrackName] {
         let sortArtist = filter.groupByAlbumArtist ? "ga" : "ar"
+        // The path names only a track with no title, so only those read it.
         return try orderedTracks(
-            "t.file_id, f.path, t.title, ar.name, al.title, g.name, \(sortArtist).name", filter,
-            column, ascending, window: window
+            "t.file_id, CASE WHEN t.title IS NULL THEN f.path END, t.title, ar.name, al.title,"
+                + " g.name, \(sortArtist).name", filter, column, ascending, window: window
         ) { row in
-            let path = try row.text(1)
-            return TrackName(
-                id: try row.int64(0), title: row.optionalText(2) ?? displayName(path),
+            TrackName(
+                id: try row.int64(0), title: try row.optionalText(2) ?? displayName(row.text(1)),
                 artist: row.optionalText(3), sortArtist: row.optionalText(6),
                 album: row.optionalText(4), genre: row.optionalText(5))
         }
@@ -108,7 +108,8 @@ extension LibraryIndex {
     public func trackCount(_ filter: TrackFilter) throws -> Int {
         let (conditions, values) = try orderedConditions(filter)
         return try statement(
-            "SELECT count(*) FROM tracks t \(trackJoins) \(whereClause(conditions))"
+            "SELECT count(*) FROM tracks t \(trackJoins) \(whereClause(conditions))",
+            caching: !listsAlbums(filter)
         ).map(binding: values) { try $0.int(0) }[0]
     }
 
@@ -182,7 +183,8 @@ extension LibraryIndex {
             \(window == nil ? "" : windowSQL)
             """
         let windowValues: [(any SQLiteValue)?] = window.map { [$0.count, $0.lowerBound] } ?? []
-        return try statement(sql).map(binding: entryValues + values + windowValues, row: read)
+        return try statement(sql, caching: !listsAlbums(filter)).map(
+            binding: entryValues + values + windowValues, row: read)
     }
 
     /// The genres of the tracks in `filter`'s source.
@@ -237,7 +239,7 @@ extension LibraryIndex {
                 SELECT v FROM (SELECT \(value) AS v, \(order) AS o FROM tracks t \(trackJoins)
                 \(whereClause(conditions))) WHERE v IS NOT NULL AND v <> ''
                 GROUP BY v\(collate) ORDER BY min(o)\(collate), v
-                """)
+                """, caching: !listsAlbums(filter))
             return try statement.map(binding: values) { row in
                 let text = try row.text(0)
                 return ColumnEntry(
@@ -337,7 +339,7 @@ extension LibraryIndex {
 
     /// The row for the file at `path`, or nil when the index has no track for it.
     public func track(path: String) throws -> TrackRow? {
-        try statement(rowSelect + " WHERE f.path = ?").map(path, row: trackRow).first
+        try statement(rowAtPathSQL).map(path, row: trackRow).first
     }
 
     /// The row for each of `paths`, nil where the index has no track for it, read together,
@@ -425,7 +427,8 @@ extension LibraryIndex {
             "\(rowSQL) WHERE id IN (SELECT t.\(column) FROM tracks t \(trackJoins)"
             + "\(whereClause(conditions).isEmpty ? "" : " " + whereClause(conditions)))"
             + " ORDER BY \(order), id " + (limit == nil ? "" : windowSQL)
-        return try statement(sql).map(binding: values + (limit.map { [$0, 0] } ?? []), row: read)
+        return try statement(sql, caching: !listsAlbums(filter)).map(
+            binding: values + (limit.map { [$0, 0] } ?? []), row: read)
     }
 }
 
@@ -472,6 +475,12 @@ extension LibraryIndex {
             }
         }
         return (conditions, values)
+    }
+
+    /// Whether the SQL of `filter`'s source holds the ids of the albums it lists, which change
+    /// with each list, so a statement of it isn't cached.
+    private func listsAlbums(_ filter: TrackFilter) -> Bool {
+        listedAlbums(filter.source) != nil
     }
 
     private func sourceCondition(
@@ -550,6 +559,9 @@ extension LibraryIndex {
         }
     }
 }
+
+/// `rowSelect` for the track of one path.
+private let rowAtPathSQL = rowSelect + filePathCondition
 
 private func whereClause(_ conditions: [String]) -> String {
     conditions.isEmpty ? "" : "WHERE " + conditions.joined(separator: " AND ")
