@@ -275,46 +275,83 @@ public final class HTTPServer<Key: Hashable & Sendable>: @unchecked Sendable {
     /// runs while they go: a renderer that has buffered ahead, or is paused, takes nothing for
     /// as long as it likes, and closing on it cuts the track short (ADR 0126).
     ///
-    /// Each chunk is read on `reads`, then sent from `queue`, unless the connection ended
-    /// meanwhile. The read holds the file, so its descriptor stays open, and can't be reused,
-    /// until the read is done.
+    /// The next chunk is read while one is sent, at most one ahead, and is sent, or its failed
+    /// read reported, only once the one before has been taken, as when each was read in turn.
     private func send(_ client: Client, from offset: UInt64, through last: UInt64) {
-        guard clients[ObjectIdentifier(client)] != nil, let file = client.file else { return }
         client.idle?.cancel()
         client.idle = nil
-        let count = Int(min(UInt64(Self.chunkBytes), last - offset + 1))
+        read(client, from: offset, through: last) { [self] chunk in
+            send(client, chunk, from: offset, through: last)
+        }
+    }
+
+    /// Reads the chunk at `offset` on `reads`, then hands it to `then` on `queue`, unless the
+    /// connection ended meanwhile; nil is a read that came up short or failed. The read holds
+    /// the file, so its descriptor stays open, and can't be reused, until the read is done.
+    private func read(
+        _ client: Client, from offset: UInt64, through last: UInt64,
+        then: @escaping @Sendable (Data?) -> Void
+    ) {
+        guard clients[ObjectIdentifier(client)] != nil, let file = client.file else { return }
+        let count = chunkCount(from: offset, through: last)
         reads.async { [self] in
-            var buffer = Data(count: count)
-            let read = buffer.withUnsafeMutableBytes {
-                pread(file.fd, $0.baseAddress, count, off_t(offset))
+            // Uninitialized: `pread` fills it, and a short read is dropped whole.
+            let buffer = UnsafeMutableRawPointer.allocate(byteCount: count, alignment: 1)
+            let read = pread(file.fd, buffer, count, off_t(offset))
+            let chunk: Data?
+            if read == count {
+                chunk = Data(
+                    bytesNoCopy: buffer, count: count,
+                    deallocator: .custom { bytes, _ in bytes.deallocate() })
+            } else {
+                buffer.deallocate()
+                chunk = nil
             }
-            let chunk = buffer
             queue.async { [self] in
                 guard clients[ObjectIdentifier(client)] != nil else { return }
-                guard read == count else {
-                    problem(
-                        "couldn't read a file being served: it ended or failed at byte \(offset)")
-                    end(client)
-                    return
-                }
-                send(client, chunk, from: offset + UInt64(count), through: last)
+                then(chunk)
             }
         }
     }
 
-    /// Sends a chunk read by `send`, then the next from `next`, or ends the connection when
-    /// it was the last.
-    private func send(_ client: Client, _ chunk: Data, from next: UInt64, through last: UInt64) {
+    private func chunkCount(from offset: UInt64, through last: UInt64) -> Int {
+        Int(min(UInt64(Self.chunkBytes), last - offset + 1))
+    }
+
+    /// Sends the chunk read at `offset` while reading the next, then sends that one once both
+    /// are done, or ends the connection when it was the last or a read failed.
+    private func send(_ client: Client, _ chunk: Data?, from offset: UInt64, through last: UInt64) {
+        guard let chunk else {
+            problem("couldn't read a file being served: it ended or failed at byte \(offset)")
+            return end(client)
+        }
+        let next = offset + UInt64(chunk.count)
         let isLast = next > last
+        let ahead = ReadAhead()
+        if !isLast {
+            read(client, from: next, through: last) { [self] chunk in
+                ahead.chunk = .some(chunk)
+                proceed(client, ahead, from: next, through: last)
+            }
+        }
         client.connection.send(
             content: chunk, contentContext: .finalMessage, isComplete: isLast,
             completion: .contentProcessed { [self] error in
                 if error != nil || isLast {
                     end(client)
                 } else {
-                    send(client, from: next, through: last)
+                    ahead.sent = true
+                    proceed(client, ahead, from: next, through: last)
                 }
             })
+    }
+
+    private func proceed(
+        _ client: Client, _ ahead: ReadAhead, from next: UInt64, through last: UInt64
+    ) {
+        guard clients[ObjectIdentifier(client)] != nil, ahead.sent, let chunk = ahead.chunk
+        else { return }
+        send(client, chunk, from: next, through: last)
     }
 
     private func reply(_ client: Client, _ status: HTTPStatus, _ fields: [(String, String)] = []) {
@@ -366,6 +403,13 @@ private final class Client: @unchecked Sendable {
     var file: OpenFile?
 
     init(_ connection: NWConnection) { self.connection = connection }
+}
+
+/// One chunk's send and the read of the chunk after it, touched only on the server's queue.
+private final class ReadAhead: @unchecked Sendable {
+    var sent = false
+    /// The next chunk once its read is done, nil inside for a read that failed.
+    var chunk: Data??
 }
 
 /// A regular file opened read-only without following a link, closed when released.

@@ -250,6 +250,58 @@ private final class Fixture: @unchecked Sendable {
     #expect(reply.count - end.upperBound == size)
 }
 
+@Test func aRangeOverSeveralChunksGoesWholeFromItsOffset() async throws {
+    let fixture = try Fixture()
+    try await fixture.start()
+    let chunk = HTTPServer<String>.chunkBytes
+    let body = (0..<(3 * chunk)).map { UInt8(truncatingIfNeeded: $0 / 3) }
+    try Data(body).write(to: fixture.folder.appendingPathComponent("long"))
+    let last = 2 * chunk + 50
+    let reply = try await fixture.get(fixture.target("long"), "Range: bytes=100-\(last)\r\n")
+    #expect(reply.status == 206)
+    #expect(reply.body.elementsEqual(body[100...last]))
+}
+
+@Test func aFileThatShrinksMidSendEndsAfterEveryChunkBeforeTheShortRead() async throws {
+    let fixture = try Fixture()
+    try await fixture.start()
+    let chunk = HTTPServer<String>.chunkBytes
+    let file = fixture.folder.appendingPathComponent("shrinking")
+    let body = (0..<(6 * chunk)).map { UInt8(truncatingIfNeeded: $0 / 5) }
+    try Data(body).write(to: file)
+    let peer = try SlowPeer(port: fixture.server.port)
+    defer { peer.close() }
+    try peer.send("GET \(fixture.target("shrinking")) HTTP/1.1\r\nHost: \(fixture.host)\r\n\r\n")
+    let start = try peer.receive(1024)
+    let handle = try FileHandle(forWritingTo: file)
+    try handle.truncate(atOffset: UInt64(3 * chunk + chunk / 2))
+    try handle.close()
+    let reply = start + (try peer.receiveAll())
+    let end = try #require(reply.firstRange(of: Array("\r\n\r\n".utf8)))
+    let sent = reply[end.upperBound...]
+    // However far the reads had got, each chunk before the short one goes whole, then it ends.
+    #expect(sent.count % chunk == 0 && sent.count <= 3 * chunk && sent.count >= chunk)
+    #expect(sent.elementsEqual(body.prefix(sent.count)))
+    #expect(
+        fixture.problems == [
+            "couldn't read a file being served: it ended or failed at byte \(sent.count)"
+        ])
+    try await waitFor { fixture.server.openConnections == 0 }
+}
+
+@Test func aPeerThatClosesMidBodyEndsItsConnection() async throws {
+    let fixture = try Fixture()
+    try await fixture.start()
+    try Data(count: 8 * HTTPServer<String>.chunkBytes).write(
+        to: fixture.folder.appendingPathComponent("large"))
+    let peer = try SlowPeer(port: fixture.server.port)
+    try peer.send("GET \(fixture.target("large")) HTTP/1.1\r\nHost: \(fixture.host)\r\n\r\n")
+    _ = try peer.receive(1024)
+    peer.close()
+    try await waitFor { fixture.server.openConnections == 0 }
+    #expect(fixture.problems.isEmpty)
+}
+
 /// A client on a blocking socket with a small receive buffer, which takes bytes only when
 /// asked, as a renderer that buffers ahead does; `LoopbackConnection` reads all the time.
 private final class SlowPeer {
@@ -295,6 +347,20 @@ private final class SlowPeer {
             if count == 0 { return received }
             received += chunk[..<count]
         }
+    }
+
+    /// The next `count` bytes; a close, a reset or a 5 s wait throws.
+    func receive(_ count: Int) throws -> [UInt8] {
+        var received = [UInt8](repeating: 0, count: count)
+        var filled = 0
+        while filled < count {
+            let got = received.withUnsafeMutableBytes {
+                read(fd, $0.baseAddress! + filled, count - filled)
+            }
+            guard got > 0 else { throw POSIXError(.init(rawValue: got == 0 ? ECONNRESET : errno)!) }
+            filled += got
+        }
+        return received
     }
 
     func close() { Darwin.close(fd) }
