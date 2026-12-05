@@ -62,6 +62,8 @@ Set by the owner on 2026-11-19, amended on 2026-11-20. Earlier run orders are in
 5. Phases 95, 96 and 97, the owner's list of 2026-11-22, built side by side in their own
    worktrees, all landed 2026-11-22.
 6. Phase 13 waits.
+7. Phase 98, the performance pass the owner asked for on 2026-12-04: 98a–98f side by side
+   in their own worktrees, three at a time, then 98g alone, then the review.
 
 ## Waiting on the owner
 
@@ -404,6 +406,118 @@ This table is the human copy. Each budget is defined in code next to its benchma
 ## Phases
 
 Phase 85 is what phase 84 left on 2026-11-11; phases 10 and 13 are from the original plan and haven't been built.
+
+### 98. Performance pass
+
+Asked for by the owner on 2026-12-04: a performance review of the whole app, then every gain
+that doesn't change behavior or features, however small. Seven read-only reviewers covered the
+app area by area. Most hot paths were already tuned (scan pipeline, table scrolling, IO proc,
+FTS search, dump pipeline), so the gains are spread across many smaller costs. Items are named
+by the review's ids. Baseline: `89d5cf57`, measured with `./scripts/bench` on this Mac.
+
+Every sub-phase keeps behavior identical: same rows, orders, bytes written, sounds and events.
+A change whose output could differ (float summation order, plan choice) is kept only with a test
+proving the output is the same. Implementers don't run `./scripts/bench` (parallel worktrees
+would spoil each other's numbers); the orchestrator benches serially against the baseline. A new
+bench row goes in its own first commit, using only APIs main already has, so it also runs on the
+baseline.
+
+Not done, because each changes behavior: a slower remote event tick or position timer, debounced
+selection totals, a lazy Threads seed, a lower snapshot gzip level (ADR 0142), keep-alive or
+parallel SOAP to renderers (ADR 0039), skipping `sortedKeys` in the catalog's JSON, a vDSP channel
+mix (summation order), a libxml2 dump parser, merging the journal's files.
+
+#### 98a. Library writes and the SQLite wrapper (ADR 0230)
+- [ ] W2: skip `deleteOrphans` and its TRUNCATE checkpoint after a scan that read, removed and
+      moved nothing (orphans come only from writes).
+- [ ] W3: `LibraryIndex.init` checks for stale schema parts on a deferred read first and takes
+      `BEGIN IMMEDIATE` only to rebuild, re-checking inside; the part SQL strings are built once.
+- [ ] W5: a 64 MB page cache on the scanner's connection only.
+- [ ] W9, W14: per-file statements by fixed SQL constants; `knownFile` through the statement
+      cache; text bound without a copy where stepping finishes before return; no double reset.
+- [ ] R1: statements whose SQL carries an id list (`ListedAlbums.show`, `albumOrderSQL`,
+      Rediscover and Threads conditions) are not cached, so the cache stops growing.
+- [ ] R2: `ListedAlbums` filters against a `Set`. R3: `trackNames` reads the path only when the
+      title is NULL. `track(path:)` and other per-call SQL concatenations become constants.
+- [ ] W7, W8: the sync merge picks its next cursor without an array per event and reads the
+      clock once per batch; `SyncRoots` precomputes its slash forms.
+- [ ] W11, W12: `list()` builds `relative` only for entries it keeps; the NFC check runs outside
+      the pipeline lock and skips ASCII paths. W13: the snapshot's gzip reads into one buffer.
+      D10: `discogsAlbums()` mutates the last album in place.
+
+#### 98b. Organize and Approve (ADR 0231)
+- [ ] W1: the Organize plan and its `checkingAgain` re-read prefetch tags with the scan's reader
+      concurrency; every decision and file system call stays serial and in the same order.
+- [ ] W4: `safeName` skips the regex without a colon and hoists its sets.
+- [ ] D9: Approve reads the staged files' tags concurrently and starts the origin check alongside;
+      the whole-library album list and its match keys are built once per approve batch and
+      rebuilt after a job changes the library.
+
+#### 98c. Browser, queue, palette and art (ADR 0232)
+- [ ] Queue panel: on a library refresh, re-look up only the visible rows in one batch off the
+      main actor and reload only rows that changed.
+- [ ] Pane type-to-select folds each pane's names once per reload.
+- [ ] One selection change computes `ids(ofRows:)` once for its three consumers.
+- [ ] A new thumbnail is returned before it's encoded and stored; a cache hit touches the file's
+      date only when it's over an hour old, with `utimes` (amends ADR 0079's "a hit marks it").
+- [ ] Cells stop copying whole `TrackRow`s: album id and path read from `RowCache` directly, one
+      row fetch shared across a row's cells.
+- [ ] Palette rows build their title once, cache their metrics per width and the kind symbols.
+- [ ] Small: `TextCell` keeps prebuilt attribute dictionaries; `ArtworkLoader` LRU without a
+      linear scan; one `NSImage` per cached cover; ASCII fast path in `TypeSelect.fold`;
+      `rows(holding:)` stops once every id is found; `QueueModel` compares queue generations if
+      its array compares show in the whole-library queue row.
+
+#### 98d. Playback, analysis, tags read, spectrum and Now Playing (ADR 0233)
+- [ ] A1: Analyze Library skips the spectrogram bookkeeping its measures don't use. A2: row maxima
+      in 8 strided `vDSP_vmax` calls. A3: analysis reads 32k frames a call. A4a: a stereo window
+      with identical channels reuses channel 0's power.
+- [ ] M1: an MP3 opened for playback finds its audio start from the ID3 header size, not a full
+      tag parse. M2–M4: Vorbis comment keys uppercased in one ASCII pass, UTF-8 decoded without
+      Foundation where byte-identical, ID3 frame ids as integers, no per-call arrays in
+      `Bytes.matches` and `MPEGFrameHeader`.
+- [ ] P1: `HALRender`'s gain and fade switch on sample kind once per buffer, same double math,
+      still lock- and allocation-free. `OutputConverter` reads 32k frames a call.
+- [ ] Spectrum: setters redraw only on a change; the color map fills through a `UInt32` buffer;
+      the decibel scale is drawn from a cached image.
+- [ ] Now Playing bar: skips assignments that match what's shown; the play symbol is rebuilt only
+      when playing flips. `ConfigStore` answers `isOn` without a JSON round trip.
+
+#### 98e. Tag writes and Discogs (ADR 0234)
+- [ ] D1: a file's planning and read-back share one read window per source.
+- [ ] D2: a chunk's files are prepared up to 4 at a time, results kept in order (amends ADR 0196).
+- [ ] D3: `CatalogKey.fold` skips each regex and replacement whose trigger character is absent,
+      has an ASCII fast path, and `artistKeys` folds each distinct name once; proven
+      byte-identical against the slow path on a name corpus.
+- [ ] D4: the dump parser's trim and integer reads skip Foundation when no whitespace; its text
+      buffer keeps capacity. D5: a batch is assembled in one `Data`.
+- [ ] D7: `Catalog` keeps its prepared statements and folds the artist once per lookup. D8:
+      `TitleSimilarity` reuses scratch rows and caches match keys; scores identical.
+- [ ] D12: `FileHasher` reuses its buffer.
+
+#### 98f. Web remote and local network (ADR 0235)
+- [ ] P3: the token hash in hex from a table. P4: the page's gzip bodies made once at start;
+      list bodies compressed on the handler task, not the server queue.
+- [ ] P6: the file server's chunks read without zero-filling, the next chunk read while one sends.
+- [ ] P7: `HTTPHead` token bytes from a table, names compared without lowercasing per lookup.
+- [ ] P8: `RemoteLibrary` answers a matching `If-None-Match` before counting; one encoder per
+      hub; no extra `Array` copies of bodies.
+- [ ] `XMLTree` checks the DOCTYPE without an uppercased copy of the document.
+
+#### 98g. Queries and the build, measured (ADR 0236)
+Runs alone, after 98a–98f land, and keeps each change only if `./scripts/bench` shows a gain
+and no row regresses.
+- [ ] R5: the albums pane reads each album's year once through a grouped join.
+- [ ] R6: covering indexes for the genre-only albums pane and the list totals, within the
+      database-size budget.
+- [ ] W6: `PRAGMA optimize` after a finished whole scan.
+- [ ] R4: the remote's track windows slice a cached sorted id list keyed by the change stamp.
+- [ ] `-package-cmo` (or `-cross-module-optimization`) on the Core and Primitives targets,
+      if the universal release build takes it.
+
+#### 98h. Review
+- [ ] A/B of every bench row, main against `89d5cf57`, alternating, on a quiet machine, written
+      up for the owner.
 
 ### 85. The file splits and the performance rerun
 
