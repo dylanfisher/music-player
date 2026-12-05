@@ -521,16 +521,25 @@ byte-identical on every fixture. Speedups are measured in 98h. Cost: about 228k 
 implementer, 74k for one review, no fix round.
 
 #### 98e. Tag writes and Discogs (ADR 0234)
-- [ ] D1: a file's planning and read-back share one read window per source.
-- [ ] D2: a chunk's files are prepared up to 4 at a time, results kept in order (amends ADR 0196).
-- [ ] D3: `CatalogKey.fold` skips each regex and replacement whose trigger character is absent,
+- [x] D1: a file's planning and read-back share one read window per source.
+- [x] D2: a chunk's files are prepared up to 4 at a time, results kept in order (amends ADR 0196).
+- [x] D3: `CatalogKey.fold` skips each regex and replacement whose trigger character is absent,
       has an ASCII fast path, and `artistKeys` folds each distinct name once; proven
       byte-identical against the slow path on a name corpus.
-- [ ] D4: the dump parser's trim and integer reads skip Foundation when no whitespace; its text
+- [x] D4: the dump parser's trim and integer reads skip Foundation when no whitespace; its text
       buffer keeps capacity. D5: a batch is assembled in one `Data`.
-- [ ] D7: `Catalog` keeps its prepared statements and folds the artist once per lookup. D8:
+- [x] D7: `Catalog` keeps its prepared statements and folds the artist once per lookup. D8:
       `TitleSimilarity` reuses scratch rows and caches match keys; scores identical.
-- [ ] D12: `FileHasher` reuses its buffer.
+- [x] D12: `FileHasher` reuses its buffer.
+
+Result: landed 2026-12-04 as 0.58.5. Done except keeping the dump parser's text buffer: Swift
+adopts XMLParser's string when appending to an empty one, so a kept buffer would add copies.
+D1 serves a range from a read the same source already made, up to 16 MB. An in-place save
+makes 4 reads instead of 10 for FLAC and MP3, and 9 instead of 16 for MP4. Read-back still
+opens a fresh source after the write. D2 ends a prepare group before a path it already holds,
+so a file named twice is planned after its first write, as before (found in review). Hard
+links aren't covered. Speedups are measured in 98h. Cost: about 200k tokens for the
+implementer, 78k for one review, one fix round.
 
 #### 98f. Web remote and local network (ADR 0235)
 - [ ] P3: the token hash in hex from a table. P4: the page's gzip bodies made once at start;
