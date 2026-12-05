@@ -63,7 +63,8 @@ Set by the owner on 2026-11-19, amended on 2026-11-20. Earlier run orders are in
    worktrees, all landed 2026-11-22.
 6. Phase 13 waits.
 7. Phase 98, the performance pass the owner asked for on 2026-12-04: 98a–98f side by side
-   in their own worktrees, three at a time, then 98g alone, then the review.
+   in their own worktrees, three at a time, then 98g alone, then the review, all landed
+   2026-12-04.
 
 ## Waiting on the owner
 
@@ -258,7 +259,10 @@ Run after every phase, before ticking it off.
       SQLite's "disk I/O error" (6922) while other phases run is rerun alone the same way, and
       the bench's app is built first for the rows that need it. A row still slower alone is
       run against main's binary, alternately, under the bench lock, before it's called a
-      regression: in phase 73 four such rows read the same on main.
+      regression: in phase 73 four such rows read the same on main. A change that buys speed
+      with memory (a cache, a larger buffer) runs the row it speeds up and the matching memory
+      row, with and without it, before it lands: phase 98a's scanner cache passed review
+      unbenched and took a scan past its memory budget for 6% on one row.
 - [ ] **Real-time audit**, if the phase touched playback: everything reachable from the IO proc
       is C in `HALRender` and uses no locks, no allocation, no logging and no ObjC. Ring buffer
       sizing is justified in a comment.
@@ -408,192 +412,6 @@ This table is the human copy. Each budget is defined in code next to its benchma
 ## Phases
 
 Phase 85 is what phase 84 left on 2026-11-11; phases 10 and 13 are from the original plan and haven't been built.
-
-### 98. Performance pass
-
-Asked for by the owner on 2026-12-04: a performance review of the whole app, then every gain
-that doesn't change behavior or features, however small. Seven read-only reviewers covered the
-app area by area. Most hot paths were already tuned (scan pipeline, table scrolling, IO proc,
-FTS search, dump pipeline), so the gains are spread across many smaller costs. Items are named
-by the review's ids. Baseline: `89d5cf57`, measured with `./scripts/bench` on this Mac.
-
-Every sub-phase keeps behavior identical: same rows, orders, bytes written, sounds and events.
-A change whose output could differ (float summation order, plan choice) is kept only with a test
-proving the output is the same. Implementers don't run `./scripts/bench` (parallel worktrees
-would spoil each other's numbers); the orchestrator benches serially against the baseline. A new
-bench row goes in its own first commit, using only APIs main already has, so it also runs on the
-baseline.
-
-Not done, because each changes behavior: a slower remote event tick or position timer, debounced
-selection totals, a lazy Threads seed, a lower snapshot gzip level (ADR 0142), keep-alive or
-parallel SOAP to renderers (ADR 0039), skipping `sortedKeys` in the catalog's JSON, a vDSP channel
-mix (summation order), a libxml2 dump parser, merging the journal's files.
-
-#### 98a. Library writes and the SQLite wrapper (ADR 0230)
-- [x] W2: skip `deleteOrphans` and its TRUNCATE checkpoint after a scan that read, removed and
-      moved nothing (orphans come only from writes).
-- [x] W3: `LibraryIndex.init` checks for stale schema parts on a deferred read first and takes
-      `BEGIN IMMEDIATE` only to rebuild, re-checking inside; the part SQL strings are built once.
-- [x] W5: a 64 MB page cache on the scanner's connection only.
-- [x] W9, W14: per-file statements by fixed SQL constants; `knownFile` through the statement
-      cache; text bound without a copy where stepping finishes before return; no double reset.
-- [x] R1: statements whose SQL carries an id list (`ListedAlbums.show`, `albumOrderSQL`,
-      Rediscover and Threads conditions) are not cached, so the cache stops growing.
-- [x] R2: `ListedAlbums` filters against a `Set`. R3: `trackNames` reads the path only when the
-      title is NULL. `track(path:)` and other per-call SQL concatenations become constants.
-- [x] W7, W8: the sync merge picks its next cursor without an array per event and reads the
-      clock once per batch; `SyncRoots` precomputes its slash forms.
-- [x] W11, W12: `list()` builds `relative` only for entries it keeps; the NFC check runs outside
-      the pipeline lock and skips ASCII paths. W13: the snapshot's gzip reads into one buffer.
-      D10: `discogsAlbums()` mutates the last album in place.
-
-Result: landed 2026-12-04 as 0.58.2. All done except copy-free text binding (W14's second half):
-it needs a closure per parameter around the steps, which costs about what it saves, so values
-keep `SQLITE_TRANSIENT`. A scan that changes nothing skips `deleteOrphans`, the checkpoint and
-move matching. A one-row `orphan_mark` table, set in the same transaction as any store or file
-delete and cleared with the orphans, makes the next scan clean up after a kill or cancel (found
-in review). Opening a current library takes no write lock, so an open during another
-connection's write no longer waits 5 s and fails. Speedups are measured in 98h. Cost: about
-225k tokens for the implementer, 94k for a review and re-review, one fix round.
-
-#### 98b. Organize and Approve (ADR 0231)
-- [x] W1: the Organize plan and its `checkingAgain` re-read prefetch tags with the scan's reader
-      concurrency; every decision and file system call stays serial and in the same order.
-- [x] W4: `safeName` skips the regex without a colon and hoists its sets.
-- [x] D9: Approve reads the staged files' tags concurrently and starts the origin check alongside;
-      the whole-library album list and its match keys are built once per approve batch and
-      rebuilt after a job changes the library.
-
-Result: landed 2026-12-04 as 0.58.4. Organize reads tags a window of `filesReadAtOnce × 4` files
-ahead, `filesReadAtOnce` at a time, through the new `readEach`. It uses the player's fixed
-count, not the scan's self-tuning one (ADR 0010). A file whose early read failed is read again
-in its turn, since an earlier rename may have put it there. `LibraryAlbums` keeps the album list
-and match keys for one auto-approve run, rebuilding when the index's `data_version` moves, so
-any commit from any connection refreshes it. Approve's moves still read each staged file in
-turn, after the checks that it is the staged one. Speedups are measured in 98h. Cost: about
-167k tokens for the implementer, 66k for one review, no fix round.
-
-#### 98c. Browser, queue, palette and art (ADR 0232)
-- [x] Queue panel: on a library refresh, re-look up only the visible rows in one batch off the
-      main actor and reload only rows that changed.
-- [x] Pane type-to-select folds each pane's names once per reload.
-- [x] One selection change computes `ids(ofRows:)` once for its three consumers.
-- [x] A new thumbnail is returned before it's encoded and stored; a cache hit touches the file's
-      date only when it's over an hour old, with `utimes` (amends ADR 0079's "a hit marks it").
-- [x] Cells stop copying whole `TrackRow`s: album id and path read from `RowCache` directly, one
-      row fetch shared across a row's cells.
-- [x] Palette rows build their title once, cache their metrics per width and the kind symbols.
-- [x] Small: `TextCell` keeps prebuilt attribute dictionaries; `ArtworkLoader` LRU without a
-      linear scan; one `NSImage` per cached cover; ASCII fast path in `TypeSelect.fold`;
-      `rows(holding:)` stops once every id is found; `QueueModel` compares queue generations if
-      its array compares show in the whole-library queue row.
-
-Result: landed 2026-12-04 as 0.58.1. The queue panel re-reads only the rows that have views
-and reloads those whose item changed; the reads stay one lookup per row on the main actor,
-since a batch off it would show old tags until it returned. `rows(holding:)` stops early only
-for a single id, and `QueueModel` keeps its array compare (the engine has no generation, and
-`Array.==` returns at once on shared storage). New bench row: a library refresh with the queue
-panel open. Speedups are measured in 98h. Cost: about 223k tokens for the implementer, 78k
-for one review, no fix round.
-
-#### 98d. Playback, analysis, tags read, spectrum and Now Playing (ADR 0233)
-- [x] A1: Analyze Library skips the spectrogram bookkeeping its measures don't use. A2: row maxima
-      in 8 strided `vDSP_vmax` calls. A3: analysis reads 32k frames a call. A4a: a stereo window
-      with identical channels reuses channel 0's power.
-- [x] M1: an MP3 opened for playback finds its audio start from the ID3 header size, not a full
-      tag parse. M2–M4: Vorbis comment keys uppercased in one ASCII pass, UTF-8 decoded without
-      Foundation where byte-identical, ID3 frame ids as integers, no per-call arrays in
-      `Bytes.matches` and `MPEGFrameHeader`.
-- [x] P1: `HALRender`'s gain and fade switch on sample kind once per buffer, same double math,
-      still lock- and allocation-free. `OutputConverter` reads 32k frames a call.
-- [x] Spectrum: setters redraw only on a change; the color map fills through a `UInt32` buffer;
-      the decibel scale is drawn from a cached image.
-- [x] Now Playing bar: skips assignments that match what's shown; the play symbol is rebuilt only
-      when playing flips. `ConfigStore` answers `isOn` without a JSON round trip.
-
-Result: landed 2026-12-04 as 0.58.3. Done except four items that couldn't be shown to keep
-behavior. The UTF-8 decode without Foundation isn't proven identical on macOS 12. The
-converter's 32k reads change its read-ahead and make the first read before sound larger on a
-NAS (ADR 0078). The decibel scale draws only on resize, and an image would differ at
-fractional offsets. The `TrackTags` key path change wasn't simple. M1 still walks the ID3 frame
-headers, skipping only their contents, so a malformed tag fails as before. The first frame is
-sought in 2 KB before the 64 KB read, and the scan shares this search. Analysis output is
-byte-identical on every fixture. Speedups are measured in 98h. Cost: about 228k tokens for the
-implementer, 74k for one review, no fix round.
-
-#### 98e. Tag writes and Discogs (ADR 0234)
-- [x] D1: a file's planning and read-back share one read window per source.
-- [x] D2: a chunk's files are prepared up to 4 at a time, results kept in order (amends ADR 0196).
-- [x] D3: `CatalogKey.fold` skips each regex and replacement whose trigger character is absent,
-      has an ASCII fast path, and `artistKeys` folds each distinct name once; proven
-      byte-identical against the slow path on a name corpus.
-- [x] D4: the dump parser's trim and integer reads skip Foundation when no whitespace; its text
-      buffer keeps capacity. D5: a batch is assembled in one `Data`.
-- [x] D7: `Catalog` keeps its prepared statements and folds the artist once per lookup. D8:
-      `TitleSimilarity` reuses scratch rows and caches match keys; scores identical.
-- [x] D12: `FileHasher` reuses its buffer.
-
-Result: landed 2026-12-04 as 0.58.5. Done except keeping the dump parser's text buffer: Swift
-adopts XMLParser's string when appending to an empty one, so a kept buffer would add copies.
-D1 serves a range from a read the same source already made, up to 16 MB. An in-place save
-makes 4 reads instead of 10 for FLAC and MP3, and 9 instead of 16 for MP4. Read-back still
-opens a fresh source after the write. D2 ends a prepare group before a path it already holds,
-so a file named twice is planned after its first write, as before (found in review). Hard
-links aren't covered. Speedups are measured in 98h. Cost: about 200k tokens for the
-implementer, 78k for one review, one fix round.
-
-#### 98f. Web remote and local network (ADR 0235)
-- [x] P3: the token hash in hex from a table. P4: the page's gzip bodies made once at start;
-      list bodies compressed on the handler task, not the server queue.
-- [x] P6: the file server's chunks read without zero-filling, the next chunk read while one sends.
-- [x] P7: `HTTPHead` token bytes from a table, names compared without lowercasing per lookup.
-- [x] P8: `RemoteLibrary` answers a matching `If-None-Match` before counting; one encoder per
-      hub; no extra `Array` copies of bodies.
-- [x] `XMLTree` checks the DOCTYPE without an uppercased copy of the document.
-
-Result: landed 2026-12-04 as 0.58.6. Done except answering a matching `If-None-Match` before
-counting. A track list whose offset is past the count gets a 400 today, and checking the tag
-first would answer it with a 304. The JSON encoder is made once per run of the event loop, not
-per hub, since a cancelled loop can briefly overlap the next. `HTTPSResponse.body` is now
-`Data`. A file that shrinks mid-send can be seen one chunk sooner, which was already a race.
-Speedups are measured in 98h. Cost: about 150k tokens for the implementer, 107k for a
-correctness and a security review, no fix round.
-
-#### 98g. Queries and the build, measured (ADR 0236)
-Runs alone, after 98a–98f land, and keeps each change only if `./scripts/bench` shows a gain
-and no row regresses.
-- [x] R5: the albums pane reads each album's year once through a grouped join.
-- [x] R6: covering indexes for the genre-only albums pane and the list totals, within the
-      database-size budget.
-- [x] W6: `PRAGMA optimize` after a finished whole scan.
-- [x] R4: the remote's track windows slice a cached sorted id list keyed by the change stamp.
-- [x] `-package-cmo` (or `-cross-module-optimization`) on the Core and Primitives targets,
-      if the universal release build takes it.
-
-Result: landed 2026-12-04 as 0.58.7. Done except W6 and the list totals index. R5 sorts the
-year `NULLS LAST` so its subquery runs once a row; the grouped join made filtered panes up to
-150 times slower. R6 adds `tracks (genre_id, album_id)` (47.4 to 48.0 MB), and a pane whose
-conditions are on tracks alone runs without the joins. The totals index cut a cached read from
-21 to 19 ms, which no row shows. W6 is dropped: on first run it analyzes every table, which
-changes query plans across the app, and macOS 12's SQLite decides differently. R4: the remote's
-whole-library ranges went from 76 to 0.8 ms p95. The build uses `-cross-module-optimization`
-(the code has no `package` declarations): a few percent on many rows, none worse, and the arm64
-app grows 26.4 to 27.5 MB. Cost: about 194k tokens for the implementer, 60k for one review, no
-fix round.
-
-#### 98h. Review
-- [x] A/B of every bench row, main against `89d5cf57`, alternating, on a quiet machine, written
-      up for the owner.
-
-Result: landed 2026-12-04 as 0.58.8. All 91 rows ran twice on each side, base, main, main, base,
-in chunks of 8, and 11 rows that looked slower ran three more rounds, with main built without
-cross-module optimization as a third side. Only one regression held: 98a's 64 MB scanner page
-cache took the memory a scan adds from 28 to 47–61 MB, past its 50 MB budget, for 6% on the
-rename rescan alone, so it came out (W5 above is undone; ADR 0230 says why). The rest were
-noise. Faster: in-place tag writes on the slow NAS 3.2x, Discogs Analyze 2.5x and 1.45x, the
-browser pane 1.9x, the remote's Artists list 1.56x and search 1.29x, Organize over 2000 files
-1.29x, Go to Item 1.24x, the Discogs import 1.21x, and the remote's whole-library ranges 100x
-(98g's own A/B). Most other rows moved 0–7%. Cost: about 15k tokens to run and read.
 
 ### 85. The file splits and the performance rerun
 

@@ -4,6 +4,33 @@ Where the time and tokens went over the last few phases, and what changed becaus
 newest entry is first. [plan.md](plan.md#retrospective) says when to write one and what goes in
 it.
 
+## 2026-12-04: phase 98, the performance pass
+
+| Sub-phase | Implementation | Reviews | Fix rounds |
+|---|---|---|---|
+| 98a | 225k tokens | 94k, one correctness pass | 1 (orphans stranded by a kill) |
+| 98b | 167k | 66k | 0 |
+| 98c | 223k | 78k | 0 |
+| 98d | 228k | 74k | 0 |
+| 98e | 200k | 78k | 1 (a duplicate path in a prepare group) |
+| 98f | 150k | 107k, correctness and security | 0 |
+| 98g | 194k, 58 min, benches allowed | 60k | 0 |
+| 98h | orchestrator only, about 3 h of bench | none | 1 (the scanner cache) |
+
+98a–98f ran three at a time in worktrees, with benches forbidden so two never ran at once, and
+98g ran alone and kept each change only on a measured gain. The time went to implementation and
+then to the final A/B: 91 rows, base, main, main, base in chunks of 8, about 2 h 15 min, plus
+30 min rerunning 11 rows that read slower. Ten of those were noise at three rounds. The 11th,
+98a's 64 MB scanner cache, was the only real regression, and no reviewer could see it, because
+its cost was memory and nobody benched it. The first review of 98a and 98e each found a real
+behavior change; every other review found nothing. One implementer popped another branch's
+stash; that branch already held the work, so nothing was lost, and later briefs say to leave
+stashes alone.
+
+Changes: the phase gate now says a change that trades memory for speed runs its row and the
+memory row, with and without it, before it lands. Cleanup: the base worktree used for the A/B
+is removed, and `git worktree list` shows only main.
+
 ## 2026-11-11: phases 77, 79 and 83
 
 | Phase | Implementation | Reviews and bench | Fix rounds |
