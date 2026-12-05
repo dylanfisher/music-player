@@ -404,8 +404,10 @@ public final class RemoteServer: @unchecked Sendable {
         fields.append((HTTPWord.connection, close ? HTTPWord.close : "keep-alive"))
         client.busy = true
         client.timer?.cancel()
+        var message = Data(head(reply.status, fields))
+        message.append(contentsOf: reply.body)
         client.connection.send(
-            content: Data(head(reply.status, fields) + reply.body),
+            content: message,
             contentContext: close ? .finalMessage : .defaultMessage, isComplete: true,
             completion: .contentProcessed { [self] error in
                 guard clients[ObjectIdentifier(client)] != nil else { return }
