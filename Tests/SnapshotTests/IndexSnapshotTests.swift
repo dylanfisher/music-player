@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import zlib
 
 @testable import Library
 @testable import Snapshot
@@ -314,5 +315,44 @@ private final class Failures: @unchecked Sendable {
         "/etc/passwd", "2026-11-01-before-restore-12/345", "/2026-11-01", "2026-11-01/",
     ] {
         #expect(SnapshotName(folderName: name) == nil, "\(name)")
+    }
+}
+
+/// `bytes` gzipped by zlib in one call, at the snapshot's level and window.
+private func gzippedAtOnce(_ bytes: Data) -> Data {
+    var stream = z_stream()
+    #expect(
+        deflateInit2_(
+            &stream, 6, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY, ZLIB_VERSION,
+            Int32(MemoryLayout<z_stream>.size)) == Z_OK)
+    defer { deflateEnd(&stream) }
+    var input = [UInt8](bytes)
+    var output = [UInt8](repeating: 0, count: Int(deflateBound(&stream, UInt(bytes.count))))
+    let count = input.withUnsafeMutableBufferPointer { inBuffer in
+        output.withUnsafeMutableBufferPointer { outBuffer in
+            stream.next_in = inBuffer.baseAddress
+            stream.avail_in = UInt32(inBuffer.count)
+            stream.next_out = outBuffer.baseAddress
+            stream.avail_out = UInt32(outBuffer.count)
+            #expect(deflate(&stream, Z_FINISH) == Z_STREAM_END)
+            return outBuffer.count - Int(stream.avail_out)
+        }
+    }
+    return Data(output.prefix(count))
+}
+
+/// A snapshot is the same bytes however its reads split the file: a file of whole chunks and
+/// one with a short last chunk both gzip as zlib does in one call.
+@Test func aGzipIsTheBytesZlibWritesInOneCall() throws {
+    let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("gzip-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for size in [0, 5, GzipFile.chunkBytes * 2, GzipFile.chunkBytes * 2 + 17] {
+        let bytes = Data((0..<size).map { UInt8(truncatingIfNeeded: $0 * 7 + $0 / 4096) })
+        let plain = folder.appendingPathComponent("plain-\(size)")
+        try bytes.write(to: plain)
+        let packed = folder.appendingPathComponent("plain-\(size).gz")
+        try GzipFile.compress(plain, to: packed)
+        #expect(try Data(contentsOf: packed) == gzippedAtOnce(bytes), "\(size)")
     }
 }

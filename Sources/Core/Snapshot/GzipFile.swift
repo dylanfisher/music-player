@@ -26,23 +26,21 @@ enum GzipFile {
         let files = try FilePair(source, destination)
         var finishing = false
         while !finishing {
-            var input = try files.read()
-            finishing = input.count < chunkBytes
-            try input.withUnsafeMutableBufferPointer { (buffer) throws(SnapshotError) in
-                stream.next_in = buffer.baseAddress
-                stream.avail_in = UInt32(buffer.count)
-                // Until deflate leaves room in the output: it has taken all the input then,
-                // and when finishing, written the trailer.
-                repeat {
-                    stream.next_out = files.output
-                    stream.avail_out = UInt32(chunkBytes)
-                    let result = deflate(&stream, finishing ? Z_FINISH : Z_NO_FLUSH)
-                    guard result != Z_STREAM_ERROR else {
-                        preconditionFailure("deflate returned Z_STREAM_ERROR")
-                    }
-                    try files.write(chunkBytes - Int(stream.avail_out))
-                } while stream.avail_out == 0
-            }
+            let count = try files.read()
+            finishing = count < chunkBytes
+            stream.next_in = files.input
+            stream.avail_in = UInt32(count)
+            // Until deflate leaves room in the output: it has taken all the input then, and
+            // when finishing, written the trailer.
+            repeat {
+                stream.next_out = files.output
+                stream.avail_out = UInt32(chunkBytes)
+                let result = deflate(&stream, finishing ? Z_FINISH : Z_NO_FLUSH)
+                guard result != Z_STREAM_ERROR else {
+                    preconditionFailure("deflate returned Z_STREAM_ERROR")
+                }
+                try files.write(chunkBytes - Int(stream.avail_out))
+            } while stream.avail_out == 0
         }
         try files.finish()
     }
@@ -63,41 +61,40 @@ enum GzipFile {
         var ended = false
         var written = 0
         while true {
-            var input = try files.read()
-            if input.isEmpty { break }
+            let read = try files.read()
+            if read == 0 { break }
             guard !ended else { throw .gzip(name, "it has data after its end") }
-            try input.withUnsafeMutableBufferPointer { (buffer) throws(SnapshotError) in
-                stream.next_in = buffer.baseAddress
-                stream.avail_in = UInt32(buffer.count)
-                repeat {
-                    stream.next_out = files.output
-                    stream.avail_out = UInt32(chunkBytes)
-                    let result = inflate(&stream, Z_NO_FLUSH)
-                    switch result {
-                    case Z_OK, Z_BUF_ERROR: break
-                    case Z_STREAM_END: ended = true
-                    default:
-                        let reason = stream.msg.map { String(cString: $0) }
-                        throw .gzip(name, reason ?? "inflate returned \(result)")
-                    }
-                    let count = chunkBytes - Int(stream.avail_out)
-                    written += count
-                    guard written <= limit else {
-                        throw .file(
-                            source.path, "it's too large: it unpacks to over \(limit) bytes")
-                    }
-                    try files.write(count)
-                } while stream.avail_out == 0 && !ended
-                if ended, stream.avail_in > 0 { throw .gzip(name, "it has data after its end") }
-            }
+            stream.next_in = files.input
+            stream.avail_in = UInt32(read)
+            repeat {
+                stream.next_out = files.output
+                stream.avail_out = UInt32(chunkBytes)
+                let result = inflate(&stream, Z_NO_FLUSH)
+                switch result {
+                case Z_OK, Z_BUF_ERROR: break
+                case Z_STREAM_END: ended = true
+                default:
+                    let reason = stream.msg.map { String(cString: $0) }
+                    throw .gzip(name, reason ?? "inflate returned \(result)")
+                }
+                let count = chunkBytes - Int(stream.avail_out)
+                written += count
+                guard written <= limit else {
+                    throw .file(source.path, "it's too large: it unpacks to over \(limit) bytes")
+                }
+                try files.write(count)
+            } while stream.avail_out == 0 && !ended
+            if ended, stream.avail_in > 0 { throw .gzip(name, "it has data after its end") }
         }
         guard ended else { throw .gzip(name, "it ends early") }
         try files.finish()
     }
 }
 
-/// The file a gzip pass reads and the new one it writes, and the output buffer between.
+/// The file a gzip pass reads and the new one it writes, and the buffers between, each used
+/// again for every chunk.
 private final class FilePair {
+    let input = UnsafeMutablePointer<UInt8>.allocate(capacity: GzipFile.chunkBytes)
     let output = UnsafeMutablePointer<UInt8>.allocate(capacity: GzipFile.chunkBytes)
     private let source: URL
     private let destination: URL
@@ -113,12 +110,14 @@ private final class FilePair {
         do {
             reader = try FileHandle(forReadingFrom: source)
         } catch {
+            input.deallocate()
             output.deallocate()
             throw .file(source.path, error.localizedDescription)
         }
         guard FileManager.default.createFile(atPath: destination.path, contents: nil),
             let writer = FileHandle(forWritingAtPath: destination.path)
         else {
+            input.deallocate()
             output.deallocate()
             throw .file(destination.path, "it couldn't be made")
         }
@@ -126,6 +125,7 @@ private final class FilePair {
     }
 
     deinit {
+        input.deallocate()
         output.deallocate()
         guard !closed else { return }
         // Reached only after a throw, which says what went wrong, and the caller deletes the
@@ -134,13 +134,24 @@ private final class FilePair {
         try? writer.close()  // As the reader's, above.
     }
 
-    /// The next chunk of the source, shorter only at its end.
-    func read() throws(SnapshotError) -> [UInt8] {
-        do {
-            return [UInt8](try reader.read(upToCount: GzipFile.chunkBytes) ?? Data())
-        } catch {
-            throw .file(source.path, error.localizedDescription)
+    /// Reads the next chunk of the source into `input` and returns its length, short of
+    /// `chunkBytes` only at the end.
+    func read() throws(SnapshotError) -> Int {
+        var count = 0
+        while count < GzipFile.chunkBytes {
+            let read = Darwin.read(
+                reader.fileDescriptor, input + count, GzipFile.chunkBytes - count)
+            if read == 0 { break }
+            guard read > 0 else {
+                if errno == EINTR { continue }
+                // As FileHandle words it.
+                throw .file(
+                    source.path,
+                    POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).localizedDescription)
+            }
+            count += read
         }
+        return count
     }
 
     /// Appends the first `count` bytes of `output` to the destination.
