@@ -684,3 +684,14 @@ let package = Package(
     ],
     swiftLanguageModes: [.v6]
 )
+
+// Cross-module optimization of the Core and Primitives modules in release builds, so code in
+// other modules can inline and specialize their functions (ADR 0236).
+for target in package.targets where target.swiftSettings != nil {
+    guard let path = target.path,
+        path.hasPrefix("Sources/Core/") || path.hasPrefix("Sources/Primitives/")
+    else { continue }
+    target.swiftSettings! += [
+        .unsafeFlags(["-cross-module-optimization"], .when(configuration: .release))
+    ]
+}
