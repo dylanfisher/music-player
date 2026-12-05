@@ -4,5 +4,5 @@ public enum PlayKeySetting {
     public static let title = "Stop the Play Key from Opening Apple Music"
     public static let summary =
         "With nothing playing, the Play key opens Apple Music. This turns off the macOS service"
-        + " that opens it, from the next time you log in."
+        + " that opens it."
 }

@@ -11,10 +11,19 @@ private final class Runs: @unchecked Sendable {
     func add(_ arguments: [String]) { lock.withLock { runs.append(arguments) } }
 }
 
-/// A service whose `launchctl` prints `output` and records what it was given.
-private func service(printing output: String = "", runs: Runs = Runs()) -> LaunchdService {
-    LaunchdService(label: "com.apple.rcd") { arguments in
+private let plist = "/System/Library/LaunchAgents/com.apple.rcd.plist"
+
+/// A service whose `launchctl` prints `output`, says the service is loaded or not, and records
+/// what it was given.
+private func service(
+    printing output: String = "", loaded: Bool = true, runs: Runs = Runs()
+) -> LaunchdService {
+    LaunchdService(label: "com.apple.rcd", plist: plist) { arguments in
         runs.add(arguments)
+        if arguments.first == "print", !loaded {
+            throw LaunchctlError(
+                arguments: arguments, status: LaunchdService.notLoadedStatus, output: "")
+        }
         return output
     }
 }
@@ -53,17 +62,45 @@ private func service(printing output: String = "", runs: Runs = Runs()) -> Launc
     #expect(runs.all == [["print-disabled", LaunchdService.domain]])
 }
 
-@Test func turningOffAndOnNamesTheServiceInTheLoginSession() throws {
+private let target = "\(LaunchdService.domain)/com.apple.rcd"
+
+@Test func turningOffUnloadsTheServiceFromTheLoginSession() throws {
     let runs = Runs()
-    let rcd = service(runs: runs)
-    try rcd.setDisabled(true)
-    try rcd.setDisabled(false)
-    let target = "\(LaunchdService.domain)/com.apple.rcd"
-    #expect(runs.all == [["disable", target], ["enable", target]])
+    try service(loaded: true, runs: runs).setDisabled(true)
+    #expect(runs.all == [["disable", target], ["print", target], ["bootout", target]])
+}
+
+@Test func turningOffAServiceNotLoadedOnlyDisablesIt() throws {
+    let runs = Runs()
+    try service(loaded: false, runs: runs).setDisabled(true)
+    #expect(runs.all == [["disable", target], ["print", target]])
+}
+
+@Test func turningOnLoadsTheServiceAgain() throws {
+    let runs = Runs()
+    try service(loaded: false, runs: runs).setDisabled(false)
+    #expect(
+        runs.all == [
+            ["enable", target], ["print", target], ["bootstrap", LaunchdService.domain, plist],
+        ])
+}
+
+@Test func turningOnALoadedServiceOnlyEnablesIt() throws {
+    let runs = Runs()
+    try service(loaded: true, runs: runs).setDisabled(false)
+    #expect(runs.all == [["enable", target], ["print", target]])
+}
+
+@Test func aFailureToReadWhetherItsLoadedThrows() {
+    let rcd = LaunchdService(label: "com.apple.rcd", plist: plist) { arguments in
+        guard arguments.first == "print" else { return "" }
+        throw LaunchctlError(arguments: arguments, status: 1, output: "Bad request.")
+    }
+    #expect(throws: LaunchctlError.self) { try rcd.setDisabled(true) }
 }
 
 @Test func aFailingRunThrowsWithWhatItSaid() {
-    let rcd = LaunchdService(label: "com.apple.rcd") { arguments in
+    let rcd = LaunchdService(label: "com.apple.rcd", plist: plist) { arguments in
         throw LaunchctlError(arguments: arguments, status: 1, output: "Not privileged")
     }
     #expect(throws: LaunchctlError.self) { try rcd.setDisabled(true) }
