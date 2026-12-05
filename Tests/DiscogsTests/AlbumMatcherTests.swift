@@ -1223,3 +1223,50 @@ private final class Heard: @unchecked Sendable {
     _ = try await api.release(id: 1002)
     #expect(outer.all == [40, nil])
 }
+
+/// Title similarities through rows kept between titles and remembered per folded title
+/// (ADR 0234) are those the old computation gave, a new pair of rows for each title: titles
+/// long then short then long again, cased and spelled alike, empty, and holding each other.
+@Test func titleSimilaritiesMatchTheOldComputation() {
+    let album: [String?] = [
+        "Intro", "Stockholm", nil, "", "A Very Long Title That Goes On (Remastered)", "Björk",
+        "Track 1", "Untitled", "The Persuader", "Ⅻ", "Sigur Rós",
+    ]
+    let releases = [
+        "Intro", "intro", "INTRO", "Stockholm (Live)", "Stokholm", "", "A", "A Very Long Title",
+        "A Very Long Title That Goes On And On And On And On", "Bjork", "Track 01", "Track 1",
+        "Untitled", "Persuader", "XII", "Sigur Ros", "Stockholm", "Intro", "x",
+    ]
+    let titles = TitleSimilarity(album)
+    for release in releases {
+        let expected = album.map { oldSimilarity($0 ?? "", release) }
+        #expect(titles.similarities(to: release) == expected, "\(release)")
+    }
+}
+
+/// `TitleSimilarity`'s score before ADR 0234.
+private func oldSimilarity(_ albumTitle: String, _ releaseTitle: String) -> Double {
+    let a = Array(CatalogKey.matchKey(albumTitle, title: true).unicodeScalars)
+    let b = Array(CatalogKey.matchKey(releaseTitle, title: true).unicodeScalars)
+    guard !a.isEmpty, !b.isEmpty else { return 0 }
+    if a == b { return 1 }
+    let (shorter, longer) = a.count <= b.count ? (a, b) : (b, a)
+    var previous = Array(0...b.count)
+    var current = previous
+    for i in 1...a.count {
+        current[0] = i
+        for j in 1...b.count {
+            current[j] = min(
+                previous[j] + 1, current[j - 1] + 1,
+                previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+        }
+        swap(&previous, &current)
+    }
+    let ratio = 1 - Double(previous[b.count]) / Double(longer.count)
+    let contained =
+        shorter.count >= MatchThreshold.containedLetters
+        && (0...(longer.count - shorter.count)).contains {
+            longer[$0..<($0 + shorter.count)].elementsEqual(shorter)
+        }
+    return contained ? max(ratio, MatchThreshold.containedTitle) : ratio
+}

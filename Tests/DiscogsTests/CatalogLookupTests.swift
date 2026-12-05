@@ -42,17 +42,22 @@ private let masters = """
     try folder.write("20261101", masters: masters, releases: releases)
     let catalog = try folder.importedCatalog()
     // The master, not its releases, which are found through it.
-    #expect(try catalog.titleMatches(artist: "Persuader", title: "Stockholm") == [.master(100)])
+    #expect(try catalog.titleMatches(artist: "Persuader", titles: ["Stockholm"]) == [.master(100)])
     #expect(
-        try catalog.titleMatches(artist: "The Persuader", title: "Stockholm (Deluxe Edition)")
+        try catalog.titleMatches(artist: "The Persuader", titles: ["Stockholm (Deluxe Edition)"])
             == [.master(100)])
     // A release with no master, by each artist, or the two together however they're joined.
     for artist in ["Simon & Garfunkel", "Simon and Garfunkel", "Garfunkel", "Simon"] {
         #expect(
-            try catalog.titleMatches(artist: artist, title: "Bookends") == [.release(12)],
+            try catalog.titleMatches(artist: artist, titles: ["Bookends"]) == [.release(12)],
             "\(artist)")
     }
-    #expect(try catalog.titleMatches(artist: "Simon", title: "Stockholm") == [])
+    #expect(try catalog.titleMatches(artist: "Simon", titles: ["Stockholm"]) == [])
+    // Several titles, each in turn, an empty one passed over, through the same statement.
+    #expect(
+        try catalog.titleMatches(
+            artist: "Persuader", titles: ["Stockholm", "", "Bookends", "Stockholm"])
+            == [.master(100), .master(100)])
 }
 
 @Test func aMastersReleasesAreFoundByItsID() throws {
@@ -72,5 +77,6 @@ private let masters = """
             + "\n")
     let catalog = try folder.importedCatalog()
     #expect(try catalog.release(id: 20)?.masterID == nil)
-    #expect(try catalog.titleMatches(artist: "Seraphim Rytm", title: "Andromeda") == [.release(20)])
+    #expect(
+        try catalog.titleMatches(artist: "Seraphim Rytm", titles: ["Andromeda"]) == [.release(20)])
 }

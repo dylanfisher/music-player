@@ -34,13 +34,10 @@ func candidateIDs(for album: DiscogsAlbum, in catalog: Catalog?) throws
 func titleMatches(_ artist: String?, _ title: String, in catalog: Catalog) throws
     -> [Catalog.TitleMatch]
 {
-    var matches: [Catalog.TitleMatch] = []
-    for name in artistNames(artist) {
-        for variant in [title] + CatalogKey.titleVariants(title, artist: artist) {
-            matches += try catalog.titleMatches(artist: name, title: variant)
-        }
-    }
-    return matches
+    let names = artistNames(artist)
+    guard !names.isEmpty else { return [] }
+    let titles = [title] + CatalogKey.titleVariants(title, artist: artist)
+    return try names.flatMap { try catalog.titleMatches(artist: $0, titles: titles) }
 }
 
 /// The releases `matches` stand for, in order: each master's releases, a master once, and each

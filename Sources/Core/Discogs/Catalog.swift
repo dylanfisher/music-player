@@ -15,6 +15,9 @@ public final class Catalog {
 
     private let database: Database
     private let decoder = JSONDecoder()
+    /// Each query's statement, prepared on its first run: the matcher runs a few for each of
+    /// thousands of albums.
+    private var statements: [String: Statement] = [:]
 
     /// Opens the catalog at `url`. Throws `CatalogError.missing` when there's none, and
     /// `.builtByAnotherVersion` when its tables aren't the ones this build writes.
@@ -32,8 +35,15 @@ public final class Catalog {
         dumpDate = identity[0].date
     }
 
+    private func statement(_ sql: String) throws -> Statement {
+        if let statement = statements[sql] { return statement }
+        let statement = try database.prepare(sql)
+        statements[sql] = statement
+        return statement
+    }
+
     public func release(id: Int) throws -> CatalogRelease? {
-        try database.prepare(
+        try statement(
             """
             SELECT master_id, is_main_release, title, country, released, lists
             FROM releases WHERE id = ?
@@ -51,7 +61,7 @@ public final class Catalog {
     }
 
     func master(id: Int) throws -> CatalogMaster? {
-        try database.prepare(
+        try statement(
             "SELECT main_release_id, title, year, lists FROM masters WHERE id = ?"
         ).map(id) { row in
             let lists = try decoder.decode(
@@ -64,7 +74,7 @@ public final class Catalog {
     }
 
     func artist(id: Int) throws -> CatalogArtist? {
-        try database.prepare("SELECT name, name_variations FROM artists WHERE id = ?").map(id) {
+        try statement("SELECT name, name_variations FROM artists WHERE id = ?").map(id) {
             row in
             CatalogArtist(
                 id: id, name: try row.text(0),
@@ -73,14 +83,14 @@ public final class Catalog {
     }
 
     func label(id: Int) throws -> CatalogLabel? {
-        try database.prepare("SELECT name FROM labels WHERE id = ?").map(id) { row in
+        try statement("SELECT name FROM labels WHERE id = ?").map(id) { row in
             CatalogLabel(id: id, name: try row.text(0))
         }.first
     }
 
     /// The releases of the master `id`, in id order.
     func releaseIDs(master id: Int) throws -> [Int] {
-        try database.prepare("SELECT id FROM releases WHERE master_id = ? ORDER BY id").map(id) {
+        try statement("SELECT id FROM releases WHERE master_id = ? ORDER BY id").map(id) {
             try $0.int(0)
         }
     }
@@ -89,7 +99,7 @@ public final class Catalog {
     func releaseIDs(barcode: String) throws -> [Int] {
         let key = CatalogKey.barcode(barcode)
         guard !key.isEmpty else { return [] }
-        return try database.prepare(
+        return try statement(
             "SELECT release_id FROM barcode_keys WHERE barcode_key = ? ORDER BY release_id"
         ).map(key) { try $0.int(0) }
     }
@@ -100,7 +110,7 @@ public final class Catalog {
         guard !name.isEmpty, let number = CatalogKey.catalogNumber(catalogNumber) else {
             return []
         }
-        return try database.prepare(
+        return try statement(
             """
             SELECT release_id FROM catno_keys WHERE label_key = ? AND catno_key = ?
             ORDER BY release_id
@@ -113,7 +123,7 @@ public final class Catalog {
     /// number alone, which the user asks for, not the matcher.
     func releaseIDs(catalogNumber: String, limit: Int) throws -> [Int] {
         guard let number = CatalogKey.catalogNumber(catalogNumber) else { return [] }
-        return try database.prepare(
+        return try statement(
             """
             SELECT DISTINCT release_id FROM catno_keys WHERE catno_key = ?
             ORDER BY release_id LIMIT ?
@@ -135,7 +145,7 @@ public final class Catalog {
     )] {
         let key = CatalogKey.fold(artist)
         guard !key.isEmpty else { return [] }
-        let masters = try database.prepare(
+        let masters = try statement(
             """
             SELECT DISTINCT keys.master_id, masters.main_release_id FROM title_keys AS keys
             JOIN masters ON masters.id = keys.master_id
@@ -145,7 +155,7 @@ public final class Catalog {
         ).map(key, limit) { row -> (master: Int?, release: Int) in
             (try row.int(0), try row.int(1))
         }
-        let releases = try database.prepare(
+        let releases = try statement(
             """
             SELECT DISTINCT release_id FROM title_keys WHERE artist_key = ? AND master_id IS NULL
             ORDER BY release_id LIMIT ?
@@ -164,7 +174,7 @@ public final class Catalog {
 
     private func titleMatches(column: String, key: String, limit: Int) throws -> [TitleMatch] {
         guard !key.isEmpty else { return [] }
-        return try database.prepare(
+        return try statement(
             """
             SELECT DISTINCT master_id, release_id FROM title_keys WHERE \(column) = ?
             ORDER BY master_id IS NULL, master_id, release_id LIMIT ?
@@ -176,21 +186,27 @@ public final class Catalog {
     }
 
     /// The masters, and the releases with no master, whose artist and title fold as `artist`
-    /// and `title` do: masters first, each in id order.
-    func titleMatches(artist: String, title: String) throws -> [TitleMatch] {
+    /// and each of `titles` do, title by title: masters first, each in id order. The artist is
+    /// folded once.
+    func titleMatches(artist: String, titles: [String]) throws -> [TitleMatch] {
         let artistKey = CatalogKey.fold(artist)
-        let titleKey = CatalogKey.fold(title, title: true)
-        guard !artistKey.isEmpty, !titleKey.isEmpty else { return [] }
-        return try database.prepare(
-            """
-            SELECT DISTINCT master_id, release_id FROM title_keys
-            WHERE artist_key = ? AND title_key = ?
-            ORDER BY master_id IS NULL, master_id, release_id
-            """
-        ).map(artistKey, titleKey) { row in
-            if let master = row.optionalInt(0) { return .master(master) }
-            return .release(try row.int(1))
+        guard !artistKey.isEmpty else { return [] }
+        var matches: [TitleMatch] = []
+        for title in titles {
+            let titleKey = CatalogKey.fold(title, title: true)
+            guard !titleKey.isEmpty else { continue }
+            matches += try statement(
+                """
+                SELECT DISTINCT master_id, release_id FROM title_keys
+                WHERE artist_key = ? AND title_key = ?
+                ORDER BY master_id IS NULL, master_id, release_id
+                """
+            ).map(artistKey, titleKey) { row in
+                if let master = row.optionalInt(0) { return .master(master) }
+                return .release(try row.int(1))
+            }
         }
+        return matches
     }
 }
 
