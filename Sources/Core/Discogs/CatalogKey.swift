@@ -8,16 +8,9 @@ enum CatalogKey {
     /// `(2)` suffix removed, and everything but letters and digits removed. A `title` also
     /// loses bracketed edition words, such as "(Remastered)" or "[Deluxe Edition]".
     static func fold(_ text: String, title: Bool = false) -> String {
-        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        text = replacing(suffix, in: text)
-        if title { text = replacing(editionWords, in: text) }
-        text = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-            .replacingOccurrences(of: "&", with: " and ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix("the ") { text.removeFirst(4) }
-        var folded = String.UnicodeScalarView()
-        folded.append(contentsOf: text.unicodeScalars.filter(isKept))
-        return String(folded)
+        let text = withoutBrackets(trimmedWhitespace(text), title: title)
+        if let key = asciiKey(text) { return key }
+        return key(text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil))
     }
 
     /// The key the matcher compares titles by, music-recommender's too (ADR 0148): `fold`'s
@@ -27,9 +20,8 @@ enum CatalogKey {
     /// lowercases the rest but keeps its marks, so it is the stricter side outside the table
     /// ("Việt" and "Viet" match here only).
     static func matchKey(_ text: String, title: Bool = false) -> String {
-        var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        text = replacing(suffix, in: text)
-        if title { text = replacing(editionWords, in: text) }
+        let text = withoutBrackets(trimmedWhitespace(text), title: title)
+        if let key = asciiKey(text) { return key }
         var mapped = ""
         for scalar in text.unicodeScalars {
             if let base = LatinFold.bases[scalar] {
@@ -38,13 +30,58 @@ enum CatalogKey {
                 mapped.unicodeScalars.append(scalar)
             }
         }
-        mapped = mapped.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
-            .replacingOccurrences(of: "&", with: " and ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if mapped.hasPrefix("the ") { mapped.removeFirst(4) }
-        var folded = String.UnicodeScalarView()
-        folded.append(contentsOf: mapped.unicodeScalars.filter(isKept))
-        return String(folded)
+        return key(mapped.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil))
+    }
+
+    /// Trimmed `text` without a Discogs number suffix, and a `title` without its bracketed
+    /// edition words. Each pattern runs only on text holding the character it starts or ends
+    /// with.
+    private static func withoutBrackets(_ text: String, title: Bool) -> String {
+        var text = text
+        if text.unicodeScalars.last == ")" { text = replacing(suffix, in: text) }
+        if title, text.utf8.contains(where: { $0 == UInt8(ascii: "(") || $0 == UInt8(ascii: "[") })
+        {
+            text = replacing(editionWords, in: text)
+        }
+        return text
+    }
+
+    /// The key of `folded`, cased and accented as the fold leaves it: `&` as "and", a leading
+    /// "the" dropped, only letters and digits kept.
+    private static func key(_ folded: String) -> String {
+        var text = folded
+        if text.unicodeScalars.contains("&") {
+            text = text.replacingOccurrences(of: "&", with: " and ")
+        }
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("the ") { text.removeFirst(4) }
+        var kept = String.UnicodeScalarView()
+        kept.append(contentsOf: text.unicodeScalars.filter(isKept))
+        return String(kept)
+    }
+
+    /// `key` of ASCII `text` folded, in one pass over its bytes, as Foundation's folding only
+    /// lowercases ASCII; nil for other text.
+    private static func asciiKey(_ text: String) -> String? {
+        guard text.utf8.allSatisfy({ $0 < 0x80 }) else { return nil }
+        var bytes: [UInt8] = []
+        bytes.reserveCapacity(text.utf8.count)
+        for byte in text.utf8 {
+            if byte == UInt8(ascii: "&") {
+                bytes += " and ".utf8
+            } else {
+                bytes.append(
+                    byte >= UInt8(ascii: "A") && byte <= UInt8(ascii: "Z") ? byte | 0x20 : byte)
+            }
+        }
+        var start = bytes.firstIndex { !isASCIIWhitespace($0) } ?? bytes.endIndex
+        let end = (bytes.lastIndex { !isASCIIWhitespace($0) } ?? -1) + 1
+        if end - start >= 4, bytes[start..<start + 4].elementsEqual("the ".utf8) { start += 4 }
+        let kept = bytes[start..<max(start, end)].filter { byte in
+            (UInt8(ascii: "a")...UInt8(ascii: "z")).contains(byte)
+                || (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+        }
+        return String(decoding: kept, as: UTF8.self)
     }
 
     /// `name` without the "(2)" Discogs adds to tell artists or labels of one name apart.
@@ -205,12 +242,12 @@ enum CatalogKey {
     }
 
     /// Discogs's suffix that tells apart artists or labels of the same name: "Soleil (2)".
-    private static let suffix = regex(#"\s*\(\d+\)$"#)
+    static let suffix = regex(#"\s*\(\d+\)$"#)
     /// Words that name an edition of an album rather than the album.
     static let editionWordList =
         #"remaster\w*|deluxe|edition|sacd|expanded|anniversary|reissue|bonus|mono|stereo|special|limited|collector'?s|hi-?res|24[- ]?bit|\d+ ?khz|cd ?\d+|dis[ck] ?\d+"#
     /// A bracketed part of a title naming an edition rather than the album.
-    private static let editionWords = regex(
+    static let editionWords = regex(
         #"\s*[\[(][^\])]*\b("# + editionWordList + #")\b[^\])]*[\])]"#,
         options: .caseInsensitive)
     /// The same words after a dash at the end of a title: "Album - 2011 Remaster".
@@ -229,4 +266,19 @@ enum CatalogKey {
             preconditionFailure("\(pattern) isn't a regular expression: \(error)")
         }
     }
+}
+
+/// `text` trimmed of whitespace and line breaks, as `trimmingCharacters(in:)` trims it, without
+/// Foundation when it starts and ends with an ASCII character that isn't one.
+func trimmedWhitespace(_ text: String) -> String {
+    guard let first = text.utf8.first, let last = text.utf8.last, first < 0x80, last < 0x80,
+        !isASCIIWhitespace(first), !isASCIIWhitespace(last)
+    else { return text.trimmingCharacters(in: .whitespacesAndNewlines) }
+    return text
+}
+
+/// Whether `byte` is ASCII whitespace or a line break: tab, line feed, vertical tab, form feed,
+/// carriage return or space, the ASCII members of `CharacterSet.whitespacesAndNewlines`.
+func isASCIIWhitespace(_ byte: UInt8) -> Bool {
+    byte == UInt8(ascii: " ") || (9...13).contains(byte)
 }

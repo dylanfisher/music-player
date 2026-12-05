@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Discogs
@@ -114,4 +115,91 @@ import Testing
     #expect(TitleSimilarity(["Кино"]).similarities(to: "кино") == [1])
     #expect(TitleSimilarity(["ΔΕΛΤΑ"]).similarities(to: "δελτα") == [1])
     #expect(TitleSimilarity(["Việt"]).similarities(to: "Viet") == [1])
+}
+
+/// The fold and the match key, with their ASCII fast path and the patterns run only on text
+/// holding their trigger characters (ADR 0234), give the keys the old fold gave, which ran
+/// every step on every name: over hand-picked names, and over each joined with the others'
+/// endings, case, accents, brackets and spacing.
+@Test func theFastFoldsMatchTheSlowOnes() {
+    let names = [
+        "", " ", "\t\n", "The", "the", "THE", "The ", " The Beatles", "The\tBeatles", "Thebes",
+        "The&", "The & The", "&", " & ", "&&", "A&B", "Simon & Garfunkel", "Earth, Wind & Fire",
+        "Soleil (2)", "Soleil (2) ", "Soleil(12)", "Soleil (2) (3)", "Soleil (a)", "(2)",
+        "Soleil (２)", "Stockholm (Remastered)", "Album [Deluxe Edition]", "Kind of Blue (SACD)",
+        "Live (Disc 2)", "Live [CD 1]", "Untitled (Black)", "Album (2009 Remaster) (2)",
+        "Album (Collector's Edition)", "Album [24-bit 96kHz]", "Album (Hi-Res)", "Mono (Stereo",
+        "Album ) (", "Artist feat. Someone", "Artist ft. Other (Remix)", "Artist featuring X",
+        "Daft Punk", "Mr. James Barth & A.D.", "AC/DC", "Sunn O)))", "!!!", "...And You Will",
+        "Jesper Dahlbäck", "Sigur Rós", "  Sigur Rós  ", "Björk", "Motörhead", "Mötley Crüe",
+        "Æther", "Ørjan", "Łukasz", "Straße", "Ĳssel", "Œuvre", "Þorri", "Việt", "Ελληνικά",
+        "Русский", "日本語 (2)", "佐瑟溫克", "한국어", "עברית", "العربية", "café", "cafe\u{301}",
+        "e\u{301}&", "&\u{301}", "the\u{301} x", "The\u{A0}Beatles", "\u{A0}The Beatles\u{A0}",
+        "The\u{2028}End", "Line\u{85}", "Tab\tIn", "Ｔｈｅ Ｆｕｌｌ", "１２３", "Ⅻ", "½", "²",
+        "x\u{0}y", "🎵 Music 🎶", "👨‍👩‍👧", "a\r\nb", "\r\n", "The\r\n", "50 Cent", "2Pac",
+        "808 State", "Blink-182", "Sub_Focus", "Album - 2011 Remaster", "VA - Title",
+    ]
+    let endings = ["", " (2)", " (Remastered)", " [Deluxe]", " & Co", "  ", "é", " (x"]
+    var corpus = names
+    for name in names {
+        for ending in endings { corpus.append(name + ending) }
+        corpus.append(name.uppercased())
+        corpus.append("The " + name)
+    }
+    for text in corpus {
+        for title in [false, true] {
+            #expect(CatalogKey.fold(text, title: title) == slowFold(text, title: title), "\(text)")
+            #expect(
+                CatalogKey.matchKey(text, title: title) == slowMatchKey(text, title: title),
+                "\(text)")
+        }
+        #expect(
+            trimmedWhitespace(text) == text.trimmingCharacters(in: .whitespacesAndNewlines),
+            "\(text)")
+    }
+}
+
+/// `CatalogKey.fold` as it was before ADR 0234, every step on every name.
+private func slowFold(_ text: String, title: Bool) -> String {
+    var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    text = replacing(CatalogKey.suffix, in: text)
+    if title { text = replacing(CatalogKey.editionWords, in: text) }
+    text = text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        .replacingOccurrences(of: "&", with: " and ")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    if text.hasPrefix("the ") { text.removeFirst(4) }
+    var folded = String.UnicodeScalarView()
+    folded.append(contentsOf: text.unicodeScalars.filter(isKept))
+    return String(folded)
+}
+
+/// `CatalogKey.matchKey` as it was before ADR 0234.
+private func slowMatchKey(_ text: String, title: Bool) -> String {
+    var text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    text = replacing(CatalogKey.suffix, in: text)
+    if title { text = replacing(CatalogKey.editionWords, in: text) }
+    var mapped = ""
+    for scalar in text.unicodeScalars {
+        if let base = LatinFold.bases[scalar] {
+            mapped += base
+        } else {
+            mapped.unicodeScalars.append(scalar)
+        }
+    }
+    mapped = mapped.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        .replacingOccurrences(of: "&", with: " and ")
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    if mapped.hasPrefix("the ") { mapped.removeFirst(4) }
+    var folded = String.UnicodeScalarView()
+    folded.append(contentsOf: mapped.unicodeScalars.filter(isKept))
+    return String(folded)
+}
+
+private func replacing(_ pattern: NSRegularExpression, in text: String) -> String {
+    pattern.stringByReplacingMatches(
+        in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
+}
+
+private func isKept(_ scalar: Unicode.Scalar) -> Bool {
+    scalar.properties.isAlphabetic || scalar.properties.numericType != nil
 }

@@ -142,7 +142,10 @@ final class CatalogWriter {
         let titleKey = CatalogKey.fold(title, title: true)
         guard !titleKey.isEmpty else { return }
         let names = CatalogKey.artistKeys(artists.map(\.name))
-        let variations = CatalogKey.artistKeys(artists.map { $0.nameVariation ?? $0.name })
+        // Most credits print no variation, so their names aren't folded again.
+        let variations =
+            artists.allSatisfy { $0.nameVariation == nil }
+            ? names : CatalogKey.artistKeys(artists.map { $0.nameVariation ?? $0.name })
         let keys = variationsOnly ? variations.subtracting(names) : names.union(variations)
         for artistKey in keys.sorted() {
             try insertTitleKey.run(artistKey, titleKey, master, release)
