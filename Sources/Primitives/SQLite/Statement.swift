@@ -99,9 +99,9 @@ public final class Statement {
         return results
     }
 
+    /// Binds `values` to every parameter. Each run resets the statement as it returns, and binds
+    /// each parameter afresh, so there's nothing to reset or clear first.
     private func start(_ values: [(any SQLiteValue)?]) throws(SQLiteError) {
-        sqlite3_reset(statement)
-        sqlite3_clear_bindings(statement)
         let expected = Int(sqlite3_bind_parameter_count(statement))
         guard values.count == expected else {
             throw SQLiteError(

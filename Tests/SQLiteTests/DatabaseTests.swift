@@ -386,3 +386,22 @@ private func residentFraction(_ url: URL) throws -> Double {
     #expect(log > 100_000)
     #expect(try Database.sizeBytes(at: url) == size(url.path) + log)
 }
+
+/// A run that failed, binding, stepping or in its row body, leaves nothing for the next run:
+/// it starts from the first row with only its own values bound.
+@Test func aRunAfterAFailedOneStartsAfresh() throws {
+    let database = try temporaryDatabase()
+    try database.execute("CREATE TABLE t (i INTEGER UNIQUE, s TEXT)")
+    let insert = try database.prepare("INSERT INTO t VALUES (?, ?)")
+    try insert.run(1, "one")
+    #expect(throws: SQLiteError.self) { try insert.run(1, "again") }
+    #expect(throws: SQLiteError.self) { try insert.run(2) }
+    try insert.run(2, nil)
+    try insert.run(3, "three")
+    let select = try database.prepare("SELECT i, s FROM t WHERE i >= ? ORDER BY i")
+    struct Stop: Error {}
+    #expect(throws: Stop.self) { try select.query(1) { _ in throw Stop() } }
+    #expect(
+        try select.map(1) { "\(try $0.int(0)) \($0.optionalText(1) ?? "nil")" }
+            == ["1 one", "2 nil", "3 three"])
+}
