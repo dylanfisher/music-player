@@ -161,7 +161,10 @@ public actor RemoteLibrary {
         try query.only(listKeys.union([RemoteQuery.offset, RemoteQuery.limit]))
         let list = try list(query, grouped: grouped)
         let window = try query.window(limit: rangeLimit)
-        let total = try index.trackCount(list.filter)
+        // Sorted once while the index stays the same, so each range of a long list is a slice.
+        let ids = try index.sortedTrackIDs(
+            list.filter, sortedBy: list.column, ascending: list.ascending)
+        let total = ids.count
         guard window.lowerBound <= total else {
             throw RemoteRefusal("offset \(window.lowerBound) is past the list's \(total) tracks")
         }
@@ -170,8 +173,8 @@ public actor RemoteLibrary {
                 TrackRange(
                     total: total, offset: window.lowerBound, stamp: tag,
                     rows: try index.trackNames(
-                        list.filter, sortedBy: list.column, ascending: list.ascending,
-                        window: window
+                        ids: Array(ids[window.clamped(to: 0..<total)]),
+                        groupByAlbumArtist: list.filter.groupByAlbumArtist
                     ).map(TrackLine.init)))
         }
     }

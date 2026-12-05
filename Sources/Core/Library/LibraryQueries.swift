@@ -86,22 +86,48 @@ extension LibraryIndex {
 
     /// The names of the tracks `trackIDs` gives, in the same order, for Go to Item and
     /// type-to-select.
-    /// `window` reads only those positions, as the web remote reads a list a range at a time.
+    /// `window` reads only those positions, as the web remote's search reads its first few.
     public func trackNames(
         _ filter: TrackFilter = TrackFilter(), sortedBy column: TrackColumn,
         ascending: Bool = true, window: Range<Int>? = nil
     ) throws -> [TrackName] {
-        let sortArtist = filter.groupByAlbumArtist ? "ga" : "ar"
-        // The path names only a track with no title, so only those read it.
-        return try orderedTracks(
-            "t.file_id, CASE WHEN t.title IS NULL THEN f.path END, t.title, ar.name, al.title,"
-                + " g.name, \(sortArtist).name", filter, column, ascending, window: window
-        ) { row in
-            TrackName(
-                id: try row.int64(0), title: try row.optionalText(2) ?? displayName(row.text(1)),
-                artist: row.optionalText(3), sortArtist: row.optionalText(6),
-                album: row.optionalText(4), genre: row.optionalText(5))
+        try orderedTracks(
+            trackNameColumns(filter.groupByAlbumArtist), filter, column, ascending, window: window,
+            trackName)
+    }
+
+    /// The names of `ids`, in the same order, as `trackNames` reads them. An ID with no track
+    /// is left out.
+    public func trackNames(ids: [Int64], groupByAlbumArtist: Bool) throws -> [TrackName] {
+        let found = try inChunks(
+            ids,
+            {
+                "SELECT \(trackNameColumns(groupByAlbumArtist)) FROM tracks t \(trackJoins)"
+                    + " WHERE t.file_id IN (\($0))"
+            }, trackName)
+        let byID = Dictionary(found.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return ids.compactMap { byID[$0] }
+    }
+
+    /// `trackIDs` of a filter with no source, kept until a connection changes the index or
+    /// another list is asked for, so the web remote reads each range of a long list without
+    /// sorting it again (ADR 0236). A source's list can change with no change to the index: a
+    /// smart playlist's "in the last" rule with the time, Rediscover's and Threads' with the
+    /// albums kept in memory.
+    public func sortedTrackIDs(
+        _ filter: TrackFilter, sortedBy column: TrackColumn, ascending: Bool
+    ) throws -> [Int64] {
+        precondition(filter.source == nil, "a source's list can change with no change stamp")
+        let stamp = try changeStamp()
+        if let kept = sortedTracks, kept.filter == filter, kept.column == column,
+            kept.ascending == ascending, kept.stamp == stamp
+        {
+            return kept.ids
         }
+        let ids = try trackIDs(filter, sortedBy: column, ascending: ascending)
+        sortedTracks = SortedTracks(
+            filter: filter, column: column, ascending: ascending, stamp: stamp, ids: ids)
+        return ids
     }
 
     /// How many tracks `filter` lets through, as `trackIDs` would list them.
@@ -433,6 +459,29 @@ extension LibraryIndex {
         return try statement(sql, caching: !listsAlbums(filter)).map(
             binding: values + (limit.map { [$0, 0] } ?? []), row: read)
     }
+}
+
+/// A sorted list of track IDs, what it was asked for and the change stamp it was read at.
+struct SortedTracks {
+    var filter: TrackFilter
+    var column: TrackColumn
+    var ascending: Bool
+    var stamp: [Int]
+    var ids: [Int64]
+}
+
+/// The columns `trackName` reads. The path names only a track with no title, so only those
+/// read it.
+private func trackNameColumns(_ groupByAlbumArtist: Bool) -> String {
+    "t.file_id, CASE WHEN t.title IS NULL THEN f.path END, t.title, ar.name, al.title, g.name, "
+        + "\(groupByAlbumArtist ? "ga" : "ar").name"
+}
+
+private func trackName(_ row: Row) throws -> TrackName {
+    TrackName(
+        id: try row.int64(0), title: try row.optionalText(2) ?? displayName(row.text(1)),
+        artist: row.optionalText(3), sortArtist: row.optionalText(6),
+        album: row.optionalText(4), genre: row.optionalText(5))
 }
 
 /// A failure from a row of path, failure kind, offset and detail.

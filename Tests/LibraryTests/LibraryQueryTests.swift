@@ -344,3 +344,53 @@ private func unjoinedPaneSQL(_ index: LibraryIndex) -> [String] {
     #expect(
         plan.contains("SEARCH t USING COVERING INDEX tracks_genre_album (genre_id=?)"), "\(plan)")
 }
+
+@Test func rangesOfAKeptSortedListNameWhatEachWindowedQueryNames() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    let genre = try #require(try index.genres().first)
+    let filters = [
+        TrackFilter(), TrackFilter(groupByAlbumArtist: true), TrackFilter(genre: genre.id),
+        TrackFilter(search: "a"),
+    ]
+    for filter in filters {
+        for column in [TrackColumn.artist, .album, .title, .year, .playCount, .lastPlayed] {
+            for ascending in [true, false] {
+                let ids = try index.sortedTrackIDs(filter, sortedBy: column, ascending: ascending)
+                #expect(ids == (try index.trackIDs(filter, sortedBy: column, ascending: ascending)))
+                for window in [0..<40, 30..<70, max(0, ids.count - 10)..<ids.count + 30] {
+                    let names = try index.trackNames(
+                        ids: Array(ids[window.clamped(to: 0..<ids.count)]),
+                        groupByAlbumArtist: filter.groupByAlbumArtist)
+                    let windowed = try index.trackNames(
+                        filter, sortedBy: column, ascending: ascending, window: window)
+                    #expect(names == windowed, "\(filter) \(column) \(ascending) \(window)")
+                }
+            }
+        }
+    }
+}
+
+@Test func aKeptSortedListIsReadAgainAfterAnyConnectionChangesTheIndex() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    let other = try library.index()
+    let sorted = { try index.sortedTrackIDs(TrackFilter(), sortedBy: .playCount, ascending: false) }
+    let before = try sorted()
+    let last = try #require(before.last)
+    let path = try #require(try index.paths(ids: [last])[last])
+    // A play recorded on another connection moves the track to the top.
+    try other.recordPlay(path, at: 1000)
+    #expect(try sorted().first == last)
+    // So does a rating on this one, by Rating.
+    let rated = try #require(
+        try index.sortedTrackIDs(TrackFilter(), sortedBy: .rating, ascending: false).last)
+    try index.setRating(5, trackIDs: [rated])
+    #expect(
+        try index.sortedTrackIDs(TrackFilter(), sortedBy: .rating, ascending: false).first == rated)
+    // Another order or filter is its own list.
+    #expect(
+        try index.sortedTrackIDs(TrackFilter(), sortedBy: .playCount, ascending: true).last == last)
+}

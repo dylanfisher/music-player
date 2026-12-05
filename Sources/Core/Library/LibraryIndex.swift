@@ -48,6 +48,8 @@ public final class LibraryIndex {
     var trackSizesStamp: [Int]?
     /// How many albums `trackSizes` numbers, which its tracks' `album` counts up to.
     var trackSizesAlbums = 0
+    /// The list `sortedTrackIDs` read last; nil before the first.
+    var sortedTracks: SortedTracks?
 
     /// Where the file SQLite couldn't read was moved, when this open moved it.
     public private(set) var movedAside: URL?
