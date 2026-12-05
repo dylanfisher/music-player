@@ -429,22 +429,31 @@ parallel SOAP to renderers (ADR 0039), skipping `sortedKeys` in the catalog's JS
 mix (summation order), a libxml2 dump parser, merging the journal's files.
 
 #### 98a. Library writes and the SQLite wrapper (ADR 0230)
-- [ ] W2: skip `deleteOrphans` and its TRUNCATE checkpoint after a scan that read, removed and
+- [x] W2: skip `deleteOrphans` and its TRUNCATE checkpoint after a scan that read, removed and
       moved nothing (orphans come only from writes).
-- [ ] W3: `LibraryIndex.init` checks for stale schema parts on a deferred read first and takes
+- [x] W3: `LibraryIndex.init` checks for stale schema parts on a deferred read first and takes
       `BEGIN IMMEDIATE` only to rebuild, re-checking inside; the part SQL strings are built once.
-- [ ] W5: a 64 MB page cache on the scanner's connection only.
-- [ ] W9, W14: per-file statements by fixed SQL constants; `knownFile` through the statement
+- [x] W5: a 64 MB page cache on the scanner's connection only.
+- [x] W9, W14: per-file statements by fixed SQL constants; `knownFile` through the statement
       cache; text bound without a copy where stepping finishes before return; no double reset.
-- [ ] R1: statements whose SQL carries an id list (`ListedAlbums.show`, `albumOrderSQL`,
+- [x] R1: statements whose SQL carries an id list (`ListedAlbums.show`, `albumOrderSQL`,
       Rediscover and Threads conditions) are not cached, so the cache stops growing.
-- [ ] R2: `ListedAlbums` filters against a `Set`. R3: `trackNames` reads the path only when the
+- [x] R2: `ListedAlbums` filters against a `Set`. R3: `trackNames` reads the path only when the
       title is NULL. `track(path:)` and other per-call SQL concatenations become constants.
-- [ ] W7, W8: the sync merge picks its next cursor without an array per event and reads the
+- [x] W7, W8: the sync merge picks its next cursor without an array per event and reads the
       clock once per batch; `SyncRoots` precomputes its slash forms.
-- [ ] W11, W12: `list()` builds `relative` only for entries it keeps; the NFC check runs outside
+- [x] W11, W12: `list()` builds `relative` only for entries it keeps; the NFC check runs outside
       the pipeline lock and skips ASCII paths. W13: the snapshot's gzip reads into one buffer.
       D10: `discogsAlbums()` mutates the last album in place.
+
+Result: landed 2026-12-04 as 0.58.2. All done except copy-free text binding (W14's second half):
+it needs a closure per parameter around the steps, which costs about what it saves, so values
+keep `SQLITE_TRANSIENT`. A scan that changes nothing skips `deleteOrphans`, the checkpoint and
+move matching. A one-row `orphan_mark` table, set in the same transaction as any store or file
+delete and cleared with the orphans, makes the next scan clean up after a kill or cancel (found
+in review). Opening a current library takes no write lock, so an open during another
+connection's write no longer waits 5 s and fails. Speedups are measured in 98h. Cost: about
+225k tokens for the implementer, 94k for a review and re-review, one fix round.
 
 #### 98b. Organize and Approve (ADR 0231)
 - [ ] W1: the Organize plan and its `checkingAgain` re-read prefetch tags with the scan's reader
