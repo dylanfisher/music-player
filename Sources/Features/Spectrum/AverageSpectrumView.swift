@@ -5,7 +5,7 @@ import AppKit
 /// level across from the scale's floor to 0 dB, one color per file.
 final class AverageSpectrumView: FrequencyAxisView {
     var spectrograms: [Spectrogram?] = [] {
-        didSet { needsDisplay = true }
+        didSet { if spectrograms != oldValue { needsDisplay = true } }
     }
 
     override func draw(_ dirtyRect: NSRect) {

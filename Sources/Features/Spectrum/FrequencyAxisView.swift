@@ -5,11 +5,12 @@ import DisplayText
 /// A chart with frequency up, linear from 0 to `topHz`, and dotted lines at `referenceHz`
 /// labeled at the left. Reports the pointer as shares of the plot across and up, from 0 to 1.
 class FrequencyAxisView: NSView {
+    // The window sets these on every progress tick, mostly to what they were.
     var topHz = SpectrumModel.cdNyquistHz {
-        didSet { needsDisplay = true }
+        didSet { if topHz != oldValue { needsDisplay = true } }
     }
     var referenceHz: [Double] = [] {
-        didSet { needsDisplay = true }
+        didSet { if referenceHz != oldValue { needsDisplay = true } }
     }
     /// The pointer's place in the plot, or nil once it leaves.
     var pointerMoved: ((x: Double, y: Double)?) -> Void = { _ in }

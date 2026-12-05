@@ -28,6 +28,11 @@ enum SpectrumColors {
         return [channel(\.red), channel(\.green), channel(\.blue), 255]
     }
 
+    /// `table` as one 32-bit pixel per cell, its bytes in the table's order.
+    static let pixels: [UInt32] = table.withUnsafeBytes { bytes in
+        (0..<256).map { bytes.loadUnaligned(fromByteOffset: $0 * 4, as: UInt32.self) }
+    }
+
     static func color(cell: UInt8) -> NSColor {
         let start = Int(cell) * 4
         return NSColor(
@@ -45,15 +50,22 @@ enum SpectrumColors {
     static func image(_ spectrogram: Spectrogram) -> CGImage? {
         let width = spectrogram.columns
         let height = Spectrogram.rows
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
-        for column in 0..<width {
-            for row in 0..<height {
-                let cell = Int(spectrogram.cells[column * height + row]) * 4
-                let pixel = ((height - 1 - row) * width + column) * 4
-                pixels[pixel..<pixel + 4] = table[cell..<cell + 4]
+        var data = Data(count: width * height * 4)
+        data.withUnsafeMutableBytes { bytes in
+            let image = bytes.bindMemory(to: UInt32.self).baseAddress!
+            pixels.withUnsafeBufferPointer { pixels in
+                spectrogram.cells.withUnsafeBufferPointer { cells in
+                    for column in 0..<width {
+                        let cellColumn = cells.baseAddress! + column * height
+                        for row in 0..<height {
+                            image[(height - 1 - row) * width + column] =
+                                pixels[Int(cellColumn[row])]
+                        }
+                    }
+                }
             }
         }
-        guard let provider = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
         return CGImage(
             width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
             bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
