@@ -456,12 +456,21 @@ connection's write no longer waits 5 s and fails. Speedups are measured in 98h. 
 225k tokens for the implementer, 94k for a review and re-review, one fix round.
 
 #### 98b. Organize and Approve (ADR 0231)
-- [ ] W1: the Organize plan and its `checkingAgain` re-read prefetch tags with the scan's reader
+- [x] W1: the Organize plan and its `checkingAgain` re-read prefetch tags with the scan's reader
       concurrency; every decision and file system call stays serial and in the same order.
-- [ ] W4: `safeName` skips the regex without a colon and hoists its sets.
-- [ ] D9: Approve reads the staged files' tags concurrently and starts the origin check alongside;
+- [x] W4: `safeName` skips the regex without a colon and hoists its sets.
+- [x] D9: Approve reads the staged files' tags concurrently and starts the origin check alongside;
       the whole-library album list and its match keys are built once per approve batch and
       rebuilt after a job changes the library.
+
+Result: landed 2026-12-04 as 0.58.4. Organize reads tags a window of `filesReadAtOnce × 4` files
+ahead, `filesReadAtOnce` at a time, through the new `readEach`. It uses the player's fixed
+count, not the scan's self-tuning one (ADR 0010). A file whose early read failed is read again
+in its turn, since an earlier rename may have put it there. `LibraryAlbums` keeps the album list
+and match keys for one auto-approve run, rebuilding when the index's `data_version` moves, so
+any commit from any connection refreshes it. Approve's moves still read each staged file in
+turn, after the checks that it is the staged one. Speedups are measured in 98h. Cost: about
+167k tokens for the implementer, 66k for one review, no fix round.
 
 #### 98c. Browser, queue, palette and art (ADR 0232)
 - [x] Queue panel: on a library refresh, re-look up only the visible rows in one batch off the
