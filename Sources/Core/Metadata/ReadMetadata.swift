@@ -24,6 +24,41 @@ public func readMetadata(at url: URL, hints: ReadHints = .all, pictures: Bool = 
 /// MacBook Pro's 4 threads one for the main thread and playback.
 public let filesReadAtOnce = max(2, ProcessInfo.processInfo.activeProcessorCount - 1)
 
+/// `read` of each of `items`, in their order, `filesReadAtOnce` at a time, so on a NAS their
+/// round trips overlap. Blocks on the reads, so call it off the main thread.
+public func readEach<Item: Sendable, Value: Sendable>(
+    _ items: [Item], _ read: @Sendable (Item) -> Value
+) -> [Value] {
+    let results = EachRead<Value>(count: items.count)
+    DispatchQueue.concurrentPerform(iterations: min(filesReadAtOnce, items.count)) { _ in
+        while let index = results.claim() { results.store(read(items[index]), at: index) }
+    }
+    return results.all
+}
+
+/// The items `readEach` has handed out, and what each read returned.
+/// Every field is guarded by `lock`.
+private final class EachRead<Value: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var claimed = 0
+    private var results: [Value?]
+
+    init(count: Int) { results = Array(repeating: nil, count: count) }
+
+    func claim() -> Int? {
+        lock.withLock {
+            guard claimed < results.count else { return nil }
+            claimed += 1
+            return claimed - 1
+        }
+    }
+
+    func store(_ value: Value, at index: Int) { lock.withLock { results[index] = value } }
+
+    /// Each read's value, once every one has returned.
+    var all: [Value] { lock.withLock { results.map { $0! } } }
+}
+
 /// The most art `readArt` reads. A length from the file is otherwise bounded only by the file's
 /// size; real art is under 2 MB.
 let maximumArtBytes = 64 * 1024 * 1024

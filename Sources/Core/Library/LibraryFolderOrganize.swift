@@ -39,7 +39,7 @@ public struct FilesOrganized: Equatable, Sendable {
 /// compared as the volume compares them. Reads the files, so call it off the main thread.
 /// `counted` is told, after the first path, each 1% of them and the last, how many it has
 /// checked and how many of them move, and `stopped` is asked before each one: once it says
-/// yes, the rest are left out unread.
+/// yes, the rest are left out, none read past the window `TagsAhead` read already.
 public func layoutMoves(
     _ paths: [String], libraryFolder: String,
     counted: (_ checked: Int, _ moving: Int) -> Void = { _, _ in },
@@ -54,13 +54,17 @@ public func layoutMoves(
     let listings = LibraryFolderListings(libraryFolder)
     var named: Set<String> = []
     var destinations: Set<String> = []
+    // Only a file `place` reads, one inside the library folder; it reads any other itself.
+    var ahead = TagsAhead(paths) { path in
+        resolved(path).map { isPath($0, under: library) } ?? false
+    }
     for (checked, path) in paths.enumerated() {
         guard !stopped() else { break }
         defer {
             if reports(checked + 1, of: paths.count) { counted(checked + 1, plan.moved.count) }
         }
         guard named.insert(nfc(path)).inserted else { continue }
-        switch place(path, listings, resolvedLibrary: library) {
+        switch place(path, listings, resolvedLibrary: library, tags: { ahead.tags(at: checked) }) {
         case .outside: plan.outside.append(path)
         case .inPlace: plan.inPlace += 1
         case .problem(let line): plan.problems.append(line)
@@ -121,11 +125,18 @@ func moveToLayout(
     let spelling = Spelling(libraryFolder)
     let listings = LibraryFolderListings(libraryFolder)
     var left: Set<String> = []
+    var ahead = TagsAhead(plan.moved.map(\.from)) { _ in true }
     for (done, move) in plan.moved.enumerated() {
         if reports(done, of: plan.moved.count) {
             progress(OrganizeProgress(done: done, total: plan.moved.count, current: move.from))
         }
-        if checkingAgain, let changed = changedSince(move, listings, spelling) {
+        if checkingAgain,
+            let changed = changedSince(
+                move, listings, spelling,
+                // One that didn't read ahead is read again: an earlier rename may have put a
+                // file at its path since.
+                tags: (try? ahead.tags(at: done)?.get()).map { .success($0) })
+        {
             result.problems.append(changed)
         } else if let problem = rename(move.from, to: move.to, library, calls, listings) {
             result.problems.append(problem)
@@ -180,14 +191,15 @@ private struct Spelling {
 
 /// Why `move`'s file no longer goes where its plan said, nil when it still does.
 private func changedSince(
-    _ move: TrackMove, _ listings: LibraryFolderListings, _ spelling: Spelling
+    _ move: TrackMove, _ listings: LibraryFolderListings, _ spelling: Spelling,
+    tags: Result<TrackTags, LayoutProblem>?
 ) -> String? {
     guard pathExists(move.from) else {
         return "\(move.from): not moved, it isn't there any more"
     }
     let now: String
     do throws(LayoutProblem) {
-        now = try layoutDestination(of: move.from, in: listings)
+        now = try layoutDestination(of: move.from, in: listings, tags: tags)
     } catch {
         switch error {
         case .unreadable(let detail):
@@ -202,6 +214,36 @@ private func changedSince(
     return nil
 }
 
+/// The tags of files a serial loop places, read a window ahead of it, `filesReadAtOnce` at a
+/// time, as `readEach` reads, so the reads overlap while every decision, listing and rename
+/// stays in the loop's order (ADR 0231). Only a file `reads` says yes to is read.
+private struct TagsAhead {
+    /// Files read ahead at once: enough that one slow file holds up few others, few enough
+    /// that a stop wastes little.
+    static let window = filesReadAtOnce * 4
+
+    let paths: [String]
+    let reads: @Sendable (String) -> Bool
+    private var read = 0..<0
+    private var tags: [Result<TrackTags, LayoutProblem>?] = []
+
+    init(_ paths: [String], reads: @escaping @Sendable (String) -> Bool) {
+        self.paths = paths
+        self.reads = reads
+    }
+
+    /// What was read of the file at `index` of `paths`, reading its window first when it isn't
+    /// read yet; nil for one `reads` said no to.
+    mutating func tags(at index: Int) -> Result<TrackTags, LayoutProblem>? {
+        if !read.contains(index) {
+            read = index..<min(paths.count, index + Self.window)
+            let reads = reads
+            tags = readEach(Array(paths[read])) { reads($0) ? layoutTags(of: $0) : nil }
+        }
+        return tags[index - read.lowerBound]
+    }
+}
+
 /// Where a file goes.
 private enum Place {
     case outside
@@ -210,13 +252,15 @@ private enum Place {
     case problem(String)
 }
 
+/// `tags` gives what was read of `path` ahead, nil for nothing.
 private func place(
-    _ path: String, _ listings: LibraryFolderListings, resolvedLibrary library: String
+    _ path: String, _ listings: LibraryFolderListings, resolvedLibrary library: String,
+    tags: () -> Result<TrackTags, LayoutProblem>?
 ) -> Place {
     guard let real = resolved(path), isPath(real, under: library) else { return .outside }
     let destination: String
     do throws(LayoutProblem) {
-        destination = try layoutDestination(of: path, in: listings)
+        destination = try layoutDestination(of: path, in: listings, tags: tags())
     } catch {
         switch error {
         case .unreadable(let detail):

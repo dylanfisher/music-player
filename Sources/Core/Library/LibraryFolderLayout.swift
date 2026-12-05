@@ -31,20 +31,27 @@ enum LayoutProblem: Error {
 
 /// Where the file at `source` goes in the library folder of `listings` by its tags:
 /// `libraryFolderPath`, with each part already there named as its folder lists it
-/// (`listedPath`). Reads the file and lists folders, so call it off the main thread.
-func layoutDestination(of source: String, in listings: LibraryFolderListings)
-    throws(LayoutProblem) -> String
-{
-    let tags: TrackTags
-    do {
-        tags = try readMetadata(at: URL(fileURLWithPath: source, isDirectory: false)).metadata.tags
-    } catch {
-        throw .unreadable("\(error)")
-    }
+/// (`listedPath`). Reads the file, unless `tags` is what `layoutTags` read of it, and lists
+/// folders, so call it off the main thread.
+func layoutDestination(
+    of source: String, in listings: LibraryFolderListings,
+    tags: Result<TrackTags, LayoutProblem>? = nil
+) throws(LayoutProblem) -> String {
+    let tags = try (tags ?? layoutTags(of: source)).get()
     do {
         return try listedPath(libraryFolderPath(for: tags, of: source), in: listings)
     } catch {
         throw .unlisted("\(error)")
+    }
+}
+
+/// The tags of the file at `source` that `layoutDestination` places it by.
+func layoutTags(of source: String) -> Result<TrackTags, LayoutProblem> {
+    do {
+        return .success(
+            try readMetadata(at: URL(fileURLWithPath: source, isDirectory: false)).metadata.tags)
+    } catch {
+        return .failure(.unreadable("\(error)"))
     }
 }
 

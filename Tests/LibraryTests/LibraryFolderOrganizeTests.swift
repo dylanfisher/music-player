@@ -327,3 +327,82 @@ private func ignoresCase(_ folder: String) -> Bool { pathconf(folder, _PC_CASE_S
     #expect(told.first == OrganizeProgress(done: 0, total: 5000, current: paths[0]))
     #expect(told.last == OrganizeProgress(done: 5000, total: 5000, current: nil))
 }
+
+/// A selection longer than the reads ahead (ADR 0231) plans each file in its order: the moves,
+/// the files in place, the unreadable ones and a destination two files share, each named as it
+/// was when every file was read in turn.
+@Test func aSelectionReadAheadIsPlannedInItsOrder() throws {
+    let folders = try OrganizeFolders()
+    let count = 2 * filesReadAtOnce * 4 + 5
+    var paths: [String] = []
+    var moved: [TrackMove] = []
+    var problems: [String] = []
+    for number in 1...count {
+        let path = folders.library + "/Loose/\(number).flac"
+        if number % 7 == 0 {
+            try FileManager.default.createDirectory(
+                atPath: folders.library + "/Loose", withIntermediateDirectories: true)
+            try Data("not audio".utf8).write(to: URL(fileURLWithPath: path, isDirectory: false))
+            problems.append("\(path): not moved, ")
+        } else {
+            // Every 5th takes the title of the one before, so it finds that one's path taken.
+            let title = number % 5 == 0 ? "Song \(number - 1)" : "Song \(number)"
+            try folders.file("library/Loose/\(number).flac", title: title, track: 1)
+            let destination = folders.library + "/Artist/Album/01 \(title).flac"
+            if number % 5 == 0 && (number - 1) % 7 != 0 {
+                problems.append("\(path): not moved, already in the library: \(destination)")
+            } else {
+                moved.append(TrackMove(from: path, to: destination))
+            }
+        }
+        paths.append(path)
+    }
+    let placed = try folders.file("library/Artist/Album/01 Placed.flac", title: "Placed")
+    let outside = try folders.file("elsewhere/song.flac", title: "Elsewhere")
+    let plan = layoutMoves(
+        Array(paths[..<10]) + [placed, outside, paths[3]] + paths[10...],
+        libraryFolder: folders.library)
+    #expect(plan.moved == moved)
+    #expect(plan.inPlace == 1)
+    #expect(plan.outside == [outside])
+    #expect(plan.problems.count == problems.count)
+    for (found, expected) in zip(plan.problems, problems) {
+        #expect(found.hasPrefix(expected), "\(found)")
+    }
+
+    // Confirmed later, with a file retitled and one gone in the second window of reads.
+    let retitled = moved[moved.count - 3].from
+    let gone = moved[moved.count - 2].from
+    try folders.file(String(retitled.dropFirst(folders.root.count + 1)), title: "Retitled")
+    try FileManager.default.removeItem(atPath: gone)
+    let result = moveToLayout(
+        plan, libraryFolder: folders.library, checkingAgain: true, ledger: { folders.index },
+        calls: MoveCalls())
+    #expect(result.moved == moved.filter { $0.from != retitled && $0.from != gone })
+    #expect(
+        Array(result.problems.suffix(2)) == [
+            "\(retitled): not moved, its tags changed after Organize Selected Files asked",
+            "\(gone): not moved, it isn't there any more",
+        ])
+}
+
+/// A file read ahead before an earlier rename of the same confirmed plan put it at its path is
+/// read again in its turn, as it was when each file was read in turn.
+@Test func aFileAnEarlierRenamePutsInPlaceIsReadAgain() throws {
+    let folders = try OrganizeFolders()
+    let old = try folders.file("library/song.flac", title: "Song")
+    let placed = folders.library + "/Artist/Album/01 Song.flac"
+    var plan = FilesOrganized()
+    plan.moved = [
+        TrackMove(from: old, to: placed),
+        TrackMove(from: placed, to: folders.library + "/Elsewhere/01 Song.flac"),
+    ]
+    let result = moveToLayout(
+        plan, libraryFolder: folders.library, checkingAgain: true, ledger: { folders.index },
+        calls: MoveCalls())
+    #expect(result.moved == [plan.moved[0]])
+    #expect(
+        result.problems == [
+            "\(placed): not moved, its tags changed after Organize Selected Files asked"
+        ])
+}
