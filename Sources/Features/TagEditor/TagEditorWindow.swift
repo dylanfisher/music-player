@@ -104,6 +104,8 @@ public final class TagEditorWindow: NSObject, NSTextFieldDelegate, NSTextViewDel
     var release: @MainActor (Int) async throws -> ReleaseDetail? = { _ in nil }
     /// Opens a page in the browser, for Open on Discogs.
     var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// The page Open on Discogs opens, as set now.
+    var discogsPageChoice: () -> DiscogsPage = { AppSettings().discogsPage.defaultValue }
     /// Spins in the buttons row while the files are read; it keeps its space once stopped.
     private let spinner = NSProgressIndicator()
     /// One line beside the buttons: "Reading tags…", then why some files can't be saved, or why
@@ -835,7 +837,10 @@ public final class TagEditorWindow: NSObject, NSTextFieldDelegate, NSTextViewDel
 
     @objc func openOnDiscogs() {
         guard let discogsReleaseID else { return }
-        openURL(discogsPage(discogsReleaseID))
+        openURL(
+            discogsPage(
+                release: discogsReleaseID, master: model?.shownMasterID,
+                choosing: discogsPageChoice()))
     }
 
     /// `text`, made by `readOnlyText`, in a scroll view.
@@ -1239,23 +1244,4 @@ private func readOnlyText() -> NSTextView {
     text.isVerticallyResizable = true
     text.textContainer?.widthTracksTextView = true
     return text
-}
-
-/// "JPEG, 700 × 700, 126 KB": the image's type, pixels and size.
-func imageDescription(_ data: Data) -> String {
-    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
-        return fileSizeText(data.count)
-    }
-    var parts: [String] = []
-    if let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }) {
-        parts.append(type.preferredFilenameExtension?.uppercased() ?? type.identifier)
-    }
-    if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-        let width = properties[kCGImagePropertyPixelWidth] as? Int,
-        let height = properties[kCGImagePropertyPixelHeight] as? Int
-    {
-        parts.append("\(width) × \(height)")
-    }
-    parts.append(fileSizeText(data.count))
-    return parts.joined(separator: ", ")
 }

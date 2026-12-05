@@ -1,5 +1,6 @@
 import AppKit
 import Artwork
+import DisplayText
 import Metadata
 import TagWriter
 import UniformTypeIdentifiers
@@ -186,4 +187,23 @@ func artImage(_ data: Data) -> (data: Data, mimeType: String)? {
     guard let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:])
     else { return nil }
     return (png, pngMIMEType)
+}
+
+/// "JPEG, 700 × 700, 126 KB": the image's type, pixels and size.
+func imageDescription(_ data: Data) -> String {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+        return fileSizeText(data.count)
+    }
+    var parts: [String] = []
+    if let type = CGImageSourceGetType(source).flatMap({ UTType($0 as String) }) {
+        parts.append(type.preferredFilenameExtension?.uppercased() ?? type.identifier)
+    }
+    if let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+        let width = properties[kCGImagePropertyPixelWidth] as? Int,
+        let height = properties[kCGImagePropertyPixelHeight] as? Int
+    {
+        parts.append("\(width) × \(height)")
+    }
+    parts.append(fileSizeText(data.count))
+    return parts.joined(separator: ", ")
 }

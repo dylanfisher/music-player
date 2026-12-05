@@ -5,6 +5,7 @@ import DisplayText
 import Library
 import Log
 import Metadata
+import Settings
 import TagWriter
 import UniformTypeIdentifiers
 
@@ -61,6 +62,8 @@ public final class TagEditing {
     /// Reads a release from the local catalog for an info window's Discogs tab: nil when the
     /// catalog doesn't have it, and `CatalogError.missing` when there's no catalog.
     public var release: @MainActor (Int) async throws -> ReleaseDetail? = { _ in nil }
+    /// The page an info window's Open on Discogs opens, as set now.
+    public var discogsPageChoice: () -> DiscogsPage = { AppSettings().discogsPage.defaultValue }
 
     /// What the editor does to the files and the screen, so tests can stand in for each.
     struct Effects {
@@ -343,6 +346,9 @@ public final class TagEditing {
         }
         editor.isEnabled = { [weak self, weak editor] in self?.canRun($0, on: editor) == true }
         editor.release = { [weak self] in try await self?.release($0) ?? nil }
+        editor.discogsPageChoice = { [weak self] in
+            self?.discogsPageChoice() ?? AppSettings().discogsPage.defaultValue
+        }
         editor.commandsChanged = { [weak self] in self?.refreshCommands() }
         editor.rated = { [weak self, weak editor] stars in
             guard let self, let paths = editor?.model?.ratedPaths else { return }

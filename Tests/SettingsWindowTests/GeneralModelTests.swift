@@ -330,6 +330,7 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
         sections.first { $0.section == .browsing }?.rows.map(\.key) == [
             schema.groupByAlbumArtist.key, schema.separateReleases.key,
             schema.showRediscover.key, schema.showThreads.key, schema.fileViewer.key,
+            schema.discogsPage.key,
         ])
     #expect(
         sections.first { $0.section == .database }?.rows.map(\.key) == [

@@ -454,6 +454,17 @@ public struct TagEditorModel: Equatable, Sendable {
         return isReleaseID(edited) ? [Int(edited)!] : []
     }
 
+    /// The master of the release the Discogs tab shows, from the first track that carries both
+    /// that release and a master id; nil when none does, as for a release typed that no track
+    /// carries.
+    var shownMasterID: Int? {
+        guard let shown = shownReleaseIDs.first else { return nil }
+        return tracks.lazy
+            .filter { $0.tags.custom[DiscogsKey.releaseID].flatMap { Int($0) } == shown }
+            .compactMap { $0.tags.custom[DiscogsKey.masterID].flatMap(DiscogsKey.masterNumber) }
+            .first
+    }
+
     /// The Discogs release ids the tracks carry, each once, in the tracks' order; a value that
     /// isn't a number is left out.
     var discogsReleaseIDs: [Int] {

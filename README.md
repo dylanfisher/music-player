@@ -56,6 +56,8 @@ Runs on macOS 12 and later, so a 2015 MacBook Pro is the oldest supported machin
   shows a tile per check with its count over the track table, in the browser columns' place;
   a tile lists its tracks below. It runs after a scan and on Show Library Health. ⌘R reveals the selected tracks
   in Searcher, or in Finder when Searcher isn't installed or the File Viewer setting says so.
+  **Open on Discogs** (⇧⌘D) opens the selected track's Discogs master page, or its
+  release's when the Open on Discogs setting says so or the track has no master.
 - **Recommendations…** (File menu) shows music-recommender's lists of albums the library
   doesn't have: the library's, or one album's or artist's from the selection, with their
   filters and orders. **Show Discography** lists every album a Discogs artist is a main artist

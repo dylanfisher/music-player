@@ -9,9 +9,10 @@ import Testing
 @testable import TagEditor
 @testable import TagWriter
 
-private func track(_ name: String, release: String?) -> EditableTrack {
+private func track(_ name: String, release: String?, master: String? = nil) -> EditableTrack {
     var tags = TrackTags()
     tags.custom[DiscogsKey.releaseID] = release
+    tags.custom[DiscogsKey.masterID] = master
     return EditableTrack(path: "/music/\(name).flac", tags: tags, pictures: [])
 }
 
@@ -29,6 +30,20 @@ private let stockholm = ReleaseDetail(
     #expect(model.discogsReleaseIDs == [42, 7])
     #expect(model.shownReleaseIDs == [42, 7])
     #expect(TagEditorModel(tracks: [track("a", release: nil)]).discogsReleaseIDs.isEmpty)
+}
+
+/// The shown release's master is the first one a track carrying that release has; a typed
+/// release no track carries has none.
+@Test func theShownMasterIsTheShownReleases() {
+    var model = TagEditorModel(tracks: [
+        track("a", release: "7", master: "m70"), track("b", release: "42"),
+        track("c", release: "42", master: "m420"),
+    ])
+    #expect(model.shownMasterID == 70)
+    model.setExtra(DiscogsKey.releaseID, "42")
+    #expect(model.shownMasterID == 420)
+    model.setExtra(DiscogsKey.releaseID, "9")
+    #expect(model.shownMasterID == nil)
 }
 
 /// The release as the catalog has it, or why not; files from several releases say how many
@@ -105,13 +120,15 @@ private func waitFor(_ what: String, _ condition: () -> Bool) async throws {
     var opened: [URL] = []
     tagged.openURL = { opened.append($0) }
     #expect(tagged.shownTabs.last == .discogs)
-    tagged.load(TagEditorModel(tracks: [track("a", release: "42")]))
+    tagged.load(TagEditorModel(tracks: [track("a", release: "42", master: "m542")]))
     try await waitFor("the release") { tagged.discogsText.string == stockholm.text }
     #expect(asked == [42])
     #expect(!tagged.discogsText.isEditable)
     #expect(tagged.releaseIDField.stringValue == "42")
     tagged.openOnDiscogs()
-    #expect(opened == [discogsPage(42)])
+    tagged.discogsPageChoice = { .release }
+    tagged.openOnDiscogs()
+    #expect(opened == [discogsMasterPage(542), discogsPage(42)])
 
     let untagged = TagEditorWindow(paths: ["/music/b.flac"])
     defer { untagged.close() }

@@ -160,6 +160,9 @@ extension AppDelegate {
             else { return nil }
             return serviceStatusPage(address: address, port: UInt16(settings[\.recommenderPort]))
         }
+        recommendations.discogsPageChoice = { [weak self] in
+            self?.discogsPageChoice ?? AppSettings().discogsPage.defaultValue
+        }
         recommendations.say = { [weak self] in self?.browser?.show(failure: $0) }
         recommendations.report = { [weak self] in self?.browser?.report($0) }
         recommendations.download = { [weak self] in self?.downloads.queue(recommended: $0) }

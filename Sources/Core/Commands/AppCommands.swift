@@ -361,7 +361,7 @@ public enum AppCommands {
             Command(.showAlbum, "Show Album"),
             Command(.showArtist, "Show Artist"),
             Command(.showInAllMusic, "Show in All Music", [.init("a", [opt, cmd, shift])]),
-            Command(.openDiscogsRelease, "Open Discogs Release", [.init("d", [cmd, shift])]),
+            Command(.openDiscogsRelease, openOnDiscogsTitle, [.init("d", [cmd, shift])]),
 
             Command(.newPlaylist, "New Playlist", [.init("n", cmd)]),
             Command(

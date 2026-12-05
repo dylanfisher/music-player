@@ -1,6 +1,7 @@
 import AppKit
 import Discogs
 import DisplayText
+import Settings
 
 /// View Release… (51.37, after YATE's release view): a release of Other Releases… before it's
 /// used, its label, catalog number, format, country and year over its tracklist as Discogs

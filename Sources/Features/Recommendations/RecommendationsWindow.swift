@@ -405,8 +405,8 @@ final class RecommendationsWindow: NSWindowController, NSTableViewDataSource,
         if !chosen.isEmpty { downloadChosen(chosen) }
     }
 
-    /// Open on Discogs: the first selected row's page, as Open Discogs Release opens the
-    /// first selected track's.
+    /// Open on Discogs: the first selected row's page, as the command opens the first selected
+    /// track's.
     @objc func discogsClicked() {
         if let first = selectedRows.first { discogsChosen(first) }
     }

@@ -39,6 +39,8 @@ public final class Recommendations {
     var albumOfRelease: @Sendable (Int) async throws -> Int64?
     /// music-recommender's status page as set now; nil while its address isn't set.
     package var statusPage: () -> URL? = { nil }
+    /// The page Open on Discogs opens, as set now.
+    package var discogsPageChoice: () -> DiscogsPage = { AppSettings().discogsPage.defaultValue }
     /// Opens a Discogs page or the status page; tests record it instead.
     var open: (URL) -> Void = { NSWorkspace.shared.open($0) }
     /// The system beep; tests count it instead.
@@ -334,7 +336,10 @@ public final class Recommendations {
         made.showMarked = { [weak self] in self?.showMarked() }
         made.statusChosen = { [weak self] in self?.openStatusPage() }
         made.downloadChosen = { [weak self] in self?.download($0.map(\.album)) }
-        made.discogsChosen = { [weak self] in self?.open(discogsPage(of: $0.album)) }
+        made.discogsChosen = { [weak self] in
+            guard let self else { return }
+            open(discogsPage(of: $0.album, choosing: discogsPageChoice()))
+        }
         made.discographyChosen = { [weak self] in self?.showDiscography($0) }
         made.askDiscography = { [weak self] in self?.askForDiscography() }
         made.allMusicChosen = { [weak self] in self?.showInLibrary($0) }
@@ -349,16 +354,16 @@ public final class Recommendations {
         return made
     }
 
-    /// Whether `window` is the Recommendations window, where Open Discogs Release opens the
+    /// Whether `window` is the Recommendations window, where Open on Discogs opens the
     /// selected album's page.
     public func isOwnWindow(_ window: NSWindow?) -> Bool {
         window != nil && window === controller?.window
     }
 
-    /// Whether the window has a row selected, for Open Discogs Release.
+    /// Whether the window has a row selected, for Open on Discogs.
     public var hasSelection: Bool { controller?.selectedRows.isEmpty == false }
 
-    /// Open Discogs Release while the window is key: the first selected album's page.
+    /// Open on Discogs while the window is key: the first selected album's page.
     public func openSelectedOnDiscogs() { controller?.discogsClicked() }
 
     /// Show in All Music: the album an imported download of the row's release brought, found
@@ -475,10 +480,13 @@ public final class Recommendations {
     }
 }
 
-/// The Discogs page of `album`: its master's, or its release's when it has no master.
-func discogsPage(of album: RecommendationPage.Album) -> URL {
-    switch album.kind {
-    case .master: discogsMasterPage(album.id)
-    case .release: discogsPage(album.id)
+/// The Discogs page of `album`: its master's, or with `choice` the release's, its release's,
+/// the one that stands for it; a release without a master, or a master with no such release,
+/// opens the one page it has.
+func discogsPage(of album: RecommendationPage.Album, choosing choice: DiscogsPage) -> URL {
+    switch (album.kind, album.releaseID) {
+    case (.master, let release?): discogsPage(release: release, master: album.id, choosing: choice)
+    case (.master, nil): discogsMasterPage(album.id)
+    case (.release, _): discogsPage(album.id)
     }
 }

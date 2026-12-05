@@ -139,6 +139,9 @@ public struct AppSettings: SettingsSchema {
     public let fileViewer = Setting(
         "library.fileViewer", title: "File Viewer", default: FileViewer.searcher,
         "Where Reveal in Finder shows tracks; without Searcher, it uses Finder.")
+    public let discogsPage = Setting(
+        "library.discogsPage", title: openOnDiscogsTitle, default: DiscogsPage.master,
+        "Master or release page; a release without a master opens its own.")
     public let receiverEnabled = Setting(
         "receiver.enabled", title: "Control the Receiver with the Volume Keys", default: false,
         "The volume keys set a connected Denon or Marantz receiver's volume.")

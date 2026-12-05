@@ -700,12 +700,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         editing.setRating = { [weak self] stars, paths in
             self?.browser?.setRating(stars, paths: paths)
         }
-        // The local catalog only: the tab is what an import of the dumps holds.
-        editing.release = { [weak self] id in
-            guard let self, let settings else { throw NoSettings() }
-            return try await releaseDetail(
-                id, catalogAt: paths.discogsCatalogFile(settings[\.discogsCatalogPath]))
-        }
+        wireDiscogsTab(editing)
         madeTagEditing = editing
         return editing
     }
@@ -1008,10 +1003,4 @@ enum PlayRequestError: Error, CustomStringConvertible {
         case .noStart(let first, let count): "track \(first + 1) of \(count) isn't in the queue"
         }
     }
-}
-
-/// Get Info's Discogs tab asked for the catalog before the settings that name it were read,
-/// or as the app quits.
-private struct NoSettings: Error, CustomStringConvertible {
-    var description: String { "the settings that name the catalog aren't read" }
 }

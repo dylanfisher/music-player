@@ -6,6 +6,7 @@ import Library
 import Log
 import Metadata
 import Settings
+import TagEditor
 
 private let logger = moduleLogger()
 
@@ -18,7 +19,7 @@ extension AppDelegate {
             .showDiscogsTagger, enabled: { [weak self] in self?.window != nil },
             run: { [weak self] in self?.discogsTaggerController()?.show() })
         // The Recommendations window's selected album while that window is key, else the
-        // selected track's release.
+        // selected track's master or release, as the Open on Discogs setting chooses.
         dispatcher.handle(
             .openDiscogsRelease,
             enabled: { [weak self] in
@@ -33,7 +34,10 @@ extension AppDelegate {
                 if recommendations.isOwnWindow(NSApp.keyWindow) {
                     return recommendations.openSelectedOnDiscogs()
                 }
-                browser?.openSelectedRelease { NSWorkspace.shared.open(discogsPage($0)) }
+                let choice = discogsPageChoice
+                browser?.openSelectedRelease {
+                    NSWorkspace.shared.open(discogsPage(release: $0, master: $1, choosing: choice))
+                }
             })
         dispatcher.handle(
             .getDiscogsArtwork, enabled: hasSelectedTracks,
@@ -179,6 +183,33 @@ private final class DiscogsAPIs {
         made = (token, api)
         return api
     }
+}
+
+extension AppDelegate {
+    /// The page Open on Discogs opens, as set now; the setting's default before the settings
+    /// are read.
+    var discogsPageChoice: DiscogsPage {
+        settings?[\.discogsPage] ?? AppSettings().discogsPage.defaultValue
+    }
+
+    /// Gives Get Info's Discogs tab the catalog and the page Open on Discogs opens.
+    func wireDiscogsTab(_ editing: TagEditing) {
+        // The local catalog only: the tab is what an import of the dumps holds.
+        editing.release = { [weak self] id in
+            guard let self, let settings else { throw NoSettings() }
+            return try await releaseDetail(
+                id, catalogAt: paths.discogsCatalogFile(settings[\.discogsCatalogPath]))
+        }
+        editing.discogsPageChoice = { [weak self] in
+            self?.discogsPageChoice ?? AppSettings().discogsPage.defaultValue
+        }
+    }
+}
+
+/// Get Info's Discogs tab asked for the catalog before the settings that name it were read,
+/// or as the app quits.
+private struct NoSettings: Error, CustomStringConvertible {
+    var description: String { "the settings that name the catalog aren't read" }
 }
 
 /// The tagger window's choices as the settings hold them.

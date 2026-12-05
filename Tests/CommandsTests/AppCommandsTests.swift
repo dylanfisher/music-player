@@ -33,7 +33,7 @@ import Testing
     #expect(
         titles(AppMenus.trackMenu) == [
             "Play Next", "Add to Playback Queue", "Play Now", "-", "Show Album", "Show Artist",
-            "Show in All Music", "Open Discogs Release", "Get Discogs Artwork…",
+            "Show in All Music", "Open on Discogs", "Get Discogs Artwork…",
             "Combine Albums for Tagging…", "Never Upgrade", "-", "Recommendations for Album",
             "Recommendations for Artist", "Show Discography ▸", "Show Threads", "Not Now", "-",
             "Like",

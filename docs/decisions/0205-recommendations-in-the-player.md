@@ -6,6 +6,8 @@
   launch, after a scan that changed the library and when Rediscover opens or refreshes, each
   time only if it changed since the last send; Send Library Profile to Service stays, and
   sends it though it hasn't changed.
+- **Amended by:** [0238](0238-open-on-discogs-opens-the-master.md), 2026-12-04: with the
+  Open on Discogs setting at Release, Open on Discogs opens a master's release.
 - **See also:** [0145](0145-the-recommender-client.md) (the recommender client),
   [0198](0198-the-library-profile-export.md) (Export Library Profile…)
 

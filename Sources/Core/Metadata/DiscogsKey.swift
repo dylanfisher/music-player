@@ -44,4 +44,10 @@ public enum DiscogsKey {
     public static let releaseCountry = [
         releaseCountryVorbis, releaseCountryTitled.uppercased(), country,
     ]
+
+    /// The master's number in a `masterID` value, "m744074", or "744074" as some taggers write
+    /// it; nil for anything else.
+    public static func masterNumber(_ value: String) -> Int? {
+        Int(value.hasPrefix("m") ? String(value.dropFirst()) : value).flatMap { $0 > 0 ? $0 : nil }
+    }
 }

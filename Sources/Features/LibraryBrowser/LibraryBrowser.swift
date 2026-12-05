@@ -1512,29 +1512,6 @@ public final class LibraryBrowser: NSObject, NSSplitViewDelegate, NSSearchFieldD
     /// after a rescan removed them.
     static let notInAllMusicText = "None of the selected tracks is in All Music any more"
 
-    /// What Open Discogs Release says when the first selected track has no release id.
-    static let noReleaseIDText = "The selected track has no Discogs release ID"
-
-    /// Open Discogs Release: hands `open` the first selected track's Discogs release id. Its
-    /// menu item is on for any selection, since the id is read here, not at each validation;
-    /// a track with none beeps and says so in the status bar.
-    public func openSelectedRelease(_ open: (Int) -> Void) {
-        let failure = "couldn't read the selected track's Discogs release ID"
-        let release: Int?
-        do {
-            guard let track = try firstSelectedTrackID() else { return }
-            release = try index.discogsReleaseID(ofTrack: track)
-        } catch {
-            reportCommand(failure, error)
-            return
-        }
-        guard let release else {
-            beep()
-            return show(failure: Self.noReleaseIDText)
-        }
-        open(release)
-    }
-
     /// The track of the first selected row, reading only that row.
     func firstSelectedTrackID() throws -> Int64? {
         let list = showsTimeline ? timeline.table : table.table

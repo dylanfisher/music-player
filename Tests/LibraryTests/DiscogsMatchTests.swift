@@ -35,6 +35,18 @@ private func track(_ path: String, album: String, release: String?, master: Stri
     #expect(try index.discogsReleaseID(ofTrack: -1) == nil)
 }
 
+@Test func aTracksMasterIDIsReadAsANumberWithOrWithoutItsM() throws {
+    let index = try craftedIndex([
+        track("/m/a/1.flac", album: "A", release: "42", master: "m7"),
+        track("/m/a/2.flac", album: "A", release: "42", master: "8"),
+        track("/m/a/3.flac", album: "A", release: "42", master: "master 7"),
+        track("/m/a/4.flac", album: "A", release: "42"),
+    ])
+    let ids = try index.trackIDs(sortedBy: .path)
+    #expect(try ids.map { try index.discogsMasterID(ofTrack: $0) } == [7, 8, nil, nil])
+    #expect(try index.discogsMasterID(ofTrack: -1) == nil)
+}
+
 @Test func anAlbumIsFoundByTheReleaseItsTracksCarry() throws {
     let index = try craftedIndex([
         track("/m/a/1.flac", album: "A", release: "42"),

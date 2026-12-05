@@ -100,26 +100,30 @@ private func selectedTrack(_ browser: LibraryBrowser) -> Int64? {
     #expect(browser.table.table.selectedRowIndexes.isEmpty)
 }
 
-/// Open Discogs Release reads the first selected row's release id when it runs, and says so
-/// when that track has none.
-@MainActor @Test func openDiscogsReleaseOpensTheFirstSelectedTracksRelease() async throws {
+/// Open on Discogs reads the first selected row's release and master ids when it runs, and
+/// says so when that track has no release id.
+@MainActor @Test func openOnDiscogsOpensTheFirstSelectedTracksRelease() async throws {
     let (browser, index) = try await browser(selecting: [])
-    var opened: [Int] = []
+    var opened: [String] = []
     var beeps = 0
     browser.beep = { beeps += 1 }
-    browser.openSelectedRelease { opened.append($0) }
+    let open = { (release: Int, master: Int?) in opened.append("\(release) \(master ?? 0)") }
+    browser.openSelectedRelease(open)
     #expect(opened.isEmpty && beeps == 0, "nothing selected, nothing to say")
     let tagged = browser.model.trackIDs[3]
     try index.database.prepare("UPDATE tracks SET discogs_release_id = '42' WHERE file_id = ?")
         .run(tagged)
     browser.table.table.selectRowIndexes([2, 3], byExtendingSelection: false)
-    browser.openSelectedRelease { opened.append($0) }
+    browser.openSelectedRelease(open)
     #expect(opened.isEmpty)
     #expect(beeps == 1)
     #expect(browser.statusText == LibraryBrowser.noReleaseIDText)
     browser.table.table.selectRowIndexes([3, 4], byExtendingSelection: false)
-    browser.openSelectedRelease { opened.append($0) }
-    #expect(opened == [42])
+    browser.openSelectedRelease(open)
+    try index.database.prepare("UPDATE tracks SET discogs_master_id = 'm542' WHERE file_id = ?")
+        .run(tagged)
+    browser.openSelectedRelease(open)
+    #expect(opened == ["42 0", "42 542"])
     #expect(beeps == 1)
 }
 

@@ -297,12 +297,20 @@ extension LibraryIndex {
             .first ?? (nil, nil)
     }
 
-    /// Track `id`'s Discogs release id, for Open Discogs Release; nil when it has none, holds
+    /// Track `id`'s Discogs release id, for Open on Discogs; nil when it has none, holds
     /// text that isn't one, or isn't in the index.
     public func discogsReleaseID(ofTrack id: Int64) throws -> Int? {
         try statement("SELECT discogs_release_id FROM tracks WHERE file_id = ?")
             .map(id) { $0.optionalText(0) }
             .first?.flatMap { Int($0) }
+    }
+
+    /// Track `id`'s Discogs master id, for Open on Discogs; nil when it has none, holds text
+    /// that isn't one, or isn't in the index.
+    public func discogsMasterID(ofTrack id: Int64) throws -> Int? {
+        try statement("SELECT discogs_master_id FROM tracks WHERE file_id = ?")
+            .map(id) { $0.optionalText(0) }
+            .first?.flatMap(DiscogsKey.masterNumber)
     }
 
     /// The album whose tracks carry Discogs release `release`, for Show in All Music in the

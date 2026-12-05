@@ -161,6 +161,13 @@ public func discogsPage(_ id: Int) -> URL { page(releaseURL(id)) }
 /// The Discogs page of master `id`, from `masterURL`.
 public func discogsMasterPage(_ id: Int) -> URL { page(masterURL(id)) }
 
+/// The page Open on Discogs opens for release `release` of master `master`: the master's when
+/// `choice` is it and there is one, else the release's.
+public func discogsPage(release: Int, master: Int?, choosing choice: DiscogsPage) -> URL {
+    if choice == .master, let master { return discogsMasterPage(master) }
+    return discogsPage(release)
+}
+
 private func page(_ address: String) -> URL {
     guard let url = URL(string: address) else { preconditionFailure("\(address) isn't a URL") }
     return url
@@ -211,9 +218,6 @@ private func pastedDiscogsIDs(_ text: String) -> [PastedDiscogsID] {
         return kind(id)
     }
 }
-
-/// The title of every button that opens a release's page.
-public let openOnDiscogsTitle = "Open on Discogs"
 
 /// A Discogs page's address, as YATE writes the `DISCOGS_*_URL` keys.
 private func discogsURL(_ kind: String, _ id: Int) -> String {
