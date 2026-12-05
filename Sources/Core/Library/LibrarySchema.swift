@@ -352,6 +352,9 @@ private let indexTablesSchema = """
     CREATE INDEX tracks_album_artist ON tracks (album_artist_id);
     CREATE INDEX tracks_genre_group_artist ON tracks (genre_id, group_artist_id);
     CREATE INDEX tracks_group_artist_album ON tracks (group_artist_id, album_id);
+    -- For the Album pane of a genre alone (ADR 0236). Last, so the planner picks it over
+    -- tracks_genre_group_artist, which serves that query as well without stats.
+    CREATE INDEX tracks_genre_album ON tracks (genre_id, album_id);
     CREATE TABLE warnings (
         file_id INTEGER NOT NULL REFERENCES files (id) ON DELETE CASCADE,
         -- MetadataWarning.Kind's raw value.

@@ -422,9 +422,12 @@ extension LibraryIndex {
         _ panes: [FilterPart], limit: Int? = nil, row read: (Row) throws -> BrowserEntry = entry
     ) throws -> [BrowserEntry] {
         let (conditions, values) = try trackConditions(filter, panes: panes)
-        // SQLite leaves out the joins no condition uses.
+        // SQLite leaves out the joins no condition uses, but still reads each track's row for
+        // the columns they join on, so panes on tracks' own columns alone don't join, and read
+        // only an index (ADR 0236).
+        let joins = onTracksAlone(filter, panes) ? "" : trackJoins
         let sql =
-            "\(rowSQL) WHERE id IN (SELECT t.\(column) FROM tracks t \(trackJoins)"
+            "\(rowSQL) WHERE id IN (SELECT t.\(column) FROM tracks t \(joins)"
             + "\(whereClause(conditions).isEmpty ? "" : " " + whereClause(conditions)))"
             + " ORDER BY \(order), id " + (limit == nil ? "" : windowSQL)
         return try statement(sql, caching: !listsAlbums(filter)).map(
@@ -475,6 +478,23 @@ extension LibraryIndex {
             }
         }
         return (conditions, values)
+    }
+
+    /// Whether the conditions `trackConditions` gives for `panes` read only columns of tracks
+    /// `t`: no source, a search, or a selection of a column read from a table.
+    private func onTracksAlone(_ filter: TrackFilter, _ panes: [FilterPart]) -> Bool {
+        panes.allSatisfy { part in
+            switch part {
+            case .source: filter.source == nil
+            case .selection(let grouping):
+                if case .table = grouping.sql(filter) {
+                    true
+                } else {
+                    filter.selections[grouping] == nil
+                }
+            case .search: true
+            }
+        }
     }
 
     /// Whether the SQL of `filter`'s source holds the ids of the albums it lists, which change

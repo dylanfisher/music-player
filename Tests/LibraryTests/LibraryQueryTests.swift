@@ -288,3 +288,59 @@ private func indexedTags(_ library: TestLibrary) -> [(path: String, tags: Fixtur
     #expect(
         try index.trackNames(sortedBy: .title).map(\.title).sorted() == ["01 Untitled", "Named"])
 }
+
+/// The SQL of each pane query `index` has cached that reads tracks `t` without joins.
+private func unjoinedPaneSQL(_ index: LibraryIndex) -> [String] {
+    index.statements.keys.filter {
+        $0.contains("WHERE id IN (SELECT t.") && !$0.contains("LEFT JOIN")
+    }
+}
+
+@Test func panesOnTracksAloneListWhatTheyListedWithEveryJoin() throws {
+    let library = try TestLibrary()
+    _ = try library.scan()
+    let index = try library.index()
+    let genre = try #require(try index.genres().first)
+    let artist = try #require(try index.artists(TrackFilter(genre: genre.id)).first)
+    for grouped in [false, true] {
+        _ = try index.artists(TrackFilter(groupByAlbumArtist: grouped))
+        _ = try index.artists(TrackFilter(genre: genre.id, groupByAlbumArtist: grouped))
+        _ = try index.albums(TrackFilter(genre: genre.id, groupByAlbumArtist: grouped))
+        _ = try index.albums(TrackFilter(artist: artist.id, groupByAlbumArtist: grouped))
+        _ = try index.albums(
+            TrackFilter(genre: genre.id, artist: artist.id, groupByAlbumArtist: grouped))
+    }
+    _ = try index.genres()
+    _ = try index.albums()
+    let queries = unjoinedPaneSQL(index)
+    #expect(queries.count >= 8)
+    for sql in queries {
+        let joined = sql.replacingOccurrences(
+            of: "FROM tracks t ", with: "FROM tracks t \(trackJoins) ")
+        // A genre's id binds before an artist's, as the panes' conditions come.
+        let count = sql.filter { $0 == "?" }.count
+        let bindings: [[Int64]] =
+            count == 2 ? [[genre.id, artist.id]] : count == 1 ? [[genre.id], [artist.id]] : [[]]
+        for bound in bindings {
+            let read = { (sql: String) in
+                try index.database.prepare(sql).map(binding: bound) { row in try row.int64(0) }
+            }
+            let rows = try read(sql)
+            #expect(rows == (try read(joined)), "\(sql)")
+            #expect(!rows.isEmpty || bound.count == 1, "\(sql)")
+        }
+    }
+}
+
+@Test func theAlbumPaneOfAGenreAloneReadsOnlyAnIndex() throws {
+    let index = try LibraryIndex(
+        at: FileManager.default.temporaryDirectory
+            .appendingPathComponent("plan-\(UUID().uuidString)/library.sqlite"))
+    _ = try index.albums(TrackFilter(genre: 1))
+    let sql = try #require(unjoinedPaneSQL(index).first)
+    let plan = try index.database.prepare("EXPLAIN QUERY PLAN " + sql).map(binding: [1]) { row in
+        try row.text(3)
+    }
+    #expect(
+        plan.contains("SEARCH t USING COVERING INDEX tracks_genre_album (genre_id=?)"), "\(plan)")
+}
