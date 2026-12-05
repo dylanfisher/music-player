@@ -447,8 +447,8 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
     /// couldn't be: the next row is read from the cache only, never fetched for this, and gives
     /// the line when its own row view is made.
     private func endsAlbum(_ row: Int) -> Bool {
-        guard row + 1 < model.trackIDs.count, let this = trackRow(row),
-            let next = cache.cachedRow(at: row + 1)
+        guard row + 1 < model.trackIDs.count, let this = fromCache({ try cache.facts(at: row) }),
+            let next = cache.cachedFacts(at: row + 1)
         else { return false }
         return this.albumID != next.albumID
     }
@@ -463,7 +463,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
     /// rows on screen.
     func isPlaying(_ row: Int) -> Bool {
         guard let playingPath, model.trackIDs.indices.contains(row) else { return false }
-        return trackRow(row)?.path == playingPath
+        return fromCache { try cache.facts(at: row) }?.path == playingPath
     }
 
     private func isPlaying(_ track: TrackRow) -> Bool { track.path == playingPath }
@@ -554,13 +554,12 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
     /// The cached image of `row`'s own art, or nil after asking for it to be loaded.
     private func image(ofArtIn row: Int) -> NSImage? {
         trackRow(row).flatMap { track in
-            track.art.flatMap {
+            track.art.flatMap { embedded in
                 art.image(
-                    $0, path: track.path,
+                    embedded, path: track.path,
                     stamp: FileStamp(
-                        sizeBytes: track.sizeBytes, modifiedSeconds: track.modifiedSeconds))
-            }.map {
-                NSImage(cgImage: $0, size: .zero)
+                        sizeBytes: track.sizeBytes, modifiedSeconds: track.modifiedSeconds)
+                ).map { art.drawable($0, ArtworkKey(path: track.path, art: embedded)) }
             }
         }
     }
@@ -587,7 +586,7 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
         guard column >= 0 else { return }
         for row in visibleRows() where artKey(row) == key {
             let cell = table.view(atColumn: column, row: row, makeIfNecessary: false)
-            (cell as? AlbumArtCell)?.art = NSImage(cgImage: image, size: .zero)
+            (cell as? AlbumArtCell)?.art = art.drawable(image, key)
         }
     }
 
@@ -784,7 +783,8 @@ final class TrackTableController: RowListController, NSTableViewDataSource, NSTa
         -> (any NSPasteboardWriting)?
     {
         guard model.trackIDs.indices.contains(row) else { return nil }
-        return trackDragItem(model.trackIDs[row], path: trackRow(row)?.path)
+        return trackDragItem(
+            model.trackIDs[row], path: fromCache { try cache.facts(at: row) }?.path)
     }
 
     /// Rows move only within a manual playlist shown in its own order, between rows. Files from

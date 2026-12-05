@@ -65,3 +65,35 @@ private func row(_ id: Int64) -> TrackRow {
     #expect(try cache.row(at: 0)?.albumID == 10)  // its page went with the row's
     #expect(fetches == 3)
 }
+
+/// A row's facts are its album ID and path as its whole row has them, and the cached ones are
+/// read without fetching or counting as a use.
+@Test func aRowsFactsAreItsAlbumAndPath() throws {
+    var fetches = 0
+    let cache = RowCache(pageSize: 2, capacityPages: 1) { ids in
+        fetches += 1
+        return ids.filter { $0 != 2 }.map {
+            var track = row($0)
+            track.albumID = $0 == 3 ? nil : $0 * 10
+            return track
+        }
+    }
+    cache.setIDs([1, 2, 3, 4])
+    #expect(cache.cachedFacts(at: 0) == nil)
+    #expect(fetches == 0)
+    for index in 0..<4 {
+        let whole = try cache.row(at: index)
+        #expect(
+            try cache.facts(at: index)
+                == whole.map { RowFacts(albumID: $0.albumID, path: $0.path) })
+        #expect(cache.cachedFacts(at: index) == (try cache.facts(at: index)))
+    }
+    // One page is kept: the first went for the second.
+    #expect(cache.cachedFacts(at: 0) == nil)
+    #expect(fetches == 2)
+    // The row read last is read again after its page went.
+    #expect(try cache.row(at: 3)?.id == 4)
+    _ = try cache.row(at: 0)
+    #expect(try cache.row(at: 3)?.id == 4)
+    #expect(fetches == 4)
+}

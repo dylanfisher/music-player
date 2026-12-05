@@ -1,3 +1,4 @@
+import AppKit
 import Artwork
 import Foundation
 import Metadata
@@ -73,4 +74,28 @@ private final class HeldReads: @unchecked Sendable {
     #expect(reads.queues == ["ArtworkLoader"])
     // Once a pass, not once a request: a pass per request asked for and per load ended at most.
     #expect(wantedReads <= 2 * requested, "the rows on screen were read \(wantedReads) times")
+}
+
+/// An album's cells share one drawn image while any shows it, and a new decode gets its own.
+@MainActor @Test func cellsShowingTheSameArtShareOneImage() throws {
+    func decoded() throws -> CGImage {
+        let context = try #require(
+            CGContext(
+                data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        return try #require(context.makeImage())
+    }
+    let rowArt = RowArt(pixels: 64, read: { _, _ in Data() }, thumbnails: nil)
+    let key = ArtworkKey(
+        path: "/m/1.flac",
+        art: EmbeddedArt(offset: 1, byteCount: 2, mimeType: "image/jpeg", unsynchronised: false))
+    let image = try decoded()
+    let shown = rowArt.drawable(image, key)
+    #expect(rowArt.drawable(image, key) === shown)
+    #expect(shown.cgImage(forProposedRect: nil, context: nil, hints: nil) === image)
+    let again = try decoded()
+    let redecoded = rowArt.drawable(again, key)
+    #expect(redecoded !== shown)
+    #expect(redecoded.cgImage(forProposedRect: nil, context: nil, hints: nil) === again)
 }

@@ -1456,3 +1456,24 @@ private func launchedTable(
         #expect(table.selectedRowIndexes == [3, 5], "\(rowHeight)")
     }
 }
+
+/// The cell's drawn attributes, made once, follow its font, color and selection.
+@MainActor @Test func aTextCellDrawsInItsLatestFontAndColor() {
+    let cell = TextCell(NSUserInterfaceItemIdentifier("title"), alignment: .left)
+    cell.mark = "▶"
+    cell.text = "Song"
+    func drawn() -> (font: NSFont?, color: NSColor?) {
+        let attributes = cell.markedLine.attributes(at: 2, effectiveRange: nil)
+        return (attributes[.font] as? NSFont, attributes[.foregroundColor] as? NSColor)
+    }
+    #expect(drawn().font == TextCell.font && drawn().color == .labelColor)
+    let bold = NSFont.boldSystemFont(ofSize: 15)
+    cell.font = bold
+    #expect(drawn().font == bold)
+    cell.textColor = .systemRed
+    #expect(drawn().color == .systemRed)
+    cell.backgroundStyle = .emphasized
+    #expect(drawn().color == .alternateSelectedControlTextColor)
+    cell.backgroundStyle = .normal
+    #expect(drawn().color == .systemRed && drawn().font == bold)
+}

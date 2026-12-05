@@ -22,16 +22,20 @@ final class TextCell: NSTableCellView {
         didSet { if mark != oldValue { needsDisplay = true } }
     }
     var textColor = NSColor.labelColor {
-        didSet { if textColor != oldValue { needsDisplay = true } }
+        didSet { if textColor != oldValue { colorChanged() } }
     }
     var font = TextCell.font {
         didSet {
             guard font != oldValue else { return }
             attributes[.font] = font
-            needsDisplay = true
+            colorChanged()
         }
     }
     private var attributes: [NSAttributedString.Key: Any]
+    /// `attributes` in the drawn color, and with the mark's wider space, made once for each
+    /// font and color rather than on every draw.
+    private var drawing:
+        (text: [NSAttributedString.Key: Any], space: [NSAttributedString.Key: Any])?
 
     init(_ identifier: NSUserInterfaceItemIdentifier, alignment: NSTextAlignment) {
         let paragraph = NSMutableParagraphStyle()
@@ -48,7 +52,26 @@ final class TextCell: NSTableCellView {
     /// A selected row's text takes the selection's text color while the list has the keys, and
     /// so does a playing row dark enough for it (`MarkedRowView`).
     override var backgroundStyle: NSView.BackgroundStyle {
-        didSet { if backgroundStyle != oldValue { needsDisplay = true } }
+        didSet { if backgroundStyle != oldValue { colorChanged() } }
+    }
+
+    private func colorChanged() {
+        drawing = nil
+        needsDisplay = true
+    }
+
+    private var drawingAttributes:
+        (
+            text: [NSAttributedString.Key: Any], space: [NSAttributedString.Key: Any]
+        )
+    {
+        if let drawing { return drawing }
+        var text = attributes
+        text[.foregroundColor] = drawnColor
+        var space = text
+        space[.kern] = Self.markGap
+        drawing = (text, space)
+        return (text, space)
     }
 
     /// Where the text draws: inset from the column's edges, one line tall, centered across the
@@ -67,13 +90,10 @@ final class TextCell: NSTableCellView {
 
     /// The mark, its wide space and the text, as they draw.
     var markedLine: NSAttributedString {
-        var attributes = attributes
-        attributes[.foregroundColor] = drawnColor
-        var space = attributes
-        space[.kern] = Self.markGap
-        let line = NSMutableAttributedString(string: mark, attributes: attributes)
-        line.append(NSAttributedString(string: " ", attributes: space))
-        line.append(NSAttributedString(string: text, attributes: attributes))
+        let attributes = drawingAttributes
+        let line = NSMutableAttributedString(string: mark, attributes: attributes.text)
+        line.append(NSAttributedString(string: " ", attributes: attributes.space))
+        line.append(NSAttributedString(string: text, attributes: attributes.text))
         return line
     }
 
@@ -81,9 +101,8 @@ final class TextCell: NSTableCellView {
         let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
         guard mark.isEmpty else { return markedLine.draw(with: textRect, options: options) }
         guard !text.isEmpty else { return }
-        var attributes = attributes
-        attributes[.foregroundColor] = drawnColor
-        (text as NSString).draw(with: textRect, options: options, attributes: attributes)
+        (text as NSString).draw(
+            with: textRect, options: options, attributes: drawingAttributes.text)
     }
 
     override func isAccessibilityElement() -> Bool { true }

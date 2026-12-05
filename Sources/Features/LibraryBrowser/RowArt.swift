@@ -1,3 +1,4 @@
+import AppKit
 import Artwork
 import CoreGraphics
 import Foundation
@@ -56,6 +57,9 @@ final class RowArt {
     /// The art the rows on screen show.
     var wanted: () -> Set<ArtworkKey> = { [] }
     var loaded: (ArtworkKey, CGImage) -> Void = { _, _ in }
+    /// The image each art's cells draw, while any does, so an album's rows share one and its
+    /// drawing caches instead of each fill making its own.
+    private var drawn: [ArtworkKey: DrawnImage] = [:]
 
     /// Images at most `pixels` on their longer side, read by `read` and kept in `thumbnails`.
     init(pixels: Int, read: @escaping ArtRead, thumbnails: ThumbnailStore?) {
@@ -85,6 +89,19 @@ final class RowArt {
         return nil
     }
 
+    /// `image`, the art `key` names, as the cells draw it.
+    func drawable(_ image: CGImage, _ key: ArtworkKey) -> NSImage {
+        if let shared = drawn[key], shared.source == ObjectIdentifier(image),
+            let drawable = shared.image
+        {
+            return drawable
+        }
+        if drawn.count >= 2 * Self.cachedImages { drawn = drawn.filter { $0.value.image != nil } }
+        let drawable = NSImage(cgImage: image, size: .zero)
+        drawn[key] = DrawnImage(image: drawable, source: ObjectIdentifier(image))
+        return drawable
+    }
+
     private func loadNext() {
         guard loading.count < filesReadAtOnce, !requests.waiting.isEmpty else { return }
         // Read once a pass: it reads the rows on screen.
@@ -109,5 +126,17 @@ final class RowArt {
             }
             loadNext()
         }
+    }
+}
+
+/// An image the cells draw, kept only while one does, and the decoded image it wraps, which it
+/// holds, so the identifier stays that image's while it's kept.
+private final class DrawnImage {
+    weak var image: NSImage?
+    let source: ObjectIdentifier
+
+    init(image: NSImage, source: ObjectIdentifier) {
+        self.image = image
+        self.source = source
     }
 }
