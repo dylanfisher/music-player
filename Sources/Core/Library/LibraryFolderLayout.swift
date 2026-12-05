@@ -79,21 +79,30 @@ private func fileName(stem: String, extension ext: String) -> String {
 /// scanner skips it. Trailing dots and spaces go too, which SMB servers drop or refuse. The
 /// result is cut, at a whole character, to `maxBytes` of UTF-8, and may be empty.
 func safeName(_ text: String, maxBytes: Int) -> String {
-    let unsafe = Set("/\\*?\"<>|")
-    let colons = text.precomposedStringWithCanonicalMapping
-        .replacingOccurrences(of: #"\s*:\s+"#, with: " - ", options: .regularExpression)
-        .replacingOccurrences(of: ":", with: "-")
+    let composed = text.precomposedStringWithCanonicalMapping
+    // Most names have no colon, and both replacements need one. By its bytes, since a colon a
+    // combining mark follows isn't a `Character` of its own.
+    let colons =
+        composed.utf8.contains(UInt8(ascii: ":"))
+        ? composed
+            .replacingOccurrences(of: #"\s*:\s+"#, with: " - ", options: .regularExpression)
+            .replacingOccurrences(of: ":", with: "-")
+        : composed
     var name = String(
         colons.compactMap { character -> Character? in
-            if unsafe.contains(character) { return "_" }
+            if unsafeNameCharacters.contains(character) { return "_" }
             if character.unicodeScalars.allSatisfy({ $0.properties.generalCategory == .control }) {
                 return nil
             }
             return character
         })
-    let edges = CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines)
-    name = name.trimmingCharacters(in: edges)
+    name = name.trimmingCharacters(in: nameEdges)
     while name.utf8.count > maxBytes { name.removeLast() }
     // Cutting can leave a space or a dot at the end.
-    return name.trimmingCharacters(in: edges)
+    return name.trimmingCharacters(in: nameEdges)
 }
+
+/// What `safeName` makes `_`.
+private let unsafeNameCharacters = Set<Character>("/\\*?\"<>|")
+/// What `safeName` trims from both ends.
+private let nameEdges = CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines)

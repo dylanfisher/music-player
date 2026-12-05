@@ -105,3 +105,63 @@ func aTagThatNamesAPathStaysOneComponent(_ hostile: String) {
     #expect(name.utf8.count <= 255)
     #expect(name.hasSuffix("." + String(repeating: "e", count: 16)))
 }
+
+/// `safeName` before it skipped the colon replacements for a name without one (ADR 0231), kept
+/// to compare the fast path against.
+private func safeNameAsItWas(_ text: String, maxBytes: Int) -> String {
+    let unsafe = Set("/\\*?\"<>|")
+    let colons = text.precomposedStringWithCanonicalMapping
+        .replacingOccurrences(of: #"\s*:\s+"#, with: " - ", options: .regularExpression)
+        .replacingOccurrences(of: ":", with: "-")
+    var name = String(
+        colons.compactMap { character -> Character? in
+            if unsafe.contains(character) { return "_" }
+            if character.unicodeScalars.allSatisfy({ $0.properties.generalCategory == .control }) {
+                return nil
+            }
+            return character
+        })
+    let edges = CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines)
+    name = name.trimmingCharacters(in: edges)
+    while name.utf8.count > maxBytes { name.removeLast() }
+    return name.trimmingCharacters(in: edges)
+}
+
+@Test func safeNamesWithAndWithoutAColonAreAsTheyWere() {
+    let fixed: [(String, Int, String)] = [
+        ("Plain Title", 255, "Plain Title"),
+        ("Café del Mar", 255, "Café del Mar"),
+        ("Cafe\u{301} decomposed", 255, "Café decomposed"),
+        ("Act 1: Overture", 255, "Act 1 - Overture"),
+        ("Act 1 :Overture", 255, "Act 1 -Overture"),
+        ("5:40", 255, "5-40"),
+        (":\u{301} accented colon", 255, ":\u{301} accented colon"),
+        ("日本語: タイトル", 255, "日本語 - タイトル"),
+        ("Ünïcödé/Name?", 255, "Ünïcödé_Name_"),
+        ("Tab\there", 255, "Tabhere"),
+        ("trailing :", 255, "trailing -"),
+        ("🎵 Song 🎶", 255, "🎵 Song 🎶"),
+        ("ÉÉÉÉ", 5, "ÉÉ"),
+        ("a: b", 3, "a -"),
+        ("\u{FF1A}fullwidth", 255, "\u{FF1A}fullwidth"),
+        ("...", 255, ""),
+    ]
+    for (text, maxBytes, expected) in fixed {
+        #expect(safeName(text, maxBytes: maxBytes) == expected, "\(text)")
+        #expect(safeNameAsItWas(text, maxBytes: maxBytes) == expected, "\(text)")
+    }
+    var generator = SystemRandomNumberGenerator()
+    let pieces = [
+        "a", "Z", " ", ":", " : ", ".", "/", "?", "é", "e\u{301}", "\u{301}", "日", "🎵", "\t",
+        "\n", "\u{0}", "\u{7F}", "\u{FF1A}", "\u{A0}", "\u{2003}", "-", "*", "|",
+    ]
+    for _ in 0..<5000 {
+        let text = (0..<Int.random(in: 0...12, using: &generator)).map { _ in
+            pieces.randomElement(using: &generator)!
+        }.joined()
+        let maxBytes = Int.random(in: 1...20, using: &generator)
+        #expect(
+            safeName(text, maxBytes: maxBytes) == safeNameAsItWas(text, maxBytes: maxBytes),
+            "\(text.unicodeScalars.map { String($0.value, radix: 16) })")
+    }
+}
