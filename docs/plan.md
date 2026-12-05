@@ -542,13 +542,21 @@ links aren't covered. Speedups are measured in 98h. Cost: about 200k tokens for 
 implementer, 78k for one review, one fix round.
 
 #### 98f. Web remote and local network (ADR 0235)
-- [ ] P3: the token hash in hex from a table. P4: the page's gzip bodies made once at start;
+- [x] P3: the token hash in hex from a table. P4: the page's gzip bodies made once at start;
       list bodies compressed on the handler task, not the server queue.
-- [ ] P6: the file server's chunks read without zero-filling, the next chunk read while one sends.
-- [ ] P7: `HTTPHead` token bytes from a table, names compared without lowercasing per lookup.
-- [ ] P8: `RemoteLibrary` answers a matching `If-None-Match` before counting; one encoder per
+- [x] P6: the file server's chunks read without zero-filling, the next chunk read while one sends.
+- [x] P7: `HTTPHead` token bytes from a table, names compared without lowercasing per lookup.
+- [x] P8: `RemoteLibrary` answers a matching `If-None-Match` before counting; one encoder per
       hub; no extra `Array` copies of bodies.
-- [ ] `XMLTree` checks the DOCTYPE without an uppercased copy of the document.
+- [x] `XMLTree` checks the DOCTYPE without an uppercased copy of the document.
+
+Result: landed 2026-12-04 as 0.58.6. Done except answering a matching `If-None-Match` before
+counting. A track list whose offset is past the count gets a 400 today, and checking the tag
+first would answer it with a 304. The JSON encoder is made once per run of the event loop, not
+per hub, since a cancelled loop can briefly overlap the next. `HTTPSResponse.body` is now
+`Data`. A file that shrinks mid-send can be seen one chunk sooner, which was already a race.
+Speedups are measured in 98h. Cost: about 150k tokens for the implementer, 107k for a
+correctness and a security review, no fix round.
 
 #### 98g. Queries and the build, measured (ADR 0236)
 Runs alone, after 98a–98f land, and keeps each change only if `./scripts/bench` shows a gain
