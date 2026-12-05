@@ -562,13 +562,24 @@ correctness and a security review, no fix round.
 #### 98g. Queries and the build, measured (ADR 0236)
 Runs alone, after 98a–98f land, and keeps each change only if `./scripts/bench` shows a gain
 and no row regresses.
-- [ ] R5: the albums pane reads each album's year once through a grouped join.
-- [ ] R6: covering indexes for the genre-only albums pane and the list totals, within the
+- [x] R5: the albums pane reads each album's year once through a grouped join.
+- [x] R6: covering indexes for the genre-only albums pane and the list totals, within the
       database-size budget.
-- [ ] W6: `PRAGMA optimize` after a finished whole scan.
-- [ ] R4: the remote's track windows slice a cached sorted id list keyed by the change stamp.
-- [ ] `-package-cmo` (or `-cross-module-optimization`) on the Core and Primitives targets,
+- [x] W6: `PRAGMA optimize` after a finished whole scan.
+- [x] R4: the remote's track windows slice a cached sorted id list keyed by the change stamp.
+- [x] `-package-cmo` (or `-cross-module-optimization`) on the Core and Primitives targets,
       if the universal release build takes it.
+
+Result: landed 2026-12-04 as 0.58.7. Done except W6 and the list totals index. R5 sorts the
+year `NULLS LAST` so its subquery runs once a row; the grouped join made filtered panes up to
+150 times slower. R6 adds `tracks (genre_id, album_id)` (47.4 to 48.0 MB), and a pane whose
+conditions are on tracks alone runs without the joins. The totals index cut a cached read from
+21 to 19 ms, which no row shows. W6 is dropped: on first run it analyzes every table, which
+changes query plans across the app, and macOS 12's SQLite decides differently. R4: the remote's
+whole-library ranges went from 76 to 0.8 ms p95. The build uses `-cross-module-optimization`
+(the code has no `package` declarations): a few percent on many rows, none worse, and the arm64
+app grows 26.4 to 27.5 MB. Cost: about 194k tokens for the implementer, 60k for one review, no
+fix round.
 
 #### 98h. Review
 - [ ] A/B of every bench row, main against `89d5cf57`, alternating, on a quiet machine, written
