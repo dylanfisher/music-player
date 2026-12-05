@@ -20,6 +20,9 @@ struct FileHasher {
     private let payload: [Range<Int>]
     /// Where the next block must start: the bytes so far, from the file's start.
     private(set) var offset = 0
+    /// What `hash` reads into, made by its first call and kept for the rest: a copy hashes once
+    /// for each range it keeps.
+    private var buffer: [UInt8] = []
 
     init(payload: [Range<Int>]) {
         self.payload = payload
@@ -48,11 +51,16 @@ struct FileHasher {
     ) throws(TagWriteError) {
         // A copy asks for the bytes before each range it keeps, most often none.
         if let end, end <= offset { return }
-        // Not zeroed: only the bytes a read fills are hashed, and a write hashes more than once,
-        // so a small file would otherwise pay to zero all of it each time.
-        var buffer = [UInt8](unsafeUninitializedCapacity: hashReadBytes) { _, count in
-            count = hashReadBytes
-        }
+        // Made once, not zeroed: only the bytes a read fills are hashed, and a write hashes
+        // more than once, so a small file would otherwise pay to zero all of it each time.
+        // Taken out of the hasher while it's read into, as `update` changes the hasher.
+        var buffer =
+            self.buffer.isEmpty
+            ? [UInt8](unsafeUninitializedCapacity: hashReadBytes) { _, count in
+                count = hashReadBytes
+            } : self.buffer
+        self.buffer = []
+        defer { self.buffer = buffer }
         while end.map({ offset < $0 }) ?? true {
             let want = min(hashReadBytes, (end ?? .max) - offset)
             let count = buffer.withUnsafeMutableBytes {
