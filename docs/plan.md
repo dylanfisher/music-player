@@ -487,19 +487,29 @@ panel open. Speedups are measured in 98h. Cost: about 223k tokens for the implem
 for one review, no fix round.
 
 #### 98d. Playback, analysis, tags read, spectrum and Now Playing (ADR 0233)
-- [ ] A1: Analyze Library skips the spectrogram bookkeeping its measures don't use. A2: row maxima
+- [x] A1: Analyze Library skips the spectrogram bookkeeping its measures don't use. A2: row maxima
       in 8 strided `vDSP_vmax` calls. A3: analysis reads 32k frames a call. A4a: a stereo window
       with identical channels reuses channel 0's power.
-- [ ] M1: an MP3 opened for playback finds its audio start from the ID3 header size, not a full
+- [x] M1: an MP3 opened for playback finds its audio start from the ID3 header size, not a full
       tag parse. M2–M4: Vorbis comment keys uppercased in one ASCII pass, UTF-8 decoded without
       Foundation where byte-identical, ID3 frame ids as integers, no per-call arrays in
       `Bytes.matches` and `MPEGFrameHeader`.
-- [ ] P1: `HALRender`'s gain and fade switch on sample kind once per buffer, same double math,
+- [x] P1: `HALRender`'s gain and fade switch on sample kind once per buffer, same double math,
       still lock- and allocation-free. `OutputConverter` reads 32k frames a call.
-- [ ] Spectrum: setters redraw only on a change; the color map fills through a `UInt32` buffer;
+- [x] Spectrum: setters redraw only on a change; the color map fills through a `UInt32` buffer;
       the decibel scale is drawn from a cached image.
-- [ ] Now Playing bar: skips assignments that match what's shown; the play symbol is rebuilt only
+- [x] Now Playing bar: skips assignments that match what's shown; the play symbol is rebuilt only
       when playing flips. `ConfigStore` answers `isOn` without a JSON round trip.
+
+Result: landed 2026-12-04 as 0.58.3. Done except four items that couldn't be shown to keep
+behavior. The UTF-8 decode without Foundation isn't proven identical on macOS 12. The
+converter's 32k reads change its read-ahead and make the first read before sound larger on a
+NAS (ADR 0078). The decibel scale draws only on resize, and an image would differ at
+fractional offsets. The `TrackTags` key path change wasn't simple. M1 still walks the ID3 frame
+headers, skipping only their contents, so a malformed tag fails as before. The first frame is
+sought in 2 KB before the 64 KB read, and the scan shares this search. Analysis output is
+byte-identical on every fixture. Speedups are measured in 98h. Cost: about 228k tokens for the
+implementer, 74k for one review, no fix round.
 
 #### 98e. Tag writes and Discogs (ADR 0234)
 - [ ] D1: a file's planning and read-back share one read window per source.
