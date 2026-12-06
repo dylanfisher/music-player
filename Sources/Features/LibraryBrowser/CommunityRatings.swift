@@ -13,7 +13,11 @@ final class CommunityRatings {
     static let refreshSeconds = 3_600.0
 
     /// The calls to the service as set now; nil while its address or token isn't set.
-    var service: () -> CommunityService? = { nil }
+    /// Setting it fetches if the column shows: at launch the table's layout can report the
+    /// column before the app sets the service.
+    var service: () -> CommunityService? = { nil } {
+        didSet { refresh() }
+    }
     /// Logs a failure and shows it in the status bar.
     var report: (String) -> Void = { _ in }
     /// Hears that a fetch's values are in the index, for the table to read again.

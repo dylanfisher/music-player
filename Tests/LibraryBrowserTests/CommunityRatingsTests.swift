@@ -106,3 +106,15 @@ private func communityRatings(_ calls: CommunityCalls, set: Bool = true) -> Comm
     #expect(calls.reports.first?.hasPrefix("couldn't read the community ratings: ") == true)
     #expect(calls.reports.first?.contains("192.168.1.20") == true)
 }
+
+@MainActor
+@Test func settingTheServiceWhileTheColumnShowsFetches() async {
+    let calls = CommunityCalls()
+    // At launch the table's layout can report the column before the app sets the service.
+    let ratings = communityRatings(calls, set: false)
+    ratings.show(true)
+    ratings.service = communityRatings(calls).service
+    for _ in 0..<1_000 where calls.stored == 0 { await Task.yield() }
+    ratings.show(false)
+    #expect(calls.calls == ["release ids", "ask [9, 10]", "replace [9, 10]"])
+}
