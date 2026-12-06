@@ -66,3 +66,23 @@ private func fetched(_ release: Int, _ average: Double, votes: Int) -> Community
     let rows = try index.rows(ids: [try #require(ids["b"]), try #require(ids["c"])])
     #expect(rows.map(\.communityRating) == [nil, CommunityRating(average: 4.5, votes: 3)])
 }
+
+@Test func aReleaseWithAMasterReadsTheMastersRating() throws {
+    let (index, ids) = try ratedLibrary()
+    var listed = fetched(9, 4.45, votes: 86)
+    listed.master = CommunityValues.Master(
+        masterID: 723, ratingAverage: 4.46, ratingCount: 1156, versionsRated: 11,
+        versionsChosen: 11)
+    // The service has no vote for the master or the release: no rating, not the release's.
+    var unrated = fetched(10, 4, votes: 1)
+    unrated.master = CommunityValues.Master(
+        masterID: 724, ratingAverage: nil, ratingCount: nil, versionsRated: 0,
+        versionsChosen: nil)
+    try index.replaceCommunityRatings([listed, unrated, fetched(1234, 3.5, votes: 2)])
+    let names = ["b", "c", "a"]
+    let rows = try index.rows(ids: try names.map { try #require(ids[$0]) })
+    let byName = Dictionary(uniqueKeysWithValues: rows.map { ($0.title, $0.communityRating) })
+    #expect(byName["b"] == CommunityRating(average: 4.46, votes: 1156))
+    #expect(byName["c"] == .some(nil))
+    #expect(byName["a"] == CommunityRating(average: 3.5, votes: 2))
+}

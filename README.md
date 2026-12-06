@@ -67,9 +67,11 @@ Runs on macOS 12 and later, so a 2015 MacBook Pro is the oldest supported machin
   ([ADR 0217](docs/decisions/0217-an-artists-discography.md)). A discography also sorts by
   its column headers, and the Downloads window acts on several selected jobs at once
   ([ADR 0218](docs/decisions/0218-sorting-by-header-and-several-downloads.md)). The track
-  table's **Discogs Rating** column, from its header's menu, shows each release's Discogs
-  community rating and votes as the service's sync stored them, fetched while the column
-  shows ([ADR 0227](docs/decisions/0227-the-community-rating-column.md)). Rename Column…, first
+  table's **Discogs Rating** column, from its header's menu, shows the Discogs community rating and votes of
+  each release's master, as its page on Discogs shows them, or the release's own when it has
+  no master, as the service's sync stored them, fetched while the column shows
+  (ADRs [0227](docs/decisions/0227-the-community-rating-column.md),
+  [0242](docs/decisions/0242-the-rating-column-shows-the-master.md)). Rename Column…, first
   in a header's menu, gives a track table column a title of your own, kept in the config file
   ([ADR 0239](docs/decisions/0239-renaming-a-track-column.md)).
 - **Sync Folder** (Settings): Macs that play the same library on a share share their plays,

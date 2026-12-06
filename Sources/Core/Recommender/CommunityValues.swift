@@ -67,12 +67,13 @@ package struct CommunityValues: Equatable, Sendable, Decodable {
 
     /// The rating of the release's master, as Discogs shows it on a master's page (the
     /// service's ADR 0038): `/v1/community` sends it with every row, the recommendations don't.
-    struct Master: Equatable, Sendable, Decodable {
+    package struct Master: Equatable, Sendable, Decodable {
         var masterID: Int
         /// The votes' mean over the versions counted, and the votes summed; both nil while no
-        /// version counted has a vote.
-        var ratingAverage: Double?
-        var ratingCount: Int?
+        /// version counted has a vote. Until the master's versions are listed they are the
+        /// release's own.
+        package var ratingAverage: Double?
+        package var ratingCount: Int?
         var versionsRated: Int
         /// How many versions the mean is over; nil until the master's versions are listed.
         var versionsChosen: Int?
@@ -85,7 +86,18 @@ package struct CommunityValues: Equatable, Sendable, Decodable {
             case versionsChosen = "versions_chosen"
         }
 
-        init(from decoder: any Decoder) throws {
+        init(
+            masterID: Int, ratingAverage: Double?, ratingCount: Int?, versionsRated: Int,
+            versionsChosen: Int?
+        ) {
+            self.masterID = masterID
+            self.ratingAverage = ratingAverage
+            self.ratingCount = ratingCount
+            self.versionsRated = versionsRated
+            self.versionsChosen = versionsChosen
+        }
+
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             masterID = try container.decode(Int.self, forKey: .masterID)
             ratingAverage = try container.decode(Double?.self, forKey: .ratingAverage)
@@ -100,7 +112,7 @@ package struct CommunityValues: Equatable, Sendable, Decodable {
     package var checkedAt: Int?
     package var values: Values?
     /// Nil when the catalog has no master for the release, and in a recommended album's row.
-    var master: Master?
+    package var master: Master?
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case releaseID = "release_id"
