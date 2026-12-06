@@ -70,8 +70,6 @@ final class GeneralPane: NSViewController, NSTextFieldDelegate, NSMenuDelegate {
     private(set) var restoreButton: NSButton?
     private let backUpSpinner = NSProgressIndicator()
     private(set) var snapshotList: SnapshotList?
-    /// The Media Keys section's checkbox, nil in a pane without that section (ADR 0229).
-    private(set) var playKeyBox: NSButton?
     /// Counts the database's reads, so an older one that ends later shows nothing.
     private var databaseReads = 0
     /// The template rows' lines under their fields, saying why the text typed isn't saved,
@@ -154,7 +152,6 @@ final class GeneralPane: NSViewController, NSTextFieldDelegate, NSMenuDelegate {
         for row in rows { addRow(row, to: grid) }
         if section == .browsing { addHealthRow(to: grid) }
         if section == .database { addSnapshotRows(to: grid) }
-        if section == .mediaKeys { addPlayKeyRow(to: grid) }
         grid.column(at: 0).xPlacement = .trailing
         grid.rowAlignment = .firstBaseline
         return grid
@@ -289,47 +286,6 @@ final class GeneralPane: NSViewController, NSTextFieldDelegate, NSMenuDelegate {
 
     @objc private func showHealth() { actions.showHealth() }
 
-    /// The checkbox that turns off the macOS service that opens Apple Music from the Play key,
-    /// with what it does under it as a setting's summary is.
-    private func addPlayKeyRow(to grid: NSGridView) {
-        let box = NSButton(
-            checkboxWithTitle: PlayKeySetting.title, target: self,
-            action: #selector(toggledPlayKey(_:)))
-        playKeyBox = box
-        let summary = NSTextField(wrappingLabelWithString: PlayKeySetting.summary)
-        summary.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        summary.textColor = .secondaryLabelColor
-        summary.preferredMaxLayoutWidth = Self.summaryWidth
-        let indented = NSStackView(views: [summary])
-        indented.edgeInsets.left = Self.checkboxIndent
-        let cell = NSStackView(views: [box, indented])
-        cell.orientation = .vertical
-        cell.alignment = .leading
-        cell.spacing = 2
-        grid.addRow(with: [NSGridCell.emptyContentView, cell])
-    }
-
-    /// Shows whether the service is off, read from the system, since it can change outside
-    /// the app; a pane without the Media Keys section reads nothing.
-    func showPlayKey() {
-        guard let box = playKeyBox else { return }
-        do {
-            box.state = try actions.playKeyStopped() ? .on : .off
-            box.isEnabled = true
-        } catch {
-            logger.error("couldn't read whether the Play key opens Apple Music: \(error)")
-            box.isEnabled = false
-            errorLabel.stringValue =
-                "Whether the Play key opens Apple Music couldn't be read: \(error)"
-            errorLabel.isHidden = false
-        }
-    }
-
-    @objc private func toggledPlayKey(_ box: NSButton) {
-        attempt { try actions.stopPlayKey(box.state == .on) }
-        showPlayKey()
-    }
-
     /// The index's path and size, and a button to show it in Finder, at the top of the Database section.
     private func addIndexRow(to grid: NSGridView) {
         let path = NSTextField(labelWithString: "")
@@ -405,7 +361,6 @@ final class GeneralPane: NSViewController, NSTextFieldDelegate, NSMenuDelegate {
     override func viewWillAppear() {
         super.viewWillAppear()
         Task { await showDatabase() }
-        showPlayKey()
     }
 
     @objc private func revealIndex() { actions.revealIndex() }

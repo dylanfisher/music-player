@@ -1,7 +1,7 @@
 # 0237. Stopping the Play key at once
 
 - **Date:** 2026-12-04
-- **Status:** accepted
+- **Status:** superseded by `0241-leaving-the-play-key-to-macos.md`
 - **Amends:** [0229](0229-stopping-the-play-key-opening-apple-music.md) (the change takes
   effect at the next login)
 

@@ -28,7 +28,7 @@ public final class SettingsWindowController: NSObject, NSToolbarDelegate {
         var sections: [GeneralModel.Section] {
             switch self {
             case .general, .tagging, .shortcuts: []
-            case .playback: [.output, .playCounts, .mediaKeys]
+            case .playback: [.output, .playCounts]
             case .appearance: [.theme, .trackTable]
             case .toolbar: [.titles, .toolbarStatus, .statusBar]
             case .library: [.libraryFolder, .browsing, .database]

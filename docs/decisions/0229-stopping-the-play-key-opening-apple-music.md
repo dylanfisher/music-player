@@ -1,7 +1,7 @@
 # 0229. Stopping the Play key opening Apple Music
 
 - **Date:** 2026-12-03
-- **Status:** accepted
+- **Status:** superseded by `0241-leaving-the-play-key-to-macos.md`
 - **Amended by:** [0237](0237-stopping-the-play-key-at-once.md): turning the service off also
   unloads it, so it takes effect at once, not at the next login.
 - **See also:** [0093](0093-signal-path-stages-sonos-groups-receiver-keys.md) (the volume

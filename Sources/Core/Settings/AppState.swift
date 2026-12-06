@@ -59,9 +59,6 @@ public struct AppState: SettingsSchema {
     public let askedForAccessibility = Setting(
         "receiver.askedForAccessibility", title: "Asked for Accessibility", default: false,
         "Whether the system's Accessibility prompt was shown for the volume keys.")
-    public let askedAboutPlayKey = Setting(
-        "mediaKeys.askedAboutPlayKey", title: "Asked About the Play Key", default: false,
-        "Whether the app asked, at a launch, to stop the Play key opening Apple Music.")
     public let queueWidth = Setting(
         "window.queueWidth", title: "Queue Width", default: 220, range: queueWidthRange,
         "Width of the queue, in points.")

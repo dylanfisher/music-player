@@ -50,8 +50,7 @@ private func settingsPane(
             rescanNow: {}, rescanFolders: { _ in }, outputs: { [] }, searchOutputs: {},
             searchingOutputs: { false }, chooseOutput: { _ in }, showHealth: {},
             libraryDatabase: { database },
-            revealIndex: revealIndex, backUpNow: backUpNow, restoreSnapshot: restore,
-            playKeyStopped: { false }, stopPlayKey: { _ in }))
+            revealIndex: revealIndex, backUpNow: backUpNow, restoreSnapshot: restore))
 }
 
 @MainActor @Test func theDatabaseSectionShowsTheIndexAndItsSnapshots() async throws {

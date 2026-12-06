@@ -48,9 +48,7 @@ private func actions(
             indexPath: "/tmp/library.sqlite", indexBytes: 0, snapshots: [], lastProblem: nil)
     },
     revealIndex: @escaping () -> Void = {}, backUpNow: @escaping () async -> Void = {},
-    restoreSnapshot: @escaping (LibraryDatabase.Snapshot) -> Void = { _ in },
-    playKeyStopped: @escaping () throws -> Bool = { false },
-    stopPlayKey: @escaping (Bool) throws -> Void = { _ in }
+    restoreSnapshot: @escaping (LibraryDatabase.Snapshot) -> Void = { _ in }
 ) -> SettingsActions {
     SettingsActions(
         openConfigFile: openConfigFile, revealConfigFile: {}, copyDefaultConfig: {},
@@ -61,8 +59,7 @@ private func actions(
         searchOutputs: {}, searchingOutputs: searchingOutputs, chooseOutput: chooseOutput,
         showHealth: showHealth,
         libraryDatabase: libraryDatabase, revealIndex: revealIndex, backUpNow: backUpNow,
-        restoreSnapshot: restoreSnapshot, playKeyStopped: playKeyStopped,
-        stopPlayKey: stopPlayKey)
+        restoreSnapshot: restoreSnapshot)
 }
 
 private var appearanceChoices: [SettingKind.Choice] {
@@ -308,7 +305,7 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
     let sections = model.sections
     #expect(
         sections.map(\.section) == [
-            .output, .playCounts, .mediaKeys, .sync, .receiver, .downloads, .remote, .folderChanges,
+            .output, .playCounts, .sync, .receiver, .downloads, .remote, .folderChanges,
             .networkFolders,
             .libraryFolder, .browsing, .database, .theme, .trackTable, .titles, .toolbarStatus,
             .statusBar,
@@ -1271,49 +1268,6 @@ private func visibleLabels(in view: NSView) -> [String] {
         sections: SettingsWindowController.Pane.playback.sections)
     _ = playback.view
     #expect(playback.healthButton == nil)
-}
-
-@MainActor @Test func thePlaybackPaneStopsThePlayKeyOpeningAppleMusic() throws {
-    let schema = AppSettings()
-    let model = GeneralModel(
-        settings: schema.settings, searcherInstalled: true, value: { _ in nil },
-        set: { _, _ in }, isBlocked: { false })
-    var stopped = false
-    let pane = GeneralPane(
-        model: model, configPath: nil,
-        actions: actions(playKeyStopped: { stopped }, stopPlayKey: { stopped = $0 }),
-        sections: SettingsWindowController.Pane.playback.sections)
-    _ = pane.view
-    pane.showPlayKey()
-    let box = try #require(pane.playKeyBox)
-    #expect(box.title == PlayKeySetting.title)
-    #expect(box.state == .off)
-    box.state = .on
-    _ = box.target?.perform(box.action, with: box)
-    #expect(stopped)
-    // Read from the system again, which turned it back on outside the app.
-    stopped = false
-    pane.showPlayKey()
-    #expect(box.state == .off)
-    // Only the Playback pane has it.
-    let general = GeneralPane(
-        model: model, configPath: nil, actions: actions(),
-        sections: SettingsWindowController.Pane.library.sections)
-    _ = general.view
-    #expect(general.playKeyBox == nil)
-}
-
-@MainActor @Test func aPlayKeyThatCantBeReadIsShownOff() throws {
-    struct Unreadable: Error {}
-    let model = GeneralModel(
-        settings: AppSettings().settings, searcherInstalled: true, value: { _ in nil },
-        set: { _, _ in }, isBlocked: { false })
-    let pane = GeneralPane(
-        model: model, configPath: nil, actions: actions(playKeyStopped: { throw Unreadable() }),
-        sections: SettingsWindowController.Pane.playback.sections)
-    _ = pane.view
-    pane.showPlayKey()
-    #expect(pane.playKeyBox?.isEnabled == false)
 }
 
 @MainActor @Test func closingTheReceiverDisclosureReturnsTheWindowToItsHeight() throws {

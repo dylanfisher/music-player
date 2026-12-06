@@ -23,11 +23,6 @@ let package = Package(
             swiftSettings: strictSwift
         ),
         .target(
-            name: "LaunchdService",
-            path: "Sources/Primitives/LaunchdService",
-            swiftSettings: strictSwift
-        ),
-        .target(
             name: "DisplayText",
             path: "Sources/Primitives/DisplayText",
             swiftSettings: strictSwift
@@ -317,7 +312,7 @@ let package = Package(
             dependencies: [
                 "Analysis", "Artwork", "CommandLineErrors", "Commands", "Discogs", "DiscogsTagger",
                 "DisplayText",
-                "Downloads", "HALOutput", "KeyChord", "LaunchdService", "Library",
+                "Downloads", "HALOutput", "KeyChord", "Library",
                 "LibraryBrowser", "LocalNetwork", "LocalSocket", "Log", "Metadata", "NowPlaying",
                 "Playback", "PlaylistEditor", "QueueView", "Palette", "Receiver", "Recommendations",
                 "Recommender", "Remote",
@@ -520,11 +515,6 @@ let package = Package(
         .testTarget(
             name: "CacheFolderTests",
             dependencies: ["CacheFolder"],
-            swiftSettings: strictSwift
-        ),
-        .testTarget(
-            name: "LaunchdServiceTests",
-            dependencies: ["LaunchdService"],
             swiftSettings: strictSwift
         ),
         .testTarget(

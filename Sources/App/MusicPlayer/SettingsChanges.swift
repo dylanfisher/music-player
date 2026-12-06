@@ -1,6 +1,5 @@
 import AppKit
 import Commands
-import LaunchdService
 import Library
 import LibraryBrowser
 import Recommender
@@ -370,9 +369,7 @@ extension AppDelegate {
                 restoreSnapshot: { [weak self] snapshot in
                     guard let window = self?.settingsWindow?.window else { return }
                     self?.confirmRestoring(snapshot, over: window)
-                },
-                playKeyStopped: { try LaunchdService.remoteControl.isDisabled() },
-                stopPlayKey: { try LaunchdService.remoteControl.setDisabled($0) }),
+                }),
             remote: RemoteControls(
                 pairing: remote.pairing, devices: { [weak self] in self?.remoteDeviceRegistry() },
                 links: { [weak self] in self?.remote.service?.links }),
