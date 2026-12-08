@@ -562,6 +562,42 @@ Decided up front, each recorded in its part's ADR:
         the halving rule; a clip of frames from generated features (a kick pattern, moving
         bands) to PNGs under `.build/`, with the GPU time per frame, on an environment flag.
       - Amend ADR 0244; `./scripts/bundle release` once.
+- [ ] **99d. The tuning panel** (ADR 0245). The owner saw the flock's pixels jerk on real
+      hardware, so every value that shapes the motion or the picture moves into one registry
+      the renderer reads each frame, with switches that each isolate one suspect for the jerk:
+      the timestep (measured, fixed to whole frame intervals, smoothed), the streaks (lines as
+      before, lines from each particle's previous position, soft anti-aliased sprites), the
+      scene's size cap and upscale filter, the trails, the lens, the orbs' forces and drawing,
+      the camera's orbit, the audio (live, frozen, none, a 120 BPM test pattern) and its
+      smoothing, pause and step one frame. A Visualizer Tuning panel, hidden by default, is
+      built from the registry and shows fps, the worst interval and spread, a frame-time
+      chart, GPU time and the audio meters. Copy Settings and Paste Settings carry the changed
+      values as text both ways, named presets and the current values persist in one file in
+      the app's data folder, holding a key shows the defaults, and `--visualizer-settings`
+      renders a still or the clip with values the owner sent.
+      Implementation plan:
+      - `Tune` (Features/Visualizer): one case per parameter with its label, group, range or
+        choices, default and unit; `TuningValues`, the current values, clamped, with the text
+        format (`identifier = value` lines) that Copy, Paste, the presets file and the launch
+        option share. The renderer, `Orbs` and the shaders read only these; the old statics go.
+      - Shaders: cohesion and separation split from the density force, the flow's scale, the
+        white-hot threshold, a buffer of last frame's positions, the joined-line and sprite
+        draw modes, a nearest upscale filter, all through uniforms.
+      - `VisualizerModel`: the timestep modes, pause and step, `FrameStats` (a 240-frame ring,
+        worst and spread over the last 3 s); `AudioShaping` (live, frozen, none, the pattern
+        moved from the clip test into `TestPattern`, and the smoothing).
+      - `TuningPanelModel` (no AppKit): rows and sections from the registry, set, reset, reset
+        all, copy and paste with a report of what didn't apply, presets, A/B, the readouts'
+        text and throttle. `TuningStore`: the JSON file beside the state file, strict, a file
+        that doesn't decode reported and discarded. `TuningPanel`: a floating non-activating
+        `NSPanel` of collapsible sections, sliders, fields, reset buttons, pop-ups and
+        checkboxes, a strip chart and meters drawn with Core Graphics.
+      - App: Visualizer Tuning in the View menu and the palette, T in the visualizer window;
+        `--visualizer-settings <file>`; `--snapshot-of tuning`.
+      - Tests: the registry, the rows, copy and paste, the store in a temp folder, the
+        timestep modes, the frame statistics, the pattern, A/B, each streak mode renders, the
+        joined lines meet, headroom 1 at the brightness extremes. The clip takes
+        `VISUALIZER_SETTINGS`; GPU ms per streak mode at 1,000,000 particles. ADR 0245.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
