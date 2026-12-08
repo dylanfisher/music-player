@@ -212,10 +212,10 @@ let playbackBenchmarks = [
         budget: Budget(appleSilicon: 3, oldMac: 5, unit: .percentOfCore)
     ) {
         let track = try hiResTrack(in: try defaultPlaybackFixturesDirectory())
-        let (percent, underruns) = try cpuPercent(playing: track, speed: 1, for: cpuSeconds)
+        let (percent, underruns, _) = try cpuPercent(playing: track, speed: 1, for: cpuSeconds)
         // At real-time pace the work comes in short bursts the CPU runs at a low clock; run flat
         // out, the same work shows what decoding itself costs.
-        let (fast, _) = try cpuPercent(playing: track, speed: 20, for: 5)
+        let (fast, _, _) = try cpuPercent(playing: track, speed: 20, for: 5)
         return Measured(
             value: percent,
             notes: [
@@ -224,6 +224,31 @@ let playbackBenchmarks = [
                 String(
                     format: "%.2f percent of a core per second of audio when decoding flat out",
                     fast / 20),
+            ])
+    },
+    Benchmark(
+        name: "playback: CPU while playing 24/192 FLAC with the live analysis on",
+        budget: Budget(appleSilicon: 4, oldMac: 7, unit: .percentOfCore)
+    ) {
+        let track = try hiResTrack(in: try defaultPlaybackFixturesDirectory())
+        let (on, underruns, display) = try cpuPercent(
+            playing: track, speed: 1, for: cpuSeconds, displaying: true)
+        let (off, _, _) = try cpuPercent(playing: track, speed: 1, for: cpuSeconds)
+        guard let display, display.tapped > 0 else {
+            throw BenchError.expected("the live analysis to read what played")
+        }
+        return Measured(
+            value: on,
+            notes: [
+                String(
+                    format:
+                        "%.0f s each, tap on and off, through the null device at real-time pace",
+                    cpuSeconds),
+                String(format: "%.2f percent of a core with the tap off", off),
+                "\(display.tapped) of \(display.frames) display frames had tapped audio",
+                "\(display.onsets) frames with an onset; loudest band \(display.loudestBand)",
+                "underruns: \(underruns) frames",
+                "the old Mac figure is an estimate until its checkpoint",
             ])
     },
     Benchmark(
@@ -236,7 +261,7 @@ let playbackBenchmarks = [
         for (rate, bits) in [(44_100, 16), (96_000, 24)] {
             let track = try sineNoiseTrack(
                 sampleRateHz: rate, bitsPerSample: bits, channels: 2, seconds: 60, in: directory)
-            let (percent, underruns) = try cpuPercent(
+            let (percent, underruns, _) = try cpuPercent(
                 playing: track, speed: 1, for: cpuSeconds, formats: NullDevice.float48k)
             worst = max(worst, percent)
             notes.append(
@@ -363,15 +388,67 @@ let playbackBenchmarks = [
 ]
 
 /// CPU time over wall time while `track` plays on repeat, after a warm-up, and the underrun
-/// frames meanwhile.
+/// frames meanwhile. `displaying` reads the live analysis as a display would, from before the
+/// warm-up, and returns what it drew.
 private func cpuPercent(
-    playing track: URL, speed: Double, for duration: Double, formats: DeviceFormats? = nil
-) throws -> (Double, Int) {
+    playing track: URL, speed: Double, for duration: Double, formats: DeviceFormats? = nil,
+    displaying: Bool = false
+) throws -> (Double, Int, LiveDisplay.Drawn?) {
     try playing([track], speed: speed, repeatMode: .all, formats: formats) { session in
+        let display = displaying ? LiveDisplay(session.output.playedAudio) : nil
         Thread.sleep(forTimeInterval: 2)
         let start = cpuTimeSeconds()
         let wall = seconds { Thread.sleep(forTimeInterval: duration) }
-        return ((cpuTimeSeconds() - start) / wall * 100, session.underrunFrames())
+        let percent = (cpuTimeSeconds() - start) / wall * 100
+        return (percent, session.underrunFrames(), display?.stop())
+    }
+}
+
+/// A display reading the live analysis at 120 frames a second on a thread of its own, as the
+/// visualizer's window does on the main thread.
+private final class LiveDisplay: @unchecked Sendable {
+    struct Drawn {
+        var frames: Int
+        /// Frames whose features came from tapped audio.
+        var tapped: Int
+        /// Frames with an onset in any group: a steady tone should raise none after its start.
+        var onsets: Int
+        /// The band loudest in the last frame: the fixture's 997 Hz sine is in band 8.
+        var loudestBand: Int
+    }
+    static let framesPerSecond = 120.0
+
+    // `lock` guards `running` and `drawn`; the analysis belongs to the display's thread.
+    private let lock = NSLock()
+    private var running = true
+    private var drawn = Drawn(frames: 0, tapped: 0, onsets: 0, loudestBand: 0)
+    private let done = DispatchSemaphore(value: 0)
+
+    init(_ audio: (any PlayedAudio)?) {
+        let thread = Thread { [self] in
+            let analysis = LiveAnalysis(audio)
+            analysis.isTapping = true
+            while lock.withLock({ running }) {
+                let features = analysis.features(now: ProcessInfo.processInfo.systemUptime)
+                lock.withLock {
+                    drawn.frames += 1
+                    if features.isTapped { drawn.tapped += 1 }
+                    if features.onsets.max() == 1 { drawn.onsets += 1 }
+                    let bands = features.bands
+                    drawn.loudestBand = (0..<16).max { bands[$0] < bands[$1] } ?? 0
+                }
+                Thread.sleep(forTimeInterval: 1 / Self.framesPerSecond)
+            }
+            analysis.isTapping = false
+            done.signal()
+        }
+        thread.start()
+    }
+
+    func stop() -> Drawn {
+        lock.withLock { running = false }
+        done.wait()
+        return lock.withLock { drawn }
     }
 }
 
@@ -387,11 +464,15 @@ private func cpuTimeSeconds() -> Double {
 /// `updates` is guarded by `lock`.
 private final class Session: @unchecked Sendable {
     let device: NullDevice
+    let output: DeviceOutput
     private let lock = NSLock()
     private var updates: [PlaybackUpdate] = []
     private let finished = DispatchSemaphore(value: 0)
 
-    init(device: NullDevice) { self.device = device }
+    init(device: NullDevice, output: DeviceOutput) {
+        self.device = device
+        self.output = output
+    }
 
     func record(_ update: PlaybackUpdate) {
         lock.withLock { updates.append(update) }
@@ -441,7 +522,7 @@ private func playing<T>(
     let output = try DeviceOutput(
         DeviceChoice(provider: device, digitalVolume: false, gain: 1, formats: nil))
     let engine = PlaybackEngine(output: output)
-    let session = Session(device: device)
+    let session = Session(device: device, output: output)
     let started = DispatchSemaphore(value: 0)
     let listening = Task.detached {
         let updates = await engine.updates()

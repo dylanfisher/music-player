@@ -1,0 +1,218 @@
+import Accelerate
+
+/// One frame of what the live analysis heard, for a display drawn each frame (ADR 0243). Each
+/// value runs from 0 to 1.
+public struct LiveFeatures: Sendable, Equatable {
+    /// Energy in 16 bands spaced evenly in log frequency from 30 Hz to 16 kHz, lowest first, on
+    /// a dB scale, risen to fast and fallen from slowly.
+    public var bands: SIMD16<Float>
+    /// The loudness of the last window, on a dB scale, smoothed as the bands are.
+    public var level: Float
+    /// Low (30–213 Hz), mid (213 Hz–2.25 kHz) and high (2.25–16 kHz) onsets, each 1 at an onset
+    /// and decaying after it.
+    public var onsets: SIMD3<Float>
+    /// False while nothing that has played was tapped: an output with no tap, a DoP stream, the
+    /// tap just turned on. Every value is 0 then, and the display shows nothing rather than
+    /// silence.
+    public var isTapped: Bool
+
+    /// Nothing tapped.
+    static let untapped = LiveFeatures(
+        bands: .zero, level: 0, onsets: .zero, isTapped: false)
+}
+
+/// Turns mono samples into `LiveFeatures`: a 1024-point FFT every 256 samples, about every
+/// 5.5 ms at the 44.1 or 48 kHz the tap delivers. Time constants are in seconds, so the result
+/// doesn't depend on the rate. Value in, value out: it holds no device, and after its buffers
+/// are made it allocates nothing.
+final class LiveAnalyzer {
+    static let points = 1024
+    static let hopSamples = 256
+    static let bandCount = 16
+    static let lowestHz = 30.0
+    static let highestHz = 16_000.0
+    /// The band groups the onsets come from: low, mid and high.
+    static let groups = [0..<5, 5..<11, 11..<16]
+    /// Where the bands' and level's dB scale starts; 0 dB, a full-scale sine, is 1.
+    static let floorDB: Float = -70
+    static let attackSeconds = 0.01
+    static let releaseSeconds = 0.3
+    /// How fast an onset's pulse decays.
+    static let pulseSeconds = 0.15
+    /// How fast the onset threshold follows the flux.
+    static let thresholdSeconds = 0.5
+    /// The flux an onset needs: this much over the recent mean, and at least `minimumFlux`, a
+    /// rise of a fifth of the scale in one band, so silence and steady tones give none.
+    static let thresholdRatio: Float = 1.5
+    static let minimumFlux: Float = 0.2
+    /// After an onset its group waits this long, so one hit that rises over two hops counts once.
+    static let refractorySeconds = 0.06
+
+    private let fft = PowerSpectrum(points: points)
+    private var window = [Float](repeating: 0, count: points)
+    private var sinceHop = 0
+    private var power = [Float](repeating: 0, count: points / 2)
+    /// The bins each band sums at `rateHz`; empty for a band under two bins wide, which the
+    /// bins can't tell from its neighbors, so it reads the DFT at its middle instead: the window
+    /// times a cosine and a sine there, `points` of each in `middleCosines` and `middleSines`.
+    private var bandBins = [Range<Int>](repeating: 0..<0, count: bandCount)
+    private var middleCosines = [Float](repeating: 0, count: bandCount * points)
+    private var middleSines = [Float](repeating: 0, count: bandCount * points)
+    private var rateHz = 0.0
+    private var attack: Float = 0
+    private var release: Float = 0
+    private var pulseDecay: Float = 0
+    private var thresholdFollow: Float = 0
+    private var refractoryHops = 0
+    private var raw = SIMD16<Float>.zero
+    private var previousRaw = SIMD16<Float>.zero
+    private var meanFlux = SIMD3<Float>.zero
+    private var quietHops = SIMD3<Int32>.zero
+    private(set) var features = LiveFeatures.untapped
+
+    /// Adds `samples` at `sampleRateHz`. A new rate starts over.
+    func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
+        if sampleRateHz != rateHz { configure(sampleRateHz) }
+        push(samples.count) { target, offset, count in
+            target.update(from: samples.baseAddress! + offset, count: count)
+        }
+    }
+
+    /// Adds `seconds` of silence at the last rate, for time in which nothing played.
+    func addSilence(seconds: Double) {
+        guard rateHz > 0 else { return }
+        push(Int(seconds * rateHz)) { target, _, count in
+            target.update(repeating: 0, count: count)
+        }
+    }
+
+    /// Moves `total` samples into the end of the window, `fill` writing each run of them, and
+    /// analyzes the window every `hopSamples`.
+    private func push(
+        _ total: Int,
+        _ fill: (_ target: UnsafeMutablePointer<Float>, _ offset: Int, _ count: Int) -> Void
+    ) {
+        var offset = 0
+        while offset < total {
+            let count = min(total - offset, Self.hopSamples - sinceHop)
+            window.withUnsafeMutableBufferPointer { window in
+                let base = window.baseAddress!
+                base.update(from: base + count, count: Self.points - count)
+                fill(base + Self.points - count, offset, count)
+            }
+            offset += count
+            sinceHop += count
+            if sinceHop == Self.hopSamples {
+                sinceHop = 0
+                hop()
+            }
+        }
+    }
+
+    /// Forgets everything: nothing is tapped.
+    func reset() {
+        rateHz = 0
+        features = .untapped
+    }
+
+    private func configure(_ rate: Double) {
+        rateHz = rate
+        let binHz = rate / Double(Self.points)
+        let ratio = pow(Self.highestHz / Self.lowestHz, 1 / Double(Self.bandCount))
+        let lastBin = Self.points / 2 - 1
+        for band in 0..<Self.bandCount {
+            let low = Self.lowestHz * pow(ratio, Double(band))
+            let high = low * ratio
+            let first = min(lastBin, Int((low / binHz).rounded(.up)))
+            let end = min(lastBin + 1, Int((high / binHz).rounded(.up)))
+            bandBins[band] = end - first >= 2 ? first..<end : 0..<0
+            let cycles = 2 * Double.pi * sqrt(low * high) / rate
+            for index in 0..<Self.points {
+                let hann = 0.5 * (1 - cos(2 * .pi * Double(index) / Double(Self.points)))
+                middleCosines[band * Self.points + index] = Float(
+                    hann * cos(cycles * Double(index)))
+                middleSines[band * Self.points + index] = Float(hann * sin(cycles * Double(index)))
+            }
+        }
+        let hopSeconds = Double(Self.hopSamples) / rate
+        func follow(_ seconds: Double) -> Float { Float(exp(-hopSeconds / seconds)) }
+        attack = follow(Self.attackSeconds)
+        release = follow(Self.releaseSeconds)
+        pulseDecay = follow(Self.pulseSeconds)
+        thresholdFollow = follow(Self.thresholdSeconds)
+        refractoryHops = Int((Self.refractorySeconds / hopSeconds).rounded(.up))
+        window.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        sinceHop = 0
+        (raw, previousRaw, meanFlux, quietHops) = (.zero, .zero, .zero, .zero)
+        features = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+    }
+
+    private func hop() {
+        window.withUnsafeBufferPointer { window in
+            power.withUnsafeMutableBufferPointer { power in
+                fft.power(of: window.baseAddress!, into: power.baseAddress!)
+            }
+        }
+        previousRaw = raw
+        for band in 0..<Self.bandCount {
+            raw[band] = Self.scaled(bandPower(band) / fft.fullScalePower)
+        }
+        var meanSquare: Float = 0
+        vDSP_measqv(window, 1, &meanSquare, vDSP_Length(Self.points))
+        // A full-scale sine's mean square is a half, which the scale puts at 0 dB.
+        let level = Self.scaled(meanSquare * 2)
+        features.bands = smoothed(features.bands, toward: raw)
+        features.level =
+            level + (features.level - level) * (level > features.level ? attack : release)
+        let rise = (raw - previousRaw).replacing(with: 0, where: raw .< previousRaw)
+        for (group, bands) in Self.groups.enumerated() {
+            var flux: Float = 0
+            for band in bands { flux += rise[band] }
+            let threshold = max(Self.minimumFlux, meanFlux[group] * Self.thresholdRatio)
+            if flux > threshold && quietHops[group] == 0 {
+                features.onsets[group] = 1
+                quietHops[group] = Int32(refractoryHops)
+            } else {
+                features.onsets[group] *= pulseDecay
+                quietHops[group] = max(0, quietHops[group] - 1)
+            }
+            meanFlux[group] = meanFlux[group] * thresholdFollow + flux * (1 - thresholdFollow)
+        }
+    }
+
+    /// The power in `band`, scaled as `vDSP_fft_zrip`'s bins are.
+    private func bandPower(_ band: Int) -> Float {
+        var sum: Float = 0
+        let bins = bandBins[band]
+        guard bins.isEmpty else {
+            power.withUnsafeBufferPointer { power in
+                vDSP_sve(power.baseAddress! + bins.lowerBound, 1, &sum, vDSP_Length(bins.count))
+            }
+            return sum
+        }
+        var real: Float = 0
+        var imaginary: Float = 0
+        let offset = band * Self.points
+        let count = vDSP_Length(Self.points)
+        middleCosines.withUnsafeBufferPointer { cosines in
+            vDSP_dotpr(window, 1, cosines.baseAddress! + offset, 1, &real, count)
+        }
+        middleSines.withUnsafeBufferPointer { sines in
+            vDSP_dotpr(window, 1, sines.baseAddress! + offset, 1, &imaginary, count)
+        }
+        // The FFT's bins hold twice the DFT, so four times its power.
+        return 4 * (real * real + imaginary * imaginary)
+    }
+
+    private func smoothed(_ current: SIMD16<Float>, toward target: SIMD16<Float>) -> SIMD16<Float> {
+        let coefficient = SIMD16<Float>(repeating: release).replacing(
+            with: attack, where: target .> current)
+        return target + (current - target) * coefficient
+    }
+
+    /// A power on the 0-to-1 dB scale.
+    static func scaled(_ power: Float) -> Float {
+        let decibels = 10 * log10(max(power, 1e-12))
+        return min(1, max(0, (decibels - floorDB) / -floorDB))
+    }
+}
