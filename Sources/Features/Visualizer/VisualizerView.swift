@@ -253,7 +253,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
             timestep: tuning.effective.choice(.timestep, as: TimestepMode.self),
             stepSeconds: Double(model.lastStep), features: features,
             occupancy: renderer.occupancy.map(Double.init),
-            director: renderer.direction == nil ? nil : renderer.director.readout,
+            director: tuning.effective.isOn(.director) ? renderer.director.readout : nil,
             gpuName: renderer.device.name,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
     }
