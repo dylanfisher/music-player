@@ -455,7 +455,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-- [ ] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
+- [x] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
       producer in `HALOutput` copies the PCM it queues for the device, downmixed to mono
       Float32, into a second `RingBuffer`, and tells the reader which of it has played
       (`HALRenderConsumedBytes` against its own written count). Nothing is copied while
@@ -491,7 +491,7 @@ Decided up front, each recorded in its part's ADR:
         on generated signals at 44.1 and 48 kHz, `LiveAnalysis` on a stand-in `PlayedAudio`.
       - Bench row "playback: CPU while playing 24/192 FLAC with the live analysis on", its
         budget in the table; ADR 0243.
-- [ ] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
+- [x] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
       feature and a Show Visualizer command, its window an `MTKView` that draws at the
       screen's rate and pauses while occluded, miniaturized or closed, and keeps the tap on
       while it's open, also while paused, since a tap turned on shows nothing until the audio
@@ -528,7 +528,7 @@ Decided up front, each recorded in its part's ADR:
         and headroom 4 does; the pause, tap and dt rules; the audio mapping; the output
         following.
       - ADR 0244; `./scripts/bundle release` once for the universal build.
-- [ ] **99c. The orbs and the picture.** Three to five orbs, one per band group, each with a
+- [x] **99c. The orbs and the picture.** Three to five orbs, one per band group, each with a
       position on a slow path, a spin axis and a strength its group's onset pulse kicks.
       The steering pass adds each orb's repulsion, attraction and rotation about its axis.
       The last pass draws the orbs analytically (no sprites, so nothing is depth-sorted),
@@ -566,6 +566,24 @@ Decided up front, each recorded in its part's ADR:
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
       150,000 particles, read from the window's debug line, and whether the fans come on.
+
+**Result (2026-12-08, on the branch, not landed):** Show Visualizer draws 1,000,000 particles
+on Apple silicon at 6.2 ms of GPU time a frame at 1920×1200 and 8.2 ms full screen at 6016×3384
+(scenes above 1920×1200 are drawn at that size and scaled up), 150,000 on other GPUs, halving
+when frames run late. The tap costs 1.54–1.72% of a core while 24/192 plays against 1.18–1.19%
+off (budget 4). `./scripts/check --changed main` passes but for tests that fail on main too
+(`aFileThatStopsDecodingPartwayIsDamaged`, `showInAllMusic…`, `theGlassHeadersAreFrosted`);
+`HALOutputTests` fails on timing under load and passed alone three times. `./scripts/bundle
+release` builds universal. The 2015 MacBook Pro's only GPU, an Iris 6100, reports no Apple
+family, so it takes the 150,000 tier; whether it blends into `rgba16Float` waits on the
+checkpoint. Review found no severe defect; fixed: the tap's discard order, a backlog cap of
+0.5 s, the tier keyed on unified memory (an Intel integrated GPU has it too), two weak tests,
+one needless `public`. Left: a seek drops the few ms the device had taken and the reader had
+not; a device with IO cycles over 100 ms gets silence padded in; one small GPU wait when the
+window opens; a 120 Hz screen held at 60 fps may halve to the floor. The look falls short of
+the reference: short strokes rather than long ribbons, a faint lens, a ring that reads as
+drawn. Cost: Opus 99a 310k tokens, 123 calls, 64 min; 99b 215k, 87, 32 min; 99c 293k, 146,
+56 min; Sonnet reviews 93k and 109k; fixers 63k and 50k.
 
 ### 13. Release readiness
 
