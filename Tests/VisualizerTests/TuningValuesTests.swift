@@ -101,4 +101,10 @@ import Testing
         #expect(messages.contains { $0.contains("given twice") })
         #expect(throws: TuningProblem.self) { try TuningValues.strict(text) }
     }
+
+    @Test func aSpriteIsAtLeastOnePixelWide() {
+        // Below that, a particle at a pixel's corner adds no light and at its center all of it.
+        #expect(Tune.spriteWidth.range.lowerBound >= 1)
+        #expect(Tune.spriteWidth.range.contains(Tune.spriteWidth.defaultValue))
+    }
 }

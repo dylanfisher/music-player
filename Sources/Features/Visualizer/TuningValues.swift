@@ -28,6 +28,13 @@ struct TuningValues: Equatable {
         choice(.particles, as: ParticleChoice.self).count ?? tier
     }
 
+    /// The defaults, except the structural parameters, which keep these values (`Tune.isStructural`).
+    var asDefaultsKeepingStructure: TuningValues {
+        var shown = TuningValues()
+        for tune in Tune.allCases where tune.isStructural { shown[tune] = self[tune] }
+        return shown
+    }
+
     /// The parameters that differ from their defaults, in the registry's order.
     var changes: [Tune] { Tune.allCases.filter { changed[$0] != nil } }
 
@@ -105,6 +112,15 @@ struct TuningValues: Equatable {
     /// The values `text` sets over the defaults, and a problem for each line it couldn't use;
     /// the lines it could use still apply. Blank lines and lines starting with # are skipped.
     static func parse(_ text: String) -> (values: TuningValues, problems: [TuningProblem]) {
+        let read = read(text)
+        return (read.values, read.problems)
+    }
+
+    /// `parse`, and how many lines it applied, which a value equal to its default still counts.
+    static func read(_ text: String) -> (
+        values: TuningValues, problems: [TuningProblem], applied: Int
+    ) {
+        var applied = 0
         var values = TuningValues()
         var problems: [TuningProblem] = []
         var seen = Set<Tune>()
@@ -125,11 +141,13 @@ struct TuningValues: Equatable {
                 continue
             }
             switch value(String(line[line.index(after: equals)...]), of: tune) {
-            case .success(let value): values[tune] = value
+            case .success(let value):
+                values[tune] = value
+                applied += 1
             case .failure(let problem): problems.append(problem)
             }
         }
-        return (values, problems)
+        return (values, problems, applied)
     }
 
     /// `text`'s values, or the first thing wrong with it: for a file, where nothing applies

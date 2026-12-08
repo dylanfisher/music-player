@@ -78,9 +78,31 @@ import Testing
         #expect(panel.report.count == 3)
         #expect(panel.report[0] == "Paste Settings skipped:")
         let many = (0..<20).map { "nothing\($0) = 1" }.joined(separator: "\n")
-        panel.paste(many)
+        panel.paste(many + "\nalignment = 4")
         #expect(panel.report.count == 1 + TuningPanelModel.shownProblems + 1)
         #expect(panel.report.last == "and 12 more")
+        #expect(panel.values.changes == [.alignment])
+    }
+
+    @Test(arguments: [
+        "https://example.com/a?b=c d", "just some prose", "", "bogus = 1\n# alignment = 3",
+    ])
+    func aPasteWithNoSettingChangesAndSavesNothing(_ text: String) {
+        let file = temporaryTuningFile()
+        let panel = model(file)
+        panel.set(.alignment, 3)
+        panel.paste(text)
+        #expect(panel.values.changes == [.alignment])
+        #expect(panel.report.first?.contains("nothing changed") == true)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func aPasteOfADefaultValueIsStillAPaste() {
+        let panel = model()
+        panel.set(.alignment, 3)
+        panel.paste("cohesion = \(Tune.cohesion.defaultValue)")
+        #expect(panel.values == TuningValues())
+        #expect(panel.report.isEmpty)
     }
 
     @Test func presetsAndTheCurrentValuesOutliveTheModel() {
@@ -132,10 +154,20 @@ import Testing
         let file = temporaryTuningFile()
         var values = TuningValues()
         values[.alignment] = 2
+        // The owner's own file, which the launch's values must leave as it is.
+        let owners = model(file)
+        owners.set(.cohesion, 1.5)
+        owners.save()
+        let before = try Data(contentsOf: file)
         let panel = TuningPanelModel(overriding: values)
         panel.save()
+        panel.paste("alignment = 2\ncohesion = 2")
+        panel.savePreset(named: "Launch")
+        panel.resetAll()
+        panel.loadPreset(named: "Launch")
         #expect(panel.values[.alignment] == 2)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(try Data(contentsOf: file) == before)
+        #expect(model(file).values[.cohesion] == 1.5)
         let settings = file.deletingLastPathComponent().appendingPathComponent("settings.txt")
         try FileManager.default.createDirectory(
             at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -152,6 +184,20 @@ import Testing
         #expect(panel.effective == TuningValues())
         panel.showsDefaults = false
         #expect(panel.effective[.alignment] == 20)
+    }
+
+    @Test func holdingKeepsWhatRebuildsAtTheTunedValues() {
+        let panel = model()
+        panel.set(.alignment, 20)
+        for tune in Tune.allCases where tune.isStructural { panel.set(tune, tune.range.upperBound) }
+        panel.showsDefaults = true
+        #expect(panel.effective[.alignment] == Tune.alignment.defaultValue)
+        #expect(Tune.allCases.filter(\.isStructural).count == 4)
+        for tune in Tune.allCases {
+            let expected = tune.isStructural ? tune.range.upperBound : tune.defaultValue
+            #expect(panel.effective[tune] == expected, "\(tune)")
+        }
+        #expect(panel.effective.particles(tier: 1) == panel.values.particles(tier: 1))
     }
 
     @Test func aStepIsTakenOnce() {

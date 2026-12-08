@@ -62,6 +62,15 @@ enum Tune: String, CaseIterable {
     var group: Group { spec.group }
     var kind: Kind { spec.kind }
 
+    /// Whether changing it rebuilds buffers or resets state, so it can't change per frame: the
+    /// A/B hold of the defaults leaves these at the tuned values.
+    var isStructural: Bool {
+        switch self {
+        case .particles, .sceneCap, .sceneMegapixels, .audio: true
+        default: false
+        }
+    }
+
     /// The value it starts at, as `TuningValues` stores it.
     var defaultValue: Double {
         switch kind {
@@ -178,7 +187,7 @@ enum Tune: String, CaseIterable {
         // up to the longest.
         case .streakFrames: Self.number("Streak length", .particles, 0.25...4, 1, Self.framesUnit)
         case .longestStreak: Self.number("Longest streak", .particles, 1...8, 3, Self.framesUnit)
-        case .spriteWidth: Self.number("Sprite radius", .particles, 0.5...4, 1, "px")
+        case .spriteWidth: Self.number("Sprite radius", .particles, 1...4, 1, "px")
         // The light one particle adds in a frame for a million on 2560 by 1440.
         case .brightness: Self.number("Brightness", .particles, 0.02...1, 0.2)
         // The share of the top speed past which a particle in a crowd goes toward white.

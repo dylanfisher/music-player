@@ -65,8 +65,9 @@ final class TuningPanelModel {
         presets = [:]
     }
 
-    /// What the visualizer draws with now.
-    var effective: TuningValues { showsDefaults ? TuningValues() : values }
+    /// What the visualizer draws with now: while the defaults are shown, the tuned values of the
+    /// structural parameters, so a hold doesn't rebuild the particles.
+    var effective: TuningValues { showsDefaults ? values.asDefaultsKeepingStructure : values }
 
     var presetNames: [String] { presets.keys.sorted() }
 
@@ -125,10 +126,19 @@ final class TuningPanelModel {
         ([Self.copyHeader] + values.lines + [readouts.summary]).joined(separator: "\n") + "\n"
     }
 
-    /// Paste Settings: the defaults with `text`'s values over them, the lines it couldn't use
-    /// reported, the rest applied.
+    /// Paste Settings: the values of `text`'s lines over the defaults (a value the text doesn't
+    /// list returns to its default, as Copy Settings writes only what differs), the lines it
+    /// couldn't use reported, the rest applied. Text with no usable line, such as a URL or
+    /// prose, is reported and changes nothing.
     func paste(_ text: String) {
-        let (parsed, problems) = TuningValues.parse(text)
+        let (parsed, problems, applied) = TuningValues.read(text)
+        guard applied > 0 else {
+            report =
+                ["Paste Settings found no \"identifier = value\" line, so nothing changed."]
+                + Self.listed(problems.map(\.description), heading: "It skipped")
+            changed()
+            return
+        }
         values = parsed
         report = Self.listed(problems.map(\.description), heading: "Paste Settings skipped")
         save()

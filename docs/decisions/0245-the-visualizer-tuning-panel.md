@@ -51,6 +51,18 @@ chart fifteen, from the visualizer's own draw callback, with no timer. P pauses,
 frame, and holding D, or the panel's button, shows the defaults until let go. There was no
 developer mode or menu to join.
 
+**Pause and the A/B hold.** A paused view still draws a frame each callback, with a step of
+zero: no particle moves, the orbs' clocks and easing stand still, and the trail average
+restarts from that one frame, so repeated frames neither brighten nor dim, and a slider edit
+or a resize shows at once. A pause belongs to the window it was made in: a new window starts
+unpaused. Holding D shows the defaults for every parameter except the structural ones, those
+marked `isStructural` in the registry (the particle count, the scene cap and its size, the audio
+source): changing them rebuilds the particles or resets state, so the hold leaves them at the
+tuned values, and its press and release don't reseed the flock. The hold ends on key-up
+whatever modifiers are down, and when the view loses first responder, its window loses key, or
+the app deactivates, since no key-up follows. Shift and Caps Lock don't stop a shortcut;
+Command, Control, Option and Function do, so menu and text-editing chords pass.
+
 **The text both ways.** Copy Settings writes a comment line, each changed value as
 `identifier = value` (a number, a choice's identifier, or on or off), and a comment line of the
 readouts:
@@ -62,9 +74,11 @@ trailSeconds = 0.4
 # 119.9 fps, worst 9.10 ms, spread 0.21 ms, GPU 6.12 ms, 1,000,000 particles, scene 1920×1200, drawable 3840×2400, headroom 4.00, timestep fixed, Apple M1 Max, macOS Version 15.2
 ```
 
-Paste Settings reads it back over the defaults, applies the lines it can, and lists the others
-in the panel (an unknown identifier, a value out of range, a line given twice), at most eight
-and a count. `--visualizer-settings <file>` and the clip test's `VISUALIZER_SETTINGS` read the
+Paste Settings reads it back over the defaults, so a value the text doesn't list returns to its
+default, which matches Copy writing only the values that differ. It applies the lines it can
+and lists the others in the panel (an unknown identifier, a value out of range, a line given
+twice), at most eight and a count. Text with no usable line, such as a URL or prose, is
+reported and changes and saves nothing. `--visualizer-settings <file>` and the clip test's `VISUALIZER_SETTINGS` read the
 same text, where any bad line is an error, so an agent can render what the owner sent.
 
 **Presets live in `visualizer-tuning.json` in the data folder**, beside the state file:
@@ -80,7 +94,8 @@ are never saved.
   gap spans, at least one, so jitter doesn't reach the motion and a dropped frame steps two.
   The halving rule still reads the measured intervals.
 - Particles are soft sprites: one point each, sized to cover its streak, shading a capsule
-  whose light falls off as (1 − (d/r)²)² over a 1-pixel radius, divided by the capsule's
+  whose light falls off as (1 − (d/r)²)² over a radius of at least 1 pixel (below that, a particle at a pixel's corner adds no light
+and at its center all of it, so sub-pixel motion pops), divided by the capsule's
   integral so a sprite adds what a line did. Quads cost 8 ms at a million (two triangles or
   four instanced vertices a particle); one point costs less than the lines did. Each
   particle's light is worked out once in the steer pass into a half-float buffer instead of at
