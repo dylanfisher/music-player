@@ -493,8 +493,9 @@ Decided up front, each recorded in its part's ADR:
         budget in the table; ADR 0243.
 - [ ] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
       feature and a Show Visualizer command, its window an `MTKView` that draws at the
-      screen's rate and pauses while occluded, miniaturized or closed, and turns the tap on
-      only while it draws. Particle state lives in private Metal buffers; each frame splats
+      screen's rate and pauses while occluded, miniaturized or closed, and keeps the tap on
+      while it's open, also while paused, since a tap turned on shows nothing until the audio
+      queued after it plays, up to about 8 s (ADR 0244). Particle state lives in private Metal buffers; each frame splats
       density and velocity into the grid, a compute pass steers each particle by alignment,
       cohesion and separation sampled from it, and the particles are drawn as additive
       points into an `rgba16Float` target. The drawable is `rgba16Float` in an extended
@@ -506,6 +507,27 @@ Decided up front, each recorded in its part's ADR:
       from generated features: the output is finite and not black, particles stay in their
       bounds over 600 steps, headroom 1 never writes above 1 and headroom 4 does, and the
       view model's pause rules. `--snapshot-of visualizer` for the layout check.
+      Implementation plan:
+      - `Commands`: Show Visualizer (`view.showVisualizer`) in the View menu and the palette.
+      - `Features/Visualizer`, Metal, MetalKit and QuartzCore only: `FlockShaders` (the MSL
+        source, language 2.4), `FlockUniforms` (the one struct both sides read, all float4s
+        so the layouts can't drift), `FlockRenderer` (no AppKit: device, pipelines, private
+        particle buffers, the 512x512 `rgba16Float` atlas of 64 slices of 64x64, the scene
+        target; `render(into:features:dt:headroom:)` splats, steers, draws and maps into any
+        texture), `AudioDrive` (level and bands to speed and brightness, which 99c replaces),
+        `VisualizerModel` (the pause and tap rules, the clamped dt, the stats line; no AppKit),
+        `FlockAudio` (a `LiveAnalysis` that follows the app's current output by identity),
+        `VisualizerView` (the `MTKView` and its delegate, the EDR layer, the stats line on
+        the I key), `Visualizer` (the window: occlusion, miniaturize, screen changes,
+        `keepsFrame`, releases everything on close).
+      - App: `VisualizerCommands.swift` wires the command and `rendererOutput ?? output`;
+        `--snapshot-of visualizer`, the still rendered offscreen since a window snapshot
+        doesn't capture a Metal layer.
+      - Tests (`VisualizerTests`, 4,096 particles): an offscreen frame is finite and not black;
+        positions read back stay in bounds over 600 steps; headroom 1 writes nothing above 1
+        and headroom 4 does; the pause, tap and dt rules; the audio mapping; the output
+        following.
+      - ADR 0244; `./scripts/bundle release` once for the universal build.
 - [ ] **99c. The orbs and the picture.** Three to five orbs, one per band group, each with a
       position on a slow path, a spin axis and a strength its group's onset pulse kicks.
       The steering pass adds each orb's repulsion, attraction and rotation about its axis.
