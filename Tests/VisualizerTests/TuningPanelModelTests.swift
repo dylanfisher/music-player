@@ -17,7 +17,7 @@ import Testing
             nominalSeconds: 1.0 / 120, gpuSeconds: 0.0061, particles: 1_000_000,
             sceneSize: TuningReadouts.Size(width: 1920, height: 1200),
             drawableSize: TuningReadouts.Size(width: 3840, height: 2400), headroom: 4,
-            timestep: .fixed, stepSeconds: 1.0 / 120, features: .untapped,
+            timestep: .fixed, stepSeconds: 1.0 / 120, features: .untapped, occupancy: 0.234,
             gpuName: "Apple M1 Max", system: "macOS 15.2")
     }
 
@@ -59,8 +59,8 @@ import Testing
                 trails = on
                 alignment = 14
                 # 120.0 fps, worst 12.50 ms, spread 0.40 ms, GPU 6.10 ms, 1,000,000 particles, \
-                scene 1920×1200, drawable 3840×2400, headroom 4.00, timestep fixed, Apple M1 Max, \
-                macOS 15.2
+                scene 1920×1200, drawable 3840×2400, headroom 4.00, timestep fixed, occupancy 23%, \
+                Apple M1 Max, macOS 15.2
 
                 """)
         let second = model()
@@ -266,5 +266,21 @@ import Testing
         #expect(TestPattern.at(11).onsets.y < 0.1)
         #expect(TestPattern.at(3).isTapped)
         #expect(TestPattern.at(1).bands != TestPattern.at(3).bands)
+    }
+
+    /// The last 8 beats of each 32-beat phrase have no kick and quiet low bands, and the
+    /// phrase's first beat, the drop, is louder than the beats after it.
+    @Test func thePatternHasABreakdownAndADrop() {
+        let beat = TestPattern.beatSeconds
+        let breakdown = TestPattern.at(24.25 * beat)
+        let groove = TestPattern.at(20.25 * beat)
+        #expect(breakdown.onsets.x == 0)
+        #expect(breakdown.bands[0] < groove.bands[0] / 2)
+        #expect(breakdown.level < groove.level)
+        #expect(TestPattern.at(31.9 * beat).onsets.x == 0)
+        let drop = TestPattern.at(32 * beat)
+        #expect(drop.onsets.x == 1)
+        #expect(drop.level > TestPattern.at(33 * beat).level)
+        #expect(drop.bands[0] > TestPattern.at(33 * beat).bands[0])
     }
 }

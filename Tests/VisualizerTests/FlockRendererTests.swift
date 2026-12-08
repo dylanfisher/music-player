@@ -100,7 +100,8 @@ import simd
         let kicked = LiveFeatures(
             bands: Self.loud.bands, level: 1, onsets: SIMD3(0.6, 0.6, 0.6), isTapped: true)
         let brightness: [Tune] = [
-            .brightness, .coreLight, .haloLight, .ringLight, .coreWhite, .heat, .knee,
+            .brightness, .coreLight, .haloLight, .ringLight, .coreWhite, .heat, .knee, .hitLight,
+            .hitWhite, .beatPulse,
         ]
         for end in [\ClosedRange<Double>.lowerBound, \.upperBound] {
             for mode in StreakMode.allCases {
@@ -437,7 +438,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 15 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 16 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 }

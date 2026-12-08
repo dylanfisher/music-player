@@ -62,6 +62,49 @@ struct FlockClipTests {
             renderer.pixels(of: target), to: Self.folder.appendingPathComponent("still.png"))
     }
 
+    /// A still of each event, from no audio so only the event shows, after the snapshot's
+    /// steps: none, a shock from the low orb mid-flight, a burst a second after it starts, a
+    /// comet mid-crossing, and spread 0 and 1, with the occupancy of each.
+    @MainActor @Test func writeEventStills() throws {
+        let quiet = LiveFeatures.untapped
+        func still(
+            _ name: String, spread: Double = 0, seconds: Double = 0,
+            fire: (inout FlockEvents, FlockRenderer) -> Void = { _, _ in }
+        ) throws {
+            let renderer = try fullRenderer()
+            renderer.tuning[.spread] = spread
+            let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<Visualizer.snapshotSteps {
+                renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+            }
+            fire(&renderer.events, renderer)
+            for _ in 0..<Int((seconds * 60).rounded()) {
+                renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+            }
+            renderer.encodeFrame(
+                into: target, features: quiet, dt: 1.0 / 60, headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            print(
+                String(
+                    format: "visualizer event %@: occupancy %.3f", name,
+                    try renderer.readOccupancy()))
+            try writePNG(
+                renderer.pixels(of: target),
+                to: Self.folder.appendingPathComponent("event-\(name).png"))
+        }
+        try still("none")
+        try still("shock", seconds: 0.3) { events, renderer in
+            events.startShock(at: renderer.orbs.orbs[0].position, size: 1)
+        }
+        try still("burst", seconds: 1) { events, _ in events.startBurst(size: 1) }
+        let crossing = TuningValues()[.cometSeconds] / 2
+        try still("comet", seconds: crossing) { events, _ in events.startComet(size: 1) }
+        try still("spread-0", seconds: 10)
+        try still("spread-1", spread: 1, seconds: 10)
+    }
+
     @Test func writeAClip() throws {
         let renderer = try fullRenderer()
         let folder = Self.folder

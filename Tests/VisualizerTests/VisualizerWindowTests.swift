@@ -55,6 +55,9 @@ func temporaryTuningFile() -> URL {
         #expect(key("t", [.control]) == nil)
         #expect(key("i", [.option, .capsLock]) == nil)
         #expect(key("x", []) == nil)
+        #expect(key("S", [.shift]) == .shock)
+        #expect(key("b", []) == .burst)
+        #expect(key("c", [.command]) == nil)
     }
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {

@@ -18,6 +18,12 @@ enum Tune: String, CaseIterable {
     case orbAttraction, orbRepulsion, orbShell, orbSpin, orbReach, onsetKick, onsetStrength
     case onsetSwell, orbAttack, orbEase, idleStrength, bandStrength, orbRadius, bandSwell
     case pathRadius, pathSpeed
+    // Spread, and what hits the flock.
+    case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
+    case shockKick, shockSpeed, shockWidth, shockReach, minorShocks
+    case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch
+    case burstKick, burstSeconds, burstSpeed, eventAim
+    case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, occupiedDensity
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds
@@ -37,6 +43,7 @@ enum Tune: String, CaseIterable {
         case audio = "Audio"
         case flock = "Flock"
         case orbs = "Orbs"
+        case events = "Spread and Events"
         case particles = "Particles"
         case orbLight = "Orb Light and Lens"
         case color = "Color"
@@ -182,6 +189,47 @@ enum Tune: String, CaseIterable {
         case .pathRadius: Self.number("Path radius", .orbs, 0...1, 0.722, "u")
         case .pathSpeed: Self.number("Path speed", .orbs, 0...5, 1, "×")
 
+        // From 0, the ribbons the flock and orbs make, to 1, a field the particles fill
+        // evenly and nearly rest in: cohesion, alignment, the orbs' attraction and spin, the
+        // centering pull and the lowest speed fall to 0 and these take over.
+        case .spread: Self.number("Spread", .events, 0...1, 0)
+        case .spreadDensity:
+            Self.number("Settling density at full spread", .events, 0.5...6, 1, "per cell")
+        case .spreadSeparation:
+            Self.number("Separation at full spread", .events, 1...6, 3, "×")
+        case .spreadFlowScale: Self.number("Flow scale at full spread", .events, 1...6, 3, "×")
+        case .spreadFlowSpeed: Self.number("Flow speed at full spread", .events, 0...1, 0.2, "×")
+        // The speed a shell adds to what it passes, at its start; it fades as it widens.
+        case .shockKick: Self.number("Shock kick", .events, 0...5, 1, "u/s")
+        case .shockSpeed: Self.number("Shock speed", .events, 0.5...6, 2, "u/s")
+        case .shockWidth: Self.number("Shock width", .events, 0.02...0.5, 0.08, "u")
+        case .shockReach: Self.number("Shock reach", .events, 0.3...3, 1.5, "u")
+        case .minorShocks: Self.number("Mid and high onset shocks", .events, 0...1, 0.3, "×")
+        // A particle an event hits glows and may go faster than the top speed, both fading.
+        case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
+        // Toward white, so a hit shows where the flock is already as bright as SDR goes.
+        case .hitWhite: Self.number("Whiteness when hit", .events, 0...1, 0.8)
+        case .hitSpeed: Self.number("Top speed when hit", .events, 1...20, 8, "×")
+        case .hitSeconds: Self.number("Hit fade time", .events, 0.05...3, 0.35, "s")
+        case .beatPulse: Self.number("Beat brightness pulse", .events, 0...1, 0.3, "×")
+        // The field of view narrows by this share on a low onset.
+        case .cameraPunch: Self.number("Beat camera punch", .events, 0...0.2, 0.04, "×")
+        case .burstKick: Self.number("Burst kick", .events, 0...8, 0.8, "u/s")
+        case .burstSeconds: Self.number("Burst scatter time", .events, 0.5...10, 3, "s")
+        case .burstSpeed: Self.number("Top speed in a scatter", .events, 1...20, 2.5, "×")
+        // How far from the center a burst starts and a comet passes, at most.
+        case .eventAim: Self.number("Event aim", .events, 0...1, 0.35, "u")
+        case .cometKick: Self.number("Comet kick", .events, 0...20, 10, "u/s")
+        // The share of a comet's kick that drags along its path, the rest pushing out.
+        case .cometDrag: Self.number("Comet drag", .events, 0...1, 0.35)
+        case .cometRadius: Self.number("Comet radius", .events, 0.05...0.6, 0.35, "u")
+        // How far behind its head a comet keeps pushing, fading to nothing at the end.
+        case .cometWake: Self.number("Comet wake", .events, 0...3, 1, "u")
+        case .cometSeconds: Self.number("Comet crossing time", .events, 0.3...4, 1, "s")
+        // A cell counts toward the occupancy from this density, over the mean of a full
+        // sphere.
+        case .occupiedDensity: Self.number("Occupied cell density", .events, 0.05...4, 0.25)
+
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, more where fewer particles fill the picture,
         // up to the longest.
@@ -292,7 +340,7 @@ enum AudioMode: String, TuneChoice {
     case frozen
     /// Nothing tapped.
     case none
-    /// `TestPattern`, a steady 120 BPM beat.
+    /// `TestPattern`, a 120 BPM beat in phrases with a breakdown and a drop.
     case pattern
 
     var label: String {

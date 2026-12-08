@@ -42,7 +42,8 @@ struct FlockUniforms {
     /// scene's size over the target's.
     var tone: SIMD4<Float>
     /// x: separation, y: the flow field's spatial scale, z: the share of the top speed past
-    /// which a particle in a crowd goes toward white.
+    /// which a particle in a crowd goes toward white, w: how far toward white a full hit
+    /// takes a particle.
     var flock: SIMD4<Float>
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
     /// with the nearest pixel, 0 to filter it.
@@ -50,4 +51,9 @@ struct FlockUniforms {
     /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
     /// z: the seconds a velocity streak spans.
     var limits: SIMD4<Float>
+    /// What an event's hit does to a particle (ADR 0246): x: the share of it left after this
+    /// step, y: how far past the top speed a full hit lets it go, as a share of the top speed,
+    /// z: how much brighter a full hit makes it, as a share; w: the density from which a cell
+    /// counts toward the occupancy.
+    var hits: SIMD4<Float>
 }

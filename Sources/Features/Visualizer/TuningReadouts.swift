@@ -21,11 +21,18 @@ struct TuningReadouts {
     var timestep: TimestepMode
     var stepSeconds: Double
     var features: LiveFeatures
+    /// The share of the sphere's cells holding particles (ADR 0246), nil before the first
+    /// count.
+    var occupancy: Double?
     var gpuName: String
     var system: String
 
     private static func ms(_ seconds: Double?) -> String {
         seconds.map { String(format: "%.2f ms", $0 * 1000) } ?? "– ms"
+    }
+
+    private var occupied: String {
+        occupancy.map { String(format: "%.0f%%", $0 * 100) } ?? "–"
     }
 
     private var fps: String {
@@ -42,7 +49,7 @@ struct TuningReadouts {
                 + " \(Self.ms(stepSeconds)) of \(Self.ms(nominalSeconds))",
             "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
                 + String(format: "%.2f", headroom),
-            features.isTapped ? "audio tapped" : "nothing tapped",
+            (features.isTapped ? "audio tapped" : "nothing tapped") + "  occupancy \(occupied)",
         ]
     }
 
@@ -52,6 +59,7 @@ struct TuningReadouts {
             + " GPU \(Self.ms(gpuSeconds)), \(particles.formatted()) particles,"
             + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
             + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
+            + " occupancy \(occupied),"
             + " \(gpuName), \(system)"
     }
 }

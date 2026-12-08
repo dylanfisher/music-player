@@ -1,0 +1,269 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The shocks, bursts, comets and spread (ADR 0246): their bookkeeping on the CPU, and what
+/// they do to the flock on this Mac's GPU, each against the same run without them, which
+/// repeats exactly.
+@Suite struct FlockEventsTests {
+    static let quiet = LiveFeatures.untapped
+    static let step: Float = 1.0 / 60
+    /// Enough particles that a cell inside the sphere holds about two on average, so the
+    /// occupancy means something.
+    static let fieldParticles = 65536
+
+    private func renderer(particles: Int = 16384, _ tuning: TuningValues = TuningValues())
+        throws -> FlockRenderer
+    {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.tuning = tuning
+        return made
+    }
+
+    /// Steps `renderer` `count` frames with no audio, calling `before` first.
+    private func step(
+        _ renderer: FlockRenderer, _ count: Int, before: (FlockRenderer) -> Void = { _ in }
+    ) throws {
+        let commands = try #require(renderer.makeCommandBuffer())
+        before(renderer)
+        for _ in 0..<count {
+            renderer.encodeStep(features: Self.quiet, dt: Self.step, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil, "\(String(describing: commands.error))")
+    }
+
+    private func positions(_ renderer: FlockRenderer) throws -> [SIMD3<Float>] {
+        try renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
+    }
+
+    private func mean(_ values: [Float]) -> Float {
+        values.reduce(0, +) / Float(max(values.count, 1))
+    }
+
+    // MARK: On the CPU
+
+    @Test func aShockWidensAtItsSpeedAndEndsAtItsReach() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        events.startShock(at: SIMD3(0.1, 0, 0), size: 1)
+        events.advance(dt: 0.25, tuning: tuning)
+        let shock = events.shapes.shocks[0]
+        #expect(abs(shock.center.w - 0.25 * tuning.float(.shockSpeed)) < 1e-5)
+        #expect(shock.center.x == 0.1)
+        #expect(shock.shape.x > 0 && shock.shape.z > 0 && shock.shape.z < 1)
+        let life = tuning.float(.shockReach) / tuning.float(.shockSpeed)
+        events.advance(dt: life, tuning: tuning)
+        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
+    }
+
+    @Test func aFullArrayReplacesTheShockWithLeastLeft() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        for index in 0..<FlockEvents.shockCount {
+            events.startShock(at: SIMD3(Float(index), 0, 0), size: index == 2 ? 0.2 : 1)
+        }
+        events.startShock(at: SIMD3(9, 0, 0), size: 1)
+        let centers = events.shapes.shocks.map(\.center.x)
+        #expect(centers.contains(9))
+        #expect(!centers.contains(2))
+        #expect(centers.count == FlockEvents.shockCount)
+    }
+
+    /// Each rise of an onset starts a shock at each of its orbs, the mid and high ones weaker;
+    /// a falling onset, or one that rose during a step of zero, starts none.
+    @Test func anOnsetRiseStartsAShockAtItsOrbs() {
+        let tuning = TuningValues()
+        var orbs = Orbs()
+        orbs.update(Self.quiet, at: 3)
+        var events = FlockEvents()
+        events.advance(dt: Self.step, tuning: tuning)
+        events.follow(onsets: SIMD3(1, 0, 0), orbs: orbs.orbs, dt: Self.step)
+        var started = events.shapes.shocks.filter { $0 != .none }
+        #expect(started.count == 1)
+        #expect(started.first?.center.x == orbs.orbs[0].center.x)
+        events.follow(onsets: SIMD3(0.8, 0, 0), orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(0.8, 1, 0), orbs: orbs.orbs, dt: 0)
+        #expect(events.shapes.shocks.filter { $0 != .none }.count == 1)
+        events.follow(onsets: SIMD3(0.8, 1, 1), orbs: orbs.orbs, dt: Self.step)
+        started = events.shapes.shocks.filter { $0 != .none }
+        // The high onset's orb, and nothing for the mid one, which rose while paused.
+        #expect(started.count == 2)
+        #expect(started[1].shape.z < started[0].shape.z)
+    }
+
+    @Test func theScatterEasesFromOneToZeroOverItsTime() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        #expect(events.scatter == 0)
+        events.startBurst(size: 1)
+        #expect(events.scatter == 1)
+        let seconds = tuning.float(.burstSeconds)
+        var last: Float = 1
+        for _ in 0..<10 {
+            events.advance(dt: seconds / 10 - 1e-4, tuning: tuning)
+            #expect(events.scatter < last)
+            last = events.scatter
+        }
+        events.advance(dt: 1e-2, tuning: tuning)
+        #expect(events.scatter == 0)
+    }
+
+    @Test func aCometCrossesInItsTime() throws {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        events.startComet(size: 1)
+        let start = try #require(events.shapes.comets.first { $0 != .none })
+        #expect(simd_length(SIMD3(start.head.x, start.head.y, start.head.z)) > 1)
+        events.advance(dt: tuning.float(.cometSeconds) * 0.999, tuning: tuning)
+        let end = try #require(events.shapes.comets.first { $0 != .none })
+        #expect(simd_length(SIMD3(end.head.x, end.head.y, end.head.z)) > 1)
+        events.advance(dt: tuning.float(.cometSeconds) * 0.01, tuning: tuning)
+        #expect(events.shapes.comets.allSatisfy { $0 == .none })
+    }
+
+    // MARK: On the GPU
+
+    /// A shock from the low orb, where particles gather, moves outward the particles its
+    /// shell has passed, and leaves those it hasn't reached where they'd be without it; and
+    /// it brightens the frame.
+    @Test func aShockMovesOnlyWhatItsShellPassedAndLightsIt() throws {
+        let tuning = TuningValues()
+        let steps = 12
+        let radius = tuning.float(.shockSpeed) * Self.step * Float(steps)
+        let width = tuning.float(.shockWidth)
+        var center = SIMD3<Float>.zero
+        func run(shock: Bool) throws -> (positions: [SIMD3<Float>], light: Float) {
+            let renderer = try renderer()
+            try step(renderer, 300)
+            center = renderer.orbs.orbs[0].position
+            try step(renderer, steps) {
+                if shock { $0.events.startShock(at: center, size: 1) }
+            }
+            let target = try renderer.makeTarget(width: 96, height: 64)
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: Self.quiet, dt: 0, headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            return (try positions(renderer), try renderer.pixels(of: target).reduce(0, +))
+        }
+        let calm = try run(shock: false)
+        let shocked = try run(shock: true)
+        var passed: [Float] = []
+        var ahead: [Float] = []
+        for (was, now) in zip(calm.positions, shocked.positions) {
+            let distance = simd_length(was - center)
+            let outward = simd_dot(now - was, (was - center) / max(distance, 1e-4))
+            if distance < radius + width / 2 { passed.append(outward) }
+            if distance > radius + 4 * width { ahead.append(abs(outward)) }
+        }
+        #expect(passed.count > 100 && ahead.count > 100)
+        #expect(mean(passed) > 0.02, "passed moved \(mean(passed))")
+        #expect(mean(ahead) < mean(passed) / 10, "ahead \(mean(ahead)), passed \(mean(passed))")
+        #expect(shocked.light > calm.light * 1.1, "\(shocked.light) against \(calm.light)")
+    }
+
+    /// A comet moves the particles near its path along it, and leaves those far from it.
+    @Test func aCometDragsWhatItPassesAlongItsPath() throws {
+        let tuning = TuningValues()
+        let steps = Int(tuning.float(.cometSeconds) / 2 / Self.step)
+        var path: (head: SIMD3<Float>, direction: SIMD3<Float>)?
+        func run(comet: Bool) throws -> [SIMD3<Float>] {
+            let renderer = try renderer()
+            try step(renderer, 300)
+            try step(renderer, steps) {
+                if comet { $0.events.startComet(size: 1) }
+            }
+            if comet {
+                let shape = try #require(renderer.events.shapes.comets.first { $0 != .none })
+                path = (
+                    SIMD3(shape.head.x, shape.head.y, shape.head.z),
+                    SIMD3(shape.direction.x, shape.direction.y, shape.direction.z)
+                )
+            }
+            return try positions(renderer)
+        }
+        let calm = try run(comet: false)
+        let hit = try run(comet: true)
+        let (head, direction) = try #require(path)
+        let radius = tuning.float(.cometRadius)
+        var near: [Float] = []
+        var far: [Float] = []
+        for (was, now) in zip(calm, hit) {
+            let offset = was - head
+            let along = simd_dot(offset, direction)
+            let aside = simd_length(offset - along * direction)
+            let moved = simd_dot(now - was, direction)
+            // Behind the head, which has passed it.
+            if aside < radius, along < 0 { near.append(moved) }
+            if aside > 2 * radius { far.append(abs(moved)) }
+        }
+        #expect(near.count > 50 && far.count > 100, "\(near.count) near, \(far.count) far")
+        #expect(mean(near) > 0.05, "near moved \(mean(near))")
+        #expect(mean(far) < mean(near) / 5, "far \(mean(far)), near \(mean(near))")
+    }
+
+    /// A burst loosens the flock into more of the sphere, and it stays loosened while the
+    /// scatter lasts.
+    @Test func aBurstRaisesTheOccupancyThroughItsScatter() throws {
+        let tuning = TuningValues()
+        let scatterSteps = Int(tuning.float(.burstSeconds) / Self.step)
+        func occupancies(burst: Bool) throws -> [Float] {
+            let renderer = try renderer(particles: Self.fieldParticles)
+            try step(renderer, 600)
+            try step(renderer, 60) { if burst { $0.events.startBurst(size: 1) } }
+            let early = try renderer.readOccupancy()
+            try step(renderer, scatterSteps * 3 / 4 - 60)
+            return [early, try renderer.readOccupancy()]
+        }
+        let calm = try occupancies(burst: false)
+        let burst = try occupancies(burst: true)
+        #expect(burst[0] > calm[0] * 1.2, "\(burst) against \(calm)")
+        #expect(burst[1] > calm[1] * 1.2, "\(burst) against \(calm)")
+    }
+
+    @Test func spreadOneFillsMoreOfTheSphereThanSpreadZero() throws {
+        func occupancy(spread: Double) throws -> Float {
+            var tuning = TuningValues()
+            tuning[.spread] = spread
+            let renderer = try renderer(particles: Self.fieldParticles, tuning)
+            try step(renderer, 600)
+            return try renderer.readOccupancy()
+        }
+        let ribbons = try occupancy(spread: 0)
+        let field = try occupancy(spread: 1)
+        #expect(field > ribbons * 1.5, "\(field) against \(ribbons)")
+        #expect(field <= 1)
+    }
+
+    /// The renderer counts the occupancy as it draws, and the count arrives without a wait in
+    /// the frame.
+    @Test func theOccupancyArrivesAfterAFrame() throws {
+        let renderer = try renderer()
+        #expect(renderer.occupancy == nil)
+        let target = try renderer.makeTarget(width: 96, height: 64)
+        let commands = try #require(renderer.makeCommandBuffer())
+        renderer.encodeFrame(
+            into: target, features: Self.quiet, dt: Self.step, headroom: 1, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        // The completion handler runs on a Metal thread, at most a little after the wait.
+        for _ in 0..<100 where renderer.occupancy == nil {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        let share = try #require(renderer.occupancy)
+        #expect(share > 0 && share <= 1)
+        #expect(abs(share - (try renderer.readOccupancy())) < 1e-6)
+    }
+}

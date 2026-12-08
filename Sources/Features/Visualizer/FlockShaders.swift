@@ -23,6 +23,7 @@ enum FlockShaders {
             float4 flock;
             float4 draw;
             float4 limits;
+            float4 hits;
         };
 
         struct Orb {
@@ -31,6 +32,20 @@ enum FlockShaders {
             float4 color;
             float4 screen;
         };
+
+        struct Shock {
+            float4 center;
+            float4 shape;
+        };
+
+        struct Comet {
+            float4 head;
+            float4 direction;
+            float4 shape;
+        };
+
+        constant uint shockCount = \(FlockEvents.shockCount);
+        constant uint cometCount = \(FlockEvents.cometCount);
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -54,8 +69,11 @@ enum FlockShaders {
                                   device float4 *velocities [[buffer(1)]],
                                   constant uint &count [[buffer(2)]],
                                   device float4 *previous [[buffer(3)]],
+                                  device half4 *lights [[buffer(4)]],
                                   uint id [[thread_position_in_grid]]) {
             if (id >= count) return;
+            // Its alpha holds what's left of the last hit, which the first step reads.
+            lights[id] = half4(0.0h);
             uint clump = hash(id * 3u + 1u) % 6u;
             float3 center = inBall(random01(clump * 7u + 11u), random01(clump * 7u + 12u),
                                    random01(clump * 7u + 13u)) * 0.6;
@@ -154,6 +172,21 @@ enum FlockShaders {
             field.write(float4(gradient, 0.0), pixel);
         }
 
+        // Counts the cells inside the sphere whose density is at least u.hits.w, for the
+        // occupancy, one thread an atlas pixel.
+        kernel void countOccupied(texture2d<float, access::read> atlas [[texture(0)]],
+                                  constant FlockUniforms &u [[buffer(0)]],
+                                  device atomic_uint *occupied [[buffer(1)]],
+                                  uint2 pixel [[thread_position_in_grid]]) {
+            uint cells = uint(u.grid.x);
+            uint columns = uint(u.grid.y);
+            float3 cell = float3(pixel.x % cells, pixel.y % cells,
+                                 pixel.y / cells * columns + pixel.x / cells);
+            float3 center = ((cell + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+            if (length(center) > u.bounds.x || atlas.read(pixel).a < u.hits.w) return;
+            atomic_fetch_add_explicit(occupied, 1u, memory_order_relaxed);
+        }
+
         // ABC flow, divergence free, so it stirs the flock without bunching it; its phases
         // drift so the stirring never settles. Its large-scale part, less its mean over the
         // unit ball, so it doesn't carry the whole flock off center: the mean of sin(kx + φ)
@@ -234,6 +267,8 @@ enum FlockShaders {
                                    constant Orb *orbs [[buffer(3)]],
                                    device float4 *previous [[buffer(4)]],
                                    device half4 *lights [[buffer(5)]],
+                                   constant Shock *shocks [[buffer(6)]],
+                                   constant Comet *comets [[buffer(7)]],
                                    texture2d<float, access::sample> atlas [[texture(0)]],
                                    texture2d<float, access::sample> field [[texture(1)]],
                                    uint id [[thread_position_in_grid]]) {
@@ -265,22 +300,56 @@ enum FlockShaders {
             float r = length(p);
             if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
 
+            // A shock kicks outward what its shell passes; a comet pushes out from its path
+            // and drags along it what its head and wake pass, the wake fading toward its end.
+            // Either is a hit, which the particle keeps in its light's alpha, fading.
+            float hit = 0.0;
+            for (uint index = 0; index < shockCount; index++) {
+                Shock shock = shocks[index];
+                if (shock.shape.z <= 0.0) continue;
+                float3 offset = p - shock.center.xyz;
+                float distance = length(offset);
+                float across = (distance - shock.center.w) / shock.shape.y;
+                float shell = exp(-across * across);
+                acceleration += shock.shape.x * shell * offset / max(distance, 1e-4);
+                hit = max(hit, shock.shape.z * shell);
+            }
+            for (uint index = 0; index < cometCount; index++) {
+                Comet comet = comets[index];
+                if (comet.shape.y <= 0.0) continue;
+                float3 offset = p - comet.head.xyz;
+                float along = dot(offset, comet.direction.xyz);
+                float3 aside = offset - along * comet.direction.xyz;
+                float wake = comet.shape.z;
+                float back = clamp(-along, 0.0, wake);
+                float3 fromPath = offset + back * comet.direction.xyz;
+                float near = exp(-dot(fromPath, fromPath) / (comet.head.w * comet.head.w))
+                    * (wake > 0.0 ? 1.0 - back / wake : 1.0);
+                acceleration += near * (comet.direction.w * aside / max(length(aside), 1e-4)
+                                        + comet.shape.x * comet.direction.xyz);
+                hit = max(hit, comet.shape.y * near);
+            }
+            float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
+            // A hit raises this particle's top speed, so what an event throws flies far
+            // under the hard clamp too, and eases back as the hit fades.
+            float top = u.motion.y * (1.0 + u.hits.y * struck);
+
             float speed = length(v);
             bool soft = u.limits.y > 0.5;
             if (soft && speed > 1e-6) {
                 // Soft limits: a drag that grows with the speed past the top, and a push that
                 // grows with the shortfall below the lowest, so a change of either limit eases
                 // the flock to it instead of rescaling every velocity in one frame.
-                if (speed > u.motion.y) acceleration -= u.limits.x * (speed - u.motion.y) * v / speed;
+                if (speed > top) acceleration -= u.limits.x * (speed - top) * v / speed;
                 else if (speed < u.motion.z) acceleration += u.limits.x * (u.motion.z - speed) * v / speed;
             }
             v += acceleration * dt;
             speed = length(v);
             if (soft) {
                 // Only a guard against a runaway step; the drag keeps speeds far below it.
-                float guard = 4.0 * u.motion.y;
+                float guard = 4.0 * top;
                 if (speed > guard) v *= guard / speed;
-            } else if (speed > u.motion.y) v *= u.motion.y / speed;
+            } else if (speed > top) v *= top / speed;
             else if (speed < u.motion.z) v = speed > 1e-6 ? v * (u.motion.z / speed)
                                                           : float3(0, 0, u.motion.z);
             p += v * dt;
@@ -288,8 +357,10 @@ enum FlockShaders {
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
-            lights[id] = half4(half3(particleLight(positions[id], velocities[id], depth, u, orbs)),
-                               0.0h);
+            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs);
+            float brightest = max(light.r, max(light.g, light.b));
+            light = mix(light, float3(brightest), u.flock.w * struck) * (1.0 + u.hits.z * struck);
+            lights[id] = half4(half3(light), half(struck));
         }
 
         struct DrawPoint {
@@ -306,6 +377,11 @@ enum FlockShaders {
             return p - (p - before) * u.look.y;
         }
 
+        // The longest streak drawn, in pixels, the largest point a sprite draws: a longer one
+        // is shortened to it, so a particle an event throws costs no more to draw than one
+        // that fast across the screen at the top speed.
+        constant float largestSprite = 48.0;
+
         // A one-pixel line over the particle's streak, two vertices a particle, with its light
         // spread along it; with the scene's trail it draws a continuous streak.
         vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
@@ -321,9 +397,15 @@ enum FlockShaders {
             float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
-            out.position = (corner & 1u) ? tail : head;
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
             float pixels = max(length(span), 1.0);
+            if (head.w > 0.0 && tail.w > 0.0 && pixels > largestSprite) {
+                // Shortened in the world, near enough the same on the screen at this length.
+                back = mix(stored.xyz, back, largestSprite / pixels);
+                tail = u.viewProjection * float4(back, 1.0);
+                pixels = largestSprite;
+            }
+            out.position = (corner & 1u) ? tail : head;
             out.color = half3(float3(lights[id].rgb) * (u.look.x / pixels));
             return out;
         }
@@ -339,9 +421,6 @@ enum FlockShaders {
             float length [[flat]];
             half3 color [[flat]];
         };
-
-        // The largest point a sprite draws, in pixels; a longer streak is shortened to fit.
-        constant float largestSprite = 48.0;
 
         // A soft capsule over the particle's streak, drawn as one point that covers it: the
         // light falls off smoothly across and at the ends, so a particle moving a fraction of

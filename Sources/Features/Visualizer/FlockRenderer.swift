@@ -37,6 +37,23 @@ final class FlockRenderer {
     static let orbDrawnRadii: Float = 16
     /// The camera's near plane, in world units from the eye.
     static let nearPlane: Float = 0.1
+    /// How often, in simulated seconds, the GPU counts the occupancy.
+    static let occupancySeconds: Float = 0.5
+    /// The grid's cells whose centers lie inside the sphere, as `countOccupied` finds them.
+    static let sphereCellCount: Int = {
+        let cells = gridCells
+        var inside = 0
+        for x in 0..<cells {
+            for y in 0..<cells {
+                for z in 0..<cells {
+                    let cell = SIMD3(Float(x), Float(y), Float(z))
+                    let center = ((cell + 0.5) / Float(cells) * 2 - 1) * gridHalfWidth
+                    if simd_length(center) <= sphereRadius { inside += 1 }
+                }
+            }
+        }
+        return inside
+    }()
 
     let device: MTLDevice
     /// The particles the buffers hold, and the first `particleCount` of them that are drawn.
@@ -58,6 +75,12 @@ final class FlockRenderer {
     private let spritePipeline: MTLRenderPipelineState
     private let fadePipeline: MTLRenderPipelineState
     private let tonePipeline: MTLRenderPipelineState
+    private let countPipeline: MTLComputePipelineState
+    private let occupancyCount: OccupancyCount
+    /// When the GPU last counted the occupancy, in `seconds`.
+    private var countedAt = -Float.infinity
+    /// The uniforms of the last step, which `readOccupancy` counts with.
+    private var lastStep: FlockUniforms?
     private let atlas: MTLTexture
     /// The density gradient at each cell, laid out like `atlas`.
     private let field: MTLTexture
@@ -66,6 +89,12 @@ final class FlockRenderer {
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
     private(set) var orbs = Orbs()
+    /// The shocks, bursts and comets hitting the flock; the window's keys and the director
+    /// start them (ADR 0246).
+    var events = FlockEvents()
+    /// What the shaders read of `events`, kept so a frame doesn't allocate them.
+    private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
+    private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     private var trailWeight: Float = 0
     /// Seconds simulated, which move the flow field.
@@ -154,6 +183,9 @@ final class FlockRenderer {
             function: try function("steerParticles"))
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
+        countPipeline = try device.makeComputePipelineState(
+            function: try function("countOccupied"))
+        occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
@@ -204,6 +236,7 @@ final class FlockRenderer {
         encoder.setBuffer(velocities, offset: 0, index: 1)
         encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
         encoder.setBuffer(previous, offset: 0, index: 3)
+        encoder.setBuffer(lights, offset: 0, index: 4)
         dispatch(encoder, seedPipeline)
         encoder.endEncoding()
         commands.commit()
@@ -327,12 +360,14 @@ final class FlockRenderer {
             encoder.setTexture(atlas, index: 0)
             encoder.setTexture(field, index: 1)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-            // 512 pixels a side, a whole number of 16 by 16 groups.
-            let group = MTLSize(width: 16, height: 16, depth: 1)
-            encoder.dispatchThreadgroups(
-                MTLSize(
-                    width: atlas.width / group.width, height: atlas.height / group.height, depth: 1),
-                threadsPerThreadgroup: group)
+            dispatchOverAtlas(encoder)
+            // The occupancy about twice a second, read when the GPU is done, never waited on.
+            if seconds - countedAt >= Self.occupancySeconds, occupancyCount.begin() {
+                countedAt = seconds
+                encodeCount(encoder, uniforms: &uniforms, into: occupancyCount.buffer)
+                commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish() }
+            }
+            events.write(shocks: &shocks, comets: &comets)
             encoder.setComputePipelineState(steerPipeline)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
@@ -340,10 +375,58 @@ final class FlockRenderer {
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
             encoder.setBuffer(lights, offset: 0, index: 5)
+            shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
+            comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, steerPipeline)
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x
+        lastStep = uniforms
+    }
+
+    /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.
+    private func dispatchOverAtlas(_ encoder: MTLComputeCommandEncoder) {
+        let group = MTLSize(width: 16, height: 16, depth: 1)
+        encoder.dispatchThreadgroups(
+            MTLSize(
+                width: atlas.width / group.width, height: atlas.height / group.height, depth: 1),
+            threadsPerThreadgroup: group)
+    }
+
+    /// Counts the occupied cells of the atlas the last splat filled into `buffer`, zeroed.
+    private func encodeCount(
+        _ encoder: MTLComputeCommandEncoder, uniforms: inout FlockUniforms, into buffer: MTLBuffer
+    ) {
+        encoder.setComputePipelineState(countPipeline)
+        encoder.setTexture(atlas, index: 0)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+        encoder.setBuffer(buffer, offset: 0, index: 1)
+        dispatchOverAtlas(encoder)
+    }
+
+    /// The share of the grid's cells inside the sphere that held particles at the last count,
+    /// about twice a second; nil before the first.
+    var occupancy: Float? { occupancyCount.share }
+
+    /// The occupancy of the grid the last step filled, counted now and waited for; for the
+    /// tests.
+    func readOccupancy() throws -> Float {
+        let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
+        guard count.begin(), let commands = queue.makeCommandBuffer(),
+            let encoder = commands.makeComputeCommandEncoder()
+        else { throw VisualizerError(description: "The GPU couldn't count the occupancy.") }
+        guard var uniforms = lastStep else {
+            throw VisualizerError(description: "No step has filled the grid to count.")
+        }
+        encodeCount(encoder, uniforms: &uniforms, into: count.buffer)
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        count.finish()
+        guard let share = count.share else {
+            throw VisualizerError(description: "The occupancy count didn't finish.")
+        }
+        return share
     }
 
     private func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {
@@ -404,10 +487,26 @@ final class FlockRenderer {
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
         if t.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
-        let viewProjection = viewProjection(aspect: Float(width) / Float(max(height, 1)))
         orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
+        events.advance(dt: dt, tuning: t)
+        events.follow(
+            onsets: features.isTapped ? features.onsets : .zero, orbs: orbs.orbs, dt: dt)
+        // The low orb's onset, eased over the attack, brightens the picture and narrows the
+        // field of view a little.
+        let beat = orbs.orbs[0].screen.w
+        let viewProjection = Self.camera(
+            angle: cameraAngle, distance: t.float(.cameraDistance),
+            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * beat),
+            aspect: Float(width) / Float(max(height, 1)))
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
+        // Spread loosens the flock into a field; a burst's scatter spreads it as far while
+        // it lasts and raises the top speed, so what the burst threw fills the sphere
+        // instead of gathering again (ADR 0246).
+        let scatter = events.scatter
+        let spread = max(t.float(.spread), scatter)
+        let loose = 1 - spread
+        func toward(_ full: Tune) -> Float { 1 + (t.float(full) - 1) * spread }
         // Light per particle for the same total light at any count and size; fewer particles
         // each draw a longer streak, so the picture stays as full.
         let scale = sceneScale(width: width, height: height)
@@ -418,31 +517,40 @@ final class FlockRenderer {
             / count
         let frames = t.float(.streakFrames)
         let streak = min(max(frames * share.squareRoot(), frames), t.float(.longestStreak))
-        let topSpeed = t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
+        let topSpeed =
+            t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
+            * (1 + (t.float(.burstSpeed) - 1) * scatter)
         let forces =
             t.isOn(.orbForces)
             ? SIMD4(
-                t.float(.orbAttraction), t.float(.orbRepulsion), t.float(.orbSpin),
-                t.float(.onsetKick)) : .zero
+                t.float(.orbAttraction) * loose, t.float(.orbRepulsion),
+                t.float(.orbSpin) * loose, t.float(.onsetKick)) : .zero
+        let settle =
+            t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread
         let drawsOrbs: Float = t.isOn(.orbDrawing) ? 1 : 0
         let lens: Float = t.isOn(.lens) ? 1 : 0
         let distance = t.float(.cameraDistance)
         return FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
             steer: SIMD4(
-                t.float(.alignment), t.float(.cohesion), t.float(.crowdDensity),
+                t.float(.alignment) * loose, t.float(.cohesion) * loose, settle,
                 t.float(.flowStrength)),
-            motion: SIMD4(dt, topSpeed, min(t.float(.lowestSpeed), topSpeed), seconds + dt),
+            motion: SIMD4(
+                dt, topSpeed, min(t.float(.lowestSpeed) * loose, topSpeed), seconds + dt),
             bounds: SIMD4(
-                Self.sphereRadius, t.float(.boundPull), sphereCells / count, t.float(.flowSpeed)),
+                Self.sphereRadius, t.float(.boundPull), sphereCells / count,
+                t.float(.flowSpeed) * toward(.spreadFlowSpeed)),
             viewProjection: viewProjection,
-            look: SIMD4(t.float(.brightness) * share, streak, t.float(.heat), t.float(.coreWhite)),
+            look: SIMD4(
+                t.float(.brightness) * share * (1 + t.float(.beatPulse) * beat), streak,
+                t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
                 sceneWidth, sceneHeight, distance - Self.sphereRadius,
                 distance + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
-                t.float(.orbShell), t.float(.orbReach), Float(Orbs.count), t.float(.centerPull)),
+                t.float(.orbShell), t.float(.orbReach), Float(Orbs.count),
+                t.float(.centerPull) * loose),
             orbLook: SIMD4(
                 t.float(.coreLight) * drawsOrbs, t.float(.coreSize),
                 t.float(.haloLight) * drawsOrbs, t.float(.haloReach)),
@@ -453,11 +561,17 @@ final class FlockRenderer {
                 t.float(.lensStrength) * lens, t.float(.lensReach), t.float(.lensTwist) * lens,
                 Self.orbDrawnRadii),
             tone: SIMD4(room, Self.knee(headroom: room, share: t.float(.knee)), scale, 0),
-            flock: SIMD4(t.float(.separation), t.float(.flowScale), t.float(.whiteHot), 0),
+            flock: SIMD4(
+                t.float(.separation) * toward(.spreadSeparation),
+                t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),
+                t.float(.hitWhite)),
             draw: SIMD4(
                 t.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
                 t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
-            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, streakSeconds, 0))
+            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, streakSeconds, 0),
+            hits: SIMD4(
+                exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
+                t.float(.occupiedDensity)))
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.
@@ -480,12 +594,6 @@ final class FlockRenderer {
         return SIMD3(
             (clip.x / clip.w * 0.5 + 0.5) * width, (0.5 - clip.y / clip.w * 0.5) * height,
             center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
-    }
-
-    private func viewProjection(aspect: Float) -> simd_float4x4 {
-        Self.camera(
-            angle: cameraAngle, distance: tuning.float(.cameraDistance),
-            fieldOfView: tuning.float(.fieldOfView), aspect: aspect)
     }
 
     /// A camera that circles the flock slowly, rising and falling a little, `angle` around.

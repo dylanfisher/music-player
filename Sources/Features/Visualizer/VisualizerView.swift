@@ -7,8 +7,9 @@ import QuartzCore
 /// in extended linear Display P3, so light past SDR white reaches an EDR screen (ADR 0244).
 /// It draws only while the model says so, with the tuning panel's values (ADR 0245). Keys: I
 /// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
-/// paused, and holding D shows the defaults. A paused view still draws, with no step, so the
-/// panel's changes and a resize show.
+/// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
+/// and a comet (ADR 0246). A paused view still draws, with no step, so the panel's changes and
+/// a resize show.
 @MainActor
 final class VisualizerView: MTKView, MTKViewDelegate {
     /// The keys it takes, without Command, Control or Option; Shift and Caps Lock don't matter.
@@ -18,6 +19,9 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case pause = "p"
         case step = "."
         case defaults = "d"
+        case shock = "s"
+        case burst = "b"
+        case comet = "c"
     }
 
     private let renderer: FlockRenderer
@@ -106,6 +110,9 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case .defaults:
             tuning.showsDefaults = true
             tuning.changed()
+        case .shock: renderer.events.startShock(at: renderer.orbs.orbs[0].position, size: 1)
+        case .burst: renderer.events.startBurst(size: 1)
+        case .comet: renderer.events.startComet(size: 1)
         }
     }
 
@@ -244,7 +251,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 width: Int(drawable.width), height: Int(drawable.height)),
             headroom: Double(headroom),
             timestep: tuning.effective.choice(.timestep, as: TimestepMode.self),
-            stepSeconds: Double(model.lastStep), features: features, gpuName: renderer.device.name,
+            stepSeconds: Double(model.lastStep), features: features,
+            occupancy: renderer.occupancy.map(Double.init), gpuName: renderer.device.name,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
     }
 

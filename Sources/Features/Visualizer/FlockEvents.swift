@@ -1,0 +1,229 @@
+import simd
+
+/// One shock as the shaders read it, all float4s like `Orb`.
+struct Shock: Equatable {
+    /// xyz: where it started, w: its radius now, in world units.
+    var center: SIMD4<Float>
+    /// x: the outward acceleration at its shell, y: the shell's width, z: how far it lights
+    /// what it passes, 0 for a slot with no shock, which the shaders skip; w: unused.
+    var shape: SIMD4<Float>
+
+    static let none = Shock(center: .zero, shape: .zero)
+}
+
+/// One comet as the shaders read it.
+struct Comet: Equatable {
+    /// xyz: its head, w: its radius, in world units.
+    var head: SIMD4<Float>
+    /// xyz: the unit direction it flies, w: the acceleration pushing out from its path.
+    var direction: SIMD4<Float>
+    /// x: the acceleration dragging along its path, y: how far it lights what it hits, 0 for a
+    /// slot with no comet, z: the length of the wake behind its head; w: unused.
+    var shape: SIMD4<Float>
+
+    static let none = Comet(head: .zero, direction: .zero, shape: .zero)
+}
+
+/// What hits the flock from outside its own steering (ADR 0246): shocks, shells that leave a
+/// point and widen, kicking what they pass outward; bursts, a shock from near the center with
+/// a scatter that loosens the flock for a few seconds; and comets, bodies that cross the
+/// volume on a straight line. Values in, values out, with no Metal or AppKit: the renderer
+/// starts a shock at an orb on each rise of its onset, the window's keys and the director
+/// start the rest, and the renderer turns them into the arrays the shaders read. The counts
+/// are fixed, so the steer pass's cost per particle is too.
+struct FlockEvents {
+    static let shockCount = 6
+    static let cometCount = 2
+
+    private struct RunningShock {
+        var center: SIMD3<Float>
+        var age: Float
+        var size: Float
+        /// A burst's shock reaches across the whole grid from wherever it starts.
+        var isBurst: Bool
+    }
+
+    private struct RunningComet {
+        /// The point it passes closest to the center through, in the unit ball, scaled by the
+        /// aim when it's drawn.
+        var aim: SIMD3<Float>
+        var direction: SIMD3<Float>
+        var age: Float
+        var size: Float
+    }
+
+    private var shocks = [RunningShock?](repeating: nil, count: shockCount)
+    private var comets = [RunningComet?](repeating: nil, count: cometCount)
+    private var burst: (age: Float, size: Float)?
+    /// Each event started counts, and seeds the next one's random place, so a run repeats.
+    private var started: UInt32 = 0
+    private var lastOnsets = SIMD3<Float>.zero
+    /// The values the last step used, which a start between steps reads.
+    private var tuning = TuningValues()
+
+    /// Starts a shock at `center`, in world units; `size` scales its kick, its reach and,
+    /// up to 1, its light. With every slot taken it replaces the one with least left.
+    mutating func startShock(at center: SIMD3<Float>, size: Float) {
+        guard size > 0 else { return }
+        place(RunningShock(center: center, age: 0, size: size, isBurst: false))
+    }
+
+    /// Starts a burst: a shock from a point near the center that reaches the whole flock, and
+    /// a scatter, `size` up to 1, that loosens the flock while it lasts.
+    mutating func startBurst(size: Float) {
+        guard size > 0 else { return }
+        let center = randomInBall() * tuning.float(.eventAim)
+        place(RunningShock(center: center, age: 0, size: size, isBurst: true))
+        burst = (0, size)
+    }
+
+    /// Starts a comet across the volume through a point near the center, in a random
+    /// direction; `size` scales its kick and, up to 1, its light.
+    mutating func startComet(size: Float) {
+        guard size > 0 else { return }
+        let comet = RunningComet(
+            aim: randomInBall(), direction: randomDirection(), age: 0, size: size)
+        let slot =
+            comets.firstIndex { $0 == nil }
+            ?? comets.indices.max { comets[$0]!.age < comets[$1]!.age }!
+        comets[slot] = comet
+    }
+
+    /// How far the last burst's scatter still loosens the flock, from 1 at its start to 0
+    /// at its end, easing out at both.
+    var scatter: Float {
+        guard let burst else { return 0 }
+        let x = min(burst.age / tuning.float(.burstSeconds), 1)
+        return min(burst.size, 1) * (1 - x * x * (3 - 2 * x))
+    }
+
+    /// Ages every event by `dt` with `tuning`'s values and ends those past their life.
+    mutating func advance(dt: Float, tuning: TuningValues) {
+        self.tuning = tuning
+        for index in shocks.indices {
+            guard var shock = shocks[index] else { continue }
+            shock.age += dt
+            shocks[index] = shock.age < life(of: shock) ? shock : nil
+        }
+        let cometSeconds = tuning.float(.cometSeconds)
+        for index in comets.indices {
+            guard var comet = comets[index] else { continue }
+            comet.age += dt
+            comets[index] = comet.age < cometSeconds ? comet : nil
+        }
+        if let running = burst {
+            let age = running.age + dt
+            burst = age < tuning.float(.burstSeconds) ? (age, running.size) : nil
+        }
+    }
+
+    /// Starts a shock at each orb whose onset rose since the last call, sized by the rise,
+    /// mid and high onsets' by the minor share. A step of zero only notes the onsets, so a
+    /// pause doesn't keep up a backlog of beats.
+    mutating func follow(onsets: SIMD3<Float>, orbs: [Orb], dt: Float) {
+        defer { lastOnsets = onsets }
+        guard dt > 0 else { return }
+        for group in 0..<3 {
+            let rise = onsets[group] - lastOnsets[group]
+            guard rise > 0 else { continue }
+            let size = group == 0 ? rise : rise * tuning.float(.minorShocks)
+            guard size > 0 else { continue }
+            for (index, orb) in orbs.enumerated() where Orbs.onsets[index] == group {
+                startShock(at: orb.position, size: size)
+            }
+        }
+    }
+
+    /// Writes the shocks and comets as the shaders read them into `shocks` and `comets`, one
+    /// element a slot, `.none` for a slot with no event. In place, so a frame allocates
+    /// nothing.
+    func write(shocks: inout [Shock], comets: inout [Comet]) {
+        precondition(shocks.count == Self.shockCount && comets.count == Self.cometCount)
+        let speed = tuning.float(.shockSpeed)
+        let width = tuning.float(.shockWidth)
+        for index in self.shocks.indices {
+            guard let shock = self.shocks[index] else {
+                shocks[index] = .none
+                continue
+            }
+            let fade = 1 - shock.age / life(of: shock)
+            let kick = tuning.float(shock.isBurst ? .burstKick : .shockKick) * shock.size
+            // An acceleration that, over the time the shell takes to pass, adds `kick`.
+            let acceleration = kick * speed / (width * Float.pi.squareRoot()) * fade
+            shocks[index] = Shock(
+                center: SIMD4(shock.center, speed * shock.age),
+                shape: SIMD4(acceleration, width, min(shock.size, 1) * fade, 0))
+        }
+        let radius = tuning.float(.cometRadius)
+        let drag = tuning.float(.cometDrag)
+        let aim = tuning.float(.eventAim)
+        let wake = tuning.float(.cometWake)
+        // From outside the grid on one side to outside it on the other.
+        let half = FlockRenderer.gridHalfWidth
+        let cometSpeed = 2 * half / tuning.float(.cometSeconds)
+        for index in self.comets.indices {
+            guard let comet = self.comets[index] else {
+                comets[index] = .none
+                continue
+            }
+            let head = comet.aim * aim + comet.direction * (cometSpeed * comet.age - half)
+            let acceleration =
+                tuning.float(.cometKick) * comet.size * cometSpeed
+                / (radius * Float.pi.squareRoot())
+            comets[index] = Comet(
+                head: SIMD4(head, radius),
+                direction: SIMD4(comet.direction, acceleration * (1 - drag)),
+                shape: SIMD4(acceleration * drag, min(comet.size, 1), wake, 0))
+        }
+    }
+
+    /// The shocks and comets as the shaders read them, for the tests.
+    var shapes: (shocks: [Shock], comets: [Comet]) {
+        var shocks = [Shock](repeating: .none, count: Self.shockCount)
+        var comets = [Comet](repeating: .none, count: Self.cometCount)
+        write(shocks: &shocks, comets: &comets)
+        return (shocks, comets)
+    }
+
+    /// The seconds a shock lasts: until it has gone its reach.
+    private func life(of shock: RunningShock) -> Float {
+        let reach =
+            shock.isBurst
+            ? 2 * FlockRenderer.gridHalfWidth : tuning.float(.shockReach) * shock.size
+        return reach / tuning.float(.shockSpeed)
+    }
+
+    private mutating func place(_ shock: RunningShock) {
+        let slot =
+            shocks.firstIndex { $0 == nil }
+            ?? shocks.indices.min { left(shocks[$0]!) < left(shocks[$1]!) }!
+        shocks[slot] = shock
+    }
+
+    /// What's left of a shock: its size times the share of its life to come.
+    private func left(_ shock: RunningShock) -> Float {
+        shock.size * (1 - shock.age / life(of: shock))
+    }
+
+    private mutating func random01() -> Float {
+        started &+= 1
+        var x = started &* 0x9E37_79B9
+        x ^= x >> 16
+        x &*= 0x7FEB_352D
+        x ^= x >> 15
+        x &*= 0x846C_A68B
+        x ^= x >> 16
+        return Float(x) / 4_294_967_296
+    }
+
+    private mutating func randomDirection() -> SIMD3<Float> {
+        let z = random01() * 2 - 1
+        let angle = random01() * 2 * .pi
+        let r = (1 - z * z).squareRoot()
+        return SIMD3(r * cos(angle), r * sin(angle), z)
+    }
+
+    private mutating func randomInBall() -> SIMD3<Float> {
+        randomDirection() * pow(random01(), 1.0 / 3)
+    }
+}

@@ -13,6 +13,9 @@ struct Orb: Equatable {
     /// fills in from the camera; w: the onset pulse eased in over the attack, which the forces
     /// read, so the shape and the kick don't jump in one frame while the burst still does.
     var screen: SIMD4<Float>
+
+    /// Its center in world units.
+    var position: SIMD3<Float> { SIMD3(center.x, center.y, center.z) }
 }
 
 /// The orbs that push the flock (ADR 0244): one per band group, each on a slow path inside the
