@@ -162,12 +162,13 @@ import simd
         #expect(lit > pixels.count / 4 / 20, "only \(lit) pixels lit")
     }
 
-    /// On the GPU as in `Orbs.acceleration`, an onset pushes outward: the particles near the
-    /// low orb end farther from it after a few kicked steps than after calm ones.
+    /// On the GPU as in `Orbs.acceleration`, an onset's kick pushes outward: with the same
+    /// onset, and so the same orb strength and radius, the particles near the low orb end
+    /// farther from it after a few steps with the kick than with it set to 0.
     @Test func anOnsetPushesTheFlockAwayFromItsOrb() throws {
         let kicked = LiveFeatures(
             bands: Self.loud.bands, level: Self.loud.level, onsets: SIMD3(1, 0, 0), isTapped: true)
-        func spread(_ features: LiveFeatures) throws -> Float {
+        func spread(kick: Float) throws -> Float {
             let renderer = try renderer()
             let commands = try #require(renderer.makeCommandBuffer())
             for _ in 0..<120 {
@@ -181,8 +182,9 @@ import simd
             let chosen = positions.indices.filter {
                 simd_distance(positions[$0], center) < orb.center.w * Orbs.shell * 2
             }
+            renderer.forces.w = kick
             let more = try #require(renderer.makeCommandBuffer())
-            for _ in 0..<6 { renderer.encodeStep(features: features, dt: 1.0 / 60, on: more) }
+            for _ in 0..<6 { renderer.encodeStep(features: kicked, dt: 1.0 / 60, on: more) }
             more.commit()
             more.waitUntilCompleted()
             let moved = try renderer.readPositions()
@@ -191,7 +193,7 @@ import simd
             }
             .reduce(0, +) / Float(max(chosen.count, 1))
         }
-        #expect(try spread(kicked) > spread(Self.loud))
+        #expect(try spread(kick: Orbs.kick) > spread(kick: 0))
     }
 
     /// Steps without drawing leave the scene's trail behind, so the frame after them shows

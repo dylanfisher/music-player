@@ -135,6 +135,9 @@ final class FlockRenderer {
         isAppleGPU ? appleSiliconParticles : otherParticles
     }
 
+    /// The orbs' force constants the steps use; a test changes one to see its effect alone.
+    var forces = Orbs.forces
+
     /// Compiles the shaders and seeds `particleCount` particles, the same ones every time.
     init(device: MTLDevice, particleCount: Int) throws {
         self.device = device
@@ -412,7 +415,7 @@ final class FlockRenderer {
             view: SIMD4(
                 sceneWidth, sceneHeight, Self.cameraDistance - Self.sphereRadius,
                 Self.cameraDistance + 1.2 * Self.sphereRadius),
-            orbForce: Orbs.forces,
+            orbForce: forces,
             orbShape: SIMD4(Orbs.shell, Orbs.reach, Float(Orbs.count), Self.centerPull),
             orbLook: SIMD4(Self.coreLight, Self.coreSize, Self.haloLight, Self.haloReach),
             burst: SIMD4(Self.burstLight, Self.burstTravel, Self.burstWidth, Self.burstRays),
