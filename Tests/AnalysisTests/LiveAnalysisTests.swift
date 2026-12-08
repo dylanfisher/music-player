@@ -79,3 +79,32 @@ private func tone(samples: Int) -> [Float] {
     #expect(quiet.isTapped)
     #expect(quiet.bands.max() < 0.05)
 }
+
+/// After a long stall, one call analyzes only the newest backlog: the old audio's sine at one
+/// band is skipped, and the features are those of the new sine at another.
+@Test func aLongBacklogIsSkippedExceptItsNewestPart() {
+    func sine(_ hz: Double, from start: Int, samples: Int) -> [Float] {
+        (start..<start + samples).map { Float(0.5 * sin(2 * .pi * hz * Double($0) / 48_000)) }
+    }
+    let kept = Int(LiveAnalysis.maxBacklogSeconds * 48_000)
+    let old = sine(500, from: 0, samples: 4 * 48_000)
+    let new = sine(4_000, from: 0, samples: kept)
+    let all = old + new
+    let audio = QueuedAudio()
+    let analysis = LiveAnalysis(audio)
+    analysis.isTapping = true
+    audio.reads = stride(from: 0, to: all.count, by: LiveAnalysis.readSamples).map {
+        Array(all[$0..<min($0 + LiveAnalysis.readSamples, all.count)])
+    }
+    let stalled = analysis.features(now: 0)
+    #expect(audio.reads.isEmpty)
+    #expect(analysis.lastAnalyzedSamples == kept)
+
+    let freshAudio = QueuedAudio()
+    let fresh = LiveAnalysis(freshAudio)
+    fresh.isTapping = true
+    freshAudio.reads = stride(from: 0, to: kept, by: LiveAnalysis.readSamples).map {
+        Array(new[$0..<min($0 + LiveAnalysis.readSamples, kept)])
+    }
+    #expect(stalled.bands == fresh.features(now: 0).bands)
+}

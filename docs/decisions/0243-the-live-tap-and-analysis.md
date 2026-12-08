@@ -76,7 +76,10 @@ same holds at 44.1 and 48 kHz. Buffers are made once; a frame allocates nothing.
 and `features(now:)` reads everything played since the last call and returns `LiveFeatures`
 (the bands as `SIMD16<Float>`, the level, the onsets as `SIMD3<Float>`, and `isTapped`). When
 nothing has played for 100 ms, as in a pause, it fills the time with silence, at most 0.5 s a
-call, so the picture falls quiet rather than freezing. One analysis reads an output at a time.
+call, so the picture falls quiet rather than freezing. A call analyzes at most the newest 0.5 s
+of what's waiting: after a longer stall (the main thread blocked, a paused window) the older
+part is read and skipped, and the analyzer starts over as at any discontinuity, so a call does
+bounded work. One analysis reads an output at a time.
 
 ## Consequences
 
