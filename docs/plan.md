@@ -538,6 +538,30 @@ Decided up front, each recorded in its part's ADR:
       Tests: the force model's directions and falloff in Swift against the shader's
       constants (one definition, passed as uniforms), an onset raises the burst, and the
       halving rule on an injected clock.
+      Implementation plan:
+      - `Orbs` (Features/Visualizer): four orbs over the bands (30–213 Hz on the low onset,
+        two over the mids on the mid onset, the top on the high onset), each on a slow
+        Lissajous path with a drifting spin axis, radius and strength from its bands and
+        onset, idling low with nothing tapped; the force constants, defined once, reach the
+        shaders as uniforms; `acceleration(at:)` is the Swift statement of the force the
+        tests check (attraction at range, repulsion inside a shell, rotation about the axis,
+        an outward kick on the onset, a smooth falloff). The palette: three related hues that
+        drift over minutes. Replaces `AudioDrive`.
+      - Shaders: the orb forces and a weak centering pull in `steerParticles`, forward
+        differences for the gradient to save samples; particles colored by the nearest orb's
+        hue, speed and density, toward white only where fast and dense; trails by keeping a
+        decaying running average of the scene (one blend pass, no extra geometry); the last
+        pass draws each orb's core and halo, bends the image around it as a lens and adds a
+        radial burst on its onset, cores above 1 so headroom 4 shows them by construction.
+      - `ParticleBudget`, beside `VisualizerModel`: frames later than the display's interval
+        for 2 s halve the count, to a floor of 50,000, never back up; the stats line shows
+        the count. Point size and brightness follow the count so the light stays the same.
+      - Tests: the orb forces' directions and falloff, the shell a strong orb makes on the
+        GPU, an onset brightens the frame near its orb, no audio keeps the flock moving and in
+        bounds, headroom 1 under 1, the shoulder keeps the core's hue at headroom 1, 4 and 16,
+        the halving rule; a clip of frames from generated features (a kick pattern, moving
+        bands) to PNGs under `.build/`, with the GPU time per frame, on an environment flag.
+      - Amend ADR 0244; `./scripts/bundle release` once.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
