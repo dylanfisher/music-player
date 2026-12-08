@@ -36,23 +36,3 @@ final class StandInAudio: PlayedAudio, @unchecked Sendable {
         #expect(output.taps.isEmpty)
     }
 }
-
-@Suite struct AudioDriveTests {
-    @Test func untappedRests() {
-        #expect(
-            AudioDrive(LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false))
-                == .resting)
-    }
-
-    @Test func louderIsFasterAndBrighter() {
-        let quiet = AudioDrive(
-            LiveFeatures(bands: SIMD16(repeating: 0.1), level: 0.1, onsets: .zero, isTapped: true))
-        let loud = AudioDrive(
-            LiveFeatures(bands: SIMD16(repeating: 0.9), level: 0.9, onsets: .zero, isTapped: true))
-        #expect(loud.speed > quiet.speed)
-        #expect(loud.brightness > quiet.brightness)
-        #expect(quiet.speed >= 1)
-        #expect(loud.speed <= 1 + AudioDrive.maxSpeedGain)
-        #expect(loud.brightness <= 1 + AudioDrive.maxBrightnessGain)
-    }
-}

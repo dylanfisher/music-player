@@ -9,7 +9,7 @@ import QuartzCore
 final class VisualizerView: MTKView, MTKViewDelegate {
     private let renderer: FlockRenderer
     private let audio: FlockAudio
-    private(set) var model = VisualizerModel()
+    private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
     /// The brightest value the screen shows now, 1 on SDR.
     private(set) var headroom: CGFloat = 1
@@ -19,6 +19,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     init(renderer: FlockRenderer, audio: FlockAudio) {
         self.renderer = renderer
         self.audio = audio
+        model = VisualizerModel(particles: renderer.capacity)
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), device: renderer.device)
         delegate = self
         colorPixelFormat = FlockRenderer.pixelFormat
@@ -85,6 +86,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         }
         let nominal = 1 / Double(max(preferredFramesPerSecond, 1))
         let dt = model.step(now: now, nominal: nominal)
+        if model.particles != renderer.particleCount { renderer.reduce(to: model.particles) }
         let features = audio.features(now: now)
         guard let drawable = currentDrawable, let commands = renderer.makeCommandBuffer() else {
             return
@@ -99,8 +101,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
 
     private func showStats(now: Double) {
         guard
-            let line = model.statsLine(
-                now: now, particles: renderer.particleCount, headroom: Double(headroom))
+            let line = model.statsLine(now: now, headroom: Double(headroom))
         else { return }
         stats.stringValue = line
     }

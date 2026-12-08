@@ -1,0 +1,130 @@
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+@Suite struct OrbsTests {
+    static let quiet = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false)
+
+    /// An orb at the origin, radius 0.1, spinning about +z.
+    private func orb(strength: Float = 1, pulse: Float = 0) -> Orb {
+        Orb(
+            center: SIMD4(0, 0, 0, 0.1), axis: SIMD4(0, 0, 1, strength),
+            color: SIMD4(1, 1, 1, pulse), screen: .zero)
+    }
+
+    /// The force at `radii` orb radii out along +x, split into its outward and around parts.
+    private func force(at radii: Float, _ orb: Orb) -> (outward: Float, around: Float) {
+        let a = Orbs.acceleration(at: SIMD3(radii * orb.center.w, 0, 0), from: orb)
+        return (a.x, a.y)
+    }
+
+    @Test func insideTheShellPushesOutAndBeyondItPullsIn() {
+        #expect(force(at: Orbs.shell * 0.5, orb()).outward > 0)
+        #expect(force(at: Orbs.shell * 2, orb()).outward < 0)
+        #expect(abs(force(at: Orbs.shell, orb()).outward) < 1e-5)
+    }
+
+    @Test func itFallsOffSmoothlyWithDistance() {
+        let near = force(at: Orbs.shell * 2, orb())
+        let far = force(at: Orbs.reach * 3, orb())
+        #expect(abs(far.outward) < abs(near.outward) / 100)
+        #expect(abs(far.around) < abs(near.around) / 100)
+        // No step anywhere: neighboring points a hundredth of a radius apart differ little.
+        var previous = force(at: 0.01, orb())
+        for step in 2...2000 {
+            let next = force(at: Float(step) * 0.01, orb())
+            #expect(abs(next.outward - previous.outward) < 0.2)
+            #expect(abs(next.around - previous.around) < 0.2)
+            previous = next
+        }
+    }
+
+    @Test func itTurnsParticlesAboutItsAxis() {
+        // About +z, a particle on +x is pushed toward +y, and one on +y toward −x.
+        #expect(force(at: Orbs.shell, orb()).around > 0)
+        let onY = Orbs.acceleration(at: SIMD3(0, Orbs.shell * 0.1, 0), from: orb())
+        #expect(onY.x < 0)
+        #expect(abs(onY.z) < 1e-6)
+    }
+
+    @Test func anOnsetKicksParticlesOutward() {
+        for radii: Float in [1, Orbs.shell, Orbs.shell * 2] {
+            #expect(force(at: radii, orb(pulse: 1)).outward > force(at: radii, orb()).outward)
+        }
+    }
+
+    @Test func strengthScalesTheForce() {
+        let weak = force(at: Orbs.shell * 2, orb(strength: 0.5))
+        let strong = force(at: Orbs.shell * 2, orb(strength: 1))
+        #expect(abs(strong.outward - 2 * weak.outward) < 1e-5)
+        #expect(abs(strong.around - 2 * weak.around) < 1e-5)
+    }
+
+    @Test func withNothingTappedTheyIdle() {
+        var orbs = Orbs()
+        orbs.update(Self.quiet, seconds: 5)
+        for orb in orbs.orbs {
+            #expect(orb.axis.w == Orbs.idleStrength)
+            #expect(orb.center.w == Orbs.restRadius)
+            #expect(orb.color.w == 0)
+        }
+    }
+
+    @Test func eachFollowsItsBandsAndJumpsWithItsOnset() {
+        var bands = SIMD16<Float>.zero
+        for band in Orbs.bands[0] { bands[band] = 0.8 }
+        var orbs = Orbs()
+        orbs.update(
+            LiveFeatures(bands: bands, level: 0.5, onsets: .zero, isTapped: true), seconds: 5)
+        let loud = orbs.orbs
+        #expect(loud[0].axis.w > Orbs.idleStrength)
+        #expect(loud[0].center.w > Orbs.restRadius)
+        #expect(loud[1].axis.w == Orbs.idleStrength)
+        orbs.update(
+            LiveFeatures(bands: bands, level: 0.5, onsets: SIMD3(1, 0, 0), isTapped: true),
+            seconds: 5)
+        #expect(orbs.orbs[0].axis.w > loud[0].axis.w)
+        #expect(orbs.orbs[0].center.w > loud[0].center.w)
+        #expect(orbs.orbs[0].color.w == 1)
+        #expect(orbs.orbs[3].color.w == 0)
+    }
+
+    @Test func theyMoveSlowlyInsideTheBoundsAndStaySpreadOut() {
+        var orbs = Orbs()
+        orbs.update(Self.quiet, seconds: 0)
+        var previous = orbs.orbs
+        for step in 1...6000 {
+            orbs.update(Self.quiet, seconds: Float(step) / 10)
+            for (orb, before) in zip(orbs.orbs, previous) {
+                let center = SIMD3(orb.center.x, orb.center.y, orb.center.z)
+                #expect(simd_length(center) < FlockRenderer.sphereRadius)
+                // Under 0.2 units a second.
+                let moved = simd_distance(
+                    center, SIMD3(before.center.x, before.center.y, before.center.z))
+                #expect(moved < 0.02)
+                #expect(abs(simd_length(SIMD3(orb.axis.x, orb.axis.y, orb.axis.z)) - 1) < 1e-4)
+            }
+            let middle =
+                orbs.orbs.reduce(SIMD3<Float>.zero) {
+                    $0 + SIMD3($1.center.x, $1.center.y, $1.center.z)
+                }
+                / Float(Orbs.count)
+            #expect(simd_length(middle) < 0.2)
+            previous = orbs.orbs
+        }
+    }
+
+    @Test func thePaletteIsRelatedHuesNotARainbow() {
+        var orbs = Orbs()
+        for minute in 0..<20 {
+            orbs.update(Self.quiet, seconds: Float(minute) * 60)
+            for orb in orbs.orbs {
+                // Blue to violet: blue always leads, green never does.
+                #expect(orb.color.z >= orb.color.x)
+                #expect(orb.color.z > orb.color.y)
+            }
+        }
+    }
+}

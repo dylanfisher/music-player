@@ -1,7 +1,7 @@
 import Foundation
 
-/// When the visualizer draws and taps, how far each frame steps, and the stats line (ADR
-/// 0244). No AppKit: the window tells it what it can see.
+/// When the visualizer draws and taps, how far each frame steps, how many particles it draws,
+/// and the stats line (ADR 0244). No AppKit: the window tells it what it can see.
 struct VisualizerModel {
     /// The longest step a frame takes, so a stalled frame or a resume doesn't fling the flock.
     static let maxStepSeconds = 1.0 / 30
@@ -11,13 +11,13 @@ struct VisualizerModel {
     static let frameAverageShare = 0.05
 
     var isOpen = false {
-        didSet { if isOpen != oldValue { lastFrame = nil } }
+        didSet { if isOpen != oldValue { restartClock() } }
     }
     var isVisible = true {
-        didSet { if isVisible != oldValue { lastFrame = nil } }
+        didSet { if isVisible != oldValue { restartClock() } }
     }
     var isMiniaturized = false {
-        didSet { if isMiniaturized != oldValue { lastFrame = nil } }
+        didSet { if isMiniaturized != oldValue { restartClock() } }
     }
     var showsStats = false
 
@@ -27,14 +27,28 @@ struct VisualizerModel {
     /// nothing until the audio queued after that plays, up to about 8 s.
     var isTapping: Bool { isOpen }
 
+    private var budget: ParticleBudget
     private var lastFrame: Double?
     private var lastStats: Double?
     /// The average interval between frames.
     private(set) var frameSeconds: Double?
 
+    /// `particles`: the device's tier, where the count starts.
+    init(particles: Int) {
+        budget = ParticleBudget(count: particles)
+    }
+
+    /// The particles to draw now.
+    var particles: Int { budget.count }
+
+    private mutating func restartClock() {
+        lastFrame = nil
+        budget.resume()
+    }
+
     /// The step for a frame drawn at `now`, seconds on a steady clock: the time since the last
     /// frame, or `nominal`, the screen's frame interval, for the first frame since drawing
-    /// started; never more than `maxStepSeconds`.
+    /// started; never more than `maxStepSeconds`. Frames that run late halve `particles`.
     mutating func step(now: Double, nominal: Double) -> Float {
         defer { lastFrame = now }
         guard let lastFrame else { return Float(min(nominal, Self.maxStepSeconds)) }
@@ -42,11 +56,14 @@ struct VisualizerModel {
         frameSeconds =
             frameSeconds.map { $0 + (interval - $0) * Self.frameAverageShare }
             ?? interval
+        if let frameSeconds {
+            _ = budget.observe(frameSeconds: frameSeconds, nominal: nominal, now: now)
+        }
         return Float(min(interval, Self.maxStepSeconds))
     }
 
     /// The stats line, when it's shown and due to change at `now`.
-    mutating func statsLine(now: Double, particles: Int, headroom: Double) -> String? {
+    mutating func statsLine(now: Double, headroom: Double) -> String? {
         guard showsStats else { return nil }
         if let lastStats, now - lastStats < Self.statsSeconds { return nil }
         lastStats = now

@@ -64,13 +64,134 @@ import simd
 
     @Test func headroomOneWritesNothingAboveOneAndFourDoes() throws {
         let sdr = try frame(renderer(), steps: 120, features: Self.loud, headroom: 1)
-        let edr = try frame(renderer(), steps: 120, features: Self.loud, headroom: 4)
         let sdrPeak = sdr.max() ?? .nan
-        let edrPeak = edr.max() ?? .nan
         #expect(sdrPeak <= 1)
         #expect(sdrPeak > 0.5)
-        #expect(edrPeak > 1)
-        #expect(edrPeak <= 4)
+        // An orb's core is past SDR white even idling, so this holds with no audio at all.
+        for features in [Self.quiet, Self.loud] {
+            let edrPeak =
+                try frame(renderer(), steps: 120, features: features, headroom: 4).max() ?? .nan
+            #expect(edrPeak > 1)
+            #expect(edrPeak <= 4)
+        }
+    }
+
+    /// The pixel at the strongest orb's center keeps the core's hue at any headroom: the
+    /// shoulder scales all three channels alike, so none clips to white or to a primary.
+    @Test func theShoulderKeepsTheCoresHue() throws {
+        var hues: [SIMD3<Float>] = []
+        for headroom: Float in [1, 4, 16] {
+            let renderer = try renderer()
+            let width = 96
+            let pixels = try frame(
+                renderer, steps: 60, features: Self.loud, headroom: headroom, width: width)
+            let orb = try #require(renderer.orbs.orbs.max { $0.axis.w < $1.axis.w })
+            let index = (Int(orb.screen.y) * width + Int(orb.screen.x)) * 4
+            let light = SIMD3(pixels[index], pixels[index + 1], pixels[index + 2])
+            let brightest = light.max()
+            #expect(brightest > 0.9 * FlockRenderer.knee(headroom: headroom))
+            #expect(brightest <= headroom)
+            hues.append(light / brightest)
+            let core = SIMD3(orb.color.x, orb.color.y, orb.color.z)
+            let white = core + (SIMD3(repeating: 1) - core) * FlockRenderer.coreWhite
+            #expect(simd_distance(light / brightest, white / white.max()) < 0.12, "\(light)")
+            #expect(light.min() / brightest < 0.95, "white: \(light)")
+        }
+        #expect(simd_distance(hues[0], hues[2]) < 0.03, "\(hues)")
+    }
+
+    /// The same run with and without a low onset at the last frame: the burst lights the ring
+    /// around the low orb.
+    @Test func anOnsetBurstsAroundItsOrb() throws {
+        let kicked = LiveFeatures(
+            bands: Self.loud.bands, level: Self.loud.level, onsets: SIMD3(1, 0, 0), isTapped: true)
+        let width = 192
+        let height = 128
+        let calm = try renderer()
+        let calmPixels = try frame(
+            calm, steps: 60, features: Self.loud, headroom: 1, width: width, height: height)
+        let burst = try renderer()
+        let target = try burst.makeTarget(width: width, height: height)
+        let commands = try #require(burst.makeCommandBuffer())
+        for _ in 0..<60 { burst.encodeStep(features: Self.loud, dt: 1.0 / 60, on: commands) }
+        // Late in the pulse, so the ring has left the core.
+        let late = LiveFeatures(
+            bands: kicked.bands, level: kicked.level, onsets: SIMD3(0.5, 0, 0), isTapped: true)
+        burst.encodeFrame(into: target, features: late, dt: 1.0 / 60, headroom: 1, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        let burstPixels = try burst.pixels(of: target)
+        let orb = burst.orbs.orbs[0]
+        func ring(_ pixels: [Float]) -> Float {
+            var sum: Float = 0
+            for y in 0..<height {
+                for x in 0..<width {
+                    let r = simd_distance(
+                        SIMD2(Float(x) + 0.5, Float(y) + 0.5), SIMD2(orb.screen.x, orb.screen.y))
+                    guard r > orb.screen.z, r < orb.screen.z * 5 else { continue }
+                    let index = (y * width + x) * 4
+                    sum += pixels[index] + pixels[index + 1] + pixels[index + 2]
+                }
+            }
+            return sum
+        }
+        #expect(
+            ring(burstPixels) > ring(calmPixels) * 1.1, "\(ring(burstPixels)) \(ring(calmPixels))")
+    }
+
+    /// With nothing tapped the orbs idle and the flock keeps moving, inside its bounds.
+    @Test func withNoAudioThePictureStaysAlive() throws {
+        let renderer = try renderer()
+        func step(_ count: Int) throws -> [SIMD3<Float>] {
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<count {
+                renderer.encodeStep(features: Self.quiet, dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
+        }
+        let before = try step(600)
+        let after = try step(60)
+        let moved =
+            zip(before, after).map { simd_distance($0, $1) }.reduce(0, +) / Float(before.count)
+        #expect(moved > FlockRenderer.lowestSpeed * 0.5, "moved \(moved) in a second")
+        #expect(after.allSatisfy { simd_length($0) < FlockRenderer.gridHalfWidth })
+        let pixels = try frame(renderer, steps: 0, features: Self.quiet, headroom: 1)
+        let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
+        #expect(lit > pixels.count / 4 / 20, "only \(lit) pixels lit")
+    }
+
+    /// On the GPU as in `Orbs.acceleration`, an onset pushes outward: the particles near the
+    /// low orb end farther from it after a few kicked steps than after calm ones.
+    @Test func anOnsetPushesTheFlockAwayFromItsOrb() throws {
+        let kicked = LiveFeatures(
+            bands: Self.loud.bands, level: Self.loud.level, onsets: SIMD3(1, 0, 0), isTapped: true)
+        func spread(_ features: LiveFeatures) throws -> Float {
+            let renderer = try renderer()
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<120 {
+                renderer.encodeStep(features: Self.loud, dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let orb = renderer.orbs.orbs[0]
+            let center = SIMD3(orb.center.x, orb.center.y, orb.center.z)
+            let positions = try renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
+            let chosen = positions.indices.filter {
+                simd_distance(positions[$0], center) < orb.center.w * Orbs.shell * 2
+            }
+            let more = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<6 { renderer.encodeStep(features: features, dt: 1.0 / 60, on: more) }
+            more.commit()
+            more.waitUntilCompleted()
+            let moved = try renderer.readPositions()
+            return chosen.map {
+                simd_distance(SIMD3(moved[$0].x, moved[$0].y, moved[$0].z), center)
+            }
+            .reduce(0, +) / Float(max(chosen.count, 1))
+        }
+        #expect(try spread(kicked) > spread(Self.loud))
     }
 
     @Test func aRunRepeats() throws {
@@ -94,7 +215,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 7 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 12 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 }

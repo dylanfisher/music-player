@@ -17,11 +17,28 @@ struct FlockUniforms {
     /// w: the flow field's speed.
     var bounds: SIMD4<Float>
     var viewProjection: simd_float4x4
-    /// x: one particle's brightness, y: its point size in pixels, z and w: the distances
-    /// over which it fades from full to a fifth.
+    /// x: one particle's light, y: the frames of its motion its line spans, z: how far toward
+    /// white a fast particle in a crowd goes, w: how white an orb's core is.
     var look: SIMD4<Float>
-    /// rgb: the particles' color in linear light.
-    var tint: SIMD4<Float>
-    /// x: the screen's headroom, y: the knee below which light passes unchanged.
+    /// x, y: the target's size in pixels, z and w: the distances over which a particle fades
+    /// from full to a fifth.
+    var view: SIMD4<Float>
+    /// `Orbs.forces`: x attraction, y repulsion, z spin, w the onset's kick.
+    var orbForce: SIMD4<Float>
+    /// x: the shell and y: the reach of the orbs' force, in orb radii, z: the orbs, w: the
+    /// spring that keeps the flock centered.
+    var orbShape: SIMD4<Float>
+    /// x: an orb core's peak light at strength 1, y: its size in orb radii, z: its halo's
+    /// light, w: the halo's reach in orb radii.
+    var orbLook: SIMD4<Float>
+    /// An onset's burst: x its peak light, y how far it travels and z its width, in orb radii,
+    /// w its rays.
+    var burst: SIMD4<Float>
+    /// The lens around each orb: x how far out it samples, as a share of the distance, y its
+    /// reach in orb radii, z how far it turns the sample around the orb; w: how far, in orb
+    /// radii, anything an orb draws reaches, past which the last pass skips it.
+    var lens: SIMD4<Float>
+    /// x: the screen's headroom, y: the knee below which light passes unchanged, z: the
+    /// scene's size over the target's.
     var tone: SIMD4<Float>
 }

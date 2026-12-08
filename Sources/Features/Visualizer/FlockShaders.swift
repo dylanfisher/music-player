@@ -13,8 +13,20 @@ enum FlockShaders {
             float4 bounds;
             float4x4 viewProjection;
             float4 look;
-            float4 tint;
+            float4 view;
+            float4 orbForce;
+            float4 orbShape;
+            float4 orbLook;
+            float4 burst;
+            float4 lens;
             float4 tone;
+        };
+
+        struct Orb {
+            float4 center;
+            float4 axis;
+            float4 color;
+            float4 screen;
         };
 
         static uint hash(uint x) {
@@ -106,51 +118,112 @@ enum FlockShaders {
             return mix(a, b, cell.z - lower);
         }
 
+        // The density in a cell, clamped to the grid.
+        static float densityIn(int3 cell, texture2d<float, access::read> atlas, int cells,
+                               int columns) {
+            cell = clamp(cell, int3(0), int3(cells - 1));
+            return atlas.read(uint2(cell.z % columns * cells + cell.x,
+                                    cell.z / columns * cells + cell.y)).a;
+        }
+
+        // The density gradient at each cell, from the cells two away on each side, into a
+        // second atlas laid out like the first, so steering samples it once where it would
+        // sample the density six times.
+        kernel void gradientField(texture2d<float, access::read> atlas [[texture(0)]],
+                                  texture2d<float, access::write> field [[texture(1)]],
+                                  constant FlockUniforms &u [[buffer(0)]],
+                                  uint2 pixel [[thread_position_in_grid]]) {
+            int cells = int(u.grid.x);
+            int columns = int(u.grid.y);
+            int3 cell = int3(int(pixel.x) % cells, int(pixel.y) % cells,
+                             int(pixel.y) / cells * columns + int(pixel.x) / cells);
+            int3 dx = int3(2, 0, 0);
+            int3 dy = int3(0, 2, 0);
+            int3 dz = int3(0, 0, 2);
+            float h = 4.0 * u.grid.z / u.grid.x;
+            float3 gradient = float3(
+                densityIn(cell + dx, atlas, cells, columns) - densityIn(cell - dx, atlas, cells, columns),
+                densityIn(cell + dy, atlas, cells, columns) - densityIn(cell - dy, atlas, cells, columns),
+                densityIn(cell + dz, atlas, cells, columns) - densityIn(cell - dz, atlas, cells, columns))
+                / (2.0 * h);
+            field.write(float4(gradient, 0.0), pixel);
+        }
+
         // ABC flow, divergence free, so it stirs the flock without bunching it; its phases
-        // drift so the stirring never settles.
+        // drift so the stirring never settles. Its large-scale part, less its mean over the
+        // unit ball, so it doesn't carry the whole flock off center: the mean of sin(kx + φ)
+        // there is sin φ · 3(sin k − k cos k)/k³, and of cos(kx + φ), cos φ times the same.
         static float3 flowAt(float3 p, float t) {
-            float3 q = p * 1.3;
+            float k = 1.3;
+            float3 q = p * k;
             float3 phase = float3(0.11, 0.07, 0.05) * t;
             float3 v = float3(sin(q.z + phase.x) + cos(q.y + phase.y),
                               sin(q.x + phase.z) + cos(q.z + phase.x),
                               sin(q.y + phase.y) + cos(q.x + phase.z));
+            float ballMean = 3.0 * (sin(k) - k * cos(k)) / (k * k * k);
+            v -= ballMean * float3(sin(phase.x) + cos(phase.y), sin(phase.z) + cos(phase.x),
+                                   sin(phase.y) + cos(phase.z));
             float3 r = p.yzx * 4.3 + float3(1.7, 0.3, 2.9);
             float3 w = float3(sin(r.z - phase.y) + cos(r.y + phase.z),
                               sin(r.x - phase.x) + cos(r.z + phase.y),
                               sin(r.y - phase.z) + cos(r.x + phase.x));
-            return (v + 0.5 * w.zxy) * (1.0 / 3.0);
+            return (v + 0.15 * w.zxy) * (1.0 / 2.3);
         }
 
-        // Steers each particle by what the grid holds around it, then moves it. Alignment
-        // turns it toward its cell's mean velocity; along the density gradient it moves toward
-        // the crowd where the flock is sparse and away where it's dense; the flow stirs it; the
-        // sphere pulls it back once it's outside.
+        // What an orb does to a particle at p: pushed out inside its shell and pulled in
+        // beyond it, both fading with distance, so particles gather around it rather than on
+        // it; pushed around its axis; and kicked outward on its onset. `Orbs.acceleration`
+        // states the same in Swift for the tests.
+        static float3 orbAcceleration(float3 p, Orb orb, constant FlockUniforms &u) {
+            float3 offset = p - orb.center.xyz;
+            float distance = length(offset);
+            if (distance < 1e-6) return float3(0.0);
+            float3 outward = offset / distance;
+            float x = distance / orb.center.w;
+            float shell = u.orbShape.x;
+            float spread = x / u.orbShape.y;
+            float falloff = exp(-spread * spread);
+            float strength = orb.axis.w;
+            float kickSpread = x / (2.0 * shell);
+            float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
+                                       - u.orbForce.x * max(x - shell, 0.0)) * falloff
+                + u.orbForce.w * orb.color.w * exp(-kickSpread * kickSpread);
+            float around = strength * u.orbForce.z * min(x / shell, 1.0) * falloff;
+            return radial * outward + around * cross(orb.axis.xyz, outward);
+        }
+
+        // Steers each particle by what the grid holds around it and by the orbs, then moves
+        // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
+        // moves toward the crowd where the flock is sparse and away where it's dense; the flow
+        // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
+        // it's outside. The density it saw goes in the velocity's w, for its color.
         kernel void steerParticles(device float4 *positions [[buffer(0)]],
                                    device float4 *velocities [[buffer(1)]],
                                    constant FlockUniforms &u [[buffer(2)]],
+                                   constant Orb *orbs [[buffer(3)]],
                                    texture2d<float, access::sample> atlas [[texture(0)]],
+                                   texture2d<float, access::sample> field [[texture(1)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
             float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
             float dt = u.motion.x;
-            float h = 4.0 * u.grid.z / u.grid.x;
 
             float4 here = gridAt(p, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
-            float3 gradient = float3(
-                gridAt(p + float3(h, 0, 0), atlas, u).a - gridAt(p - float3(h, 0, 0), atlas, u).a,
-                gridAt(p + float3(0, h, 0), atlas, u).a - gridAt(p - float3(0, h, 0), atlas, u).a,
-                gridAt(p + float3(0, 0, h), atlas, u).a - gridAt(p - float3(0, 0, h), atlas, u).a)
-                / (2.0 * h);
+            float3 gradient = gridAt(p, field, u).rgb;
             float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
             float3 acceleration = u.steer.x * (mean - v);
             acceleration += u.steer.y * crowding * gradient / (density + 1.0);
             acceleration += u.steer.w * (flowAt(p, u.motion.w) * u.bounds.w - v);
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                acceleration += orbAcceleration(p, orbs[orb], u);
+            }
+            acceleration -= u.orbShape.w * p;
             float r = length(p);
             if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
 
@@ -161,34 +234,60 @@ enum FlockShaders {
                                                           : float3(0, 0, u.motion.z);
             p += v * dt;
             positions[id] = float4(p, stored.w);
-            velocities[id] = float4(v, 0.0);
+            velocities[id] = float4(v, density);
         }
 
         struct DrawPoint {
             float4 position [[position]];
-            float pointSize [[point_size]];
-            float3 color;
+            half3 color;
         };
 
-        // Each particle adds a little light, so the brightness of a pixel counts the particles
-        // over it: dense parts of the flock build past 1, for the headroom, and sparse parts
-        // stay dim.
+        // Each particle is a line over the way it moved this frame, two vertices a particle,
+        // so with the scene's trail it draws a continuous streak. It adds a little light, the
+        // same however long the line, so the brightness of a pixel counts the particles that
+        // crossed it: dense parts of the flock build past 1, for the headroom, and sparse
+        // parts stay dim. It takes the hue of the orbs that pull on it most, brighter as it
+        // speeds up, and only where it's both fast and crowded does it go toward white.
         vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
                                     const device float4 *velocities [[buffer(1)]],
                                     constant FlockUniforms &u [[buffer(2)]],
-                                    uint id [[vertex_id]]) {
+                                    constant Orb *orbs [[buffer(3)]],
+                                    uint corner [[vertex_id]]) {
             DrawPoint out;
+            uint id = corner >> 1;
             float4 stored = positions[id];
-            out.position = u.viewProjection * float4(stored.xyz, 1.0);
-            out.pointSize = u.look.y;
-            float fade = mix(1.0, 0.2, smoothstep(u.look.z, u.look.w, out.position.w));
-            float speed = length(velocities[id].xyz) / u.motion.y;
+            float4 velocity = velocities[id];
+            float3 back = velocity.xyz * (u.motion.x * u.look.y);
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            float4 tail = u.viewProjection * float4(stored.xyz - back, 1.0);
+            out.position = (corner & 1u) ? tail : head;
+            float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
+            float pixels = max(length(span), 1.0);
+            float3 hue = float3(0.0);
+            float total = 1e-4;
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                float3 offset = stored.xyz - orbs[orb].center.xyz;
+                float near = dot(offset, offset);
+                float weight = orbs[orb].axis.w / (near * near + 1e-4);
+                hue += weight * orbs[orb].color.rgb;
+                total += weight;
+            }
+            hue /= total;
+            float fade = mix(1.0, 0.2, smoothstep(u.view.z, u.view.w, head.w));
+            float speed = saturate(length(velocity.xyz) / u.motion.y);
+            float crowd = saturate(velocity.w / u.steer.z - 1.0);
+            float heat = smoothstep(0.7, 1.0, speed) * crowd;
             float spread = 0.6 + 0.8 * stored.w;
-            out.color = u.tint.rgb * (u.look.x * fade * spread * (0.7 + 0.6 * speed));
+            out.color = half3(mix(hue, float3(1.0), u.look.z * heat)
+                * (u.look.x * fade * spread * (0.4 + 1.2 * speed) / pixels));
             return out;
         }
 
-        fragment float4 drawFragment(DrawPoint in [[stage_in]]) { return float4(in.color, 1.0); }
+        fragment half4 drawFragment(DrawPoint in [[stage_in]]) { return half4(in.color, 1.0h); }
+
+        // Scales what the scene holds by the blend color, which keeps a fading trail of the
+        // frames before.
+        fragment float4 fadeFragment() { return float4(0.0); }
 
         struct ScreenPoint {
             float4 position [[position]];
@@ -202,13 +301,49 @@ enum FlockShaders {
             return out;
         }
 
-        // Scene light to the display: unchanged up to the knee, then a curve with slope 1 at
-        // the knee that nears the headroom and never passes it. It scales by the brightest
+        constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
+
+        // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
+        // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
+        // at the knee that nears the headroom and never passes it. It scales by the brightest
         // channel so a highlight keeps its hue.
         fragment float4 toneFragment(ScreenPoint in [[stage_in]],
-                                     texture2d<float, access::read> scene [[texture(0)]],
-                                     constant FlockUniforms &u [[buffer(0)]]) {
-            float3 light = max(scene.read(uint2(in.position.xy)).rgb, 0.0);
+                                     texture2d<float, access::sample> scene [[texture(0)]],
+                                     constant FlockUniforms &u [[buffer(0)]],
+                                     constant Orb *orbs [[buffer(1)]]) {
+            float2 pixel = in.position.xy;
+            float2 bend = float2(0.0);
+            float3 orbLight = float3(0.0);
+            for (uint index = 0; index < uint(u.orbShape.z); index++) {
+                Orb orb = orbs[index];
+                float2 offset = pixel - orb.screen.xy;
+                float r2 = dot(offset, offset);
+                float radius = max(orb.screen.z, 1.0);
+                float drawn = radius * u.lens.w;
+                if (r2 > drawn * drawn) continue;
+                float strength = orb.axis.w;
+                // The lens samples from farther out, so the flock near the orb looks drawn in
+                // toward it, and turns the sample a little around it.
+                float lensReach = radius * u.lens.y;
+                float lens = strength * exp(-r2 / (lensReach * lensReach));
+                bend += (offset * u.lens.x + float2(-offset.y, offset.x) * u.lens.z) * lens;
+                float3 core = mix(orb.color.rgb, float3(1.0), u.look.w);
+                float coreRadius = radius * u.orbLook.y;
+                orbLight += core * (u.orbLook.x * strength * exp(-r2 / (coreRadius * coreRadius)));
+                float r = sqrt(r2);
+                orbLight += orb.color.rgb
+                    * (u.orbLook.z * strength * exp(-r / (radius * u.orbLook.w)));
+                // The burst: a ring that leaves the orb as its onset pulse decays, brightest
+                // along a few rays.
+                float pulse = orb.color.w;
+                float age = 1.0 - pulse;
+                float ring = (r - radius * (u.orbLook.y + u.burst.y * age))
+                    / (radius * u.burst.z * (1.0 + 2.0 * age));
+                float rays = 0.5 + 0.5 * cos(u.burst.w * atan2(offset.y, offset.x) + float(index));
+                orbLight += core * (u.burst.x * strength * pulse * pulse * pulse * exp(-ring * ring)
+                                    * (0.5 + 0.5 * rays));
+            }
+            float3 light = max(scene.sample(sceneSampler, (pixel + bend) * u.tone.z).rgb, 0.0) + orbLight;
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float brightest = max(light.r, max(light.g, light.b));
