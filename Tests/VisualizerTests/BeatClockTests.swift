@@ -125,4 +125,110 @@ import Testing
         #expect(!laterBecameDownbeat)
         #expect(later.beats == 31)
     }
+
+    /// A pulse still decaying when the first tapped step comes isn't a new onset.
+    @Test func theFirstTappedStepIsNoOnset() {
+        var clock = BeatClock()
+        // Free-running at 120, 0.4 s into a beat: an onset here would count as a beat.
+        _ = Self.run(&clock, onsets: [], until: 0.9, isTapped: false)
+        let beats = clock.beats
+        let began = clock.advance(lowOnset: 0.9, isTapped: true, dt: 1 / Self.fps)
+        #expect(!began)
+        #expect(clock.beats == beats)
+    }
+
+    /// A retrigger a few hundredths of a second after each kick is the same hit: the beats
+    /// begin on the kicks, as with no retrigger.
+    @Test func aRetriggerAfterEachKickIsTheSameHit() {
+        var clock = BeatClock()
+        let kicks = Self.kicks(bpm: 120, beats: 40)
+        let began = Self.run(
+            &clock, onsets: (kicks + kicks.map { $0 + 0.06 }).sorted(), until: 20)
+        #expect(clock.isLocked)
+        let late = began.filter { $0 > 10 }
+        #expect(late.count == 20, "\(late.count)")
+        for index in 20..<40 {
+            let kick = Float(index) * 0.5
+            #expect(late.contains { abs($0 - kick) < 0.05 }, "no beat at kick \(index)")
+        }
+    }
+
+    /// Onsets 0.18 to 0.3 s apart, which agree on no tempo, still give beats, as many as the
+    /// onsets allow at the shortest beat.
+    @Test func quickOnsetsStillCountBeats() {
+        var clock = BeatClock()
+        var onsets: [Float] = []
+        var time: Float = 0.2
+        for index in 0..<80 {
+            onsets.append(time)
+            time += 0.24 + Self.jitter(index * 5 + 1, most: 0.06)
+        }
+        let began = Self.run(&clock, onsets: onsets, until: time)
+        #expect(began.count >= 20, "\(began.count) beats in \(time) s, locked \(clock.isLocked)")
+        #expect(clock.beats >= 20)
+    }
+
+    /// Locked on the kicks, onsets on eighths or sixteenths between them fit the grid: it
+    /// stays locked, and a beat begins on each kick's time.
+    @Test(arguments: [2, 4])
+    func onsetsOnPartsOfABeatKeepTheLock(_ perBeat: Int) {
+        var clock = BeatClock()
+        let beat: Float = 0.5
+        let kicks = Self.kicks(bpm: 120, beats: 16)
+        let parts = (16 * perBeat..<48 * perBeat).map {
+            Float($0) * beat / Float(perBeat) + Self.jitter($0 + 100, most: 0.008)
+        }
+        let began = Self.run(&clock, onsets: kicks + parts, until: 48 * beat - beat / 2)
+        #expect(clock.isLocked)
+        #expect(abs(clock.bpm - 120) < 1.2, "\(clock.bpm)")
+        let late = began.filter { $0 > 20 * beat }
+        // One beat each half second, on the grid.
+        #expect(late.count == 27 || late.count == 28, "\(late.count)")
+        for (before, after) in zip(late, late.dropFirst()) {
+            #expect(abs(after - before - beat) < 0.02, "\(before) to \(after)")
+        }
+    }
+
+    /// Four intervals that agree on a tempo near the one it has move the tempo and nothing
+    /// else: no beat is dropped or doubled.
+    @Test func aRelockNearTheTempoKeepsTheCount() {
+        var clock = BeatClock()
+        let kicks = Self.kicks(bpm: 120, beats: 16)
+        // Intervals of 0.225 s are not on the grid, and fold to 0.45 s, 133 BPM.
+        let after = (0..<16).map { 8 + Float($0) * 0.225 }
+        let began = Self.run(&clock, onsets: kicks + after, until: 11)
+        let late = zip(began, began.dropFirst()).filter { $0.0 > 7 }.map { $1 - $0 }
+        #expect(late.allSatisfy { $0 > 0.4 && $0 < 0.6 }, "\(late)")
+    }
+
+    /// The tempo it follows stays within 70 to 180 BPM.
+    @Test func theLockedTempoStaysInRange() {
+        var clock = BeatClock()
+        _ = Self.run(&clock, onsets: Self.kicks(bpm: 175, beats: 16), until: 16 * 60 / 175)
+        #expect(clock.isLocked)
+        let start = 16 * 60 / Float(175)
+        let faster = Self.kicks(bpm: 195, beats: 60, from: start)
+        _ = Self.run(&clock, onsets: faster, until: start + 60 * 60 / 195, from: start)
+        #expect(clock.bpm <= 180.001, "\(clock.bpm)")
+    }
+
+    /// Running on its own, an onset a little after a beat began doesn't count that beat again.
+    @Test func anOnsetAfterAFreeRunBeatCountsNoSecondBeat() {
+        var clock = BeatClock()
+        // Beats at 0.5 s steps; this one began at 2.5.
+        _ = Self.run(&clock, onsets: [], until: 2.84)
+        let beats = clock.beats
+        _ = Self.run(&clock, onsets: [2.85], until: 2.9, from: 2.84)
+        #expect(clock.beats == beats)
+    }
+
+    /// Two onsets with no time between them don't hang it.
+    @Test func twoOnsetsAtTheSameTimeAreNoTempo() {
+        var clock = BeatClock()
+        _ = clock.advance(lowOnset: 0, isTapped: true, dt: 1)
+        _ = clock.advance(lowOnset: 1, isTapped: true, dt: 1)
+        _ = clock.advance(lowOnset: 0, isTapped: true, dt: 1e-30)
+        _ = clock.advance(lowOnset: 1, isTapped: true, dt: 1e-30)
+        #expect(clock.beatSeconds > 0)
+    }
 }

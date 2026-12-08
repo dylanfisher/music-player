@@ -8,8 +8,10 @@ import Foundation
 /// BPM, agree. Locked, it runs on its own and pulls its phase to each onset that lands near
 /// its grid, so a missed kick or a breakdown with no kick at all keeps the count going; four
 /// intervals that agree on another tempo relock it, and five of the last eight onsets off the
-/// grid unlock it. Unlocked, each onset is a beat, and with no onset
-/// for a while, or nothing tapped, it runs at 120.
+/// grid unlock it. An interval that is a whole number of beats, or of quarters of one, is on
+/// the grid, so onsets on eighths and sixteenths don't unlock it. Unlocked, an onset is a
+/// beat unless one began less than the shortest beat ago, and with no onset for a while, or
+/// nothing tapped, it runs at 120, where the first onset only sets its phase.
 struct BeatClock {
     static let defaultSeconds: Float = 0.5
     /// The tempos it folds an interval into, as beat lengths: 180 down to 70 BPM.
@@ -17,6 +19,11 @@ struct BeatClock {
     static let longestBeat: Float = 60.0 / 70
     /// How near, in beats, an onset must land to the beat grid to count as on it.
     static let matchShare: Float = 0.12
+    /// The same for an interval that is a part of a beat, as a share of the whole beat: under
+    /// half the width of a quarter, so the grid's parts don't cover every interval.
+    static let partShare: Float = 0.04
+    /// The grid's finest division.
+    static let partsPerBeat: Float = 4
     /// How near folded intervals must come to their median to agree on a tempo.
     static let agreeShare: Float = 0.06
     /// How much of each matched interval's error the beat length takes, and of each onset's
@@ -42,6 +49,7 @@ struct BeatClock {
     private var seconds: Float = 0
     private var lastOnset: Float?
     private var lastLow: Float = 0
+    private var wasTapped = false
     /// The last folded intervals, newest first, and how many of the 8 are filled.
     private var folded = SIMD8<Float>.zero
     private var foldedCount = 0
@@ -52,8 +60,11 @@ struct BeatClock {
 
     /// Steps `dt` seconds with the low onset now, and says whether a beat began in them.
     mutating func advance(lowOnset: Float, isTapped: Bool, dt: Float) -> Bool {
-        let rose = isTapped && lowOnset > lastLow
+        // The first step tapped only notes the onset: a pulse still decaying from before isn't
+        // a new one.
+        let rose = isTapped && wasTapped && FlockEvents.isOnset(lowOnset, after: lastLow)
         lastLow = isTapped ? lowOnset : 0
+        wasTapped = isTapped
         guard dt > 0 else { return false }
         seconds += dt
         if !isTapped && isLocked { unlock() }
@@ -91,19 +102,30 @@ struct BeatClock {
         let interval = seconds - lastOnset
         if isLocked {
             let whole = (interval / beatSeconds).rounded()
-            guard whole <= Self.longestMatch else { return pullPhase() }
+            guard whole <= Self.longestMatch else {
+                pullPhase()
+                return false
+            }
             // On the beat when it lands near the grid, wherever that is in a long interval.
             let fits =
                 whole >= 1 && abs(interval - whole * beatSeconds) < Self.matchShare * beatSeconds
-            fitHistory = fitHistory << 1 | (fits ? 0 : 1)
+            let parts = (interval * Self.partsPerBeat / beatSeconds).rounded()
+            let fitsParts =
+                parts >= 1
+                && abs(interval - parts * beatSeconds / Self.partsPerBeat)
+                    < Self.partShare * beatSeconds
+            fitHistory = fitHistory << 1 | (fits || fitsParts ? 0 : 1)
             if fits {
                 beatSeconds += (interval / whole - beatSeconds) * Self.tempoFollow
-                return pullPhase()
+                beatSeconds = min(max(beatSeconds, Self.shortestBeat), Self.longestBeat)
+                pullPhase()
+                return false
             }
+            // An onset on a part of a beat says nothing about where the beat is.
+            if fitsParts { return false }
             remember(interval)
             if let agreed = agreement(of: Self.agreeing) {
-                lock(at: agreed)
-                return false
+                return relock(at: agreed)
             }
             if fitHistory.nonzeroBitCount >= Self.misfitsToUnlock { unlock() }
             return false
@@ -118,24 +140,29 @@ struct BeatClock {
         return countOnset()
     }
 
-    /// Unlocked, an onset is a beat, unless one just began.
+    /// Unlocked, after onsets, an onset is a beat unless one began less than the shortest beat
+    /// ago, measured from the last beat counted: onsets closer than that don't each restart
+    /// the count. Running on its own, the first onset only sets the phase, since a beat
+    /// began a moment ago and counting this one too would be two for one.
     private mutating func countOnset() -> Bool {
-        let began = phase * beatSeconds >= Self.shortestBeat * 0.9
-        if began { beats += 1 }
+        let counting = lastOnset.map { seconds - $0 < Self.countingSeconds } == true
+        guard counting else {
+            phase = 0
+            return false
+        }
+        guard phase * beatSeconds >= Self.shortestBeat * 0.9 else { return false }
+        beats += 1
         phase = 0
-        return began
+        return true
     }
 
-    /// Pulls the phase toward the onset, which is on a beat: says whether that moved it past
-    /// one. An onset nearer the middle of the beat is off it, and moves nothing.
-    private mutating func pullPhase() -> Bool {
+    /// Pulls the phase toward the onset, which is on a beat. An onset nearer the middle of the
+    /// beat is off it, and moves nothing. The pull never takes the phase to 1, so the beat
+    /// still begins in `advance`.
+    private mutating func pullPhase() {
         let error = phase > 0.5 ? phase - 1 : phase
-        guard abs(error) < 0.3 else { return false }
+        guard abs(error) < 0.3 else { return }
         phase -= error * Self.phaseFollow
-        guard phase >= 1 else { return false }
-        phase -= 1
-        beats += 1
-        return true
     }
 
     private mutating func lock(at seconds: Float) {
@@ -146,6 +173,22 @@ struct BeatClock {
         phase = 0
     }
 
+    /// Locked, four intervals agree on a tempo off the grid. Near the tempo it has, the count
+    /// and the phase stay; otherwise it starts again from this onset, counting the beat it was
+    /// in the last half of. Says whether a beat began.
+    private mutating func relock(at seconds: Float) -> Bool {
+        guard abs(seconds - beatSeconds) >= Self.matchShare * beatSeconds else {
+            beatSeconds = seconds
+            fitHistory = 0
+            foldedCount = 0
+            return false
+        }
+        let began = phase > 0.5
+        if began { beats += 1 }
+        lock(at: seconds)
+        return began
+    }
+
     private mutating func unlock() {
         isLocked = false
         beatSeconds = Self.defaultSeconds
@@ -154,6 +197,8 @@ struct BeatClock {
     }
 
     private mutating func remember(_ interval: Float) {
+        // Zero, from a step too small to move the time, would never fold into range.
+        guard interval > 0 else { return }
         var beat = interval
         while beat > Self.longestBeat { beat /= 2 }
         while beat < Self.shortestBeat { beat *= 2 }
