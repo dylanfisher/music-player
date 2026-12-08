@@ -184,9 +184,16 @@ final class RenderStream {
     }
 
     /// Makes the IO proc skip everything written from `fromByte` on, and `tap` drop it too.
+    /// The tap goes first: the reader hands over only frames the IO proc has consumed, and the
+    /// IO proc can take the discard and jump its count at once, so a tap that learned later
+    /// would show samples that never played. Learning early costs nothing: the range starts at
+    /// or after what the IO proc has consumed except for a seek's few milliseconds of fade-out,
+    /// which the tap drops either way, and in the discard-ahead case the frames the reader
+    /// withholds are the ones the IO proc will skip, while it still plays everything before.
     func discard(from fromByte: UInt64, tapping tap: TapRing?) {
-        HALRenderDiscard(render, fromByte, produced)
-        tap?.discard(fromByte: fromByte, toByte: produced)
+        let end = produced
+        tap?.discard(fromByte: fromByte, toByte: end)
+        HALRenderDiscard(render, fromByte, end)
     }
 
     /// Frames of the DoP tail still to write.
