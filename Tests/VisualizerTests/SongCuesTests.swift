@@ -52,7 +52,9 @@ import Testing
         for (drop, phrase) in zip(drops, [16.0, 32, 48]) {
             #expect(abs(drop - phrase) < 0.03, "a drop at \(drop)")
         }
-        #expect(inBreakdown.contains { $0 > 13.5 && $0 < 14 })
+        // It needs 4 beats, 2 s, under the low bands' average.
+        #expect(inBreakdown.contains { $0 > 14.2 && $0 < 14.6 })
+        #expect(!inBreakdown.contains { $0 < 13.8 })
         #expect(!inBreakdown.contains { $0 > 16.1 && $0 < 28 })
     }
 
@@ -95,6 +97,23 @@ import Testing
             #expect(cue == nil, "\(String(describing: cue)) at \(time)")
         }
         #expect(!cues.isBreakdown)
+    }
+
+    /// A kick every 4 beats that rings for a second: the low bands fall under their average
+    /// between kicks, but not far enough or for long enough, so there is no breakdown and no
+    /// drop.
+    @Test func aSparseKickPatternHasNoBreakdown() {
+        var cues = SongCues()
+        for frame in 0..<Int(60 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            let since = time.truncatingRemainder(dividingBy: 2)
+            let kick = Float(exp(-since / 0.5))
+            let cue = cues.advance(
+                low: kick, level: 0.5, lowOnset: since < 1 / Self.fps,
+                isTapped: true, beatSeconds: 0.5, dt: Float(1 / Self.fps))
+            #expect(cue == nil, "\(String(describing: cue)) at \(time)")
+            #expect(!cues.isBreakdown, "a breakdown at \(time)")
+        }
     }
 
     // MARK: Intensity

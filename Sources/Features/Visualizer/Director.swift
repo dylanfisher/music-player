@@ -81,6 +81,10 @@ struct Director {
 
     static let barBeats = 4
     static let sectionBeats = 64
+    /// A drop's burst and the move of the count happen at most once in this many beats; a
+    /// drop sooner is a shock this share of a burst's size.
+    static let dropBeats: Float = 16
+    static let smallDrop: Float = 0.3
     /// How long the flock must stay under the clump threshold before an event breaks it up.
     static let clumpSeconds: Float = 4
     /// A phrase's downbeat this soon after a drop's burst, in beats, takes that burst as its
@@ -127,6 +131,7 @@ struct Director {
     private var accent: Float = 0
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
+    private var sinceDrop: Float = .infinity
     private var lastOnsets = SIMD3<Float>.zero
     private var wasTapped = false
     private var drawn: UInt32 = 0
@@ -181,6 +186,7 @@ struct Director {
         if dt > 0 {
             seconds += dt
             sinceBurst += dt
+            sinceDrop += dt
             accent *= exp(-dt / (0.25 * beat))
         }
 
@@ -203,10 +209,17 @@ struct Director {
 
         switch cue {
         case .drop:
-            fire(.burst)
             event = .cue(.drop)
-            // A drop starts a phrase in nearly all dance music, so the count moves to make it one.
-            if clock.align(to: phraseBeats) { began = true }
+            if sinceDrop >= Self.dropBeats * beat {
+                sinceDrop = 0
+                fire(.burst)
+                // A drop starts a phrase in nearly all dance music, so the count moves to make
+                // it one.
+                if clock.align(to: phraseBeats) { began = true }
+            } else {
+                // Kick-light music can fall quiet and return every few beats: only a shock.
+                direction.shock = max(direction.shock, base.float(.directorBurst) * Self.smallDrop)
+            }
         case .surge:
             fire(.comet)
             event = .cue(.surge)

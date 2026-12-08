@@ -16,11 +16,11 @@ struct SongCues {
     static let levelLongSeconds: Float = 16
     static let levelShortSeconds: Float = 1
     /// A breakdown: the low bands this far under their average, and no low onset, for
-    /// `breakdownBeats`. It ends at the next low onset, the kick coming back, or when they're
+    /// `breakdownBeats`; a kick pattern with a beat or two between hits stays under it. It ends at the next low onset, the kick coming back, or when they're
     /// within half that. The averages are plain means until they've heard as long as they
     /// average over, and no breakdown starts in the first half of that.
-    static let breakdownDrop: Float = 0.1
-    static let breakdownBeats: Float = 2
+    static let breakdownDrop: Float = 0.2
+    static let breakdownBeats: Float = 4
     /// A surge: the level's short average this far over its long one, at most once in
     /// `surgeBeats`, and not again until it has come back under half that.
     static let surgeRise: Float = 0.1

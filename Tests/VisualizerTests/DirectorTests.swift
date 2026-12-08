@@ -233,4 +233,36 @@ import Testing
         #expect(on.float(.baseHue) == 0.31234)
         #expect(on.float(.cohesion) == base.float(.cohesion))
     }
+
+    /// A breakdown with a single bass hit every 3.1 s: each hit ends it and the next needs 4
+    /// quiet beats, but a drop's burst and its move of the count come at most once in 16 beats,
+    /// 8 s at 120.
+    @Test func singleBassHitsInABreakdownBurstAtMostOnceIn16Beats() {
+        func music(_ seconds: Double) -> LiveFeatures {
+            if seconds < 10 {
+                let since = seconds.truncatingRemainder(dividingBy: 0.5)
+                let kick = Float(exp(-since / 0.15))
+                return LiveFeatures(
+                    bands: SIMD16(repeating: 0.4 + 0.3 * kick), level: 0.6,
+                    onsets: SIMD3(kick, 0, 0), isTapped: true)
+            }
+            let since = (seconds - 10).truncatingRemainder(dividingBy: 3.1)
+            let hit = Float(exp(-since / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.05)
+            for band in 0..<5 { bands[band] = 0.05 + 0.2 * hit }
+            return LiveFeatures(
+                bands: bands, level: 0.3, onsets: SIMD3(since < 0.05 ? 1 : hit, 0, 0),
+                isTapped: true)
+        }
+        let frames = Self.run(seconds: 70, source: music)
+        let drops = frames.filter { $0.direction.event == .cue(.drop) }
+        let bursts = drops.filter { $0.direction.burst > 0 }
+        #expect(!bursts.isEmpty)
+        for (before, after) in zip(bursts, bursts.dropFirst()) {
+            #expect(after.time - before.time >= 7.9, "drops at \(before.time) and \(after.time)")
+        }
+        // The others are only a shock.
+        #expect(drops.count > bursts.count)
+        #expect(drops.allSatisfy { $0.direction.shock > 0 || $0.direction.burst > 0 })
+    }
 }
