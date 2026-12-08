@@ -132,7 +132,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     /// What the device last reported, which a DSD track has to fit before it plays.
     private var knownFormats: DeviceFormats?
     private var device: (any PCMDevice)?
-    private var stream: RenderStream?
+    private var stream: RenderStream? { didSet { tap.streamChanged() } }
     /// The tracks in the ring buffer, oldest first. The first is the one playing.
     private var segments: [Segment] = [] {
         didSet { signalDirty = true }
@@ -185,7 +185,8 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     /// Names the calls on this thread that haven't returned (ADR 0121).
     private let watch: StepWatch
     private let diagnostics: OutputDiagnostics
-    private let control: ControlSeam
+    let control: ControlSeam
+    let tap = LiveTap()
 
     /// `fileLatency` is for benchmarks: it makes PCM files read as from a NAS. `firstSound` is
     /// for tests.
@@ -537,7 +538,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
     /// Replaces everything queued with `track` from `frame`, without stopping the device: the IO
     /// proc discards what was written so far at the start of its next cycle.
     private func restart(_ stream: RenderStream, with track: Track, atFrame frame: Int64) throws {
-        HALRenderDiscard(stream.render, 0, stream.produced)
+        stream.discard(from: 0, tapping: tapRing(stream))
         segments = []
         pendingSwitch = nil
         stream.dropChunk()
@@ -609,7 +610,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
             // microseconds before the discard lands, it cuts the old next track off a few
             // milliseconds in.
             do {
-                try stream.keep(upTo: segments[1].startByte)
+                try stream.keep(upTo: segments[1].startByte, tapping: tapRing(stream))
             } catch {
                 fail(error)
                 return
@@ -625,7 +626,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
             let from = tailDiscardStart(
                 tailStart: tailStart, consumed: consumedBytes(stream),
                 pairBytes: UInt64(2 * stream.bytesPerFrame))
-            HALRenderDiscard(stream.render, from, stream.produced)
+            stream.discard(from: from, tapping: tapRing(stream))
             stream.clearTail()
             stream.dropChunk()
         }
@@ -680,7 +681,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
                 }
                 stream.chunkDecoded(frames: Int(frames))
             }
-            let count = stream.writeChunk()
+            let count = stream.writeChunk(tapping: tapRing(stream))
             written += count
             // A share slower than the audio never lets the ring fill, so this refill only ends
             // with the track: its underruns are reported as they come.
@@ -888,7 +889,7 @@ public final class DeviceOutput: Output, @unchecked Sendable {
             return
         }
         if let ahead {
-            clock.time("write") { next.write(ahead) }
+            clock.time("write") { next.write(ahead, tapping: tapRing(next)) }
         } else {
             clock.time("prefill") { fill(next, upTo: next.prefillBytes) }
         }
@@ -1185,8 +1186,6 @@ public final class DeviceOutput: Output, @unchecked Sendable {
         signalContinuation.yield(path)
     }
 }
-
-func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
 
 /// A refill of the ring buffer so far: what was queued when it began, what it has written and how
 /// long it has taken. An underrun's log line says which: a read that stalled takes long and

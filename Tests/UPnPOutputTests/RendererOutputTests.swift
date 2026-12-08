@@ -1177,6 +1177,7 @@ private final class SpareOutput: Output, @unchecked Sendable {
 
     var loads: [Double] { lock.withLock { loaded } }
     var hasVolume: Bool { false }
+    var playedAudio: (any PlayedAudio)? { nil }
     func load(_ item: OutputItem, startSeconds: Double, playing: Bool) {
         lock.withLock { loaded.append(startSeconds) }
     }

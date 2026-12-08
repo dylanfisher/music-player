@@ -9,6 +9,9 @@ public protocol Output: AnyObject, Sendable {
     var events: AsyncStream<OutputEvent> { get }
     /// Whether `setVolume` does anything.
     var hasVolume: Bool { get }
+    /// What has played, for a live display; nil for an output with nothing to copy it from,
+    /// as a network renderer, which decodes the files itself.
+    var playedAudio: (any PlayedAudio)? { get }
 
     /// Drops whatever is loaded, and the next item, and loads `item` from `startSeconds` in. Plays
     /// as soon as it can when `playing` is true, otherwise waits for `play()`.

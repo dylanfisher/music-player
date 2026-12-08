@@ -25,6 +25,7 @@ private final class FakeOutput: Output, @unchecked Sendable {
     let events: AsyncStream<OutputEvent>
     let emit: AsyncStream<OutputEvent>.Continuation
     let hasVolume: Bool
+    var playedAudio: (any PlayedAudio)? { nil }
     private let lock = NSLock()
     private var recorded: [Call] = []
     private var reported: OutputPosition?
@@ -494,6 +495,7 @@ private func playing(
 private final class ClosingOutput: Output, @unchecked Sendable {
     let events: AsyncStream<OutputEvent>
     let hasVolume = false
+    var playedAudio: (any PlayedAudio)? { nil }
     init(events: AsyncStream<OutputEvent>) { self.events = events }
     func load(_ item: OutputItem, startSeconds: Double, playing: Bool) {}
     func setNext(_ item: OutputItem?) {}

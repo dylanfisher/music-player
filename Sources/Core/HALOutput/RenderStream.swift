@@ -35,6 +35,8 @@ final class RenderStream {
     /// Whether the IO proc fades a pause, a play and a seek: not for DoP, or a layout it can't
     /// scale, which stop and start at once (ADR 0110).
     let fades: Bool
+    /// The layout the IO proc scales, or opaque for one it only copies.
+    private let samples: HALRenderSampleKind
     /// How DoP sits in the device's samples, for the tail; nil for PCM or a format DoP can't use,
     /// which the reader refuses.
     private let dopLayout: DoPLayout?
@@ -69,6 +71,7 @@ final class RenderStream {
             samples = HALRenderSamplesOpaque
         }
         fades = samples != HALRenderSamplesOpaque
+        self.samples = samples
         self.format = format
         bytesPerFrame = Int(stream.mBytesPerFrame)
         dopLayout = isDoP ? DoPLayout(stream, channels: Int(stream.mChannelsPerFrame)) : nil
@@ -169,6 +172,23 @@ final class RenderStream {
 
     var chunkIsEmpty: Bool { chunkOffset == chunkBytes }
 
+    /// What the live tap needs to read what's written; nil for DoP, or a layout the IO proc
+    /// copies opaque, which the tap never reads.
+    var tapFormat: TapFormat? {
+        guard samples != HALRenderSamplesOpaque else { return nil }
+        return TapFormat(
+            samples: samples, channels: Int(format.stream.mChannelsPerFrame),
+            bytesPerFrame: bytesPerFrame, sampleRateHz: sampleRateHz,
+            latencySeconds: format.latencySeconds,
+            ringFrames: RingBufferCapacity(ring) / bytesPerFrame)
+    }
+
+    /// Makes the IO proc skip everything written from `fromByte` on, and `tap` drop it too.
+    func discard(from fromByte: UInt64, tapping tap: TapRing?) {
+        HALRenderDiscard(render, fromByte, produced)
+        tap?.discard(fromByte: fromByte, toByte: produced)
+    }
+
     /// Frames of the DoP tail still to write.
     private(set) var tailFramesLeft = 0
     /// Whether a tail is due after the last track: DoP silence, or what a converter still holds.
@@ -207,9 +227,9 @@ final class RenderStream {
     /// Drops everything queued from `boundary` on and keeps all before it: what's written, what's
     /// left of it in the chunk, and in a converted stream what the converter still holds of it,
     /// which a flush gives up. The audio after it then starts at `boundary`.
-    func keep(upTo boundary: UInt64) throws {
+    func keep(upTo boundary: UInt64, tapping tap: TapRing?) throws {
         if produced >= boundary {
-            HALRenderDiscard(render, boundary, produced)
+            discard(from: boundary, tapping: tap)
             dropChunk()
         } else {
             let missing = Int(boundary - produced)
@@ -272,22 +292,27 @@ final class RenderStream {
     }
 
     /// Writes as many whole frames of the chunk as fit, in pairs for DoP, and returns how many
-    /// bytes that was. Whole frames keep every count the IO proc and the boundaries use on a
-    /// frame edge; pairs keep every track start and discard on an even frame.
-    func writeChunk() -> Int {
+    /// bytes that was, copying them to `tap`. Whole frames keep every count the IO proc and the
+    /// boundaries use on a frame edge; pairs keep every track start and discard on an even frame.
+    func writeChunk(tapping tap: TapRing?) -> Int {
         let space = RingBufferCapacity(ring) - RingBufferReadable(ring)
         let unit = bytesPerFrame * (isDoP ? 2 : 1)
         let count = RingBufferWrite(
             ring, chunk + chunkOffset, min(chunkBytes - chunkOffset, space - space % unit))
+        tap?.write(chunk + chunkOffset, count: count, atByte: produced)
         chunkOffset += count
         produced += UInt64(count)
         return count
     }
 
     /// Queues audio decoded elsewhere. The ring buffer is empty and holds seconds, so it all fits.
-    func write(_ audio: Data) {
+    func write(_ audio: Data, tapping tap: TapRing?) {
         guard !audio.isEmpty else { return }
-        let count = audio.withUnsafeBytes { RingBufferWrite(ring, $0.baseAddress!, $0.count) }
+        let count = audio.withUnsafeBytes { bytes in
+            let count = RingBufferWrite(ring, bytes.baseAddress!, bytes.count)
+            tap?.write(bytes.baseAddress!, count: count, atByte: produced)
+            return count
+        }
         precondition(count == audio.count, "decoded-ahead audio didn't fit an empty ring buffer")
         produced += UInt64(count)
     }

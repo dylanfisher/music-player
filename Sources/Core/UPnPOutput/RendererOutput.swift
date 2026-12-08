@@ -19,6 +19,8 @@ public final class RendererOutput: Output, @unchecked Sendable {
     /// The app sends no volume to a renderer: the Denon's is the receiver's own, set over its
     /// control port, and another renderer keeps its own.
     public var hasVolume: Bool { false }
+    /// The renderer decodes the files itself, so nothing here holds what it plays.
+    public var playedAudio: (any PlayedAudio)? { nil }
 
     /// How often the renderer is asked where it is.
     static let pollSeconds = 1.0

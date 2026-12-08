@@ -17,6 +17,8 @@ struct ControlSeam {
     var afterChunk: (() -> Void)?
 }
 
+func uptime() -> Double { ProcessInfo.processInfo.systemUptime }
+
 extension DeviceOutput {
     /// The control thread: a pass each time a command is posted or a tick is due, until one
     /// closes the output.
