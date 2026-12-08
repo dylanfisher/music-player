@@ -37,15 +37,15 @@ import Testing
     #expect(argumentProblem(["--snapshot", "/s.png", "--snapshot-of", "palette"]) == nil)
     #expect(
         argumentProblem(["--snapshot", "/s.png", "--snapshot-of"])
-            == "--snapshot-of needs main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer"
+            == "--snapshot-of needs main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer, tuning"
     )
     #expect(
         argumentProblem(["--snapshot", "/s.png", "--snapshot-of", "--measure-window"])
-            == "--snapshot-of needs main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer"
+            == "--snapshot-of needs main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer, tuning"
     )
     #expect(
         argumentProblem(["--snapshot", "/s.png", "--snapshot-of", "queue"])
-            == "--snapshot-of needs one of main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer, not queue"
+            == "--snapshot-of needs one of main, health, stats, review, palette, playlist, tags, settings, playback, appearance, toolbar, library, folders, tagging, shortcuts, statusBar, headerStatus, toolbarSheet, downloads, visualizer, tuning, not queue"
     )
     #expect(
         argumentProblem(["--snapshot-of", "palette"]) == "--snapshot-of only goes with --snapshot")
@@ -134,4 +134,22 @@ import Testing
     relaunch.waitUntilExit()
     #expect(relaunch.terminationStatus == relaunchGaveUpStatus)
     #expect(running.isRunning)
+}
+
+@Test func visualizerSettingsNeedAFileAndTheWindow() {
+    #expect(
+        argumentProblem([
+            "--snapshot", "/s.png", "--snapshot-of", "visualizer", "--visualizer-settings",
+            "/v.txt",
+        ])
+            == nil)
+    #expect(
+        argumentProblem(["--visualizer-settings"])
+            == "--visualizer-settings needs a file of visualizer settings")
+    #expect(
+        argumentProblem(["--visualizer-settings", "--snapshot", "/s.png"])
+            == "--visualizer-settings needs a file of visualizer settings")
+    #expect(
+        argumentProblem(["--visualizer-settings", "/v.txt", "--scan", "/m"])
+            == "--visualizer-settings is for the window, so it can't go with --scan")
 }

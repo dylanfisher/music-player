@@ -1,0 +1,57 @@
+import Analysis
+import Foundation
+
+/// What the tuning panel's top shows about the frames being drawn, and the line Copy Settings
+/// ends with, so the agent the owner pastes it to knows what the values were seen at.
+struct TuningReadouts {
+    struct Size: Equatable {
+        var width: Int
+        var height: Int
+        var text: String { "\(width)×\(height)" }
+    }
+
+    var frames: FrameStats.Summary?
+    /// The screen's frame interval.
+    var nominalSeconds: Double
+    var gpuSeconds: Double?
+    var particles: Int
+    var sceneSize: Size?
+    var drawableSize: Size?
+    var headroom: Double
+    var timestep: TimestepMode
+    var stepSeconds: Double
+    var features: LiveFeatures
+    var gpuName: String
+    var system: String
+
+    private static func ms(_ seconds: Double?) -> String {
+        seconds.map { String(format: "%.2f ms", $0 * 1000) } ?? "– ms"
+    }
+
+    private var fps: String {
+        guard let frames, frames.averageSeconds > 0 else { return "– fps" }
+        return String(format: "%.1f fps", 1 / frames.averageSeconds)
+    }
+
+    /// The panel's readout lines.
+    var lines: [String] {
+        [
+            "\(fps)  avg \(Self.ms(frames?.averageSeconds))  worst \(Self.ms(frames?.worstSeconds))"
+                + "  spread \(Self.ms(frames?.spreadSeconds))",
+            "GPU \(Self.ms(gpuSeconds))  \(particles.formatted()) particles  step \(timestep.rawValue)"
+                + " \(Self.ms(stepSeconds)) of \(Self.ms(nominalSeconds))",
+            "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
+                + String(format: "%.2f", headroom),
+            features.isTapped ? "audio tapped" : "nothing tapped",
+        ]
+    }
+
+    /// The readouts as one comment line of the settings text.
+    var summary: String {
+        "# \(fps), worst \(Self.ms(frames?.worstSeconds)), spread \(Self.ms(frames?.spreadSeconds)),"
+            + " GPU \(Self.ms(gpuSeconds)), \(particles.formatted()) particles,"
+            + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
+            + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
+            + " \(gpuName), \(system)"
+    }
+}

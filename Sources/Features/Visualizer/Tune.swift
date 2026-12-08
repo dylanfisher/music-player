@@ -7,16 +7,17 @@ import Foundation
 /// name, which the text and the presets file use.
 enum Tune: String, CaseIterable {
     // Diagnostics: each switch takes one suspect out of the picture.
-    case timestep, streaks, sceneCap, upscale, trails, lens, orbForces, orbDrawing, cameraOrbit
-    case halving
+    case timestep, streaks, softLimits, sceneCap, upscale, trails, lens, orbForces, orbDrawing
+    case cameraOrbit, halving
     // Audio.
     case audio, audioSmoothing
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
-    case centerPull, boundPull, topSpeed, lowestSpeed, levelPace
+    case centerPull, boundPull, topSpeed, lowestSpeed, speedDrag, levelPace
     // The orbs' forces and paths.
     case orbAttraction, orbRepulsion, orbShell, orbSpin, orbReach, onsetKick, onsetStrength
-    case onsetSwell, idleStrength, bandStrength, orbRadius, bandSwell, pathRadius, pathSpeed
+    case onsetSwell, orbAttack, orbEase, idleStrength, bandStrength, orbRadius, bandSwell
+    case pathRadius, pathSpeed
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds
@@ -119,6 +120,7 @@ enum Tune: String, CaseIterable {
         switch self {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.fixed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.sprites)
+        case .softLimits: Self.toggle("Soft speed limits", .diagnostics)
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
         case .trails: Self.toggle("Trails", .diagnostics)
@@ -129,7 +131,8 @@ enum Tune: String, CaseIterable {
         case .halving: Self.toggle("Halve particles when late", .diagnostics)
 
         case .audio: Self.choice("Audio", .audio, AudioMode.live)
-        case .audioSmoothing: Self.number("Level and band smoothing", .audio, 0...0.5, 0, "s")
+        // A level that changes every frame would change the flock's top speed every frame.
+        case .audioSmoothing: Self.number("Level and band smoothing", .audio, 0...1, 0.3, "s")
 
         // The density, in particles per cell over the mean of a full sphere, the flock
         // settles at: above it separation pushes out, below it cohesion pulls in.
@@ -145,7 +148,9 @@ enum Tune: String, CaseIterable {
         case .boundPull: Self.number("Bounding pull", .flock, 0...30, 8)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
-        case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.8, "×")
+        // How fast the soft limits pull a particle's speed back within them.
+        case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 4, "1/s")
+        case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.4, "×")
 
         // Forces in world units per second squared at full strength, shapes in orb radii.
         case .orbAttraction: Self.number("Attraction", .orbs, 0...5, 0.5)
@@ -158,6 +163,9 @@ enum Tune: String, CaseIterable {
         case .onsetKick: Self.number("Onset kick", .orbs, 0...20, 5)
         case .onsetStrength: Self.number("Onset strength", .orbs, 0...3, 0.8)
         case .onsetSwell: Self.number("Onset swell", .orbs, 0...3, 0.5)
+        // How long an orb's shape and push take to follow an onset, and its band energy.
+        case .orbAttack: Self.number("Onset attack", .orbs, 0...0.3, 0.04, "s")
+        case .orbEase: Self.number("Band easing", .orbs, 0...1, 0.25, "s")
         case .idleStrength: Self.number("Idle strength", .orbs, 0...2, 0.3)
         case .bandStrength: Self.number("Band strength", .orbs, 0...3, 0.9)
         case .orbRadius: Self.number("Radius at rest", .orbs, 0.01...0.3, 0.07, "u")
@@ -170,14 +178,14 @@ enum Tune: String, CaseIterable {
         // up to the longest.
         case .streakFrames: Self.number("Streak length", .particles, 0.25...4, 1, Self.framesUnit)
         case .longestStreak: Self.number("Longest streak", .particles, 1...8, 3, Self.framesUnit)
-        case .spriteWidth: Self.number("Sprite radius", .particles, 0.5...4, 1.5, "px")
+        case .spriteWidth: Self.number("Sprite radius", .particles, 0.5...4, 1, "px")
         // The light one particle adds in a frame for a million on 2560 by 1440.
         case .brightness: Self.number("Brightness", .particles, 0.02...1, 0.2)
         // The share of the top speed past which a particle in a crowd goes toward white.
         case .whiteHot: Self.number("White-hot threshold", .particles, 0...0.99, 0.7)
         case .heat: Self.number("White-hot amount", .particles, 0...1, 0.45)
         // How long the scene's running average takes to fade a frame to 1/e.
-        case .trailSeconds: Self.number("Trail length", .particles, 0.01...1, 0.08, "s")
+        case .trailSeconds: Self.number("Trail length", .particles, 0.01...1, 0.25, "s")
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
         case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 7)

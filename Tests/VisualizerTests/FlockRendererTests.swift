@@ -105,6 +105,32 @@ import simd
         }
     }
 
+    /// Lowering the top speed eases the flock down to it with soft limits, where the hard
+    /// clamp rescales every velocity in one step.
+    @Test func softLimitsChangeTheSpeedGradually() throws {
+        func meanSpeed(soft: Bool) throws -> Float {
+            var tuning = TuningValues()
+            tuning[.softLimits] = soft ? 1 : 0
+            let renderer = try renderer(tuning)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<120 {
+                renderer.encodeStep(features: Self.quiet, dt: 1.0 / 120, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            renderer.tuning[.topSpeed] = 0.1
+            renderer.tuning[.lowestSpeed] = 0
+            let next = try #require(renderer.makeCommandBuffer())
+            renderer.encodeStep(features: Self.quiet, dt: 1.0 / 120, on: next)
+            next.commit()
+            next.waitUntilCompleted()
+            let speeds = try renderer.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
+            return speeds.reduce(0, +) / Float(speeds.count)
+        }
+        #expect(try meanSpeed(soft: false) <= 0.1 + 1e-4)
+        #expect(try meanSpeed(soft: true) > 0.2)
+    }
+
     @Test func aRebuildDrawsTheNewCount() throws {
         let renderer = try renderer()
         try renderer.rebuild(capacity: 1024)
@@ -311,7 +337,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 14 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 15 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 }

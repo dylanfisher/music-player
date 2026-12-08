@@ -23,6 +23,11 @@ struct TuningValues: Equatable {
         Choice.allCases[Int(self[tune])]
     }
 
+    /// The particle count these values ask for on a device whose tier is `tier`.
+    func particles(tier: Int) -> Int {
+        choice(.particles, as: ParticleChoice.self).count ?? tier
+    }
+
     /// The parameters that differ from their defaults, in the registry's order.
     var changes: [Tune] { Tune.allCases.filter { changed[$0] != nil } }
 

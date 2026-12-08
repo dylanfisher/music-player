@@ -39,27 +39,103 @@ import Testing
 
     @Test func aStepIsTheTimeSinceTheLastFrameClamped() {
         var model = opened()
-        #expect(model.step(now: 10, nominal: 1.0 / 120) == Float(1.0 / 120))
-        #expect(abs(model.step(now: 10.01, nominal: 1.0 / 120) - 0.01) < 1e-6)
-        #expect(model.step(now: 12, nominal: 1.0 / 120) == Float(VisualizerModel.maxStepSeconds))
-        #expect(model.step(now: 11, nominal: 1.0 / 120) == 0)
+        #expect(
+            model.step(now: 10, nominal: 1.0 / 120, timestep: .measured, halving: true)
+                == Float(1.0 / 120))
+        #expect(
+            abs(
+                (model.step(now: 10.01, nominal: 1.0 / 120, timestep: .measured, halving: true)
+                    ?? .nan) - 0.01) < 1e-6)
+        #expect(
+            model.step(now: 12, nominal: 1.0 / 120, timestep: .measured, halving: true)
+                == Float(VisualizerModel.maxStepSeconds))
+        #expect(model.step(now: 11, nominal: 1.0 / 120, timestep: .measured, halving: true) == 0)
     }
 
     @Test func aResumeStepsOneFrameNotThePause() {
         var model = opened()
-        _ = model.step(now: 10, nominal: 1.0 / 60)
+        _ = model.step(now: 10, nominal: 1.0 / 60, timestep: .measured, halving: true)
         model.isVisible = false
         model.isVisible = true
-        #expect(model.step(now: 10.02, nominal: 1.0 / 60) == Float(1.0 / 60))
+        #expect(
+            model.step(now: 10.02, nominal: 1.0 / 60, timestep: .measured, halving: true)
+                == Float(1.0 / 60))
         model.isMiniaturized = true
         model.isMiniaturized = false
-        #expect(model.step(now: 500, nominal: 1.0 / 60) == Float(1.0 / 60))
+        #expect(
+            model.step(now: 500, nominal: 1.0 / 60, timestep: .measured, halving: true)
+                == Float(1.0 / 60))
+    }
+
+    /// Callback times that jitter by up to 1.5 ms around a steady 120 Hz, with one frame
+    /// dropped: each step is a whole number of frame intervals, one, or two for the drop.
+    @Test func aFixedStepIsWholeFrameIntervals() {
+        let nominal = 1.0 / 120
+        var model = opened()
+        let jitter = [0, 0.0012, -0.0015, 0.0008, -0.0004, 0.0015, -0.001, 0.0003]
+        var steps: [Float] = []
+        for (frame, offset) in jitter.enumerated() {
+            // Frame 5 is dropped: the callback comes one interval late.
+            let index = Double(frame) + (frame >= 5 ? 1 : 0)
+            steps.append(
+                model.step(
+                    now: 10 + index * nominal + offset, nominal: nominal, timestep: .fixed,
+                    halving: true)
+                    ?? .nan)
+        }
+        let frames = steps.map { Double($0) / nominal }
+        #expect(frames.allSatisfy { abs($0 - $0.rounded()) < 1e-4 }, "\(frames)")
+        #expect(frames.map { Int($0.rounded()) } == [1, 1, 1, 1, 1, 2, 1, 1])
+        #expect(VisualizerModel.wholeFrames(0.0001, nominal: nominal) == nominal)
+    }
+
+    @Test func aSmoothedStepFollowsTheAverageInterval() {
+        let nominal = 1.0 / 60
+        var model = opened()
+        var last: Float = 0
+        var now = 0.0
+        for frame in 0..<200 {
+            now += frame.isMultiple(of: 2) ? nominal - 0.002 : nominal + 0.002
+            last =
+                model.step(now: now, nominal: nominal, timestep: .smoothed, halving: true) ?? .nan
+        }
+        #expect(abs(Double(last) - nominal) < 0.0005, "\(last)")
+    }
+
+    @Test func pausedItStepsOnlyWhenAskedAndThenOneFrame() {
+        let nominal = 1.0 / 60
+        var model = opened()
+        _ = model.step(now: 1, nominal: nominal, timestep: .fixed, halving: true)
+        model.isPaused = true
+        #expect(model.step(now: 1.1, nominal: nominal, timestep: .fixed, halving: true) == nil)
+        model.stepOnce()
+        #expect(
+            model.step(now: 1.5, nominal: nominal, timestep: .fixed, halving: true)
+                == Float(nominal))
+        #expect(model.step(now: 1.6, nominal: nominal, timestep: .fixed, halving: true) == nil)
+        // The intervals are measured all the same.
+        #expect(model.frames.count == 3)
+        model.isPaused = false
+        #expect(
+            model.step(now: 1.6 + nominal, nominal: nominal, timestep: .fixed, halving: true)
+                == Float(nominal))
+    }
+
+    @Test func withoutHalvingLateFramesKeepTheCount() {
+        var model = VisualizerModel(particles: 1_000_000)
+        model.isOpen = true
+        var now = 0.0
+        while now < 5 {
+            _ = model.step(now: now, nominal: 1.0 / 120, timestep: .fixed, halving: false)
+            now += 1.0 / 30
+        }
+        #expect(model.particles == 1_000_000)
     }
 
     @Test func theStatsLineShowsWhenToggledAndChangesFourTimesASecond() {
         var model = opened()
-        _ = model.step(now: 0, nominal: 1.0 / 60)
-        _ = model.step(now: 0.01, nominal: 1.0 / 60)
+        _ = model.step(now: 0, nominal: 1.0 / 60, timestep: .measured, halving: true)
+        _ = model.step(now: 0.01, nominal: 1.0 / 60, timestep: .measured, halving: true)
         #expect(model.statsLine(now: 0.01, headroom: 2) == nil)
         model.toggleStats()
         let line = model.statsLine(now: 0.01, headroom: 2)
@@ -71,6 +147,34 @@ import Testing
         #expect(model.statsLine(now: 0.3, headroom: 2) != nil)
         model.toggleStats()
         #expect(model.statsLine(now: 1, headroom: 2) == nil)
+    }
+}
+
+@Suite struct FrameStatsTests {
+    @Test func itReportsTheWorstAndSpreadOfTheLastSeconds() {
+        var stats = FrameStats()
+        #expect(stats.summary(now: 0) == nil)
+        // An old hitch, outside the window, then a 60/120 alternation.
+        stats.record(interval: 0.1, at: 1)
+        var now = 10.0
+        for frame in 0..<100 {
+            let interval = frame.isMultiple(of: 2) ? 1.0 / 60 : 1.0 / 120
+            now += interval
+            stats.record(interval: interval, at: now)
+        }
+        let summary = stats.summary(now: now)
+        #expect(summary?.frames == 100)
+        #expect(abs((summary?.worstSeconds ?? 0) - 1.0 / 60) < 1e-9)
+        #expect(abs((summary?.averageSeconds ?? 0) - 0.0125) < 1e-9)
+        #expect(abs((summary?.spreadSeconds ?? 0) - 1.0 / 240) < 1e-9)
+    }
+
+    @Test func theRingKeepsTheLast240OldestFirst() {
+        var stats = FrameStats()
+        for frame in 0..<300 { stats.record(interval: Double(frame), at: Double(frame)) }
+        var seen: [Double] = []
+        stats.eachInterval { interval, _ in seen.append(interval) }
+        #expect(seen == (60..<300).map(Double.init))
     }
 }
 
@@ -141,7 +245,7 @@ import Testing
         model.toggleStats()
         var now = 0.0
         while now < 3 {
-            _ = model.step(now: now, nominal: Self.nominal)
+            _ = model.step(now: now, nominal: Self.nominal, timestep: .measured, halving: true)
             now += Self.nominal * 2
         }
         #expect(model.particles == 500_000)

@@ -12,8 +12,9 @@ extension Tune {
 extension Orbs {
     /// The orbs `seconds` into a run at the default path speed and hue drift.
     mutating func update(_ features: LiveFeatures, at seconds: Float) {
+        // A step long enough that the eased energy and pulse reach the features'.
         update(
-            features, seconds: seconds, huePhase: seconds / Tune.hueDriftSeconds.initial,
+            features, seconds: seconds, huePhase: seconds / Tune.hueDriftSeconds.initial, dt: 10,
             tuning: TuningValues())
     }
 }
@@ -25,7 +26,7 @@ extension Orbs {
     private func orb(strength: Float = 1, pulse: Float = 0) -> Orb {
         Orb(
             center: SIMD4(0, 0, 0, 0.1), axis: SIMD4(0, 0, 1, strength),
-            color: SIMD4(1, 1, 1, pulse), screen: .zero)
+            color: SIMD4(1, 1, 1, pulse), screen: SIMD4(0, 0, 0, pulse))
     }
 
     /// The force at `radii` orb radii out along +x, split into its outward and around parts.
@@ -142,5 +143,23 @@ extension Orbs {
                 #expect(orb.color.z > orb.color.y)
             }
         }
+    }
+
+    /// An onset's burst shows at once, but the orb's size and push follow it over the attack.
+    @Test func anOnsetEasesTheShapeButNotTheBurst() {
+        var orbs = Orbs()
+        let tuning = TuningValues()
+        orbs.update(Self.quiet, seconds: 1, huePhase: 0, dt: 1.0 / 120, tuning: tuning)
+        let rest = orbs.orbs[0].center.w
+        let kicked = LiveFeatures(bands: .zero, level: 0, onsets: SIMD3(1, 0, 0), isTapped: true)
+        orbs.update(kicked, seconds: 1, huePhase: 0, dt: 1.0 / 120, tuning: tuning)
+        let full = Tune.orbRadius.initial * (1 + Tune.onsetSwell.initial)
+        #expect(orbs.orbs[0].color.w == 1)
+        #expect(orbs.orbs[0].screen.w > 0 && orbs.orbs[0].screen.w < 0.3)
+        #expect(orbs.orbs[0].center.w > rest && orbs.orbs[0].center.w < rest + (full - rest) * 0.3)
+        for _ in 0..<60 {
+            orbs.update(kicked, seconds: 1, huePhase: 0, dt: 1.0 / 120, tuning: tuning)
+        }
+        #expect(abs(orbs.orbs[0].center.w - full) < 1e-4)
     }
 }

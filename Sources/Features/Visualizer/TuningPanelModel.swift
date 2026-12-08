@@ -1,0 +1,213 @@
+import Foundation
+
+/// The tuning panel's logic, with no AppKit (ADR 0245): the values the visualizer draws with,
+/// their rows built from the registry, Copy and Paste Settings, the presets, the A/B hold,
+/// pause and step, and when the readouts are due. One lives as long as the app, so the values
+/// outlast the window, and the file keeps them across launches.
+@MainActor
+final class TuningPanelModel {
+    /// How often the readouts' text changes, and how often the chart and meters redraw, so
+    /// updating them costs little each frame.
+    static let textSeconds = 0.25
+    static let chartSeconds = 1.0 / 15
+    /// The most problems the panel lists at once.
+    static let shownProblems = 8
+    static let copyHeader = "# Visualizer tuning: the values that differ from the defaults"
+
+    /// The panel's sections: each group with its parameters, in the registry's order.
+    struct Section {
+        var group: Tune.Group
+        var tunes: [Tune]
+    }
+
+    static let sections = Tune.Group.allCases.map { group in
+        Section(group: group, tunes: Tune.allCases.filter { $0.group == group })
+    }
+
+    private(set) var values: TuningValues
+    private(set) var presets: [String: TuningValues]
+    /// While true, the visualizer draws with the defaults, to compare.
+    var showsDefaults = false
+    var isPaused = false
+    private var stepPending = false
+    /// What the panel says went wrong last: lines that a paste couldn't use, a file that
+    /// didn't load or save.
+    private(set) var report: [String] = []
+    /// Called after the values, the presets or the report change, for the panel to show them.
+    var changed: () -> Void = {}
+    /// Nil while the values came from `--visualizer-settings`, which mustn't overwrite the
+    /// owner's own.
+    private let store: TuningStore?
+    private var lastText: Double?
+    private var lastChart: Double?
+
+    /// The values and presets the file holds; a file that doesn't load is reported and
+    /// discarded, and the next save replaces it.
+    init(store: TuningStore) {
+        self.store = store
+        do {
+            let contents = try store.load()
+            values = contents.current
+            presets = contents.presets
+        } catch {
+            values = TuningValues()
+            presets = [:]
+            report = [
+                "\(store.fileURL.path) didn't load, so it was discarded: \(error)"
+            ]
+        }
+    }
+
+    /// `values`, sent with the launch, which nothing saves.
+    init(overriding values: TuningValues) {
+        store = nil
+        self.values = values
+        presets = [:]
+    }
+
+    /// What the visualizer draws with now.
+    var effective: TuningValues { showsDefaults ? TuningValues() : values }
+
+    var presetNames: [String] { presets.keys.sorted() }
+
+    func isChanged(_ tune: Tune) -> Bool { values.changes.contains(tune) }
+
+    /// What a parameter's row shows.
+    struct Row: Equatable {
+        var tune: Tune
+        /// The label, with the unit in parentheses.
+        var label: String
+        var value: Double
+        var text: String
+        var isChanged: Bool
+    }
+
+    func row(_ tune: Tune) -> Row {
+        var label = tune.label
+        if case .number(_, _, let unit) = tune.kind, !unit.isEmpty { label += " (\(unit))" }
+        return Row(
+            tune: tune, label: label, value: values[tune], text: values.text(of: tune),
+            isChanged: isChanged(tune))
+    }
+
+    func set(_ tune: Tune, _ value: Double) {
+        values[tune] = value
+        changed()
+    }
+
+    /// A value typed in a field; one that isn't a value of `tune` is reported and changes
+    /// nothing.
+    func set(_ tune: Tune, text: String) {
+        switch TuningValues.value(text, of: tune) {
+        case .success(let value):
+            values[tune] = value
+            report = []
+        case .failure(let problem):
+            report = [problem.description]
+        }
+        changed()
+    }
+
+    func reset(_ tune: Tune) {
+        values[tune] = tune.defaultValue
+        changed()
+    }
+
+    func resetAll() {
+        values = TuningValues()
+        report = []
+        save()
+        changed()
+    }
+
+    /// Copy Settings' text: the changed values, then the readouts.
+    func copyText(_ readouts: TuningReadouts) -> String {
+        ([Self.copyHeader] + values.lines + [readouts.summary]).joined(separator: "\n") + "\n"
+    }
+
+    /// Paste Settings: the defaults with `text`'s values over them, the lines it couldn't use
+    /// reported, the rest applied.
+    func paste(_ text: String) {
+        let (parsed, problems) = TuningValues.parse(text)
+        values = parsed
+        report = Self.listed(problems.map(\.description), heading: "Paste Settings skipped")
+        save()
+        changed()
+    }
+
+    func savePreset(named name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else {
+            report = ["A preset needs a name."]
+            changed()
+            return
+        }
+        presets[trimmed] = values
+        report = []
+        save()
+        changed()
+    }
+
+    func loadPreset(named name: String) {
+        guard let preset = presets[name] else {
+            report = ["There's no preset named \(name)."]
+            changed()
+            return
+        }
+        values = preset
+        report = []
+        save()
+        changed()
+    }
+
+    func deletePreset(named name: String) {
+        presets[name] = nil
+        save()
+        changed()
+    }
+
+    /// Writes the current values and the presets to the file, reporting a failure.
+    func save() {
+        guard let store else { return }
+        do {
+            try store.save(TuningStore.Contents(current: values, presets: presets))
+        } catch {
+            report = ["Couldn't save \(store.fileURL.path): \(error)"]
+            changed()
+        }
+    }
+
+    /// Shows `problem`, which happened outside the panel, such as particles that couldn't be
+    /// made.
+    func reportProblem(_ problem: String) {
+        report = [problem]
+        changed()
+    }
+
+    func stepOnce() {
+        stepPending = true
+    }
+
+    /// Whether a step was asked for since the last call.
+    func takeStep() -> Bool {
+        defer { stepPending = false }
+        return stepPending
+    }
+
+    /// Which of the readouts to redraw for a frame drawn at `now`.
+    func refreshDue(now: Double) -> (text: Bool, chart: Bool) {
+        let text = lastText.map { now - $0 >= Self.textSeconds } ?? true
+        let chart = lastChart.map { now - $0 >= Self.chartSeconds } ?? true
+        if text { lastText = now }
+        if chart { lastChart = now }
+        return (text, chart)
+    }
+
+    /// `problems` under `heading`, at most `shownProblems` of them and a count of the rest.
+    static func listed(_ problems: [String], heading: String) -> [String] {
+        guard !problems.isEmpty else { return [] }
+        let shown = problems.prefix(shownProblems)
+        let more = problems.count - shown.count
+        return ["\(heading):"] + shown + (more > 0 ? ["and \(more) more"] : [])
+    }
+}

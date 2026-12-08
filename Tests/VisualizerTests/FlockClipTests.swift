@@ -8,40 +8,11 @@ import UniformTypeIdentifiers
 @testable import Analysis
 @testable import Visualizer
 
-/// Features as the live analysis would give them for a steady track at 120 BPM: a kick on
-/// every beat (the low onset), a snare on two and four (the mid), hats on the eighths (the
-/// high), the low bands following the kick and the others moving slowly.
-enum GeneratedFeatures {
-    static let beatSeconds = 0.5
-    static let pulseSeconds = 0.15
-
-    static func at(_ seconds: Double) -> LiveFeatures {
-        func pulse(every period: Double, offset: Double = 0) -> Float {
-            let since = (seconds - offset).truncatingRemainder(dividingBy: period)
-            return since < 0 ? 0 : Float(exp(-since / pulseSeconds))
-        }
-        let kick = pulse(every: beatSeconds)
-        let snare = pulse(every: 2 * beatSeconds, offset: beatSeconds)
-        let hat = pulse(every: beatSeconds / 2, offset: beatSeconds / 4)
-        var bands = SIMD16<Float>.zero
-        for index in 0..<16 {
-            let band = Float(index)
-            let drift = 0.5 + 0.3 * Float(sin(seconds * 0.4 + Double(index) * 0.7))
-            switch index {
-            case 0..<5: bands[index] = min(1, 0.45 + 0.5 * kick - 0.03 * band)
-            case 5..<11: bands[index] = min(1, drift * 0.8 + 0.3 * snare)
-            default: bands[index] = min(1, drift * 0.6 + 0.3 * hat)
-            }
-        }
-        return LiveFeatures(
-            bands: bands, level: 0.55 + 0.25 * kick, onsets: SIMD3(kick, snare, hat),
-            isTapped: true)
-    }
-}
-
-/// A clip of frames from `GeneratedFeatures`, written as PNGs under `.build/visualizer-clip/`
+/// A clip of frames from `TestPattern`, written as PNGs under `.build/visualizer-clip/`
 /// for a person to look at, with the GPU time per frame at the full particle count. It takes
-/// about a minute, so it runs only when `VISUALIZER_CLIP` is set.
+/// about a minute, so it runs only when `VISUALIZER_CLIP` is set. `VISUALIZER_SETTINGS` names
+/// a file of settings in Copy Settings' text to draw with, as `--visualizer-settings` does,
+/// and the frames go in a folder named after it.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CLIP"] != nil))
 struct FlockClipTests {
     static let width = 1920
@@ -51,15 +22,28 @@ struct FlockClipTests {
     /// The frames written, in seconds; 10.0 is on a kick.
     static let written: [Double] = [2, 6, 10, 10.1, 14.3, 19.9]
 
+    static let settingsFile = ProcessInfo.processInfo.environment["VISUALIZER_SETTINGS"].map {
+        URL(fileURLWithPath: $0, isDirectory: false)
+    }
+
     static let folder = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent(".build/visualizer-clip")
+        .appendingPathComponent(
+            settingsFile?.deletingPathExtension().lastPathComponent ?? "defaults",
+            isDirectory: true)
 
     private func fullRenderer() throws -> FlockRenderer {
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let device = try FlockRenderer.systemDevice()
-        return try FlockRenderer(
-            device: device, particleCount: FlockRenderer.particleCount(for: device))
+        let tuning =
+            try Self.settingsFile.map { try VisualizerSettings(contentsOf: $0).values }
+            ?? TuningValues()
+        let renderer = try FlockRenderer(
+            device: device,
+            particleCount: tuning.particles(tier: FlockRenderer.particleCount(for: device)))
+        renderer.tuning = tuning
+        return renderer
     }
 
     /// What `--snapshot-of visualizer` shows: no audio, 600 steps, then one frame.
@@ -85,11 +69,16 @@ struct FlockClipTests {
         let frames = Int(Self.seconds * Self.fps)
         var gpuSeconds: [Double] = []
         let writtenFrames = Set(Self.written.map { Int(($0 * Self.fps).rounded()) })
+        // The pattern shaped as the view shapes the live features.
+        var shaping = AudioShaping()
         for index in 0..<frames {
             let commands = try #require(renderer.makeCommandBuffer())
             let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: TestPattern.at(time), mode: .live,
+                smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / Self.fps)
             renderer.encodeFrame(
-                into: target, features: GeneratedFeatures.at(time), dt: Float(1 / Self.fps),
+                into: target, features: features, dt: Float(1 / Self.fps),
                 headroom: 1, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
@@ -104,8 +93,9 @@ struct FlockClipTests {
         let mean = gpuSeconds.reduce(0, +) / Double(gpuSeconds.count)
         print(
             String(
-                format: "visualizer clip: %d particles at %dx%d, GPU %.2f ms mean, %.2f ms p95",
-                renderer.particleCount, Self.width, Self.height, mean * 1000,
+                format: "visualizer clip %@: %d particles at %dx%d, GPU %.2f ms mean, %.2f ms p95",
+                Self.folder.lastPathComponent, renderer.particleCount, Self.width, Self.height,
+                mean * 1000,
                 sorted[sorted.count * 95 / 100] * 1000))
     }
 

@@ -43,7 +43,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let measuring: MeasurementKind?
     private let reportingLaunch: Bool
     private let snapshotURL: URL?
-    private let snapshotOf: SnapshotTarget
+    let snapshotOf: SnapshotTarget
+    /// `--visualizer-settings`'s values, which replace the tuning panel's for this run.
+    let visualizerSettings: VisualizerSettings?
     /// The Separate Releases value a rescan was confirmed for before a relaunch.
     private let rescanConfirmed: Bool?
     /// Whether the index makes an album of each Discogs release, as the window's first open
@@ -197,8 +199,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the only reason.
     init(
         paths: AppPaths, measuring: MeasurementKind?, reportingLaunch: Bool, snapshotURL: URL?,
-        snapshotOf: SnapshotTarget, rescanConfirmed: Bool? = nil
+        snapshotOf: SnapshotTarget, visualizerSettings: VisualizerSettings?,
+        rescanConfirmed: Bool? = nil
     ) {
+        self.visualizerSettings = visualizerSettings
         self.rescanConfirmed = rescanConfirmed
         self.snapshotOf = snapshotOf
         self.paths = paths
@@ -468,71 +472,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Draws `snapshotOf` into a PNG; the palette gets a second to list its items first.
-    private func snapshot(to url: URL) {
-        let target: () throws -> NSWindow? =
-            switch snapshotOf {
-            case .main, .health, .stats: { [weak self] in self?.window?.window }
-            case .review: { [weak self] in self?.browser?.yearReviewWindow }
-            case .palette: { [weak self] in self?.palette?.window }
-            case .playlist: { [weak self] in self?.ruleEditor?.window }
-            case .tags: { [weak self] in self?.tagEditing.editors.last?.window }
-            case .settings, .playback, .appearance, .toolbar, .library, .folders, .tagging,
-                .shortcuts:
-                { [weak self] in self?.settingsWindow?.window }
-            case .statusBar:
-                { [weak self] in
-                    self?.settingsWindow?.barBuilderWindow(AppSettings().statusBarLayout.key)
-                }
-            case .headerStatus:
-                { [weak self] in
-                    self?.settingsWindow?.barBuilderWindow(AppSettings().headerStatusLayout.key)
-                }
-            case .toolbarSheet: { [weak self] in self?.window?.window.attachedSheet }
-            case .downloads: { [weak self] in self?.downloads.window }
-            case .visualizer: { [weak self] in try self?.visualizer.snapshotWindow() }
-            }
-        // The palette lists its items, and the tag editor reads its files, first.
-        // The downloads wait for their first poll too.
-        let wait =
-            snapshotOf == .main ? 0 : snapshotOf == .tags || snapshotOf == .downloads ? 3.0 : 1.0
-        switch snapshotOf {
-        case .main: break
-        case .health: dispatcher?.run(.checkHealth)
-        case .stats: dispatcher?.run(.showStats)
-        case .review: dispatcher?.run(.showYearInReview)
-        case .palette: dispatcher?.run(.showPalette)
-        case .playlist: dispatcher?.run(.newSmartPlaylist)
-        case .tags:
-            browser?.selectAllTracks()
-            dispatcher?.run(.editTags)
-        case .settings: settingsWindowController()?.show(.general)
-        case .playback: settingsWindowController()?.show(.playback)
-        case .appearance: settingsWindowController()?.show(.appearance)
-        case .toolbar: settingsWindowController()?.show(.toolbar)
-        case .library: settingsWindowController()?.show(.library)
-        case .folders: settingsWindowController()?.show(.folders)
-        case .tagging: settingsWindowController()?.show(.tagging)
-        case .shortcuts: settingsWindowController()?.show(.shortcuts)
-        case .statusBar:
-            settingsWindowController()?.showBarBuilder(AppSettings().statusBarLayout.key)
-        case .headerStatus:
-            settingsWindowController()?.showBarBuilder(AppSettings().headerStatusLayout.key)
-        case .toolbarSheet: toolbar?.toolbar.runCustomizationPalette(nil)
-        case .downloads: dispatcher?.run(.showDownloads)
-        case .visualizer: dispatcher?.run(.showVisualizer)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            do {
-                guard let window = try target() else { throw SnapshotError(path: url.path) }
-                try writeSnapshot(of: window, to: url)
-            } catch {
-                logger.error("\(error)")
-                printError(error)
-            }
-        }
-    }
-
     /// Accessibility permission is given in System Settings, so the volume keys are tried
     /// again when the owner comes back.
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -603,6 +542,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloadsStarting?.cancel()
         downloads.stop()
         window?.saveToolbarVisibility()
+        visualizer.saveTuning()
         saver?.flush()
         thumbnails.finishStores()
         watcher?.stop()

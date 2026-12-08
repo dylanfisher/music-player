@@ -3,10 +3,18 @@ import Testing
 
 @testable import Visualizer
 
+/// A tuning file in a folder of its own under the temporary folder, never the app's.
+func temporaryTuningFile() -> URL {
+    FileManager.default.temporaryDirectory
+        .appendingPathComponent("visualizer-tuning-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("visualizer-tuning.json", isDirectory: false)
+}
+
 @MainActor @Suite struct VisualizerWindowTests {
     @Test func theWindowTapsWhileOpenAndReleasesEverythingOnClose() throws {
         let output = StandInAudio()
-        let visualizer = Visualizer { output }
+        let visualizer = Visualizer(
+            playedAudio: { output }, tuningFile: temporaryTuningFile(), settings: nil)
         weak var view: VisualizerView?
         // The pool lets go of what the window's getters handed back autoreleased.
         try autoreleasepool {
@@ -26,11 +34,26 @@ import Testing
     }
 
     @Test func showingItAgainKeepsOneWindow() throws {
-        let visualizer = Visualizer { nil }
+        let visualizer = Visualizer(
+            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
         visualizer.show()
         let first = try #require(visualizer.window)
         visualizer.show()
         #expect(visualizer.window === first)
         first.close()
+    }
+
+    /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
+    @Test func theTuningPanelTogglesAndFits() throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+        visualizer.toggleTuning()
+        let panel = try #require(visualizer.tuningWindow)
+        #expect(visualizer.window != nil)
+        #expect(panel.isFloatingPanel)
+        #expect(panel.frame.width <= 1440 && panel.frame.height <= 900 - 25)
+        visualizer.toggleTuning()
+        #expect(visualizer.tuningWindow == nil)
+        visualizer.window?.close()
     }
 }

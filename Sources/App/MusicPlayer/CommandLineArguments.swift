@@ -24,6 +24,7 @@ enum Flag: String {
     case snapshot = "--snapshot"
     case snapshotOf = "--snapshot-of"
     case rescanConfirmed = "--rescan-confirmed"
+    case visualizerSettings = "--visualizer-settings"
 }
 
 /// The value after `flag`, or nil when the flag is absent, last, or followed by another flag.
@@ -73,13 +74,14 @@ private let valueFlags: [(Flag, String)] = [
     (.snapshot, "a PNG file to write"), (.snapshotOf, snapshotChoices),
     (.captureRenderers, "a folder to write to"), (.measureScroll, scrollChoices),
     (.artDelayMs, "milliseconds"), (.rescanConfirmed, rescanConfirmedChoices),
+    (.visualizerSettings, "a file of visualizer settings"),
 ]
 /// The command-line modes, which run and exit without the window.
 private let modeFlags: [Flag] = [.listDevices, .scan, .play, .captureRenderers]
 /// Flags only the window uses.
 private let windowFlags: [Flag] = [
     .measureWindow, .measureLaunch, .measureScroll, .artDelayMs, .reportLaunch, .snapshot,
-    .snapshotOf, .rescanConfirmed,
+    .snapshotOf, .rescanConfirmed, .visualizerSettings,
 ]
 private let scanOnlyFlags: [Flag] = [.db, .readers, .scanIOHints]
 

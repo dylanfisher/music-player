@@ -22,6 +22,7 @@ enum FlockShaders {
             float4 tone;
             float4 flock;
             float4 draw;
+            float4 limits;
         };
 
         struct Orb {
@@ -190,9 +191,36 @@ enum FlockShaders {
             float kickSpread = x / (2.0 * shell);
             float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
                                        - u.orbForce.x * max(x - shell, 0.0)) * falloff
-                + u.orbForce.w * orb.color.w * exp(-kickSpread * kickSpread);
+                + u.orbForce.w * orb.screen.w * exp(-kickSpread * kickSpread);
             float around = strength * u.orbForce.z * min(x / shell, 1.0) * falloff;
             return radial * outward + around * cross(orb.axis.xyz, outward);
+        }
+
+        // A particle's light, times the light one particle adds (u.look.x), all of it, however
+        // long or wide it's drawn, so the brightness
+        // of a pixel counts the particles that crossed it: dense parts of the flock build past
+        // 1, for the headroom, and sparse parts stay dim. It takes the hue of the orbs that
+        // pull on it most, brighter as it speeds up, and only where it's both fast and crowded
+        // does it go toward white.
+        static float3 particleLight(float4 stored, float4 velocity, float depth,
+                                    constant FlockUniforms &u, constant Orb *orbs) {
+            float3 hue = float3(0.0);
+            float total = 1e-4;
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                float3 offset = stored.xyz - orbs[orb].center.xyz;
+                float near = dot(offset, offset);
+                float weight = orbs[orb].axis.w / (near * near + 1e-4);
+                hue += weight * orbs[orb].color.rgb;
+                total += weight;
+            }
+            hue /= total;
+            float fade = mix(1.0, 0.2, smoothstep(u.view.z, u.view.w, depth));
+            float speed = saturate(length(velocity.xyz) / u.motion.y);
+            float crowd = saturate(velocity.w / u.steer.z - 1.0);
+            float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
+            float spread = 0.6 + 0.8 * stored.w;
+            return mix(hue, float3(1.0), u.look.z * heat)
+                * (fade * spread * (0.4 + 1.2 * speed));
         }
 
         // Steers each particle by what the grid holds around it and by the orbs, then moves
@@ -205,6 +233,7 @@ enum FlockShaders {
                                    constant FlockUniforms &u [[buffer(2)]],
                                    constant Orb *orbs [[buffer(3)]],
                                    device float4 *previous [[buffer(4)]],
+                                   device half4 *lights [[buffer(5)]],
                                    texture2d<float, access::sample> atlas [[texture(0)]],
                                    texture2d<float, access::sample> field [[texture(1)]],
                                    uint id [[thread_position_in_grid]]) {
@@ -235,14 +264,31 @@ enum FlockShaders {
             float r = length(p);
             if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
 
-            v += acceleration * dt;
             float speed = length(v);
-            if (speed > u.motion.y) v *= u.motion.y / speed;
+            bool soft = u.limits.y > 0.5;
+            if (soft && speed > 1e-6) {
+                // Soft limits: a drag that grows with the speed past the top, and a push that
+                // grows with the shortfall below the lowest, so a change of either limit eases
+                // the flock to it instead of rescaling every velocity in one frame.
+                if (speed > u.motion.y) acceleration -= u.limits.x * (speed - u.motion.y) * v / speed;
+                else if (speed < u.motion.z) acceleration += u.limits.x * (u.motion.z - speed) * v / speed;
+            }
+            v += acceleration * dt;
+            speed = length(v);
+            if (soft) {
+                // Only a guard against a runaway step; the drag keeps speeds far below it.
+                float guard = 4.0 * u.motion.y;
+                if (speed > guard) v *= guard / speed;
+            } else if (speed > u.motion.y) v *= u.motion.y / speed;
             else if (speed < u.motion.z) v = speed > 1e-6 ? v * (u.motion.z / speed)
                                                           : float3(0, 0, u.motion.z);
             p += v * dt;
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
+            // Its light, worked out once here rather than at each vertex that draws it.
+            float depth = (u.viewProjection * float4(p, 1.0)).w;
+            lights[id] = half4(half3(particleLight(positions[id], velocities[id], depth, u, orbs)),
+                               0.0h);
         }
 
         struct DrawPoint {
@@ -259,39 +305,13 @@ enum FlockShaders {
             return p - (p - before) * u.look.y;
         }
 
-        // A particle's light, all of it, however long or wide it's drawn, so the brightness
-        // of a pixel counts the particles that crossed it: dense parts of the flock build past
-        // 1, for the headroom, and sparse parts stay dim. It takes the hue of the orbs that
-        // pull on it most, brighter as it speeds up, and only where it's both fast and crowded
-        // does it go toward white.
-        static float3 particleLight(float4 stored, float4 velocity, float depth,
-                                    constant FlockUniforms &u, constant Orb *orbs) {
-            float3 hue = float3(0.0);
-            float total = 1e-4;
-            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                float3 offset = stored.xyz - orbs[orb].center.xyz;
-                float near = dot(offset, offset);
-                float weight = orbs[orb].axis.w / (near * near + 1e-4);
-                hue += weight * orbs[orb].color.rgb;
-                total += weight;
-            }
-            hue /= total;
-            float fade = mix(1.0, 0.2, smoothstep(u.view.z, u.view.w, depth));
-            float speed = saturate(length(velocity.xyz) / u.motion.y);
-            float crowd = saturate(velocity.w / u.steer.z - 1.0);
-            float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
-            float spread = 0.6 + 0.8 * stored.w;
-            return mix(hue, float3(1.0), u.look.z * heat)
-                * (u.look.x * fade * spread * (0.4 + 1.2 * speed));
-        }
-
         // A one-pixel line over the particle's streak, two vertices a particle, with its light
         // spread along it; with the scene's trail it draws a continuous streak.
         vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
                                     const device float4 *velocities [[buffer(1)]],
                                     constant FlockUniforms &u [[buffer(2)]],
-                                    constant Orb *orbs [[buffer(3)]],
                                     const device float4 *previous [[buffer(4)]],
+                                    const device half4 *lights [[buffer(5)]],
                                     uint corner [[vertex_id]]) {
             DrawPoint out;
             uint id = corner >> 1;
@@ -303,68 +323,80 @@ enum FlockShaders {
             out.position = (corner & 1u) ? tail : head;
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
             float pixels = max(length(span), 1.0);
-            out.color = half3(particleLight(stored, velocity, head.w, u, orbs) / pixels);
+            out.color = half3(float3(lights[id].rgb) * (u.look.x / pixels));
             return out;
         }
 
         struct SpritePoint {
             float4 position [[position]];
-            // x along the streak from its tail, y across it, in pixels.
-            float2 local;
+            float pointSize [[point_size]];
+            // The point's center on the target, in pixels from the top left; the streak's tail
+            // from it and its direction, in pixels with y up.
+            float2 center [[flat]];
+            float2 tail [[flat]];
+            float2 along [[flat]];
             float length [[flat]];
             half3 color [[flat]];
         };
 
-        // A soft capsule over the particle's streak, four vertices a particle as a strip, its
-        // radius in pixels: the light falls off smoothly across and at the ends, so a particle
-        // moving a fraction of a pixel moves its light by that fraction instead of snapping a
-        // row. The light is divided by the capsule's integral, so a sprite adds what a line
-        // does.
+        // The largest point a sprite draws, in pixels; a longer streak is shortened to fit.
+        constant float largestSprite = 48.0;
+
+        // A soft capsule over the particle's streak, drawn as one point that covers it: the
+        // light falls off smoothly across and at the ends, so a particle moving a fraction of
+        // a pixel moves its light by that fraction instead of snapping a row. The light is
+        // divided by the capsule's integral, so a sprite adds what a line does.
         vertex SpritePoint spriteVertex(const device float4 *positions [[buffer(0)]],
                                         const device float4 *velocities [[buffer(1)]],
                                         constant FlockUniforms &u [[buffer(2)]],
-                                        constant Orb *orbs [[buffer(3)]],
                                         const device float4 *previous [[buffer(4)]],
-                                        uint corner [[vertex_id]],
-                                        uint id [[instance_id]]) {
+                                        const device half4 *lights [[buffer(5)]],
+                                        uint id [[vertex_id]]) {
             SpritePoint out;
             float4 stored = positions[id];
-            float4 velocity = velocities[id];
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u);
+            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
+            out.pointSize = 0.0;
+            out.center = float2(0.0);
+            out.tail = float2(0.0);
+            out.along = float2(1.0, 0.0);
             out.length = 0.0;
-            out.local = float2(0.0);
             out.color = half3(0.0h);
             if (head.w < 0.05 || tail.w < 0.05) {
                 // Behind the camera: off the target, so it adds nothing.
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
             }
+            float radius = u.draw.y;
             float2 headPixel = (head.xy / head.w * 0.5 + 0.5) * u.view.xy;
             float2 tailPixel = (tail.xy / tail.w * 0.5 + 0.5) * u.view.xy;
             float2 span = headPixel - tailPixel;
             float streak = length(span);
             float2 along = streak > 1e-3 ? span / streak : float2(1.0, 0.0);
-            float2 across = float2(-along.y, along.x);
-            float radius = u.draw.y;
-            float x = (corner & 1u) ? streak + radius : -radius;
-            float y = (corner & 2u) ? radius : -radius;
-            float2 pixel = tailPixel + along * x + across * y;
-            out.position = float4(pixel / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
-            out.local = float2(x, y);
+            streak = min(streak, largestSprite - 2.0 * radius - 1.0);
+            tailPixel = headPixel - along * streak;
+            float2 center = (headPixel + tailPixel) * 0.5;
+            out.position = float4(center / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
+            out.pointSize = streak + 2.0 * radius + 1.0;
+            out.center = float2(center.x, u.view.y - center.y);
+            out.tail = tailPixel - center;
+            out.along = along;
             out.length = streak;
             // The falloff (1 − (d/r)²)² integrates to 16r/15 across the streak and πr²/3 over
             // the two round ends together.
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            out.color = half3(particleLight(stored, velocity, head.w, u, orbs) / area);
+            out.color = half3(float3(lights[id].rgb) * (u.look.x / area));
             return out;
         }
 
         fragment half4 spriteFragment(SpritePoint in [[stage_in]],
                                       constant FlockUniforms &u [[buffer(0)]]) {
-            float2 nearest = float2(clamp(in.local.x, 0.0, in.length), 0.0);
-            float d = distance(in.local, nearest) / u.draw.y;
+            float2 local = float2(in.position.x - in.center.x, in.center.y - in.position.y)
+                - in.tail;
+            float x = dot(local, in.along);
+            float y = dot(local, float2(-in.along.y, in.along.x));
+            float d = distance(float2(x, y), float2(clamp(x, 0.0, in.length), 0.0)) / u.draw.y;
             float falloff = saturate(1.0 - d * d);
             return half4(in.color * half(falloff * falloff), 1.0h);
         }

@@ -14,7 +14,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     /// Called once the window has closed.
     var closed: () -> Void = {}
 
-    init(playedAudio: @escaping () -> (any PlayedAudio)?) {
+    init(playedAudio: @escaping () -> (any PlayedAudio)?, tuning: TuningPanelModel) {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
@@ -25,7 +25,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
         window.backgroundColor = .black
         super.init(window: window)
         window.delegate = self
-        window.contentView = makeContent(playedAudio)
+        window.contentView = makeContent(playedAudio, tuning)
         window.keepsFrame(as: Self.title)
         observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil,
@@ -37,12 +37,19 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     required init?(coder: NSCoder) { fatalError("built in code, not from a nib") }
 
     /// The flock's view, or, when the GPU can't draw it, why.
-    private func makeContent(_ playedAudio: @escaping () -> (any PlayedAudio)?) -> NSView {
+    private func makeContent(
+        _ playedAudio: @escaping () -> (any PlayedAudio)?, _ tuning: TuningPanelModel
+    ) -> NSView {
         do {
             let device = try FlockRenderer.systemDevice()
+            let tier = FlockRenderer.particleCount(for: device)
             let renderer = try FlockRenderer(
-                device: device, particleCount: FlockRenderer.particleCount(for: device))
-            let made = VisualizerView(renderer: renderer, audio: FlockAudio(current: playedAudio))
+                device: device,
+                particleCount: tuning.effective.particles(tier: tier))
+            renderer.tuning = tuning.effective
+            let made = VisualizerView(
+                renderer: renderer, audio: FlockAudio(current: playedAudio), tuning: tuning,
+                tier: tier)
             view = made
             return made
         } catch {

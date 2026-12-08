@@ -182,6 +182,7 @@ public enum AppMenus {
                     .command(.toggleToolbar), .command(.toggleSidebar), .command(.toggleBrowser),
                     .command(.toggleStatusBar), .command(.toggleQueue), .command(.toggleSignalPath),
                     .command(.distractionFree), .command(.showVisualizer),
+                    .command(.visualizerTuning),
                     .separator, .command(.focusSidebar), .command(.focusNextPane),
                     .command(.focusPreviousPane), .command(.focusNextArea),
                     .command(.focusPreviousArea), .separator,

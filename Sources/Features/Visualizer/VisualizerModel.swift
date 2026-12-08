@@ -9,6 +9,8 @@ struct VisualizerModel {
     static let statsSeconds = 0.25
     /// How much of each frame's interval goes into the average the stats show.
     static let frameAverageShare = 0.05
+    /// How much of each frame's interval goes into the smoothed timestep.
+    static let smoothedStepShare = 0.1
 
     var isOpen = false {
         didSet { if isOpen != oldValue { restartClock() } }
@@ -20,6 +22,9 @@ struct VisualizerModel {
         didSet { if isMiniaturized != oldValue { restartClock() } }
     }
     var showsStats = false
+    /// Holds the flock still; `stepOnce` moves it one frame.
+    var isPaused = false
+    private var stepPending = false
 
     /// Draws, and steps the flock, only while some of the window can be seen.
     var isDrawing: Bool { isOpen && isVisible && !isMiniaturized }
@@ -32,6 +37,12 @@ struct VisualizerModel {
     private var lastStats: Double?
     /// The average interval between frames.
     private(set) var frameSeconds: Double?
+    /// The timestep `TimestepMode.smoothed` gives.
+    private var smoothedSeconds: Double?
+    /// The intervals between the last frames, for the tuning panel.
+    private(set) var frames = FrameStats()
+    /// The step the last frame took, for the tuning panel.
+    private(set) var lastStep: Float = 0
 
     /// `particles`: the device's tier, where the count starts.
     init(particles: Int) {
@@ -43,23 +54,62 @@ struct VisualizerModel {
 
     private mutating func restartClock() {
         lastFrame = nil
+        smoothedSeconds = nil
         budget.resume()
     }
 
-    /// The step for a frame drawn at `now`, seconds on a steady clock: the time since the last
-    /// frame, or `nominal`, the screen's frame interval, for the first frame since drawing
-    /// started; never more than `maxStepSeconds`. Frames that run late halve `particles`.
-    mutating func step(now: Double, nominal: Double) -> Float {
+    /// Starts over at `particles`, after the Particles parameter changed.
+    mutating func restartParticles(at particles: Int) {
+        budget = ParticleBudget(count: particles)
+    }
+
+    /// Moves the flock one frame at the next draw while it's paused.
+    mutating func stepOnce() {
+        stepPending = true
+    }
+
+    /// The step for a frame drawn at `now`, seconds on a steady clock, or nil while paused
+    /// with no step asked for. The first frame since drawing started steps `nominal`, the
+    /// screen's frame interval; after it, `timestep` says how (ADR 0245); never more than
+    /// `maxStepSeconds`. The measured interval goes into the frame statistics either way, and
+    /// with `halving`, frames that run late halve `particles`.
+    mutating func step(now: Double, nominal: Double, timestep: TimestepMode, halving: Bool)
+        -> Float?
+    {
         defer { lastFrame = now }
-        guard let lastFrame else { return Float(min(nominal, Self.maxStepSeconds)) }
-        let interval = max(now - lastFrame, 0)
-        frameSeconds =
-            frameSeconds.map { $0 + (interval - $0) * Self.frameAverageShare }
-            ?? interval
-        if let frameSeconds {
-            _ = budget.observe(frameSeconds: frameSeconds, nominal: nominal, now: now)
+        let dt: Double
+        if let lastFrame {
+            let interval = max(now - lastFrame, 0)
+            frames.record(interval: interval, at: now)
+            frameSeconds =
+                frameSeconds.map { $0 + (interval - $0) * Self.frameAverageShare } ?? interval
+            if let frameSeconds, halving, !isPaused {
+                _ = budget.observe(frameSeconds: frameSeconds, nominal: nominal, now: now)
+            }
+            let smoothed = (smoothedSeconds ?? nominal)
+            smoothedSeconds = smoothed + (interval - smoothed) * Self.smoothedStepShare
+            switch timestep {
+            case .measured: dt = interval
+            case .fixed: dt = Self.wholeFrames(interval, nominal: nominal)
+            case .smoothed: dt = smoothedSeconds ?? nominal
+            }
+        } else {
+            dt = nominal
         }
-        return Float(min(interval, Self.maxStepSeconds))
+        if isPaused {
+            guard stepPending else { return nil }
+            stepPending = false
+            lastStep = Float(min(nominal, Self.maxStepSeconds))
+            return lastStep
+        }
+        lastStep = Float(min(dt, Self.maxStepSeconds))
+        return lastStep
+    }
+
+    /// `interval` as a whole number of `nominal` frame intervals, at least one: a callback a
+    /// millisecond late still shows one frame, and a dropped frame shows two.
+    static func wholeFrames(_ interval: Double, nominal: Double) -> Double {
+        max((interval / nominal).rounded(), 1) * nominal
     }
 
     /// The stats line, when it's shown and due to change at `now`.

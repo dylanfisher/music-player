@@ -285,7 +285,7 @@ let package = Package(
         ),
         .target(
             name: "Visualizer",
-            dependencies: ["Analysis", "Playback", "WindowPlacement"],
+            dependencies: ["Analysis", "Playback", "StrictKeys", "WindowPlacement"],
             path: "Sources/Features/Visualizer",
             swiftSettings: strictSwift
         ),

@@ -16,8 +16,15 @@ public struct LiveFeatures: Sendable, Equatable {
     /// silence.
     public var isTapped: Bool
 
+    public init(bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool) {
+        self.bands = bands
+        self.level = level
+        self.onsets = onsets
+        self.isTapped = isTapped
+    }
+
     /// Nothing tapped.
-    static let untapped = LiveFeatures(
+    public static let untapped = LiveFeatures(
         bands: .zero, level: 0, onsets: .zero, isTapped: false)
 }
 

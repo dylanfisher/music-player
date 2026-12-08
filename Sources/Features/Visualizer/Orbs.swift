@@ -9,8 +9,9 @@ struct Orb: Equatable {
     var axis: SIMD4<Float>
     /// rgb: its color in linear light, w: its onset pulse, 1 at an onset and decaying.
     var color: SIMD4<Float>
-    /// x, y: its center on the target in pixels, z: its radius in pixels; the renderer fills it
-    /// in from the camera.
+    /// x, y: its center on the target in pixels, z: its radius in pixels, which the renderer
+    /// fills in from the camera; w: the onset pulse eased in over the attack, which the forces
+    /// read, so the shape and the kick don't jump in one frame while the burst still does.
     var screen: SIMD4<Float>
 }
 
@@ -37,8 +38,11 @@ struct Orbs {
     /// How fast the tetrahedron turns, about an axis that drifts.
     static let turnRadiansPerSecond: Float = 0.09
 
-    /// Their `screen` is the renderer's to fill in.
+    /// Their `screen`'s x, y and z are the renderer's to fill in.
     var orbs: [Orb]
+    /// Each orb's band energy and onset pulse, eased toward the features' (ADR 0245).
+    private var energies = [Float](repeating: 0, count: count)
+    private var pulses = [Float](repeating: 0, count: count)
 
     init() {
         orbs = Array(
@@ -48,10 +52,16 @@ struct Orbs {
 
     /// Moves the orbs to where they are `seconds` along their paths, sized and lit by
     /// `features`, their hues `huePhase` turns into the hue's swing. The renderer keeps both
-    /// clocks, so a change of path speed or drift period doesn't make them jump.
+    /// clocks, so a change of path speed or drift period doesn't make them jump. The band
+    /// energy and the pulse that size and strengthen an orb ease toward the features' over
+    /// `dt`, so the force field around it changes over the attack instead of in one frame.
     mutating func update(
-        _ features: LiveFeatures, seconds: Float, huePhase: Float, tuning: TuningValues
+        _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
+        tuning: TuningValues
     ) {
+        func eased(_ seconds: Float) -> Float { seconds > 0 ? 1 - exp(-dt / seconds) : 1 }
+        let energyShare = eased(tuning.float(.orbEase))
+        let pulseShare = eased(tuning.float(.orbAttack))
         let hue =
             tuning.float(.baseHue) + tuning.float(.hueBand) * sin(2 * .pi * huePhase)
         let idleStrength = tuning.float(.idleStrength)
@@ -80,8 +90,12 @@ struct Orbs {
                 energy = 0
                 pulse = 0
             }
-            let strength = idleStrength + bandStrength * energy * energy + onsetStrength * pulse
-            let radius = restRadius * (1 + bandSwell * energy + onsetSwell * pulse)
+            energies[index] += (energy - energies[index]) * energyShare
+            pulses[index] += (pulse - pulses[index]) * pulseShare
+            let shaped = energies[index]
+            let kick = pulses[index]
+            let strength = idleStrength + bandStrength * shaped * shaped + onsetStrength * kick
+            let radius = restRadius * (1 + bandSwell * shaped + onsetSwell * kick)
             // Frequencies a few hundredths of a radian a second, different for each orb, so
             // the paths never line up or repeat soon.
             let swing = 1 + Self.pathSwing * sin(0.13 * (1 + 0.29 * Float(index)) * seconds + phase)
@@ -96,6 +110,7 @@ struct Orbs {
             orbs[index].color = SIMD4(
                 Self.linearColor(hue: hue + hueStep * Float(index), saturation: saturation),
                 pulse)
+            orbs[index].screen.w = kick
         }
     }
 
@@ -117,7 +132,7 @@ struct Orbs {
             strength
             * (tuning.float(.orbRepulsion) * max(shell - x, 0)
                 - tuning.float(.orbAttraction) * max(x - shell, 0)) * falloff
-            + tuning.float(.onsetKick) * orb.color.w * exp(-(x / (2 * shell)) * (x / (2 * shell)))
+            + tuning.float(.onsetKick) * orb.screen.w * exp(-(x / (2 * shell)) * (x / (2 * shell)))
         let axis = SIMD3(orb.axis.x, orb.axis.y, orb.axis.z)
         let around = strength * tuning.float(.orbSpin) * min(x / shell, 1) * falloff
         return radial * outward + around * simd_cross(axis, outward)

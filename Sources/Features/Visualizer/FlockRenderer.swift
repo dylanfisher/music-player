@@ -45,6 +45,8 @@ final class FlockRenderer {
     /// Each particle's position before the last step, which a joined streak or a sprite
     /// starts from.
     private var previous: MTLBuffer
+    /// Each particle's light after the last step, as half floats.
+    private var lights: MTLBuffer
     private let queue: MTLCommandQueue
     private let splatPipeline: MTLRenderPipelineState
     private let gradientPipeline: MTLComputePipelineState
@@ -138,7 +140,7 @@ final class FlockRenderer {
             throw VisualizerError(description: "The GPU has no command queue.")
         }
         self.queue = queue
-        (positions, velocities, previous) = try Self.particleBuffers(device, particleCount)
+        (positions, velocities, previous, lights) = try Self.particleBuffers(device, particleCount)
         splatPipeline = try pipeline("splatVertex", "splatFragment", blend: .one)
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
         spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
@@ -176,14 +178,16 @@ final class FlockRenderer {
     }
 
     private static func particleBuffers(_ device: MTLDevice, _ count: Int) throws -> (
-        MTLBuffer, MTLBuffer, MTLBuffer
+        MTLBuffer, MTLBuffer, MTLBuffer, MTLBuffer
     ) {
         let length = count * MemoryLayout<SIMD4<Float>>.stride
         guard let positions = device.makeBuffer(length: length, options: .storageModePrivate),
             let velocities = device.makeBuffer(length: length, options: .storageModePrivate),
-            let previous = device.makeBuffer(length: length, options: .storageModePrivate)
+            let previous = device.makeBuffer(length: length, options: .storageModePrivate),
+            let lights = device.makeBuffer(
+                length: count * 4 * MemoryLayout<UInt16>.size, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles.") }
-        return (positions, velocities, previous)
+        return (positions, velocities, previous, lights)
     }
 
     private func seed() throws {
@@ -206,7 +210,7 @@ final class FlockRenderer {
     /// change of the Particles parameter.
     func rebuild(capacity count: Int) throws {
         precondition(count > 0, "\(count) particles")
-        (positions, velocities, previous) = try Self.particleBuffers(device, count)
+        (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
         capacity = count
         particleCount = count
         trailWeight = 0
@@ -260,14 +264,12 @@ final class FlockRenderer {
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
             encoder.setVertexBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            setOrbs(encoder.setVertexBytes, index: 3)
             encoder.setVertexBuffer(previous, offset: 0, index: 4)
+            encoder.setVertexBuffer(lights, offset: 0, index: 5)
             if sprites {
                 encoder.setFragmentBytes(
                     &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-                encoder.drawPrimitives(
-                    type: .triangleStrip, vertexStart: 0, vertexCount: 4,
-                    instanceCount: particleCount)
+                encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
             } else {
                 encoder.drawPrimitives(
                     type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
@@ -324,6 +326,7 @@ final class FlockRenderer {
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
+            encoder.setBuffer(lights, offset: 0, index: 5)
             dispatch(encoder, steerPipeline)
             encoder.endEncoding()
         }
@@ -387,7 +390,7 @@ final class FlockRenderer {
         huePhase += dt / t.float(.hueDriftSeconds)
         if t.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
         let viewProjection = viewProjection(aspect: Float(width) / Float(max(height, 1)))
-        orbs.update(features, seconds: orbSeconds, huePhase: huePhase, tuning: t)
+        orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Light per particle for the same total light at any count and size; fewer particles
@@ -438,7 +441,8 @@ final class FlockRenderer {
             flock: SIMD4(t.float(.separation), t.float(.flowScale), t.float(.whiteHot), 0),
             draw: SIMD4(
                 t.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0))
+                t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
+            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, 0, 0))
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.
@@ -449,7 +453,8 @@ final class FlockRenderer {
             let depth = max(clip.w, 1e-3)
             orbs.orbs[index].screen = SIMD4(
                 (clip.x / depth * 0.5 + 0.5) * width, (0.5 - clip.y / depth * 0.5) * height,
-                center.w * viewProjection.columns.1.y * 0.5 * height / depth, 0)
+                center.w * viewProjection.columns.1.y * 0.5 * height / depth,
+                orbs.orbs[index].screen.w)
         }
     }
 
