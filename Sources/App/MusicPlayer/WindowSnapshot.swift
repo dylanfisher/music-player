@@ -4,11 +4,12 @@ import AppKit
 /// Listening Stats, Year in Review, its palette opened on ⌘K, the smart playlist editor opened
 /// on a new playlist, the tag editor opened on every track, the Settings window's General,
 /// Playback, Appearance, Toolbar, Library, Watched Folders, Tagging or Shortcuts pane, the
-/// status bar's or the toolbar status's builder, or the toolbar's customization sheet.
+/// status bar's or the toolbar status's builder, the toolbar's customization sheet, or the
+/// visualizer with a still of its flock.
 enum SnapshotTarget: String, CaseIterable {
     case main, health, stats, review, palette, playlist, tags, settings, playback, appearance,
         toolbar, library, folders, tagging, shortcuts
-    case statusBar, headerStatus, toolbarSheet, downloads
+    case statusBar, headerStatus, toolbarSheet, downloads, visualizer
 }
 
 /// `--snapshot <file>`: draws the window, toolbar included, into a PNG, for checking the

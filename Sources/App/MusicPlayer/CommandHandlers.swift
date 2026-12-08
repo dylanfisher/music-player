@@ -22,6 +22,7 @@ extension AppDelegate {
         registerPlaylistCommands(dispatcher)
         registerTagCommands(dispatcher)
         registerSpectrumCommands(dispatcher)
+        registerVisualizerCommands(dispatcher)
         registerDiscogsCommands(dispatcher)
         registerDownloadsCommands(dispatcher)
         registerRecommendationsCommands(dispatcher)

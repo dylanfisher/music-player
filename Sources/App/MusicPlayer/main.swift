@@ -33,7 +33,8 @@ import Settings
 // watcher has left it to the index, for Bench to know the app is idle.
 // --snapshot draws the window into a PNG a few seconds after its first rows, to check the layout.
 // --snapshot-of draws Library Health, Listening Stats, Year in Review, the palette, the smart
-// playlist editor, the tag editor, or the Settings window's General or Shortcuts pane, instead.
+// playlist editor, the tag editor, the Settings window's General or Shortcuts pane, or the
+// visualizer, instead.
 // --rescan-confirmed rebuilds the index without asking when Separate Releases changing to that
 // value is the only reason; the relaunch after a Rescan Now passes it (ADR 0143).
 let arguments = CommandLine.arguments

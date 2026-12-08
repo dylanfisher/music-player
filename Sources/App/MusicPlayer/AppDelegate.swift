@@ -27,6 +27,7 @@ import Snapshot
 import TagEditor
 import TagWriter
 import UPnPOutput
+import Visualizer
 
 private let logger = moduleLogger()
 
@@ -185,6 +186,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Analyze Library reads the whole library again (ADR 0119).
     var libraryAnalysisEveryFileTried = false
     private(set) lazy var spectrumWindows = makeSpectrumWindows()
+    /// The visualizer window (ADR 0244).
+    private(set) lazy var visualizer = makeVisualizer()
     private let stalls = StallDetector { NSApp.currentEvent.map { eventName($0.type) } }
 
     /// `measuring` runs `WindowMeasurement` once the table first draws rows, then quits.
@@ -467,7 +470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Draws `snapshotOf` into a PNG; the palette gets a second to list its items first.
     private func snapshot(to url: URL) {
-        let target: () -> NSWindow? =
+        let target: () throws -> NSWindow? =
             switch snapshotOf {
             case .main, .health, .stats: { [weak self] in self?.window?.window }
             case .review: { [weak self] in self?.browser?.yearReviewWindow }
@@ -487,6 +490,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             case .toolbarSheet: { [weak self] in self?.window?.window.attachedSheet }
             case .downloads: { [weak self] in self?.downloads.window }
+            case .visualizer: { [weak self] in try self?.visualizer.snapshotWindow() }
             }
         // The palette lists its items, and the tag editor reads its files, first.
         // The downloads wait for their first poll too.
@@ -516,10 +520,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsWindowController()?.showBarBuilder(AppSettings().headerStatusLayout.key)
         case .toolbarSheet: toolbar?.toolbar.runCustomizationPalette(nil)
         case .downloads: dispatcher?.run(.showDownloads)
+        case .visualizer: dispatcher?.run(.showVisualizer)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
             do {
-                guard let window = target() else { throw SnapshotError(path: url.path) }
+                guard let window = try target() else { throw SnapshotError(path: url.path) }
                 try writeSnapshot(of: window, to: url)
             } catch {
                 logger.error("\(error)")

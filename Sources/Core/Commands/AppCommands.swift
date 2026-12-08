@@ -43,6 +43,8 @@ extension CommandID {
     public static let toggleBrowser = CommandID("view.toggleBrowser")
     public static let toggleQueue = CommandID("view.toggleQueue")
     public static let toggleSignalPath = CommandID("view.toggleSignalPath")
+    /// Opens the visualizer, a flock the music playing moves (ADR 0244).
+    public static let showVisualizer = CommandID("view.showVisualizer")
     public static let showCurrentTrack = CommandID("view.showCurrentTrack")
     /// Centers the selected rows, as Show Current Track does the track playing.
     public static let showSelectedTrack = CommandID("view.showSelectedTrack")
@@ -298,6 +300,7 @@ public enum AppCommands {
             Command(.toggleBrowser, state.browserVisible.title, [.init("b", cmd)]),
             Command(
                 .toggleSignalPath, state.signalPathVisible.title, [.init("s", [opt, cmd])]),
+            Command(.showVisualizer, "Show Visualizer"),
             Command(.showCurrentTrack, "Show Current Track", [.init("l", cmd)], links: true),
             Command(.showSelectedTrack, "Show Selected Track", [.init("l", [cmd, shift])]),
             Command(.showAllTracks, "Show All Music"),
