@@ -219,13 +219,18 @@ import simd
         #expect(FlockRenderer.knee(headroom: 4) == 1)
     }
 
-    @Test func theTiersFollowTheMemory() throws {
+    @Test func onlyAnAppleGPUGetsTheTopTier() throws {
+        #expect(FlockRenderer.particleCount(isAppleGPU: true) == 1_000_000)
+        // An Intel integrated GPU shares memory with the CPU but isn't an Apple GPU, and a
+        // discrete one isn't either.
+        #expect(FlockRenderer.particleCount(isAppleGPU: false) == 150_000)
+    }
+
+    @Test func theDeviceTierComesFromItsGPUFamily() throws {
         let device = try FlockRenderer.systemDevice()
-        let count = FlockRenderer.particleCount(for: device)
         #expect(
-            count
-                == (device.hasUnifiedMemory
-                    ? FlockRenderer.unifiedMemoryParticles : FlockRenderer.otherParticles))
+            FlockRenderer.particleCount(for: device)
+                == FlockRenderer.particleCount(isAppleGPU: device.supportsFamily(.apple1)))
     }
 
     @Test func theUniformsHaveNoPadding() {

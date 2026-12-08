@@ -24,9 +24,9 @@ final class FlockRenderer {
     static let gridHalfWidth: Float = 1.6
     static let sphereRadius: Float = 1
     static let pixelFormat = MTLPixelFormat.rgba16Float
-    /// The particle tiers: Apple silicon draws a million; an Intel Mac's GPU, with its own
-    /// memory or sharing the CPU's, until the 2015 MacBook Pro is measured, 150,000.
-    static let unifiedMemoryParticles = 1_000_000
+    /// The particle tiers: an Apple silicon GPU draws a million; an Intel Mac's GPU, with its
+    /// own memory or sharing the CPU's, until the 2015 MacBook Pro is measured, 150,000.
+    static let appleSiliconParticles = 1_000_000
     static let otherParticles = 150_000
 
     // The flock's character; the look is tuned against `--snapshot-of visualizer`.
@@ -125,8 +125,14 @@ final class FlockRenderer {
         return device
     }
 
+    /// Intel integrated GPUs report unified memory too, so the tier keys on the Apple GPU
+    /// families, which only Apple silicon supports on a Mac.
     static func particleCount(for device: MTLDevice) -> Int {
-        device.hasUnifiedMemory ? unifiedMemoryParticles : otherParticles
+        particleCount(isAppleGPU: device.supportsFamily(.apple1))
+    }
+
+    static func particleCount(isAppleGPU: Bool) -> Int {
+        isAppleGPU ? appleSiliconParticles : otherParticles
     }
 
     /// Compiles the shaders and seeds `particleCount` particles, the same ones every time.
@@ -392,7 +398,7 @@ final class FlockRenderer {
         let sceneWidth = Float(width) * scale
         let sceneHeight = Float(height) * scale
         let share =
-            sceneWidth * sceneHeight / Self.referencePixels * Float(Self.unifiedMemoryParticles)
+            sceneWidth * sceneHeight / Self.referencePixels * Float(Self.appleSiliconParticles)
             / count
         let line = min(max(Self.lineFrames * share.squareRoot(), Self.lineFrames), Self.longestLine)
         return FlockUniforms(

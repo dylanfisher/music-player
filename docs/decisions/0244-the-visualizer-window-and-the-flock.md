@@ -56,8 +56,9 @@ nothing above 1 is written. The headroom follows the screen's brightness, so it'
 frame (a property read), and on a screen change or a change to the screens' parameters, which
 also set the frame rate again.
 
-**Tiers.** A million particles where `MTLDevice.hasUnifiedMemory` (Apple silicon), 150,000
-otherwise, until the 2015 MacBook Pro is measured from the window's stats line (the I key: the
+**Tiers.** A million particles where the GPU supports an Apple family
+(`supportsFamily(.apple1)`, true only on Apple silicon; Intel integrated GPUs report
+`hasUnifiedMemory` too, so that can't tell them apart), 150,000 otherwise, until the 2015 MacBook Pro is measured from the window's stats line (the I key: the
 frame interval, fps, the count and the headroom). Brightness per particle scales with the
 scene's pixels over the count, so a smaller tier looks as bright, and each particle's line
 spans more frames of its motion (up to 3), so it looks as full. If the frames run later than
