@@ -682,6 +682,18 @@ Decided up front, each recorded in its part's ADR:
         around the whole wheel, the hue band and step, and the saturation each wander
         smoothly on a clock whose own rate wanders and follows the music: faster when loud,
         slow in a breakdown.
+      - **Intensity** (asked for on 2026-12-08): how intense this part of the song is, 0 to
+        1, from the level, the low bands and how dense the onsets are, each smoothed over a
+        few seconds and scaled between the quietest and loudest the last minute or so held,
+        so it follows sections and not beats, and a quiet track's chorus still reads as
+        intense. Brightness rises with it, the white-hot threshold falls and its amount
+        rises, so intense parts go bright and white and a breakdown dims to full color. One
+        parameter each for how far it moves brightness and whiteness, and a readout.
+      - **Light that keeps up with the spread** (from 99e's stills): a burst's scatter and a
+        field at spread 1 fill the picture but dim it, since the same light covers more of
+        it. Brightness rises with the occupancy so a full field is as bright to the eye as
+        the ribbons, and the comet, the weakest of 99e's stills, is made plain: a stronger
+        default and a lit head.
       - **Unclumping:** occupancy low for four seconds fires a burst or a comet on the next
         beat, and with no audio a timer does.
       - The panel gets a Director section (on by default, the depth of the drift, its rate,
