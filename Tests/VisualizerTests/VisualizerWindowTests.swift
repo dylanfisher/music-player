@@ -33,6 +33,50 @@ func temporaryTuningFile() -> URL {
         #expect(view == nil)
     }
 
+    @Test func aNewWindowStartsUnpausedAndShowingTheTunedValues() throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+        visualizer.show()
+        visualizer.tuning.isPaused = true
+        visualizer.tuning.showsDefaults = true
+        try #require(visualizer.window).close()
+        visualizer.show()
+        #expect(!visualizer.tuning.isPaused)
+        #expect(!visualizer.tuning.showsDefaults)
+        visualizer.window?.close()
+    }
+
+    @Test func theShortcutsIgnoreShiftAndCapsLockButNotChords() {
+        let key = VisualizerView.key
+        #expect(key("d", []) == .defaults)
+        #expect(key("D", [.shift]) == .defaults)
+        #expect(key("p", [.capsLock]) == .pause)
+        #expect(key("p", [.command]) == nil)
+        #expect(key("t", [.control]) == nil)
+        #expect(key("i", [.option, .capsLock]) == nil)
+        #expect(key("x", []) == nil)
+    }
+
+    @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+        visualizer.show()
+        defer { visualizer.window?.close() }
+        let window = try #require(visualizer.window)
+        let view = try #require(visualizer.window?.contentView as? VisualizerView)
+        let tuning = visualizer.tuning
+        tuning.showsDefaults = true
+        #expect(view.resignFirstResponder())
+        #expect(!tuning.showsDefaults)
+        tuning.showsDefaults = true
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(!tuning.showsDefaults)
+        tuning.showsDefaults = true
+        NotificationCenter.default.post(
+            name: NSApplication.didResignActiveNotification, object: NSApp)
+        #expect(!tuning.showsDefaults)
+    }
+
     @Test func showingItAgainKeepsOneWindow() throws {
         let visualizer = Visualizer(
             playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)

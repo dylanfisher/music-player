@@ -7,10 +7,11 @@ import QuartzCore
 /// in extended linear Display P3, so light past SDR white reaches an EDR screen (ADR 0244).
 /// It draws only while the model says so, with the tuning panel's values (ADR 0245). Keys: I
 /// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
-/// paused, and holding D shows the defaults.
+/// paused, and holding D shows the defaults. A paused view still draws, with no step, so the
+/// panel's changes and a resize show.
 @MainActor
 final class VisualizerView: MTKView, MTKViewDelegate {
-    /// The keys it takes, unmodified.
+    /// The keys it takes, without Command, Control or Option; Shift and Caps Lock don't matter.
     enum Key: String {
         case stats = "i"
         case panel = "t"
@@ -26,6 +27,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     private let tier: Int
     /// The particle count the renderer was last built for.
     private var builtParticles: Int
+    /// A count the renderer couldn't be built for, so it isn't tried again each frame.
+    private var refusedParticles: Int?
     private var shaping = AudioShaping()
     /// The features the last frame followed, for the panel's meters.
     private(set) var features = LiveFeatures.untapped
@@ -73,11 +76,21 @@ final class VisualizerView: MTKView, MTKViewDelegate {
 
     override var acceptsFirstResponder: Bool { true }
 
-    private func key(_ event: NSEvent) -> Key? {
-        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty,
-            let text = event.charactersIgnoringModifiers?.lowercased()
+    /// The modifiers that make a key something else: a menu or text-editing chord.
+    private static let chordFlags: NSEvent.ModifierFlags = [
+        .command, .control, .option, .function,
+    ]
+
+    /// The key typed as `characters` with `flags`, if it's one of ours.
+    static func key(characters: String?, flags: NSEvent.ModifierFlags) -> Key? {
+        guard flags.intersection(chordFlags).isEmpty,
+            let text = characters?.lowercased()
         else { return nil }
         return Key(rawValue: text)
+    }
+
+    private func key(_ event: NSEvent) -> Key? {
+        Self.key(characters: event.charactersIgnoringModifiers, flags: event.modifierFlags)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -96,10 +109,40 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         }
     }
 
+    /// Letting go of D ends the hold whatever modifiers are down by then, or a Shift pressed
+    /// in between would leave the defaults showing.
     override func keyUp(with event: NSEvent) {
-        guard key(event) == .defaults else { return super.keyUp(with: event) }
+        guard event.charactersIgnoringModifiers?.lowercased() == Key.defaults.rawValue else {
+            return super.keyUp(with: event)
+        }
+        stopShowingDefaults()
+    }
+
+    /// Ends the hold of the defaults, for a key-up the view won't get: it lost focus, or its
+    /// window or the app did.
+    @objc func stopShowingDefaults() {
+        guard tuning.showsDefaults else { return }
         tuning.showsDefaults = false
         tuning.changed()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        stopShowingDefaults()
+        return super.resignFirstResponder()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        let center = NotificationCenter.default
+        center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        center.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        guard let window else { return }
+        center.addObserver(
+            self, selector: #selector(stopShowingDefaults),
+            name: NSWindow.didResignKeyNotification, object: window)
+        center.addObserver(
+            self, selector: #selector(stopShowingDefaults),
+            name: NSApplication.didResignActiveNotification, object: nil)
     }
 
     func toggleStats() {
@@ -144,12 +187,13 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         // The analysis reads what has played each frame, paused or not, so it doesn't fall
         // behind.
         let live = audio.features(now: now)
-        guard
-            let dt = model.step(
+        // Paused with no step asked for, the frame is drawn again with a step of zero, so the
+        // panel's changes and a resize still show.
+        let dt =
+            model.step(
                 now: now, nominal: nominal,
                 timestep: values.choice(.timestep, as: TimestepMode.self),
-                halving: values.isOn(.halving))
-        else { return showStats(now: now) }
+                halving: values.isOn(.halving)) ?? 0
         if model.particles != renderer.particleCount { renderer.reduce(to: model.particles) }
         features = shaping.features(
             live: live, mode: values.choice(.audio, as: AudioMode.self),
@@ -174,12 +218,14 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// Builds the particles again when the Particles parameter asks for another count.
     private func applyParticles(_ values: TuningValues) {
         let wanted = values.particles(tier: tier)
-        guard wanted != builtParticles else { return }
-        builtParticles = wanted
+        guard wanted != builtParticles, wanted != refusedParticles else { return }
         do {
             try renderer.rebuild(capacity: wanted)
+            builtParticles = wanted
+            refusedParticles = nil
             model.restartParticles(at: wanted)
         } catch {
+            refusedParticles = wanted
             tuning.reportProblem("Couldn't make \(wanted.formatted()) particles: \(error)")
         }
     }

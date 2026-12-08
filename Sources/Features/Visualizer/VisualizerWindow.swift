@@ -23,6 +23,9 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
         window.minSize = NSSize(width: 320, height: 200)
         window.isReleasedWhenClosed = false
         window.backgroundColor = .black
+        // A pause or an A/B hold belongs to the window it was made in: the model outlives it.
+        tuning.isPaused = false
+        tuning.showsDefaults = false
         super.init(window: window)
         window.delegate = self
         window.contentView = makeContent(playedAudio, tuning)
