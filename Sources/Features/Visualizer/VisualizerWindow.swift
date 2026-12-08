@@ -1,0 +1,92 @@
+import AppKit
+import Playback
+import WindowPlacement
+
+/// Show Visualizer's window (ADR 0244): it taps the output while it's open and draws while it
+/// can be seen. Closing it drops the view, and with it the renderer and every Metal resource,
+/// and turns the tap off.
+@MainActor
+final class VisualizerWindow: NSWindowController, NSWindowDelegate {
+    static let title = "Visualizer"
+
+    private(set) var view: VisualizerView?
+    private var observer: NSObjectProtocol?
+    /// Called once the window has closed.
+    var closed: () -> Void = {}
+
+    init(playedAudio: @escaping () -> (any PlayedAudio)?) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
+            defer: false)
+        window.title = Self.title
+        window.minSize = NSSize(width: 320, height: 200)
+        window.isReleasedWhenClosed = false
+        window.backgroundColor = .black
+        super.init(window: window)
+        window.delegate = self
+        window.contentView = makeContent(playedAudio)
+        window.keepsFrame(as: Self.title)
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil,
+            queue: .main
+        ) { [weak self] _ in MainActor.assumeIsolated { self?.view?.screenChanged() } }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("built in code, not from a nib") }
+
+    /// The flock's view, or, when the GPU can't draw it, why.
+    private func makeContent(_ playedAudio: @escaping () -> (any PlayedAudio)?) -> NSView {
+        do {
+            let device = try FlockRenderer.systemDevice()
+            let renderer = try FlockRenderer(
+                device: device, particleCount: FlockRenderer.particleCount(for: device))
+            let made = VisualizerView(renderer: renderer, audio: FlockAudio(current: playedAudio))
+            view = made
+            return made
+        } catch {
+            let label = NSTextField(wrappingLabelWithString: "\(error)")
+            label.textColor = .white
+            label.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
+            let content = NSView()
+            label.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 16),
+                label.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -16),
+                label.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
+            ])
+            return content
+        }
+    }
+
+    override func showWindow(_ sender: Any?) {
+        super.showWindow(sender)
+        guard let window, let view else { return }
+        window.makeFirstResponder(view)
+        view.screenChanged()
+        update()
+    }
+
+    private func update() {
+        guard let window, let view else { return }
+        view.update(
+            open: true, visible: window.occlusionState.contains(.visible),
+            miniaturized: window.isMiniaturized)
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) { update() }
+    func windowDidMiniaturize(_ notification: Notification) { update() }
+    func windowDidDeminiaturize(_ notification: Notification) { update() }
+    func windowDidChangeScreen(_ notification: Notification) { view?.screenChanged() }
+
+    func windowWillClose(_ notification: Notification) {
+        view?.update(open: false, visible: false, miniaturized: false)
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        window?.contentView = nil
+        view = nil
+        closed()
+    }
+}

@@ -284,6 +284,12 @@ let package = Package(
             swiftSettings: strictSwift
         ),
         .target(
+            name: "Visualizer",
+            dependencies: ["Analysis", "Playback", "WindowPlacement"],
+            path: "Sources/Features/Visualizer",
+            swiftSettings: strictSwift
+        ),
+        .target(
             name: "SettingsWindow",
             dependencies: [
                 "Commands", "Discogs", "DisplayText", "KeyChord", "Log", "Metadata", "Remote",
@@ -317,7 +323,7 @@ let package = Package(
                 "Playback", "PlaylistEditor", "QueueView", "Palette", "Receiver", "Recommendations",
                 "Recommender", "Remote",
                 "Scripting", "SQLite", "Settings", "SettingsWindow", "Snapshot", "Spectrum",
-                "TagEditor", "TagWriter", "UPnP", "UPnPOutput", "WindowPlacement",
+                "TagEditor", "TagWriter", "UPnP", "UPnPOutput", "Visualizer", "WindowPlacement",
             ],
             path: "Sources/App/MusicPlayer",
             swiftSettings: strictSwift
@@ -586,6 +592,11 @@ let package = Package(
         .testTarget(
             name: "SpectrumTests",
             dependencies: ["Analysis", "Library", "Spectrum"],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
+            name: "VisualizerTests",
+            dependencies: ["Analysis", "Playback", "Visualizer"],
             swiftSettings: strictSwift
         ),
         .testTarget(

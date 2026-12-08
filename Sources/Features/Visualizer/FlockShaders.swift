@@ -1,0 +1,223 @@
+/// The flock's Metal Shading Language source, compiled when a `FlockRenderer` is made: `swift
+/// build` compiles no `.metal` file (ADR 0244). It uses nothing past MSL 2.4 and the Mac1 GPU
+/// family, so it runs on the 2015 MacBook Pro's Iris Pro and Radeon as well as Apple silicon.
+enum FlockShaders {
+    static let source = """
+        #include <metal_stdlib>
+        using namespace metal;
+
+        struct FlockUniforms {
+            float4 grid;
+            float4 steer;
+            float4 motion;
+            float4 bounds;
+            float4x4 viewProjection;
+            float4 look;
+            float4 tint;
+            float4 tone;
+        };
+
+        static uint hash(uint x) {
+            x ^= x >> 16; x *= 0x7feb352du;
+            x ^= x >> 15; x *= 0x846ca68bu;
+            x ^= x >> 16;
+            return x;
+        }
+
+        static float random01(uint seed) { return float(hash(seed)) * (1.0 / 4294967296.0); }
+
+        // A point in the unit ball, from three numbers in [0, 1).
+        static float3 inBall(float a, float b, float c) {
+            float z = a * 2.0 - 1.0;
+            float angle = b * 6.2831853;
+            float r = sqrt(max(0.0, 1.0 - z * z));
+            return float3(r * cos(angle), r * sin(angle), z) * pow(c, 1.0 / 3.0);
+        }
+
+        // Starts the flock as a few swirling clumps, from a hash of each index so a run repeats.
+        kernel void seedParticles(device float4 *positions [[buffer(0)]],
+                                  device float4 *velocities [[buffer(1)]],
+                                  constant uint &count [[buffer(2)]],
+                                  uint id [[thread_position_in_grid]]) {
+            if (id >= count) return;
+            uint clump = hash(id * 3u + 1u) % 6u;
+            float3 center = inBall(random01(clump * 7u + 11u), random01(clump * 7u + 12u),
+                                   random01(clump * 7u + 13u)) * 0.6;
+            float3 axis = normalize(inBall(random01(clump * 7u + 14u),
+                                           random01(clump * 7u + 15u), 1.0) + 0.001);
+            float3 offset = inBall(random01(id * 5u + 101u), random01(id * 5u + 102u),
+                                   random01(id * 5u + 103u)) * 0.35;
+            positions[id] = float4(center + offset, random01(id * 5u + 104u));
+            velocities[id] = float4(cross(axis, offset) * 0.6, 0.0);
+        }
+
+        // The grid cell a point is in, in cell units, cell centers at whole numbers.
+        static float3 cellOf(float3 p, constant FlockUniforms &u) {
+            return (p / u.grid.z * 0.5 + 0.5) * u.grid.x - 0.5;
+        }
+
+        // The atlas pixel of a slice's cell, slices laid out in rows of u.grid.y.
+        static float2 atlasPixel(float2 cell, float slice, constant FlockUniforms &u) {
+            float column = fmod(slice, u.grid.y);
+            float row = floor(slice / u.grid.y);
+            return float2(column, row) * u.grid.x + cell + 0.5;
+        }
+
+        struct SplatPoint {
+            float4 position [[position]];
+            float pointSize [[point_size]];
+            float4 sum;
+        };
+
+        // Each particle lands on one atlas pixel: its velocity times its weight in rgb and its
+        // weight in a, summed by additive blending into the cell's density and momentum.
+        vertex SplatPoint splatVertex(const device float4 *positions [[buffer(0)]],
+                                      const device float4 *velocities [[buffer(1)]],
+                                      constant FlockUniforms &u [[buffer(2)]],
+                                      uint id [[vertex_id]]) {
+            SplatPoint out;
+            float3 cell = round(cellOf(positions[id].xyz, u));
+            float atlasSize = u.grid.x * u.grid.y;
+            out.pointSize = 1.0;
+            out.sum = float4(velocities[id].xyz, 1.0) * u.bounds.z;
+            if (any(cell < 0.0) || any(cell > u.grid.x - 1.0)) {
+                // Outside the grid: off the target, so it adds nothing.
+                out.position = float4(2.0, 2.0, 0.0, 1.0);
+                return out;
+            }
+            float2 pixel = atlasPixel(cell.xy, cell.z, u) / atlasSize;
+            out.position = float4(pixel.x * 2.0 - 1.0, 1.0 - pixel.y * 2.0, 0.0, 1.0);
+            return out;
+        }
+
+        fragment float4 splatFragment(SplatPoint in [[stage_in]]) { return in.sum; }
+
+        constexpr sampler gridSampler(coord::pixel, filter::linear, address::clamp_to_edge);
+
+        // The grid at a point, trilinear: bilinear in two slices, each kept inside its own
+        // tile so a slice never blends with its neighbor in the atlas, then mixed.
+        static float4 gridAt(float3 p, texture2d<float, access::sample> atlas,
+                             constant FlockUniforms &u) {
+            float3 cell = clamp(cellOf(p, u), 0.0, u.grid.x - 1.0);
+            float lower = floor(cell.z);
+            float upper = min(lower + 1.0, u.grid.x - 1.0);
+            float4 a = atlas.sample(gridSampler, atlasPixel(cell.xy, lower, u));
+            float4 b = atlas.sample(gridSampler, atlasPixel(cell.xy, upper, u));
+            return mix(a, b, cell.z - lower);
+        }
+
+        // ABC flow, divergence free, so it stirs the flock without bunching it; its phases
+        // drift so the stirring never settles.
+        static float3 flowAt(float3 p, float t) {
+            float3 q = p * 1.3;
+            float3 phase = float3(0.11, 0.07, 0.05) * t;
+            float3 v = float3(sin(q.z + phase.x) + cos(q.y + phase.y),
+                              sin(q.x + phase.z) + cos(q.z + phase.x),
+                              sin(q.y + phase.y) + cos(q.x + phase.z));
+            float3 r = p.yzx * 4.3 + float3(1.7, 0.3, 2.9);
+            float3 w = float3(sin(r.z - phase.y) + cos(r.y + phase.z),
+                              sin(r.x - phase.x) + cos(r.z + phase.y),
+                              sin(r.y - phase.z) + cos(r.x + phase.x));
+            return (v + 0.5 * w.zxy) * (1.0 / 3.0);
+        }
+
+        // Steers each particle by what the grid holds around it, then moves it. Alignment
+        // turns it toward its cell's mean velocity; along the density gradient it moves toward
+        // the crowd where the flock is sparse and away where it's dense; the flow stirs it; the
+        // sphere pulls it back once it's outside.
+        kernel void steerParticles(device float4 *positions [[buffer(0)]],
+                                   device float4 *velocities [[buffer(1)]],
+                                   constant FlockUniforms &u [[buffer(2)]],
+                                   texture2d<float, access::sample> atlas [[texture(0)]],
+                                   uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            float4 stored = positions[id];
+            float3 p = stored.xyz;
+            float3 v = velocities[id].xyz;
+            float dt = u.motion.x;
+            float h = 4.0 * u.grid.z / u.grid.x;
+
+            float4 here = gridAt(p, atlas, u);
+            float density = here.a;
+            float3 mean = here.rgb / max(density, 1e-4);
+            float3 gradient = float3(
+                gridAt(p + float3(h, 0, 0), atlas, u).a - gridAt(p - float3(h, 0, 0), atlas, u).a,
+                gridAt(p + float3(0, h, 0), atlas, u).a - gridAt(p - float3(0, h, 0), atlas, u).a,
+                gridAt(p + float3(0, 0, h), atlas, u).a - gridAt(p - float3(0, 0, h), atlas, u).a)
+                / (2.0 * h);
+            float settle = u.steer.z;
+            float crowding = (settle - density) / max(settle, density);
+
+            float3 acceleration = u.steer.x * (mean - v);
+            acceleration += u.steer.y * crowding * gradient / (density + 1.0);
+            acceleration += u.steer.w * (flowAt(p, u.motion.w) * u.bounds.w - v);
+            float r = length(p);
+            if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
+
+            v += acceleration * dt;
+            float speed = length(v);
+            if (speed > u.motion.y) v *= u.motion.y / speed;
+            else if (speed < u.motion.z) v = speed > 1e-6 ? v * (u.motion.z / speed)
+                                                          : float3(0, 0, u.motion.z);
+            p += v * dt;
+            positions[id] = float4(p, stored.w);
+            velocities[id] = float4(v, 0.0);
+        }
+
+        struct DrawPoint {
+            float4 position [[position]];
+            float pointSize [[point_size]];
+            float3 color;
+        };
+
+        // Each particle adds a little light, so the brightness of a pixel counts the particles
+        // over it: dense parts of the flock build past 1, for the headroom, and sparse parts
+        // stay dim.
+        vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
+                                    const device float4 *velocities [[buffer(1)]],
+                                    constant FlockUniforms &u [[buffer(2)]],
+                                    uint id [[vertex_id]]) {
+            DrawPoint out;
+            float4 stored = positions[id];
+            out.position = u.viewProjection * float4(stored.xyz, 1.0);
+            out.pointSize = u.look.y;
+            float fade = mix(1.0, 0.2, smoothstep(u.look.z, u.look.w, out.position.w));
+            float speed = length(velocities[id].xyz) / u.motion.y;
+            float spread = 0.6 + 0.8 * stored.w;
+            out.color = u.tint.rgb * (u.look.x * fade * spread * (0.7 + 0.6 * speed));
+            return out;
+        }
+
+        fragment float4 drawFragment(DrawPoint in [[stage_in]]) { return float4(in.color, 1.0); }
+
+        struct ScreenPoint {
+            float4 position [[position]];
+        };
+
+        // One triangle that covers the target.
+        vertex ScreenPoint screenVertex(uint id [[vertex_id]]) {
+            float2 corner = float2(float((id << 1) & 2u), float(id & 2u));
+            ScreenPoint out;
+            out.position = float4(corner * 2.0 - 1.0, 0.0, 1.0);
+            return out;
+        }
+
+        // Scene light to the display: unchanged up to the knee, then a curve with slope 1 at
+        // the knee that nears the headroom and never passes it. It scales by the brightest
+        // channel so a highlight keeps its hue.
+        fragment float4 toneFragment(ScreenPoint in [[stage_in]],
+                                     texture2d<float, access::read> scene [[texture(0)]],
+                                     constant FlockUniforms &u [[buffer(0)]]) {
+            float3 light = max(scene.read(uint2(in.position.xy)).rgb, 0.0);
+            float headroom = u.tone.x;
+            float knee = u.tone.y;
+            float brightest = max(light.r, max(light.g, light.b));
+            if (brightest > knee) {
+                float room = headroom - knee;
+                float mapped = knee + room * (1.0 - exp(-(brightest - knee) / room));
+                light *= min(mapped, headroom) / brightest;
+            }
+            return float4(light, 1.0);
+        }
+        """
+}
