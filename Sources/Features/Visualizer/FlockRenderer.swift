@@ -523,7 +523,7 @@ final class FlockRenderer {
         orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
         events.advance(dt: dt, tuning: base)
         events.follow(
-            onsets: features.isTapped ? features.onsets : .zero, orbs: orbs.orbs, dt: dt)
+            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs.orbs, dt: dt)
         if let direction {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)

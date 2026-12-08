@@ -35,6 +35,15 @@ struct Comet: Equatable {
 struct FlockEvents {
     static let shockCount = 6
     static let cometCount = 2
+    /// An onset's pulse must rise this far to count as a new onset: the analysis decays a
+    /// pulse over about 0.15 s, so a retrigger soon after an onset rises less and is the same
+    /// hit.
+    static let minimumRise: Float = 0.5
+
+    /// Whether a pulse that was `before` and is `now` has a new onset in it.
+    static func isOnset(_ now: Float, after before: Float) -> Bool {
+        now - before > minimumRise
+    }
 
     private struct RunningShock {
         var center: SIMD3<Float>
@@ -59,6 +68,7 @@ struct FlockEvents {
     /// Each event started counts, and seeds the next one's random place, so a run repeats.
     private var started: UInt32 = 0
     private var lastOnsets = SIMD3<Float>.zero
+    private var wasTapped = false
     /// The values the last step used, which a start between steps reads.
     private var tuning = TuningValues()
 
@@ -120,13 +130,17 @@ struct FlockEvents {
 
     /// Starts a shock at each orb whose onset rose since the last call, sized by the rise,
     /// mid and high onsets' by the minor share. A step of zero only notes the onsets, so a
-    /// pause doesn't keep up a backlog of beats.
-    mutating func follow(onsets: SIMD3<Float>, orbs: [Orb], dt: Float) {
-        defer { lastOnsets = onsets }
-        guard dt > 0 else { return }
+    /// pause doesn't keep up a backlog of beats, and so does the first step with something
+    /// tapped, where a pulse still decaying from before isn't a new onset.
+    mutating func follow(onsets: SIMD3<Float>, isTapped: Bool, orbs: [Orb], dt: Float) {
+        defer {
+            lastOnsets = isTapped ? onsets : .zero
+            wasTapped = isTapped
+        }
+        guard dt > 0, isTapped, wasTapped else { return }
         for group in 0..<3 {
             let rise = onsets[group] - lastOnsets[group]
-            guard rise > 0 else { continue }
+            guard Self.isOnset(onsets[group], after: lastOnsets[group]) else { continue }
             let size = group == 0 ? rise : rise * tuning.float(.minorShocks)
             guard size > 0 else { continue }
             for (index, orb) in orbs.enumerated() where Orbs.onsets[index] == group {

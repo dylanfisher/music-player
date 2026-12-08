@@ -128,6 +128,7 @@ struct Director {
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
     private var lastOnsets = SIMD3<Float>.zero
+    private var wasTapped = false
     private var drawn: UInt32 = 0
     private let seed: UInt32
     /// Each wanderer's two rates and phases.
@@ -155,10 +156,18 @@ struct Director {
         var direction = Direction(base: base)
         let tapped = features.isTapped
         let onsets = tapped ? features.onsets : .zero
+        // The first step tapped only notes the onsets: a pulse still decaying from before
+        // isn't a new one.
         var rises = 0
-        for group in 0..<3 where onsets[group] > lastOnsets[group] { rises += 1 }
-        let lowRose = onsets[0] > lastOnsets[0]
+        var lowRose = false
+        if tapped && wasTapped {
+            for group in 0..<3 where FlockEvents.isOnset(onsets[group], after: lastOnsets[group]) {
+                rises += 1
+                if group == 0 { lowRose = true }
+            }
+        }
         lastOnsets = onsets
+        wasTapped = tapped
         var low: Float = 0
         for band in Orbs.bands[0] { low += features.bands[band] }
         low /= Float(Orbs.bands[0].count)

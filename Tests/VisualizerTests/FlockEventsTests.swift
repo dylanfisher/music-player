@@ -88,18 +88,49 @@ import simd
         orbs.update(Self.quiet, at: 3)
         var events = FlockEvents()
         events.advance(dt: Self.step, tuning: tuning)
-        events.follow(onsets: SIMD3(1, 0, 0), orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: .zero, isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
         var started = events.shapes.shocks.filter { $0 != .none }
         #expect(started.count == 1)
         #expect(started.first?.center.x == orbs.orbs[0].center.x)
-        events.follow(onsets: SIMD3(0.8, 0, 0), orbs: orbs.orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(0.8, 1, 0), orbs: orbs.orbs, dt: 0)
+        events.follow(onsets: SIMD3(0.4, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(0.4, 1, 0), isTapped: true, orbs: orbs.orbs, dt: 0)
         #expect(events.shapes.shocks.filter { $0 != .none }.count == 1)
-        events.follow(onsets: SIMD3(0.8, 1, 1), orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(0.4, 1, 1), isTapped: true, orbs: orbs.orbs, dt: Self.step)
         started = events.shapes.shocks.filter { $0 != .none }
         // The high onset's orb, and nothing for the mid one, which rose while paused.
         #expect(started.count == 2)
         #expect(started[1].shape.z < started[0].shape.z)
+    }
+
+    /// The first step with something tapped only notes the onsets: a pulse still decaying from
+    /// before isn't a new onset.
+    @Test func theFirstTappedStepStartsNoShock() {
+        var orbs = Orbs()
+        orbs.update(Self.quiet, at: 3)
+        var events = FlockEvents()
+        events.advance(dt: Self.step, tuning: TuningValues())
+        events.follow(onsets: SIMD3(0.9, 0.9, 0.9), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
+        events.follow(onsets: .zero, isTapped: false, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(0.9, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
+    }
+
+    /// A retrigger while the pulse is still high is the same hit.
+    @Test func aRetriggerSoonAfterAnOnsetStartsNoSecondShock() {
+        var orbs = Orbs()
+        orbs.update(Self.quiet, at: 3)
+        var events = FlockEvents()
+        events.advance(dt: Self.step, tuning: TuningValues())
+        events.follow(onsets: .zero, isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(0.6, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        #expect(events.shapes.shocks.filter { $0 != .none }.count == 1)
+        events.follow(onsets: SIMD3(0.1, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs.orbs, dt: Self.step)
+        #expect(events.shapes.shocks.filter { $0 != .none }.count == 2)
     }
 
     @Test func theScatterEasesFromOneToZeroOverItsTime() {
