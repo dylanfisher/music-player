@@ -113,6 +113,9 @@ final class FlockRenderer {
     private var streakSeconds: Float = 1.0 / 60
     private var huePhase: Float = 0
     private var cameraAngle: Float = 0
+    /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
+    /// does, past an orb.
+    var eyeDistance: Float?
     /// The values the next frame uses (ADR 0245), and the director's base.
     var tuning = TuningValues()
     /// The occupancy of the ribbons at the defaults, over which the light rises.
@@ -530,7 +533,7 @@ final class FlockRenderer {
         // field of view a little.
         let beat = orbs.orbs[0].screen.w
         let viewProjection = Self.camera(
-            angle: cameraAngle, distance: t.float(.cameraDistance),
+            angle: cameraAngle, distance: eyeDistance ?? t.float(.cameraDistance),
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * beat),
             aspect: Float(width) / Float(max(height, 1)))
         project(viewProjection, width: Float(width), height: Float(height))

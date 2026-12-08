@@ -420,6 +420,24 @@ import simd
         #expect(abs(center.x - 48) < 1e-3 && abs(center.y - 32) < 1e-3 && center.z > 0)
     }
 
+    /// With every orb at the center and the eye nearer than the near plane, drawing the orbs
+    /// changes no pixel: the last pass skips an orb it has no place for, where it would draw
+    /// one at the target's corner.
+    @Test func aDrawnOrbBehindTheEyeLeavesThePictureAlone() throws {
+        func picture(drawing: Bool) throws -> [Float] {
+            var tuning = Self.drawnOrbs
+            tuning[.orbDrawing] = drawing ? 1 : 0
+            tuning[.lens] = 1
+            tuning[.pathRadius] = 0
+            let made = try renderer(tuning)
+            made.eyeDistance = FlockRenderer.nearPlane / 2
+            let pixels = try frame(made, steps: 30, features: Self.loud, headroom: 1)
+            #expect(made.orbs.orbs.allSatisfy { $0.screen.z == 0 })
+            return pixels
+        }
+        #expect(try picture(drawing: true) == picture(drawing: false))
+    }
+
     @Test func theKneeLeavesSDRWhiteAlone() {
         #expect(FlockRenderer.knee(headroom: 1, share: 0.8) == 0.8)
         #expect(FlockRenderer.knee(headroom: 4, share: 0.8) == 1)
