@@ -3,10 +3,13 @@ import Foundation
 /// How intense this part of the song is, 0 to 1 (ADR 0246): a mix of the level, the low bands
 /// and how dense the onsets are, each smoothed over a few seconds so it follows sections and
 /// not beats, then scaled between the lowest and highest the mix reached in about the last
-/// minute, so a quiet track's chorus still reads as intense. Values in, values out.
+/// minute, so a quiet track's chorus still reads as intense, and started over by sound after
+/// silence. Values in, values out.
 struct Intensity {
     static let smoothingSeconds: Float = 3
-    static let warmupSeconds: Float = 2 * smoothingSeconds
+    /// Five time constants, so the smoothed mix has settled to under 1% of where it is going
+    /// before the range starts from it.
+    static let warmupSeconds: Float = 5 * smoothingSeconds
     /// How long the low and high take to forget a value they reached.
     static let memorySeconds: Float = 60
     /// Below this span between the low and the high, the mix is scaled as if it were this
@@ -28,6 +31,7 @@ struct Intensity {
     private var onsetCount: Float = 0
     private var onsetRate: Float = 0
     private var seconds: Float = 0
+    private var silentFor: Float = 0
     private var lowest: Float?
     private var highest: Float?
 
@@ -37,6 +41,14 @@ struct Intensity {
         let share = SongCues.share(dt, Self.smoothingSeconds)
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
+        // Sound after silence is a new part of a new track, and the old range is no guide.
+        if level < SongCues.silentLevel {
+            silentFor += dt
+        } else {
+            let wasSilent = silentFor >= SongCues.silentSeconds
+            silentFor = 0
+            if wasSilent, level > SongCues.soundLevel { self = Intensity() }
+        }
         self.level += (level - self.level) * share
         self.low += (low - self.low) * share
         onsetCount =

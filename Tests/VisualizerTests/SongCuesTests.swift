@@ -179,4 +179,35 @@ import Testing
         }
         #expect(intensity.value < 0.1, "\(intensity.value)")
     }
+
+    /// A steady track has nothing to scale between, so it sits in the middle from the moment
+    /// the range starts, not high for the first minute.
+    @Test func aSteadyTrackReadsInTheMiddle() {
+        var intensity = Intensity()
+        for frame in 0..<Int(80 * Self.fps) {
+            intensity.advance(
+                level: 0.5, low: 0.4, onsets: frame % 30 == 0 ? 1 : 0, isTapped: true,
+                dt: Float(1 / Self.fps))
+            let time = Double(frame) / Self.fps
+            if time > 16 {
+                #expect(abs(intensity.value - 0.5) < 0.15, "\(intensity.value) at \(time)")
+            }
+        }
+    }
+
+    /// After silence the range starts over, so a quiet track after a loud one doesn't read
+    /// low for a minute.
+    @Test func soundAfterSilenceStartsTheRangeOver() {
+        var intensity = Intensity()
+        func play(_ seconds: Double, level: Float, low: Float) {
+            for _ in 0..<Int(seconds * Self.fps) {
+                intensity.advance(
+                    level: level, low: low, onsets: 0, isTapped: true, dt: Float(1 / Self.fps))
+            }
+        }
+        play(40, level: 0.8, low: 0.7)
+        play(3, level: 0, low: 0)
+        play(30, level: 0.3, low: 0.2)
+        #expect(abs(intensity.value - 0.5) < 0.15, "\(intensity.value)")
+    }
 }
