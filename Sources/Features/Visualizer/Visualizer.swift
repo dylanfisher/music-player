@@ -17,7 +17,7 @@ public final class Visualizer {
     }
 
     /// The open window, if there is one.
-    public var window: NSWindow? { controller?.window }
+    var window: NSWindow? { controller?.window }
 
     /// Opens the window, or brings it to the front.
     public func show() {
