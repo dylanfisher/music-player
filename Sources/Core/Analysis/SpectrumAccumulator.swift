@@ -7,24 +7,17 @@ final class SpectrumAccumulator {
     static let points = 8192
     /// 50% overlap.
     static let hopFrames = points / 2
-    private static let log2Points = vDSP_Length(13)
     /// The bins kept, DC up to just under Nyquist, `binsPerRow` to each row.
     private static let bins = points / 2
     private static let binsPerRow = bins / Spectrogram.rows
-    /// What a full-scale sine's bin holds after `vDSP_fft_zrip`, which returns twice the DFT,
-    /// through a Hann window, whose gain is a half: so 0 dB is a full-scale sine.
-    private static let fullScalePower = Float(points / 2) * Float(points / 2)
 
     let channels: Int
     /// The windows each column holds the maxima of: enough for the windows the file's stated
     /// length makes to fit the most columns, and doubled whenever more come, as from a VBR
     /// MP3 whose length is an estimate, so the columns always span the whole file.
     private var windowsPerColumn: Int
-    private let setup: FFTSetup
-    private var window = [Float](repeating: 0, count: points)
-    private var windowed = [Float](repeating: 0, count: points)
-    private var real = [Float](repeating: 0, count: bins)
-    private var imaginary = [Float](repeating: 0, count: bins)
+    /// Scaled so 0 dB is a full-scale sine.
+    private let fft = PowerSpectrum(points: points)
     private var binPower = [Float](repeating: 0, count: bins)
     private var framePower = [Float](repeating: 0, count: bins)
     private var rowPower = [Float](repeating: 0, count: Spectrogram.rows)
@@ -42,14 +35,7 @@ final class SpectrumAccumulator {
         windowsPerColumn = max(1, (expectedWindows + columns - 1) / columns)
         cellPower = [Float](
             repeating: 0, count: keepsSpectrogram ? columns * Spectrogram.rows : 0)
-        guard let setup = vDSP_create_fftsetup(Self.log2Points, FFTRadix(kFFTRadix2)) else {
-            preconditionFailure("vDSP couldn't set up an FFT of \(Self.points) points")
-        }
-        self.setup = setup
-        vDSP_hann_window(&window, vDSP_Length(Self.points), Int32(vDSP_HANN_DENORM))
     }
-
-    deinit { vDSP_destroy_fftsetup(setup) }
 
     /// The windows a file of `frames` frames makes: one, zero-padded, when it's shorter than one.
     static func windowCount(frames: Int64) -> Int {
@@ -65,25 +51,14 @@ final class SpectrumAccumulator {
                 vDSP_vadd(binPower, 1, framePower, 1, &framePower, 1, vDSP_Length(Self.bins))
                 continue
             }
-            vDSP_vmul(channel, 1, window, 1, &windowed, 1, vDSP_Length(Self.points))
-            real.withUnsafeMutableBufferPointer { real in
-                imaginary.withUnsafeMutableBufferPointer { imaginary in
-                    var split = DSPSplitComplex(
-                        realp: real.baseAddress!, imagp: imaginary.baseAddress!)
-                    windowed.withUnsafeBytes { bytes in
-                        vDSP_ctoz(
-                            bytes.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1,
-                            vDSP_Length(Self.bins))
-                    }
-                    vDSP_fft_zrip(setup, &split, 1, Self.log2Points, FFTDirection(FFT_FORWARD))
-                    // The packed Nyquist bin, which isn't kept.
-                    imaginary[0] = 0
-                    vDSP_zvmags(&split, 1, &binPower, 1, vDSP_Length(Self.bins))
+            channel.withUnsafeBufferPointer { samples in
+                binPower.withUnsafeMutableBufferPointer { power in
+                    fft.power(of: samples.baseAddress!, into: power.baseAddress!)
                 }
             }
             vDSP_vadd(binPower, 1, framePower, 1, &framePower, 1, vDSP_Length(Self.bins))
         }
-        var scale = 1 / (Float(channels) * Self.fullScalePower)
+        var scale = 1 / (Float(channels) * fft.fullScalePower)
         vDSP_vsmul(framePower, 1, &scale, &framePower, 1, vDSP_Length(Self.bins))
         vDSP_vadd(framePower, 1, powerSum, 1, &powerSum, 1, vDSP_Length(Self.bins))
         guard keepsSpectrogram else {
