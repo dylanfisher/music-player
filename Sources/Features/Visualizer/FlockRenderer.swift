@@ -95,6 +95,7 @@ final class FlockRenderer {
     /// Moves the values around the panel's and starts events while `.director` is on
     /// (ADR 0246).
     private(set) var director = Director()
+    private var wasDirected = false
     /// What the director gave the last frame, nil with it off.
     private(set) var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
@@ -491,11 +492,15 @@ final class FlockRenderer {
     ) -> FlockUniforms {
         let base = tuning
         if base.isOn(.director) {
+            // Switched on, it starts over: what it kept from before would resume a stale clock,
+            // cues and onsets, and its values would jump.
+            if !wasDirected { director = Director() }
             direction = director.step(
                 features: features, occupancy: occupancy, dt: dt, base: base)
         } else {
             direction = nil
         }
+        wasDirected = base.isOn(.director)
         let t = DirectedTuning(base: base, direction: direction)
         if dt > 0 {
             // A burst throws much of the flock out of the sphere, where the count doesn't

@@ -12,7 +12,9 @@ import Foundation
 /// one did; a section's downbeat changes the mood, eased over a bar; a bar's downbeat gets a
 /// small accent; between them the values wander on a clock whose own rate wanders, faster
 /// when the music is intense and slow in a breakdown; intensity raises the light and the
-/// white; and a flock clumped for four seconds is broken up on the next beat.
+/// white; and a flock clumped for four seconds is broken up on the next beat. With nothing
+/// tapped, or silence for a couple of seconds, it is calm: the tempo lock is released, the
+/// drift goes on, and only gentle phrase events fire, half as often.
 struct Director {
     enum Mood: String, CaseIterable {
         case ribbons, field, vortex, shells
@@ -87,6 +89,13 @@ struct Director {
     static let smallDrop: Float = 0.3
     /// How long the flock must stay under the clump threshold before an event breaks it up.
     static let clumpSeconds: Float = 4
+    /// Silence this long, in seconds, is as calm as nothing tapped.
+    static let calmSeconds: Float = 2
+    /// What a calm phrase's downbeat can do: nothing that bursts or crosses the flock.
+    static let calmEvents: [PhraseEvent] = [.hueJump, .flowFlip, .spread]
+    /// The drift's depth and the intensity's whitening come in over this many seconds from the
+    /// director's start, so switching it on moves nothing in one frame.
+    static let easeInSeconds: Float = 2
     /// A phrase's downbeat this soon after a drop's burst, in beats, takes that burst as its
     /// event.
     static let mergeBeats: Float = 0.5
@@ -132,6 +141,9 @@ struct Director {
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
+    private var quietFor: Float = 0
+    private var calmPhrases = 0
+    private(set) var isCalm = true
     private var lastOnsets = SIMD3<Float>.zero
     private var wasTapped = false
     private var drawn: UInt32 = 0
@@ -177,7 +189,11 @@ struct Director {
         for band in Orbs.bands[0] { low += features.bands[band] }
         low /= Float(Orbs.bands[0].count)
         phraseBeats = base.choice(.phraseLength, as: PhraseLength.self).beats
-        var began = clock.advance(lowOnset: onsets[0], isTapped: tapped, dt: dt)
+        if dt > 0 {
+            quietFor = !tapped || features.level < SongCues.silentLevel ? quietFor + dt : 0
+        }
+        isCalm = !tapped || quietFor >= Self.calmSeconds
+        var began = clock.advance(lowOnset: onsets[0], isTapped: tapped && !isCalm, dt: dt)
         let cue = cues.advance(
             low: low, level: features.level, lowOnset: lowRose, isTapped: tapped,
             beatSeconds: clock.beatSeconds, dt: dt)
@@ -246,22 +262,28 @@ struct Director {
                 event = event ?? .mood(mood)
             }
             if count % phraseBeats == 0 {
-                let kind: PhraseEvent
-                if sinceBurst < Self.mergeBeats * beat {
-                    kind = .burst
-                } else {
-                    kind = pick(from: Self.phraseEvents, avoiding: lastPhrase)
-                    fire(kind)
+                calmPhrases += 1
+                // Calm, every other phrase does nothing.
+                if !isCalm || calmPhrases % 2 == 1 {
+                    let kind: PhraseEvent
+                    if !isCalm && sinceBurst < Self.mergeBeats * beat {
+                        kind = .burst
+                    } else {
+                        kind = pick(
+                            from: isCalm ? Self.calmEvents : Self.phraseEvents,
+                            avoiding: lastPhrase)
+                        fire(kind)
+                    }
+                    lastPhrase = kind
+                    if event == nil || event == .mood(mood) { event = .phrase(kind) }
                 }
-                lastPhrase = kind
-                if event == nil || event == .mood(mood) { event = .phrase(kind) }
-            } else if count % Self.barBeats == 0 {
+            } else if count % Self.barBeats == 0 && !isCalm {
                 direction.shock = base.float(.barAccent)
                 accent = 1
                 event = event ?? .bar
             }
         }
-        if clumpedFor >= Self.clumpSeconds, began || !tapped {
+        if clumpedFor >= Self.clumpSeconds, began || isCalm {
             let kind: PhraseEvent = unclumpsWithComet ? .comet : .burst
             unclumpsWithComet.toggle()
             fire(kind)
@@ -287,7 +309,8 @@ struct Director {
         spreadShift.step(SongCues.share(dt, beat))
         moodProgress = min(moodProgress + dt / (Float(Self.barBeats) * beat), 1)
 
-        let depth = base.float(.driftDepth)
+        let fade = min(seconds / Self.easeInSeconds, 1)
+        let depth = base.float(.driftDepth) * fade
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5
@@ -295,6 +318,8 @@ struct Director {
         func octaves(_ index: Int, _ reach: Float) -> Float { exp2(depth * reach * w(index)) }
         let shaped = shape
         let heat = intensity.value
+        // The intensity's whitening comes in with the drift.
+        let whitening = heat * fade
         let white = base.float(.intensityWhite)
         func clamped(_ tune: Tune, _ value: Float) -> Float {
             min(max(value, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
@@ -325,9 +350,10 @@ struct Director {
         direction.saturation = clamped(
             .saturation, base.float(.saturation) + depth * 0.2 * w(14))
         direction.whiteHot = clamped(
-            .whiteHot, base.float(.whiteHot) * (1 - 0.6 * white * heat))
-        direction.heat = clamped(.heat, base.float(.heat) + (1 - base.float(.heat)) * white * heat)
-        let hot = min(max((heat - 0.4) / 0.6, 0), 1)
+            .whiteHot, base.float(.whiteHot) * (1 - 0.6 * white * whitening))
+        direction.heat = clamped(
+            .heat, base.float(.heat) + (1 - base.float(.heat)) * white * whitening)
+        let hot = min(max((whitening - 0.4) / 0.6, 0), 1)
         direction.whiteness = white * 0.6 * hot * hot * (3 - 2 * hot)
         direction.light =
             exp2(base.float(.intensityLight) * (2 * heat - 1))

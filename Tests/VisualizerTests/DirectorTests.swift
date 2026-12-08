@@ -101,14 +101,10 @@ import Testing
         }
     }
 
-    @Test(arguments: ["pattern", "no steady kick", "nothing"])
+    @Test(arguments: ["pattern", "no steady kick"])
     func everyPhraseDownbeatFiresSomethingAndNeverTheSameTwice(_ music: String) {
         let source: (Double) -> LiveFeatures =
-            switch music {
-            case "pattern": Self.pattern
-            case "no steady kick": Self.noSteadyKick
-            default: { _ in .untapped }
-            }
+            music == "pattern" ? { Self.pattern($0) } : { Self.noSteadyKick($0) }
         let frames = Self.run(seconds: 240, source: source)
         let events = Self.downbeatEvents(frames)
         #expect(events.count >= 12, "\(events.count) downbeats")
@@ -264,5 +260,105 @@ import Testing
         // The others are only a shock.
         #expect(drops.count > bursts.count)
         #expect(drops.allSatisfy { $0.direction.shock > 0 || $0.direction.burst > 0 })
+    }
+
+    /// What a calm director may fire: a gentle phrase event, or an unclump.
+    static func isGentle(_ event: Director.Event) -> Bool {
+        switch event {
+        case .phrase(let kind): Director.calmEvents.contains(kind)
+        case .mood, .unclump: true
+        case .cue, .bar: false
+        }
+    }
+
+    /// With nothing tapped, or silence past a couple of seconds, the director is calm: no
+    /// tempo lock, no bar shocks, bursts or comets, a gentle event on every other phrase, and
+    /// the drift going on.
+    @Test(arguments: ["nothing tapped", "silence"])
+    func withNothingTappedOrSilenceItIsCalm(_ music: String) throws {
+        let loud: Double = 20
+        let silent = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+        func source(_ time: Double) -> LiveFeatures {
+            if music == "nothing tapped" { return .untapped }
+            return time < loud ? Self.pattern(time) : silent
+        }
+        let from = music == "nothing tapped" ? 0 : loud + Double(Director.calmSeconds) + 0.5
+        let frames = Self.run(seconds: 280, source: source).filter { $0.time >= from }
+        #expect(frames.allSatisfy { $0.direction.burst == 0 && $0.direction.comet == 0 })
+        #expect(frames.allSatisfy { $0.direction.shock == 0 })
+        let events = frames.compactMap(\.direction.event)
+        #expect(events.allSatisfy(Self.isGentle), "\(events)")
+        let phrases = events.filter { if case .phrase = $0 { true } else { false } }
+        // A downbeat every 8 s, and every other one fires.
+        let downbeats = (280 - from) / 8
+        #expect(
+            abs(Double(phrases.count) - downbeats / 2) <= 2,
+            "\(phrases.count) of \(downbeats) downbeats")
+        // The drift goes on.
+        #expect(Set(frames.map(\.direction.topSpeed)).count > 100)
+    }
+
+    @Test func silenceReleasesTheTempoLock() {
+        var director = Director()
+        var shaping = AudioShaping()
+        var lockedAtEnd = true
+        for index in 0..<Int(40 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let live =
+                time < 20
+                ? Self.pattern(time)
+                : LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+            let features = shaping.features(
+                live: live, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            if time == 19.5 { #expect(director.clock.isLocked && !director.isCalm) }
+            lockedAtEnd = director.clock.isLocked
+        }
+        #expect(!lockedAtEnd)
+    }
+
+    /// Starting the director moves no value more than a frame's drift in the first frame, and
+    /// the drift's depth comes in over a couple of seconds.
+    @Test func theDirectorStartsFromThePanelsValues() {
+        var base = TuningValues()
+        base[.driftDepth] = 1
+        let frames = Self.run(seconds: 4, base: base, source: Self.pattern)
+        let plain = Direction(base: base)
+        for tune in Tune.allCases {
+            guard let start = plain.value(of: tune), let first = frames[0].direction.value(of: tune)
+            else { continue }
+            let span = Float(tune.range.upperBound - tune.range.lowerBound)
+            // The hue turns, and the camera's drift is the largest: under 2% of a range.
+            var change = abs(first - start)
+            if tune == .baseHue { change = min(change, 1 - change) }
+            #expect(change < 0.02 * span, "\(tune.rawValue) jumped \(change) of \(span)")
+        }
+    }
+
+    /// Switched on, the director starts over: a stale beat count and mood don't resume.
+    @Test func switchingTheDirectorOnStartsItOver() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 4096)
+        func step(_ seconds: Double, tuning: TuningValues) throws {
+            renderer.tuning = tuning
+            let commands = try #require(renderer.makeCommandBuffer())
+            for index in 0..<Int(seconds * Self.fps) {
+                renderer.encodeStep(
+                    features: Self.pattern(Double(index) / Self.fps), dt: Float(1 / Self.fps),
+                    on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        var on = TuningValues()
+        on[.director] = 1
+        var off = on
+        off[.director] = 0
+        try step(40, tuning: on)
+        #expect(renderer.director.clock.beats > 40)
+        try step(1, tuning: off)
+        try step(0.1, tuning: on)
+        #expect(renderer.director.clock.beats < 5, "\(renderer.director.clock.beats)")
     }
 }
