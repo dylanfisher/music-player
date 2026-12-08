@@ -466,6 +466,30 @@ Decided up front, each recorded in its part's ADR:
       lands in its band, a click train's onsets land within a frame of the clicks, silence
       gives none, the delay follows the consumed count, and a seek or format change drops
       what was tapped before it. A bench row for CPU while 24/192 plays with the tap on.
+      Implementation plan:
+      - Refactors first, each its own commit: `RenderStream` moves out of `DeviceOutput.swift`
+        to a file of its own (the file is at its size ceiling), and the 8192-point FFT code of
+        `SpectrumAccumulator` becomes a `PowerSpectrum` of any size both analyzers use.
+      - `Playback`: a `PlayedAudio` protocol (`tap(_:)`, `readPlayed(into:)` returning
+        `PlayedSamples?`, nil for nothing tapped), and `Output.playedAudio`, nil for
+        `RendererOutput` and the test outputs.
+      - `HALOutput`: `TapDecimator` turns the device-format frames `RenderStream` writes into
+        mono Float32 at the rate divided by a whole factor, to 44.1 or 48 kHz (a windowed-sinc
+        FIR through `vDSP_desamp`); `TapRing` carries blocks of them, each headed by the
+        written-frame position of its first sample, in a `RingBuffer` sized for the device
+        ring plus a second, with the discards made since; `LiveTap` is `DeviceOutput`'s
+        `PlayedAudio`: one lock for on/off and the published ring, a ring per stream and tap
+        session made at the first write, dropped when the stream changes, and a reader that
+        hands over only samples before the consumed count less the device latency, skipping
+        discarded ones. DoP and opaque layouts get no ring.
+      - `Analysis`: `LiveAnalyzer` (1024-point FFT, hop 256, 16 log bands, level, three onset
+        pulses, `LiveFeatures`), and `LiveAnalysis`, what 99b calls each frame: tap on/off and
+        `features(now:)`, padding silence once the tap has gone quiet.
+      - Tests: the decimator (gain, alias rejection, positions), the reader against the
+        stepped still device (delay, seek, format change, DoP, off costs nothing), the analyzer
+        on generated signals at 44.1 and 48 kHz, `LiveAnalysis` on a stand-in `PlayedAudio`.
+      - Bench row "playback: CPU while playing 24/192 FLAC with the live analysis on", its
+        budget in the table; ADR 0243.
 - [ ] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
       feature and a Show Visualizer command, its window an `MTKView` that draws at the
       screen's rate and pauses while occluded, miniaturized or closed, and turns the tap on
