@@ -26,6 +26,9 @@ final class LiveTap: PlayedAudio, @unchecked Sendable {
     /// Whether a tapped sample of `reading` has played, which tells silence from nothing tapped.
     private var reached = false
 
+    /// Whether a ring exists for the stream being written; the control thread's to ask.
+    var hasRing: Bool { producer != nil || lock.withLock { published != nil } }
+
     func tap(_ on: Bool) {
         lock.withLock {
             guard on != isOn else { return }

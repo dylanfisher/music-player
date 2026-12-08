@@ -51,7 +51,8 @@ private func fixtures() throws -> URL { try defaultPlaybackFixturesDirectory() }
     #expect(readAll(audio) == nil)
 }
 
-/// Nothing is copied while the tap is off: turned on later, nothing written before reads.
+/// Nothing is copied while the tap is off, and no ring is made: turned on later, nothing
+/// written before reads, and a ring comes only with the next write.
 @Test func nothingIsCopiedWhileTheTapIsOff() throws {
     let stepped = try Stepped(countedByTheIOProc: true)
     let audio = try #require(stepped.output.playedAudio)
@@ -60,12 +61,15 @@ private func fixtures() throws -> URL { try defaultPlaybackFixturesDirectory() }
     stepped.step()
     _ = stepped.device.pull(frames: 22_050)
     #expect(readAll(audio) == nil)
+    #expect(!stepped.output.tap.hasRing)
     audio.tap(true)
+    #expect(!stepped.output.tap.hasRing)
     stepped.step()
     _ = stepped.device.pull(frames: 22_050)
     #expect(readAll(audio) == nil)
     audio.tap(false)
     #expect(readAll(audio) == nil)
+    #expect(!stepped.output.tap.hasRing)
 }
 
 /// A seek drops what was tapped and never played: what reads after it is the new audio, the
