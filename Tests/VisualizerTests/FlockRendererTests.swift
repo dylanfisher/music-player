@@ -194,6 +194,20 @@ import simd
         #expect(try spread(kicked) > spread(Self.loud))
     }
 
+    /// Steps without drawing leave the scene's trail behind, so the frame after them shows
+    /// only where the flock is: the same as a run that never drew before.
+    @Test func aFrameAfterStepsShowsNoOldTrail() throws {
+        let drew = try renderer()
+        let target = try drew.makeTarget(width: 96, height: 64)
+        let commands = try #require(drew.makeCommandBuffer())
+        drew.encodeFrame(into: target, features: Self.loud, dt: 1.0 / 60, headroom: 1, on: commands)
+        commands.commit()
+        let drewPixels = try frame(drew, steps: 30, features: Self.loud, headroom: 1)
+        let stepped = try renderer()
+        let steppedPixels = try frame(stepped, steps: 31, features: Self.loud, headroom: 1)
+        #expect(drewPixels == steppedPixels)
+    }
+
     @Test func aRunRepeats() throws {
         let first = try frame(renderer(), steps: 30, features: Self.quiet, headroom: 1)
         let second = try frame(renderer(), steps: 30, features: Self.quiet, headroom: 1)

@@ -51,14 +51,36 @@ struct FlockClipTests {
     /// The frames written, in seconds; 10.0 is on a kick.
     static let written: [Double] = [2, 6, 10, 10.1, 14.3, 19.9]
 
-    @Test func writeAClip() throws {
+    static let folder = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent(".build/visualizer-clip")
+
+    private func fullRenderer() throws -> FlockRenderer {
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let device = try FlockRenderer.systemDevice()
-        let renderer = try FlockRenderer(
+        return try FlockRenderer(
             device: device, particleCount: FlockRenderer.particleCount(for: device))
-        let folder = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent(".build/visualizer-clip")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
+
+    /// What `--snapshot-of visualizer` shows: no audio, 600 steps, then one frame.
+    @MainActor @Test func writeAStillWithNoAudio() throws {
+        let renderer = try fullRenderer()
+        let quiet = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false)
+        let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<Visualizer.snapshotSteps {
+            renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+        }
+        renderer.encodeFrame(into: target, features: quiet, dt: 1.0 / 60, headroom: 1, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        try writePNG(
+            renderer.pixels(of: target), to: Self.folder.appendingPathComponent("still.png"))
+    }
+
+    @Test func writeAClip() throws {
+        let renderer = try fullRenderer()
+        let folder = Self.folder
         let target = try renderer.makeTarget(width: Self.width, height: Self.height)
         let frames = Int(Self.seconds * Self.fps)
         var gpuSeconds: [Double] = []

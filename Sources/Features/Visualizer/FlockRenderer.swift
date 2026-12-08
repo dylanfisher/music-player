@@ -293,10 +293,12 @@ final class FlockRenderer {
         tonePass.colorAttachments[0].texture = nil
     }
 
-    /// Steps the flock without drawing it.
+    /// Steps the flock without drawing it. The scene's trail no longer matches the flock, so
+    /// the next frame starts a new one.
     func encodeStep(features: LiveFeatures, dt: Float, on commands: MTLCommandBuffer) {
         var uniforms = makeUniforms(features, dt: dt, headroom: 1, width: 1, height: 1)
         encodeStep(&uniforms, on: commands)
+        trailWeight = 0
     }
 
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
