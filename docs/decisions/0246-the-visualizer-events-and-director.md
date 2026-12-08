@@ -79,6 +79,11 @@ completion handler reads it on a Metal thread into `OccupancyCount`, behind a lo
 one count is on the GPU at a time. Reading `renderer.occupancy` never waits on the GPU. The
 panel shows it, and Copy Settings writes it.
 
+**A particle stops at 98% of the grid's half width,** keeping the velocity along the edge and
+losing the part going out. With the hit and scatter speeds at their top and the bounding pull
+at its bottom a step could carry a particle several units, past the grid, where nothing steers
+it back; it was still out after six seconds.
+
 **Lines are capped at 48 pixels**, the size sprites were already capped at. Particles that hits
 let fly faster drew long lines, and the clip's GPU time rose from 6.6 to 9.2 ms; capped, it is
 6.8 ms. The light per pixel is divided by the capped length, so a line adds the same light.
@@ -112,16 +117,30 @@ nothing. Holding D gives the director the defaults as its base and leaves it run
 180 BPM, agree within 6%, and from then on judges each onset by how near it lands to its grid
 (12% of a beat), pulling the phase halfway to each that does. A missed kick, or a breakdown of
 32 beats with none, keeps the count; four intervals that agree on another tempo relock it, and
-five of the last eight onsets off the grid unlock it. Unlocked, each onset is a beat, and with
-no onset for 1.7 s, or nothing tapped, it runs at 120. Matching an interval by dividing it by
+five of the last eight onsets off the grid unlock it. An interval that is a whole number of
+beats, or of quarters of one (within 4% of a beat), is on the grid, so onsets on eighths and
+sixteenths don't unlock it, and a relock within 12% of the tempo it has keeps the phase and the
+count. The locked tempo stays within 70 to 180 BPM. Unlocked, an onset is a beat unless one
+began less than 0.3 s ago, counted from the last beat and not the last onset, so onsets 0.2 s
+apart still give beats; with no onset for 1.7 s, or nothing tapped, it runs at 120, and the
+first onset after that only sets the phase, since counting it would be two beats for one. Matching an interval by dividing it by
 its whole number of beats, as a first version did, accepted nearly any long interval, and
 three folded intervals agreeing locked it on random onsets; four, and the grid test, don't.
 
-**The cues.** A breakdown is the low bands 0.1 under their 8-second average, with no low
-onset, for two beats; the average freezes while it lasts and the next low onset ends it as a
+**An onset counts only when its pulse rises by half a scale or more** (`FlockEvents.isOnset`),
+and not on the first step with something tapped, in the clock, the director and the shocks at
+the orbs. The analysis's pulse decays over about 0.15 s, so a retrigger soon after an onset rose
+a little and started a second, small shock and a second clock onset, and a pulse still
+decaying when the tap started, or when Audio went from none or frozen to live, was compared
+against zero.
+
+**The cues.** A breakdown is the low bands 0.2 under their 8-second average, with no low
+onset, for four beats; the average freezes while it lasts and the next low onset ends it as a
 drop, so the burst comes on the kick and not half a beat later when the smoothed bands climb
 back. A drop moves the beat count forward to a phrase's downbeat, since a drop starts a phrase
-in nearly all dance music, and its burst stands for that downbeat's event. A surge is the
+in nearly all dance music, and its burst stands for that downbeat's event; both happen at most
+once in 16 beats, and a drop sooner is a shock at 0.3 of a burst's size, since kick-light music
+can fall quiet and return every few beats. A surge is the
 level's 1-second average 0.1 over its 16-second one, once until it falls back; sound after
 1.5 s of silence is a cue too. A surge fires a comet, sound after silence a burst. The
 averages are plain means until they've heard as long as they average over, and no breakdown
@@ -148,12 +167,22 @@ slow wander of its own between about 0.6 and 1.6.
 **Intensity** is a mix of the level (0.45), the low bands (0.35) and the onsets a second over 8
 (0.2), each smoothed over 3 s, scaled between a low and a high that forget over 60 s; below a
 span of 0.08 the mix is scaled about its middle as if the span were 0.08. The low and high
-start only after 6 s, so a song's first frames don't set them, and the onset count is smoothed
-twice, since each onset steps a leaky count. The light is multiplied by 2 to the power of
+start only after 15 s, five time constants, so the smoothed mix has settled when the range
+starts from it (at 6 s it was 14% short, and a steady track read about 0.9 for a minute), and
+sound after 1.5 s of silence starts the range over. The onset count is smoothed twice, since
+each onset steps a leaky count. The light is multiplied by 2 to the power of
 Intensity to Brightness (in stops) times twice the intensity less 1: half at 0, twice at 1 at
 the default. Intensity to Whiteness lowers the white-hot threshold, raises its amount, and adds
 a whiteness for every particle, crowded or not, from intensity 0.4 up: the white-hot term alone
 needs a crowd, so a field never whitened.
+
+**Starting and calm.** Switching the director on starts a fresh one, so no clock, cue or onset
+state resumes, and the drift's depth and the intensity's whitening ease in over its first 2 s,
+since the wanderers aren't at zero. With nothing tapped, or silence for over 2 s, it is calm:
+the tempo lock is released, the drift goes on, a phrase's downbeat fires a hue jump, a flow
+flip or a change of spread on every other phrase, and there are no bar shocks, bursts or comets
+except to unclump. The panel's readout is two lines so that the longest event keeps the panel
+at the width its other lines set.
 
 **Clumps.** The occupancy under 10% for 4 s fires a burst or a comet, in turn, on the next
 beat, or at once with nothing tapped. In the clip's ribbons the occupancy sits at 12 to 20%.
