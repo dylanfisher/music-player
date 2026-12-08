@@ -363,15 +363,20 @@ struct Director {
         return direction
     }
 
-    /// The tempo, the beat, bar and phrase, the mood, the intensity and the last event, for
-    /// the panel's readouts.
-    var readout: String {
+    /// The tempo, the beat, bar and phrase, then the mood, the intensity and the last event, as
+    /// two lines for the panel's readouts: with the longest event on one line the panel would
+    /// have to widen.
+    var readout: [String] {
         let beats = clock.beats
-        return String(
-            format: "%.1f BPM%@  beat %d bar %d phrase %d  %@  intensity %.2f%@", clock.bpm,
-            clock.isLocked ? " locked" : "", beats % Self.barBeats + 1,
-            beats / Self.barBeats + 1, beats / phraseBeats + 1, mood.rawValue, intensity.value,
-            lastEvent.map { "  last \($0)" } ?? "")
+        return [
+            String(
+                format: "%.1f BPM%@  beat %d bar %d phrase %d", clock.bpm,
+                clock.isLocked ? " locked" : "", beats % Self.barBeats + 1,
+                beats / Self.barBeats + 1, beats / phraseBeats + 1),
+            String(
+                format: "%@  intensity %.2f%@", mood.rawValue, intensity.value,
+                lastEvent.map { "  last \($0)" } ?? ""),
+        ]
     }
 
     /// The mood's shape now, partway through a change.

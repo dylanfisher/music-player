@@ -18,7 +18,9 @@ import Testing
             sceneSize: TuningReadouts.Size(width: 1920, height: 1200),
             drawableSize: TuningReadouts.Size(width: 3840, height: 2400), headroom: 4,
             timestep: .fixed, stepSeconds: 1.0 / 120, features: .untapped, occupancy: 0.234,
-            director: "128.0 BPM locked  beat 1 bar 9 phrase 3  vortex  intensity 0.70  last comet",
+            director: [
+                "128.0 BPM locked  beat 1 bar 9 phrase 3", "vortex  intensity 0.70  last comet",
+            ],
             gpuName: "Apple M1 Max", system: "macOS 15.2")
     }
 

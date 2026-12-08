@@ -24,8 +24,8 @@ struct TuningReadouts {
     /// The share of the sphere's cells holding particles (ADR 0246), nil before the first
     /// count.
     var occupancy: Double?
-    /// The director's readout (ADR 0246), nil with it off.
-    var director: String?
+    /// The director's readout (ADR 0246) as its lines, nil with it off.
+    var director: [String]?
     var gpuName: String
     var system: String
 
@@ -52,8 +52,10 @@ struct TuningReadouts {
             "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
                 + String(format: "%.2f", headroom),
             (features.isTapped ? "audio tapped" : "nothing tapped") + "  occupancy \(occupied)",
-            "director " + (director ?? "off"),
         ]
+            + (director.map { ["director " + $0[0]] + $0.dropFirst().map { "  " + $0 } } ?? [
+                "director off"
+            ])
     }
 
     /// The readouts as one comment line of the settings text.
@@ -62,7 +64,7 @@ struct TuningReadouts {
             + " GPU \(Self.ms(gpuSeconds)), \(particles.formatted()) particles,"
             + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
             + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
-            + " occupancy \(occupied), director \(director ?? "off"),"
+            + " occupancy \(occupied), director \(director?.joined(separator: "  ") ?? "off"),"
             + " \(gpuName), \(system)"
     }
 }
