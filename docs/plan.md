@@ -641,6 +641,27 @@ Decided up front, each recorded in its part's ADR:
         on its path along it, spread 1 gives a higher occupancy than spread 0 after the same
         steps, a bent sample outside the scene is black, an orb behind the camera draws
         nothing. The clip renders stills of each event. GPU ms a frame before and after.
+      Implementation plan:
+      - The smear first: the owner's values reproduce it in the clip, and the lens alone
+        causes it. The last pass returns black for a sample outside the scene; `project`
+        gives an orb closer than the near plane a radius of 0, which the last pass skips.
+      - `Tune`: the owner's values as defaults, as above; an Events group (spread and its
+        targets, each event's kick, speed, width, light, life and reach, the hit glow and
+        speed, the beat pulse and camera punch, the aim, the occupied cell's density).
+      - `FlockEvents` (no Metal or AppKit): a fixed array of shocks and comets and one burst's
+        scatter, with plain `startShock(at:size:)`, `startBurst(size:)`, `startComet(size:)`,
+        `scatter`, aging on the frame's step, onset rises starting shocks at their orbs, and
+        the `Shock` and `Comet` structs the shaders read, float4s like `Orb`.
+      - Shaders: the shocks and comets in `steerParticles`; a per-particle hit in the light
+        buffer's spare channel that raises that particle's speed limit and light and decays,
+        so a hit throws particles far under the hard clamp too; the scatter and spread scale
+        the uniforms; an occupancy kernel counts the occupied cells inside the sphere with an
+        atomic, encoded about twice a second, read in the completion handler.
+      - `VisualizerView`: S, B and C fire a shock, a burst and a comet; the panel shows the
+        occupancy. `TestPattern`: a 32-beat phrase whose last 8 beats are a breakdown and
+        whose first beat is the drop.
+      - Tests: `FlockEvents` on the CPU; on the GPU the six above; the clip writes the event
+        stills. ADR 0246.
 - [ ] **99f. The director** (ADR 0246). Nothing in the picture stays put: a `Director`,
       values in and values out with no AppKit or Metal, reads the features and the occupancy
       each frame and gives the renderer the values to use, around the ones the panel holds,
