@@ -50,13 +50,13 @@ import Testing
         let first = model()
         first.set(.alignment, 14)
         first.set(.streaks, Double(StreakMode.allCases.firstIndex(of: .lines)!))
-        first.set(.trails, 0)
+        first.set(.trails, 1)
         let text = first.copyText(readouts())
         #expect(
             text == """
                 # Visualizer tuning: the values that differ from the defaults
                 streaks = lines
-                trails = off
+                trails = on
                 alignment = 14
                 # 120.0 fps, worst 12.50 ms, spread 0.40 ms, GPU 6.10 ms, 1,000,000 particles, \
                 scene 1920×1200, drawable 3840×2400, headroom 4.00, timestep fixed, Apple M1 Max, \

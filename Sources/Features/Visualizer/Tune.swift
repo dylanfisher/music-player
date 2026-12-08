@@ -128,14 +128,14 @@ enum Tune: String, CaseIterable {
     private var spec: Spec {
         switch self {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.fixed)
-        case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.sprites)
-        case .softLimits: Self.toggle("Soft speed limits", .diagnostics)
+        case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
+        case .softLimits: Self.toggle("Soft speed limits", .diagnostics, false)
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
-        case .trails: Self.toggle("Trails", .diagnostics)
-        case .lens: Self.toggle("Lens", .diagnostics)
+        case .trails: Self.toggle("Trails", .diagnostics, false)
+        case .lens: Self.toggle("Lens", .diagnostics, false)
         case .orbForces: Self.toggle("Orbs' forces", .diagnostics)
-        case .orbDrawing: Self.toggle("Draw the orbs", .diagnostics)
+        case .orbDrawing: Self.toggle("Draw the orbs", .diagnostics, false)
         case .cameraOrbit: Self.toggle("Camera orbit", .diagnostics)
         case .halving: Self.toggle("Halve particles when late", .diagnostics)
 
@@ -145,12 +145,12 @@ enum Tune: String, CaseIterable {
 
         // The density, in particles per cell over the mean of a full sphere, the flock
         // settles at: above it separation pushes out, below it cohesion pulls in.
-        case .alignment: Self.number("Alignment to neighbors", .flock, 0...30, 10)
-        case .cohesion: Self.number("Cohesion", .flock, 0...3, 0.6)
-        case .separation: Self.number("Separation", .flock, 0...3, 0.6)
+        case .alignment: Self.number("Alignment to neighbors", .flock, 0...30, 0.09)
+        case .cohesion: Self.number("Cohesion", .flock, 0...3, 0.19)
+        case .separation: Self.number("Separation", .flock, 0...3, 1.615)
         case .crowdDensity: Self.number("Settling density", .flock, 1...20, 6, "per cell")
-        case .flowStrength: Self.number("Flow strength", .flock, 0...3, 0.6)
-        case .flowSpeed: Self.number("Flow speed", .flock, 0...1.5, 0.35, "u/s")
+        case .flowStrength: Self.number("Flow strength", .flock, 0...3, 1.512)
+        case .flowSpeed: Self.number("Flow speed", .flock, 0...1.5, 0.552, "u/s")
         case .flowScale: Self.number("Flow scale", .flock, 0.3...4, 1.3, "1/u")
         // Weak, so the flock stays centered without being pulled into a ball.
         case .centerPull: Self.number("Centering pull", .flock, 0...3, 0.4)
@@ -158,20 +158,20 @@ enum Tune: String, CaseIterable {
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
         // How fast the soft limits pull a particle's speed back within them.
-        case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 4, "1/s")
+        case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 7.83, "1/s")
         case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.4, "×")
 
         // Forces in world units per second squared at full strength, shapes in orb radii.
         case .orbAttraction: Self.number("Attraction", .orbs, 0...5, 0.5)
-        case .orbRepulsion: Self.number("Repulsion", .orbs, 0...30, 6)
+        case .orbRepulsion: Self.number("Repulsion", .orbs, 0...30, 13.37)
         // Where repulsion gives way to attraction: particles gather in a shell there.
         case .orbShell: Self.number("Shell radius", .orbs, 0.5...6, 2.2, "radii")
-        case .orbSpin: Self.number("Rotation", .orbs, 0...15, 3)
+        case .orbSpin: Self.number("Rotation", .orbs, 0...15, 5.83)
         // The force falls off as e^(−(d/reach)²).
         case .orbReach: Self.number("Falloff reach", .orbs, 1...20, 7, "radii")
-        case .onsetKick: Self.number("Onset kick", .orbs, 0...20, 5)
-        case .onsetStrength: Self.number("Onset strength", .orbs, 0...3, 0.8)
-        case .onsetSwell: Self.number("Onset swell", .orbs, 0...3, 0.5)
+        case .onsetKick: Self.number("Onset kick", .orbs, 0...20, 5.96)
+        case .onsetStrength: Self.number("Onset strength", .orbs, 0...3, 0.183)
+        case .onsetSwell: Self.number("Onset swell", .orbs, 0...3, 0.111)
         // How long an orb's shape and push take to follow an onset, and its band energy.
         case .orbAttack: Self.number("Onset attack", .orbs, 0...0.3, 0.04, "s")
         case .orbEase: Self.number("Band easing", .orbs, 0...1, 0.25, "s")
@@ -179,56 +179,58 @@ enum Tune: String, CaseIterable {
         case .bandStrength: Self.number("Band strength", .orbs, 0...3, 0.9)
         case .orbRadius: Self.number("Radius at rest", .orbs, 0.01...0.3, 0.07, "u")
         case .bandSwell: Self.number("Band swell", .orbs, 0...3, 0.6)
-        case .pathRadius: Self.number("Path radius", .orbs, 0...1, 0.55, "u")
+        case .pathRadius: Self.number("Path radius", .orbs, 0...1, 0.722, "u")
         case .pathSpeed: Self.number("Path speed", .orbs, 0...5, 1, "×")
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, more where fewer particles fill the picture,
         // up to the longest.
-        case .streakFrames: Self.number("Streak length", .particles, 0.25...4, 1, Self.framesUnit)
-        case .longestStreak: Self.number("Longest streak", .particles, 1...8, 3, Self.framesUnit)
-        case .spriteWidth: Self.number("Sprite radius", .particles, 1...4, 1, "px")
+        case .streakFrames:
+            Self.number("Streak length", .particles, 0.25...4, 2.47, Self.framesUnit)
+        case .longestStreak:
+            Self.number("Longest streak", .particles, 1...8, 6.218, Self.framesUnit)
+        case .spriteWidth: Self.number("Sprite radius", .particles, 1...4, 2.53, "px")
         // The light one particle adds in a frame for a million on 2560 by 1440.
-        case .brightness: Self.number("Brightness", .particles, 0.02...1, 0.2)
+        case .brightness: Self.number("Brightness", .particles, 0.02...1, 0.5326)
         // The share of the top speed past which a particle in a crowd goes toward white.
-        case .whiteHot: Self.number("White-hot threshold", .particles, 0...0.99, 0.7)
-        case .heat: Self.number("White-hot amount", .particles, 0...1, 0.45)
+        case .whiteHot: Self.number("White-hot threshold", .particles, 0...0.99, 0.88)
+        case .heat: Self.number("White-hot amount", .particles, 0...1, 0.101)
         // How long the scene's running average takes to fade a frame to 1/e.
-        case .trailSeconds: Self.number("Trail length", .particles, 0.01...1, 0.25, "s")
+        case .trailSeconds: Self.number("Trail length", .particles, 0.01...1, 0.8474, "s")
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
-        case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 7)
-        case .coreSize: Self.number("Core size", .orbLight, 0.05...1, 0.3, "radii")
-        case .coreWhite: Self.number("Core whiteness", .orbLight, 0...1, 0.5)
-        case .haloLight: Self.number("Halo brightness", .orbLight, 0...1, 0.15)
-        case .haloReach: Self.number("Halo reach", .orbLight, 0.2...4, 1.2, "radii")
+        case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 3.19)
+        case .coreSize: Self.number("Core size", .orbLight, 0.05...1, 0.5258, "radii")
+        case .coreWhite: Self.number("Core whiteness", .orbLight, 0...1, 0.25)
+        case .haloLight: Self.number("Halo brightness", .orbLight, 0...1, 0.091)
+        case .haloReach: Self.number("Halo reach", .orbLight, 0.2...4, 1.043, "radii")
         case .ringLight: Self.number("Ring brightness", .orbLight, 0...12, 4)
-        case .ringWidth: Self.number("Ring width", .orbLight, 0.01...0.5, 0.08, "radii")
+        case .ringWidth: Self.number("Ring width", .orbLight, 0.01...0.5, 0.01, "radii")
         // How far the ring travels while the onset pulse decays.
-        case .ringTravel: Self.number("Ring speed", .orbLight, 0.5...10, 4, "radii")
-        case .ringRays: Self.number("Ring rays", .orbLight, 0...16, 7)
+        case .ringTravel: Self.number("Ring speed", .orbLight, 0.5...10, 6.121, "radii")
+        case .ringRays: Self.number("Ring rays", .orbLight, 0...16, 3.33)
         // How far out the lens samples, as a share of the distance.
-        case .lensStrength: Self.number("Lens strength", .orbLight, 0...1, 0.35)
-        case .lensReach: Self.number("Lens reach", .orbLight, 0.5...10, 4, "radii")
-        case .lensTwist: Self.number("Lens twist", .orbLight, -1...1, 0.25)
+        case .lensStrength: Self.number("Lens strength", .orbLight, 0...1, 0.9)
+        case .lensReach: Self.number("Lens reach", .orbLight, 0.5...10, 3.904, "radii")
+        case .lensTwist: Self.number("Lens twist", .orbLight, -1...1, 0.433)
 
         // Each orb's hue a step from the last around a base hue that swings slowly within the
         // band, so the colors stay related and change over minutes.
-        case .baseHue: Self.number("Base hue", .color, 0...1, 0.6)
-        case .hueBand: Self.number("Hue band", .color, 0...0.5, 0.08)
-        case .hueDriftSeconds: Self.number("Hue drift period", .color, 10...1200, 300, "s")
-        case .hueStep: Self.number("Hue step between orbs", .color, 0...0.25, 0.045)
-        case .saturation: Self.number("Saturation", .color, 0...1, 0.7)
+        case .baseHue: Self.number("Base hue", .color, 0...1, 0.671)
+        case .hueBand: Self.number("Hue band", .color, 0...0.5, 0.1342)
+        case .hueDriftSeconds: Self.number("Hue drift period", .color, 10...1200, 48, "s")
+        case .hueStep: Self.number("Hue step between orbs", .color, 0...0.25, 0.108)
+        case .saturation: Self.number("Saturation", .color, 0...1, 0.832)
 
         case .orbitSpeed: Self.number("Orbit speed", .camera, 0...0.5, 0.04, "rad/s")
-        case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 2.9, "u")
-        case .fieldOfView: Self.number("Field of view", .camera, 0.2...1.5, 0.7, "rad")
+        case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")
+        case .fieldOfView: Self.number("Field of view", .camera, 0.2...1.5, 1.221, "rad")
 
         // A bigger target gets a smaller scene the last pass scales up: drawing the particles
         // costs more with the pixels, and a screen that big is seen from farther away.
         case .sceneMegapixels: Self.number("Scene size cap", .scene, 0.5...8, 2.304, "MP")
         // Below the headroom by this share, light passes unchanged, up to SDR white at most.
-        case .knee: Self.number("Tone curve knee", .scene, 0.3...0.95, 0.8)
+        case .knee: Self.number("Tone curve knee", .scene, 0.3...0.95, 0.691)
         }
     }
 }

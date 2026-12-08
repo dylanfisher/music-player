@@ -49,12 +49,12 @@ import Testing
         var values = TuningValues()
         values[.alignment] = 12.35
         values[.sceneMegapixels] = 4.1
-        values[.streaks] = Double(StreakMode.allCases.firstIndex(of: .joined)!)
-        values[.trails] = 0
+        values[.streaks] = Double(StreakMode.allCases.firstIndex(of: .sprites)!)
+        values[.trails] = 1
         values[.lensTwist] = -0.5
         #expect(
             values.lines == [
-                "streaks = joined", "trails = off", "alignment = 12.35", "lensTwist = -0.5",
+                "streaks = sprites", "trails = on", "alignment = 12.35", "lensTwist = -0.5",
                 "sceneMegapixels = 4.1",
             ])
         let (parsed, problems) = TuningValues.parse(values.lines.joined(separator: "\n"))

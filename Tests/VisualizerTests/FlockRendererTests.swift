@@ -20,6 +20,13 @@ import simd
         return made
     }
 
+    /// The defaults with the orbs drawn.
+    static var drawnOrbs: TuningValues {
+        var values = TuningValues()
+        values[.orbDrawing] = 1
+        return values
+    }
+
     private func values(streaks: StreakMode) -> TuningValues {
         var values = TuningValues()
         values[.streaks] = Double(StreakMode.allCases.firstIndex(of: streaks)!)
@@ -200,14 +207,15 @@ import simd
     }
 
     @Test func headroomOneWritesNothingAboveOneAndFourDoes() throws {
-        let sdr = try frame(renderer(), steps: 120, features: Self.loud, headroom: 1)
+        let sdr = try frame(renderer(Self.drawnOrbs), steps: 120, features: Self.loud, headroom: 1)
         let sdrPeak = sdr.max() ?? .nan
         #expect(sdrPeak <= 1)
         #expect(sdrPeak > 0.5)
         // An orb's core is past SDR white even idling, so this holds with no audio at all.
         for features in [Self.quiet, Self.loud] {
             let edrPeak =
-                try frame(renderer(), steps: 120, features: features, headroom: 4).max() ?? .nan
+                try frame(renderer(Self.drawnOrbs), steps: 120, features: features, headroom: 4)
+                .max() ?? .nan
             #expect(edrPeak > 1)
             #expect(edrPeak <= 4)
         }
@@ -218,7 +226,7 @@ import simd
     @Test func theShoulderKeepsTheCoresHue() throws {
         var hues: [SIMD3<Float>] = []
         for headroom: Float in [1, 4, 16] {
-            let renderer = try renderer()
+            let renderer = try renderer(Self.drawnOrbs)
             let width = 96
             let pixels = try frame(
                 renderer, steps: 60, features: Self.loud, headroom: headroom, width: width)
@@ -245,10 +253,13 @@ import simd
             bands: Self.loud.bands, level: Self.loud.level, onsets: SIMD3(1, 0, 0), isTapped: true)
         let width = 192
         let height = 128
-        let calm = try renderer()
+        // A ring a few pixels wide on this small target.
+        var tuning = Self.drawnOrbs
+        tuning[.ringWidth] = 0.08
+        let calm = try renderer(tuning)
         let calmPixels = try frame(
             calm, steps: 60, features: Self.loud, headroom: 1, width: width, height: height)
-        let burst = try renderer()
+        let burst = try renderer(tuning)
         let target = try burst.makeTarget(width: width, height: height)
         let commands = try #require(burst.makeCommandBuffer())
         for _ in 0..<60 { burst.encodeStep(features: Self.loud, dt: 1.0 / 60, on: commands) }
@@ -360,7 +371,7 @@ import simd
     @Test func aSampleBentOffTheSceneIsBlack() throws {
         var tuning = TuningValues()
         tuning[.cameraDistance] = 1.5
-        tuning[.orbDrawing] = 0
+        tuning[.fieldOfView] = 0.7
         tuning[.pathRadius] = 0
         tuning[.orbRadius] = 0.3
         tuning[.lensStrength] = 1

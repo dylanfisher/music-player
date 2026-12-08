@@ -133,10 +133,18 @@ extension Orbs {
         }
     }
 
+    /// Around a blue base hue with a narrow band and step, the orbs stay blue to violet.
     @Test func thePaletteIsRelatedHuesNotARainbow() {
+        var tuning = TuningValues()
+        tuning[.baseHue] = 0.6
+        tuning[.hueBand] = 0.08
+        tuning[.hueStep] = 0.045
         var orbs = Orbs()
         for minute in 0..<20 {
-            orbs.update(Self.quiet, at: Float(minute) * 60)
+            let seconds = Float(minute) * 60
+            orbs.update(
+                Self.quiet, seconds: seconds, huePhase: seconds / Tune.hueDriftSeconds.initial,
+                dt: 10, tuning: tuning)
             for orb in orbs.orbs {
                 // Blue to violet: blue always leads, green never does.
                 #expect(orb.color.z >= orb.color.x)
