@@ -705,6 +705,29 @@ Decided up front, each recorded in its part's ADR:
         and never the same twice; drifted values stay in their ranges and never jump between
         frames outside an event; a run repeats from the same inputs; low occupancy fires an
         event within a bound.
+      Implementation plan:
+      - `BeatClock`, `SongCues` and `Intensity`, each a value type with its own tests: the
+        clock locks when three intervals folded into 70 to 180 BPM agree, matches later
+        intervals as whole beats (so a missed beat counts two), relocks after four that agree
+        on another tempo, counts onsets while unlocked and runs at 120 with nothing tapped;
+        the cues hold a long average of the low bands, frozen in a breakdown, and of the
+        level; the intensity scales its smoothed mix between a slowly forgetting low and high.
+      - `Director`: the three, a drift clock with seeded wanderers, the moods, the phrase
+        picks, the bar accent and the unclumping timer, giving a `Direction` each frame: the
+        moved values as plain floats (no snapping, no allocation), the light, whiteness and
+        signs of the spin and flow, and the events to start. A drop moves the count so its
+        beat is a phrase's downbeat.
+      - `Tune`: a Director group (on, drift depth and rate, phrase length, burst, comet,
+        shift and bar accent strengths, the clump threshold, intensity to light and white),
+        and in Events, light that follows the occupancy and the comet's lit head.
+      - `FlockRenderer` owns the director, runs it in `makeUniforms` when it's on and reads
+        every value through it; the light follows the eased occupancy whether it's on or
+        not. Shaders: a whiteness for every particle, the comet's head glow.
+      - Readouts and Copy Settings gain the director's line. The clip runs the director over
+        the pattern for 64+ beats, prints a timeline, and writes stills of a phrase downbeat,
+        the drop's burst, each mood, low and high intensity, and a strip of one frame a beat.
+      - Tests as listed, plus the cues, the intensity, music with no steady kick, nothing
+        playing, the director off giving the panel's values, and the occupancy's light.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
