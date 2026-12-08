@@ -35,6 +35,8 @@ final class FlockRenderer {
     /// How far, in orb radii, the last pass draws an orb, its lens and its burst: past it all
     /// of them are below a hundredth of the dimmest light a particle adds.
     static let orbDrawnRadii: Float = 16
+    /// The camera's near plane, in world units from the eye.
+    static let nearPlane: Float = 0.1
 
     let device: MTLDevice
     /// The particles the buffers hold, and the first `particleCount` of them that are drawn.
@@ -461,25 +463,38 @@ final class FlockRenderer {
     /// Puts each orb's center and radius on the target, in pixels from the top left.
     private func project(_ viewProjection: simd_float4x4, width: Float, height: Float) {
         for index in orbs.orbs.indices {
-            let center = orbs.orbs[index].center
-            let clip = viewProjection * SIMD4(center.x, center.y, center.z, 1)
-            let depth = max(clip.w, 1e-3)
-            orbs.orbs[index].screen = SIMD4(
-                (clip.x / depth * 0.5 + 0.5) * width, (0.5 - clip.y / depth * 0.5) * height,
-                center.w * viewProjection.columns.1.y * 0.5 * height / depth,
-                orbs.orbs[index].screen.w)
+            let place = Self.place(
+                of: orbs.orbs[index].center, viewProjection, width: width, height: height)
+            orbs.orbs[index].screen = SIMD4(place, orbs.orbs[index].screen.w)
         }
     }
 
-    /// A camera that circles the flock slowly, rising and falling a little.
+    /// A sphere's center on a `width` by `height` target, in pixels from the top left, and its
+    /// radius in pixels; a radius of 0, which the last pass skips, for one closer than the near
+    /// plane, where dividing by its depth would give it a huge radius or flip it.
+    static func place(
+        of center: SIMD4<Float>, _ viewProjection: simd_float4x4, width: Float, height: Float
+    ) -> SIMD3<Float> {
+        let clip = viewProjection * SIMD4(center.x, center.y, center.z, 1)
+        guard clip.w > nearPlane else { return .zero }
+        return SIMD3(
+            (clip.x / clip.w * 0.5 + 0.5) * width, (0.5 - clip.y / clip.w * 0.5) * height,
+            center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
+    }
+
     private func viewProjection(aspect: Float) -> simd_float4x4 {
-        let angle = cameraAngle
-        let eye =
-            SIMD3<Float>(
-                sin(angle), 0.3 * sin(angle * 0.7), cos(angle)) * tuning.float(.cameraDistance)
-        return Self.perspective(
-            fovY: tuning.float(.fieldOfView), aspect: aspect, near: 0.1, far: 20)
-            * Self.lookAt(eye: eye, up: SIMD3(0, 1, 0))
+        Self.camera(
+            angle: cameraAngle, distance: tuning.float(.cameraDistance),
+            fieldOfView: tuning.float(.fieldOfView), aspect: aspect)
+    }
+
+    /// A camera that circles the flock slowly, rising and falling a little, `angle` around.
+    static func camera(angle: Float, distance: Float, fieldOfView: Float, aspect: Float)
+        -> simd_float4x4
+    {
+        let eye = SIMD3<Float>(sin(angle), 0.3 * sin(angle * 0.7), cos(angle)) * distance
+        return perspective(fovY: fieldOfView, aspect: aspect, near: nearPlane, far: 20)
+            * lookAt(eye: eye, up: SIMD3(0, 1, 0))
     }
 
     /// Metal's clip space: depth from 0 at `near` to 1 at `far`.

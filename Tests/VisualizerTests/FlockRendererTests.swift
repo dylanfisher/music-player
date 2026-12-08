@@ -354,6 +354,58 @@ import simd
         #expect(first == second)
     }
 
+    /// With the orbs at the center and a lens that bends every pixel near the target's edge to
+    /// a sample past it, the edge is black, where a sample clamped to the edge would repeat the
+    /// edge's pixels; with no lens the same edge is lit.
+    @Test func aSampleBentOffTheSceneIsBlack() throws {
+        var tuning = TuningValues()
+        tuning[.cameraDistance] = 1.5
+        tuning[.orbDrawing] = 0
+        tuning[.pathRadius] = 0
+        tuning[.orbRadius] = 0.3
+        tuning[.lensStrength] = 1
+        tuning[.lensReach] = 10
+        tuning[.lensTwist] = 0
+        let width = 96
+        let height = 64
+        let border = 4
+        func edge(lens: Bool) throws -> [Float] {
+            var values = tuning
+            values[.lens] = lens ? 1 : 0
+            let pixels = try frame(
+                renderer(values), steps: 60, features: Self.quiet, headroom: 1, width: width,
+                height: height)
+            return (0..<height).flatMap { y in
+                (0..<width).compactMap { x -> Float? in
+                    guard
+                        x < border || x >= width - border || y < border || y >= height - border
+                    else { return nil }
+                    let index = (y * width + x) * 4
+                    return pixels[index] + pixels[index + 1] + pixels[index + 2]
+                }
+            }
+        }
+        #expect(try edge(lens: false).filter { $0 > 0 }.count > 10)
+        let bent = try edge(lens: true)
+        #expect(bent.allSatisfy { $0 == 0 }, "\(bent.filter { $0 > 0 }.count) edge pixels lit")
+    }
+
+    /// An orb closer than the near plane has no place on the target, so the last pass neither
+    /// draws it nor bends the picture around it; one in front of the camera has its place.
+    @Test func anOrbBehindTheCameraHasNoPlace() {
+        let distance: Float = 1.5
+        // At angle 0 the eye is on the z axis, looking at the center.
+        let camera = FlockRenderer.camera(
+            angle: 0, distance: distance, fieldOfView: 1, aspect: 1.5)
+        func place(_ z: Float) -> SIMD3<Float> {
+            FlockRenderer.place(of: SIMD4(0, 0, z, 0.1), camera, width: 96, height: 64)
+        }
+        #expect(place(distance + 0.5) == .zero)
+        #expect(place(distance - FlockRenderer.nearPlane / 2) == .zero)
+        let center = place(0)
+        #expect(abs(center.x - 48) < 1e-3 && abs(center.y - 32) < 1e-3 && center.z > 0)
+    }
+
     @Test func theKneeLeavesSDRWhiteAlone() {
         #expect(FlockRenderer.knee(headroom: 1, share: 0.8) == 0.8)
         #expect(FlockRenderer.knee(headroom: 4, share: 0.8) == 1)

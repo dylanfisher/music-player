@@ -436,6 +436,8 @@ enum FlockShaders {
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
                 Orb orb = orbs[index];
+                // An orb closer than the near plane has no place on the target.
+                if (orb.screen.z <= 0.0) continue;
                 float2 offset = pixel - orb.screen.xy;
                 float r2 = dot(offset, offset);
                 float radius = max(orb.screen.z, 1.0);
@@ -464,8 +466,14 @@ enum FlockShaders {
                                     * (0.5 + 0.5 * rays));
             }
             float2 at = (pixel + bend) * u.tone.z;
-            float3 sampled = u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
-                                            : scene.sample(sceneSampler, at).rgb;
+            // A sample the lens bends off the scene is black: clamped to the edge, it would
+            // repeat the edge's pixels across the picture.
+            float2 size = float2(scene.get_width(), scene.get_height());
+            float3 sampled = float3(0.0);
+            if (all(at >= 0.0) && all(at <= size)) {
+                sampled = u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
+                                         : scene.sample(sceneSampler, at).rgb;
+            }
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
