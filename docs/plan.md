@@ -452,7 +452,7 @@ Decided up front, each recorded in its part's ADR:
   velocity, and each particle steers by sampling it, so the cost is linear in the count.
 - **HDR is the same picture with more room:** the scene is linear light in a half-float
   target, and the last pass maps it to the screen's current headroom, 1 on an SDR screen.
-- **Not in the MVP:** UPnP output and DoP have nothing tapped, and the flock drifts unforced;
+- **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
 - [ ] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
