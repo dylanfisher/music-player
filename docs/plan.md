@@ -598,7 +598,7 @@ Decided up front, each recorded in its part's ADR:
         timestep modes, the frame statistics, the pattern, A/B, each streak mode renders, the
         joined lines meet, headroom 1 at the brightness extremes. The clip takes
         `VISUALIZER_SETTINGS`; GPU ms per streak mode at 1,000,000 particles. ADR 0245.
-- [ ] **99e. Events the flock can't ignore, and the look the owner tuned** (ADR 0246). The
+- [x] **99e. Events the flock can't ignore, and the look the owner tuned** (ADR 0246). The
       owner, on 2026-12-08, with the settings they liked (no trails, a close camera, joined
       lines): the picture should show the beat without the lens, break the flock up when it
       clumps, sometimes fill the whole picture like a field of sand, be hit by something like
@@ -662,7 +662,7 @@ Decided up front, each recorded in its part's ADR:
         whose first beat is the drop.
       - Tests: `FlockEvents` on the CPU; on the GPU the six above; the clip writes the event
         stills. ADR 0246.
-- [ ] **99f. The director** (ADR 0246). Nothing in the picture stays put: a `Director`,
+- [x] **99f. The director** (ADR 0246). Nothing in the picture stays put: a `Director`,
       values in and values out with no AppKit or Metal, reads the features and the occupancy
       each frame and gives the renderer the values to use, around the ones the panel holds,
       and the events to start.
@@ -763,6 +763,28 @@ with sprites. The universal binary is 57.5 MB against main's 56.4 MB. Review fou
 defects in the panel's controls, all fixed, and none in the motion. Unknown: whether a
 slider drag stalls the drawing. Cost: Opus 327k tokens, 149 calls, 52 min; Sonnet review
 129k; fixer one round.
+
+**Result, 99e and 99f (2026-12-08, on the branch):** the owner's values are the defaults, with
+trails, lens and orb drawing off. The smear was the lens: its bent sample past the scene's
+edge repeated the edge column, and an orb at the near plane got a huge radius; a sample
+outside the scene is now black and such an orb draws nothing. Onsets send shocks through the
+flock, B bursts it, C sends a comet, S a shock, and Spread goes from ribbons (occupancy 0.21)
+to a field (0.89). The director counts beats, bars, phrases of 16 and sections of 64, fires an
+event on every phrase downbeat and a burst on a drop, changes mood each section, drifts 15
+values and the hue, raises brightness and whiteness with the song's intensity, and unclumps
+the flock when occupancy stays under 10%. 6.38 ms of GPU time a frame at 1,000,000 particles
+(6.81 before). 142 `VisualizerTests` pass; `./scripts/check --changed main` fails only tests
+that fail on main (`aFileThatStopsDecodingPartwayIsDamaged`, `showInAllMusic…`,
+`theGlassHeadersAreFrosted`) and `HALOutputTests` and `UPnPOutputTests` on timing, each
+passing on a rerun. Review found no crash; fixed: beats that stopped counting on irregular
+bass, a relock on eighths, false drops, intensity biased for the first minute, a jump when
+the director is switched on, bursts in silence, a spurious shock when the tap starts,
+particles thrown out of the grid at extreme settings, a weak test. Unknown until the owner
+plays real music: every cue threshold was tuned on the 120 BPM test pattern; loud parts
+may look too pastel (`intensityWhite`); a burst may pile up briefly at the grid's edge.
+`--snapshot-of tuning` hangs after writing its image, as it did before this work. Cost: Opus
+99e 306k tokens, 138 calls, 48 min; 99f 302k, 157, 48 min; Sonnet reviews 87k and 83k; fixer
+209k, 103 calls, 38 min.
 
 ### 13. Release readiness
 
