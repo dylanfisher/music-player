@@ -13,8 +13,17 @@ import simd
     static let loud = LiveFeatures(
         bands: SIMD16(repeating: 0.9), level: 0.9, onsets: .zero, isTapped: true)
 
-    private func renderer() throws -> FlockRenderer {
-        try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+    private func renderer(_ tuning: TuningValues = TuningValues()) throws -> FlockRenderer {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        made.tuning = tuning
+        return made
+    }
+
+    private func values(streaks: StreakMode) -> TuningValues {
+        var values = TuningValues()
+        values[.streaks] = Double(StreakMode.allCases.firstIndex(of: streaks)!)
+        return values
     }
 
     /// Steps `steps` frames at 60 a second, then draws one into a `width` by `height` target.
@@ -38,6 +47,71 @@ import simd
         #expect(pixels.allSatisfy { $0.isFinite })
         let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
         #expect(lit > pixels.count / 4 / 50, "only \(lit) pixels lit")
+    }
+
+    @Test(arguments: StreakMode.allCases)
+    func eachStreakModeDrawsAFiniteLitFrame(_ mode: StreakMode) throws {
+        let pixels = try frame(
+            renderer(values(streaks: mode)), steps: 30, features: Self.loud, headroom: 1)
+        #expect(pixels.allSatisfy { $0.isFinite })
+        let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
+        #expect(lit > pixels.count / 4 / 50, "only \(lit) pixels lit")
+    }
+
+    /// A joined streak starts where the particle was before the step, so each frame's streak
+    /// meets the last one's. A line back along the velocity over one frame ends there too,
+    /// since the step moves the particle by its new velocity times the step.
+    @Test func aStreakStartsWhereTheParticleWas() throws {
+        let renderer = try renderer()
+        let dt: Float = 1.0 / 60
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<30 { renderer.encodeStep(features: Self.loud, dt: dt, on: commands) }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let before = try renderer.readPositions()
+        let next = try #require(renderer.makeCommandBuffer())
+        renderer.encodeStep(features: Self.loud, dt: dt, on: next)
+        next.commit()
+        next.waitUntilCompleted()
+        let previous = try renderer.readPreviousPositions()
+        #expect(previous == before)
+        let after = try renderer.readPositions()
+        let velocities = try renderer.readVelocities()
+        let worst =
+            zip(zip(after, velocities), before).map { pair, was in
+                let (now, velocity) = pair
+                return simd_distance(
+                    SIMD3(now.x, now.y, now.z) - SIMD3(velocity.x, velocity.y, velocity.z) * dt,
+                    SIMD3(was.x, was.y, was.z))
+            }.max() ?? .nan
+        #expect(worst < 1e-5)
+    }
+
+    /// The tone curve keeps every light under 1 on an SDR screen with every brightness at
+    /// either end of its range, and every knee.
+    @Test func headroomOneHoldsAtTheBrightnessExtremes() throws {
+        let kicked = LiveFeatures(
+            bands: Self.loud.bands, level: 1, onsets: SIMD3(0.6, 0.6, 0.6), isTapped: true)
+        let brightness: [Tune] = [
+            .brightness, .coreLight, .haloLight, .ringLight, .coreWhite, .heat, .knee,
+        ]
+        for end in [\ClosedRange<Double>.lowerBound, \.upperBound] {
+            for mode in StreakMode.allCases {
+                var tuning = values(streaks: mode)
+                for tune in brightness { tuning[tune] = tune.range[keyPath: end] }
+                let pixels = try frame(renderer(tuning), steps: 60, features: kicked, headroom: 1)
+                #expect(pixels.allSatisfy { $0.isFinite && $0 <= 1 }, "\(mode) \(end)")
+            }
+        }
+    }
+
+    @Test func aRebuildDrawsTheNewCount() throws {
+        let renderer = try renderer()
+        try renderer.rebuild(capacity: 1024)
+        #expect(renderer.capacity == 1024)
+        #expect(try renderer.readPositions().count == 1024)
+        let pixels = try frame(renderer, steps: 10, features: Self.quiet, headroom: 1)
+        #expect(pixels.allSatisfy { $0.isFinite })
     }
 
     @Test func theFlockStaysInItsBoundsFor600Steps() throws {
@@ -89,11 +163,12 @@ import simd
             let index = (Int(orb.screen.y) * width + Int(orb.screen.x)) * 4
             let light = SIMD3(pixels[index], pixels[index + 1], pixels[index + 2])
             let brightest = light.max()
-            #expect(brightest > 0.9 * FlockRenderer.knee(headroom: headroom))
+            #expect(
+                brightest > 0.9 * FlockRenderer.knee(headroom: headroom, share: Tune.knee.initial))
             #expect(brightest <= headroom)
             hues.append(light / brightest)
             let core = SIMD3(orb.color.x, orb.color.y, orb.color.z)
-            let white = core + (SIMD3(repeating: 1) - core) * FlockRenderer.coreWhite
+            let white = core + (SIMD3(repeating: 1) - core) * Tune.coreWhite.initial
             #expect(simd_distance(light / brightest, white / white.max()) < 0.12, "\(light)")
             #expect(light.min() / brightest < 0.95, "white: \(light)")
         }
@@ -155,7 +230,7 @@ import simd
         let after = try step(60)
         let moved =
             zip(before, after).map { simd_distance($0, $1) }.reduce(0, +) / Float(before.count)
-        #expect(moved > FlockRenderer.lowestSpeed * 0.5, "moved \(moved) in a second")
+        #expect(moved > Tune.lowestSpeed.initial * 0.5, "moved \(moved) in a second")
         #expect(after.allSatisfy { simd_length($0) < FlockRenderer.gridHalfWidth })
         let pixels = try frame(renderer, steps: 0, features: Self.quiet, headroom: 1)
         let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
@@ -180,9 +255,9 @@ import simd
             let center = SIMD3(orb.center.x, orb.center.y, orb.center.z)
             let positions = try renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) }
             let chosen = positions.indices.filter {
-                simd_distance(positions[$0], center) < orb.center.w * Orbs.shell * 2
+                simd_distance(positions[$0], center) < orb.center.w * Tune.orbShell.initial * 2
             }
-            renderer.forces.w = kick
+            renderer.tuning[.onsetKick] = Double(kick)
             let more = try #require(renderer.makeCommandBuffer())
             for _ in 0..<6 { renderer.encodeStep(features: kicked, dt: 1.0 / 60, on: more) }
             more.commit()
@@ -193,7 +268,7 @@ import simd
             }
             .reduce(0, +) / Float(max(chosen.count, 1))
         }
-        #expect(try spread(kick: Orbs.kick) > spread(kick: 0))
+        #expect(try spread(kick: Tune.onsetKick.initial) > spread(kick: 0))
     }
 
     /// Steps without drawing leave the scene's trail behind, so the frame after them shows
@@ -217,8 +292,8 @@ import simd
     }
 
     @Test func theKneeLeavesSDRWhiteAlone() {
-        #expect(FlockRenderer.knee(headroom: 1) == FlockRenderer.kneeShare)
-        #expect(FlockRenderer.knee(headroom: 4) == 1)
+        #expect(FlockRenderer.knee(headroom: 1, share: 0.8) == 0.8)
+        #expect(FlockRenderer.knee(headroom: 4, share: 0.8) == 1)
     }
 
     @Test func onlyAnAppleGPUGetsTheTopTier() throws {
@@ -236,7 +311,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 12 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 14 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 }

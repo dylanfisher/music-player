@@ -7,8 +7,8 @@ struct FlockUniforms {
     /// x: cells per side, y: slices per atlas row, z: the grid's half width in world units,
     /// w: particles.
     var grid: SIMD4<Float>
-    /// x: alignment, y: the density force, z: the density the flock settles at, w: the flow
-    /// field's pull.
+    /// x: alignment, y: cohesion, z: the density the flock settles at, w: the flow field's
+    /// pull.
     var steer: SIMD4<Float>
     /// x: the step in seconds, y: the top speed, z: the lowest speed, w: seconds since the
     /// start, which moves the flow field.
@@ -17,13 +17,13 @@ struct FlockUniforms {
     /// w: the flow field's speed.
     var bounds: SIMD4<Float>
     var viewProjection: simd_float4x4
-    /// x: one particle's light, y: the frames of its motion its line spans, z: how far toward
+    /// x: one particle's light, y: the frames of its motion its streak spans, z: how far toward
     /// white a fast particle in a crowd goes, w: how white an orb's core is.
     var look: SIMD4<Float>
     /// x, y: the target's size in pixels, z and w: the distances over which a particle fades
     /// from full to a fifth.
     var view: SIMD4<Float>
-    /// `Orbs.forces`: x attraction, y repulsion, z spin, w the onset's kick.
+    /// The orbs' force: x attraction, y repulsion, z spin, w the onset's kick.
     var orbForce: SIMD4<Float>
     /// x: the shell and y: the reach of the orbs' force, in orb radii, z: the orbs, w: the
     /// spring that keeps the flock centered.
@@ -41,4 +41,10 @@ struct FlockUniforms {
     /// x: the screen's headroom, y: the knee below which light passes unchanged, z: the
     /// scene's size over the target's.
     var tone: SIMD4<Float>
+    /// x: separation, y: the flow field's spatial scale, z: the share of the top speed past
+    /// which a particle in a crowd goes toward white.
+    var flock: SIMD4<Float>
+    /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
+    /// with the nearest pixel, 0 to filter it.
+    var draw: SIMD4<Float>
 }

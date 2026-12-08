@@ -29,79 +29,29 @@ final class FlockRenderer {
     static let appleSiliconParticles = 1_000_000
     static let otherParticles = 150_000
 
-    // The flock's character; the look is tuned against `--snapshot-of visualizer`.
-    static let alignment: Float = 10
-    static let densityForce: Float = 0.6
-    /// The density, in particles per cell over the mean of a full sphere, the flock settles
-    /// at: above it the crowd pushes out, below it pulls in.
-    static let settleDensity: Float = 6
-    static let flowPull: Float = 0.6
-    static let flowSpeed: Float = 0.35
-    static let topSpeed: Float = 0.45
-    static let lowestSpeed: Float = 0.15
-    static let spherePull: Float = 8
-    /// The spring toward the center, weak, so the flock stays centered without being pulled
-    /// into a ball.
-    static let centerPull: Float = 0.4
-    /// How much the level raises the top speed, at full scale.
-    static let levelPace: Float = 0.8
-    /// The light one particle adds in a frame at the reference size, for a million on 2560 by
-    /// 1440; fewer particles or more pixels make each brighter, so the light stays the same at
-    /// any count.
-    static let particleBrightness: Float = 0.2
+    /// The light per particle is set for a million on 2560 by 1440; fewer particles or more
+    /// pixels make each brighter, so the light stays the same at any count.
     static let referencePixels: Float = 2560 * 1440
-    /// The most pixels the particles are drawn into: a bigger target gets a smaller scene
-    /// that the last pass scales up, since drawing the particles costs more with the pixels
-    /// and a screen that big is seen from far enough not to tell.
-    static let largestScenePixels: Float = 1920 * 1200
-    /// The frames of motion a particle's line spans, more where there are fewer particles to
-    /// fill the picture, up to `longestLine`.
-    static let lineFrames: Float = 1
-    static let longestLine: Float = 3
-    /// How far toward white a fast particle in a crowd goes.
-    static let heat: Float = 0.45
-    /// How long a particle's trail takes to fade to 1/e: the scene keeps a running average of
-    /// the frames, weighted this way.
-    static let trailSeconds: Float = 0.08
-    /// The orbs' light: a core's peak at strength 1, well past SDR white so it uses the
-    /// headroom; its size in orb radii, smaller than the shell the particles gather in; how
-    /// white it is; its halo's light and reach in orb radii.
-    static let coreLight: Float = 7
-    static let coreSize: Float = 0.3
-    static let coreWhite: Float = 0.5
-    static let haloLight: Float = 0.15
-    static let haloReach: Float = 1.2
-    /// An onset's burst: its peak light, how far it travels and how wide it is in orb radii,
-    /// its rays.
-    static let burstLight: Float = 4
-    static let burstTravel: Float = 4
-    static let burstWidth: Float = 0.08
-    static let burstRays: Float = 7
-    /// The lens: how far out it samples, as a share of the distance; its reach in orb radii;
-    /// how far it turns the sample around the orb.
-    static let lensPull: Float = 0.35
-    static let lensReach: Float = 4
-    static let lensTwist: Float = 0.25
     /// How far, in orb radii, the last pass draws an orb, its lens and its burst: past it all
     /// of them are below a hundredth of the dimmest light a particle adds.
     static let orbDrawnRadii: Float = 16
-    static let cameraDistance: Float = 2.9
-    static let orbitRadiansPerSecond: Float = 0.04
-    static let fieldOfViewRadians: Float = 0.7
-    /// Below the headroom by this share, light passes unchanged, up to SDR white at most.
-    static let kneeShare: Float = 0.8
 
     let device: MTLDevice
     /// The particles the buffers hold, and the first `particleCount` of them that are drawn.
-    let capacity: Int
+    private(set) var capacity: Int
     private(set) var particleCount: Int
-    let positions: MTLBuffer
-    let velocities: MTLBuffer
+    private(set) var positions: MTLBuffer
+    private(set) var velocities: MTLBuffer
+    /// Each particle's position before the last step, which a joined streak or a sprite
+    /// starts from.
+    private var previous: MTLBuffer
     private let queue: MTLCommandQueue
     private let splatPipeline: MTLRenderPipelineState
     private let gradientPipeline: MTLComputePipelineState
     private let steerPipeline: MTLComputePipelineState
+    private let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
+    private let spritePipeline: MTLRenderPipelineState
     private let fadePipeline: MTLRenderPipelineState
     private let tonePipeline: MTLRenderPipelineState
     private let atlas: MTLTexture
@@ -114,8 +64,15 @@ final class FlockRenderer {
     private(set) var orbs = Orbs()
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     private var trailWeight: Float = 0
-    /// Seconds simulated, which move the flow field, the orbs and the camera.
+    /// Seconds simulated, which move the flow field.
     private(set) var seconds: Float = 0
+    /// The orbs' clock, which runs at the path speed; the hue's phase in turns of its swing;
+    /// the camera's angle. Each is kept apart so a change of its rate doesn't make it jump.
+    private var orbSeconds: Float = 0
+    private var huePhase: Float = 0
+    private var cameraAngle: Float = 0
+    /// The values the next frame uses (ADR 0245).
+    var tuning = TuningValues()
 
     /// The device to draw with, or why there's none.
     static func systemDevice() throws -> MTLDevice {
@@ -134,9 +91,6 @@ final class FlockRenderer {
     static func particleCount(isAppleGPU: Bool) -> Int {
         isAppleGPU ? appleSiliconParticles : otherParticles
     }
-
-    /// The orbs' force constants the steps use; a test changes one to see its effect alone.
-    var forces = Orbs.forces
 
     /// Compiles the shaders and seeds `particleCount` particles, the same ones every time.
     init(device: MTLDevice, particleCount: Int) throws {
@@ -180,19 +134,14 @@ final class FlockRenderer {
             }
             return try device.makeRenderPipelineState(descriptor: descriptor)
         }
-        guard let queue = device.makeCommandQueue(),
-            let positions = device.makeBuffer(
-                length: particleCount * MemoryLayout<SIMD4<Float>>.stride,
-                options: .storageModePrivate),
-            let velocities = device.makeBuffer(
-                length: particleCount * MemoryLayout<SIMD4<Float>>.stride,
-                options: .storageModePrivate)
-        else { throw VisualizerError(description: "The GPU couldn't hold the particles.") }
+        guard let queue = device.makeCommandQueue() else {
+            throw VisualizerError(description: "The GPU has no command queue.")
+        }
         self.queue = queue
-        self.positions = positions
-        self.velocities = velocities
+        (positions, velocities, previous) = try Self.particleBuffers(device, particleCount)
         splatPipeline = try pipeline("splatVertex", "splatFragment", blend: .one)
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
+        spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
         steerPipeline = try device.makeComputePipelineState(
@@ -221,22 +170,47 @@ final class FlockRenderer {
         atlasPass.colorAttachments[0].texture = atlas
         tonePass.colorAttachments[0].loadAction = .dontCare
         tonePass.colorAttachments[0].storeAction = .store
-        try seed(try device.makeComputePipelineState(function: try function("seedParticles")))
+        seedPipeline = try device.makeComputePipelineState(
+            function: try function("seedParticles"))
+        try seed()
     }
 
-    private func seed(_ pipeline: MTLComputePipelineState) throws {
+    private static func particleBuffers(_ device: MTLDevice, _ count: Int) throws -> (
+        MTLBuffer, MTLBuffer, MTLBuffer
+    ) {
+        let length = count * MemoryLayout<SIMD4<Float>>.stride
+        guard let positions = device.makeBuffer(length: length, options: .storageModePrivate),
+            let velocities = device.makeBuffer(length: length, options: .storageModePrivate),
+            let previous = device.makeBuffer(length: length, options: .storageModePrivate)
+        else { throw VisualizerError(description: "The GPU couldn't hold the particles.") }
+        return (positions, velocities, previous)
+    }
+
+    private func seed() throws {
         guard let commands = queue.makeCommandBuffer(),
             let encoder = commands.makeComputeCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't seed the particles.") }
         var count = UInt32(capacity)
-        encoder.setComputePipelineState(pipeline)
+        encoder.setComputePipelineState(seedPipeline)
         encoder.setBuffer(positions, offset: 0, index: 0)
         encoder.setBuffer(velocities, offset: 0, index: 1)
         encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
-        dispatch(encoder, pipeline)
+        encoder.setBuffer(previous, offset: 0, index: 3)
+        dispatch(encoder, seedPipeline)
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
+    }
+
+    /// Makes the buffers again for `count` particles, seeded afresh, with no trail: for a
+    /// change of the Particles parameter.
+    func rebuild(capacity count: Int) throws {
+        precondition(count > 0, "\(count) particles")
+        (positions, velocities, previous) = try Self.particleBuffers(device, count)
+        capacity = count
+        particleCount = count
+        trailWeight = 0
+        try seed()
     }
 
     func makeCommandBuffer() -> MTLCommandBuffer? { queue.makeCommandBuffer() }
@@ -258,7 +232,7 @@ final class FlockRenderer {
         var uniforms = makeUniforms(
             features, dt: dt, headroom: headroom, width: target.width, height: target.height)
         encodeStep(&uniforms, on: commands)
-        let scale = Self.sceneScale(width: target.width, height: target.height)
+        let scale = sceneScale(width: target.width, height: target.height)
         guard
             let scene = sceneTexture(
                 width: max(Int((Float(target.width) * scale).rounded()), 1),
@@ -267,7 +241,7 @@ final class FlockRenderer {
         // The scene is a running average of the frames, so a particle leaves a trail that
         // fades over `trailSeconds`: what it holds is scaled down and the new frame added at
         // the weight that keeps the average's light the same, all of it for the first frame.
-        let keep = exp(-dt / Self.trailSeconds)
+        let keep = tuning.isOn(.trails) ? exp(-dt / tuning.float(.trailSeconds)) : 0
         let held = trailWeight * keep
         trailWeight = held + 1
         uniforms.look.x /= trailWeight
@@ -280,13 +254,24 @@ final class FlockRenderer {
                 encoder.setBlendColor(red: fade, green: fade, blue: fade, alpha: fade)
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
-            encoder.setRenderPipelineState(drawPipeline)
+            let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
+            encoder.setRenderPipelineState(sprites ? spritePipeline : drawPipeline)
             encoder.setVertexBuffer(positions, offset: 0, index: 0)
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
             encoder.setVertexBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             setOrbs(encoder.setVertexBytes, index: 3)
-            encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
+            encoder.setVertexBuffer(previous, offset: 0, index: 4)
+            if sprites {
+                encoder.setFragmentBytes(
+                    &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.drawPrimitives(
+                    type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                    instanceCount: particleCount)
+            } else {
+                encoder.drawPrimitives(
+                    type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
+            }
             encoder.endEncoding()
         }
         tonePass.colorAttachments[0].texture = target
@@ -338,6 +323,7 @@ final class FlockRenderer {
             encoder.setBuffer(velocities, offset: 0, index: 1)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             setOrbs(encoder.setBytes, index: 3)
+            encoder.setBuffer(previous, offset: 0, index: 4)
             dispatch(encoder, steerPipeline)
             encoder.endEncoding()
         }
@@ -358,9 +344,14 @@ final class FlockRenderer {
     }
 
     /// What the scene's sides are of a `width` by `height` target's.
-    static func sceneScale(width: Int, height: Int) -> Float {
-        min(1, (largestScenePixels / Float(max(width * height, 1))).squareRoot())
+    func sceneScale(width: Int, height: Int) -> Float {
+        guard tuning.isOn(.sceneCap) else { return 1 }
+        let largest = tuning.float(.sceneMegapixels) * 1_000_000
+        return min(1, (largest / Float(max(width * height, 1))).squareRoot())
     }
+
+    /// The scene's size in pixels, once a frame has been drawn.
+    var sceneSize: (width: Int, height: Int)? { scene.map { ($0.width, $0.height) } }
 
     /// The scene target, made again, with no trail, only when the size changes.
     private func sceneTexture(width: Int, height: Int) -> MTLTexture? {
@@ -374,16 +365,17 @@ final class FlockRenderer {
         return scene
     }
 
-    /// The light below which the last pass changes nothing: most of the headroom, and never
-    /// past SDR white, so everything up to white looks as it would without EDR.
-    static func knee(headroom: Float) -> Float {
-        min(kneeShare * headroom, 1)
+    /// The light below which the last pass changes nothing: `share` of the headroom, and
+    /// never past SDR white, so everything up to white looks as it would without EDR.
+    static func knee(headroom: Float, share: Float) -> Float {
+        min(share * headroom, 1)
     }
 
     /// The orbs and the uniforms for a step of `dt` drawn into a `width` by `height` target.
     private func makeUniforms(
         _ features: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
     ) -> FlockUniforms {
+        let t = tuning
         let cells = Float(Self.gridCells)
         let cellWidth = 2 * Self.gridHalfWidth / cells
         let sphereCells =
@@ -391,36 +383,62 @@ final class FlockRenderer {
             / (cellWidth * cellWidth * cellWidth)
         let count = Float(particleCount)
         let room = max(headroom, 1)
+        orbSeconds += dt * t.float(.pathSpeed)
+        huePhase += dt / t.float(.hueDriftSeconds)
+        if t.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
         let viewProjection = viewProjection(aspect: Float(width) / Float(max(height, 1)))
-        orbs.update(features, seconds: seconds + dt)
+        orbs.update(features, seconds: orbSeconds, huePhase: huePhase, tuning: t)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Light per particle for the same total light at any count and size; fewer particles
-        // each draw a longer line, so the picture stays as full.
-        let scale = Self.sceneScale(width: width, height: height)
+        // each draw a longer streak, so the picture stays as full.
+        let scale = sceneScale(width: width, height: height)
         let sceneWidth = Float(width) * scale
         let sceneHeight = Float(height) * scale
         let share =
             sceneWidth * sceneHeight / Self.referencePixels * Float(Self.appleSiliconParticles)
             / count
-        let line = min(max(Self.lineFrames * share.squareRoot(), Self.lineFrames), Self.longestLine)
+        let frames = t.float(.streakFrames)
+        let streak = min(max(frames * share.squareRoot(), frames), t.float(.longestStreak))
+        let topSpeed = t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
+        let forces =
+            t.isOn(.orbForces)
+            ? SIMD4(
+                t.float(.orbAttraction), t.float(.orbRepulsion), t.float(.orbSpin),
+                t.float(.onsetKick)) : .zero
+        let drawsOrbs: Float = t.isOn(.orbDrawing) ? 1 : 0
+        let lens: Float = t.isOn(.lens) ? 1 : 0
+        let distance = t.float(.cameraDistance)
         return FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
-            steer: SIMD4(Self.alignment, Self.densityForce, Self.settleDensity, Self.flowPull),
-            motion: SIMD4(
-                dt, Self.topSpeed * (1 + Self.levelPace * level), Self.lowestSpeed, seconds + dt),
-            bounds: SIMD4(Self.sphereRadius, Self.spherePull, sphereCells / count, Self.flowSpeed),
+            steer: SIMD4(
+                t.float(.alignment), t.float(.cohesion), t.float(.crowdDensity),
+                t.float(.flowStrength)),
+            motion: SIMD4(dt, topSpeed, min(t.float(.lowestSpeed), topSpeed), seconds + dt),
+            bounds: SIMD4(
+                Self.sphereRadius, t.float(.boundPull), sphereCells / count, t.float(.flowSpeed)),
             viewProjection: viewProjection,
-            look: SIMD4(Self.particleBrightness * share, line, Self.heat, Self.coreWhite),
+            look: SIMD4(t.float(.brightness) * share, streak, t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, Self.cameraDistance - Self.sphereRadius,
-                Self.cameraDistance + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, distance - Self.sphereRadius,
+                distance + 1.2 * Self.sphereRadius),
             orbForce: forces,
-            orbShape: SIMD4(Orbs.shell, Orbs.reach, Float(Orbs.count), Self.centerPull),
-            orbLook: SIMD4(Self.coreLight, Self.coreSize, Self.haloLight, Self.haloReach),
-            burst: SIMD4(Self.burstLight, Self.burstTravel, Self.burstWidth, Self.burstRays),
-            lens: SIMD4(Self.lensPull, Self.lensReach, Self.lensTwist, Self.orbDrawnRadii),
-            tone: SIMD4(room, Self.knee(headroom: room), scale, 0))
+            orbShape: SIMD4(
+                t.float(.orbShell), t.float(.orbReach), Float(Orbs.count), t.float(.centerPull)),
+            orbLook: SIMD4(
+                t.float(.coreLight) * drawsOrbs, t.float(.coreSize),
+                t.float(.haloLight) * drawsOrbs, t.float(.haloReach)),
+            burst: SIMD4(
+                t.float(.ringLight) * drawsOrbs, t.float(.ringTravel), t.float(.ringWidth),
+                t.float(.ringRays)),
+            lens: SIMD4(
+                t.float(.lensStrength) * lens, t.float(.lensReach), t.float(.lensTwist) * lens,
+                Self.orbDrawnRadii),
+            tone: SIMD4(room, Self.knee(headroom: room, share: t.float(.knee)), scale, 0),
+            flock: SIMD4(t.float(.separation), t.float(.flowScale), t.float(.whiteHot), 0),
+            draw: SIMD4(
+                t.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
+                t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0))
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.
@@ -437,11 +455,12 @@ final class FlockRenderer {
 
     /// A camera that circles the flock slowly, rising and falling a little.
     private func viewProjection(aspect: Float) -> simd_float4x4 {
-        let angle = seconds * Self.orbitRadiansPerSecond
+        let angle = cameraAngle
         let eye =
             SIMD3<Float>(
-                sin(angle), 0.3 * sin(angle * 0.7), cos(angle)) * Self.cameraDistance
-        return Self.perspective(fovY: Self.fieldOfViewRadians, aspect: aspect, near: 0.1, far: 20)
+                sin(angle), 0.3 * sin(angle * 0.7), cos(angle)) * tuning.float(.cameraDistance)
+        return Self.perspective(
+            fovY: tuning.float(.fieldOfView), aspect: aspect, near: 0.1, far: 20)
             * Self.lookAt(eye: eye, up: SIMD3(0, 1, 0))
     }
 
@@ -469,12 +488,20 @@ final class FlockRenderer {
     }
 
     /// The particles' positions, read back; for the tests.
-    func readPositions() throws -> [SIMD4<Float>] {
+    func readPositions() throws -> [SIMD4<Float>] { try read(positions) }
+
+    /// The particles' velocities, read back; for the tests.
+    func readVelocities() throws -> [SIMD4<Float>] { try read(velocities) }
+
+    /// Where the particles were before the last step, read back; for the tests.
+    func readPreviousPositions() throws -> [SIMD4<Float>] { try read(previous) }
+
+    private func read(_ buffer: MTLBuffer) throws -> [SIMD4<Float>] {
         let length = particleCount * MemoryLayout<SIMD4<Float>>.stride
         guard let shared = device.makeBuffer(length: length, options: .storageModeShared),
             let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't read the particles back.") }
-        blit.copy(from: positions, sourceOffset: 0, to: shared, destinationOffset: 0, size: length)
+        blit.copy(from: buffer, sourceOffset: 0, to: shared, destinationOffset: 0, size: length)
         blit.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()

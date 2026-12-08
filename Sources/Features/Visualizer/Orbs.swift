@@ -26,49 +26,16 @@ struct Orbs {
     static let onsets = [0, 1, 1, 2]
     static var count: Int { bands.count }
 
-    // The force each orb puts on a particle, in world units per second squared at full
-    // strength, and its shape in orb radii. One definition: the shaders get these as uniforms.
-    /// Inward pull per radius outside the shell.
-    static let attraction: Float = 0.5
-    /// Outward push per radius inside the shell.
-    static let repulsion: Float = 6
-    /// Push along the orb's spin, around its axis, at the shell.
-    static let spin: Float = 3
-    /// Outward push at full onset pulse.
-    static let kick: Float = 5
-    /// The radius, in orb radii, where repulsion gives way to attraction: particles gather in
-    /// a shell there rather than collapse onto the orb.
-    static let shell: Float = 2.2
-    /// How far the force reaches, in orb radii: it falls off as e^(−(d/reach)²).
-    static let reach: Float = 7
-
-    /// Strength with nothing tapped, and how strength follows the bands and the onset.
-    static let idleStrength: Float = 0.3
-    static let bandStrength: Float = 0.9
-    static let onsetStrength: Float = 0.8
-    /// The radius at rest, in world units, and how much the bands and the onset swell it.
-    static let restRadius: Float = 0.07
-    static let bandSwell: Float = 0.6
-    static let onsetSwell: Float = 0.5
     /// Where each orb sits before its path moves it: the corners of a tetrahedron, so the
     /// orbs stay spread out and balanced about the center and the flock with them.
     static let corners: [SIMD3<Float>] = [
         SIMD3(1, 1, 1), SIMD3(1, -1, -1), SIMD3(-1, 1, -1), SIMD3(-1, -1, 1),
     ].map { simd_normalize($0) }
-    /// How far from the center the orbs sit, inside the unit bounding sphere, and how far each
-    /// moves in and out along its own slow swing.
-    static let pathRadius: Float = 0.55
+    /// How far each orb moves in and out along its own slow swing, as a share of the path's
+    /// radius.
     static let pathSwing: Float = 0.3
     /// How fast the tetrahedron turns, about an axis that drifts.
     static let turnRadiansPerSecond: Float = 0.09
-
-    /// The palette: each orb's hue a step from the last around a base hue that swings slowly
-    /// between cyan and violet, so the colors stay related and change over minutes.
-    static let baseHue: Float = 0.6
-    static let hueSwing: Float = 0.08
-    static let hueSwingSeconds: Float = 300
-    static let hueStep: Float = 0.045
-    static let saturation: Float = 0.7
 
     /// Their `screen` is the renderer's to fill in.
     var orbs: [Orb]
@@ -79,9 +46,23 @@ struct Orbs {
             count: Self.count)
     }
 
-    /// Moves the orbs to where they are `seconds` into the run, sized and lit by `features`.
-    mutating func update(_ features: LiveFeatures, seconds: Float) {
-        let hue = Self.baseHue + Self.hueSwing * sin(2 * .pi * seconds / Self.hueSwingSeconds)
+    /// Moves the orbs to where they are `seconds` along their paths, sized and lit by
+    /// `features`, their hues `huePhase` turns into the hue's swing. The renderer keeps both
+    /// clocks, so a change of path speed or drift period doesn't make them jump.
+    mutating func update(
+        _ features: LiveFeatures, seconds: Float, huePhase: Float, tuning: TuningValues
+    ) {
+        let hue =
+            tuning.float(.baseHue) + tuning.float(.hueBand) * sin(2 * .pi * huePhase)
+        let idleStrength = tuning.float(.idleStrength)
+        let bandStrength = tuning.float(.bandStrength)
+        let onsetStrength = tuning.float(.onsetStrength)
+        let restRadius = tuning.float(.orbRadius)
+        let bandSwell = tuning.float(.bandSwell)
+        let onsetSwell = tuning.float(.onsetSwell)
+        let pathRadius = tuning.float(.pathRadius)
+        let hueStep = tuning.float(.hueStep)
+        let saturation = tuning.float(.saturation)
         let turnAxis = simd_normalize(
             SIMD3(sin(0.031 * seconds), 1, cos(0.023 * seconds) * 0.5))
         let turn = simd_quatf(angle: Self.turnRadiansPerSecond * seconds, axis: turnAxis)
@@ -99,13 +80,12 @@ struct Orbs {
                 energy = 0
                 pulse = 0
             }
-            let strength =
-                Self.idleStrength + Self.bandStrength * energy * energy + Self.onsetStrength * pulse
-            let radius = Self.restRadius * (1 + Self.bandSwell * energy + Self.onsetSwell * pulse)
+            let strength = idleStrength + bandStrength * energy * energy + onsetStrength * pulse
+            let radius = restRadius * (1 + bandSwell * energy + onsetSwell * pulse)
             // Frequencies a few hundredths of a radian a second, different for each orb, so
             // the paths never line up or repeat soon.
             let swing = 1 + Self.pathSwing * sin(0.13 * (1 + 0.29 * Float(index)) * seconds + phase)
-            let center = turn.act(Self.corners[index]) * (Self.pathRadius * swing)
+            let center = turn.act(Self.corners[index]) * (pathRadius * swing)
             let g = SIMD3<Float>(0.037, 0.029, 0.043) * (1 + 0.31 * Float(index))
             let axis = simd_normalize(
                 SIMD3(
@@ -114,16 +94,18 @@ struct Orbs {
             orbs[index].center = SIMD4(center, radius)
             orbs[index].axis = SIMD4(axis, strength)
             orbs[index].color = SIMD4(
-                Self.linearColor(hue: hue + Self.hueStep * Float(index)), pulse)
+                Self.linearColor(hue: hue + hueStep * Float(index), saturation: saturation),
+                pulse)
         }
     }
 
-    /// The force constants as the shaders read them: x attraction, y repulsion, z spin, w kick.
-    static var forces: SIMD4<Float> { SIMD4(attraction, repulsion, spin, kick) }
-
     /// What `orb` does to a particle at `p`, the force `steerParticles` applies, stated in
     /// Swift so the tests can check it.
-    static func acceleration(at p: SIMD3<Float>, from orb: Orb) -> SIMD3<Float> {
+    static func acceleration(at p: SIMD3<Float>, from orb: Orb, tuning: TuningValues)
+        -> SIMD3<Float>
+    {
+        let shell = tuning.float(.orbShell)
+        let reach = tuning.float(.orbReach)
         let offset = p - SIMD3(orb.center.x, orb.center.y, orb.center.z)
         let distance = simd_length(offset)
         guard distance > 1e-6 else { return .zero }
@@ -132,16 +114,18 @@ struct Orbs {
         let falloff = exp(-(x / reach) * (x / reach))
         let strength = orb.axis.w
         let radial =
-            strength * (repulsion * max(shell - x, 0) - attraction * max(x - shell, 0)) * falloff
-            + kick * orb.color.w * exp(-(x / (2 * shell)) * (x / (2 * shell)))
+            strength
+            * (tuning.float(.orbRepulsion) * max(shell - x, 0)
+                - tuning.float(.orbAttraction) * max(x - shell, 0)) * falloff
+            + tuning.float(.onsetKick) * orb.color.w * exp(-(x / (2 * shell)) * (x / (2 * shell)))
         let axis = SIMD3(orb.axis.x, orb.axis.y, orb.axis.z)
-        let around = strength * spin * min(x / shell, 1) * falloff
+        let around = strength * tuning.float(.orbSpin) * min(x / shell, 1) * falloff
         return radial * outward + around * simd_cross(axis, outward)
     }
 
     /// A hue, 0 to 1 around the wheel, at `saturation` and full value, in linear light by a
     /// cubic close to the sRGB curve.
-    static func linearColor(hue: Float) -> SIMD3<Float> {
+    static func linearColor(hue: Float, saturation: Float) -> SIMD3<Float> {
         let h = (hue - hue.rounded(.down)) * 6
         let c = saturation
         let x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1))
