@@ -19,8 +19,8 @@ struct Orb: Equatable {
 /// with its group's onset. Values in, values out: the time is given, so a run repeats. With
 /// nothing tapped the orbs idle at a low strength, so the flock still moves.
 struct Orbs {
-    /// The bands each orb follows, of the 16 `LiveFeatures` has, and the onset that kicks it:
-    /// the analyzer's low group, its mid group split in two, and its high group (ADR 0243).
+    /// The bands each orb follows, of the 16 `LiveFeatures` has: the analyzer's low group, its
+    /// mid group split in two, and its high group (ADR 0243).
     static let bands = [0..<5, 5..<8, 8..<11, 11..<16]
     /// Which onset kicks each orb: low, mid, mid, high.
     static let onsets = [0, 1, 1, 2]
@@ -139,7 +139,8 @@ struct Orbs {
         return radial * outward + around * simd_cross(axis, outward)
     }
 
-    /// A hue, 0 to 1 around the wheel, at `saturation` and full value, in linear light.
+    /// A hue, 0 to 1 around the wheel, at `saturation` and full value, in linear light by a
+    /// cubic close to the sRGB curve.
     static func linearColor(hue: Float) -> SIMD3<Float> {
         let h = (hue - hue.rounded(.down)) * 6
         let c = saturation
