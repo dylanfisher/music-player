@@ -2,7 +2,7 @@
 # (scripts/size.swift, ADR 0201). A ceiling only goes down: lower it when the file shrinks, and
 # delete the entry once the file is at or under 1,000 lines.
 Sources/Features/LibraryBrowser/LibraryBrowser.swift 2617 | phase 84 splits it (84.30)
-Sources/Core/HALOutput/DeviceOutput.swift 1368 | its control machine moves to a file of its own (84.5)
+Sources/Core/HALOutput/DeviceOutput.swift 1351 | its control machine moves to a file of its own (84.5)
 Sources/Features/DiscogsTagger/TaggerModel.swift 1265 | over the limit when the step came in; no split planned yet
 Sources/Features/TagEditor/TagEditorWindow.swift 1247 | over the limit when the step came in; no split planned yet
 Sources/Features/DiscogsTagger/TaggerWindow.swift 1156 | over the limit when the step came in; no split planned yet
