@@ -562,7 +562,7 @@ Decided up front, each recorded in its part's ADR:
         the halving rule; a clip of frames from generated features (a kick pattern, moving
         bands) to PNGs under `.build/`, with the GPU time per frame, on an environment flag.
       - Amend ADR 0244; `./scripts/bundle release` once.
-- [ ] **99d. The tuning panel** (ADR 0245). The owner saw the flock's pixels jerk on real
+- [x] **99d. The tuning panel** (ADR 0245). The owner saw the flock's pixels jerk on real
       hardware, so every value that shapes the motion or the picture moves into one registry
       the renderer reads each frame, with switches that each isolate one suspect for the jerk:
       the timestep (measured, fixed to whole frame intervals, smoothed), the streaks (lines as
@@ -620,6 +620,19 @@ window opens; a 120 Hz screen held at 60 fps may halve to the floor. The look fa
 the reference: short strokes rather than long ribbons, a faint lens, a ring that reads as
 drawn. Cost: Opus 99a 310k tokens, 123 calls, 64 min; 99b 215k, 87, 32 min; 99c 293k, 146,
 56 min; Sonnet reviews 93k and 109k; fixers 63k and 50k.
+
+**Result, 99d (2026-12-08, on the branch):** the owner found the motion jerky at a steady
+frame rate. The causes read from the code: the hard speed clamp followed the raw level every
+frame, orbs changed size in one frame on an onset, particles were 1-pixel lines in a scene
+scaled up, and the step was the raw gap between draw callbacks. The defaults are now drag
+with the level eased over 0.3 s, orbs eased over 40 ms, soft sprites, a step of whole frame
+intervals and a 0.25 s trail; the owner hasn't seen them yet. `Tune` holds 70 parameters,
+the Tuning panel (T, or View ▸ Visualizer Tuning) draws its rows from it, and Copy Settings
+carries the changed values to an agent. 6.12 ms of GPU time a frame at 1,000,000 particles
+with sprites. The universal binary is 57.5 MB against main's 56.4 MB. Review found seven
+defects in the panel's controls, all fixed, and none in the motion. Unknown: whether a
+slider drag stalls the drawing. Cost: Opus 327k tokens, 149 calls, 52 min; Sonnet review
+129k; fixer one round.
 
 ### 13. Release readiness
 
