@@ -18,6 +18,7 @@ import Testing
             sceneSize: TuningReadouts.Size(width: 1920, height: 1200),
             drawableSize: TuningReadouts.Size(width: 3840, height: 2400), headroom: 4,
             timestep: .fixed, stepSeconds: 1.0 / 120, features: .untapped, occupancy: 0.234,
+            director: "128.0 BPM locked  beat 1 bar 9 phrase 3  vortex  intensity 0.70  last comet",
             gpuName: "Apple M1 Max", system: "macOS 15.2")
     }
 
@@ -60,6 +61,7 @@ import Testing
                 alignment = 14
                 # 120.0 fps, worst 12.50 ms, spread 0.40 ms, GPU 6.10 ms, 1,000,000 particles, \
                 scene 1920×1200, drawable 3840×2400, headroom 4.00, timestep fixed, occupancy 23%, \
+                director 128.0 BPM locked  beat 1 bar 9 phrase 3  vortex  intensity 0.70  last comet, \
                 Apple M1 Max, macOS 15.2
 
                 """)

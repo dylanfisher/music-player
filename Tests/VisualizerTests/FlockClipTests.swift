@@ -21,6 +21,10 @@ struct FlockClipTests {
     static let seconds = 20.0
     /// The frames written, in seconds; 10.0 is on a kick.
     static let written: [Double] = [2, 6, 10, 10.1, 14.3, 19.9]
+    /// The director's run: past two sections of 64 beats at the pattern's 120 BPM, and
+    /// where its sheet of a frame a beat starts.
+    static let directorSeconds = 140.0
+    static let sheetStart = 30.0
 
     static let settingsFile = ProcessInfo.processInfo.environment["VISUALIZER_SETTINGS"].map {
         URL(fileURLWithPath: $0, isDirectory: false)
@@ -64,7 +68,8 @@ struct FlockClipTests {
 
     /// A still of each event, from no audio so only the event shows, after the snapshot's
     /// steps: none, a shock from the low orb mid-flight, a burst a second after it starts, a
-    /// comet mid-crossing, and spread 0 and 1, with the occupancy of each.
+    /// comet mid-crossing, and spread 0 and 1, with the occupancy of each; the director off,
+    /// so only the event moves.
     @MainActor @Test func writeEventStills() throws {
         let quiet = LiveFeatures.untapped
         func still(
@@ -73,15 +78,21 @@ struct FlockClipTests {
         ) throws {
             let renderer = try fullRenderer()
             renderer.tuning[.spread] = spread
+            renderer.tuning[.director] = 0
             let target = try renderer.makeTarget(width: Self.width, height: Self.height)
-            let commands = try #require(renderer.makeCommandBuffer())
-            for _ in 0..<Visualizer.snapshotSteps {
-                renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+            // Committed in batches, as frames would be, so the occupancy counts arrive.
+            func steps(_ count: Int) throws {
+                for index in 0..<count {
+                    let commands = try #require(renderer.makeCommandBuffer())
+                    renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
+                    commands.commit()
+                    if index % 30 == 29 { commands.waitUntilCompleted() }
+                }
             }
+            try steps(Visualizer.snapshotSteps)
             fire(&renderer.events, renderer)
-            for _ in 0..<Int((seconds * 60).rounded()) {
-                renderer.encodeStep(features: quiet, dt: 1.0 / 60, on: commands)
-            }
+            try steps(Int((seconds * 60).rounded()))
+            let commands = try #require(renderer.makeCommandBuffer())
             renderer.encodeFrame(
                 into: target, features: quiet, dt: 1.0 / 60, headroom: 1, on: commands)
             commands.commit()
@@ -99,8 +110,12 @@ struct FlockClipTests {
             events.startShock(at: renderer.orbs.orbs[0].position, size: 1)
         }
         try still("burst", seconds: 1) { events, _ in events.startBurst(size: 1) }
-        let crossing = TuningValues()[.cometSeconds] / 2
-        try still("comet", seconds: crossing) { events, _ in events.startComet(size: 1) }
+        let crossing = TuningValues()[.cometSeconds]
+        for share in [0.3, 0.5, 0.7] {
+            try still(String(format: "comet-%.1f", share), seconds: crossing * share) { events, _ in
+                events.startComet(size: 1)
+            }
+        }
         try still("spread-0", seconds: 10)
         try still("spread-1", spread: 1, seconds: 10)
     }
@@ -142,8 +157,159 @@ struct FlockClipTests {
                 sorted[sorted.count * 95 / 100] * 1000))
     }
 
+    /// The director over the test pattern (ADR 0246) for `directorSeconds`: a timeline of
+    /// every beat and event printed, stills after each phrase's event, the drop's burst, each
+    /// mood and the lowest and highest intensity, and a sheet of one frame a beat over the
+    /// 64 beats from `sheetStart`.
+    @Test func writeADirectorRun() throws {
+        let renderer = try fullRenderer()
+        let folder = Self.folder.appendingPathComponent("director", isDirectory: true)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+        let fps = 60.0
+        let frames = Int(Self.directorSeconds * fps)
+        var shaping = AudioShaping()
+        var pending: [(frame: Int, name: String)] = []
+        var lastBeat = renderer.director.clock.beats
+        var moodsSeen: Set<Director.Mood> = []
+        var lowest: (value: Float, frame: Int)?
+        var highest: (value: Float, frame: Int)?
+        let sheetColumns = 8
+        let cell = (width: Self.width / sheetColumns, height: Self.height / sheetColumns)
+        let sheet = try srgbContext(width: Self.width, height: Self.height)
+        var sheetFrames = 0
+        /// The frame after a beat began, drawn for the sheet.
+        var sheetDue = false
+        var commands = try #require(renderer.makeCommandBuffer())
+        print("time     beat  bar  phrase  BPM     intensity  mood     occupancy  event")
+        for index in 0..<frames {
+            let time = Double(index) / fps
+            let features = shaping.features(
+                live: TestPattern.at(time), mode: .live,
+                smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / fps)
+            let due = pending.filter { $0.frame == index }
+            let director = renderer.director
+            let drawsSheet = sheetDue
+            sheetDue = false
+            if due.isEmpty && !drawsSheet {
+                renderer.encodeStep(features: features, dt: Float(1 / fps), on: commands)
+            } else {
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / fps), headroom: 1,
+                    on: commands)
+            }
+            commands.commit()
+            if !due.isEmpty || drawsSheet || index % 30 == 29 {
+                commands.waitUntilCompleted()
+                #expect(commands.error == nil)
+            }
+            if !due.isEmpty || drawsSheet {
+                let image = try srgbImage(renderer.pixels(of: target))
+                for still in due {
+                    try writePNG(image, to: folder.appendingPathComponent(still.name + ".png"))
+                }
+                if drawsSheet {
+                    let column = sheetFrames % sheetColumns
+                    let row = sheetFrames / sheetColumns
+                    sheet.draw(
+                        image,
+                        in: CGRect(
+                            x: column * cell.width,
+                            y: Self.height - (row + 1) * cell.height,
+                            width: cell.width, height: cell.height))
+                    sheetFrames += 1
+                }
+            }
+            commands = try #require(renderer.makeCommandBuffer())
+            pending.removeAll { $0.frame == index }
+            let after = renderer.director
+            let direction = try #require(renderer.direction)
+            let event = direction.event
+            func later(_ seconds: Double, _ name: String) {
+                pending.append(
+                    (index + Int(seconds * fps), String(format: "%@-%05.1fs", name, time)))
+            }
+            switch event {
+            case .phrase(let kind)?:
+                later(0.4, "phrase-" + kind.rawValue.replacingOccurrences(of: " ", with: "-"))
+            case .cue(.drop)?: later(1, "drop")
+            default: break
+            }
+            if after.mood != director.mood {
+                moodsSeen.insert(after.mood)
+                later(8 * Double(after.clock.beatSeconds), "mood-\(after.mood.rawValue)")
+            }
+            if index == Int(10 * fps) { later(1 / fps, "mood-ribbons") }
+            if time > 20 {
+                let value = after.intensity.value
+                if value < (lowest?.value ?? .infinity) { lowest = (value, index) }
+                if value > (highest?.value ?? -.infinity) { highest = (value, index) }
+            }
+            let began = after.clock.beats != lastBeat
+            sheetDue = began && time >= Self.sheetStart && sheetFrames < 64
+            if began || (event != nil && event != .bar) {
+                print(
+                    String(
+                        format: "%6.2fs  %4d  %3d  %6d  %6.1f  %9.2f  %-7@  %9@  %@",
+                        time, after.clock.beats, after.clock.beats / 4 + 1,
+                        after.clock.beats / after.phraseBeats + 1, after.clock.bpm,
+                        after.intensity.value, after.mood.rawValue,
+                        renderer.occupancy.map { String(format: "%.2f", $0) } ?? "-",
+                        event?.description ?? ""))
+            }
+            lastBeat = after.clock.beats
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        print("visualizer director moods seen: \(moodsSeen.map(\.rawValue).sorted())")
+        try writePNG(
+            #require(sheet.makeImage()), to: folder.appendingPathComponent("sheet-64-beats.png"))
+        // The intensity stills, from a second run to the frames found in this one.
+        let lowFrame = try #require(lowest).frame
+        let highFrame = try #require(highest).frame
+        print(
+            String(
+                format:
+                    "visualizer director intensity: lowest %.2f at %.1fs, highest %.2f at %.1fs",
+                lowest!.value, Double(lowFrame) / fps, highest!.value, Double(highFrame) / fps))
+        let again = try fullRenderer()
+        var reshaping = AudioShaping()
+        commands = try #require(again.makeCommandBuffer())
+        for index in 0...max(lowFrame, highFrame) {
+            let time = Double(index) / fps
+            let features = reshaping.features(
+                live: TestPattern.at(time), mode: .live,
+                smoothingSeconds: again.tuning[.audioSmoothing], dt: 1 / fps)
+            guard index == lowFrame || index == highFrame else {
+                again.encodeStep(features: features, dt: Float(1 / fps), on: commands)
+                if index % 30 == 29 {
+                    commands.commit()
+                    commands = try #require(again.makeCommandBuffer())
+                }
+                continue
+            }
+            again.encodeFrame(
+                into: target, features: features, dt: Float(1 / fps), headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            try writePNG(
+                again.pixels(of: target),
+                to: folder.appendingPathComponent(
+                    index == lowFrame ? "intensity-low.png" : "intensity-high.png"))
+            commands = try #require(again.makeCommandBuffer())
+        }
+        commands.commit()
+    }
+
     /// RGBA floats in extended linear Display P3, as an 8-bit sRGB PNG.
     private func writePNG(_ pixels: [Float], to url: URL) throws {
+        let image = try srgbImage(pixels)
+        try writePNG(image, to: url)
+    }
+
+    /// RGBA floats in extended linear Display P3, as an 8-bit sRGB image.
+    private func srgbImage(_ pixels: [Float]) throws -> CGImage {
         var pixels = pixels
         let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
         let image = try pixels.withUnsafeMutableBytes { bytes in
@@ -155,18 +321,25 @@ struct FlockClipTests {
                         | CGBitmapInfo.floatComponents.rawValue
                         | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage())
         }
+        let context = try srgbContext(width: Self.width, height: Self.height)
+        context.draw(image, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
+        return try #require(context.makeImage())
+    }
+
+    private func srgbContext(width: Int, height: Int) throws -> CGContext {
         let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        let context = try #require(
+        return try #require(
             CGContext(
-                data: nil, width: Self.width, height: Self.height, bitsPerComponent: 8,
+                data: nil, width: width, height: height, bitsPerComponent: 8,
                 bytesPerRow: 0, space: srgb,
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
-        context.draw(image, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
-        let output = try #require(context.makeImage())
+    }
+
+    private func writePNG(_ image: CGImage, to url: URL) throws {
         let destination = try #require(
             CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         )
-        CGImageDestinationAddImage(destination, output, nil)
+        CGImageDestinationAddImage(destination, image, nil)
         #expect(CGImageDestinationFinalize(destination))
     }
 }

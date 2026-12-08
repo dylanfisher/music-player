@@ -49,7 +49,7 @@ struct FlockUniforms {
     /// with the nearest pixel, 0 to filter it.
     var draw: SIMD4<Float>
     /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
-    /// z: the seconds a velocity streak spans.
+    /// z: the seconds a velocity streak spans, w: how far toward white every particle goes.
     var limits: SIMD4<Float>
     /// What an event's hit does to a particle (ADR 0246): x: the share of it left after this
     /// step, y: how far past the top speed a full hit lets it go, as a share of the top speed,

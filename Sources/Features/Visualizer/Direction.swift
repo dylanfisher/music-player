@@ -1,0 +1,100 @@
+/// What reads a parameter's value as a float: the panel's values, or those values with the
+/// director's over them for one frame.
+protocol TuningReading {
+    func float(_ tune: Tune) -> Float
+}
+
+extension TuningValues: TuningReading {}
+
+/// What the director gives the renderer for one frame (ADR 0246): the values it moves, around
+/// the panel's, as plain floats, so a hue or a camera moves smoothly instead of in the
+/// parameter's steps; the light, whiteness and the signs of the orbs' spin and the flow; and
+/// the events to start this frame. Plain stored floats, so making one allocates nothing.
+struct Direction: Equatable {
+    var spread: Float
+    var topSpeed: Float
+    var pathSpeed: Float
+    var orbAttraction: Float
+    var orbSpin: Float
+    var flowStrength: Float
+    var flowScale: Float
+    var streakFrames: Float
+    var cameraDistance: Float
+    var fieldOfView: Float
+    var orbitSpeed: Float
+    /// 0 up to 1, around the wheel.
+    var baseHue: Float
+    var hueBand: Float
+    var hueStep: Float
+    var saturation: Float
+    var whiteHot: Float
+    var heat: Float
+    /// What the particles' brightness is multiplied by.
+    var light: Float = 1
+    /// How far toward white every particle goes, crowded or not.
+    var whiteness: Float = 0
+    /// What the orbs' spin and the flow's speed are multiplied by, -1 to 1: a flip eases
+    /// through 0.
+    var spin: Float = 1
+    var flow: Float = 1
+    /// The sizes of a burst, a comet and a shock at the low orb to start this frame, 0 for
+    /// none.
+    var burst: Float = 0
+    var comet: Float = 0
+    var shock: Float = 0
+    /// What fired this frame, for the readouts and the clip's timeline.
+    var event: Director.Event?
+
+    /// The panel's values, unmoved.
+    init(base: TuningValues) {
+        spread = base.float(.spread)
+        topSpeed = base.float(.topSpeed)
+        pathSpeed = base.float(.pathSpeed)
+        orbAttraction = base.float(.orbAttraction)
+        orbSpin = base.float(.orbSpin)
+        flowStrength = base.float(.flowStrength)
+        flowScale = base.float(.flowScale)
+        streakFrames = base.float(.streakFrames)
+        cameraDistance = base.float(.cameraDistance)
+        fieldOfView = base.float(.fieldOfView)
+        orbitSpeed = base.float(.orbitSpeed)
+        baseHue = base.float(.baseHue)
+        hueBand = base.float(.hueBand)
+        hueStep = base.float(.hueStep)
+        saturation = base.float(.saturation)
+        whiteHot = base.float(.whiteHot)
+        heat = base.float(.heat)
+    }
+
+    /// The value it gives `tune`, or nil for one it doesn't move.
+    func value(of tune: Tune) -> Float? {
+        switch tune {
+        case .spread: spread
+        case .topSpeed: topSpeed
+        case .pathSpeed: pathSpeed
+        case .orbAttraction: orbAttraction
+        case .orbSpin: orbSpin
+        case .flowStrength: flowStrength
+        case .flowScale: flowScale
+        case .streakFrames: streakFrames
+        case .cameraDistance: cameraDistance
+        case .fieldOfView: fieldOfView
+        case .orbitSpeed: orbitSpeed
+        case .baseHue: baseHue
+        case .hueBand: hueBand
+        case .hueStep: hueStep
+        case .saturation: saturation
+        case .whiteHot: whiteHot
+        case .heat: heat
+        default: nil
+        }
+    }
+}
+
+/// The panel's values with a frame's direction over them, nil with the director off.
+struct DirectedTuning: TuningReading {
+    var base: TuningValues
+    var direction: Direction?
+
+    func float(_ tune: Tune) -> Float { direction?.value(of: tune) ?? base.float(tune) }
+}

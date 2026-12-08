@@ -18,7 +18,8 @@ struct Comet: Equatable {
     /// xyz: the unit direction it flies, w: the acceleration pushing out from its path.
     var direction: SIMD4<Float>
     /// x: the acceleration dragging along its path, y: how far it lights what it hits, 0 for a
-    /// slot with no comet, z: the length of the wake behind its head; w: unused.
+    /// slot with no comet, z: the length of the wake behind its head, w: how much brighter
+    /// its head makes what's in it.
     var shape: SIMD4<Float>
 
     static let none = Comet(head: .zero, direction: .zero, shape: .zero)
@@ -158,6 +159,7 @@ struct FlockEvents {
         let drag = tuning.float(.cometDrag)
         let aim = tuning.float(.eventAim)
         let wake = tuning.float(.cometWake)
+        let glow = tuning.float(.cometGlow)
         // From outside the grid on one side to outside it on the other.
         let half = FlockRenderer.gridHalfWidth
         let cometSpeed = 2 * half / tuning.float(.cometSeconds)
@@ -173,7 +175,8 @@ struct FlockEvents {
             comets[index] = Comet(
                 head: SIMD4(head, radius),
                 direction: SIMD4(comet.direction, acceleration * (1 - drag)),
-                shape: SIMD4(acceleration * drag, min(comet.size, 1), wake, 0))
+                shape: SIMD4(
+                    acceleration * drag, min(comet.size, 1), wake, glow * min(comet.size, 1)))
         }
     }
 

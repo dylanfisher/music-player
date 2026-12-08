@@ -1,0 +1,236 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The director (ADR 0246), driven frame by frame on the CPU: over the test pattern, over
+/// music with no steady kick, and over nothing.
+@Suite struct DirectorTests {
+    static let fps = 60.0
+
+    struct Frame {
+        var time: Double
+        var direction: Direction
+        var beats: Int
+        var beatBegan: Bool
+        var phraseBeats: Int
+    }
+
+    /// Runs a director for `seconds` with the features `source` gives at each time, the
+    /// occupancy `occupancy` gives, and `base`.
+    static func run(
+        seconds: Double, base: TuningValues = TuningValues(), director: Director = Director(),
+        occupancy: (Double) -> Float? = { _ in nil }, source: (Double) -> LiveFeatures
+    ) -> [Frame] {
+        var director = director
+        var shaping = AudioShaping()
+        var frames: [Frame] = []
+        var beats = director.clock.beats
+        for index in 0..<Int(seconds * fps) {
+            let time = Double(index) / fps
+            let features = shaping.features(
+                live: source(time), mode: .live, smoothingSeconds: base[.audioSmoothing],
+                dt: 1 / fps)
+            let direction = director.step(
+                features: features, occupancy: occupancy(time), dt: Float(1 / fps), base: base)
+            let now = director.clock.beats
+            frames.append(
+                Frame(
+                    time: time, direction: direction, beats: now, beatBegan: now != beats,
+                    phraseBeats: director.phraseBeats))
+            beats = now
+        }
+        return frames
+    }
+
+    static func pattern(_ seconds: Double) -> LiveFeatures { TestPattern.at(seconds) }
+
+    /// Music with no steady kick: onsets at seeded random gaps in each group, and levels that
+    /// wander.
+    static func noSteadyKick(_ seconds: Double) -> LiveFeatures {
+        func pulse(_ group: Int) -> Float {
+            // Onsets where a seeded hash of the 0.1 s slot falls under a share, so the gaps
+            // are random and repeat.
+            let slot = Int(seconds * 10)
+            for back in 0..<6 {
+                let at = slot - back
+                var x = UInt32(truncatingIfNeeded: at &* 31 &+ group &* 7 &+ 11) &* 0x9E37_79B9
+                x ^= x >> 15
+                x &*= 0x85EB_CA6B
+                x ^= x >> 13
+                if Float(x) / 4_294_967_296 < 0.12 {
+                    return Float(exp(-(seconds - Double(at) / 10) / 0.15))
+                }
+            }
+            return 0
+        }
+        let level = Float(0.4 + 0.15 * sin(seconds * 0.21) + 0.05 * sin(seconds * 1.3))
+        return LiveFeatures(
+            bands: SIMD16(repeating: level), level: level,
+            onsets: SIMD3(pulse(0), pulse(1), pulse(2)), isTapped: true)
+    }
+
+    /// What each phrase's downbeat fired, in order: a phrase event, or a drop's burst.
+    static func downbeatEvents(_ frames: [Frame]) -> [(time: Double, event: Director.Event?)] {
+        var found: [(Double, Director.Event?)] = []
+        for (index, frame) in frames.enumerated()
+        where frame.beatBegan && frame.beats % frame.phraseBeats == 0 {
+            // A drop's burst a frame or two before its downbeat counts for it.
+            let near = frames[max(index - 3, 0)...index].compactMap(\.direction.event)
+            found.append(
+                (
+                    frame.time,
+                    near.first { if case .phrase = $0 { true } else { false } }
+                        ?? near.first { $0 == .cue(.drop) }
+                ))
+        }
+        return found
+    }
+
+    @Test func thePatternsDropFiresABurstOnItsDownbeat() {
+        let frames = Self.run(seconds: 50, source: Self.pattern)
+        for drop in [16.0, 32, 48] {
+            let near = frames.filter { abs($0.time - drop) < 0.05 }
+            #expect(near.contains { $0.direction.burst > 0 }, "no burst at \(drop)")
+            #expect(near.contains { $0.direction.event == .cue(.drop) }, "no drop at \(drop)")
+            // The drop's beat is a phrase's downbeat.
+            #expect(
+                near.contains { $0.beatBegan && $0.beats % $0.phraseBeats == 0 },
+                "the drop at \(drop) isn't a downbeat")
+        }
+    }
+
+    @Test(arguments: ["pattern", "no steady kick", "nothing"])
+    func everyPhraseDownbeatFiresSomethingAndNeverTheSameTwice(_ music: String) {
+        let source: (Double) -> LiveFeatures =
+            switch music {
+            case "pattern": Self.pattern
+            case "no steady kick": Self.noSteadyKick
+            default: { _ in .untapped }
+            }
+        let frames = Self.run(seconds: 240, source: source)
+        let events = Self.downbeatEvents(frames)
+        #expect(events.count >= 12, "\(events.count) downbeats")
+        var last: Director.PhraseEvent?
+        for (time, event) in events {
+            switch event {
+            case .phrase(let kind)?:
+                #expect(kind != last, "\(kind.rawValue) twice in a row at \(time)")
+                last = kind
+            case .cue(.drop)?: last = .burst
+            default: Issue.record("nothing fired at the downbeat at \(time)")
+            }
+        }
+    }
+
+    @Test func driftedValuesStayInTheirRangesAndNeverJump() {
+        var base = TuningValues()
+        base[.driftDepth] = 1
+        base[.driftRate] = 4
+        let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
+        let dt = Float(1 / Self.fps)
+        let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
+        #expect(moved.count == 17)
+        for tune in moved {
+            let range = tune.range
+            let span = Float(range.upperBound - range.lowerBound)
+            var steepest: Float = 0
+            var values: [Float] = []
+            for frame in frames {
+                let value = frame.direction.value(of: tune)!
+                #expect(
+                    Double(value) >= range.lowerBound && Double(value) <= range.upperBound,
+                    "\(tune.rawValue) at \(value)")
+                if let last = values.last {
+                    var change = abs(value - last)
+                    // The hue goes around the wheel.
+                    if tune == .baseHue { change = min(change, 1 - change) }
+                    steepest = max(steepest, change)
+                }
+                values.append(value)
+            }
+            // Eased events included, nothing moves more than 3 spans a second.
+            #expect(steepest <= 3 * span * dt, "\(tune.rawValue) stepped \(steepest)")
+            // And everything moved.
+            #expect(values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
+        }
+    }
+
+    @Test func theHueGoesAroundTheWholeWheel() {
+        let frames = Self.run(seconds: 300, source: Self.pattern)
+        var covered = Set<Int>()
+        for frame in frames { covered.insert(Int(frame.direction.baseHue * 12)) }
+        #expect(covered.count == 12, "\(covered.sorted())")
+    }
+
+    @Test func aRunRepeats() {
+        let first = Self.run(seconds: 60, source: Self.noSteadyKick)
+        let second = Self.run(seconds: 60, source: Self.noSteadyKick)
+        #expect(first.map(\.direction) == second.map(\.direction))
+        let reseeded = Self.run(
+            seconds: 60, director: Director(seed: 2), source: Self.noSteadyKick)
+        #expect(first.map(\.direction) != reseeded.map(\.direction))
+    }
+
+    @Test(arguments: [true, false])
+    func lowOccupancyFiresAnEventWithinABound(_ tapped: Bool) throws {
+        let clumpedFrom = 20.0
+        let frames = Self.run(
+            seconds: 40, occupancy: { $0 < clumpedFrom ? 0.3 : 0.02 },
+            source: tapped ? Self.pattern : { _ in .untapped })
+        let unclumps = frames.filter {
+            if case .unclump = $0.direction.event { true } else { false }
+        }
+        #expect(!unclumps.contains { $0.time < clumpedFrom })
+        let first = try #require(unclumps.first)
+        // Four seconds, then the next beat; with nothing tapped, at once.
+        let bound = clumpedFrom + Double(Director.clumpSeconds) + (tapped ? 0.5 : 0) + 2 / Self.fps
+        #expect(first.time <= bound, "first at \(first.time)")
+        #expect(first.direction.burst > 0 || first.direction.comet > 0)
+    }
+
+    @Test func intensityRaisesTheLightAndTheWhite() {
+        let frames = Self.run(seconds: 50, source: Self.pattern)
+        // Near the end of a phrase's loud part, and at the end of its breakdown.
+        let loud = frames.first { abs($0.time - 43.9) < 0.01 }!.direction
+        let quiet = frames.first { abs($0.time - 47.9) < 0.01 }!.direction
+        #expect(loud.light > 1.5 && quiet.light < 0.7, "\(loud.light), \(quiet.light)")
+        #expect(loud.whiteness > 0.3 && quiet.whiteness == 0)
+        #expect(loud.whiteHot < quiet.whiteHot && loud.heat > quiet.heat)
+    }
+
+    @Test func aSectionsDownbeatChangesTheMoodThroughAllFour() {
+        var moods: [Director.Mood] = []
+        var director = Director()
+        var shaping = AudioShaping()
+        for index in 0..<Int(140 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: .untapped, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            if moods.last != director.mood {
+                moods.append(director.mood)
+                // At 120 BPM, a section is 32 s.
+                #expect(
+                    moods.count == 1 || abs(time - 32 * Double(moods.count - 1)) < 0.02,
+                    "\(director.mood) at \(time)")
+            }
+        }
+        #expect(Set(moods) == Set(Director.Mood.allCases), "\(moods)")
+    }
+
+    @Test func withTheDirectorOffTheRendererUsesThePanelsValues() {
+        var base = TuningValues()
+        base[.baseHue] = 0.3
+        let off = DirectedTuning(base: base, direction: nil)
+        for tune in Tune.allCases { #expect(off.float(tune) == base.float(tune)) }
+        var direction = Direction(base: base)
+        direction.baseHue = 0.31234
+        let on = DirectedTuning(base: base, direction: direction)
+        // Not snapped to the parameter's resolution.
+        #expect(on.float(.baseHue) == 0.31234)
+        #expect(on.float(.cohesion) == base.float(.cohesion))
+    }
+}

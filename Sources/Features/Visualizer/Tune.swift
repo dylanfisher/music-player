@@ -23,7 +23,11 @@ enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch
     case burstKick, burstSeconds, burstSpeed, eventAim
-    case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, occupiedDensity
+    case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
+    case spreadLight
+    // The director.
+    case director, driftDepth, driftRate, phraseLength, directorBurst, directorComet
+    case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds
@@ -44,6 +48,7 @@ enum Tune: String, CaseIterable {
         case flock = "Flock"
         case orbs = "Orbs"
         case events = "Spread and Events"
+        case director = "Director"
         case particles = "Particles"
         case orbLight = "Orb Light and Lens"
         case color = "Color"
@@ -219,16 +224,41 @@ enum Tune: String, CaseIterable {
         case .burstSpeed: Self.number("Top speed in a scatter", .events, 1...20, 2.5, "×")
         // How far from the center a burst starts and a comet passes, at most.
         case .eventAim: Self.number("Event aim", .events, 0...1, 0.35, "u")
-        case .cometKick: Self.number("Comet kick", .events, 0...20, 10, "u/s")
+        case .cometKick: Self.number("Comet kick", .events, 0...20, 16, "u/s")
         // The share of a comet's kick that drags along its path, the rest pushing out.
         case .cometDrag: Self.number("Comet drag", .events, 0...1, 0.35)
         case .cometRadius: Self.number("Comet radius", .events, 0.05...0.6, 0.35, "u")
         // How far behind its head a comet keeps pushing, fading to nothing at the end.
         case .cometWake: Self.number("Comet wake", .events, 0...3, 1, "u")
         case .cometSeconds: Self.number("Comet crossing time", .events, 0.3...4, 1, "s")
+        // How much brighter, and whiter, the particles at a comet's head are.
+        case .cometGlow: Self.number("Comet head light", .events, 0...20, 6, "×")
         // A cell counts toward the occupancy from this density, over the mean of a full
         // sphere.
         case .occupiedDensity: Self.number("Occupied cell density", .events, 0.05...4, 0.25)
+        // The same light spread over more of the picture dims it, so the brightness rises
+        // with the occupancy over the ribbons' to this power.
+        case .spreadLight: Self.number("Light follows occupancy", .events, 0...2, 1.5)
+
+        // The values the director moves around the panel's, how far and how fast, and how
+        // hard its events hit (ADR 0246).
+        case .director: Self.toggle("Director", .director)
+        case .driftDepth: Self.number("Drift depth", .director, 0...1, 0.6)
+        case .driftRate: Self.number("Drift rate", .director, 0...4, 1, "×")
+        case .phraseLength: Self.choice("Phrase length", .director, PhraseLength.beats16)
+        case .directorBurst: Self.number("Phrase and drop bursts", .director, 0...2, 1, "×")
+        case .directorComet: Self.number("Phrase comets", .director, 0...2, 1, "×")
+        // How far a phrase's jump of hue, flip or change of spread goes.
+        case .directorShift: Self.number("Phrase shifts", .director, 0...2, 1, "×")
+        case .barAccent: Self.number("Bar accent", .director, 0...1, 0.5)
+        // Under this occupancy for four seconds the flock is clumped, and an event breaks
+        // it up.
+        case .clumpOccupancy: Self.number("Clumped below occupancy", .director, 0...0.5, 0.1)
+        // In stops: at 1 the most intense part of a song is twice as bright as its middle
+        // and the least half.
+        case .intensityLight:
+            Self.number("Intensity to brightness", .director, 0...2, 1, "stops")
+        case .intensityWhite: Self.number("Intensity to whiteness", .director, 0...1, 0.6)
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, more where fewer particles fill the picture,
@@ -351,6 +381,16 @@ enum AudioMode: String, TuneChoice {
         case .pattern: "Test pattern"
         }
     }
+}
+
+/// How many beats a phrase of the director's runs.
+enum PhraseLength: String, TuneChoice {
+    case beats8 = "8"
+    case beats16 = "16"
+    case beats32 = "32"
+
+    var label: String { "\(rawValue) beats" }
+    var beats: Int { Int(rawValue)! }
 }
 
 /// How many particles to draw: the device's tier, or a fixed count.

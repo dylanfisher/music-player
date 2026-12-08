@@ -252,7 +252,7 @@ enum FlockShaders {
             float crowd = saturate(velocity.w / u.steer.z - 1.0);
             float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
             float spread = 0.6 + 0.8 * stored.w;
-            return mix(hue, float3(1.0), u.look.z * heat)
+            return mix(hue, float3(1.0), saturate(u.look.z * heat + u.limits.w))
                 * (fade * spread * (0.4 + 1.2 * speed));
         }
 
@@ -304,6 +304,7 @@ enum FlockShaders {
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = 0.0;
+            float glow = 0.0;
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0) continue;
@@ -328,6 +329,10 @@ enum FlockShaders {
                 acceleration += near * (comet.direction.w * aside / max(length(aside), 1e-4)
                                         + comet.shape.x * comet.direction.xyz);
                 hit = max(hit, comet.shape.y * near);
+                // Around the head, out past its radius, lit and whitened past any hit so the
+                // comet shows.
+                float head = length(offset) / (1.5 * comet.head.w);
+                glow = max(glow, comet.shape.w * exp(-head * head));
             }
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
@@ -359,7 +364,8 @@ enum FlockShaders {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs);
             float brightest = max(light.r, max(light.g, light.b));
-            light = mix(light, float3(brightest), u.flock.w * struck) * (1.0 + u.hits.z * struck);
+            light = mix(light, float3(brightest), saturate(u.flock.w * struck + 0.25 * glow))
+                * (1.0 + u.hits.z * struck + glow);
             lights[id] = half4(half3(light), half(struck));
         }
 

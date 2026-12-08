@@ -60,7 +60,7 @@ struct Orbs {
     /// `dt`, so the force field around it changes over the attack instead of in one frame.
     mutating func update(
         _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
-        tuning: TuningValues
+        tuning: some TuningReading
     ) {
         // With no time to ease over, the value follows at once, except in a step of zero,
         // which changes nothing.

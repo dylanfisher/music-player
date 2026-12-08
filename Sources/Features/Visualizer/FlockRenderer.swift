@@ -92,6 +92,13 @@ final class FlockRenderer {
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
     var events = FlockEvents()
+    /// Moves the values around the panel's and starts events while `.director` is on
+    /// (ADR 0246).
+    private(set) var director = Director()
+    /// What the director gave the last frame, nil with it off.
+    private(set) var direction: Direction?
+    /// What the brightness is multiplied by for the occupancy, eased.
+    private(set) var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
     private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
@@ -106,8 +113,13 @@ final class FlockRenderer {
     private var streakSeconds: Float = 1.0 / 60
     private var huePhase: Float = 0
     private var cameraAngle: Float = 0
-    /// The values the next frame uses (ADR 0245).
+    /// The values the next frame uses (ADR 0245), and the director's base.
     var tuning = TuningValues()
+    /// The occupancy of the ribbons at the defaults, over which the light rises.
+    static let ribbonOccupancy: Float = 0.2
+    /// The most the occupancy raises the light, and how long the light takes to follow it.
+    static let mostOccupancyLight: Float = 5
+    static let occupancyLightSeconds: Float = 0.4
 
     /// The device to draw with, or why there's none.
     static func systemDevice() throws -> MTLDevice {
@@ -474,7 +486,25 @@ final class FlockRenderer {
     private func makeUniforms(
         _ features: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
     ) -> FlockUniforms {
-        let t = tuning
+        let base = tuning
+        if base.isOn(.director) {
+            direction = director.step(
+                features: features, occupancy: occupancy, dt: dt, base: base)
+        } else {
+            direction = nil
+        }
+        let t = DirectedTuning(base: base, direction: direction)
+        if dt > 0 {
+            // A burst throws much of the flock out of the sphere, where the count doesn't
+            // look, so its scatter counts as filling the sphere, and so it does before the
+            // first count.
+            let scattered =
+                Self.ribbonOccupancy + (1 - Self.ribbonOccupancy) * events.scatter
+            let target = Self.occupancyLight(
+                max(occupancy ?? 0, scattered), power: t.float(.spreadLight))
+            occupancyLight +=
+                (target - occupancyLight) * (1 - exp(-dt / Self.occupancyLightSeconds))
+        }
         let cells = Float(Self.gridCells)
         let cellWidth = 2 * Self.gridHalfWidth / cells
         let sphereCells =
@@ -486,11 +516,16 @@ final class FlockRenderer {
         if dt > 0 { streakSeconds = dt }
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
-        if t.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
+        if base.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
         orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
-        events.advance(dt: dt, tuning: t)
+        events.advance(dt: dt, tuning: base)
         events.follow(
             onsets: features.isTapped ? features.onsets : .zero, orbs: orbs.orbs, dt: dt)
+        if let direction {
+            events.startBurst(size: direction.burst)
+            events.startComet(size: direction.comet)
+            events.startShock(at: orbs.orbs[0].position, size: direction.shock)
+        }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
         let beat = orbs.orbs[0].screen.w
@@ -521,14 +556,14 @@ final class FlockRenderer {
             t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
             * (1 + (t.float(.burstSpeed) - 1) * scatter)
         let forces =
-            t.isOn(.orbForces)
+            base.isOn(.orbForces)
             ? SIMD4(
                 t.float(.orbAttraction) * loose, t.float(.orbRepulsion),
-                t.float(.orbSpin) * loose, t.float(.onsetKick)) : .zero
+                t.float(.orbSpin) * loose * (direction?.spin ?? 1), t.float(.onsetKick)) : .zero
         let settle =
             t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread
-        let drawsOrbs: Float = t.isOn(.orbDrawing) ? 1 : 0
-        let lens: Float = t.isOn(.lens) ? 1 : 0
+        let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
+        let lens: Float = base.isOn(.lens) ? 1 : 0
         let distance = t.float(.cameraDistance)
         return FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
@@ -539,10 +574,11 @@ final class FlockRenderer {
                 dt, topSpeed, min(t.float(.lowestSpeed) * loose, topSpeed), seconds + dt),
             bounds: SIMD4(
                 Self.sphereRadius, t.float(.boundPull), sphereCells / count,
-                t.float(.flowSpeed) * toward(.spreadFlowSpeed)),
+                t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
             viewProjection: viewProjection,
             look: SIMD4(
-                t.float(.brightness) * share * (1 + t.float(.beatPulse) * beat), streak,
+                t.float(.brightness) * share * (1 + t.float(.beatPulse) * beat)
+                    * (direction?.light ?? 1) * occupancyLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
                 sceneWidth, sceneHeight, distance - Self.sphereRadius,
@@ -566,12 +602,21 @@ final class FlockRenderer {
                 t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),
                 t.float(.hitWhite)),
             draw: SIMD4(
-                t.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
-            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, streakSeconds, 0),
+                base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
+                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
+            limits: SIMD4(
+                t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
+                direction?.whiteness ?? 0),
             hits: SIMD4(
                 exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
                 t.float(.occupiedDensity)))
+    }
+
+    /// What the brightness is multiplied by at `occupancy`: the same light spread over more
+    /// of the picture dims it, so it rises with the occupancy over the ribbons' to `power`,
+    /// and never falls below 1, since a clump is already bright.
+    static func occupancyLight(_ occupancy: Float, power: Float) -> Float {
+        min(max(pow(occupancy / ribbonOccupancy, power), 1), mostOccupancyLight)
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.

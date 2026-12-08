@@ -17,6 +17,8 @@ import simd
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
         made.tuning = tuning
+        // What these tests check is the panel's values at work, with nothing moving them.
+        made.tuning[.director] = 0
         return made
     }
 

@@ -22,6 +22,8 @@ import simd
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning = tuning
+        // What these tests check is the panel's values at work, with nothing moving them.
+        made.tuning[.director] = 0
         return made
     }
 
@@ -265,5 +267,87 @@ import simd
         let share = try #require(renderer.occupancy)
         #expect(share > 0 && share <= 1)
         #expect(abs(share - (try renderer.readOccupancy())) < 1e-6)
+    }
+
+    // MARK: Light and the director
+
+    /// The light a frame of `renderer` adds up to, drawn with no step.
+    private func frameLight(_ renderer: FlockRenderer) throws -> Float {
+        let target = try renderer.makeTarget(width: 96, height: 64)
+        let commands = try #require(renderer.makeCommandBuffer())
+        renderer.encodeFrame(into: target, features: Self.quiet, dt: 0, headroom: 1, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        let pixels = try renderer.pixels(of: target)
+        // The color, not the alpha the last pass sets to 1.
+        return pixels.indices.reduce(0) { $1 % 4 == 3 ? $0 : $0 + pixels[$1] }
+    }
+
+    @Test func theOccupancysLightRisesOverTheRibbonsAndStopsAtItsMost() {
+        let power = TuningValues().float(.spreadLight)
+        #expect(FlockRenderer.occupancyLight(FlockRenderer.ribbonOccupancy, power: power) == 1)
+        #expect(FlockRenderer.occupancyLight(0.05, power: power) == 1)
+        #expect(FlockRenderer.occupancyLight(0.4, power: power) > 2)
+        #expect(
+            FlockRenderer.occupancyLight(1, power: 2) == FlockRenderer.mostOccupancyLight)
+        #expect(FlockRenderer.occupancyLight(0.9, power: 0) == 1)
+    }
+
+    /// A field at spread 1 spreads the same light over more of the picture, and the light
+    /// rises to make up for it once the occupancy counts arrive.
+    @Test func theLightKeepsUpWithTheSpread() throws {
+        func light(follows: Bool) throws -> Float {
+            var tuning = TuningValues()
+            tuning[.spread] = 1
+            // Dim, so the tone curve doesn't hold either picture at white.
+            tuning[.brightness] = Tune.brightness.range.lowerBound
+            if !follows { tuning[.spreadLight] = 0 }
+            let renderer = try renderer(particles: Self.fieldParticles, tuning)
+            // A buffer a frame, as the view commits them, so the counts arrive.
+            for index in 0..<600 {
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeStep(features: Self.quiet, dt: Self.step, on: commands)
+                commands.commit()
+                if index % 30 == 29 { commands.waitUntilCompleted() }
+            }
+            return try frameLight(renderer)
+        }
+        let fixed = try light(follows: false)
+        let following = try light(follows: true)
+        #expect(following > fixed * 2.5, "\(following) against \(fixed)")
+    }
+
+    /// A burst's scatter raises the light at once, before the counts see it.
+    @Test func aBurstsScatterRaisesTheLight() throws {
+        let renderer = try renderer()
+        try step(renderer, 300)
+        #expect(renderer.occupancyLight < 1.01)
+        try step(renderer, 60) { $0.events.startBurst(size: 1) }
+        #expect(renderer.occupancyLight > 2, "\(renderer.occupancyLight)")
+    }
+
+    @Test func aCometsHeadIsLit() throws {
+        let steps = Int(TuningValues().float(.cometSeconds) / 2 / Self.step)
+        func light(glow: Bool) throws -> Float {
+            var tuning = TuningValues()
+            if !glow { tuning[.cometGlow] = 0 }
+            let renderer = try renderer(tuning)
+            try step(renderer, 300)
+            try step(renderer, steps) { $0.events.startComet(size: 1) }
+            return try frameLight(renderer)
+        }
+        let dark = try light(glow: false)
+        let lit = try light(glow: true)
+        #expect(lit > dark * 1.05, "\(lit) against \(dark)")
+    }
+
+    @Test func theDirectorRunsOnlyWhileItsOn() throws {
+        let renderer = try renderer()
+        try step(renderer, 2)
+        #expect(renderer.direction == nil)
+        renderer.tuning[.director] = 1
+        try step(renderer, 2)
+        let direction = try #require(renderer.direction)
+        #expect(direction != Direction(base: renderer.tuning))
     }
 }
