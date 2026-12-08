@@ -431,6 +431,71 @@ detail of each item.
 - [ ] **Code review** of phase 84's 52 commits, which landed without one: `/code-review high`
       on `5fb2cabe..` the landing commit, its confirmed findings fixed.
 
+### 99. A particle visualizer (exploration)
+
+Asked for on 2026-12-07: an MVP of a visualizer in the manner of Robert Hodgin's Magnetosphere
+2.0 (a flock of particles that a few audio-driven orbs push around), lean, with no new
+dependencies, and in HDR on a display that has the headroom. It is an exploration: the branch
+`phase/99-visualizer` stays off main until the owner has seen it, so it gets no version bump
+and no full gate, and its ADRs (0243, 0244) are renumbered if main takes those numbers first.
+
+Decided up front, each recorded in its part's ADR:
+
+- **System frameworks only:** Metal, MetalKit and QuartzCore beside Accelerate. Shaders are
+  Metal source in a Swift string, compiled at window open with `makeLibrary(source:)`, since
+  `swift build` compiles no `.metal` file; a compile error is thrown and shown.
+- **The tap is on the producer side**, as the Later note on a live visualizer asked: the IO
+  proc and `HALRender` don't change. The reader delays what it reads to what the device has
+  consumed, so the picture follows the sound and not the ring's fill.
+- **No neighbor search:** particles are splatted into a coarse 3D grid of density and
+  velocity, and each particle steers by sampling it, so the cost is linear in the count.
+- **HDR is the same picture with more room:** the scene is linear light in a half-float
+  target, and the last pass maps it to the screen's current headroom, 1 on an SDR screen.
+- **Not in the MVP:** UPnP output and DoP have nothing tapped, and the flock drifts unforced;
+  no settings, presets or bloom chain.
+
+- [ ] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
+      producer in `HALOutput` copies the PCM it queues for the device, downmixed to mono
+      Float32, into a second `RingBuffer`, and tells the reader which of it has played
+      (`HALRenderConsumedBytes` against its own written count). Nothing is copied while
+      no one asks, and nothing for an opaque (DoP) stream. In `Analysis`, a live analyzer
+      turns what has played into a frame of features at any rate up to the display's: a
+      1024-point vDSP FFT, 16 log bands from 30 Hz to 16 kHz smoothed with a fast attack and
+      slow release, a level, and onsets for low, mid and high from spectral flux over an
+      adaptive threshold, each as a pulse that decays. Tests on generated signals: a sine
+      lands in its band, a click train's onsets land within a frame of the clicks, silence
+      gives none, the delay follows the consumed count, and a seek or format change drops
+      what was tapped before it. A bench row for CPU while 24/192 plays with the tap on.
+- [ ] **99b. The window, the Metal pipeline and the flock** (ADR 0244). A `Visualizer`
+      feature and a Show Visualizer command, its window an `MTKView` that draws at the
+      screen's rate and pauses while occluded, miniaturized or closed, and turns the tap on
+      only while it draws. Particle state lives in private Metal buffers; each frame splats
+      density and velocity into the grid, a compute pass steers each particle by alignment,
+      cohesion and separation sampled from it, and the particles are drawn as additive
+      points into an `rgba16Float` target. The drawable is `rgba16Float` in an extended
+      linear color space with `wantsExtendedDynamicRangeContent`, and the last pass maps
+      to the headroom `NSScreen` reports, read again when the window changes screens or
+      the screen's parameters change. The count is a tier by device: 1,000,000 on Apple
+      silicon, 150,000 otherwise, until the old Mac is measured. Audio in this part only
+      scales speed and brightness by the level and bands. Tests render frames offscreen
+      from generated features: the output is finite and not black, particles stay in their
+      bounds over 600 steps, headroom 1 never writes above 1 and headroom 4 does, and the
+      view model's pause rules. `--snapshot-of visualizer` for the layout check.
+- [ ] **99c. The orbs and the picture.** Three to five orbs, one per band group, each with a
+      position on a slow path, a spin axis and a strength its group's onset pulse kicks.
+      The steering pass adds each orb's repulsion, attraction and rotation about its axis.
+      The last pass draws the orbs analytically (no sprites, so nothing is depth-sorted),
+      bends the particle image around each as a lens, and adds a radial burst on an onset,
+      its peak above 1 where the screen has headroom. Color by speed and by the band
+      group of the nearest orb. If frames run late for 2 s the count halves, to a floor.
+      Tests: the force model's directions and falloff in Swift against the shader's
+      constants (one definition, passed as uniforms), an onset raises the burst, and the
+      halving rule on an injected clock.
+- [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
+      open, in a window and full screen: highlights brighter than white UI, no banding,
+      motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
+      150,000 particles, read from the window's debug line, and whether the fans come on.
+
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
