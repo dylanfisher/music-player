@@ -140,6 +140,43 @@ import simd
         #expect(pixels.allSatisfy { $0.isFinite })
     }
 
+    /// A frame with no step draws the flock where it is, and drawing it again changes nothing,
+    /// in the picture or in the particles.
+    @Test(arguments: StreakMode.allCases)
+    func aFrameWithNoStepIsStillAndRepeats(_ mode: StreakMode) throws {
+        let renderer = try renderer(values(streaks: mode))
+        _ = try frame(renderer, steps: 20, features: Self.loud, headroom: 1)
+        let before = try renderer.readPositions()
+        func still() throws -> [Float] {
+            let target = try renderer.makeTarget(width: 96, height: 64)
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: Self.loud, dt: 0, headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            #expect(commands.error == nil)
+            return try renderer.pixels(of: target)
+        }
+        let first = try still()
+        var last = first
+        for _ in 0..<5 { last = try still() }
+        #expect(first.allSatisfy { $0.isFinite })
+        #expect(try renderer.readPositions() == before)
+        let lit = stride(from: 0, to: first.count, by: 4).filter { first[$0 + 2] > 0.01 }.count
+        #expect(lit > first.count / 4 / 50, "only \(lit) pixels lit")
+        let drift = zip(first, last).map { abs($0 - $1) }.max() ?? .nan
+        #expect(drift < 1e-3, "differs by \(drift)")
+    }
+
+    @Test func aFailedRebuildLeavesTheParticlesItHad() throws {
+        let renderer = try renderer()
+        #expect(throws: VisualizerError.self) { try renderer.rebuild(capacity: 1 << 40) }
+        #expect(renderer.capacity == Self.particles)
+        #expect(renderer.particleCount == Self.particles)
+        #expect(try renderer.readPositions().count == Self.particles)
+        renderer.reduce(to: Self.particles / 2)
+    }
+
     @Test func theFlockStaysInItsBoundsFor600Steps() throws {
         let renderer = try renderer()
         let commands = try #require(renderer.makeCommandBuffer())

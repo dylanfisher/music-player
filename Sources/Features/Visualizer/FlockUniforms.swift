@@ -47,6 +47,7 @@ struct FlockUniforms {
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
     /// with the nearest pixel, 0 to filter it.
     var draw: SIMD4<Float>
-    /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp.
+    /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
+    /// z: the seconds a velocity streak spans.
     var limits: SIMD4<Float>
 }

@@ -71,6 +71,8 @@ final class FlockRenderer {
     /// The orbs' clock, which runs at the path speed; the hue's phase in turns of its swing;
     /// the camera's angle. Each is kept apart so a change of its rate doesn't make it jump.
     private var orbSeconds: Float = 0
+    /// The last step that moved the flock, which a velocity streak spans.
+    private var streakSeconds: Float = 1.0 / 60
     private var huePhase: Float = 0
     private var cameraAngle: Float = 0
     /// The values the next frame uses (ADR 0245).
@@ -210,11 +212,18 @@ final class FlockRenderer {
     /// change of the Particles parameter.
     func rebuild(capacity count: Int) throws {
         precondition(count > 0, "\(count) particles")
-        (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
-        capacity = count
-        particleCount = count
-        trailWeight = 0
-        try seed()
+        let kept = (positions, velocities, previous, lights, capacity, particleCount, trailWeight)
+        do {
+            (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
+            capacity = count
+            particleCount = count
+            trailWeight = 0
+            try seed()
+        } catch {
+            // A failed rebuild leaves the particles it had, so the caller's count still fits.
+            (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
+            throw error
+        }
     }
 
     func makeCommandBuffer() -> MTLCommandBuffer? { queue.makeCommandBuffer() }
@@ -245,7 +254,9 @@ final class FlockRenderer {
         // The scene is a running average of the frames, so a particle leaves a trail that
         // fades over `trailSeconds`: what it holds is scaled down and the new frame added at
         // the weight that keeps the average's light the same, all of it for the first frame.
-        let keep = tuning.isOn(.trails) ? exp(-dt / tuning.float(.trailSeconds)) : 0
+        // A step of zero draws the same flock again, and adding it to the average would only
+        // grow the average's weight, so it starts the average over with this one frame.
+        let keep = tuning.isOn(.trails) && dt > 0 ? exp(-dt / tuning.float(.trailSeconds)) : 0
         let held = trailWeight * keep
         trailWeight = held + 1
         uniforms.look.x /= trailWeight
@@ -386,6 +397,8 @@ final class FlockRenderer {
             / (cellWidth * cellWidth * cellWidth)
         let count = Float(particleCount)
         let room = max(headroom, 1)
+        // A velocity streak spans the last step that moved, so a still flock keeps it.
+        if dt > 0 { streakSeconds = dt }
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
         if t.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
@@ -442,7 +455,7 @@ final class FlockRenderer {
             draw: SIMD4(
                 t.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
                 t.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
-            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, 0, 0))
+            limits: SIMD4(t.float(.speedDrag), t.isOn(.softLimits) ? 1 : 0, streakSeconds, 0))
     }
 
     /// Puts each orb's center and radius on the target, in pixels from the top left.

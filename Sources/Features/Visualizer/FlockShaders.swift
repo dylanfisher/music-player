@@ -239,10 +239,11 @@ enum FlockShaders {
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
-            previous[id] = stored;
             float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
             float dt = u.motion.x;
+            // A step of zero redraws a still flock, which must keep its last streaks.
+            if (dt > 0.0) previous[id] = stored;
 
             float4 here = gridAt(p, atlas, u);
             float density = here.a;
@@ -301,7 +302,7 @@ enum FlockShaders {
         // frame meets the streak drawn the frame before.
         static float3 streakTail(float3 p, float4 velocity, float3 before,
                                  constant FlockUniforms &u) {
-            if (u.draw.x < 0.5) return p - velocity.xyz * (u.motion.x * u.look.y);
+            if (u.draw.x < 0.5) return p - velocity.xyz * (u.limits.z * u.look.y);
             return p - (p - before) * u.look.y;
         }
 

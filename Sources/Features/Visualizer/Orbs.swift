@@ -59,7 +59,11 @@ struct Orbs {
         _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
         tuning: TuningValues
     ) {
-        func eased(_ seconds: Float) -> Float { seconds > 0 ? 1 - exp(-dt / seconds) : 1 }
+        // With no time to ease over, the value follows at once, except in a step of zero,
+        // which changes nothing.
+        func eased(_ seconds: Float) -> Float {
+            seconds > 0 ? 1 - exp(-dt / seconds) : (dt > 0 ? 1 : 0)
+        }
         let energyShare = eased(tuning.float(.orbEase))
         let pulseShare = eased(tuning.float(.orbAttack))
         let hue =
