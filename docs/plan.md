@@ -598,6 +598,80 @@ Decided up front, each recorded in its part's ADR:
         timestep modes, the frame statistics, the pattern, A/B, each streak mode renders, the
         joined lines meet, headroom 1 at the brightness extremes. The clip takes
         `VISUALIZER_SETTINGS`; GPU ms per streak mode at 1,000,000 particles. ADR 0245.
+- [ ] **99e. Events the flock can't ignore, and the look the owner tuned** (ADR 0246). The
+      owner, on 2026-12-08, with the settings they liked (no trails, a close camera, joined
+      lines): the picture should show the beat without the lens, break the flock up when it
+      clumps, sometimes fill the whole picture like a field of sand, be hit by something like
+      a comet, and never smear the scene's edge pixels across the picture.
+      - **Defaults:** trails, lens and orb drawing off. The owner's pasted values become the
+        defaults for the look and motion (streaks joined, the flock, orb, particle, color and
+        knee values, camera distance 1.5 and field of view 1.221), but not the ones that
+        guard a slower Mac (particles stays the tier, the scene cap and halving stay on) and
+        not camera orbit, which stays on at the slow default.
+      - **The smear:** reproduce it first with the owner's values in a still. Read from the
+        code, the last pass samples the scene at a bent position with `clamp_to_edge`, so a
+        lens that reaches past the edge repeats the edge column, and an orb at or behind the
+        near plane gets a huge radius on the target. A sample outside the scene is black, and
+        an orb closer than the near plane draws nothing and bends nothing.
+      - **Shocks:** a small fixed array the shaders read like the orbs. A shock is a shell
+        that leaves a center and widens; as it passes a particle it kicks it outward and
+        lights it, so a beat reads as a ring of light and motion going through the flock.
+        Each low onset starts one at the low orb, sized by the onset; mid and high onsets
+        start weaker ones at their orbs. A small brightness pulse and a camera punch (the
+        field of view easing in a few percent and back) ride the low onset too. Each has its
+        own parameter and all are 0-able.
+      - **Bursts:** a big shock from the flock's center, or a point near it, with a scatter
+        that outlasts it: for a few seconds cohesion, the centering pull and the orbs'
+        attraction fall toward 0 and the speed limit rises, then ease back. It must work
+        with the hard speed clamp as well as the soft limits.
+      - **Comets:** a body that crosses the volume on a straight line in about a second,
+        pushing particles away from it and dragging them along its path, so it tears a
+        channel through the flock and throws what it hits far.
+      - **Spread:** one parameter, 0 the ribbons of now, 1 a field: cohesion, the orbs'
+        attraction and spin, alignment and the centering pull fall, separation rises, the
+        flow gets finer and weaker and the lowest speed falls, so particles fill the volume
+        evenly and nearly rest, and shocks cross them like waves in sand.
+      - **Occupancy:** the share of grid cells inside the sphere that hold particles, read
+        from the atlas about twice a second without stalling a frame, for the panel and for
+        99f's director.
+      - Keys in the visualizer window fire a shock, a burst and a comet by hand; the test
+        pattern gains a 32-beat phrase with a breakdown and a drop. Tests on the GPU: a shock
+        moves particles outward only near its shell and raises their light, a burst raises
+        the occupancy and it stays raised through the scatter, a comet moves the particles
+        on its path along it, spread 1 gives a higher occupancy than spread 0 after the same
+        steps, a bent sample outside the scene is black, an orb behind the camera draws
+        nothing. The clip renders stills of each event. GPU ms a frame before and after.
+- [ ] **99f. The director** (ADR 0246). Nothing in the picture stays put: a `Director`,
+      values in and values out with no AppKit or Metal, reads the features and the occupancy
+      each frame and gives the renderer the values to use, around the ones the panel holds,
+      and the events to start.
+      - **The beat clock:** tempo and phase from the low onsets (intervals folded into 70 to
+        180 BPM, the phase pulled to each onset), counting beats, bars of 4, phrases of 16 and
+        sections of 64. With no steady tempo it counts the onsets themselves; with nothing
+        tapped it runs at 120.
+      - **Cues above the beat:** a breakdown (the low bands well under their average of the
+        last several seconds for two beats or more) and the drop that ends it, a surge of
+        level over its long average, sound after silence. A drop fires a burst on its beat.
+      - **Phrases:** something obvious happens on the downbeat of every phrase, chosen from
+        a comet, a burst, a jump of hue, a flip of the orbs' spin or the flow, a change of
+        spread; a section's downbeat changes the mood (ribbons, field, vortex, shells), eased
+        over a bar. Bars get a small accent. No two phrases in a row do the same.
+      - **Drift:** between the downbeats the spread, the pace, the orbs' pull and spin, the
+        flow, the streak length, the camera's distance, field of view and orbit, the base hue
+        around the whole wheel, the hue band and step, and the saturation each wander
+        smoothly on a clock whose own rate wanders and follows the music: faster when loud,
+        slow in a breakdown.
+      - **Unclumping:** occupancy low for four seconds fires a burst or a comet on the next
+        beat, and with no audio a timer does.
+      - The panel gets a Director section (on by default, the depth of the drift, its rate,
+        the phrase length, each event's strength) and readouts of the tempo, the beat, bar
+        and phrase, the mood and the last event. Holding D shows the defaults with the
+        director still running. Tests: the clock finds 100, 120, 128, 140 and 174 BPM from
+        onsets with jitter and a missed beat, and keeps counting through a breakdown; the
+        pattern's drop fires a burst on its downbeat; every phrase downbeat fires something
+        and never the same twice; drifted values stay in their ranges and never jump between
+        frames outside an event; a run repeats from the same inputs; low occupancy fires an
+        event within a bound.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
