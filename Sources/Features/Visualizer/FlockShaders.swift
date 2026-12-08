@@ -358,6 +358,16 @@ enum FlockShaders {
             else if (speed < u.motion.z) v = speed > 1e-6 ? v * (u.motion.z / speed)
                                                           : float3(0, 0, u.motion.z);
             p += v * dt;
+            // A hit at the top speeds can carry a particle several units in a step, past the
+            // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
+            // the speed along it.
+            float reach = 0.98 * u.grid.z;
+            float far = length(p);
+            if (far > reach) {
+                float3 outward = p / far;
+                p = outward * reach;
+                v -= max(dot(v, outward), 0.0) * outward;
+            }
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.

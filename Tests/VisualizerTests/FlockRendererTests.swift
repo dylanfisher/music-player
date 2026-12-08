@@ -209,6 +209,31 @@ import simd
         #expect(spread > 0.1)
     }
 
+    /// With the hit and scatter speeds at their top and nothing pulling back at the bounds, a
+    /// burst leaves every position and velocity finite, and the flock back inside the grid
+    /// within a few seconds.
+    @Test func aBurstAtTheTopSpeedsComesBackInsideTheGrid() throws {
+        var tuning = TuningValues()
+        tuning[.hitSpeed] = Tune.hitSpeed.range.upperBound
+        tuning[.burstSpeed] = Tune.burstSpeed.range.upperBound
+        tuning[.boundPull] = Tune.boundPull.range.lowerBound
+        let renderer = try renderer(tuning)
+        renderer.events.startBurst(size: 1)
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<(60 * 6) {
+            renderer.encodeStep(features: Self.loud, dt: 1.0 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil)
+        let positions = try renderer.readPositions()
+        #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        let velocities = try renderer.readVelocities()
+        #expect(velocities.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        let farthest = positions.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.max() ?? .nan
+        #expect(farthest < FlockRenderer.gridHalfWidth, "one is \(farthest) out")
+    }
+
     @Test func headroomOneWritesNothingAboveOneAndFourDoes() throws {
         let sdr = try frame(renderer(Self.drawnOrbs), steps: 120, features: Self.loud, headroom: 1)
         let sdrPeak = sdr.max() ?? .nan
