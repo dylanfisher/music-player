@@ -1067,11 +1067,9 @@ Decided up front, each recorded in its part's ADR:
         shader; Melody Color and the hue order, with rows and help; the harness's note,
         confidence and palette in use.
       - ADR 0250; the GPU's time with the banks at 1 and 2 million.
-- **Maybe later** (the owner, on 2026-12-09, cut both for now). Stereo: the tap carries
-  left and right while a panel option is on, and the two sides push the two sides of the
-  field. Depth of field and bloom: far particles larger and fainter, and the brightest
-  light spreading; if built, a particle in focus stays one crisp pixel and a trail gets
-  no glow.
+- **Maybe later** (the owner, on 2026-12-09, cut depth of field and bloom for now; stereo moved
+  to 99w). Depth of field and bloom: far particles larger and fainter, and the brightest light
+  spreading; if built, a particle in focus stays one crisp pixel and a trail gets no glow.
 - [x] **99l. The performance pass** (ADR 0251). The owner's goal: a steady 120 fps at 2
       million particles. After everything above: measure the CPU and the GPU time of a
       frame, pass by pass (splat, steer, draw, each post pass), at 2 million with every
@@ -1191,6 +1189,177 @@ Decided up front, each recorded in its part's ADR:
       - Checked at 1 and 2 million particles, in mono and in the hues, with and without
         trails: stills from the front, the side and the back, a recording, and the GPU's
         time against the field without the bust (budget: under 0.5 ms more at 2 million).
+- [ ] **99p. Baseline fixes: frame-rate drop, timing, SDR, classical and idle** (ADR 0255).
+      Fixes and foundational adjustments from the owner's 2026-12-09 listening notes before
+      adding larger features:
+      - **Frame-rate drop on heavy hits**: reproduce the FPS drop between big explosions,
+        camera cuts and comet hits (observed on Caspa's "Louder") in `FlockPerfTests`, identify
+        the GPU/CPU cause (e.g., tile-list overflow or long-streak spikes during bursts/comets
+        or camera-cut stalls), fix it and keep a regression test under the 8.33 ms budget.
+      - **Transitions land on the change, not early**: audit `SongPlan` lead/announcement,
+        `BeatClock` phase/latency nudge and `LookDirector` crossfade start so big camera moves,
+        morphs and drop events fire on the actual beat/section change instead of ahead of it.
+      - **Classical and wide-dynamic-range tracks**: keep quiet acoustic passages (like
+        Beethoven's Op. 74 string quartet) clearly lit and detailed instead of nearly black,
+        and scale visual reaction to relative dynamic contrast so an abrupt loud bow stroke
+        out of a quiet passage triggers a dramatic change.
+      - **Non-HDR (SDR) screen headroom**: when screen headroom is 1.0 (SDR), lower baseline
+        particle exposure relative to peaks so highlights still stand out against the flock
+        without clipping the whole frame.
+      - **Track changes, varied resting spread and living idle**: always transition into a new
+        look on a track change (dissolving through haze or flowing into the next track's first
+        look timed to gap/crossfade); vary the opening/resting particle state so tracks
+        sometimes settle into sand/haze/fog spread instead of tight clumps; when paused or
+        idle, ease into a slow, mellow, living sleep state that wakes on the first note.
+      Implementation plan:
+      - Reproduce the burst+comet+cut frame spike in `FlockPerfTests` and trace GPU pass times
+        and tile-list growth; cap/balance the spike without dropping visual punch.
+      - Audit and test transition timing in `SongPlan`, `Director` and `LookDirector`: confirm
+        planned drops, section looks and cuts fire on or after the boundary beat, never early.
+      - Add relative-contrast dynamic boost and a quiet-acoustic visibility floor in
+        `TrackCharacter`, `Intensity` and `Ambience` (tested on quiet-to-fortissimo generated
+        stand-ins).
+      - Add an SDR headroom contrast curve in `FlockDrawShaders` / `FlockRendererUniforms`
+        (tested on headroom 1.0 vs 4.0 readbacks).
+      - Add track-change forced look transitions, seeded resting spread (clumps vs sand/haze),
+        and a dedicated `IdleSleep` helper driven by `Director` while paused/idle. Keep
+        `Director.swift` and `FlockRenderer.swift` under 1,000 lines. ADR 0255.
+- [ ] **99q. Full 360° camera, rhythmic cuts, smooth tweens and shape-aware framing**
+      (ADR 0256).
+      - **Full 360° X and Y orbit**: replace the fixed-up `lookAt` camera in `FlockCamera` with
+        a quaternion / carried-up frame and an independent elevation angle that drifts or is
+        directed freely over the poles and underneath without flipping. Check world-Y
+        assumptions in the haze layers and formations.
+      - **Rhythmic jumps vs. fast tweens**: replace isolated abrupt cuts in `CameraCuts` with
+        two intentional modes: beat-locked jump sequences for hard music (e.g. a small nudge
+        each beat with an opposite-side jump on beat 4, or jumps every 4 beats across
+        16/32/64-beat runs), and fast eased camera tweens for ordinary view changes.
+      - **Variable ambient orbit speed**: allow camera orbit speed to accelerate and slow
+        smoothly on calm tracks while particles stay slow and trails stay crisp.
+      - **Shape-aware framing**: give each `Formation` preferred framing hints (down the axis
+        for rings, side-on for sheets, etc.) that gently bias camera elevation and distance.
+- [ ] **99r. Trails gradation, ambient variety and energetic pixel-field takeovers** (ADR 0257).
+      - **Trails gradation and conductor control**: expose every trail parameter (including
+        trail length, trail end speed, fade and dark share) to the director and tuning panel.
+        Replace the ambient=trails-on / fast=trails-off split with a continuous gradation so
+        ambient tracks sometimes run with zero or minimal trails and medium/fast tracks
+        sometimes use controlled trails.
+      - **Ambient variety**: broaden calm tracks by varying push/pull balance, spread, speed
+        and looser formation mixes so calm pieces do not all share one trail-heavy look.
+      - **Medium and fast pixel-field takeovers**: bring sandscape, cloud, fog and haze field
+        takeovers into medium and fast tracks, with beat-locked excitement inside the fog:
+        pulsing cores, bursts and shockwaves that violently part or shake particles on kicks
+        and accents.
+- [ ] **99s. Color expansion, element-layered palettes and chain lightning** (ADR 0258).
+      - **Heat to color**: add a "color vs. white heat" parameter so hits, speed and intensity
+        push particles toward brighter saturated hues rather than washing to white.
+      - **Color-shifting trail fades**: replace uniform RGB trail fade with per-channel RGB
+        decay rates so aging trails cool into embers, deep blue or violet instead of gray.
+      - **Depth hue shift and density color ramp**: warm near particles and cool far ones along
+        the existing depth fade; add an optional tone-pass density ramp mapping stacked bright
+        pixels through a color curve to cut overlap white.
+      - **More palettes, harmony and timbre**: add complementary, triad and
+        cool-shadows/warm-highlights palettes; hook circle-of-fifths key/chord hue and spectral
+        timbre warmth/coolness from `Analysis`.
+      - **Element-layered color**: track active musical layers (kick, hats/percussion, bass,
+        synths/mids) so a bare kick drum can hold a single hue or monochrome look and each new
+        entering element unlocks an accent color (modeled on minimal techno like PCB's
+        "Delay Offset").
+      - **Chain lightning**: add an emergent high-energy arc effect jumping between dense
+        clusters or orbs on big accents and drops, gated by a tuning parameter.
+- [ ] **99t. Emergent swarm physics, escaping cells, planetary gravity and rare macro-events**
+      (ADR 0259).
+      - **Order vs. disorder tipping point**: add a steering jitter term kept near the
+        flocking phase transition during main sections, pushed toward chaos in breakdowns and
+        pulled into tight order during builds so drops snap organically.
+      - **Orb-delayed kick ripples and traveling excitement waves**: delay kick arrival by
+        distance from each orb (no new state) and add per-particle excitement + cooldown
+        propagated through a grid channel so kicks spread as visible fronts, spirals and rings
+        through dense parts and stop at gaps.
+      - **Slime-mould trail following**: deposit a fading trail in the grid that particles
+        steer toward to form self-organizing vein networks, with decay memory set by section
+        kind (long in calm, fast in drops).
+      - **Escaping, branching and exploding dense cells**: parameterized emergent behavior
+        where dense clumped cells detach, swim outward, optionally branch and explode their
+        concentrated pixels back into the field.
+      - **Multi-species particle life**: 2 to 3 species with an attraction/repulsion/chase
+        matrix, each species optionally driven by its own frequency band (bass, mids, highs);
+        measure GPU cost at 2 million and against the 2015 Mac budget before enabling by
+        default.
+      - **Planetary gravity and Saturn rings**: emergent orbital gravity mode around massive
+        orbs producing orbiting clusters and concentric rings.
+      - **Rare extreme macro-events**: occasional dramatic director sequences (for intros or
+        pre-drops) such as condensing the entire flock into a tight sphere or block before
+        exploding or subdividing into daughter spheres, or slowly self-aligning into an even
+        grid of dense shapes across the frame before bursting back into an organic swarm.
+- [ ] **99u. Expanded formation library** (ADR 0260).
+      Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
+      shape-aware camera framing hints and GPU shape tests):
+      - **Wave 1 (geometric and flowing)**: helix/braid (twist speed from tempo), torus knot
+        `(p, q)` retying on phrases, spiral galaxy (arms tighten in builds), pulsing sphere
+        (pumps with kick), torus/donut (spin from mids), Möbius strip (slow/calm tracks), and
+        tunnel (fly-through speed from drive, paired with inside camera).
+      - **Wave 2 (audio-reactive and dynamical)**: cymatics (Chladni nodal lines from melody
+        pitch), wave terrain (low-band ripples), spectrum landscape (height from live FFT
+        bands), strange attractors (Lorenz, Aizawa, Thomas drifting with intensity), nova
+        (burst outward and fall back), rain/fountain (gravity streams, density from onset
+        rate), and sub-flocks (3 to 6 chasing/merging swarms, count from arrangement busyness).
+- [ ] **99v. Deep song structure, musical cues and acid/synth/drop directing** (ADR 0261).
+      - **Recognize repeats (A/B/A/C) and chorus recall**: expose `SongSection.returnOf` from
+        `Analysis`, strengthen section-similarity matching for verse/chorus structure (like
+        Coolio's "Gangsta's Paradise"), and recall earlier looks on returns with subtle
+        progression.
+      - **Song-wide arc, section behaviors and richer `prepare`**: hold back particle share,
+        orb count, color range and formations early and open them toward `topSection`; give
+        each section kind distinct behavior (intro seed/condense, build rising order/trails/
+        excitement, pre-drop rest condensation/slowdown as on Caspa's "Louder" amen-break
+        rests, drop snap/ripples/split, breakdown haze, outro wave fade); use `prepare` to
+        blend order and next formation into the boundary.
+      - **Pre-planned high-intensity showcase**: identify peak-intensity stretches in `SongMap`
+        ahead of time and unlock rare high-energy sequences (beat-synced comet-explosion runs,
+        chain lightning, nova bursts).
+      - **Hi-hats and periodic accents**: detect high-frequency percussive hits and repeating
+        4/8/16-beat accents in `LiveAnalyzer` / `BeatClock` for subtle-to-pronounced director
+        reactions.
+      - **Acid synth, 4/4 kick surge and recurring motifs**: track resonant filter sweeps (peak
+        frequency, sharpness, modulation rate) for morphing acid basslines (Syntheme's "Easy")
+        and surge movement/aggression when a 4/4 kick enters over an acid riff (Syntheme's
+        "Blue"); track persistent repeating narrowband synth motifs (peakgabber's "Untitled12"
+        ~4-beat change, Dream 2 Science's "Breathe Deep" lead synth) to drive an organic mass
+        or orb following frequency and resonance.
+      - **Melody as a spatial path**: map the active melody pitch to a 3D moving target chased
+        by a subset of particles to trace a visible line through the flock.
+- [ ] **99w. Stereo audio tap, stereo visuals and live vocal modeling** (ADR 0262).
+      - **Part 1 — Stereo live tap and analysis**: add an optional stereo path to `PlayedAudio`,
+        `LiveTap` (control thread only; the C IO proc stays untouched), `LiveAnalysis` and
+        `LiveAnalyzer` computing per-group pan, stereo width and L/R onset bias; add a live
+        `VocalDetector` using 300 Hz–4 kHz center vs. side dominance, 5–7 Hz vibrato and
+        4–8 Hz syllable modulation. Measure separation accuracy on generated vocal/instrument
+        stand-ins before wiring visuals.
+      - **Part 2 — Stereo and vocal visuals**: width sets flock spread, L/R onsets fire on
+        their side and orbs follow pan; when voice confidence is high, gather a voice figure
+        onto a dedicated orb (dispersing in gaps), map vocal pitch to height/spread, syllables
+        to soft swells, vibrato to shimmer and steer melody color from the voice. (`SoundAnalysis`
+        ahead-of-time classification is deferred unless live false positives prove too high and
+        the owner approves adding the framework.)
+- [ ] **99x. Interactive cursor orb and live performance mode** (ADR 0263).
+      - **Pointer as interactive orb**: map cursor/trackpad position to a 3D orb that pushes or
+        pulls the flock; clicking fires a comet along the cursor ray.
+      - **Live performance keys and `?` overlay**: extend `VisualizerView` shortcuts with hold/
+        freeze look, tap tempo, burst, comet, next look and accent triggers, plus `?` toggling
+        a simple translucent key-reference overlay over the visualizer.
+      - **Character-scaled interactions**: scale pointer force, click comets and key triggers
+        to the current track's character and intensity (subtle on ambient, explosive on hard
+        techno).
+- [ ] **99y. Output: clip recording, multi-display spanning and AirPlay** (ADR 0264).
+      - **Clip recording**: record the live visualizer to video (`AVFoundation` `AVAssetWriter`
+        from Metal frames) with a menu/key toggle and bounded frame-time overhead, and extend
+        the offline clip harness to write video files.
+      - **Second display and multi-display spanning**: send the visualizer full-screen to a
+        selected external display while the library stays on the laptop, or span coherently
+        across all connected displays using their screen layout.
+      - **AirPlay output**: support routing/streaming the visualizer to AirPlay displays
+        (record the macOS 12+ display-routing/AirPlay mechanism and trade-offs in ADR 0264).
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
