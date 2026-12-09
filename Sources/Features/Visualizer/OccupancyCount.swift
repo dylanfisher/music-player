@@ -9,7 +9,7 @@ import Metal
 /// `screen`, and a command buffer's completion handler
 /// reads on a Metal thread, so reading it never waits on the GPU. One count is on the GPU at a
 /// time: `begin` refuses while one is, so the handler reads a buffer nothing else writes.
-/// `lock` guards `pending` and `last`, its only mutable state, so it's safe to share.
+/// `lock` guards `pending`, its carrier and `last`, its only mutable state, so it's safe to share.
 final class OccupancyCount: @unchecked Sendable {
     /// The frame's cells for the lit share: square at 16:9, each about two of the grid's cells
     /// across at the default camera, so a gap that shows is counted and a single particle's
@@ -28,6 +28,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var pending = false
     private var last: Float?
     private var lastLit: Float?
+    private weak var carrier: MTLCommandBuffer?
 
     init(device: MTLDevice, sphereCells: Int) throws {
         guard
@@ -43,13 +44,16 @@ final class OccupancyCount: @unchecked Sendable {
         self.sphereCells = sphereCells
     }
 
-    /// Zeroes the count for a new one and marks it on the GPU; false while the last is still
-    /// there.
-    func begin() -> Bool {
+    /// Zeroes the count for a new one, carried by `commands`, and marks it on the GPU; false
+    /// while the last is still there. A last count whose command buffer was dropped without
+    /// being committed never finishes, so its buffer gone is taken as done: a committed one
+    /// is kept by Metal until its completion handler has run.
+    func begin(on commands: MTLCommandBuffer) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard !pending else { return false }
+        guard !pending || carrier == nil else { return false }
         pending = true
+        carrier = commands
         buffer.contents().storeBytes(of: 0, as: UInt32.self)
         memset(screen.contents(), 0, screen.length)
         return true

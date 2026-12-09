@@ -600,7 +600,7 @@ final class FlockRenderer {
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             dispatchOverAtlas(encoder)
             // The occupancy about twice a second, read when the GPU is done, never waited on.
-            if seconds - countedAt >= Self.occupancySeconds, occupancyCount.begin() {
+            if seconds - countedAt >= Self.occupancySeconds, occupancyCount.begin(on: commands) {
                 countedAt = seconds
                 encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
                 commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish() }
@@ -661,7 +661,7 @@ final class FlockRenderer {
     /// waited for; for the tests.
     func readCounts() throws -> (occupancy: Float, lit: Float) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
-        guard count.begin(), let commands = queue.makeCommandBuffer(),
+        guard let commands = queue.makeCommandBuffer(), count.begin(on: commands),
             let encoder = commands.makeComputeCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't count the occupancy.") }
         guard var uniforms = lastStep else {
