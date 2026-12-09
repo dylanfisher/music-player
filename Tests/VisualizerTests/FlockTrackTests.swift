@@ -16,15 +16,24 @@ import Testing
 /// directed values and every event against the track's time, under
 /// `.build/visualizer-track/<file name>/`. `VISUALIZER_STILLS` draws stills in a second run, at
 /// 300k particles: `looks` for one a few seconds after each change of look, or seconds,
-/// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The files are the owner's, read
-/// only; nothing derived from their audio but these measures is written.
+/// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
+/// file is mapped first, as the app maps it, and the director plans from the map with the
+/// track's time as the played position (ADR 0249), from `VISUALIZER_MAP_AT` seconds in, or
+/// never with `VISUALIZER_MAP_AT=none`. `VISUALIZER_FPS` runs it at another frame rate. The
+/// files are the owner's, read only; nothing derived from their audio but these measures is
+/// written.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_TRACK"] != nil), .serialized)
 struct FlockTrackTests {
-    static let fps = 120.0
+    static let environment = ProcessInfo.processInfo.environment
+    static let fps = environment["VISUALIZER_FPS"].flatMap(Double.init) ?? 120
     static let stillParticles = 300_000
     /// A still after a change of look waits this long, so the change has eased.
     static let stillDelay = 4.0
-    static let environment = ProcessInfo.processInfo.environment
+    /// When the map is handed over, nil for never.
+    static let mapAt: Double? = {
+        guard let text = environment["VISUALIZER_MAP_AT"] else { return 0 }
+        return text == "none" ? nil : Double(text)
+    }()
 
     /// The features of a decoded file, a frame at a time, as the tap and the live analysis
     /// give them: the channels' mean at the file's rate, which the tap keeps for 44.1 and
@@ -113,6 +122,8 @@ struct FlockTrackTests {
         var spread: Float
         var light: Float
         var kick: Float
+        /// How far the flock is prepared for a planned event.
+        var preparation: Float
         /// A low onset from the analysis, and one in what the flock follows.
         var lowOnset: Bool
         var kicked: Bool
@@ -120,7 +131,7 @@ struct FlockTrackTests {
     }
 
     struct Marker {
-        enum Kind: String { case burst, comet, drop, entrance, surge, look }
+        enum Kind: String { case burst, comet, drop, entrance, surge, look, swell }
         var time: Float
         var kind: Kind
         var text: String
@@ -133,6 +144,7 @@ struct FlockTrackTests {
         var markers: [Marker] = []
         var log: [String] = []
         var looks: [(time: Float, look: Look)] = []
+        var map: SongMap?
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -208,6 +220,7 @@ struct FlockTrackTests {
         let base = try settings()
         var director = Director(seed: seed(track))
         director.startTrack(track, seed: seed(track))
+        run.map = try standIn == nil && mapAt != nil ? mapFile(at: url) : nil
         var shaping = AudioShaping()
         var written = director.log.written
         run.log += director.log.lines
@@ -222,12 +235,14 @@ struct FlockTrackTests {
                 try standIn.map { time < standInSeconds ? $0(time) : nil }
                 ?? source?.features(through: time)
             guard let live = heard else { break }
+            if let map = run.map, frame == Int((mapAt ?? 0) * fps) + 1 { director.useMap(map) }
             let features = shaping.features(
                 live: live, mode: .live, smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
             let beats = director.clock.beats
             let look = director.looks.look
             let direction = director.step(
-                features: features, occupancy: nil, dt: Float(1 / fps), base: base)
+                features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                position: run.map == nil ? nil : time)
             var low: Float = 0
             for band in Orbs.lowBands { low += features.bands[band] }
             let lowOnset = FlockEvents.isOnset(features.onsets[0], after: lastLow)
@@ -248,7 +263,8 @@ struct FlockTrackTests {
                     bpm: director.clock.bpm, isLocked: director.clock.isLocked,
                     isBreakdown: director.cues.isBreakdown, topSpeed: direction.topSpeed,
                     spread: direction.spread, light: direction.light, kick: direction.kick,
-                    lowOnset: lowOnset, kicked: kicked, beatBegan: director.clock.beats != beats))
+                    preparation: director.preparation, lowOnset: lowOnset, kicked: kicked,
+                    beatBegan: director.clock.beats != beats))
             if direction.burst > 0 {
                 let reason =
                     if case .burst(let reason)? = direction.event { reason.rawValue } else { "" }
@@ -259,6 +275,7 @@ struct FlockTrackTests {
             case .cue(.drop)?: run.markers.append(Marker(time: t, kind: .drop, text: ""))
             case .cue(.surge)?: run.markers.append(Marker(time: t, kind: .surge, text: ""))
             case .entrance?: run.markers.append(Marker(time: t, kind: .entrance, text: ""))
+            case .swell?: run.markers.append(Marker(time: t, kind: .swell, text: ""))
             default: break
             }
             if director.looks.look != look {
@@ -289,6 +306,19 @@ struct FlockTrackTests {
         let samples = run.samples
         let end = samples.last?.time ?? 0
         var text = "track: \(run.track.description)\n"
+        if let map = run.map {
+            let plan = SongPlan(map: map, families: [], phraseBeats: 16)
+            text += "map: \(plan.summary), from \(mapAt ?? 0) s\n"
+            for (index, section) in map.sections.enumerated() {
+                text += String(
+                    format: "  %2d %@ %@ intensity %.2f%@\n", index,
+                    clock(Float(section.startSeconds)),
+                    section.kind.rawValue, section.intensity,
+                    plan.events.first { $0.section == index }.map { ", " + $0.description } ?? "")
+            }
+        } else {
+            text += "no map\n"
+        }
         text += String(
             format: "length %.1f s at %.0f Hz, seed %u\n", end, run.rateHz, seed(run.track))
         if let lock = samples.first(where: \.isLocked) {
@@ -361,7 +391,7 @@ struct FlockTrackTests {
             kicks.reduce(0, +) / Float(max(kicks.count, 1)),
             Float(samples.filter { $0.isLocked && $0.kicked }.count - beatsKicked)
                 / Float(max(beatsLocked, 1)))
-        for kind in [Marker.Kind.burst, .comet, .drop, .entrance, .surge] {
+        for kind in [Marker.Kind.burst, .swell, .comet, .drop, .entrance, .surge] {
             let found = run.markers.filter { $0.kind == kind }
             text +=
                 "\(kind.rawValue)s \(found.count): "
@@ -550,12 +580,35 @@ struct FlockTrackTests {
         plot(3, yellow) { (log2($0.light) + 2) / 4 }
         plot(3, blue) { $0.spread }
         plot(3, red, width: 1) { $0.kick }
+        plot(3, magenta, width: 1.5) { $0.preparation }
         legend(
             3,
             [
                 ("top speed", green), ("light stops -2..2", yellow), ("spread", blue),
-                ("kick weight", red),
+                ("kick weight", red), ("preparation", magenta),
             ])
+        // The map's sections along the bottom of the intensity lane, and its planned events.
+        if let map = run.map {
+            let plan = SongPlan(map: map, families: [], phraseBeats: 16)
+            for (index, section) in map.sections.enumerated() {
+                let at = x(Float(section.startSeconds))
+                context.setStrokeColor(green)
+                context.setLineWidth(1.5)
+                context.move(to: CGPoint(x: at, y: laneBottom(0)))
+                context.addLine(to: CGPoint(x: at, y: laneBottom(0) + 40))
+                context.strokePath()
+                label(
+                    "\(index) \(section.kind.rawValue)", at + 3, laneBottom(0) + 8, green, size: 12)
+            }
+            for event in plan.events {
+                let at = x(Float(event.seconds))
+                context.setFillColor(event.isDrop ? red : cyan)
+                context.fill(CGRect(x: at - 5, y: laneBottom(0) + 44, width: 10, height: 10))
+                label(
+                    event.description, at + 7, laneBottom(0) + 44, event.isDrop ? red : cyan,
+                    size: 12)
+            }
+        }
         // The events, over every lane.
         for marker in run.markers {
             let (color, lineWidth, reach): (CGColor, CGFloat, Int) =
@@ -566,6 +619,7 @@ struct FlockTrackTests {
                 case .entrance: (cyan, 1.5, 1)
                 case .surge: (yellow, 1, 1)
                 case .look: (white, 1, 0)
+                case .swell: (cyan, 4, lanes)
                 }
             context.setStrokeColor(color)
             context.setLineWidth(lineWidth)
@@ -600,6 +654,7 @@ struct FlockTrackTests {
         let renderer = try FlockRenderer(device: device, particleCount: stillParticles)
         renderer.tuning = try settings()
         renderer.follow(track: run.track, seed: seed(run.track))
+        if let map = run.map { renderer.useMap(map) }
         let source = try TrackFeatures(url: url)
         let target = try renderer.makeTarget(
             width: FlockClipTests.width, height: FlockClipTests.height)
@@ -609,6 +664,7 @@ struct FlockTrackTests {
         while Double(frame) / fps <= last {
             frame += 1
             guard let live = try source.features(through: Double(frame) / fps) else { break }
+            if run.map != nil { renderer.songPosition = Double(frame) / fps }
             let features = shaping.features(
                 live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
                 dt: 1 / fps)
