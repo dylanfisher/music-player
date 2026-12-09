@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 /// about a minute, so it runs only when `VISUALIZER_CLIP` is set. `VISUALIZER_SETTINGS` names
 /// a file of settings in Copy Settings' text to draw with, as `--visualizer-settings` does,
 /// and the frames go in a folder named after it.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CLIP"] != nil))
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CLIP"] != nil), .serialized)
 struct FlockClipTests {
     static let width = 1920
     static let height = 1080
@@ -157,13 +157,53 @@ struct FlockClipTests {
                 sorted[sorted.count * 95 / 100] * 1000))
     }
 
-    /// The director over the test pattern (ADR 0246) for `directorSeconds`: a timeline of
-    /// every beat and event printed, stills after each phrase's event, the drop's burst, each
-    /// mood and the lowest and highest intensity, and a sheet of one frame a beat over the
-    /// 64 beats from `sheetStart`.
-    @Test func writeADirectorRun() throws {
+    /// The GPU time a frame of the pattern at each particle count, 1,920 by 1,080, after a
+    /// second to settle (ADR 0247).
+    @Test func measureParticleCounts() throws {
+        for count in [1_000_000, 2_000_000, 3_000_000, 5_000_000] {
+            let device = try FlockRenderer.systemDevice()
+            let renderer = try FlockRenderer(device: device, particleCount: count)
+            let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+            var shaping = AudioShaping()
+            var gpuSeconds: [Double] = []
+            for index in 0..<720 {
+                let time = Double(index) / Self.fps
+                let features = shaping.features(
+                    live: TestPattern.at(time), mode: .live, smoothingSeconds: 0.3,
+                    dt: 1 / Self.fps)
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / Self.fps), headroom: 1,
+                    on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                #expect(commands.error == nil)
+                if index >= 120 { gpuSeconds.append(commands.gpuEndTime - commands.gpuStartTime) }
+            }
+            let sorted = gpuSeconds.sorted()
+            print(
+                String(
+                    format: "visualizer particles %d: GPU %.2f ms mean, %.2f ms p95", count,
+                    gpuSeconds.reduce(0, +) / Double(gpuSeconds.count) * 1000,
+                    sorted[sorted.count * 95 / 100] * 1000))
+        }
+    }
+
+    /// The director (ADR 0246, ADR 0247) for `directorSeconds` over the test pattern, an
+    /// ambient stand-in and a hard techno one: a timeline of every beat and event printed,
+    /// stills after each phrase's event, the drop's burst, each mood and the lowest and
+    /// highest intensity, and a sheet of one frame a beat over the 64 beats from `sheetStart`.
+    @Test(arguments: ["pattern", "ambient", "hard"])
+    func writeADirectorRun(_ music: String) throws {
+        let source: (Double) -> LiveFeatures =
+            switch music {
+            case "ambient": DirectorTests.ambient
+            case "hard": DirectorTests.hard
+            default: TestPattern.at
+            }
         let renderer = try fullRenderer()
-        let folder = Self.folder.appendingPathComponent("director", isDirectory: true)
+        let folder = Self.folder.appendingPathComponent(
+            music == "pattern" ? "director" : "director-\(music)", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = try renderer.makeTarget(width: Self.width, height: Self.height)
@@ -182,11 +222,13 @@ struct FlockClipTests {
         /// The frame after a beat began, drawn for the sheet.
         var sheetDue = false
         var commands = try #require(renderer.makeCommandBuffer())
-        print("time     beat  bar  phrase  BPM     intensity  mood     occupancy  event")
+        print("visualizer director run: \(music)")
+        print(
+            "time     beat  bar  phrase  BPM     intensity  fast  calm  mood     occupancy  event")
         for index in 0..<frames {
             let time = Double(index) / fps
             let features = shaping.features(
-                live: TestPattern.at(time), mode: .live,
+                live: source(time), mode: .live,
                 smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / fps)
             let due = pending.filter { $0.frame == index }
             let director = renderer.director
@@ -251,10 +293,11 @@ struct FlockClipTests {
             if began || (event != nil && event != .bar) {
                 print(
                     String(
-                        format: "%6.2fs  %4d  %3d  %6d  %6.1f  %9.2f  %-7@  %9@  %@",
+                        format: "%6.2fs  %4d  %3d  %6d  %6.1f  %9.2f  %4.2f  %4.2f  %-7@  %9@  %@",
                         time, after.clock.beats, after.clock.beats / 4 + 1,
                         after.clock.beats / after.phraseBeats + 1, after.clock.bpm,
-                        after.intensity.value, after.mood.rawValue,
+                        after.intensity.value, after.intensity.fast, after.calm.value,
+                        after.mood.rawValue,
                         renderer.occupancy.map { String(format: "%.2f", $0) } ?? "-",
                         event?.description ?? ""))
             }
@@ -263,6 +306,8 @@ struct FlockClipTests {
         commands.commit()
         commands.waitUntilCompleted()
         print("visualizer director moods seen: \(moodsSeen.map(\.rawValue).sorted())")
+        print("visualizer director log (\(music)):")
+        for line in renderer.director.log.lines { print("  " + line) }
         try writePNG(
             #require(sheet.makeImage()), to: folder.appendingPathComponent("sheet-64-beats.png"))
         // The intensity stills, from a second run to the frames found in this one.
@@ -279,7 +324,7 @@ struct FlockClipTests {
         for index in 0...max(lowFrame, highFrame) {
             let time = Double(index) / fps
             let features = reshaping.features(
-                live: TestPattern.at(time), mode: .live,
+                live: source(time), mode: .live,
                 smoothingSeconds: again.tuning[.audioSmoothing], dt: 1 / fps)
             guard index == lowFrame || index == highFrame else {
                 again.encodeStep(features: features, dt: Float(1 / fps), on: commands)

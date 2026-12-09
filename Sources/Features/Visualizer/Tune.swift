@@ -276,7 +276,7 @@ enum Tune: String, CaseIterable {
         case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 0.5)
         case .dynamicSpeed: Self.number("Intensity to speed", .director, 0...3, 1.2, "stops")
         case .dynamicDistance:
-            Self.number("Quiet moves the camera back", .director, 0...3, 0.8, "u")
+            Self.number("Quiet moves the camera back", .director, 0...3, 0.3, "u")
         case .dynamicStreak:
             Self.number("Intensity to streak length", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
