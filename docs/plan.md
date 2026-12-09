@@ -799,6 +799,51 @@ Decided up front, each recorded in its part's ADR:
         the intensity; the log's lines for a scripted run; help for every parameter; the
         live values of a row; 8 orbs render and 2 do; the particle choices' counts. The clip
         gains an ambient run and a hard run, each with its timeline and a strip.
+      - **A calm track moves slower** (the owner, later on 2026-12-08, of a long ambient track
+        whose tags say nothing): a slow, absolute measure of calm (few onsets, no tempo lock,
+        low level and low bands, held over tens of seconds, not the track-relative intensity)
+        scales the whole pace down by one Calm Slows the Motion parameter: top and lowest
+        speed, flow speed, the orbs' path speed and spin, the drift's rate and the camera's
+        orbit, a fully calm track at about a third to a half of the pace. It eases over seconds
+        and comes back within a beat when the fast intensity rises. The readout shows it and
+        the log notes it crossing in and out. A small value type of its own, which 99h's
+        `TrackCharacter` takes over. Tested: the ambient stand-in's directed top, flow and
+        path speed are well under the pattern's; the hard stand-in's aren't reduced.
+      Implementation plan:
+      - Refactor first, its own commit: `Mood` and `MoodShape` move out of `Director.swift`.
+      - `Intensity`: the range is the track's so far, no forgetting, started over by
+        `startTrack()` and by sound after silence; beside the 3 s `value`, `fast` (rises over
+        0.25 s, falls over 2 s), `swell` (1 s) and `trough` (follows `fast` down at once and up
+        over a beat, for entrances); each scaled by the range and capped by the absolute mix,
+        so a quiet track's loudest part stays under about 0.6.
+      - `Calm` (new value type): a 20 s follower of an absolute calm score from the onset
+        rate, the tempo lock, the level and the low bands; its pace multiplier eases down
+        over seconds and up within a beat when `fast` rises.
+      - `Director`: bursts only from a drop whose breakdown came before it with `fast` over
+        Burst Intensity within a beat, or an entrance (`fast − trough` over a margin, `fast`
+        over the threshold), at most one in 32 beats; phrases never pick a burst, a comet only
+        over Comet Intensity; a surge's comet the same; a clump is loosened by an eased
+        spread, or a comet when intense. A burst changes the mood (never to the last), jumps
+        the hue, eases over the scatter time and stands for the next section's change. The
+        dynamics read `swell`, or `fast` for a few beats after a comeback, and move the
+        spread, top speed, camera distance, streak length, shock size and light, each by its
+        own `Tune`; moods ease in a beat in a comeback. Kick Hardness and the intensity give
+        a `kick` weight for the low onset's shocks, beat pulse, camera punch and the thump.
+        `startTrack(_:)` resets the intensity, cues and calm.
+      - `DirectorLog` (new): a ring of 300 lines with track time and beat; the director, the
+        renderer (halving, events by hand) and the track write it.
+      - Shaders: the thump scales every drawn position from the center in both draw
+        vertices (`draw.w`); the splat samples at most 1,000,000 particles with the weight
+        scaled, since half-float blending loses a smaller weight; orbs up to 8.
+      - `Orbs`: 2 to 8 from the Orbs parameter, bands and onsets spread over them by group,
+        corners from repulsion on the sphere for each count. `ParticleChoice`: 3, 4, 5 million.
+      - `Tune`: the new parameters and `help` for every one. Panel: a ? button with a popover
+        and tooltip per row, a live marker on the slider and the live value beside the field
+        for rows the director moves, a Director Log section (fixed-height text view that
+        follows the end, Copy Log). `TrackInfo` (title, artist, genre) passed in from the App
+        tier through a closure read each frame.
+      - Tests as listed above; the clip gains the ambient and hard runs and a particle-count
+        GPU run. ADR 0247, and a one-line pointer in 0246.
 - [ ] **99h. The track's character, more looks, and color** (ADR 0248). The owner: hard
       techno and ambient should look plainly unlike each other; use the track's tags, techno
       or drone or dubstep (known for its drops, so accent them); more modes and more
