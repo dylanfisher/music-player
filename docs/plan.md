@@ -1037,7 +1037,7 @@ Decided up front, each recorded in its part's ADR:
       - The calm hold in the director, changing one axis of the look by a crossfade.
       - Tune entries, panel rows and help for each new value; ADR 0248's 99i3 section with
         what drifts and what doesn't; the GPU's time with and without the trails.
-- [ ] **99j. Camera cuts and melody to color** (ADR 0250).
+- [x] **99j. Camera cuts and melody to color** (ADR 0250).
       - **Camera cuts**: beside the drift, the camera can cut on a phrase's downbeat to
         another distance, angle or side, in one frame, and push slowly between cuts. The
         character decides: hard music cuts, calm music only pushes. One parameter, 0 off.
@@ -1248,6 +1248,26 @@ resetting it made the kick jump. Weak: the stills are an even field of dim speck
 short curls with none of a cloud's dense and thin places (99j looks again, at a million);
 47 changes may be many. 259 `VisualizerTests` pass. Cost: Opus 90k tokens, 155 calls, 80
 min; Sonnet review 88k.
+
+**Result (99j):** a calm frame's particles gather along a slowly drifting density field, 30%
+left out as veils, and the spread of the 32×18 cells' counts over their mean is charted:
+0.98 on the test signal, between the even haze (0.93) and a clumped frame (1.56). A streak
+under a pixel was never drawn, which left under 4% of a calm 1080p frame lit at a million
+particles and was most of 99i3's "static"; every particle now lights a pixel. At a million,
+"Incandescent Powder Fog" is lit over a median 0.77 of the frame and changes look 15 times,
+at most 3:43 apart; "untitled12" 0.76, 20 changes, about one every 2.2 minutes, and under
+0.6 lit for 10% of the time (0% in 99i3). The stills show banks and veils with dark gaps,
+tinted pink and orange more than white. The camera cuts on a phrase's downbeat for hard
+music, never with a burst or a comet or within 8 beats after one: 14 cuts on the hard
+track, none on the other three. Melody to color is built and off by default: the strongest
+of the 12 notes, from the spectrum already made, sets the streaks' hue, but on "Breathe" it
+holds a drone's C and not the tune. The 99i3 review's seven findings are fixed: a track
+change crossfades the calm values over 20 s, a trail's light no longer follows the frame
+rate, a rebuild clears the trails, the calm light has a ceiling of 4 stops. GPU time a
+frame in calm haze with trails: 5.44 ms at 1 million, 9.58 ms at 2 million. 269
+`VisualizerTests` pass. Weak: the cuts were read from timelines, never watched;
+`FlockRenderer.swift` and `Director.swift` are at 989 and 991 lines. Cost: Opus 108k
+tokens, 213 calls, 103 min; Sonnet review 86k.
 
 ### 13. Release readiness
 
