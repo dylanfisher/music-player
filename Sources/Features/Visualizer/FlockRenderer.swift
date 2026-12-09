@@ -383,7 +383,6 @@ final class FlockRenderer {
             particleCount = count
             trailWeight = 0
             try seed()
-            // Last, so a failure before it leaves the tiles sized for the particles kept.
             try lineTiles.rebuild(particles: count)
             try trailTiles.rebuild(particles: count)
             // The slow trails' lines were the old particles'.
@@ -392,6 +391,13 @@ final class FlockRenderer {
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
+            do {
+                try lineTiles.rebuild(particles: capacity)
+                try trailTiles.rebuild(particles: capacity)
+            } catch {
+                // Tiles that can't hold the particles kept: they're drawn as lines instead.
+                rasterizes = false
+            }
             throw error
         }
     }
