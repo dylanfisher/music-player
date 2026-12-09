@@ -43,6 +43,8 @@ public struct LiveFeatures: Sendable, Equatable {
     var vocal: VocalFeatures = .zero
     /// Live hi-hat and high-frequency percussive accent features.
     var accents: AccentFeatures = .zero
+    /// Live acid filter-sweep and persistent synth motif features.
+    var synth: SynthFeatures = .zero
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -110,6 +112,7 @@ final class LiveAnalyzer {
     let struckNotes = StruckNotes()
     let vocalDetector = VocalDetector()
     let accentTracker = AccentTracker()
+    let synthMotifTracker = SynthMotifTracker()
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -288,6 +291,7 @@ final class LiveAnalyzer {
         rateHz = 0
         vocalDetector.reset()
         accentTracker.reset()
+        synthMotifTracker.reset()
         features = .untapped
     }
 
@@ -315,6 +319,8 @@ final class LiveAnalyzer {
         vocalDetector.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         accentTracker.configure(
+            sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
+        synthMotifTracker.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         // A peak needs its neighbors on both sides.
         let firstPitchBin = max(Int((Self.pitchRangeHz.lowerBound / binHz).rounded(.up)), 1)
@@ -390,9 +396,11 @@ final class LiveAnalyzer {
                     midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
             }
             accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
+            synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
         }
         features.vocal = vocalDetector.features
         features.accents = accentTracker.features
+        features.synth = synthMotifTracker.features
     }
 
     /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.
