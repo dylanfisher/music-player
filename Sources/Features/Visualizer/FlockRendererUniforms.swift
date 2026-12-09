@@ -4,6 +4,14 @@ import simd
 /// The uniforms of a frame: the director's step, the orbs, the events and the camera, turned
 /// into what the shaders read (ADR 0244).
 extension FlockRenderer {
+    /// SDR headroom compensation (ADR 0255): below `sdrHeadroomEnd`, base/mid particle exposure
+    /// eases down toward `sdrExposureFloor` while bright peaks at and above `sdrPeakLight` keep
+    /// full gain so highlights, hits, and orbs pop clearly on SDR; EDR at or above
+    /// `sdrHeadroomEnd` is untouched.
+    static let sdrHeadroomEnd: Float = 1.5
+    static let sdrExposureFloor: Float = 0.50
+    static let sdrPeakLight: Float = 1.8
+
     /// The light below which the last pass changes nothing: `share` of the headroom, and
     /// never past SDR white, so everything up to white looks as it would without EDR.
     static func knee(headroom: Float, share: Float) -> Float {

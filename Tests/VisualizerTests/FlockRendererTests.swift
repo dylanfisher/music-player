@@ -838,4 +838,44 @@ import simd
         }.count
         #expect(lit > 50, "only \(lit) pixels lit mid-morph")
     }
+
+    /// On an SDR screen (headroom 1.0), base/mid particle exposure is pulled down relative to
+    /// bright highlights so peaks stand out instead of clipping flat, while EDR (headroom >= 1.5)
+    /// leaves pixels below the knee untouched.
+    @Test func sdrHeadroomPullsDownBaseExposureWhileKeepingPeaksAndEDRUntouched() throws {
+        func read(headroom: Float) throws -> [Float] {
+            var tuning = Self.drawnOrbs
+            tuning[.brightness] = 0.8
+            return try frame(
+                renderer(tuning), steps: 60, features: Self.loud, headroom: headroom, width: 128)
+        }
+        let sdr = try read(headroom: 1)
+        let edr2 = try read(headroom: 2)
+        let edr4 = try read(headroom: 4)
+        func channels(_ pixels: [Float]) -> [Float] {
+            stride(from: 0, to: pixels.count, by: 4).map {
+                max(pixels[$0], max(pixels[$0 + 1], pixels[$0 + 2]))
+            }
+        }
+        let sdrCh = channels(sdr)
+        let edr2Ch = channels(edr2)
+        let edr4Ch = channels(edr4)
+        // Pixels in the mid flock range on EDR (0.15...0.75) should be pulled down on SDR so
+        // highlights pop cleanly above them.
+        let midIndices = edr4Ch.indices.filter { edr4Ch[$0] >= 0.15 && edr4Ch[$0] <= 0.75 }
+        try #require(!midIndices.isEmpty)
+        let sdrMidMean = midIndices.map { sdrCh[$0] }.reduce(0, +) / Float(midIndices.count)
+        let edrMidMean = midIndices.map { edr4Ch[$0] }.reduce(0, +) / Float(midIndices.count)
+        let sdrPeak = sdrCh.max() ?? 0
+        #expect(
+            sdrMidMean < 0.7 * edrMidMean,
+            "SDR mid \(sdrMidMean) was not pulled down vs EDR mid \(edrMidMean)")
+        #expect(sdrPeak > 0.85 && sdrPeak <= 1, "SDR peak \(sdrPeak)")
+        #expect(
+            sdrPeak / max(sdrMidMean, 1e-4) > 2.0,
+            "SDR peak/mid contrast too flat: \(sdrPeak) / \(sdrMidMean)")
+        // EDR (headroom >= 1.5) leaves sub-knee light completely untouched.
+        let maxEdrDiff = midIndices.map { abs(edr2Ch[$0] - edr4Ch[$0]) }.max() ?? 0
+        #expect(maxEdrDiff < 1e-3, "EDR sub-knee pixels differed by \(maxEdrDiff)")
+    }
 }

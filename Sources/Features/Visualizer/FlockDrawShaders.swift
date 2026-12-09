@@ -336,6 +336,9 @@ extension FlockShaders {
         constant uint whiteSlots = \(WhiteCount.slots);
         constant float nearWhite = \(LightCeiling.nearWhite);
         constant float trailLit = \(LightCeiling.trailLit);
+        constant float sdrHeadroomEnd = \(FlockRenderer.sdrHeadroomEnd);
+        constant float sdrExposureFloor = \(FlockRenderer.sdrExposureFloor);
+        constant float sdrPeakLight = \(FlockRenderer.sdrPeakLight);
 
         constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
         constexpr sampler sharpSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
@@ -439,6 +442,16 @@ extension FlockShaders {
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float brightest = max(light.r, max(light.g, light.b));
+            // On SDR screens (headroom near 1.0), smoothly lower base/mid exposure while letting
+            // bright highlights, hits and orbs keep full peak gain so they pop instead of
+            // clipping flat against the rest of the flock.
+            float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
+            if (sdr > 0.0 && brightest > 0.0) {
+                float peak = smoothstep(0.0, sdrPeakLight, brightest);
+                float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
+                light *= gain;
+                brightest *= gain;
+            }
             if (brightest > knee) {
                 float room = headroom - knee;
                 float mapped = knee + room * (1.0 - exp(-(brightest - knee) / room));
