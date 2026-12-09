@@ -1,5 +1,17 @@
 import Accelerate
 
+/// Stereo image features for one live frame (ADR 0262).
+struct StereoFeatures: Sendable, Equatable {
+    /// Low, mid and high band-group pan from -1 (left) to +1 (right).
+    var pan: SIMD3<Float>
+    /// Overall stereo width from 0 (mono) to 1 (out-of-phase), as the side energy ratio.
+    var width: Float
+    /// Which side recent onsets landed on, from -1 (left) to +1 (right); decays toward 0.
+    var onsetBias: Float
+
+    static let zero = StereoFeatures(pan: .zero, width: 0, onsetBias: 0)
+}
+
 /// One frame of what the live analysis heard, for a display drawn each frame (ADR 0243). Each
 /// value runs from 0 to 1.
 public struct LiveFeatures: Sendable, Equatable {
@@ -25,6 +37,8 @@ public struct LiveFeatures: Sendable, Equatable {
     /// How piano-like the last few seconds were: a few struck notes a second, most of them
     /// decaying, on one tuning.
     public var piano: Float
+    /// Stereo image features (pan, width, onset bias).
+    var stereo: StereoFeatures = .zero
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -82,12 +96,32 @@ final class LiveAnalyzer {
     static let widestPitchBinHz = 50.0
     /// C4, from which the pitch classes count.
     static let middleCHz = 261.6256
+    /// Smoothing time constants for stereo pan and width.
+    static let panSeconds = 0.06
+    static let widthAttackSeconds = 0.05
+    /// Power ratio matching the -70 dB floor, below which pan and width relax to zero.
+    static let silencePowerRatio: Float = 1e-7
 
     private let fft = PowerSpectrum(points: points)
     let struckNotes = StruckNotes()
     private var window = [Float](repeating: 0, count: points)
+    private var leftWindow = [Float](repeating: 0, count: points)
+    private var rightWindow = [Float](repeating: 0, count: points)
+    private var diffWindow = [Float](repeating: 0, count: points)
+    private var isStereoInput = false
     private var sinceHop = 0
     private var power = [Float](repeating: 0, count: points / 2)
+    private var leftPower = [Float](repeating: 0, count: points / 2)
+    private var rightPower = [Float](repeating: 0, count: points / 2)
+    private var sidePower = [Float](repeating: 0, count: points / 2)
+    private var leftReal = [Float](repeating: 0, count: points / 2)
+    private var leftImag = [Float](repeating: 0, count: points / 2)
+    private var rightReal = [Float](repeating: 0, count: points / 2)
+    private var rightImag = [Float](repeating: 0, count: points / 2)
+    private var midReal = [Float](repeating: 0, count: points / 2)
+    private var midImag = [Float](repeating: 0, count: points / 2)
+    private var sideReal = [Float](repeating: 0, count: points / 2)
+    private var sideImag = [Float](repeating: 0, count: points / 2)
     /// The bins each band sums at `rateHz`; empty for a band under two bins wide, which the
     /// bins can't tell from its neighbors, so it reads the DFT at its middle instead: the window
     /// times a cosine and a sine there, `points` of each in `middleCosines` and `middleSines`.
@@ -101,20 +135,27 @@ final class LiveAnalyzer {
     private var pitch = SIMD16<Float>.zero
     private var attack: Float = 0
     private var release: Float = 0
+    private var panFollow: Float = 0
+    private var widthAttack: Float = 0
     private var pulseDecay: Float = 0
     private var thresholdFollow: Float = 0
     private var refractoryHops = 0
     private var raw = SIMD16<Float>.zero
     private var previousRaw = SIMD16<Float>.zero
+    private var leftRaw = SIMD16<Float>.zero
+    private var previousLeftRaw = SIMD16<Float>.zero
+    private var rightRaw = SIMD16<Float>.zero
+    private var previousRightRaw = SIMD16<Float>.zero
     private var meanFlux = SIMD3<Float>.zero
     private var quietHops = SIMD3<Int32>.zero
     private(set) var features = LiveFeatures.untapped
     /// Each group's spectral flux in the last hop, which says how hard an onset hit.
     private(set) var flux = SIMD3<Float>.zero
 
-    /// Adds `samples` at `sampleRateHz`. A new rate starts over.
+    /// Adds mono `samples` at `sampleRateHz`. A new rate starts over.
     func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
         if sampleRateHz != rateHz { configure(sampleRateHz) }
+        isStereoInput = false
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
@@ -123,13 +164,87 @@ final class LiveAnalyzer {
         features.piano = struckNotes.confidence
     }
 
+    /// Adds stereo `left` and `right` frames at `sampleRateHz`. A new rate starts over.
+    func addStereo(
+        left: UnsafeBufferPointer<Float>, right: UnsafeBufferPointer<Float>, sampleRateHz: Double
+    ) {
+        precondition(left.count == right.count, "stereo buffers must have equal length")
+        if sampleRateHz != rateHz { configure(sampleRateHz) }
+        isStereoInput = true
+        var offset = 0
+        let total = left.count
+        var half: Float = 0.5
+        while offset < total {
+            let count = min(total - offset, Self.hopSamples - sinceHop)
+            let tail = Self.points - count
+            leftWindow.withUnsafeMutableBufferPointer { leftWin in
+                let base = leftWin.baseAddress!
+                base.update(from: base + count, count: tail)
+                (base + tail).update(from: left.baseAddress! + offset, count: count)
+            }
+            rightWindow.withUnsafeMutableBufferPointer { rightWin in
+                let base = rightWin.baseAddress!
+                base.update(from: base + count, count: tail)
+                (base + tail).update(from: right.baseAddress! + offset, count: count)
+            }
+            window.withUnsafeMutableBufferPointer { midWin in
+                let base = midWin.baseAddress!
+                base.update(from: base + count, count: tail)
+                let dest = base + tail
+                vDSP_vadd(
+                    left.baseAddress! + offset, 1, right.baseAddress! + offset, 1, dest, 1,
+                    vDSP_Length(count))
+                vDSP_vsmul(dest, 1, &half, dest, 1, vDSP_Length(count))
+                struckNotes.add(dest, count: count)
+            }
+            offset += count
+            sinceHop += count
+            if sinceHop == Self.hopSamples {
+                sinceHop = 0
+                hop()
+            }
+        }
+        features.notes = struckNotes.lanes
+        features.piano = struckNotes.confidence
+    }
+
     /// Adds `seconds` of silence at the last rate, for time in which nothing played.
     func addSilence(seconds: Double) {
         guard rateHz > 0 else { return }
-        push(Int(seconds * rateHz)) { target, _, count in
-            target.update(repeating: 0, count: count)
+        let total = Int(seconds * rateHz)
+        if isStereoInput {
+            var offset = 0
+            while offset < total {
+                let count = min(total - offset, Self.hopSamples - sinceHop)
+                let tail = Self.points - count
+                leftWindow.withUnsafeMutableBufferPointer { ptr in
+                    let base = ptr.baseAddress!
+                    base.update(from: base + count, count: tail)
+                    (base + tail).update(repeating: 0, count: count)
+                }
+                rightWindow.withUnsafeMutableBufferPointer { ptr in
+                    let base = ptr.baseAddress!
+                    base.update(from: base + count, count: tail)
+                    (base + tail).update(repeating: 0, count: count)
+                }
+                window.withUnsafeMutableBufferPointer { ptr in
+                    let base = ptr.baseAddress!
+                    base.update(from: base + count, count: tail)
+                    (base + tail).update(repeating: 0, count: count)
+                }
+                offset += count
+                sinceHop += count
+                if sinceHop == Self.hopSamples {
+                    sinceHop = 0
+                    hop()
+                }
+            }
+        } else {
+            push(total) { target, _, count in
+                target.update(repeating: 0, count: count)
+            }
         }
-        struckNotes.add(nil, count: Int(seconds * rateHz))
+        struckNotes.add(nil, count: total)
         features.notes = struckNotes.lanes
         features.piano = struckNotes.confidence
     }
@@ -194,24 +309,34 @@ final class LiveAnalyzer {
         func follow(_ seconds: Double) -> Float { Float(exp(-hopSeconds / seconds)) }
         attack = follow(Self.attackSeconds)
         release = follow(Self.releaseSeconds)
+        panFollow = follow(Self.panSeconds)
+        widthAttack = follow(Self.widthAttackSeconds)
         pulseDecay = follow(Self.pulseSeconds)
         thresholdFollow = follow(Self.thresholdSeconds)
         refractoryHops = Int((Self.refractorySeconds / hopSeconds).rounded(.up))
         window.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        leftWindow.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        rightWindow.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        sidePower.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         sinceHop = 0
         (raw, previousRaw, meanFlux, quietHops) = (.zero, .zero, .zero, .zero)
+        (leftRaw, previousLeftRaw, rightRaw, previousRightRaw) = (.zero, .zero, .zero, .zero)
         features = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
     }
 
     private func hop() {
-        window.withUnsafeBufferPointer { window in
-            power.withUnsafeMutableBufferPointer { power in
-                fft.power(of: window.baseAddress!, into: power.baseAddress!)
+        if isStereoInput {
+            computeStereoSpectra()
+        } else {
+            window.withUnsafeBufferPointer { window in
+                power.withUnsafeMutableBufferPointer { power in
+                    fft.power(of: window.baseAddress!, into: power.baseAddress!)
+                }
             }
         }
         previousRaw = raw
         for band in 0..<Self.bandCount {
-            raw[band] = Self.scaled(bandPower(band) / fft.fullScalePower)
+            raw[band] = Self.scaled(bandPower(band, in: power, window: window) / fft.fullScalePower)
         }
         var meanSquare: Float = 0
         vDSP_measqv(window, 1, &meanSquare, vDSP_Length(Self.points))
@@ -236,6 +361,134 @@ final class LiveAnalyzer {
                 quietHops[group] = max(0, quietHops[group] - 1)
             }
             meanFlux[group] = meanFlux[group] * thresholdFollow + flux * (1 - thresholdFollow)
+        }
+        if isStereoInput {
+            updateStereoFeatures(midMeanSquare: meanSquare)
+        } else {
+            features.stereo = .zero
+        }
+    }
+
+    /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.
+    private func computeStereoSpectra() {
+        let bins = vDSP_Length(Self.points / 2)
+        var half: Float = 0.5
+        leftWindow.withUnsafeBufferPointer { leftWin in
+            leftReal.withUnsafeMutableBufferPointer { real in
+                leftImag.withUnsafeMutableBufferPointer { imag in
+                    fft.transform(
+                        leftWin.baseAddress!, real: real.baseAddress!, imaginary: imag.baseAddress!)
+                }
+            }
+        }
+        rightWindow.withUnsafeBufferPointer { rightWin in
+            rightReal.withUnsafeMutableBufferPointer { real in
+                rightImag.withUnsafeMutableBufferPointer { imag in
+                    fft.transform(
+                        rightWin.baseAddress!, real: real.baseAddress!, imaginary: imag.baseAddress!
+                    )
+                }
+            }
+        }
+        leftReal.withUnsafeMutableBufferPointer { lRe in
+            leftImag.withUnsafeMutableBufferPointer { lIm in
+                rightReal.withUnsafeMutableBufferPointer { rRe in
+                    rightImag.withUnsafeMutableBufferPointer { rIm in
+                        var lSplit = DSPSplitComplex(
+                            realp: lRe.baseAddress!, imagp: lIm.baseAddress!)
+                        var rSplit = DSPSplitComplex(
+                            realp: rRe.baseAddress!, imagp: rIm.baseAddress!)
+                        vDSP_zvmags(&lSplit, 1, &leftPower, 1, bins)
+                        vDSP_zvmags(&rSplit, 1, &rightPower, 1, bins)
+
+                        vDSP_vadd(lRe.baseAddress!, 1, rRe.baseAddress!, 1, &midReal, 1, bins)
+                        vDSP_vadd(lIm.baseAddress!, 1, rIm.baseAddress!, 1, &midImag, 1, bins)
+                        vDSP_vsmul(midReal, 1, &half, &midReal, 1, bins)
+                        vDSP_vsmul(midImag, 1, &half, &midImag, 1, bins)
+
+                        vDSP_vsub(rRe.baseAddress!, 1, lRe.baseAddress!, 1, &sideReal, 1, bins)
+                        vDSP_vsub(rIm.baseAddress!, 1, lIm.baseAddress!, 1, &sideImag, 1, bins)
+                        vDSP_vsmul(sideReal, 1, &half, &sideReal, 1, bins)
+                        vDSP_vsmul(sideImag, 1, &half, &sideImag, 1, bins)
+                    }
+                }
+            }
+        }
+        midReal.withUnsafeMutableBufferPointer { mRe in
+            midImag.withUnsafeMutableBufferPointer { mIm in
+                var mSplit = DSPSplitComplex(realp: mRe.baseAddress!, imagp: mIm.baseAddress!)
+                vDSP_zvmags(&mSplit, 1, &power, 1, bins)
+            }
+        }
+        sideReal.withUnsafeMutableBufferPointer { sRe in
+            sideImag.withUnsafeMutableBufferPointer { sIm in
+                var sSplit = DSPSplitComplex(realp: sRe.baseAddress!, imagp: sIm.baseAddress!)
+                vDSP_zvmags(&sSplit, 1, &sidePower, 1, bins)
+            }
+        }
+    }
+
+    private func updateStereoFeatures(midMeanSquare: Float) {
+        // Width: side energy share in time domain (0 = mono, 0.5 = uncorrelated/panned, 1 = out-of-phase).
+        vDSP_vsub(rightWindow, 1, leftWindow, 1, &diffWindow, 1, vDSP_Length(Self.points))
+        var diffMeanSquare: Float = 0
+        vDSP_measqv(diffWindow, 1, &diffMeanSquare, vDSP_Length(Self.points))
+        let sideMeanSquare = 0.25 * diffMeanSquare
+        let totalMeanSquare = midMeanSquare + sideMeanSquare
+        let targetWidth: Float =
+            totalMeanSquare * 2 > Self.silencePowerRatio
+            ? min(1, max(0, sideMeanSquare / totalMeanSquare)) : 0
+        let widthCoeff = targetWidth > features.stereo.width ? widthAttack : release
+        features.stereo.width =
+            targetWidth + (features.stereo.width - targetWidth) * widthCoeff
+
+        // Per-group pan and L/R spectral flux for onset bias.
+        previousLeftRaw = leftRaw
+        previousRightRaw = rightRaw
+        var leftBandLinear = SIMD16<Float>.zero
+        var rightBandLinear = SIMD16<Float>.zero
+        for band in 0..<Self.bandCount {
+            let leftVal = bandPower(band, in: leftPower, window: leftWindow) / fft.fullScalePower
+            let rightVal = bandPower(band, in: rightPower, window: rightWindow) / fft.fullScalePower
+            leftBandLinear[band] = leftVal
+            rightBandLinear[band] = rightVal
+            leftRaw[band] = Self.scaled(leftVal)
+            rightRaw[band] = Self.scaled(rightVal)
+        }
+        let leftRise = (leftRaw - previousLeftRaw).replacing(
+            with: 0, where: leftRaw .< previousLeftRaw)
+        let rightRise = (rightRaw - previousRightRaw).replacing(
+            with: 0, where: rightRaw .< previousRightRaw)
+        var firingLeftFlux: Float = 0
+        var firingRightFlux: Float = 0
+        for (group, bands) in Self.groups.enumerated() {
+            var leftEnergy: Float = 0
+            var rightEnergy: Float = 0
+            for band in bands {
+                leftEnergy += leftBandLinear[band]
+                rightEnergy += rightBandLinear[band]
+            }
+            let total = leftEnergy + rightEnergy
+            if total > Self.silencePowerRatio {
+                let targetPan = min(1, max(-1, (rightEnergy - leftEnergy) / total))
+                features.stereo.pan[group] =
+                    targetPan + (features.stereo.pan[group] - targetPan) * panFollow
+            } else {
+                features.stereo.pan[group] *= release
+            }
+            if features.onsets[group] == 1 {
+                for band in bands {
+                    firingLeftFlux += leftRise[band]
+                    firingRightFlux += rightRise[band]
+                }
+            }
+        }
+        let sideFlux = firingLeftFlux + firingRightFlux
+        if sideFlux > 1e-4 {
+            features.stereo.onsetBias = min(
+                1, max(-1, (firingRightFlux - firingLeftFlux) / sideFlux))
+        } else {
+            features.stereo.onsetBias *= pulseDecay
         }
     }
 
@@ -270,12 +523,12 @@ final class LiveAnalyzer {
     }
 
     /// The power in `band`, scaled as `vDSP_fft_zrip`'s bins are.
-    private func bandPower(_ band: Int) -> Float {
+    private func bandPower(_ band: Int, in spectrum: [Float], window samples: [Float]) -> Float {
         var sum: Float = 0
         let bins = bandBins[band]
         guard bins.isEmpty else {
-            power.withUnsafeBufferPointer { power in
-                vDSP_sve(power.baseAddress! + bins.lowerBound, 1, &sum, vDSP_Length(bins.count))
+            spectrum.withUnsafeBufferPointer { spectrum in
+                vDSP_sve(spectrum.baseAddress! + bins.lowerBound, 1, &sum, vDSP_Length(bins.count))
             }
             return sum
         }
@@ -284,10 +537,10 @@ final class LiveAnalyzer {
         let offset = band * Self.points
         let count = vDSP_Length(Self.points)
         middleCosines.withUnsafeBufferPointer { cosines in
-            vDSP_dotpr(window, 1, cosines.baseAddress! + offset, 1, &real, count)
+            vDSP_dotpr(samples, 1, cosines.baseAddress! + offset, 1, &real, count)
         }
         middleSines.withUnsafeBufferPointer { sines in
-            vDSP_dotpr(window, 1, sines.baseAddress! + offset, 1, &imaginary, count)
+            vDSP_dotpr(samples, 1, sines.baseAddress! + offset, 1, &imaginary, count)
         }
         // The FFT's bins hold twice the DFT, so four times its power.
         return 4 * (real * real + imaginary * imaginary)

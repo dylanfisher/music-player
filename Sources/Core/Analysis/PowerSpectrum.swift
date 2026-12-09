@@ -35,20 +35,31 @@ final class PowerSpectrum {
 
     var bins: Int { points / 2 }
 
+    /// Writes the Hann-windowed forward FFT of `samples`' first `points` into `real` and
+    /// `imaginary` (each `bins` floats), with the packed Nyquist bin zeroed.
+    func transform(
+        _ samples: UnsafePointer<Float>,
+        real: UnsafeMutablePointer<Float>,
+        imaginary: UnsafeMutablePointer<Float>
+    ) {
+        vDSP_vmul(samples, 1, window, 1, &windowed, 1, vDSP_Length(points))
+        var split = DSPSplitComplex(realp: real, imagp: imaginary)
+        windowed.withUnsafeBytes { bytes in
+            vDSP_ctoz(
+                bytes.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1,
+                vDSP_Length(bins))
+        }
+        vDSP_fft_zrip(setup, &split, 1, log2Points, FFTDirection(FFT_FORWARD))
+        // The packed Nyquist bin, which isn't kept.
+        imaginary[0] = 0
+    }
+
     /// Writes the power of each of the `bins` bins of `samples`' first `points` into `power`.
     func power(of samples: UnsafePointer<Float>, into power: UnsafeMutablePointer<Float>) {
-        vDSP_vmul(samples, 1, window, 1, &windowed, 1, vDSP_Length(points))
         real.withUnsafeMutableBufferPointer { real in
             imaginary.withUnsafeMutableBufferPointer { imaginary in
+                transform(samples, real: real.baseAddress!, imaginary: imaginary.baseAddress!)
                 var split = DSPSplitComplex(realp: real.baseAddress!, imagp: imaginary.baseAddress!)
-                windowed.withUnsafeBytes { bytes in
-                    vDSP_ctoz(
-                        bytes.bindMemory(to: DSPComplex.self).baseAddress!, 2, &split, 1,
-                        vDSP_Length(bins))
-                }
-                vDSP_fft_zrip(setup, &split, 1, log2Points, FFTDirection(FFT_FORWARD))
-                // The packed Nyquist bin, which isn't kept.
-                imaginary[0] = 0
                 vDSP_zvmags(&split, 1, power, 1, vDSP_Length(bins))
             }
         }

@@ -108,3 +108,53 @@ private func tone(samples: Int) -> [Float] {
     }
     #expect(stalled.bands == fresh.features(now: 0).bands)
 }
+
+/// Stereo stand-in `PlayedAudio` that hands out queued L/R pairs. One test's thread uses it.
+private final class QueuedStereoAudio: PlayedAudio, @unchecked Sendable {
+    var reads: [(left: [Float], right: [Float])?] = []
+    var rateHz = 48_000.0
+    private(set) var stereoTurns: [Bool] = []
+
+    func tap(_ on: Bool) {}
+    func tapStereo(_ on: Bool) { stereoTurns.append(on) }
+
+    func readPlayed(into samples: UnsafeMutableBufferPointer<Float>) -> PlayedSamples? { nil }
+
+    func readPlayedStereo(
+        intoLeft left: UnsafeMutableBufferPointer<Float>,
+        right: UnsafeMutableBufferPointer<Float>
+    ) -> PlayedSamples? {
+        guard !reads.isEmpty else { return PlayedSamples(count: 0, sampleRateHz: rateHz) }
+        guard let pair = reads.removeFirst() else { return nil }
+        let count = min(pair.left.count, min(left.count, right.count))
+        _ = left.update(fromContentsOf: pair.left[..<count])
+        _ = right.update(fromContentsOf: pair.right[..<count])
+        return PlayedSamples(count: count, sampleRateHz: rateHz)
+    }
+}
+
+/// LiveAnalysis requests stereo tapping, computes stereo features from stereo outputs, and
+/// produces centered zero-width features when falling back to a mono output.
+@Test func liveAnalysisComputesStereoAndFallsBackCleanlyToMono() {
+    let stereoAudio = QueuedStereoAudio()
+    let stereoAnalysis = LiveAnalysis(stereoAudio)
+    stereoAnalysis.isTapping = true
+    let silent = [Float](repeating: 0, count: 4_096)
+    let sig = tone(samples: 4_096)
+    stereoAudio.reads = [(left: silent, right: sig), (left: silent, right: sig)]
+    let stereoFeatures = stereoAnalysis.features(now: 0)
+    #expect(stereoAudio.stereoTurns == [true])
+    #expect(stereoFeatures.isTapped)
+    #expect(stereoFeatures.stereo.pan[1] > 0.85)
+    #expect(stereoFeatures.stereo.width > 0.3)
+
+    // Mono-only PlayedAudio falls back cleanly with pan 0 and width 0.
+    let monoAudio = QueuedAudio()
+    let monoAnalysis = LiveAnalysis(monoAudio)
+    monoAnalysis.isTapping = true
+    monoAudio.reads = [sig, sig]
+    let monoFeatures = monoAnalysis.features(now: 0)
+    #expect(monoFeatures.isTapped)
+    #expect(monoFeatures.stereo.pan == .zero)
+    #expect(monoFeatures.stereo.width == 0)
+}

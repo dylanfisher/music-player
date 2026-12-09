@@ -106,3 +106,109 @@ func aClickTrainsOnsetsLandWithinAFrameOfTheClicks(rate: Double) {
     #expect(analyzer.features.bands.max() < 0.05)
     #expect(analyzer.features.level < 0.05)
 }
+
+/// Feeds stereo `left` and `right` in pieces of `piece`, calling `each` after every piece.
+private func feedStereo(
+    _ analyzer: LiveAnalyzer, left: [Float], right: [Float], rate: Double, piece: Int = 800,
+    each: (LiveAnalyzer, Int) -> Void = { _, _ in }
+) {
+    left.withUnsafeBufferPointer { leftAll in
+        right.withUnsafeBufferPointer { rightAll in
+            var offset = 0
+            while offset < leftAll.count {
+                let count = min(piece, leftAll.count - offset)
+                analyzer.addStereo(
+                    left: UnsafeBufferPointer(rebasing: leftAll[offset..<offset + count]),
+                    right: UnsafeBufferPointer(rebasing: rightAll[offset..<offset + count]),
+                    sampleRateHz: rate)
+                offset += count
+                each(analyzer, offset)
+            }
+        }
+    }
+}
+
+/// Left-panned, right-panned, center-mono and wide out-of-phase signals produce expected per-group
+/// pan and overall width.
+@Test func stereoPanAndWidthTrackImage() {
+    let rate = 48_000.0
+    let frames = Int(0.5 * rate)
+    let silence = [Float](repeating: 0, count: frames)
+    let low = tone(100, seconds: 0.5, rate: rate)
+    let mid = tone(800, seconds: 0.5, rate: rate)
+    let high = tone(6_000, seconds: 0.5, rate: rate)
+
+    // Hard left mid tone.
+    let leftAnalyzer = LiveAnalyzer()
+    feedStereo(leftAnalyzer, left: mid, right: silence, rate: rate)
+    #expect(leftAnalyzer.features.stereo.pan[1] < -0.95)
+    #expect(abs(leftAnalyzer.features.stereo.width - 0.5) < 0.05)
+
+    // Hard right mid tone.
+    let rightAnalyzer = LiveAnalyzer()
+    feedStereo(rightAnalyzer, left: silence, right: mid, rate: rate)
+    #expect(rightAnalyzer.features.stereo.pan[1] > 0.95)
+    #expect(abs(rightAnalyzer.features.stereo.width - 0.5) < 0.05)
+
+    // Center mono: pan 0, width 0.
+    let centerAnalyzer = LiveAnalyzer()
+    feedStereo(centerAnalyzer, left: mid, right: mid, rate: rate)
+    #expect(abs(centerAnalyzer.features.stereo.pan[1]) < 0.01)
+    #expect(centerAnalyzer.features.stereo.width < 0.01)
+
+    // Wide out-of-phase (L = +x, R = -x): width near 1, pan near 0.
+    let wideAnalyzer = LiveAnalyzer()
+    let inverted = mid.map { -$0 }
+    feedStereo(wideAnalyzer, left: mid, right: inverted, rate: rate)
+    #expect(wideAnalyzer.features.stereo.width > 0.95)
+    #expect(abs(wideAnalyzer.features.stereo.pan[1]) < 0.05)
+
+    // Independent per-group pan: low left, mid center, high right simultaneously.
+    let mixLeft = (0..<frames).map { low[$0] + 0.5 * mid[$0] }
+    let mixRight = (0..<frames).map { 0.5 * mid[$0] + high[$0] }
+    let splitAnalyzer = LiveAnalyzer()
+    feedStereo(splitAnalyzer, left: mixLeft, right: mixRight, rate: rate)
+    let pan = splitAnalyzer.features.stereo.pan
+    #expect(pan[0] < -0.85, "expected low left pan, got \(pan)")
+    #expect(abs(pan[1]) < 0.1, "expected mid center pan, got \(pan)")
+    #expect(pan[2] > 0.85, "expected high right pan, got \(pan)")
+
+    // Silence relaxes pan and width back toward zero.
+    splitAnalyzer.addSilence(seconds: 1.5)
+    #expect(abs(splitAnalyzer.features.stereo.pan[0]) < 0.05)
+    #expect(abs(splitAnalyzer.features.stereo.pan[2]) < 0.05)
+    #expect(splitAnalyzer.features.stereo.width < 0.05)
+}
+
+/// Alternating left and right clicks bias onsetBias to their side and decay between hits.
+@Test func alternatingTransientsBiasOnsetToTheirSide() {
+    let rate = 48_000.0
+    let period = Int(rate / 4)
+    let count = 8
+    var left = [Float](repeating: 0, count: count * period)
+    var right = [Float](repeating: 0, count: count * period)
+    for index in 0..<count {
+        let sample = period / 2 + index * period
+        if index.isMultiple(of: 2) {
+            left[sample] = 1
+        } else {
+            right[sample] = 1
+        }
+    }
+    var biases: [Float] = []
+    let analyzer = LiveAnalyzer()
+    feedStereo(analyzer, left: left, right: right, rate: rate, piece: LiveAnalyzer.hopSamples) {
+        analyzer, _ in
+        if analyzer.features.onsets[1] == 1 {
+            biases.append(analyzer.features.stereo.onsetBias)
+        }
+    }
+    #expect(biases.count == count, "fired \(biases.count) onsets: \(biases)")
+    for (index, bias) in biases.enumerated() {
+        if index.isMultiple(of: 2) {
+            #expect(bias < -0.9, "even hit \(index) should be left-biased, got \(bias)")
+        } else {
+            #expect(bias > 0.9, "odd hit \(index) should be right-biased, got \(bias)")
+        }
+    }
+}

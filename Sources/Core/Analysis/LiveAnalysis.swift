@@ -16,9 +16,11 @@ public final class LiveAnalysis {
 
     private let audio: (any PlayedAudio)?
     private let analyzer = LiveAnalyzer()
-    private let buffer = UnsafeMutableBufferPointer<Float>.allocate(capacity: readSamples)
+    private let leftBuffer = UnsafeMutableBufferPointer<Float>.allocate(capacity: readSamples)
+    private let rightBuffer = UnsafeMutableBufferPointer<Float>.allocate(capacity: readSamples)
     /// The newest of what's been read and not yet analyzed, at most `maxBacklogSeconds` of it.
-    private var backlog: [Float] = []
+    private var leftBacklog: [Float] = []
+    private var rightBacklog: [Float] = []
     private var backlogRateHz = 0.0
     /// Samples the last call handed to the analyzer.
     private(set) var lastAnalyzedSamples = 0
@@ -32,8 +34,9 @@ public final class LiveAnalysis {
     }
 
     deinit {
-        if isTapping { audio?.tap(false) }
-        buffer.deallocate()
+        if isTapping { audio?.tapStereo(false) }
+        leftBuffer.deallocate()
+        rightBuffer.deallocate()
     }
 
     /// Whether the output copies what it plays for this, which costs it a little: turn it on
@@ -41,7 +44,7 @@ public final class LiveAnalysis {
     public var isTapping = false {
         didSet {
             guard isTapping != oldValue else { return }
-            audio?.tap(isTapping)
+            audio?.tapStereo(isTapping)
             forget()
         }
     }
@@ -52,17 +55,21 @@ public final class LiveAnalysis {
         guard isTapping, let audio else { return .untapped }
         var heard = false
         lastAnalyzedSamples = 0
-        backlog.removeAll(keepingCapacity: true)
+        leftBacklog.removeAll(keepingCapacity: true)
+        rightBacklog.removeAll(keepingCapacity: true)
         while true {
-            guard let read = audio.readPlayed(into: buffer) else {
+            guard let read = audio.readPlayedStereo(intoLeft: leftBuffer, right: rightBuffer) else {
                 forget()
                 return .untapped
             }
             if read.count > 0 {
-                stage(UnsafeBufferPointer(rebasing: buffer[..<read.count]), read.sampleRateHz)
+                stage(
+                    left: UnsafeBufferPointer(rebasing: leftBuffer[..<read.count]),
+                    right: UnsafeBufferPointer(rebasing: rightBuffer[..<read.count]),
+                    read.sampleRateHz)
                 heard = true
             }
-            if read.count < buffer.count { break }
+            if read.count < leftBuffer.count { break }
         }
         analyzeBacklog()
         if heard {
@@ -74,28 +81,41 @@ public final class LiveAnalysis {
         return analyzer.features
     }
 
-    /// Keeps the newest `maxBacklogSeconds` of `samples` and what was staged before, dropping the
-    /// older part and, with it, what the analyzer holds, which no longer leads to what follows.
-    private func stage(_ samples: UnsafeBufferPointer<Float>, _ rateHz: Double) {
+    /// Keeps the newest `maxBacklogSeconds` of `left`/`right` and what was staged before,
+    /// dropping the older part and, with it, what the analyzer holds, which no longer leads to
+    /// what follows.
+    private func stage(
+        left: UnsafeBufferPointer<Float>, right: UnsafeBufferPointer<Float>, _ rateHz: Double
+    ) {
         if rateHz != backlogRateHz {
             analyzeBacklog()
             backlogRateHz = rateHz
         }
         let capacity = Int(Self.maxBacklogSeconds * rateHz)
-        backlog.append(contentsOf: samples)
-        if backlog.count > capacity {
-            backlog.removeFirst(backlog.count - capacity)
+        leftBacklog.append(contentsOf: left)
+        rightBacklog.append(contentsOf: right)
+        if leftBacklog.count > capacity {
+            let drop = leftBacklog.count - capacity
+            leftBacklog.removeFirst(drop)
+            rightBacklog.removeFirst(drop)
             skipped = true
         }
     }
 
     private func analyzeBacklog() {
-        defer { backlog.removeAll(keepingCapacity: true) }
-        guard !backlog.isEmpty else { return }
+        defer {
+            leftBacklog.removeAll(keepingCapacity: true)
+            rightBacklog.removeAll(keepingCapacity: true)
+        }
+        guard !leftBacklog.isEmpty else { return }
         if skipped { analyzer.reset() }
         skipped = false
-        backlog.withUnsafeBufferPointer { analyzer.add($0, sampleRateHz: backlogRateHz) }
-        lastAnalyzedSamples += backlog.count
+        leftBacklog.withUnsafeBufferPointer { left in
+            rightBacklog.withUnsafeBufferPointer { right in
+                analyzer.addStereo(left: left, right: right, sampleRateHz: backlogRateHz)
+            }
+        }
+        lastAnalyzedSamples += leftBacklog.count
     }
 
     private func forget() {
