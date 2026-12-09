@@ -137,4 +137,12 @@ import simd
                 "pixel \(pixel % 100),\(pixel / 100): \(tiled.pixels[4 * pixel]) against \(want)")
         }
     }
+
+    /// A faint trail count fades as an exponential, not a count a frame: 40 counts, faded by
+    /// 0.98 a frame for 100 frames, hold about 40 * 0.98^100 = 5.3, where truncating leaves none.
+    @Test func aFaintTrailFadesExponentially() throws {
+        let harness = try TileHarness(width: 64, height: 64)
+        let mean = try harness.fadedTrails(from: 40, by: 0.98, frames: 100)
+        #expect(abs(mean - 5.3) < 0.5, "\(mean)")
+    }
 }

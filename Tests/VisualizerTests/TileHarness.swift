@@ -166,4 +166,31 @@ struct TileHarness {
         for pixel in 0..<plane { total += pixels[4 * pixel] }
         return (pixels, total)
     }
+
+    /// The mean count of the trails' pixels after `frames` frames of fading by `fade` with no
+    /// lines, from `count` in each.
+    func fadedTrails(from count: UInt32, by fade: Float, frames: Int) throws -> Float {
+        let tiles = try LineTiles(device: device, library: library, particles: 1, kind: .trails)
+        let positions = try buffer([SIMD4<Float>.zero])
+        let velocities = try buffer([SIMD4<Float>.zero])
+        let lights = try buffer([SIMD4<UInt16>.zero])
+        let plane = width * height
+        let trails = try buffer([UInt32](repeating: count, count: 3 * plane))
+        for frame in 0..<frames {
+            var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
+            uniforms.raster.z = fade
+            uniforms.motion.w = Float(frame) / 120
+            guard let commands = renderer.makeCommandBuffer() else {
+                throw VisualizerError(description: "No command buffer.")
+            }
+            _ = tiles.encode(
+                on: commands, uniforms: &uniforms,
+                particles: (positions, velocities, positions, lights), count: 0,
+                width: width, height: height, trails: trails)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
+        return (0..<3 * plane).reduce(0) { $0 + Float(counts[$1]) } / Float(3 * plane)
+    }
 }

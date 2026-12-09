@@ -287,6 +287,16 @@ extension FlockShaders {
             }
         }
 
+        // A number in [0, 1) from a pixel and the time, to round a faded count up or down by
+        // chance: the count keeps its fraction on average, so a faint trail decays as the
+        // exponential it is, where truncating takes a count off a frame however small.
+        static float dither(uint pixel, float seconds) {
+            uint h = pixel * 747796405u + as_type<uint>(seconds) * 2891336453u + 1u;
+            h = ((h >> ((h >> 28u) + 4u)) ^ h) * 277803737u;
+            h = (h >> 22u) ^ h;
+            return float(h >> 8u) * (1.0 / 16777216.0);
+        }
+
         // One threadgroup a tile of the slow trails' counts, three planes the size of the
         // scene that hold the trails from frame to frame: the tile's counts faded by
         // u.raster.z, its new segments added, and written back for the last pass to read.
@@ -307,8 +317,8 @@ extension FlockShaders {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 uint held = 0u;
                 if (all(at < size)) {
-                    uint kept = trails[index / (tileSide * tileSide) * plane + at.y * size.x + at.x];
-                    held = uint(float(kept) * u.raster.z);
+                    uint place = index / (tileSide * tileSide) * plane + at.y * size.x + at.x;
+                    held = uint(float(trails[place]) * u.raster.z + dither(place, u.motion.w));
                 }
                 atomic_store_explicit(&light[index], held, memory_order_relaxed);
             }
