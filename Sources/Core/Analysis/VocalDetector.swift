@@ -192,12 +192,12 @@ final class VocalDetector {
 
         // Cue 1: energy concentration in 300 Hz - 4 kHz.
         let vocalShare = totalMid > 1e-20 ? vocalMid / totalMid : 0
-        let vocalBandScore = Self.smoothstep(0.18, 0.55, vocalShare)
+        let vocalBandScore = smoothstep(0.18, 0.55, vocalShare)
 
         // Cue 2: center-channel dominance in the vocal band (0.5 is hard-panned, 1.0 is centered).
         let vocalStereoTotal = vocalMid + vocalSide
         let midDominance = vocalStereoTotal > 1e-20 ? vocalMid / vocalStereoTotal : 0
-        let centerScore = Self.smoothstep(0.74, 0.92, midDominance)
+        let centerScore = smoothstep(0.74, 0.92, midDominance)
 
         // Harmonicity and instantaneous pitch tracking.
         let harmonic =
@@ -206,7 +206,7 @@ final class VocalDetector {
             : (pitchHz: 0.0, harmonicRatio: Float(0), matchedCount: 0)
         let multiHarmonicFactor: Float = harmonic.matchedCount >= 2 ? 1.0 : 0.45
         let tonalityScore =
-            Self.smoothstep(0.28, 0.62, harmonic.harmonicRatio) * multiHarmonicFactor
+            smoothstep(0.28, 0.62, harmonic.harmonicRatio) * multiHarmonicFactor
 
         // Push current hop's pitch and vocal envelope into the modulation rings.
         if tonalityScore > 0.35 && harmonic.pitchHz > 0 {
@@ -407,9 +407,9 @@ final class VocalDetector {
             in: scratch, count: Self.vibratoOutBandHz.count, cosTable: vibratoOutCos,
             sinTable: vibratoOutSin)
         // Typical vocal vibrato spans ±15 to ±80 cents (±0.15 to ±0.80 semitones).
-        let amplitudeScore = Self.smoothstep(0.08, 0.25, inPeak)
-        let selectivity = Self.smoothstep(0.45, 0.75, inPeak / max(inPeak + outPeak, 1e-6))
-        let coverage = Self.smoothstep(0.5, 0.85, validFraction)
+        let amplitudeScore = smoothstep(0.08, 0.25, inPeak)
+        let selectivity = smoothstep(0.45, 0.75, inPeak / max(inPeak + outPeak, 1e-6))
+        let coverage = smoothstep(0.5, 0.85, validFraction)
         return amplitudeScore * selectivity * coverage
     }
 
@@ -432,8 +432,8 @@ final class VocalDetector {
         let outPeak = peakAmplitude(
             in: scratch, count: Self.syllableOutBandHz.count, cosTable: syllableOutCos,
             sinTable: syllableOutSin)
-        let depthScore = Self.smoothstep(0.12, 0.35, inPeak)
-        let selectivity = Self.smoothstep(0.45, 0.72, inPeak / max(inPeak + outPeak, 1e-6))
+        let depthScore = smoothstep(0.12, 0.35, inPeak)
+        let selectivity = smoothstep(0.45, 0.72, inPeak / max(inPeak + outPeak, 1e-6))
         return depthScore * selectivity
     }
 
@@ -481,10 +481,5 @@ final class VocalDetector {
                 sinOut[offset + i] = Float(weight * sin(omega * Double(i)))
             }
         }
-    }
-
-    private static func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
-        let t = min(1, max(0, (x - edge0) / (edge1 - edge0)))
-        return t * t * (3 - 2 * t)
     }
 }

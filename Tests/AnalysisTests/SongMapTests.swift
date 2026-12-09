@@ -382,3 +382,40 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     let decoded = try PropertyListDecoder().decode(SongMap.self, from: data)
     #expect(decoded == map)
 }
+
+/// A quiet breakdown longer than the 4 s pre-drop rest window is not truncated by
+/// `advancePastLeadingRests` and does not report a short `preDropRestSeconds`.
+@Test func longQuietBreakdownIsNotTruncatedAsAPreDropRest() {
+    let frameSeconds = 0.1
+    let duration = 60.0
+    let count = Int(duration / frameSeconds)
+    let dimensions = SongMapBuilder.profileDimensions
+    var profiles = [Float](repeating: 0, count: count * dimensions)
+    var intensity = [Float](repeating: 0, count: count)
+    var hitRate = [Float](repeating: 0, count: count)
+    var level = [Float](repeating: 0, count: count)
+
+    // 0-20 s: loud groove. 20-36 s: 16 s quiet breakdown (> 4 s). 36-60 s: loud drop.
+    for frame in 0..<count {
+        let t = Double(frame) * frameSeconds
+        let loud = t < 20.0 || t >= 36.0
+        level[frame] = loud ? 0.85 : 0.10
+        intensity[frame] = loud ? 0.90 : 0.05
+        hitRate[frame] = loud ? 3.0 : 0.0
+        for d in 0..<dimensions {
+            profiles[frame * dimensions + d] = loud ? 0.70 : 0.05
+        }
+    }
+
+    let sections = SectionFinder.sections(
+        profiles: profiles, dimensions: dimensions, intensity: intensity, hitRate: hitRate,
+        level: level, frameSeconds: frameSeconds, durationSeconds: duration, beats: nil,
+        allowsDrops: true)
+    #expect(sections.count == 3, "sections: \(sections)")
+    guard sections.count == 3 else { return }
+    #expect(sections[1].kind == .breakdown)
+    #expect(
+        abs(sections[1].startSeconds - 20.0) <= 1.0, "breakdown start: \(sections[1].startSeconds)")
+    #expect(abs(sections[2].startSeconds - 36.0) <= 1.0, "drop start: \(sections[2].startSeconds)")
+    #expect(sections[2].preDropRestSeconds == nil)
+}

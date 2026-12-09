@@ -595,3 +595,9 @@ final class LiveAnalyzer {
         return min(1, max(0, (decibels - floorDB) / -floorDB))
     }
 }
+
+/// Hermite interpolation from 0 at `edge0` to 1 at `edge1`.
+func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
+    let t = min(1, max(0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3 - 2 * t)
+}

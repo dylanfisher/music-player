@@ -168,7 +168,7 @@ final class SynthMotifTracker {
                     center
                     - localFloorDB(
                         around: bin, inner: Self.acidFloorInnerBins, outer: Self.acidFloorOuterBins)
-                let sharpness = Self.smoothstep(12.5, 22.5, prominence)
+                let sharpness = smoothstep(12.5, 22.5, prominence)
                 guard sharpness > 0 else { continue }
                 let levelFactor = max(0.2, 1.0 + 0.025 * (center - maxAcidDB))
                 let score = sharpness * levelFactor
@@ -225,7 +225,7 @@ final class SynthMotifTracker {
             guard center > Self.floorDB, center > logPower[bin - 1], center >= logPower[bin + 1]
             else { continue }
             let prominence = center - localFloorDB(around: bin)
-            let sharpness = Self.smoothstep(12.0, 26.0, prominence)
+            let sharpness = smoothstep(12.0, 26.0, prominence)
             guard sharpness > 0.30 else { continue }
             if center > bestDB {
                 bestDB = center
@@ -253,7 +253,7 @@ final class SynthMotifTracker {
                     features.motifChanged = 1
                     firedChange = true
                     features.motifFrequency = candidateFreq
-                } else if !hasActiveMotif {
+                } else if !hasActiveMotif || features.motifConfidence == 0 {
                     features.motifFrequency = candidateFreq
                 } else {
                     features.motifFrequency =
@@ -284,9 +284,11 @@ final class SynthMotifTracker {
             features.motifConfidence *= motifConfRelease
             features.motifResonance *= motifResRelease
             if features.motifConfidence < 0.02 {
-                hasActiveMotif = false
                 features.motifConfidence = 0
                 features.motifResonance = 0
+            }
+            if activeMotifSilenceSeconds >= Self.motifMemorySeconds {
+                hasActiveMotif = false
             }
         }
 
@@ -333,10 +335,5 @@ final class SynthMotifTracker {
         let clamped = min(range.upperBound, max(range.lowerBound, hz))
         let denom = log2(range.upperBound / range.lowerBound)
         return Float(log2(clamped / range.lowerBound) / denom)
-    }
-
-    private static func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
-        let t = min(1, max(0, (x - edge0) / (edge1 - edge0)))
-        return t * t * (3 - 2 * t)
     }
 }

@@ -218,3 +218,42 @@ private func acidFilterSweep(
     #expect(maxKickMotif < 0.05, "bare kick motifConfidence: \(maxKickMotif)")
     #expect(maxKickChange == 0, "bare kick motifChanged: \(maxKickChange)")
 }
+
+/// A 2.5 s silent gap between two motif notes lets confidence decay to 0 for display gating yet
+/// preserves motif memory so the returning shifted note still fires `motifChanged` and snaps its
+/// frequency cleanly.
+@Test func motifChangedFiresAcrossTwoAndAHalfSecondSilentGap() {
+    let rate = 48_000.0
+    let totalSeconds = 4.5
+    let frames = Int(totalSeconds * rate)
+    var samples = [Float](repeating: 0, count: frames)
+    for i in 0..<Int(1.0 * rate) {
+        let t = Double(i) / rate
+        let fade = min(1.0, t / 0.02, (1.0 - t) / 0.02)
+        samples[i] = Float(0.30 * fade * sin(2 * .pi * 440.0 * t))
+    }
+    // 2.5 s silence from 1.0 s to 3.5 s, then 659.25 Hz from 3.5 s to 4.5 s.
+    for i in Int(3.5 * rate)..<frames {
+        let t = Double(i) / rate
+        let local = t - 3.5
+        let fade = min(1.0, local / 0.02, (1.0 - local) / 0.02)
+        samples[i] = Float(0.30 * fade * sin(2 * .pi * 659.25 * t))
+    }
+
+    var minGapConfidence: Float = 1
+    var firedAtReentry = false
+    var reentryFreq: Float = 0
+    runSynth(samples, rate: rate) { time, synth in
+        if time >= 3.0 && time <= 3.45 {
+            minGapConfidence = min(minGapConfidence, synth.motifConfidence)
+        }
+        if time >= 3.5 && synth.motifChanged == 1 {
+            firedAtReentry = true
+            reentryFreq = synth.motifFrequency
+        }
+    }
+    let expectedSecond = Float(log2(659.25 / 150.0) / log2(5_000.0 / 150.0))
+    #expect(minGapConfidence == 0, "expected confidence to decay to 0 in 2.5 s gap")
+    #expect(firedAtReentry, "expected motifChanged to fire across 2.5 s gap")
+    #expect(abs(reentryFreq - expectedSecond) < 0.03, "snapped freq: \(reentryFreq)")
+}

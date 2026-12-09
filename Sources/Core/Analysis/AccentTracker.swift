@@ -136,7 +136,7 @@ final class AccentTracker {
             if strengthCount >= 3 {
                 activeHitBaseline = medianStrength()
                 let ratio = hitStrength / max(activeHitBaseline, 1e-5)
-                features.accentStrength = Self.smoothstep(1.35, 2.20, ratio)
+                features.accentStrength = smoothstep(1.35, 2.20, ratio)
             } else {
                 activeHitBaseline = 0
                 features.accentStrength = 0
@@ -158,7 +158,7 @@ final class AccentTracker {
                         let ratio = activeHitPeakAmp / max(activeHitBaseline, 1e-5)
                         features.accentStrength = max(
                             features.accentStrength * accentDecay,
-                            Self.smoothstep(1.35, 2.20, ratio))
+                            smoothstep(1.35, 2.20, ratio))
                     }
                 } else {
                     features.accentStrength *= accentDecay
@@ -198,10 +198,5 @@ final class AccentTracker {
             sortScratch[j + 1] = value
         }
         return sortScratch[count / 2]
-    }
-
-    private static func smoothstep(_ edge0: Float, _ edge1: Float, _ x: Float) -> Float {
-        let t = min(1, max(0, (x - edge0) / (edge1 - edge0)))
-        return t * t * (3 - 2 * t)
     }
 }

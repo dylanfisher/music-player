@@ -261,7 +261,7 @@ enum SectionFinder {
             guard run.count >= minFrames else { return nil }
             let start = Double(run.lowerBound) * frameSeconds
             let end = min(durationSeconds, Double(run.upperBound) * frameSeconds)
-            guard end > start else { return nil }
+            guard end - start >= peakStretchMinSeconds else { return nil }
             let peak = run.map { intensity[$0] }.max() ?? threshold
             return SongMap.PeakStretch(startSeconds: start, endSeconds: end, peakIntensity: peak)
         }
@@ -294,11 +294,14 @@ enum SectionFinder {
             let quietCeiling = postLevel - preDropRestDropBelow
             guard quietCeiling > 0, level[startFrame] <= quietCeiling else { continue }
             var cursor = startFrame
-            while cursor < min(count, startFrame + maxRestFrames), level[cursor] <= quietCeiling {
+            let scanLimit = min(count, startFrame + maxRestFrames + 1)
+            while cursor < scanLimit, level[cursor] <= quietCeiling {
                 cursor += 1
             }
             let restFrames = cursor - startFrame
-            guard restFrames >= minRestFrames, restFrames <= maxRestFrames, cursor < count else {
+            guard restFrames >= minRestFrames, restFrames <= maxRestFrames, cursor < count,
+                level[cursor] > quietCeiling
+            else {
                 continue
             }
             let afterEnd = min(count, cursor + headFrames)
