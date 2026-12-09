@@ -28,7 +28,7 @@ public struct SavedTuning: Equatable, Sendable {
     }
 
     /// What comes before a line's `=`, trimmed.
-    private static func identifier(of line: String) -> String {
+    static func identifier(of line: String) -> String {
         String(line.prefix { $0 != "=" }).trimmingCharacters(in: .whitespaces)
     }
 

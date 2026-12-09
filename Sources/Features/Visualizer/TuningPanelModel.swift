@@ -131,6 +131,7 @@ final class TuningPanelModel {
 
     func set(_ tune: Tune, _ value: Double) {
         values[tune] = value
+        forgetKept(tune)
         saveSoon()
         changed()
     }
@@ -141,6 +142,7 @@ final class TuningPanelModel {
         switch TuningValues.value(text, of: tune) {
         case .success(let value):
             values[tune] = value
+            forgetKept(tune)
             report = []
             saveSoon()
         case .failure(let problem):
@@ -151,12 +153,14 @@ final class TuningPanelModel {
 
     func reset(_ tune: Tune) {
         values[tune] = tune.defaultValue
+        forgetKept(tune)
         saveSoon()
         changed()
     }
 
     func resetAll() {
         values = TuningValues()
+        kept.current = []
         report = []
         save()
         changed()
@@ -181,6 +185,7 @@ final class TuningPanelModel {
             return
         }
         values = parsed
+        kept.current = []
         report = Self.listed(problems.map(\.description), heading: "Paste Settings skipped")
         save()
         changed()
@@ -195,6 +200,7 @@ final class TuningPanelModel {
         }
         let replaced = presets[trimmed] != nil
         presets[trimmed] = values
+        kept.presets[trimmed] = nil
         report = replaced ? ["Replaced preset \(trimmed)."] : []
         save()
         changed()
@@ -214,8 +220,15 @@ final class TuningPanelModel {
 
     func deletePreset(named name: String) {
         presets[name] = nil
+        kept.presets[name] = nil
         save()
         changed()
+    }
+
+    /// Drops the kept line for `tune`, which the user has now set: set back to its default,
+    /// the old line would otherwise come back with the next save.
+    private func forgetKept(_ tune: Tune) {
+        kept.current.removeAll { SavedTuning.identifier(of: $0) == tune.rawValue }
     }
 
     /// Saves after `saveDelaySeconds` with no other change, for a slider's drag.

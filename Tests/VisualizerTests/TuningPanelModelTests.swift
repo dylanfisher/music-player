@@ -255,6 +255,13 @@ import Testing
         panel.set(.cohesion, 1)
         panel.save()
         #expect(config.saved.current.filter { $0.hasPrefix("cohesion") } == ["cohesion = 1"])
+        // Set back to its default, the parameter's old unusable line doesn't come back.
+        panel.reset(.cohesion)
+        panel.save()
+        #expect(!config.saved.current.contains { $0.hasPrefix("cohesion") }, "\(config.saved)")
+        // A preset saved over has the current values only, not the old preset's kept lines.
+        panel.savePreset(named: "A")
+        #expect(config.saved.presets["A"]?.contains("gone = 3") == false)
     }
 
     @Test func savingOverAPresetSaysSo() {
