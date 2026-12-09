@@ -518,9 +518,9 @@ struct Director {
         // most of the last 16 beats, into intense music. A swell's top, a short dip, or a
         // build that rises over bars isn't one.
         // Sampled a beat apart in time: unlocked, the clock counts onsets as beats.
-        sinceSample += dt
-        if sinceSample >= beat {
-            sinceSample = 0
+        let sampled = Self.sample(sinceSample + dt, every: beat)
+        sinceSample = sampled.left
+        if sampled.due {
             beatFast.removeLast()
             beatFast.insert(fast, at: 0)
         }
@@ -944,6 +944,13 @@ struct Director {
             "character " + character.traits.description,
             "last " + (lastEvent?.description ?? "–"),
         ]
+    }
+
+    /// Whether a sample a beat apart is due after `seconds` since the last, and the seconds
+    /// left toward the next: the remainder carries over, so the samples keep a beat apart at
+    /// any frame rate, and never more than a beat of it, so a stall doesn't sample in a burst.
+    static func sample(_ seconds: Float, every beat: Float) -> (due: Bool, left: Float) {
+        seconds >= beat ? (true, min(seconds - beat, beat)) : (false, seconds)
     }
 
     /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.

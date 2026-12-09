@@ -273,6 +273,20 @@ import Testing
 
     /// A run that changes track twice, calm to loud and back: what the director measures starts
     /// over, but what it shows is continuous, within the smoothness limit everywhere.
+    /// The lull's samples stay a beat apart at 30 frames a second, as at 120.
+    @Test(arguments: [30.0, 120.0])
+    func theLullIsSampledABeatApartAtAnyFrameRate(fps: Double) {
+        let beat: Float = 60.0 / 138
+        var since: Float = 0
+        var samples = 0
+        for _ in 0..<Int(60 * fps) {
+            let sampled = Director.sample(since + Float(1 / fps), every: beat)
+            since = sampled.left
+            if sampled.due { samples += 1 }
+        }
+        #expect(abs(samples - Int(60 / beat)) <= 1, "\(samples) samples in 60 s")
+    }
+
     /// A new track starts the beat over: the last one's lock and count say nothing of it.
     @Test func aNewTrackStartsTheBeatOver() {
         var director = Director()
