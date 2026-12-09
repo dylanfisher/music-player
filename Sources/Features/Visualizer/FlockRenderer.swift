@@ -586,7 +586,11 @@ final class FlockRenderer {
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
         if base.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
-        orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
+        let look = direction?.look ?? LookFrame.undirected(base)
+        orbs.update(
+            features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
+            count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
+            pairing: look.pairing, atOnce: look.orbsAtOnce)
         events.advance(dt: dt, tuning: base)
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)

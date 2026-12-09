@@ -22,7 +22,10 @@ struct Orb: Equatable {
 /// bounds with an axis that drifts, its radius and strength following its bands and jumping
 /// with its group's onset. Values in, values out: the time is given, so a run repeats. With
 /// nothing tapped the orbs idle at a low strength, so the flock still moves. There are from 2 to
-/// `most` of them, as the Orbs parameter asks (ADR 0247).
+/// `most` of them, as the Orbs parameter or the look asks (ADR 0247), and the look arranges them
+/// (ADR 0248). A change of count or arrangement doesn't jolt: an orb leaving shrinks and loses
+/// its pull and light over the Orb Fade Time before it's dropped, a new one grows from nothing,
+/// and the corners and the bands each orb follows cross-fade; only a burst changes them at once.
 struct Orbs {
     static let most = 8
     static let fewest = 2
@@ -31,31 +34,127 @@ struct Orbs {
     static let groups = [0..<5, 5..<11, 11..<16]
     static var lowBands: Range<Int> { groups[0] }
     /// How far each orb moves in and out along its own slow swing, as a share of the path's
-    /// radius.
+    /// radius, on its paths.
     static let pathSwing: Float = 0.3
     /// How fast the orbs' corners turn, about an axis that drifts.
     static let turnRadiansPerSecond: Float = 0.09
+    /// How fast paired orbs circle each other, and how far together they come.
+    static let pairRadiansPerSecond: Float = 0.8
+    static let pairCloser: Float = 0.7
 
-    /// The active orbs, the low ones first. Their `screen`'s x, y and z are the renderer's to
-    /// fill in.
+    /// Where `count` orbs sit in an arrangement, the bands each follows and which onset kicks
+    /// it (0 low, 1 mid, 2 high), for all `most` slots: those past `count` keep what they had,
+    /// so a leaving orb shrinks where it was.
+    struct Layout: Equatable {
+        var count: Int
+        var arrangement: OrbArrangement
+        var corners: [SIMD3<Float>]
+        var bands: [Range<Int>]
+        var onsets: [Int]
+        /// How far the orbs swing in and out, and how fast the whole arrangement turns, as a
+        /// share of `turnRadiansPerSecond`.
+        var swing: Float
+        var turn: Float
+
+        /// The low group gets a quarter of the orbs, at least one; the high group a quarter, at
+        /// least one from three orbs up; the mid group the rest, and with two orbs the mid and
+        /// high bands together. A group's bands are split evenly over its orbs.
+        static func make(_ count: Int, _ arrangement: OrbArrangement, keeping: Layout?) -> Layout {
+            precondition((fewest...most).contains(count), "\(count) orbs")
+            let low = max(1, count / 4)
+            let high = count >= 3 ? max(1, count / 4) : 0
+            let mid = count - low - high
+            var bands: [Range<Int>] = []
+            var onsets: [Int] = []
+            let midBands = high > 0 ? groups[1] : groups[1].lowerBound..<groups[2].upperBound
+            for (group, (range, orbs)) in [(groups[0], low), (midBands, mid), (groups[2], high)]
+                .enumerated() where orbs > 0
+            {
+                for index in 0..<orbs {
+                    let start = range.lowerBound + range.count * index / orbs
+                    let end = range.lowerBound + range.count * (index + 1) / orbs
+                    bands.append(start..<max(end, start + 1))
+                    onsets.append(group)
+                }
+            }
+            var corners: [SIMD3<Float>]
+            let swing: Float
+            let turn: Float
+            switch arrangement {
+            case .director, .paths:
+                corners = Orbs.corners(count)
+                (swing, turn) = (pathSwing, 1)
+            case .ring:
+                corners = (0..<count).map { index in
+                    let angle = 2 * Float.pi * Float(index) / Float(count)
+                    return SIMD3(cos(angle), 0, sin(angle))
+                }
+                (swing, turn) = (0, 2)
+            case .line:
+                corners = (0..<count).map { index in
+                    SIMD3(-1 + 2 * Float(index) / Float(count - 1), 0, 0)
+                }
+                (swing, turn) = (0.15, 0.6)
+            case .solid:
+                corners =
+                    count == 8
+                    ? (0..<8).map { index -> SIMD3<Float> in
+                        let x: Float = index & 1 == 0 ? -1 : 1
+                        let y: Float = index & 2 == 0 ? -1 : 1
+                        let z: Float = index & 4 == 0 ? -1 : 1
+                        return SIMD3(x, y, z) / Float(3).squareRoot()
+                    } : Orbs.corners(count)
+                (swing, turn) = (0, 1.5)
+            }
+            let kept = keeping ?? Layout.filler
+            for index in count..<most {
+                corners.append(kept.corners[index])
+                bands.append(kept.bands[index])
+                onsets.append(kept.onsets[index])
+            }
+            return Layout(
+                count: count, arrangement: arrangement, corners: corners, bands: bands,
+                onsets: onsets, swing: swing, turn: turn)
+        }
+
+        /// What slots no layout has filled yet hold: the corners of `most` on the sphere and
+        /// the top band.
+        private static let filler = Layout(
+            count: 0, arrangement: .paths, corners: Orbs.corners(most),
+            bands: Array(repeating: groups[2].upperBound - 1..<groups[2].upperBound, count: most),
+            onsets: Array(repeating: 2, count: most), swing: pathSwing, turn: 1)
+    }
+
+    /// The active orbs, the low ones first: those the layout holds and those still fading out.
+    /// Their `screen`'s x, y and z are the renderer's to fill in.
     private(set) var orbs: [Orb]
-    /// The bands each orb follows, and which onset kicks it (0 low, 1 mid, 2 high).
+    /// The bands each active orb follows and which onset kicks it, as the layout it is going to
+    /// has them.
     private(set) var bands: [Range<Int>]
     private(set) var onsets: [Int]
-    /// Where each orb sits before its path moves it.
-    private var corners: [SIMD3<Float>]
-    /// Each orb's band energy and onset pulse, eased toward the features' (ADR 0245).
+    /// The layout the orbs come from and the one they go to, and how far between, 0 to 1.
+    private var from: Layout
+    private(set) var layout: Layout
+    private var share: Float = 1
+    /// How far each slot is in the picture, 0 to 1.
+    private(set) var presence: [Float]
+    /// Each slot's band energy and onset pulse, eased toward the features' (ADR 0245).
     private var energies: [Float]
     private var pulses: [Float]
+    private var turnAngle: Float = 0
+    private var pairAngle: Float = 0
+    private var updated = false
 
     init(count: Int = Int(Tune.orbCount.defaultValue)) {
+        layout = Layout.make(count, .paths, keeping: nil)
+        from = layout
+        presence = (0..<Self.most).map { $0 < count ? 1 : 0 }
+        energies = Array(repeating: 0, count: Self.most)
+        pulses = Array(repeating: 0, count: Self.most)
         orbs = []
         bands = []
         onsets = []
-        corners = []
-        energies = []
-        pulses = []
-        arrange(count)
+        resizeActive()
     }
 
     /// The renderer writes each orb's place on the target.
@@ -63,33 +162,151 @@ struct Orbs {
         orbs[index].screen = SIMD4(place, orbs[index].screen.w)
     }
 
-    /// Lays out `count` orbs: the low group gets a quarter of them, at least one; the high
-    /// group a quarter, at least one from three orbs up; the mid group the rest, and with two
-    /// orbs the mid and high bands together. A group's bands are split evenly over its orbs.
-    private mutating func arrange(_ count: Int) {
-        precondition((Self.fewest...Self.most).contains(count), "\(count) orbs")
-        let low = max(1, count / 4)
-        let high = count >= 3 ? max(1, count / 4) : 0
-        let mid = count - low - high
-        bands = []
-        onsets = []
-        let midBands =
-            high > 0 ? Self.groups[1] : Self.groups[1].lowerBound..<Self.groups[2].upperBound
-        for (group, (range, orbs)) in [
-            (Self.groups[0], low), (midBands, mid), (Self.groups[2], high),
-        ].enumerated() where orbs > 0 {
-            for index in 0..<orbs {
-                let start = range.lowerBound + range.count * index / orbs
-                let end = range.lowerBound + range.count * (index + 1) / orbs
-                bands.append(start..<max(end, start + 1))
-                onsets.append(group)
+    /// Makes the active arrays as long as the slots in the picture, only when that changes.
+    private mutating func resizeActive() {
+        let lit = presence.lastIndex { $0 > 0 }.map { $0 + 1 } ?? 0
+        let active = max(layout.count, lit)
+        bands = Array(layout.bands[0..<active])
+        onsets = Array(layout.onsets[0..<active])
+        guard active != orbs.count else { return }
+        if active < orbs.count {
+            orbs.removeLast(orbs.count - active)
+        } else {
+            orbs += Array(
+                repeating: Orb(center: .zero, axis: .zero, color: .zero, screen: .zero),
+                count: active - orbs.count)
+        }
+    }
+
+    /// Moves the orbs to where they are `seconds` along their paths, sized and lit by
+    /// `features`, their hues `huePhase` turns into the hue's swing. The renderer keeps both
+    /// clocks, so a change of path speed or drift period doesn't make them jump. The band
+    /// energy and the pulse that size and strengthen an orb ease toward the features' over
+    /// `dt`, so the force field around it changes over the attack instead of in one frame.
+    /// `count` orbs, or the Orbs parameter's, in `arrangement`, `pairing` of the way to pairs
+    /// that circle each other; `atOnce` takes a new count or arrangement in this step.
+    mutating func update(
+        _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
+        tuning: some TuningReading, count: Int? = nil, arrangement: OrbArrangement = .paths,
+        pairing: Float = 0, atOnce: Bool = false
+    ) {
+        // With no time to ease over, the value follows at once, except in a step of zero,
+        // which changes nothing.
+        func eased(_ seconds: Float) -> Float {
+            seconds > 0 ? 1 - exp(-dt / seconds) : (dt > 0 ? 1 : 0)
+        }
+        let wanted = count ?? Int(tuning.float(.orbCount).rounded())
+        if wanted != layout.count || arrangement != layout.arrangement {
+            from = mixedLayout
+            layout = Layout.make(wanted, arrangement, keeping: from)
+            share = 0
+        }
+        // The first update takes its layout at once, since nothing has been drawn.
+        let fadeSeconds = atOnce || !updated ? 0 : tuning.float(.orbFade)
+        updated = true
+        let fade = fadeSeconds > 0 ? dt / fadeSeconds : 1
+        share = min(share + fade, 1)
+        for index in presence.indices {
+            let target: Float = index < layout.count ? 1 : 0
+            presence[index] += min(max(target - presence[index], -fade), fade)
+        }
+        resizeActive()
+        let s = share * share * (3 - 2 * share)
+        let energyShare = eased(tuning.float(.orbEase))
+        let pulseShare = eased(tuning.float(.orbAttack))
+        let hue =
+            tuning.float(.baseHue) + tuning.float(.hueBand) * sin(2 * .pi * huePhase)
+        let idleStrength = tuning.float(.idleStrength)
+        let bandStrength = tuning.float(.bandStrength)
+        let onsetStrength = tuning.float(.onsetStrength)
+        let restRadius = tuning.float(.orbRadius)
+        let bandSwell = tuning.float(.bandSwell)
+        let onsetSwell = tuning.float(.onsetSwell)
+        let pathRadius = tuning.float(.pathRadius)
+        let hueStep = tuning.float(.hueStep)
+        let saturation = tuning.float(.saturation)
+        let swingShare = from.swing + (layout.swing - from.swing) * s
+        turnAngle += dt * Self.turnRadiansPerSecond * (from.turn + (layout.turn - from.turn) * s)
+        pairAngle += dt * Self.pairRadiansPerSecond * pairing
+        let turnAxis = simd_normalize(
+            SIMD3(sin(0.031 * seconds), 1, cos(0.023 * seconds) * 0.5))
+        let turn = simd_quatf(angle: turnAngle, axis: turnAxis)
+        func energy(_ range: Range<Int>) -> Float {
+            var sum: Float = 0
+            for band in range { sum += features.bands[band] }
+            return min(max(sum / Float(range.count), 0), 1)
+        }
+        func pulse(_ group: Int) -> Float { min(max(features.onsets[group], 0), 1) }
+        var centers = [SIMD3<Float>](repeating: .zero, count: orbs.count)
+        for index in orbs.indices {
+            let phase = Float(index) * 2.39996
+            let targetEnergy: Float
+            let targetPulse: Float
+            if features.isTapped {
+                let before = energy(from.bands[index])
+                targetEnergy = before + (energy(layout.bands[index]) - before) * s
+                let was = pulse(from.onsets[index])
+                targetPulse = was + (pulse(layout.onsets[index]) - was) * s
+            } else {
+                targetEnergy = 0
+                targetPulse = 0
+            }
+            energies[index] += (targetEnergy - energies[index]) * energyShare
+            pulses[index] += (targetPulse - pulses[index]) * pulseShare
+            let shaped = energies[index]
+            let kick = pulses[index]
+            let here = presence[index]
+            let strength =
+                (idleStrength + bandStrength * shaped * shaped + onsetStrength * kick) * here
+            // Never quite 0, since the forces divide by it; at no strength it does nothing.
+            let radius =
+                restRadius * (1 + bandSwell * shaped + onsetSwell * kick) * max(here, 0.01)
+            // Frequencies a few hundredths of a radian a second, different for each orb, so
+            // the paths never line up or repeat soon.
+            let swing = 1 + swingShare * sin(0.13 * (1 + 0.29 * Float(index)) * seconds + phase)
+            let corner = from.corners[index] + (layout.corners[index] - from.corners[index]) * s
+            centers[index] = turn.act(corner) * (pathRadius * swing)
+            let g = SIMD3<Float>(0.037, 0.029, 0.043) * (1 + 0.31 * Float(index))
+            let axis = simd_normalize(
+                SIMD3(
+                    sin(g.x * seconds + phase), cos(g.y * seconds + 2 * phase),
+                    0.6 + sin(g.z * seconds + phase + 1)))
+            orbs[index].center.w = radius
+            orbs[index].axis = SIMD4(axis, strength)
+            orbs[index].color = SIMD4(
+                Self.linearColor(hue: hue + hueStep * Float(index), saturation: saturation),
+                features.isTapped ? pulse(layout.onsets[index]) : 0)
+            orbs[index].screen.w = kick
+        }
+        // Pairs come together and circle each other, then part as the pairing falls.
+        if pairing > 0 {
+            for first in stride(from: 0, to: centers.count - 1, by: 2) {
+                let middle = (centers[first] + centers[first + 1]) / 2
+                let half = (centers[first] - centers[first + 1]) / 2
+                guard simd_length(half) > 1e-4 else { continue }
+                let around = simd_normalize(simd_cross(half, SIMD3(0.3, 1, 0.2)))
+                let circled =
+                    simd_quatf(angle: pairAngle, axis: around).act(half)
+                    * (1 - Self.pairCloser * pairing)
+                let moved = half + (circled - half) * pairing
+                centers[first] = middle + moved
+                centers[first + 1] = middle - moved
             }
         }
-        corners = Self.corners(count)
-        orbs = Array(
-            repeating: Orb(center: .zero, axis: .zero, color: .zero, screen: .zero), count: count)
-        energies = Array(repeating: 0, count: count)
-        pulses = Array(repeating: 0, count: count)
+        for index in orbs.indices {
+            orbs[index].center = SIMD4(centers[index], orbs[index].center.w)
+        }
+    }
+
+    /// The layout partway from `from` to `layout`, for a change that comes before the last
+    /// one is done.
+    private var mixedLayout: Layout {
+        let s = share * share * (3 - 2 * share)
+        var mixed = s >= 0.5 ? layout : from
+        mixed.corners = zip(from.corners, layout.corners).map { $0 + ($1 - $0) * s }
+        mixed.swing = from.swing + (layout.swing - from.swing) * s
+        mixed.turn = from.turn + (layout.turn - from.turn) * s
+        return mixed
     }
 
     /// `count` points on the unit sphere as far from each other as they go, by repelling them
@@ -129,76 +346,6 @@ struct Orbs {
         let angle = atan2(simd_dot(simd_cross(from, to), first), simd_dot(from, to))
         let around = simd_quatf(angle: angle, axis: first)
         return points.map { around.act($0) }
-    }
-
-    /// Moves the orbs to where they are `seconds` along their paths, sized and lit by
-    /// `features`, their hues `huePhase` turns into the hue's swing. The renderer keeps both
-    /// clocks, so a change of path speed or drift period doesn't make them jump. The band
-    /// energy and the pulse that size and strengthen an orb ease toward the features' over
-    /// `dt`, so the force field around it changes over the attack instead of in one frame.
-    mutating func update(
-        _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
-        tuning: some TuningReading
-    ) {
-        // With no time to ease over, the value follows at once, except in a step of zero,
-        // which changes nothing.
-        func eased(_ seconds: Float) -> Float {
-            seconds > 0 ? 1 - exp(-dt / seconds) : (dt > 0 ? 1 : 0)
-        }
-        let energyShare = eased(tuning.float(.orbEase))
-        let pulseShare = eased(tuning.float(.orbAttack))
-        let hue =
-            tuning.float(.baseHue) + tuning.float(.hueBand) * sin(2 * .pi * huePhase)
-        let idleStrength = tuning.float(.idleStrength)
-        let bandStrength = tuning.float(.bandStrength)
-        let onsetStrength = tuning.float(.onsetStrength)
-        let restRadius = tuning.float(.orbRadius)
-        let bandSwell = tuning.float(.bandSwell)
-        let onsetSwell = tuning.float(.onsetSwell)
-        let pathRadius = tuning.float(.pathRadius)
-        let hueStep = tuning.float(.hueStep)
-        let saturation = tuning.float(.saturation)
-        let wanted = Int(tuning.float(.orbCount).rounded())
-        if wanted != orbs.count { arrange(wanted) }
-        let turnAxis = simd_normalize(
-            SIMD3(sin(0.031 * seconds), 1, cos(0.023 * seconds) * 0.5))
-        let turn = simd_quatf(angle: Self.turnRadiansPerSecond * seconds, axis: turnAxis)
-        for index in orbs.indices {
-            let phase = Float(index) * 2.39996
-            let energy: Float
-            let pulse: Float
-            if features.isTapped {
-                let group = bands[index]
-                var sum: Float = 0
-                for band in group { sum += features.bands[band] }
-                energy = min(max(sum / Float(group.count), 0), 1)
-                pulse = min(max(features.onsets[onsets[index]], 0), 1)
-            } else {
-                energy = 0
-                pulse = 0
-            }
-            energies[index] += (energy - energies[index]) * energyShare
-            pulses[index] += (pulse - pulses[index]) * pulseShare
-            let shaped = energies[index]
-            let kick = pulses[index]
-            let strength = idleStrength + bandStrength * shaped * shaped + onsetStrength * kick
-            let radius = restRadius * (1 + bandSwell * shaped + onsetSwell * kick)
-            // Frequencies a few hundredths of a radian a second, different for each orb, so
-            // the paths never line up or repeat soon.
-            let swing = 1 + Self.pathSwing * sin(0.13 * (1 + 0.29 * Float(index)) * seconds + phase)
-            let center = turn.act(corners[index]) * (pathRadius * swing)
-            let g = SIMD3<Float>(0.037, 0.029, 0.043) * (1 + 0.31 * Float(index))
-            let axis = simd_normalize(
-                SIMD3(
-                    sin(g.x * seconds + phase), cos(g.y * seconds + 2 * phase),
-                    0.6 + sin(g.z * seconds + phase + 1)))
-            orbs[index].center = SIMD4(center, radius)
-            orbs[index].axis = SIMD4(axis, strength)
-            orbs[index].color = SIMD4(
-                Self.linearColor(hue: hue + hueStep * Float(index), saturation: saturation),
-                pulse)
-            orbs[index].screen.w = kick
-        }
     }
 
     /// What `orb` does to a particle at `p`, the force `steerParticles` applies, stated in

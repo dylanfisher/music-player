@@ -113,7 +113,11 @@ extension Orbs {
         orbs.update(Self.quiet, at: 0)
         var previous = orbs.orbs
         for step in 1...6000 {
-            orbs.update(Self.quiet, at: Float(step) / 10)
+            // Steps as long as the time between them, since the arrangement's turn adds up.
+            let seconds = Float(step) / 10
+            orbs.update(
+                Self.quiet, seconds: seconds, huePhase: seconds / Tune.hueDriftSeconds.initial,
+                dt: 0.1, tuning: TuningValues())
             for (orb, before) in zip(orbs.orbs, previous) {
                 let center = SIMD3(orb.center.x, orb.center.y, orb.center.z)
                 #expect(simd_length(center) < FlockRenderer.sphereRadius)
@@ -200,5 +204,80 @@ extension Orbs {
         let orbs = Orbs()
         #expect(orbs.bands == [0..<5, 5..<8, 8..<11, 11..<16])
         #expect(orbs.onsets == [0, 1, 1, 2])
+    }
+
+    /// Steps `orbs` for `seconds` at 60 a second from `start`, `count` orbs in `arrangement`,
+    /// and gives each step's orbs.
+    static func run(
+        _ orbs: inout Orbs, from start: Float, seconds: Float, count: Int,
+        arrangement: OrbArrangement = .paths, atOnce: Bool = false
+    ) -> [[Orb]] {
+        var steps: [[Orb]] = []
+        let loud = LiveFeatures(
+            bands: SIMD16(repeating: 0.6), level: 0.6, onsets: .zero, isTapped: true)
+        for step in 0..<Int(seconds * 60) {
+            orbs.update(
+                loud, seconds: start + Float(step) / 60, huePhase: 0, dt: 1.0 / 60,
+                tuning: TuningValues(), count: count, arrangement: arrangement,
+                atOnce: atOnce && step == 0)
+            steps.append(orbs.orbs)
+        }
+        return steps
+    }
+
+    /// An orb leaving shrinks and loses its pull over the fade time, then is dropped; a new
+    /// one grows from nothing; none jumps.
+    @Test func orbsComeAndGoWithoutAJolt() {
+        var orbs = Orbs()
+        _ = Self.run(&orbs, from: 0, seconds: 1, count: 6)
+        let settled = Self.run(&orbs, from: 1, seconds: 3, count: 6).last!
+        let leaving = Self.run(&orbs, from: 4, seconds: Tune.orbFade.initial + 0.1, count: 4)
+        let strengths = leaving.compactMap { $0.count > 5 ? $0[5].axis.w : nil }
+        #expect(strengths.count > 100, "dropped after \(strengths.count) steps")
+        #expect(strengths.first! > 0.9 * settled[5].axis.w)
+        for (before, after) in zip(strengths, strengths.dropFirst()) {
+            #expect(after <= before && before - after < 0.05 * settled[5].axis.w)
+        }
+        #expect(leaving.last!.count == 4)
+        let growing = Self.run(&orbs, from: 7, seconds: 0.1, count: 5)
+        #expect(growing.first!.count == 5)
+        #expect(growing.first![4].axis.w < 0.05 * settled[4].axis.w)
+        for (before, after) in zip(leaving, leaving.dropFirst()) {
+            for index in 0..<after.count {
+                #expect(simd_distance(before[index].position, after[index].position) < 0.02)
+            }
+        }
+    }
+
+    /// Under a burst the count changes at once.
+    @Test func atOnceTheCountChangesInOneStep() {
+        var orbs = Orbs()
+        _ = Self.run(&orbs, from: 0, seconds: 1, count: 4)
+        let steps = Self.run(&orbs, from: 1, seconds: 0.05, count: 7, atOnce: true)
+        #expect(steps.first!.count == 7)
+        #expect(orbs.presence[6] == 1)
+    }
+
+    /// A ring lies in a plane, a line on a line, once the change to it is done; the change
+    /// moves no orb in a jump.
+    @Test func ringsAndLinesHoldTheirShape() {
+        var orbs = Orbs()
+        _ = Self.run(&orbs, from: 0, seconds: 1, count: 5)
+        let toRing = Self.run(&orbs, from: 1, seconds: 3, count: 5, arrangement: .ring)
+        for (before, after) in zip(toRing, toRing.dropFirst()) {
+            for index in after.indices {
+                #expect(simd_distance(before[index].position, after[index].position) < 0.02)
+            }
+        }
+        let ring = toRing.last!.map(\.position)
+        let normal = simd_normalize(simd_cross(ring[1] - ring[0], ring[2] - ring[0]))
+        for point in ring { #expect(abs(simd_dot(point - ring[0], normal)) < 0.02) }
+        let line = Self.run(&orbs, from: 4, seconds: 3, count: 5, arrangement: .line).last!
+            .map(\.position)
+        let along = simd_normalize(line[4] - line[0])
+        for point in line {
+            let off = (point - line[0]) - simd_dot(point - line[0], along) * along
+            #expect(simd_length(off) < 0.02)
+        }
     }
 }
