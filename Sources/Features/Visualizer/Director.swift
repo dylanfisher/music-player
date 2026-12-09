@@ -472,9 +472,8 @@ struct Director {
             event = .burst(reason)
             note(
                 String(
-                    format: "burst: %@, fast intensity %.2f",
-                    planned?.description ?? reason.rawValue,
-                    fast))
+                    format: "burst: %@, size %.2f, fast intensity %.2f",
+                    planned?.description ?? reason.rawValue, direction.burst, fast))
             // The picture after a burst is another one: a new look over the scatter, a jump
             // of hue, and it stands for the next section's change. A section's downbeat that
             // just changed the look has done it. The orbs may change count at once under it.
@@ -599,10 +598,10 @@ struct Director {
 
         // Calm music eases between looks over two bars, hard music over half of one.
         let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
-        // With the map a look changes where a section starts, unless the event that opens it
+        // With the map a look changes where a section starts, unless the drop that opens it
         // changes it.
         if let index = planned.entered,
-            plan?.events.contains(where: { $0.section == index }) != true,
+            plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
             sinceLook >= Float(Self.barBeats) * beat
         {
             changeLook(.section, over: lookEase, base: base)

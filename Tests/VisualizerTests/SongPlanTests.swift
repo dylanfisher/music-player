@@ -158,6 +158,10 @@ import Testing
         #expect(Self.bursts(swelled).isEmpty)
         let swells = swelled.frames.filter { $0.direction.event == .swell }.map(\.time)
         #expect(swells.count == 1 && abs(swells[0] - 80) <= 1 / Self.fps, "\(swells)")
+        // Its section starts in another look.
+        #expect(
+            swelled.looks[Int(81 * Self.fps)].formation
+                != swelled.looks[Int(79.9 * Self.fps)].formation)
         let after = Int(82 * Self.fps)
         #expect(swelled.frames[after].direction.light > 1.3 * flat.frames[after].direction.light)
         #expect(
