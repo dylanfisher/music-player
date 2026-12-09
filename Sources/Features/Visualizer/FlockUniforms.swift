@@ -58,4 +58,18 @@ struct FlockUniforms {
     /// z: how much brighter a full hit makes it, as a share; w: the density from which a cell
     /// counts toward the occupancy.
     var hits: SIMD4<Float>
+    /// The geometric formations' pull, their weights by the Formation Pull (ADR 0248): x
+    /// sheets, y lattice, z rings, w columns.
+    var form: SIMD4<Float>
+    /// The mirror: x its weight, the share of particles that steer folded, y its planes, 0 for
+    /// a turn, z the turn's sectors, w: the formations' spacing in world units.
+    var fold: SIMD4<Float>
+    /// xyz: the formations' unit axis, w: the takeover's weight.
+    var axis: SIMD4<Float>
+    /// x: the flock's own curl fed back, y: the share of particles the mono palette colors,
+    /// z: the palettes' hue, w: their saturation.
+    var stir: SIMD4<Float>
+    /// x: the palette the colors come from and y the one they go to, as `Palette.index`, z:
+    /// how far between, w: the brightness law's exponent.
+    var palette: SIMD4<Float>
 }

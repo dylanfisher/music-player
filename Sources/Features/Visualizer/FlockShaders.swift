@@ -25,6 +25,11 @@ enum FlockShaders {
             float4 draw;
             float4 limits;
             float4 hits;
+            float4 form;
+            float4 fold;
+            float4 axis;
+            float4 stir;
+            float4 palette;
         };
 
         struct Orb {
@@ -43,6 +48,7 @@ enum FlockShaders {
             float4 head;
             float4 direction;
             float4 shape;
+            float4 swirl;
         };
 
         constant uint shockCount = \(FlockEvents.shockCount);
@@ -156,8 +162,20 @@ enum FlockShaders {
         // The density gradient at each cell, from the cells two away on each side, into a
         // second atlas laid out like the first, so steering samples it once where it would
         // sample the density six times.
+        // The mean velocity in a cell, clamped to the grid; none where it is all but empty.
+        static float3 velocityIn(int3 cell, texture2d<float, access::read> atlas, int cells,
+                                 int columns) {
+            cell = clamp(cell, int3(0), int3(cells - 1));
+            float4 sum = atlas.read(uint2(cell.z % columns * cells + cell.x,
+                                          cell.z / columns * cells + cell.y));
+            return sum.rgb / max(sum.a, 0.25);
+        }
+
+        // The density gradient at each cell, and while the flock stirs itself the curl of its
+        // mean velocity, from the cells beside it, into atlases laid out like the first.
         kernel void gradientField(texture2d<float, access::read> atlas [[texture(0)]],
                                   texture2d<float, access::write> field [[texture(1)]],
+                                  texture2d<float, access::write> curl [[texture(2)]],
                                   constant FlockUniforms &u [[buffer(0)]],
                                   uint2 pixel [[thread_position_in_grid]]) {
             int cells = int(u.grid.x);
@@ -174,6 +192,18 @@ enum FlockShaders {
                 densityIn(cell + dz, atlas, cells, columns) - densityIn(cell - dz, atlas, cells, columns))
                 / (2.0 * h);
             field.write(float4(gradient, 0.0), pixel);
+            if (u.stir.x <= 0.0) return;
+            int3 ex = int3(1, 0, 0);
+            int3 ey = int3(0, 1, 0);
+            int3 ez = int3(0, 0, 1);
+            float3 vx = velocityIn(cell + ex, atlas, cells, columns)
+                - velocityIn(cell - ex, atlas, cells, columns);
+            float3 vy = velocityIn(cell + ey, atlas, cells, columns)
+                - velocityIn(cell - ey, atlas, cells, columns);
+            float3 vz = velocityIn(cell + ez, atlas, cells, columns)
+                - velocityIn(cell - ez, atlas, cells, columns);
+            float across = 4.0 * u.grid.z / u.grid.x;
+            curl.write(float4(float3(vy.z - vz.y, vz.x - vx.z, vx.y - vy.x) / across, 0.0), pixel);
         }
 
         // Counts the cells inside the sphere whose density is at least u.hits.w, for the
@@ -239,6 +269,46 @@ enum FlockShaders {
         // 1, for the headroom, and sparse parts stay dim. It takes the hue of the orbs that
         // pull on it most, brighter as it speeds up, and only where it's both fast and crowded
         // does it go toward white.
+        // A hue at a saturation, in linear light, as `Orbs.linearColor` makes it.
+        static float3 hueColor(float hue, float saturation) {
+            float h = fract(hue) * 6.0;
+            float3 rgb = saturate(float3(abs(h - 3.0) - 1.0, 2.0 - abs(h - 2.0),
+                                         2.0 - abs(h - 4.0)));
+            float3 gamma = rgb * saturation + (1.0 - saturation);
+            return gamma * gamma * (0.5 + 0.5 * gamma);
+        }
+
+        // A particle's color in palette `index` (`Palette`'s order past the director): the
+        // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
+        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads.
+        static float3 paletteColor(uint index, float3 orbHue, float speed, float crowd,
+                                   float3 velocity, float accent, constant FlockUniforms &u) {
+            float hue = u.stir.z;
+            float saturation = u.stir.w;
+            switch (index) {
+            case 1:
+                return accent < u.stir.y ? hueColor(hue, 1.0) * 3.0 : float3(0.7);
+            case 2:
+                return mix(float3(0.05), hueColor(hue, 1.0) * 2.5, smoothstep(0.3, 1.0, speed))
+                    * (0.15 + 2.5 * speed * speed * speed);
+            case 3:
+                return mix(hueColor(hue, saturation), hueColor(hue + 0.5, saturation),
+                           smoothstep(0.0, 1.0, crowd));
+            case 4: {
+                float t = saturate(speed * 1.2) * 3.0;
+                float3 ramp = saturate(float3(t, t - 1.0, t - 2.0));
+                return ramp * ramp * 1.5;
+            }
+            case 5: {
+                float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
+                    + 0.15 * velocity.y / (length(velocity) + 1e-4);
+                return hueColor(hue + heading, saturation);
+            }
+            default:
+                return orbHue;
+            }
+        }
+
         static float3 particleLight(float4 stored, float4 velocity, float depth,
                                     constant FlockUniforms &u, constant Orb *orbs) {
             float3 hue = float3(0.0);
@@ -255,9 +325,102 @@ enum FlockShaders {
             float speed = saturate(length(velocity.xyz) / u.motion.y);
             float crowd = saturate(velocity.w / u.steer.z - 1.0);
             float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
-            float spread = 0.6 + 0.8 * stored.w;
-            return mix(hue, float3(1.0), saturate(u.look.z * heat + u.limits.w))
-                * (fade * spread * (0.4 + 1.2 * speed));
+            float accent = fract(stored.w * 7919.0);
+            uint from = uint(u.palette.x);
+            uint to = uint(u.palette.y);
+            float3 color = paletteColor(to, hue, speed, crowd, velocity.xyz, accent, u);
+            if (u.palette.z < 1.0 && from != to) {
+                color = mix(paletteColor(from, hue, speed, crowd, velocity.xyz, accent, u), color,
+                            u.palette.z);
+            }
+            // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
+            float k = u.palette.w;
+            float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
+            return mix(color, float3(1.0), saturate(u.look.z * heat + u.limits.w))
+                * (fade * law * (0.4 + 1.2 * speed));
+        }
+
+        // Two unit vectors square to the formations' axis `a` and to each other.
+        static float3 sideOf(float3 a) {
+            return normalize(cross(a, abs(a.x) < 0.9 ? float3(1, 0, 0) : float3(0, 1, 0)));
+        }
+
+        // How far `x` is past the nearest multiple of `spacing`, from −spacing/2 to spacing/2.
+        static float3 offGrid(float3 x, float spacing) {
+            return x - spacing * rint(x / spacing);
+        }
+
+        // The pull of the geometric formations (ADR 0248), each a spring toward its own shape
+        // at its weight in `u.form`, all in the frame of the axis `a`, `b`, `c`: sheets, planes
+        // square to the axis; a lattice of lines along all three, each particle drawn to one;
+        // rings about the axis, stacked along it a spacing apart, that the flock runs around;
+        // columns along it.
+        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u) {
+            float3 a = u.axis.xyz;
+            float3 b = sideOf(a);
+            float3 c = cross(a, b);
+            float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
+            float spacing = u.fold.w;
+            float3 off = offGrid(local, spacing);
+            float3 pull = float3(0.0);
+            pull.x -= u.form.x * off.x;
+            if (u.form.y > 0.0) {
+                // Drawn to the line along one axis: off the grid in the other two.
+                float3 keep = pick < 0.333 ? float3(0, 1, 1)
+                    : (pick < 0.667 ? float3(1, 0, 1) : float3(1, 1, 0));
+                pull -= u.form.y * off * keep;
+            }
+            if (u.form.z > 0.0) {
+                float2 across = local.yz;
+                float r = length(across);
+                float ring = max(spacing * rint(r / spacing), spacing);
+                float2 out = across / max(r, 1e-4);
+                pull.x -= u.form.z * off.x;
+                pull.yz -= u.form.z * (r - ring) * out;
+                // Around the ring, slower than the pull.
+                pull.yz += 0.15 * u.form.z * spacing * float2(-out.y, out.x);
+            }
+            pull.yz -= u.form.w * off.yz;
+            return pull.x * a + pull.y * b + pull.z * c;
+        }
+
+        // Where `p` folds to in the mirror's symmetry (ADR 0248): across up to three planes
+        // through the axis's frame, or into one sector of a turn about the axis; `turn` takes
+        // what was worked out there back.
+        struct Fold {
+            float3 p;
+            float3x3 back;
+        };
+
+        static Fold foldOf(float3 p, constant FlockUniforms &u) {
+            float3 a = u.axis.xyz;
+            float3 b = sideOf(a);
+            float3 c = cross(a, b);
+            float3x3 frame = float3x3(b, c, a);
+            float3 local = transpose(frame) * p;
+            float3x3 undo = float3x3(1.0);
+            uint planes = uint(u.fold.y);
+            if (planes == 0u) {
+                float sector = 2.0 * M_PI_F / max(u.fold.z, 2.0);
+                float angle = atan2(local.y, local.x);
+                float turn = -sector * floor(angle / sector);
+                float co = cos(turn);
+                float si = sin(turn);
+                float2x2 rotate = float2x2(float2(co, si), float2(-si, co));
+                local.xy = rotate * local.xy;
+                undo = float3x3(float3(co, -si, 0), float3(si, co, 0), float3(0, 0, 1));
+            } else {
+                for (uint plane = 0; plane < min(planes, 3u); plane++) {
+                    if (local[plane] < 0.0) {
+                        local[plane] = -local[plane];
+                        undo[plane][plane] = -1.0;
+                    }
+                }
+            }
+            Fold fold;
+            fold.p = frame * local;
+            fold.back = frame * undo * transpose(frame);
+            return fold;
         }
 
         // Steers each particle by what the grid holds around it and by the orbs, then moves
@@ -275,6 +438,7 @@ enum FlockShaders {
                                    constant Comet *comets [[buffer(7)]],
                                    texture2d<float, access::sample> atlas [[texture(0)]],
                                    texture2d<float, access::sample> field [[texture(1)]],
+                                   texture2d<float, access::sample> curl [[texture(2)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
@@ -284,22 +448,38 @@ enum FlockShaders {
             // A step of zero redraws a still flock, which must keep its last streaks.
             if (dt > 0.0) previous[id] = stored;
 
-            float4 here = gridAt(p, atlas, u);
+            // Under the mirror, a share of the particles that grows with its weight steer as
+            // their image in the folded part would, so the halves become each other's image.
+            float pick = fract(stored.w * 104.729);
+            bool folded = pick < u.fold.x;
+            float3x3 back = float3x3(1.0);
+            float3 q = p;
+            if (folded) {
+                Fold fold = foldOf(p, u);
+                q = fold.p;
+                back = fold.back;
+            }
+            float3 w = transpose(back) * v;
+            float4 here = gridAt(q, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
-            float3 gradient = gridAt(p, field, u).rgb;
+            float3 gradient = gridAt(q, field, u).rgb;
             float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
             // Cohesion where the flock is sparser than it settles at, separation where denser.
             float pull = crowding > 0.0 ? u.steer.y : u.flock.x;
 
-            float3 acceleration = u.steer.x * (mean - v);
-            acceleration += pull * crowding * gradient / (density + 1.0);
-            acceleration += u.steer.w * (flowAt(p, u.motion.w, u.flock.y) * u.bounds.w - v);
+            float3 steered = u.steer.x * (mean - w);
+            steered += pull * crowding * gradient / (density + 1.0);
+            steered += u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                acceleration += orbAcceleration(p, orbs[orb], u);
+                steered += orbAcceleration(q, orbs[orb], u);
             }
+            // The flock's own swirl, fed back, so it stirs itself.
+            if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
+            float3 acceleration = back * steered;
+            acceleration += formationPull(p, pick, u);
             acceleration -= u.orbShape.w * p;
             float r = length(p);
             if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
@@ -321,7 +501,7 @@ enum FlockShaders {
             }
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
-                if (comet.shape.y <= 0.0) continue;
+                if (comet.shape.y <= 0.0 && comet.swirl.x <= 0.0) continue;
                 float3 offset = p - comet.head.xyz;
                 float along = dot(offset, comet.direction.xyz);
                 float3 aside = offset - along * comet.direction.xyz;
@@ -337,6 +517,16 @@ enum FlockShaders {
                 // comet shows.
                 float head = length(offset) / (1.5 * comet.head.w);
                 glow = max(glow, comet.shape.w * exp(-head * head));
+                // Its swirl stays along all the path it flew, turning what is near it around
+                // the path, after the comet has gone.
+                if (comet.swirl.x > 0.0) {
+                    float3 behind = offset + clamp(-along, 0.0, comet.swirl.y)
+                        * comet.direction.xyz;
+                    float reach = 2.0 * comet.head.w;
+                    float swirl = comet.swirl.x * exp(-dot(behind, behind) / (reach * reach));
+                    acceleration += swirl * cross(comet.direction.xyz,
+                                                  aside / max(length(aside), 1e-4));
+                }
             }
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far

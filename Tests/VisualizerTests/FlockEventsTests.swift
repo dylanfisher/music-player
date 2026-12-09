@@ -162,6 +162,15 @@ import simd
         let end = try #require(events.shapes.comets.first { $0 != .none })
         #expect(simd_length(SIMD3(end.head.x, end.head.y, end.head.z)) > 1)
         events.advance(dt: tuning.float(.cometSeconds) * 0.01, tuning: tuning)
+        // Past its flight it hits nothing, but its swirl stays along its path and fades.
+        let after = try #require(events.shapes.comets.first { $0 != .none })
+        #expect(after.shape.y == 0 && after.direction.w == 0)
+        #expect(after.swirl.x > 0.9 * tuning.float(.cometSpin))
+        #expect(after.swirl.y > 2 * FlockRenderer.gridHalfWidth * 0.99)
+        events.advance(dt: tuning.float(.cometSpinSeconds) / 2, tuning: tuning)
+        let fading = try #require(events.shapes.comets.first { $0 != .none })
+        #expect(abs(fading.swirl.x - tuning.float(.cometSpin) / 2) < 0.05)
+        events.advance(dt: tuning.float(.cometSpinSeconds) / 2, tuning: tuning)
         #expect(events.shapes.comets.allSatisfy { $0 == .none })
     }
 

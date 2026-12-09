@@ -120,6 +120,8 @@ final class FlockRenderer {
     private let atlas: MTLTexture
     /// The density gradient at each cell, laid out like `atlas`.
     private let field: MTLTexture
+    /// The curl of the flock's mean velocity, laid out like the grid, for its self-stir.
+    private let curl: MTLTexture
     private var scene: MTLTexture?
     private let atlasPass = MTLRenderPassDescriptor()
     private let scenePass = MTLRenderPassDescriptor()
@@ -252,8 +254,12 @@ final class FlockRenderer {
         guard let field = device.makeTexture(descriptor: atlasDescriptor) else {
             throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
         }
+        guard let curl = device.makeTexture(descriptor: atlasDescriptor) else {
+            throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
+        }
         self.atlas = atlas
         self.field = field
+        self.curl = curl
         for pass in [atlasPass, scenePass] {
             pass.colorAttachments[0].loadAction = .clear
             pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
@@ -339,11 +345,18 @@ final class FlockRenderer {
         director.note("by hand: \(event.rawValue)")
     }
 
-    /// Tells the director about the track playing, when it changes.
-    func follow(track: VisualizedTrack?) {
+    /// Tells the director about the track playing, when it changes, and seeds its picks with
+    /// `seed`, which the caller makes from the track and the time, so a track looks different
+    /// each time it plays and a test repeats.
+    func follow(track: VisualizedTrack?, seed: @autoclosure () -> UInt32) {
         guard track != self.track else { return }
         self.track = track
-        director.startTrack(track)
+        director.startTrack(track, seed: seed())
+    }
+
+    /// N in the window: the director's next look.
+    func nextLook() {
+        director.nextLook(base: tuning)
     }
 
     /// Steps the flock by `dt` seconds, already clamped by the caller, and draws it into
@@ -380,19 +393,33 @@ final class FlockRenderer {
                 encoder.setBlendColor(red: fade, green: fade, blue: fade, alpha: fade)
                 encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             }
-            let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
-            encoder.setRenderPipelineState(sprites ? spritePipeline : drawPipeline)
             encoder.setVertexBuffer(positions, offset: 0, index: 0)
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
-            encoder.setVertexBytes(
-                &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             encoder.setVertexBuffer(previous, offset: 0, index: 4)
             encoder.setVertexBuffer(lights, offset: 0, index: 5)
-            if sprites {
+            // The takeover's larger sprites cross-fade with the lines, the light shared out
+            // between them, so the drawn size eases (ADR 0248).
+            let takeover = uniforms.axis.w
+            let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
+            if sprites || takeover > 0 {
+                var spriteUniforms = uniforms
+                if !sprites {
+                    spriteUniforms.look.x *= takeover
+                    spriteUniforms.draw.y = tuning.float(.takeoverSprites)
+                }
+                encoder.setRenderPipelineState(spritePipeline)
+                encoder.setVertexBytes(
+                    &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                 encoder.setFragmentBytes(
-                    &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                    &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
                 encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
-            } else {
+            }
+            if !sprites && takeover < 1 {
+                var lineUniforms = uniforms
+                lineUniforms.look.x *= 1 - takeover
+                encoder.setRenderPipelineState(drawPipeline)
+                encoder.setVertexBytes(
+                    &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                 encoder.drawPrimitives(
                     type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
             }
@@ -436,6 +463,7 @@ final class FlockRenderer {
             encoder.setComputePipelineState(gradientPipeline)
             encoder.setTexture(atlas, index: 0)
             encoder.setTexture(field, index: 1)
+            encoder.setTexture(curl, index: 2)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             dispatchOverAtlas(encoder)
             // The occupancy about twice a second, read when the GPU is done, never waited on.
@@ -609,17 +637,25 @@ final class FlockRenderer {
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
         let beat = orbs.orbs[0].screen.w
+        let shape = look.shape
+        // The takeover zooms into the field, the inside move goes into the flock, and the
+        // push closes in on it (ADR 0248).
+        let takeover = shape.takeover
+        let lookDistance =
+            t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * takeover)
+            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push)
+        let distance = eyeDistance ?? lookDistance
         let viewProjection = Self.camera(
-            angle: cameraAngle, distance: eyeDistance ?? t.float(.cameraDistance),
+            angle: cameraAngle, distance: distance,
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-            aspect: Float(width) / Float(max(height, 1)))
+            aspect: Float(width) / Float(max(height, 1)), above: shape.above)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Spread loosens the flock into a field; a burst's scatter spreads it as far while
         // it lasts and raises the top speed, so what the burst threw fills the sphere
         // instead of gathering again (ADR 0246).
         let scatter = events.scatter
-        let spread = max(t.float(.spread), scatter)
+        let spread = max(t.float(.spread), scatter, takeover)
         let loose = 1 - spread
         func toward(_ full: Tune) -> Float { 1 + (t.float(full) - 1) * spread }
         // Light per particle for the same total light at any count and size. Only the light
@@ -644,7 +680,8 @@ final class FlockRenderer {
             t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread
         let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
         let lens: Float = base.isOn(.lens) ? 1 : 0
-        let distance = t.float(.cameraDistance)
+        let geometry = look.geometry
+        let pull = t.float(.formationPull)
         return FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
             steer: SIMD4(
@@ -658,12 +695,13 @@ final class FlockRenderer {
                 t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
             viewProjection: viewProjection,
             look: SIMD4(
-                t.float(.brightness) * share * (1 + t.float(.beatPulse) * kick * beat)
+                t.float(.brightness) * share
+                    * (1 + t.float(.beatPulse) * kick * beat * look.strobe)
                     * (direction?.light ?? 1) * occupancyLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, distance - Self.sphereRadius,
-                distance + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, lookDistance - Self.sphereRadius,
+                lookDistance + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
@@ -689,13 +727,23 @@ final class FlockRenderer {
                 base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
                 Self.thumpShare(
                     thump: t.float(.thump), kick: kick, beat: beat,
-                    distance: eyeDistance ?? t.float(.cameraDistance))),
+                    distance: distance)),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? 0),
             hits: SIMD4(
                 exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
-                t.float(.occupiedDensity)))
+                t.float(.occupiedDensity)),
+            form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
+            fold: SIMD4(
+                shape.mirror, Float(geometry.planes), Float(geometry.turns), geometry.spacing),
+            axis: SIMD4(geometry.axis, takeover),
+            stir: SIMD4(
+                look.selfStir, t.float(.monoAccents),
+                t.float(.baseHue) + t.float(.hueBand) * sin(2 * .pi * huePhase),
+                t.float(.saturation)),
+            palette: SIMD4(
+                look.fromPalette.index, look.palette.index, look.paletteShare, shape.exponent))
     }
 
     /// What the brightness is multiplied by at `occupancy`: the same light spread over more
@@ -727,11 +775,15 @@ final class FlockRenderer {
             center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
     }
 
-    /// A camera that circles the flock slowly, rising and falling a little, `angle` around.
-    static func camera(angle: Float, distance: Float, fieldOfView: Float, aspect: Float)
-        -> simd_float4x4
-    {
-        let eye = SIMD3<Float>(sin(angle), 0.3 * sin(angle * 0.7), cos(angle)) * distance
+    /// A camera that circles the flock slowly, rising and falling a little, `angle` around;
+    /// `above` of the way to looking down on it from over the top.
+    static func camera(
+        angle: Float, distance: Float, fieldOfView: Float, aspect: Float, above: Float = 0
+    ) -> simd_float4x4 {
+        let around = SIMD3<Float>(sin(angle), 0.3 * sin(angle * 0.7), cos(angle))
+        // Not straight down, where the up direction would be undefined.
+        let over = SIMD3<Float>(0.15 * sin(angle), 1, 0.15 * cos(angle))
+        let eye = simd_normalize(around + (over - around) * above) * distance
         return perspective(fovY: fieldOfView, aspect: aspect, near: nearPlane, far: 20)
             * lookAt(eye: eye, up: SIMD3(0, 1, 0))
     }
@@ -794,8 +846,7 @@ final class FlockRenderer {
         return target
     }
 
-    /// `target`'s pixels as RGBA floats, rows from the top. Swift has no `Float16` on Intel,
-    /// so the halves are widened with vImage.
+    /// `target`'s pixels as RGBA floats, rows from the top.
     func pixels(of target: MTLTexture) throws -> [Float] {
         let values = target.width * target.height * 4
         let rowBytes = target.width * 4 * MemoryLayout<UInt16>.size
@@ -811,6 +862,26 @@ final class FlockRenderer {
         blit.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
+        return try Self.widen(shared, count: values)
+    }
+
+    /// Each particle's light, its rgb and its hit, widened from halves; for the tests.
+    func readLights() throws -> [SIMD4<Float>] {
+        let values = particleCount * 4
+        guard let shared = device.makeBuffer(length: values * 2, options: .storageModeShared),
+            let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
+        else { throw VisualizerError(description: "The GPU couldn't read the lights back.") }
+        blit.copy(from: lights, sourceOffset: 0, to: shared, destinationOffset: 0, size: values * 2)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let floats = try Self.widen(shared, count: values)
+        return (0..<particleCount).map { SIMD4(floats[4 * $0..<4 * $0 + 4]) }
+    }
+
+    /// `count` halves in `shared` as floats. Swift has no `Float16` on Intel, so they are
+    /// widened with vImage.
+    private static func widen(_ shared: MTLBuffer, count values: Int) throws -> [Float] {
         var floats = [Float](repeating: 0, count: values)
         let status = floats.withUnsafeMutableBytes { output in
             var source = vImage_Buffer(
@@ -822,8 +893,7 @@ final class FlockRenderer {
             return vImageConvert_Planar16FtoPlanarF(&source, &destination, 0)
         }
         guard status == kvImageNoError else {
-            throw VisualizerError(
-                description: "Couldn't widen the frame's pixels: vImage \(status).")
+            throw VisualizerError(description: "Couldn't widen the halves: vImage \(status).")
         }
         return floats
     }

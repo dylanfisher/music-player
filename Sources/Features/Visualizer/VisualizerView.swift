@@ -22,6 +22,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case shock = "s"
         case burst = "b"
         case comet = "c"
+        case look = "n"
     }
 
     private let renderer: FlockRenderer
@@ -119,6 +120,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case .shock: renderer.fire(.shock)
         case .burst: renderer.fire(.burst)
         case .comet: renderer.fire(.comet)
+        case .look: renderer.nextLook()
         }
     }
 
@@ -200,7 +202,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         // The analysis reads what has played each frame, paused or not, so it doesn't fall
         // behind.
         let live = audio.features(now: now)
-        renderer.follow(track: track())
+        let playing = track()
+        renderer.follow(track: playing, seed: Director.seed(playing, at: Date()))
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
         let dt =

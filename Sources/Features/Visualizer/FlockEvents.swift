@@ -21,6 +21,9 @@ struct Comet: Equatable {
     /// slot with no comet, z: the length of the wake behind its head, w: how much brighter
     /// its head makes what's in it.
     var shape: SIMD4<Float>
+    /// x: how hard it turns what's near its path around the path, y: the length of the path
+    /// it has flown, along which it does (ADR 0248).
+    var swirl: SIMD4<Float> = .zero
 
     static let none = Comet(head: .zero, direction: .zero, shape: .zero)
 }
@@ -116,7 +119,8 @@ struct FlockEvents {
             shock.age += dt
             shocks[index] = shock.age < life(of: shock) ? shock : nil
         }
-        let cometSeconds = tuning.float(.cometSeconds)
+        // A comet's swirl outlasts its flight.
+        let cometSeconds = tuning.float(.cometSeconds) + tuning.float(.cometSpinSeconds)
         for index in comets.indices {
             guard var comet = comets[index] else { continue }
             comet.age += dt
@@ -179,21 +183,31 @@ struct FlockEvents {
         let glow = tuning.float(.cometGlow)
         // From outside the grid on one side to outside it on the other.
         let half = FlockRenderer.gridHalfWidth
-        let cometSpeed = 2 * half / tuning.float(.cometSeconds)
+        let flight = tuning.float(.cometSeconds)
+        let cometSpeed = 2 * half / flight
+        let spin = tuning.float(.cometSpin)
+        let spinSeconds = tuning.float(.cometSpinSeconds)
         for index in self.comets.indices {
             guard let comet = self.comets[index] else {
                 comets[index] = .none
                 continue
             }
-            let head = comet.aim * aim + comet.direction * (cometSpeed * comet.age - half)
+            // Past its flight only its swirl is left, fading, the head stopped outside the
+            // grid.
+            let flying: Float = comet.age < flight ? 1 : 0
+            let flown = cometSpeed * min(comet.age, flight)
+            let head = comet.aim * aim + comet.direction * (flown - half)
             let acceleration =
                 tuning.float(.cometKick) * comet.size * cometSpeed
-                / (radius * Float.pi.squareRoot())
+                / (radius * Float.pi.squareRoot()) * flying
+            let after = max(comet.age - flight, 0) / max(spinSeconds, 1e-3)
             comets[index] = Comet(
                 head: SIMD4(head, radius),
                 direction: SIMD4(comet.direction, acceleration * (1 - drag)),
                 shape: SIMD4(
-                    acceleration * drag, min(comet.size, 1), wake, glow * min(comet.size, 1)))
+                    acceleration * drag, min(comet.size, 1) * flying, wake,
+                    glow * min(comet.size, 1) * flying),
+                swirl: SIMD4(spin * min(comet.size, 1) * max(1 - after, 0), flown, 0, 0))
         }
     }
 

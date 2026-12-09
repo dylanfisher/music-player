@@ -227,8 +227,9 @@ struct Director {
     }
 
     /// A new track: the intensity's range, the cues and the calm start measuring over; what
-    /// is shown eases from where it was.
-    mutating func startTrack(_ track: VisualizedTrack?) {
+    /// is shown eases from where it was. A `seed` starts the picks over from it.
+    mutating func startTrack(_ track: VisualizedTrack?, seed: UInt32? = nil) {
+        if let seed { random = SeededRandom(seed: seed) }
         intensity.startTrack()
         cues = SongCues()
         character.start(track)
@@ -632,6 +633,18 @@ struct Director {
             random: &random)
         lookBeat = clock.beats
         note("look: \(looks.look.description), \(reason.rawValue)")
+    }
+
+    /// A seed for the picks from `track` and the time `date`, an FNV-1a hash of both.
+    static func seed(_ track: VisualizedTrack?, at date: Date) -> UInt32 {
+        var hash: UInt32 = 2_166_136_261
+        let seconds = UInt64(max(date.timeIntervalSince1970, 0))
+        for byte in Array((track?.description ?? "").utf8)
+            + withUnsafeBytes(of: seconds, Array.init)
+        {
+            hash = (hash ^ UInt32(byte)) &* 16_777_619
+        }
+        return hash
     }
 
     /// N in the window: the next look, every axis the director picks, over a beat.

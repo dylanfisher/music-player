@@ -852,8 +852,10 @@ import Testing
     }
 
     /// The looks over a run of `source`, in order, each once per change.
-    static func looks(_ seconds: Double, _ source: (Double) -> LiveFeatures) -> [Look] {
-        var director = Director()
+    static func looks(
+        _ seconds: Double, _ source: (Double) -> LiveFeatures, director: Director = Director()
+    ) -> [Look] {
+        var director = director
         var shaping = AudioShaping()
         var looks: [Look] = []
         for index in 0..<Int(seconds * fps) {
@@ -884,5 +886,28 @@ import Testing
         #expect(hard.count > 2 * ambient.count, "\(hard.count) against \(ambient.count)")
         let geometric = hard.filter { LookShape.of($0).isGeometric }.count
         #expect(geometric * 3 >= hard.count, "\(hard.map(\.description))")
+    }
+
+    /// Hard music strobes the beat's light pulse harder than ambient, and its kick hits
+    /// harder.
+    @Test func hardMusicStrobesAndKicksHarder() {
+        let hard = Self.run(seconds: 90, source: Self.hard).last!.direction
+        let ambient = Self.run(seconds: 90, source: Self.ambient).last!.direction
+        #expect(hard.look.strobe > 1 + 0.8 * Float(Tune.strobe.defaultValue), "\(hard.look.strobe)")
+        #expect(ambient.look.strobe < 1.2, "\(ambient.look.strobe)")
+    }
+
+    /// A seed given with a new track starts the picks over from it: the same seed gives the
+    /// same looks, another seed others.
+    @Test func aTracksSeedDecidesItsLooks() {
+        func looks(_ seed: UInt32) -> [Look] {
+            var director = Director()
+            director.startTrack(nil, seed: seed)
+            return Self.looks(120, Self.hard, director: director)
+        }
+        #expect(looks(7) == looks(7))
+        #expect(looks(7) != looks(8))
+        let first = Director.seed(nil, at: Date(timeIntervalSince1970: 1))
+        #expect(first != Director.seed(nil, at: Date(timeIntervalSince1970: 2)))
     }
 }

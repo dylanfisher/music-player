@@ -483,7 +483,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 16 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 21 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 
@@ -584,11 +584,18 @@ import simd
     }
 
     /// Hard techno at full intensity, with the director on, stays tight but doesn't collapse: its
-    /// occupancy stays near the ribbons' (12 to 20%) through all four moods, and the unclump
-    /// rule fires rarely (ADR 0247).
-    @Test func hardTechnoStaysTightWithoutCollapsing() throws {
+    /// occupancy stays near the ribbons' (12 to 20%) in every formation the hard character can
+    /// pick, each held from the panel, and as the director picks them, and the unclump rule
+    /// fires rarely (ADR 0247, ADR 0248).
+    @Test(
+        arguments: [Formation.director]
+            + Formation.picks.filter {
+                LookDirector.weight($0, GenreFamily.hardTechno.prior) > 0
+            })
+    func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) throws {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 250_000)
+        made.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
         var shaping = AudioShaping()
         var samples: [Float] = []
         let fps = 60.0
@@ -608,7 +615,8 @@ import simd
         }
         let mean = samples.reduce(0, +) / Float(samples.count)
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
-        #expect(mean > 0.12 && mean < 0.3, "\(mean)")
+        // The takeover fills the frame by design; the rest stay tight.
+        #expect(mean > 0.12 && (formation == .takeover || mean < 0.3), "\(mean)")
         #expect(collapsed < 0.1, "\(collapsed)")
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }
         #expect(unclumps.count <= 2, "\(unclumps)")

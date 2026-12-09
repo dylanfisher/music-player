@@ -1,0 +1,172 @@
+import Analysis
+import Testing
+import simd
+
+@testable import Visualizer
+
+/// The looks on the GPU (ADR 0248): the formations' forces take the flock to their shapes, the
+/// palettes color it differently, and the brightness laws spread its light.
+@Suite(.serialized) struct FlockLookTests {
+    static let particles = 65536
+
+    /// A renderer with the director off and `formation`, `palette` and `law` fixed in the
+    /// panel, stepped `frames` frames with no audio.
+    static func run(
+        _ formation: Formation = .ribbons, palette: Palette = .hues,
+        law: BrightnessLaw = .bright, frames: Int = 600
+    ) throws -> FlockRenderer {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.tuning[.director] = 0
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        made.tuning[.palette] = Double(Palette.allCases.firstIndex(of: palette)!)
+        made.tuning[.brightnessLaw] = Double(BrightnessLaw.allCases.firstIndex(of: law)!)
+        let commands = try #require(made.makeCommandBuffer())
+        for _ in 0..<frames {
+            made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil, "\(String(describing: commands.error))")
+        return made
+    }
+
+    /// The mean distance of the particles inside the sphere from the nearest sheet: planes
+    /// square to the undirected look's axis, its spacing apart.
+    static func offSheets(_ positions: [SIMD4<Float>]) -> Float {
+        let geometry = LookDirector.Geometry()
+        var sum: Float = 0
+        var count: Float = 0
+        for p in positions where simd_length(SIMD3(p.x, p.y, p.z)) < FlockRenderer.sphereRadius {
+            let along = simd_dot(SIMD3(p.x, p.y, p.z), geometry.axis) / geometry.spacing
+            sum += abs(along - along.rounded()) * geometry.spacing
+            count += 1
+        }
+        return sum / max(count, 1)
+    }
+
+    @Test func sheetsGatherTheFlockOntoPlanes() throws {
+        let ribbons = Self.offSheets(try Self.run(.ribbons).readPositions())
+        let sheets = Self.offSheets(try Self.run(.sheets).readPositions())
+        // Spread evenly, the mean distance is a quarter of the spacing.
+        #expect(sheets < 0.5 * ribbons, "\(sheets) against \(ribbons)")
+        #expect(sheets < 0.25 * LookDirector.Geometry().spacing / 2)
+    }
+
+    /// How far the particles' spread differs from its mirror image across the undirected
+    /// look's plane, as a share: the counts in a coarse grid against the counts in the
+    /// mirrored cells.
+    static func asymmetry(_ positions: [SIMD4<Float>]) -> Float {
+        let geometry = LookDirector.Geometry()
+        let a = geometry.axis
+        let normal = simd_normalize(simd_cross(a, abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+        let cells = 6
+        var counts = [Float](repeating: 0, count: cells * cells * cells)
+        func cell(_ p: SIMD3<Float>) -> Int? {
+            let index = (p / (2 * FlockRenderer.sphereRadius) + 0.5) * Float(cells)
+            let i = SIMD3<Int>(
+                Int(index.x.rounded(.down)), Int(index.y.rounded(.down)),
+                Int(index.z.rounded(.down)))
+            guard (0..<cells).contains(i.x), (0..<cells).contains(i.y), (0..<cells).contains(i.z)
+            else { return nil }
+            return (i.z * cells + i.y) * cells + i.x
+        }
+        var images: [Int] = []
+        for p in positions {
+            let point = SIMD3(p.x, p.y, p.z)
+            let image = point - 2 * simd_dot(point, normal) * normal
+            guard let here = cell(point), let there = cell(image) else { continue }
+            counts[here] += 1
+            images.append(there)
+        }
+        var mirrored = [Float](repeating: 0, count: counts.count)
+        for there in images { mirrored[there] += 1 }
+        let total = counts.reduce(0, +)
+        return zip(counts, mirrored).map { abs($0 - $1) }.reduce(0, +) / max(total, 1)
+    }
+
+    @Test func theMirrorMakesTheFlockItsOwnImage() throws {
+        let ribbons = Self.asymmetry(try Self.run(.ribbons).readPositions())
+        let mirror = Self.asymmetry(try Self.run(.mirror).readPositions())
+        #expect(mirror < 0.5 * ribbons, "\(mirror) against \(ribbons)")
+    }
+
+    /// The share of lit particles whose color is saturated, and the mean light.
+    static func colors(_ lights: [SIMD4<Float>]) -> (saturated: Float, mean: SIMD3<Float>) {
+        var saturated: Float = 0
+        var lit: Float = 0
+        var sum = SIMD3<Float>.zero
+        for light in lights {
+            let rgb = SIMD3(light.x, light.y, light.z)
+            sum += rgb
+            let top = rgb.max()
+            guard top > 1e-4 else { continue }
+            lit += 1
+            if (top - rgb.min()) / top > 0.6 { saturated += 1 }
+        }
+        return (saturated / max(lit, 1), sum / Float(max(lights.count, 1)))
+    }
+
+    /// Mono is mostly gray with a few saturated, and every palette colors the flock its own
+    /// way.
+    @Test func thePalettesColorTheFlockDifferently() throws {
+        var means: [Palette: SIMD3<Float>] = [:]
+        for palette in Palette.picks {
+            let measured = Self.colors(try Self.run(palette: palette, frames: 120).readLights())
+            means[palette] = measured.mean
+            if palette == .mono {
+                #expect(measured.saturated > 0.005 && measured.saturated < 0.12, "\(measured)")
+            }
+        }
+        for (first, a) in means {
+            for (second, b) in means where first.rawValue < second.rawValue {
+                let scale = max(simd_length(a), simd_length(b))
+                #expect(simd_length(a - b) > 0.05 * scale, "\(first) and \(second): \(a), \(b)")
+            }
+        }
+    }
+
+    /// The power law makes most particles faint and a few very bright, the bright law the
+    /// opposite; the mean light stays near the same.
+    @Test func theBrightnessLawsSpreadTheLight() throws {
+        func spread(_ law: BrightnessLaw) throws -> (mean: Float, brightShare: Float) {
+            let lights = try Self.run(law: law, frames: 120).readLights()
+            let values = lights.map { SIMD3($0.x, $0.y, $0.z).max() }
+            let mean = values.reduce(0, +) / Float(values.count)
+            let bright = values.filter { $0 > 2 * mean }.count
+            return (mean, Float(bright) / Float(values.count))
+        }
+        let even = try spread(.even)
+        let power = try spread(.power)
+        let bright = try spread(.bright)
+        #expect(power.brightShare > 2 * even.brightShare + 0.05, "\(power) against \(even)")
+        #expect(bright.brightShare < power.brightShare)
+        for law in [power, bright] {
+            #expect(abs(law.mean / even.mean - 1) < 0.35, "\(law.mean) against \(even.mean)")
+        }
+    }
+
+    /// The takeover zooms the camera in and spreads the flock into a field drawn with larger
+    /// sprites: the uniforms carry its weight and a nearer camera.
+    @Test func theTakeoverZoomsIntoAField() throws {
+        let ribbons = try #require(try Self.run(.ribbons, frames: 2).lastStep)
+        let takeover = try #require(try Self.run(.takeover, frames: 2).lastStep)
+        #expect(ribbons.axis.w == 0 && takeover.axis.w == 1)
+        let zoom = Float(Tune.takeoverZoom.defaultValue)
+        let near = takeover.view.z + FlockRenderer.sphereRadius
+        let far = ribbons.view.z + FlockRenderer.sphereRadius
+        #expect(abs(near / far - zoom) < 1e-4, "\(near) against \(far)")
+    }
+
+    /// Looking from above, the axis up through the center lands on the screen's center.
+    @Test func fromAboveTheUpAxisIsTheCenter() {
+        func onScreen(above: Float) -> SIMD2<Float> {
+            let view = FlockRenderer.camera(
+                angle: 0.7, distance: 4, fieldOfView: 1, aspect: 1, above: above)
+            let clip = view * SIMD4(0, 0.8, 0, 1)
+            return SIMD2(clip.x, clip.y) / clip.w
+        }
+        #expect(simd_length(onScreen(above: 1)) < 0.1)
+        #expect(simd_length(onScreen(above: 0)) > 0.2)
+    }
+}
