@@ -741,6 +741,13 @@ import Testing
         #expect(director.intensity.onsetRate == 0)
     }
 
+    /// A track's tags can hold a newline, which would make one log line two in the panel.
+    @Test func aLogLineHoldsNoNewline() {
+        var log = DirectorLog()
+        log.add("track: A\nB\r\nC", seconds: 0, beat: 0)
+        #expect(log.lines == ["0:00.0  beat 0  track: A B C"])
+    }
+
     @Test func theLogKeepsItsLastLines() {
         var log = DirectorLog()
         for index in 0..<(DirectorLog.capacity + 5) {

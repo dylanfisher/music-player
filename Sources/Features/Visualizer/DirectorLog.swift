@@ -11,10 +11,13 @@ struct DirectorLog: Equatable {
     /// Lines written since the start, which tells the panel whether to show them again.
     private(set) var written = 0
 
+    /// A newline in `text`, which a track's tags can hold, becomes a space: the panel trims
+    /// its view by counting lines.
     mutating func add(_ text: String, seconds: Float, beat: Int) {
         let minutes = Int(seconds / 60)
+        let flat = text.split(whereSeparator: \.isNewline).joined(separator: " ")
         let line = String(
-            format: "%d:%04.1f  beat %d  %@", minutes, seconds - Float(minutes * 60), beat, text)
+            format: "%d:%04.1f  beat %d  %@", minutes, seconds - Float(minutes * 60), beat, flat)
         if ring.count < Self.capacity {
             ring.append(line)
         } else {
