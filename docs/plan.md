@@ -1636,6 +1636,16 @@ fixtures, vocal stand-ins scored 0.85–0.997 confidence vs. 0.000 on panned syn
 drums, noise and steady center instruments. All static checks, 167/167 `HALOutputTests`, 147/147
 `PlaybackTests` and all new `AnalysisTests` pass. Part 2 (`Visualizer` wiring) follows. ADR 0262.
 
+**Result (99v Part 1, reviewed):** strengthened `SongSection.returnOf` repeat matching for
+verse/chorus recall (linking canonically to the first occurrence even across loudness shifts),
+added `SongSection.preDropRestSeconds` (0.5–4.0 s quiet dips before drops, bounding
+`advancePastLeadingRests` against longer breakdowns) and `SongMap.peakStretches` (sustained
+high-intensity windows, empty on calm tracks). Added zero-allocation `AccentTracker` (5–14 kHz
+hi-hat pulse, hit rate and periodic accent strength) and `SynthMotifTracker` (200 Hz–4.5 kHz
+resonant acid filter-sweep frequency, sharpness and velocity plus persistent narrowband motif
+tracking with 4.5 s gap memory). All static checks and all new `AnalysisTests` pass. Part 2
+(`Visualizer` wiring) follows. ADR 0261.
+
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
