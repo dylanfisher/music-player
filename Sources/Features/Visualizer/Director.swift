@@ -56,7 +56,8 @@ struct Director {
 
     static let barBeats = 4
     static let sectionBeats = 64
-    /// At most one burst in this many beats, counted on the beat clock.
+    /// At most one burst in this many beats, in seconds at the beat's length, which a drop's
+    /// realigning of the count or an unlocked clock counting onsets can't shorten.
     static let burstBeats = 32
     /// A drop moves the count to a phrase's downbeat at most once in this many beats; a drop
     /// with no burst is a shock this share of a burst's size.
@@ -159,8 +160,6 @@ struct Director {
     private var accent: Float = 0
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
-    /// The beat of the last burst.
-    private var burstBeat = Int.min / 2
     private var sinceDrop: Float = .infinity
     /// The highest the swell has been lately, outside a breakdown: how intense the music
     /// before one was.
@@ -291,7 +290,6 @@ struct Director {
         func burst(_ reason: BurstReason) {
             direction.burst = base.float(.directorBurst)
             sinceBurst = 0
-            burstBeat = clock.beats
             event = .burst(reason)
             note(String(format: "burst: %@, fast intensity %.2f", reason.rawValue, fast))
             // The picture after a burst is another one: a new mood over the scatter, a jump
@@ -304,7 +302,7 @@ struct Director {
             }
             hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
         }
-        func mayBurst() -> Bool { !isIdle && clock.beats - burstBeat >= Self.burstBeats }
+        func mayBurst() -> Bool { !isIdle && sinceBurst >= Float(Self.burstBeats) * beat }
 
         // A rise of the music within about two beats: the beat coming back, a track starting
         // loud. The dynamics follow it at once; it bursts when what comes is intense.

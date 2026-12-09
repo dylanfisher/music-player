@@ -802,4 +802,23 @@ import Testing
             #expect(director.log.lines.contains { $0.contains("drop") }, "no drop to judge")
         }
     }
+
+    /// Hard techno with a breakdown of 6 beats every 24: each drop moves the count to a
+    /// phrase's downbeat, jumping it forward, but bursts still come 32 real beats apart.
+    @Test func burstsAre32RealBeatsApart() {
+        let beat = 60.0 / 138
+        func music(_ seconds: Double) -> LiveFeatures {
+            let inCycle = (seconds / beat).truncatingRemainder(dividingBy: 24)
+            guard seconds > 20, inCycle >= 18 else { return Self.hard(seconds) }
+            var bands = SIMD16<Float>(repeating: 0.6)
+            for band in Orbs.lowBands { bands[band] = 0.2 }
+            return LiveFeatures(bands: bands, level: 0.7, onsets: .zero, isTapped: true)
+        }
+        let frames = Self.run(seconds: 120, source: music)
+        let bursts = frames.filter { $0.direction.burst > 0 }.map(\.time)
+        #expect(bursts.count >= 2, "\(bursts)")
+        for (before, after) in zip(bursts, bursts.dropFirst()) {
+            #expect(after - before >= 32 * beat - 0.05, "bursts at \(before) and \(after)")
+        }
+    }
 }
