@@ -633,4 +633,29 @@ import simd
         #expect(few.look.y == more.look.y && few.draw.y == more.draw.y)
         #expect(abs(few.look.x / more.look.x - 4) < 1e-3)
     }
+
+    /// Kick Hardness scales the low onset's shocks whole with the director off, and with it on
+    /// up to a bound that moves with the hardness, so turning it up still hits harder.
+    @Test(arguments: [false, true])
+    func kickHardnessHardensTheShocks(_ directed: Bool) throws {
+        func shockKick(_ hardness: Double) throws -> Float {
+            let made = try renderer()
+            made.tuning[.kickHardness] = hardness
+            made.tuning[.director] = directed ? 1 : 0
+            let commands = try #require(made.makeCommandBuffer())
+            for step in 0..<3 {
+                let features = LiveFeatures(
+                    bands: SIMD16(repeating: 0.9), level: 0.9,
+                    onsets: SIMD3(step == 2 ? 1 : 0, 0, 0), isTapped: true)
+                made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return made.events.shapes.shocks.map(\.shape.x).max()!
+        }
+        let soft = try shockKick(1.5)
+        let hard = try shockKick(3)
+        #expect(soft > 0)
+        #expect(hard > 1.5 * soft, "\(soft) against \(hard)")
+    }
 }

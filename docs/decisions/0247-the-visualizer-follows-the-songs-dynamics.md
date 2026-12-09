@@ -91,8 +91,11 @@ clump (occupancy near 0). The log notes the intensity going into and out of quie
 and loud (0.7), with a margin of 0.05.
 
 **The kick hits.** Kick Hardness (1.5) times the intensity to the power 1.5 (all of the
-hardness with the director off) scales the low onset's shocks, capped at 0.75, since harder shocks packed the flock
-with the moods' attraction, the beat's light pulse, the camera punch and a thump: every particle is drawn Kick Thump (0.05) of its distance farther
+hardness with the director off) scales the low onset's shocks, with the director on capped
+at 0.75 times the hardness over its default of 1.5, since harder shocks packed the flock with
+the moods' attraction (a cap of 0.75 alone left Kick Hardness no effect on the shocks past a
+drive of about 0.63, and none with the director off, which a review found), the beat's light
+pulse, the camera punch and a thump: every particle is drawn Kick Thump (0.05) of its distance farther
 from the center, on the low orb's eased onset, in both draw vertices, so it shows on the whole
 field at once, costs no steering and leaves the simulation alone. It is held short of the
 camera: no particle it draws, at the farthest a particle strays (1.2 radii), crosses the near

@@ -52,10 +52,18 @@ final class FlockRenderer {
     /// How far from the center, in sphere radii, a particle can stray: the far plane's reach.
     static let particleReach: Float = 1.2
 
-    /// The most the kick's hardness scales the low onset's shocks: harder shocks, with the
-    /// moods' attraction, packed hard techno into a clump. The beat's light, the camera's punch
-    /// and the thump go on with the hardness.
+    /// With the director on, the most the kick's weight scales the low onset's shocks at the
+    /// default Kick Hardness: harder shocks, with the moods' attraction, packed hard techno into
+    /// a clump. The bound moves with the hardness, so turning it up still hardens the shocks,
+    /// and the beat's light, the camera's punch and the thump go on with the weight whole.
     static let shockKickMost: Float = 0.75
+
+    /// The low onset's shock scale for the kick's weight `kick` at Kick Hardness `hardness`:
+    /// all of it with the director off, as the panel asks; with it on, bounded.
+    static func shockScale(kick: Float, hardness: Float, directed: Bool) -> Float {
+        guard directed else { return kick }
+        return min(kick, shockKickMost * hardness / Float(Tune.kickHardness.defaultValue))
+    }
 
     /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
     /// what keeps the farthest particle it pushes out in front of the near plane for a camera
@@ -64,6 +72,7 @@ final class FlockRenderer {
         let room = (distance - nearPlane) / (particleReach * sphereRadius) - 1
         return min(thump * kick * beat, max(room, 0))
     }
+
     /// How often, in simulated seconds, the GPU counts the occupancy.
     static let occupancySeconds: Float = 0.5
     /// The grid's cells whose centers lie inside the sphere, as `countOccupied` finds them.
@@ -584,7 +593,10 @@ final class FlockRenderer {
         let minor = direction?.shockScale ?? 1
         events.follow(
             onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
-            scales: SIMD3(min(kick, Self.shockKickMost), minor, minor))
+            scales: SIMD3(
+                Self.shockScale(
+                    kick: kick, hardness: base.float(.kickHardness), directed: direction != nil),
+                minor, minor))
         if let direction {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)
