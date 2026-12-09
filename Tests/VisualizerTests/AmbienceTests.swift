@@ -296,9 +296,11 @@ import simd
 
     /// On a calm signal over minutes, held to rings, which left half of "Powder Fog"'s frame
     /// black for a quarter of an hour, the director keeps the frame lit, and the push is what
-    /// keeps it: with no haze and no lit share asked for it falls short.
+    /// keeps it: with no haze and no lit share asked for it falls short. Lit, the frame isn't
+    /// even, like static: its contrast sits between that of a haze with no banks and that of
+    /// the clumped frame with no haze.
     @Test func theLitShareHoldsOnACalmSignal() throws {
-        func run(_ base: TuningValues) throws -> [Float] {
+        func run(_ base: TuningValues) throws -> (lit: [Float], contrast: [Float]) {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
             renderer.tuning = base
@@ -306,6 +308,7 @@ import simd
                 track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
             var shaping = AudioShaping()
             var shares: [Float] = []
+            var contrasts: [Float] = []
             var commands = try #require(renderer.makeCommandBuffer())
             for frame in 1...Int(240 * Self.fps) {
                 let time = Double(frame) / Double(Self.fps)
@@ -317,26 +320,40 @@ import simd
                     commands.commit()
                     commands.waitUntilCompleted()
                     commands = try #require(renderer.makeCommandBuffer())
-                    if time >= 90, let lit = renderer.litShare { shares.append(lit) }
+                    if time >= 90, let lit = renderer.litShare, let contrast = renderer.contrast {
+                        shares.append(lit)
+                        contrasts.append(contrast)
+                    }
                 }
             }
             commands.commit()
-            return shares.sorted()
+            return (shares.sorted(), contrasts.sorted())
         }
+        func median(_ values: [Float]) -> Float { values[values.count / 2] }
         var base = TuningValues()
         base[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
         base[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .orbit)!)
         let target = base.float(.litShare)
         let held = try run(base)
-        let median = held[held.count / 2]
-        let under = Float(held.filter { $0 < target - 0.1 }.count) / Float(held.count)
-        #expect(median >= target - 0.05, "median lit \(median)")
+        let under = Float(held.lit.filter { $0 < target - 0.1 }.count) / Float(held.lit.count)
+        #expect(median(held.lit) >= target - 0.05, "median lit \(median(held.lit))")
         #expect(under < 0.1, "under the line \(under * 100)% of the time")
+        var even = base
+        even[.hazeBanks] = 0
+        let flat = try run(even)
         var off = base
         off[.ambientWind] = 0
         off[.litShare] = 0
         let loose = try run(off)
         #expect(
-            loose[loose.count / 2] < target - 0.1, "\(loose[loose.count / 2]) against \(median)")
+            median(loose.lit) < target - 0.1, "\(median(loose.lit)) against \(median(held.lit))")
+        #expect(
+            median(held.contrast) >= median(flat.contrast) + Self.contrastMargin
+                && median(held.contrast) <= median(loose.contrast) - Self.contrastMargin,
+            "contrast \(median(held.contrast)), even \(median(flat.contrast)), clumped \(median(loose.contrast))"
+        )
     }
+
+    /// How far the banks' contrast keeps from the even haze's and the clumped frame's.
+    static let contrastMargin: Float = 0.04
 }

@@ -36,6 +36,8 @@ enum FlockShaders {
             float4 reach;
             float4 trail;
             float4 tracer;
+            float4 bank;
+            float4 bankPhase;
         };
 
         struct Orb {
@@ -364,7 +366,10 @@ enum FlockShaders {
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;
             float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
-            return mix(color, float3(1.0), saturate(u.look.z * heat + u.limits.w))
+            // A calm haze goes toward white but for a few particles, by their own number, that
+            // keep their color: the saturated specks in the white banks.
+            float calmWhite = accent >= u.tracer.z ? u.tracer.y : 0.0;
+            return mix(color, float3(1.0), saturate(u.look.z * heat + u.limits.w + calmWhite))
                 * (fade * law * (0.4 + 1.2 * speed));
         }
 
@@ -456,6 +461,35 @@ enum FlockShaders {
             return fold;
         }
 
+        // The haze's banks (ADR 0248, 99j): a density field of a few cells, four plane waves
+        // along tetrahedral ways in the frame of the haze's wind and layers, which turn over
+        // minutes, their phases sliding. A particle steers up the field's slope toward where
+        // it is high, `u.bank.z` and over, where it stops, so the banks fill evenly instead
+        // of gathering to points; the gradient of that ramp, scaled to about 1 at its
+        // steepest.
+        static float3 bankPull(float3 p, constant FlockUniforms &u) {
+            float3 a = normalize(u.wind.xyz + float3(1e-5, 0.0, 0.0));
+            float3 b = u.layers.xyz;
+            float3 c = cross(a, b);
+            const float3 ways[4] = {float3(1, 1, 1), float3(1, -1, -1), float3(-1, 1, -1),
+                                    float3(-1, -1, 1)};
+            float k = u.bank.y;
+            float field = 0.0;
+            float3 slope = float3(0.0);
+            for (uint index = 0; index < 4u; index++) {
+                float3 d = ways[index] * 0.57735;
+                float3 way = d.x * a + d.y * b + d.z * c;
+                float x = k * dot(way, p) + u.bankPhase[index];
+                field += sin(x);
+                slope += cos(x) * k * way;
+            }
+            field *= 0.25;
+            slope *= 0.25;
+            float low = u.bank.z - 0.5;
+            float t = saturate((field - low) / 0.5);
+            return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
+        }
+
         // Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
@@ -524,6 +558,11 @@ enum FlockShaders {
                 float shear = (sin(x + u.haze.x) + 0.6 * sin(1.9 * x + u.haze.y)) * (1.0 / 1.6);
                 float3 drift = u.wind.xyz * shear;
                 drift += length(u.wind.xyz) * u.haze.z * flowAt(p, u.reach.y, u.haze.w);
+                // A share of the particles, by their own number, keeps out of the banks, the
+                // veils between them.
+                if (u.bank.x > 0.0 && fract(stored.w * 2131.0) >= u.bank.w) {
+                    drift += length(u.wind.xyz) * u.bank.x * bankPull(p, u);
+                }
                 acceleration += u.wind.w * (drift - v);
             }
 

@@ -404,3 +404,50 @@ mean: 4.96 ms at 1M particles with the haze and trails off, 5.44 ms on; 8.47 and
 black; at 300k particles they are still dim, a scattering of white, cyan and blue specks and
 short curls rather than a haze, and the app's million particles light about three times as
 many pixels.
+
+**The haze's banks (99j).** The 99i3 frame was lit edge to edge but even, "like static": the
+owner wanted "blowing in the wind, or clouds, or layers of haze", and the even field was "a
+much less interesting and dynamic picture". Two causes, one found by counting pixels:
+
+- Most of a calm flock drew nothing. A particle is a line over its streak, and a line under a
+  pixel long covers no pixel's center, so the rasterizer skips it; a calm particle moves a
+  fraction of a pixel a frame. At a million particles under 4% of a 1080p frame's pixels
+  were lit, by the few fast particles. The line is now drawn at least a pixel long (a fix of
+  its own): every particle lights one crisp pixel.
+- Nothing gave the field large-scale shape. At full spread the flock settles at 1 particle a
+  grid cell with separation at three times, so any denser place parts at once.
+
+So a calm track's haze now gathers into banks: a density field of four plane waves along
+tetrahedral ways in the frame of the haze's wind and layers (so the field turns as they do,
+over minutes), about one and a half waves across the sphere, each wave's phase sliding at its
+own rate (0.5 of the calm top speed times its wavenumber), so fronts form and dissolve. A
+particle steers up the field's slope toward where it is high and stops once there, so a bank
+fills evenly instead of gathering to points; 30% of the particles, by their own number, keep
+out, the veils between. Under it the flock's settling density is multiplied by 2.5 and its
+separation halved, by the banks' weight, or the banks part as they form. Haze Banks (1.5)
+sets the strength, which wanders with the bank's scale, level and slide. A frame short of its
+lit share loosens its banks, by up to 65% at 0.15 short, since banks leave black between them;
+the lit share's target is unchanged.
+
+The contrast, the spread of the 32 by 18 frame cells' particles over their mean, is now
+counted with the lit share and charted: near 0.9 for an even haze, about 1.6 for the clumped
+frame with no haze, on the generated calm signal held to rings. With the banks it sits at 0.98
+there, which a test holds between the two.
+
+**Brighter.** A calm track gains 3 stops (1 before) and the frame's push up to 1.5 more,
+capped together at Calm Light Ceiling (4 stops; the 99i3 review found the push alone could
+hold 1.5 forever), and its particles go 60% toward white but for 12%, by their own number,
+that keep their color: white banks with saturated specks. The power law, most particles faint,
+is no longer picked for calm music.
+
+**The hold.** 47 changes in 44 minutes was many: Calm Look's Longest Hold is now 210 s and its
+crossfade 30 s, and a drift waits for the last crossfade and 10 s more (a fix of the review).
+
+At a million particles, against the 99i3 run: "Powder Fog" holds a lit share of 0.77 (0.76),
+contrast 0.99, 15 changes, the longest 3:43 (19, 1:38); "untitled12" 0.76 (0.83), contrast
+1.03, 20 changes in 44 minutes, the longest 4:13 (47, 1:36), under 0.6 lit 10% of the time
+(0%). The stills show banks and veils sliding past each other, a cloud of particles at last,
+but still dim and tinted rather than bright white, with black gaps between banks: a step, not
+the look asked for. The GPU's time a frame of the calm haze (`measureSlowTrails`, the banks
+on) is 5.44 ms at 1M with the slow trails, as before, and 5.10 without (4.88); at 2M 9.58
+(9.49) and 9.13 (8.51).

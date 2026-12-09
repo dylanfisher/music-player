@@ -77,7 +77,7 @@ struct Director {
     static let quietLightShare: Float = 1.0 / 3
     /// The stops of light a fully calm track gains: its slow particles draw short lines, so
     /// the owner's ambient tracks drew a field near black at no dimming at all.
-    static let calmLight: Float = 1
+    static let calmLight: Float = 3
     /// A look's ease after a comeback runs in this many beats, no faster, so no value moves
     /// more than 3 of its spans a second.
     static let comebackLookBeats: Float = 2

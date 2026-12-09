@@ -28,6 +28,21 @@ struct Ambience {
         var cloud: Float = 0
         var cloudScale: Float = 0.8
         var cloudSeconds: Float = 0
+        /// The banks the haze gathers into: how fast a particle steers into one, against the
+        /// wind's speed; their waves' wavenumber, in 1/u; the field's value from which a place
+        /// is in one; the share of particles that keep out, the veils; and where the four
+        /// waves have slid to.
+        var bank: Float = 0
+        var bankScale: Float = 3
+        var bankLevel: Float = 0
+        var veils: Float = 0.3
+        var bankPhase = SIMD4<Float>(0, 0, 0, 0)
+        /// What the flock's settling density and its separation are multiplied by, so the
+        /// banks hold instead of parting into an even field.
+        var settle: Float = 1
+        var separation: Float = 1
+        /// How far a calm haze's particles go toward white, all but the `colored` share.
+        var white: Float = 0
         /// What the bounding sphere's radius, the formations' pull and the light are
         /// multiplied by.
         var reach: Float = 1
@@ -59,6 +74,7 @@ struct Ambience {
         case windAngle, windTilt, windStrength, layerAngle, layers, layerSpeed, cloud
         case cloudScale, steer, trail, trailShare, trailSeconds, trailSpread, trailTurn
         case tracerShare, tracerLength, tracerReach, hold, formationPull
+        case bank, bankScale, bankLevel, bankSlide
     }
 
     /// The wanderers' periods, in seconds: none faster than a minute or slower than seven.
@@ -83,6 +99,24 @@ struct Ambience {
     /// spreads the same light over about three times the room; and how fast it follows.
     static let sparseLight: Float = 1.5
     static let sparseSeconds: Float = 4
+    /// The banks' wavenumber in the middle of its wander, in 1/u: about one and a half
+    /// waves across the sphere at its widest; how fast their waves slide, as a share of the
+    /// calm top speed, and each wave's own rate of that.
+    static let bankWaves: Float = 3
+    static let bankSlide: Float = 0.5
+    static let bankRates = SIMD4<Float>(1, -0.73, 0.61, -1.17)
+    /// How much of the banks give, all of it once the frame is `bankSparse` short of its lit
+    /// share, as a share of it.
+    static let bankGive: Float = 0.65
+    static let bankSparse: Float = 0.15
+    /// At full banks, what the flock's settling density is multiplied by, and how much of its
+    /// separation gives.
+    static let bankSettle: Float = 2.5
+    static let bankParting: Float = 0.5
+    /// How far a calm haze goes toward white, and the share of particles that keep their
+    /// color.
+    static let calmWhite: Float = 0.6
+    static let colored: Float = 0.12
     /// A new track's wanderers take over from the last one's over this many seconds, so its
     /// seed moves no value in one frame.
     static let reseedSeconds: Float = 20
@@ -199,6 +233,21 @@ struct Ambience {
         frame.cloud = 0.5 + 0.4 * w(.cloud)
         frame.cloudScale = 0.8 * exp2(0.5 * w(.cloudScale))
         frame.cloudSeconds += dt * 0.3
+        // The banks: a few cells across the sphere, sliding at a share of the calm top speed,
+        // each wave its own way, so fronts form and dissolve.
+        // A frame short of its lit share loosens its banks, which leave black between them.
+        let loosened = 1 - Self.bankGive * min(frame.sparse / Self.bankSparse, 1)
+        frame.bank = base.float(.hazeBanks) * exp2(0.5 * w(.bank)) * loosened
+        frame.bankScale = Self.bankWaves * exp2(0.4 * w(.bankScale))
+        frame.bankLevel = 0.15 * w(.bankLevel)
+        let bankSlide =
+            Self.bankSlide * topSpeed * frame.bankScale * exp2(0.6 * w(.bankSlide)) * dt
+        frame.bankPhase += bankSlide * Self.bankRates
+        frame.bankPhase -= (frame.bankPhase / (2 * .pi)).rounded(.down) * 2 * .pi
+        let banked = gate * min(base.float(.hazeBanks), 1) * loosened
+        frame.settle = 1 + (Self.bankSettle - 1) * banked
+        frame.separation = 1 - Self.bankParting * banked
+        frame.white = Self.calmWhite * gate
         frame.reach = 1 + Self.widest * gate * frame.fill
         frame.distance = 1 - Self.closer * gate * frame.fill
         frame.formationPull =

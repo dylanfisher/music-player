@@ -261,8 +261,8 @@ struct FlockClipTests {
         }
     }
 
-    /// The GPU's time a frame with the calm haze and the slow trails at their most (ADR 0248,
-    /// 99i3): the director off, so nothing else moves, and those on as the director would set
+    /// The GPU's time a frame with the calm haze, its banks and the slow trails at their most
+    /// (ADR 0248, 99i3 and 99j): the director off, so nothing else moves, and those on as the director would set
     /// them for a calm track with four in ten particles trailing; and the same with them off.
     @Test func measureSlowTrails() throws {
         for count in [1_000_000, 2_000_000] {
@@ -279,6 +279,11 @@ struct FlockClipTests {
                     ambience.cloud = 0.5
                     ambience.trail = 0.8
                     ambience.trailShare = Float(Tune.slowTrails.range.upperBound) * 0.4
+                    // The banks (99j) at their default.
+                    ambience.bank = Float(Tune.hazeBanks.defaultValue)
+                    ambience.settle = Ambience.bankSettle
+                    ambience.separation = 1 - Ambience.bankParting
+                    ambience.white = Ambience.calmWhite
                     renderer.ambience = ambience
                 }
                 let target = try renderer.makeTarget(width: Self.width, height: Self.height)

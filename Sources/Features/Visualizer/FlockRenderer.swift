@@ -652,6 +652,8 @@ final class FlockRenderer {
     /// The share of the frame's cells an occupied cell fell in at the last count; nil before
     /// the first.
     var litShare: Float? { occupancyCount.litShare }
+    /// The last contrast of the frame counted, nil before the first count.
+    var contrast: Float? { occupancyCount.contrast }
 
     /// The occupancy of the grid the last step filled, counted now and waited for; for the
     /// tests.
@@ -830,14 +832,16 @@ final class FlockRenderer {
             ? SIMD4(
                 t.float(.orbAttraction) * loose, t.float(.orbRepulsion),
                 t.float(.orbSpin) * loose * (direction?.spin ?? 1), t.float(.onsetKick)) : .zero
+        let ambience = direction?.ambience ?? self.ambience
+        // A calm haze settles denser and parts less, so its banks hold.
         let settle =
-            t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread
+            (t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread)
+            * ambience.settle
         let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
         let lens: Float = base.isOn(.lens) ? 1 : 0
         let geometry = look.geometry
         // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
         // spreads back before the director has to unclump it.
-        let ambience = direction?.ambience ?? self.ambience
         let pull =
             t.float(.formationPull) * ambience.formationPull
             * Self.ringsGive(
@@ -879,7 +883,7 @@ final class FlockRenderer {
                 room, Self.knee(headroom: room, share: t.float(.knee)), scale,
                 Float(Self.splatStride(particleCount))),
             flock: SIMD4(
-                t.float(.separation) * toward(.spreadSeparation),
+                t.float(.separation) * toward(.spreadSeparation) * ambience.separation,
                 t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),
                 t.float(.hitWhite)),
             draw: SIMD4(

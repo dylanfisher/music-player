@@ -28,6 +28,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var pending = false
     private var last: Float?
     private var lastLit: Float?
+    private var lastContrast: Float?
     private weak var carrier: MTLCommandBuffer?
 
     init(device: MTLDevice, sphereCells: Int) throws {
@@ -70,9 +71,18 @@ final class OccupancyCount: @unchecked Sendable {
         for index in 0..<Self.screenCells where total > 0 && flags[index] >= max(least, 1) {
             lit += 1
         }
+        // The contrast: the frame cells' spread over their mean.
+        let mean = Float(total) / Float(Self.screenCells)
+        var squares: Float = 0
+        for index in 0..<Self.screenCells {
+            let off = Float(flags[index]) - mean
+            squares += off * off
+        }
+        let contrast = total > 0 ? (squares / Float(Self.screenCells)).squareRoot() / mean : 0
         lock.lock()
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
+        lastContrast = contrast
         pending = false
         lock.unlock()
     }
@@ -82,6 +92,15 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return last
+    }
+
+    /// The last count's contrast: the spread of the frame cells' particles over their mean,
+    /// which reads near 0 for a frame lit evenly, like static, and high for a clump; or nil
+    /// before the first is read.
+    var contrast: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastContrast
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.
