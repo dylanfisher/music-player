@@ -140,6 +140,7 @@ struct LookShape: Equatable {
     var inside: Float = 0
     var push: Float = 0
     var above: Float = 0
+    var framing = CameraFraming.neutral
 
     static func of(_ look: Look) -> LookShape {
         var shape = LookShape()
@@ -185,6 +186,7 @@ struct LookShape: Equatable {
             shape.spread = 1
             shape.pace = 0.8
         }
+        shape.framing = look.formation.cameraFraming
         shape.exponent = look.law.exponent
         switch look.camera {
         case .director, .orbit: break
@@ -206,7 +208,8 @@ struct LookShape: Equatable {
             rings: mix(rings, other.rings), columns: mix(columns, other.columns),
             mirror: mix(mirror, other.mirror), takeover: mix(takeover, other.takeover),
             exponent: mix(exponent, other.exponent), inside: mix(inside, other.inside),
-            push: mix(push, other.push), above: mix(above, other.above))
+            push: mix(push, other.push), above: mix(above, other.above),
+            framing: framing.mixed(with: other.framing, share))
     }
 
     /// Whether any formation that needs the geometry's axis is in it.

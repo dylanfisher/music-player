@@ -105,12 +105,17 @@ extension FlockRenderer {
         // last camera, start over.
         let cut = direction?.camera ?? self.cut
         if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
-        let distance = eyeDistance ?? lookDistance * cut.distance
         let baseElevation = 0.29 * sin(cameraAngle * 0.7) + cameraElevation
         let lookElevation = baseElevation + (Float.pi / 2 - baseElevation) * shape.above
-        let viewProjection = Self.camera(
-            azimuth: cameraAngle + cut.angle, elevation: lookElevation + cut.elevation,
-            distance: distance,
+        let azimuth = cameraAngle + cut.angle
+        let elevation = lookElevation + cut.elevation
+        let rawCamera = FlockCamera(
+            azimuth: azimuth, elevation: elevation, distance: lookDistance * cut.distance)
+        let framed = shape.framing.apply(
+            to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
+        let distance = eyeDistance ?? framed.distance
+        let camera = FlockCamera(orientation: framed.orientation, distance: distance)
+        let viewProjection = camera.viewProjection(
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))
         project(viewProjection, width: Float(width), height: Float(height))
@@ -171,8 +176,8 @@ extension FlockRenderer {
                     * (direction?.light ?? 1) * occupancyLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, lookDistance * cut.distance - Self.sphereRadius,
-                lookDistance * cut.distance + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, framed.distance - Self.sphereRadius,
+                framed.distance + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
