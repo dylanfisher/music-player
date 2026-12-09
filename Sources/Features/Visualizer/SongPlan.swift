@@ -93,11 +93,15 @@ struct SongPlan {
     /// change; falls back to `seconds` with no grid or past the grid's end.
     static func beatOnOrAfter(_ seconds: Double, in grid: BeatGrid?) -> Double {
         guard let grid else { return seconds }
-        let raw = (seconds - grid.firstSeconds) / grid.beatSeconds
-        let index = Int(ceil(raw - 1e-6))
-        if index <= 0 { return max(grid.firstSeconds, seconds) }
-        if index >= grid.count { return seconds }
-        return grid.seconds(ofBeat: index)
+        var index = grid.nearestBeat(to: seconds)
+        var at = grid.seconds(ofBeat: index)
+        // A tiny epsilon keeps exact beat multiples from advancing to the following beat.
+        if at < seconds - 1e-6 {
+            index += 1
+            guard index < grid.count else { return seconds }
+            at = grid.seconds(ofBeat: index)
+        }
+        return max(at, seconds)
     }
 
     /// The plan of `map`, a track whose tags named `families`, with phrases of `phraseBeats`.
