@@ -99,6 +99,16 @@ import Testing
         #expect(began.contains { abs($0 - 48 * beat) < beat / 10 })
     }
 
+    /// A passage with no kick past a whole section lets the lock go.
+    @Test func aLongPassageWithNoKickUnlocks() {
+        var clock = BeatClock()
+        let beat: Float = 60 / 128
+        _ = Self.run(&clock, onsets: Self.kicks(bpm: 128, beats: 16), until: 60 * beat)
+        #expect(clock.isLocked)
+        _ = Self.run(&clock, onsets: [], until: 90 * beat, from: 60 * beat)
+        #expect(!clock.isLocked)
+    }
+
     @Test func withNoSteadyTempoEachOnsetIsABeat() {
         var clock = BeatClock()
         var onsets: [Float] = []

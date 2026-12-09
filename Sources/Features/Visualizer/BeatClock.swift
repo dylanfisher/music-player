@@ -40,6 +40,9 @@ struct BeatClock {
     static let phaseFollow: Float = 0.5
     /// Past this many beats an interval says nothing about the tempo: a breakdown's end.
     static let longestMatch: Float = 8
+    /// Locked, this many beats with no low onset at all unlock it: a breakdown of 32 keeps the
+    /// count for its drop, but a passage with no beat doesn't run the old tempo on for good.
+    static let silentBeats: Float = 64
     /// Of the last 8 onsets, this many off the beat unlock it.
     static let misfitsToUnlock = 5
     /// How many folded intervals in a row must agree to lock.
@@ -109,7 +112,8 @@ struct BeatClock {
         wasTapped = isTapped
         guard dt > 0 else { return false }
         seconds += dt
-        if !isTapped && isLocked { unlock() }
+        let silent = lastOnset.map({ seconds - $0 > Self.silentBeats * beatSeconds }) == true
+        if isLocked && (!isTapped || silent) { unlock() }
         var began = false
         phase += dt / beatSeconds
         // Unlocked with onsets coming, the onsets are the beats; with none for a while, it
