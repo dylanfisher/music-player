@@ -10,8 +10,8 @@ can plan a look for each section, the largest burst for the largest drop, no bur
 that goes nowhere, and a calm track slow from its start. The live director (ADR 0246, 0247)
 knows only what it has heard: its intensity range, its calm and its tempo take tens of seconds
 to settle. Phase 99i reads the whole file once more when a track starts and keeps a map of it.
-This record covers the Core half: the map, how it is made and kept. The director half, which
-plans from it, comes after 99h.
+This record covers the Core half, the map and how it is made and kept, and the director half,
+which plans from it.
 
 ## Decision
 
@@ -25,8 +25,8 @@ accepts); a `BeatGrid` (first beat, beat length, count, confidence) or none; the
 (`LiveAnalyzer`, ADR 0243) over the file, one hop at a time, after the tap's own mono mix and
 decimation (`TapDecimator`, now `package`), so its bands, level and onsets are the live ones at
 any rate. The level and low bands are averaged over each tenth; the onset rate counts all three
-groups' onsets over 3 s. The intensity is the live mix (0.45 level, 0.35 low bands, 0.2 onset
-density, `IntensityMix`) over 3 s, scaled between the track's range and capped by the absolute
+groups' onsets over 3 s. The intensity is the live mix (0.35 level, 0.3 low bands, 0.35 onset
+density, `IntensityMix`, the one definition the live `Intensity` imports too) over 3 s, scaled between the track's range and capped by the absolute
 mix as `Intensity.scaled` does, but the range is the whole track's: its bottom is the 5th
 percentile of the heard frames, so a fade in or out isn't the range (with the true minimum,
 the outro of a hard techno track left everything else at 0.98).
@@ -100,25 +100,69 @@ rises fastest, which lands a kick within a millisecond. A map of a file that dec
 isn't a number can't be packed (a precondition failure), and `frame(at:)` answers the first
 frame for a time that isn't a number, since the draw path reads it.
 
-## What the director half needs
+## The director half
 
-- The App tier makes one `SongMapStore` in the Caches folder (a `songMapDirectory` beside
-  `spectrogramDirectory`) and one `SongMapper`, calls `map(of:)` in a task when a track starts,
-  cancels it when the track changes, and hands the value to the visualizer with the track; the
-  visualizer reads no file.
-- It makes public what it reads, as it reads it: `frame(at:)` (intensity, level, low,
-  onsetRate), `section(at:)`, `sections` with `kind`, `rise`, `dropRank` and `returnOf`, `beats`
-  with `seconds(ofBeat:)` and `nearestBeat(to:)`, `character`, `durationSeconds`.
-- `Intensity` moves its mix and scaling onto `IntensityMix`, so the two can't drift; until it
-  does, the constants are copied there. `Calm`'s level and bass scales are copied in
-  `SongCharacter` the same way, and 99h's `TrackCharacter` should take the map's character as
-  its prior over the tags'.
-- Constants copied from the Visualizer, which the director half removes by having the
-  Visualizer import them from Core: `IntensityMix` (from `Intensity.swift`),
-  `SongCharacter.quietLevel` and `quietLow` (from `Calm.swift`), and `BeatGrid`'s BPM limits and
-  match shares (from `BeatClock.swift`). Phase 99i does not move them.
-- It compares the map with what it hears (the beat's phase against the playing position, the
-  intensity against the live one) and falls back to the live director when they disagree.
+**The hand-over.** The App tier makes one `SongMapper` over a `SongMapStore` in the Caches
+folder (`Song Maps`, beside `Spectrograms`) and hands the visualizer a `SongSource`: a closure
+that maps a path, logging any failure but a cancellation before rethrowing it, and one that
+asks the engine for the played position. The visualizer reads no file. While its window is
+open, `SongFollower` starts the map of each track it hears of (by the path the track carries)
+in a task cancelled when the track changes, drops a map that comes back for a track no longer
+playing, and writes a failure to the director's log. It asks for the position four times a
+second and runs it on at the frame clock's pace between reports while the reports move, at
+most a second past the last; two equal reports are a pause and hold it.
+
+**What the map decides and what stays live.** With a map, a position, and the panel's Plan
+from the Song's Map switch on (the default), the director plans; otherwise it is the live
+director of ADR 0247 and 0248, unchanged, and the log says when it switches between the two.
+The map decides:
+
+- The character. `TrackCharacter` eases over 2 s to three quarters the map's measured
+  character and a quarter the tags' prior (the map's alone with no tag), and the sound no
+  longer moves it. The map is measured over the whole track; tags are often missing or wrong,
+  but they say something the sound can't, such as a dubstep track's taste for drops.
+- The intensity's range. The live `Intensity` scales its own mix on the map's whole-track
+  range (`SongMap.mixRange`, from the same `IntensityMix`), so a quiet intro of a loud track
+  reads quiet from its first second. The shown values ease to the new range over the 2 s a
+  track change takes.
+- The beat, where the map has a grid: `BeatClock.follow` sets the count and phase from the
+  played position, locked from the first beat. The count is offset so the largest event's
+  beat starts a phrase. The kick drawn on the beat still needs a live low onset in the last
+  two beats, so none is drawn in a breakdown.
+- The events. Each drop bursts on its first beat (the grid's beat nearest its section's
+  start), the largest drop at the full size and the others at 0.6, after the flock gathers,
+  dims and slows over the `planLead` beats before it (8; seconds with no grid). Where the
+  tags name a family whose drops prior is 0.6 or more (dubstep, trance, drum and bass) the
+  preparation is twice as long, the burst 1.4 times larger and the cut to the new look a beat
+  long. A track with no drops swells instead at its two largest arrivals: the field widens,
+  brightens by up to 0.8 stops and speeds up by up to half a stop, rising over a second and
+  fading over six, with no burst. The log notes each event's preparation as it starts ("drop
+  #1 in 8 beats").
+- The looks. A burst leaves its section in a new formation and palette, a takeover for the
+  largest drop. Otherwise a look changes where a section starts, and within a section on a
+  phrase's downbeat once 120 s down to 30 s have passed, by the pace (hard music changes one
+  axis there, the rest its formation); a calm track's never changes within a section. The
+  live director's 64-beat and phrase cuts don't run.
+- The arc. Before the section of the largest event no pick is a takeover and the kick is held
+  to 0.8 of its weight. Over a faded ending (an outro whose last 3 s are under half the part
+  before it) the top speed falls by up to half, the light by up to a stop and the field
+  widens; a track that ends on a cut has no outro and doesn't wind down.
+
+The live analysis still decides everything moment to moment: the drive, the kick's weight,
+the phrase events, comets, bar accents and the unclump rule.
+
+**Planned and live bursts.** With a plan, a live burst (a drop cue or the kick back after a
+lull) fires only where the map vouches for it: the track has drops, the section is a drop or
+main part of intensity 0.6 or more, and no planned event is within 32 beats (seconds with no
+grid). So a planned drop's own return, heard live a moment later, is not a second burst, and
+a track with no drops never bursts.
+
+**Seeking and a late map.** The plan reads the map at the played position each frame. A
+position that moves more than half a second off the step's time is a seek: nothing fires on
+that step, the preparation's note is armed again, and an event is fired when the position
+next plays across it, so a seek back past a drop fires it again once. A map that arrives
+mid-song takes its first step as a seek; the character, the range and the preparation ease
+in, so no directed value moves faster than the 3 spans a second the director allows itself.
 
 ## Alternatives considered
 
@@ -127,6 +171,11 @@ frame for a time that isn't a number, since the draw path reads it.
   minutes.
 - **The live low onsets for the beat** — rejected after the hard techno reference: no grid.
 - **The track's true minimum and maximum for the range** — rejected after the same reference.
+- **The map alone for the character** — rejected: the tags are the only hint of a genre's
+  habits the sound can't show over one track, and a quarter's vote keeps that without letting
+  a wrong tag decide.
+- **Live bursts suppressed entirely under a plan** — rejected: a track with drops can have a
+  return the map's sections merge away; the map still vouches for where it may fire.
 - **Onsets for calm and hardness** — rejected: the ambient references read as busy.
 
 ## Consequences
