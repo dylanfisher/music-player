@@ -6,22 +6,22 @@ package enum IntensityMix {
     /// The time the level, the low bands and the onset rate are averaged over.
     package static let smoothingSeconds: Float = 3
     /// The onsets a second, of all three groups, that count as dense.
-    package static let denseOnsets: Float = 8
+    static let denseOnsets: Float = 8
     /// The onsets weigh as much as the level: the owner's ambient tracks are as loud as the
     /// rest and only their onsets tell them apart (ADR 0248).
-    package static let levelShare: Float = 0.35
-    package static let lowShare: Float = 0.3
-    package static let onsetShare: Float = 0.35
+    static let levelShare: Float = 0.35
+    static let lowShare: Float = 0.3
+    static let onsetShare: Float = 0.35
     /// The mix at which the absolute cap starts to lift, and where it is gone: the owner's
     /// ambient tracks mix about 0.5 and 0.62, the swelling one 0.47 in its quiet parts to 0.75, and
     /// hard techno about 0.94.
-    package static let quietMix: Float = 0.55
-    package static let loudMix: Float = 0.75
+    static let quietMix: Float = 0.55
+    static let loudMix: Float = 0.75
     /// The cap on the quietest mix: there the track's loudest part reads this much.
-    package static let quietCeiling: Float = 0.3
+    static let quietCeiling: Float = 0.3
     /// The span between the track's lowest and highest at which the range is trusted fully;
     /// below it the value leans on the absolute mix.
-    package static let trustedSpan: Float = 0.08
+    static let trustedSpan: Float = 0.08
     /// Under this level is silence, which the range leaves out and the live cues wait out.
     package static let silentLevel: Float = 0.08
 

@@ -191,9 +191,9 @@ import Testing
     /// Played to 85 s, sought back to 70 s and played through the drop again: one burst each
     /// time it is reached.
     @Test func seekingBackPastADropFiresItAgainOnce() {
-        let run = Self.run(seconds: 100, map: Self.dropMap, position: { $0 < 85 ? $0 : $0 - 15 }) {
-            Self.lull($0 < 85 ? $0 : $0 - 15)
-        }
+        func played(_ time: Double) -> Double { time < 85 ? time : time - 15 }
+        let run = Self.run(
+            seconds: 100, map: Self.dropMap, position: played, source: { Self.lull(played($0)) })
         let bursts = Self.bursts(run)
         #expect(bursts.count == 2, "\(bursts)")
         #expect(bursts.last.map { abs($0 - 95) <= 1 / Self.fps } == true, "\(bursts)")

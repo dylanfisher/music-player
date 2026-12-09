@@ -21,45 +21,6 @@ import Foundation
 /// for a couple of seconds, it is idle: the tempo lock is released, the drift goes on, and only
 /// gentle phrase events fire, half as often. What it does goes in `log`.
 struct Director {
-    /// What a phrase's downbeat can do.
-    enum PhraseEvent: String, CaseIterable {
-        case comet
-        case hueJump = "hue jump"
-        case spinFlip = "spin flip"
-        case flowFlip = "flow flip"
-        case spread
-    }
-
-    /// What a burst was for.
-    enum BurstReason: String {
-        case drop, entrance
-    }
-
-    enum Event: Equatable, CustomStringConvertible {
-        case phrase(PhraseEvent)
-        case cue(SongCues.Cue)
-        case entrance
-        case burst(BurstReason)
-        case unclump(PhraseEvent)
-        case look(Formation)
-        case bar
-        /// A calm track's planned rise: the whole field widens and brightens.
-        case swell
-
-        var description: String {
-            switch self {
-            case .phrase(let event): "phrase: \(event.rawValue)"
-            case .cue(let cue): cue.rawValue
-            case .entrance: "entrance"
-            case .burst(let reason): "burst: \(reason.rawValue)"
-            case .unclump(let event): "unclump: \(event.rawValue)"
-            case .look(let formation): "look: \(formation.rawValue)"
-            case .bar: "bar"
-            case .swell: "swell"
-            }
-        }
-    }
-
     static let barBeats = 4
     static let sectionBeats = 64
     /// At most one burst in this many beats, in seconds at the beat's length, which a drop's

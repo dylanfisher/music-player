@@ -36,7 +36,7 @@ package struct SongCharacter: Sendable, Equatable, Codable {
         case calm, hardness, drops, pace
     }
 
-    package init(calm: Float, hardness: Float, drops: Float, pace: Float) {
+    init(calm: Float, hardness: Float, drops: Float, pace: Float) {
         self.calm = calm
         self.hardness = hardness
         self.drops = drops

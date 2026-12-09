@@ -34,13 +34,13 @@ public struct SongSection: Sendable, Equatable, Codable {
     /// largest. A drop is the same rise with hits and a jump, so it has no arrival rank.
     package var arrivalRank: Int?
     /// The earlier section whose band profile this one repeats, by its index.
-    package var returnOf: Int?
+    var returnOf: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case startSeconds, endSeconds, kind, intensity, rise, dropRank, arrivalRank, returnOf
     }
 
-    package init(
+    init(
         startSeconds: Double, endSeconds: Double, kind: Kind, intensity: Float, rise: Float,
         dropRank: Int? = nil, arrivalRank: Int? = nil, returnOf: Int? = nil
     ) {

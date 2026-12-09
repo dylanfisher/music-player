@@ -49,7 +49,7 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     package var beatSeconds: Double
     package var count: Int
     /// From 0 for onsets that land on the grid no more often than by chance to 1 for all of them.
-    package var confidence: Float
+    var confidence: Float
 
     package var bpm: Double { 60 / beatSeconds }
 
@@ -64,7 +64,7 @@ package struct BeatGrid: Sendable, Equatable, Codable {
         case firstSeconds, beatSeconds, count, confidence
     }
 
-    package init(firstSeconds: Double, beatSeconds: Double, count: Int, confidence: Float) {
+    init(firstSeconds: Double, beatSeconds: Double, count: Int, confidence: Float) {
         self.firstSeconds = firstSeconds
         self.beatSeconds = beatSeconds
         self.count = count
