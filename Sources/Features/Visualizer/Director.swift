@@ -680,7 +680,11 @@ struct Director {
             level: live.level, isTapped: tapped, isIdle: isIdle, dt: dt)
         if contrastFrame.changeLook && sinceLook >= Float(Self.barBeats) * beat {
             changeLook(.section, over: max(2 * beat, 1), base: base)
-            event = event ?? .look(looks.look.formation)
+            if direction.event == nil {
+                let shift = Event.look(looks.look.formation)
+                direction.event = shift
+                lastEvent = shift
+            }
         }
         if contrastFrame.shock > 0 {
             note(String(format: "contrast surge, shock %.2f", contrastFrame.shock))

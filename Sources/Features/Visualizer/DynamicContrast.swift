@@ -43,8 +43,10 @@ struct DynamicContrast {
     static let surgeDecaySeconds: Float = 3.5
     /// Audible time required before contrast surges arm, so track starts never fire falsely.
     static let armSeconds: Float = 3
-    /// Minimum spacing between contrast-triggered shocks.
+    /// Minimum spacing between contrast-triggered shocks, and the rising-edge window over which
+    /// a single transient's peak can still raise `surgeAim` and trigger its look shift.
     static let cooldownSeconds: Float = 4
+    static let attackWindowSeconds: Float = 0.25
     /// How strongly a contrast surge moves the picture.
     static let surgeLightStops: Float = 1.2
     static let surgeSpeedStops: Float = 1.6
@@ -58,6 +60,7 @@ struct DynamicContrast {
     private var fastLevel: Float = 0
     private var heardFor: Float = 0
     private var cooldown: Float = 0
+    private var lookShiftedThisSurge = false
     private var surgeAim: Float = 0
     private var surge: Float = 0
     private var visibilityStops: Float = 0
@@ -70,6 +73,7 @@ struct DynamicContrast {
         fastLevel = 0
         heardFor = 0
         cooldown = 0
+        lookShiftedThisSurge = false
         surgeAim = 0
     }
 
@@ -79,14 +83,20 @@ struct DynamicContrast {
         guard dt > 0 else {
             return Frame(visibilityStops: visibilityStops, quietGuard: quietGuard, surge: surge)
         }
-        let active = isTapped && !isIdle && rawLevel >= SongCues.silentLevel
+        let playing = isTapped && !isIdle
+        let audible = playing && rawLevel >= SongCues.silentLevel
         let level = isTapped ? min(max(rawLevel, 0), 1) : 0
         cooldown = max(cooldown - dt, 0)
 
         var shock: Float = 0
         var changeLook = false
 
-        if active {
+        if !playing {
+            heardFor = 0
+            recentFloor = nil
+            quietBaseline = nil
+            fastLevel += (0 - fastLevel) * SongCues.share(dt, Self.fastFallSeconds)
+        } else if audible {
             if quietBaseline == nil {
                 quietBaseline = level
                 recentFloor = level
@@ -104,26 +114,39 @@ struct DynamicContrast {
             let quietBefore = 1 - TrackCharacter.smooth(floor, Self.quietBeforeRange)
             let contrast = quietBefore * TrackCharacter.smooth(jump, Self.jumpRange)
 
-            if heardFor >= Self.armSeconds, contrast >= Self.surgeThreshold, cooldown <= 0 {
-                surgeAim = max(surgeAim, contrast)
-                shock = Self.surgeShockBase + Self.surgeShockScale * contrast
-                changeLook = contrast >= Self.lookShiftThreshold
-                cooldown = Self.cooldownSeconds
+            if heardFor >= Self.armSeconds, contrast >= Self.surgeThreshold {
+                if cooldown <= 0 {
+                    surgeAim = max(surgeAim, contrast)
+                    shock = Self.surgeShockBase + Self.surgeShockScale * contrast
+                    lookShiftedThisSurge = contrast >= Self.lookShiftThreshold
+                    changeLook = lookShiftedThisSurge
+                    cooldown = Self.cooldownSeconds
+                } else if cooldown >= Self.cooldownSeconds - Self.attackWindowSeconds {
+                    // Track the true peak of the same rising attack so an early frame crossing
+                    // `surgeThreshold` does not cap `surgeAim` or miss `lookShiftThreshold`.
+                    surgeAim = max(surgeAim, contrast)
+                    if !lookShiftedThisSurge && contrast >= Self.lookShiftThreshold {
+                        lookShiftedThisSurge = true
+                        changeLook = true
+                    }
+                }
             }
 
             // Update the floor after checking the jump so an abrupt onset measures full contrast.
             let floorTime = level < floor ? Self.floorFallSeconds : Self.floorRiseSeconds
             recentFloor = floor + (level - floor) * SongCues.share(dt, floorTime)
+        } else if let floor = recentFloor {
+            // Brief musical rest while playing: stay armed and ease the floor down gently so a
+            // fortissimo entrance right after the rest still gets its full contrast surge.
+            fastLevel += (level - fastLevel) * SongCues.share(dt, Self.fastFallSeconds)
+            recentFloor = floor + (level - floor) * SongCues.share(dt, Self.floorFallSeconds)
         } else {
-            heardFor = 0
-            recentFloor = nil
-            quietBaseline = nil
             fastLevel += (0 - fastLevel) * SongCues.share(dt, Self.fastFallSeconds)
         }
 
         let targetQuiet =
-            active
-            ? 1 - TrackCharacter.smooth(quietBaseline ?? level, Self.quietLevelRange) : 0
+            playing && quietBaseline != nil
+            ? 1 - TrackCharacter.smooth(quietBaseline!, Self.quietLevelRange) : 0
         let visShare = SongCues.share(dt, Self.visibilityEaseSeconds)
         quietGuard += (targetQuiet - quietGuard) * visShare
         visibilityStops += (Self.quietVisibilityStops * targetQuiet - visibilityStops) * visShare

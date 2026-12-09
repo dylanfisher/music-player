@@ -281,7 +281,7 @@ extension FlockShaders {
             float2 span = headPixel - tailPixel;
             float streak = length(span);
             float2 along = streak > 1e-3 ? span / streak : float2(1.0, 0.0);
-            streak = min(streak, largestSprite - 2.0 * radius - 1.0);
+            streak = min(streak, max(largestSprite - 2.0 * radius - 1.0, 0.0));
             tailPixel = headPixel - along * streak;
             // Cull quads completely outside the viewport before rasterization.
             float pad = radius;

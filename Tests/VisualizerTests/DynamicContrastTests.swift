@@ -114,8 +114,37 @@ import Testing
             ff.peakLight > ff.before.light * 1.4,
             "fortissimo light \(ff.peakLight) vs \(ff.before.light)")
         #expect(ff.lookChanged, "fortissimo out of quiet should shift the look")
+        let lookEventReported = fortissimo.frames.filter { $0.time >= 14.0 && $0.time <= 15.5 }
+            .contains {
+                if case .look = $0.direction.event { true } else { false }
+            }
+        #expect(lookEventReported, "contrast-surge look shift was not reported in direction.event")
         // Proportional: stronger than both a gentle rise and a small jump from already-loud music.
         #expect(ff.peakShock > mf.peakShock + 0.3, "ff \(ff.peakShock) vs gentle \(mf.peakShock)")
         #expect(ff.peakShock > loud.peakShock + 0.3, "ff \(ff.peakShock) vs loud \(loud.peakShock)")
+    }
+
+    /// A brief sub-2s musical rest between a quiet passage and a fortissimo bow stroke does not
+    /// disarm contrast detection: the fortissimo entrance still fires its surge and look shift.
+    @Test func aFortissimoStrokeAfterABriefRestStillTriggersAContrastSurge() {
+        let run = Self.run(seconds: 20) { time in
+            if time >= 13.0 && time < 14.0 {
+                // Brief 1-second musical rest below SongCues.silentLevel while still playing.
+                return LiveFeatures(bands: .zero, level: 0.02, onsets: .zero, isTapped: true)
+            }
+            return Self.quartet(time, quietLevel: 0.15, loudLevel: 0.80, quietSeconds: 14.0)
+        }
+        let before = run.frames.first { abs($0.time - 12.8) < 0.02 }!.direction
+        let after = run.frames.filter { $0.time >= 14.0 && $0.time <= 15.5 }
+        let peakShock = after.map(\.direction.shock).max() ?? 0
+        let peakSpeed = after.map(\.direction.topSpeed).max() ?? 0
+        let lookEvent = after.contains {
+            if case .look = $0.direction.event { true } else { false }
+        }
+        #expect(peakShock > 0.5, "post-rest fortissimo shock \(peakShock)")
+        #expect(
+            peakSpeed > before.topSpeed * 1.8,
+            "post-rest fortissimo speed \(peakSpeed) vs quiet \(before.topSpeed)")
+        #expect(lookEvent, "post-rest fortissimo should report a look shift in direction.event")
     }
 }
