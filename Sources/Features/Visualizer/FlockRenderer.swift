@@ -132,6 +132,7 @@ final class FlockRenderer {
     /// adds to, and the lines worked out, one slot a particle (ADR 0251).
     private let longDraw: MTLBuffer
     private var longLines: MTLBuffer
+    private var rasterFrames = 0
     private let trailRasterPipeline: MTLComputePipelineState
     /// Whether the lines may be drawn by the rasterizer: on an Apple GPU, or the tests' say.
     var rasterizes: Bool
@@ -199,6 +200,10 @@ final class FlockRenderer {
     static let rasterLongest = 2
     /// A long line as the shaders' `LongLine` holds it: two float2 ends and a half4 light.
     static let longLineBytes = 24
+    /// The short lines a pixel of the scene under which the next frames draw them all as
+    /// lines, and every how many frames the kernel is tried again.
+    static let fewestShortLines = 0.05
+    static let rasterRetryFrames = 30
     var slowTrailsClear = true
     private var sinceTrail = Float.infinity
     private let trailPass = MTLRenderPassDescriptor()
@@ -918,6 +923,15 @@ final class FlockRenderer {
         -> MTLBuffer?
     {
         guard canRaster(uniforms), !tuning.isOn(.trails) else { return nil }
+        // Fast streaks at a large size leave few short lines, the kernel listing the rest for
+        // the hardware: then its pass and the tone pass's reads of every pixel cost more than
+        // it saves, and the lines are drawn as lines, the kernel tried again now and then.
+        rasterFrames += 1
+        if rasterFrames % Self.rasterRetryFrames != 0 {
+            let short = particleCount - Int(longDraw.contents().load(as: UInt32.self) / 2)
+            guard Double(short) >= Self.fewestShortLines * Double(scene.width * scene.height)
+            else { return nil }
+        }
         if let raster, Self.fits(raster, scene) { return raster }
         raster = zeroed(Self.rasterLength(scene))
         return raster
