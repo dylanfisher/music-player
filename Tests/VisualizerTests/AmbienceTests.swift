@@ -388,7 +388,9 @@ import simd
             let direction = director.step(
                 features: features, occupancy: base.float(.clumpOccupancy) / 2, lit: 0.9,
                 dt: Float(1 / DirectorTests.fps), base: base)
-            if case .unclump? = direction.event, index > Int(60 * DirectorTests.fps) { unclumps += 1 }
+            if case .unclump? = direction.event, index > Int(60 * DirectorTests.fps) {
+                unclumps += 1
+            }
         }
         #expect(director.ambience.frame.settle > 1.5)
         #expect(unclumps == 0)

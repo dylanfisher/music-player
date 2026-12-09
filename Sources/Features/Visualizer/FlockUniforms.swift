@@ -96,6 +96,7 @@ struct FlockUniforms {
     /// wind's speed, 0 for none; y their waves' wavenumber, in 1/u; z the field's value from
     /// which a place is in a bank, -1 to 1; w the share of particles that keep out, the veils.
     var bank: SIMD4<Float>
-    /// Where the banks' four waves have slid to, in radians.
-    var bankPhase: SIMD4<Float>
+    /// The banks' four waves: xyz the way each runs, w where it has slid to, in radians;
+    /// worked out once a frame rather than at each particle (`FlockRenderer.bankWays`).
+    var bankWays: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
 }

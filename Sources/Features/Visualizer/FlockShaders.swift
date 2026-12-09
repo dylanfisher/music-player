@@ -37,7 +37,7 @@ enum FlockShaders {
             float4 trail;
             float4 tracer;
             float4 bank;
-            float4 bankPhase;
+            float4 bankWays[4];
         };
 
         struct Orb {
@@ -480,18 +480,12 @@ enum FlockShaders {
         // of gathering to points; the gradient of that ramp, scaled to about 1 at its
         // steepest.
         static float3 bankPull(float3 p, constant FlockUniforms &u) {
-            float3 a = normalize(u.wind.xyz + float3(1e-5, 0.0, 0.0));
-            float3 b = u.layers.xyz;
-            float3 c = cross(a, b);
-            const float3 ways[4] = {float3(1, 1, 1), float3(1, -1, -1), float3(-1, 1, -1),
-                                    float3(-1, -1, 1)};
             float k = u.bank.y;
             float field = 0.0;
             float3 slope = float3(0.0);
             for (uint index = 0; index < 4u; index++) {
-                float3 d = ways[index] * 0.57735;
-                float3 way = d.x * a + d.y * b + d.z * c;
-                float x = k * dot(way, p) + u.bankPhase[index];
+                float3 way = u.bankWays[index].xyz;
+                float x = k * dot(way, p) + u.bankWays[index].w;
                 field += sin(x);
                 slope += cos(x) * k * way;
             }

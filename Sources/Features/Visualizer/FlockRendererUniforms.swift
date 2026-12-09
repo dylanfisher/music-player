@@ -219,7 +219,25 @@ extension FlockRenderer {
                 Self.tracerShare(look), ambience.white, Ambience.colored,
                 direction?.melodyHue ?? 0),
             bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
-            bankPhase: ambience.bankPhase)
+            bankWays: Self.bankWays(ambience))
+    }
+
+    /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's
+    /// wind and layers, each with its phase.
+    static func bankWays(_ ambience: Ambience.Frame) -> (
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>
+    ) {
+        let a = simd_normalize(ambience.windAxis * ambience.windSpeed + SIMD3(1e-5, 0, 0))
+        let b = ambience.layerAxis
+        let c = simd_cross(a, b)
+        func way(_ index: Int, _ d: SIMD3<Float>) -> SIMD4<Float> {
+            let d = d * 0.57735
+            return SIMD4(d.x * a + d.y * b + d.z * c, ambience.bankPhase[index])
+        }
+        return (
+            way(0, SIMD3(1, 1, 1)), way(1, SIMD3(1, -1, -1)), way(2, SIMD3(-1, 1, -1)),
+            way(3, SIMD3(-1, -1, 1))
+        )
     }
 
     /// How much of the picture's palette is mono or tracer, whose saturated streaks are the
