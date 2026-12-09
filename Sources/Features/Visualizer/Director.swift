@@ -164,6 +164,7 @@ struct Director {
         comebackAim = 0
         character.start(track)
         trackSeconds = 0
+        restartMelody()
         peak = 0
         kickRate = 0
         drops = 0
@@ -202,7 +203,10 @@ struct Director {
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         let jumped = seeks != self.seeks
         self.seeks = seeks
-        if jumped { gridNudge = 0 }
+        if jumped {
+            gridNudge = 0
+            restartMelody()
+        }
         var features = live
         if let heard {
             let share = 1 - exp(-dt / Self.heardSeconds)
@@ -805,10 +809,12 @@ struct Director {
     /// the panel fixes the palette.
     private mutating func followMelody(_ features: LiveFeatures, dt: Float, base: TuningValues) {
         let inUse = looks.look.palette == .melody
+        // A palette the panel fixes takes no turn of the melody's, which it would refuse.
+        let free = LookFrame.fixedLook(base).palette == .director
         let change = melody.step(
             features, dt: dt, order: base.choice(.melodyOrder, as: Melody.Order.self),
-            inUse: inUse, perHour: base.float(.melodyColor))
-        guard let change, LookFrame.fixedLook(base).palette == .director else { return }
+            inUse: inUse, perHour: free ? base.float(.melodyColor) : 0)
+        guard let change, free else { return }
         if change == .enter {
             beforeMelody = looks.look.palette
             looks.usePalette(.melody, over: Self.melodyFade)
@@ -819,6 +825,13 @@ struct Director {
             String(
                 format: "melody palette %@, confidence %.2f", change == .enter ? "in" : "out",
                 melody.confidence))
+    }
+
+    /// The note heard so far says nothing after a change of track or a seek: the melody starts
+    /// over, and its palette, if in play, goes.
+    private mutating func restartMelody() {
+        melody = Melody()
+        if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
     }
 
     /// N in the window: the next look, every axis the director picks, over a beat.

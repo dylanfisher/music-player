@@ -107,6 +107,41 @@ import Testing
         #expect(Self.entries(Self.melodyFrames(note, seconds: 600, perHour: 0)) == 0)
     }
 
+    /// A change of track starts the melody over and takes its palette out; and while the
+    /// panel fixes the palette, the melody takes no turn, so it comes in once the palette is
+    /// the director's again.
+    @Test func aNewTrackStartsTheMelodyOverAndAFixedPaletteTakesNoTurn() {
+        var held = SIMD16<Float>.zero
+        held[7] = 0.8
+        for index in 0..<12 where index != 7 { held[index] = 0.2 / 11 }
+        var base = TuningValues()
+        base[.melodyColor] = 1
+        var director = Director(seed: 3)
+        var shaping = AudioShaping()
+        var time = 0.0
+        func run(_ seconds: Double, until done: (Director) -> Bool = { _ in false }) {
+            for _ in 0..<Int(seconds * Self.fps) {
+                let features = shaping.features(
+                    live: DirectorTests.ambient(time).with(pitchClasses: held), mode: .live,
+                    smoothingSeconds: 0.3, dt: 1 / Self.fps)
+                time += 1 / Self.fps
+                _ = director.step(
+                    features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base)
+                if done(director) { return }
+            }
+        }
+        base[.palette] = Double(Palette.allCases.firstIndex(of: .mono)!)
+        run(30)
+        #expect(director.looks.look.palette != .melody)
+        base[.palette] = 0
+        run(30) { $0.looks.look.palette == .melody }
+        #expect(director.looks.look.palette == .melody)
+        run(Double(Director.melodyFade) + 1)
+        director.startTrack(nil, seed: 4)
+        #expect(director.melody.confidence == 0)
+        #expect(director.looks.look.palette != .melody)
+    }
+
     /// Hard music cuts, only on a phrase's downbeat; calm music never does, and with cuts off
     /// nothing does.
     @Test func cutsLandOnlyOnPhraseDownbeatsAndNeverWhenCalm() {
