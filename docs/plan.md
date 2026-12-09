@@ -1072,7 +1072,7 @@ Decided up front, each recorded in its part's ADR:
   field. Depth of field and bloom: far particles larger and fainter, and the brightest
   light spreading; if built, a particle in focus stays one crisp pixel and a trail gets
   no glow.
-- [ ] **99l. The performance pass** (ADR 0251). The owner's goal: a steady 120 fps at 2
+- [x] **99l. The performance pass** (ADR 0251). The owner's goal: a steady 120 fps at 2
       million particles. After everything above: measure the CPU and the GPU time of a
       frame, pass by pass (splat, steer, draw, each post pass), at 2 million with every
       feature on, then cut the largest first, measuring each change. The scene at the
@@ -1268,6 +1268,30 @@ frame in calm haze with trails: 5.44 ms at 1 million, 9.58 ms at 2 million. 269
 `VisualizerTests` pass. Weak: the cuts were read from timelines, never watched;
 `FlockRenderer.swift` and `Director.swift` are at 989 and 991 lines. Cost: Opus 108k
 tokens, 213 calls, 103 min; Sonnet review 86k.
+
+**Result (99l):** the particle draw was most of a frame and grew with the screen as well as
+the count: each hardware line costs the tiler a primitive whatever its length, and 2
+million one-pixel lines took 6.0 ms at 1920×1080 and 13.5 ms at 5120×2880. The lines are now
+drawn in compute, a 32-pixel tile at a time in threadgroup memory, with the hardware lines
+kept for GPUs without it. GPU ms a frame at 2 million on the M1 Max, mean, before and after:
+hard 14.2 to 6.0 at 1920×1080 and 21.7 to 8.7 at 5120×2880; calm 14.0 to 5.7 and 22.0 to
+8.0. So 2 million holds 8.33 ms at this Mac's own 3456×2234 (6.9 hard, 6.8 calm, 6.9 in a
+burst) and at 1920×1080, and misses at 5120×2880 by under a millisecond; 1 million holds at
+every size, 4 million nowhere here. The owner's M5 Max ran the old path about 2.5 times
+faster, which would put 2 million at 5120×2880 near 3.5 ms and 4 million near 7; that is an
+estimate, not a measurement. The "step" over 8.33 ms in the owner's panel was partly a
+main-thread spike on each beat, the beat clock pairing its onsets again for every tempo it
+tried: 9.2 to 2.5 ms worst. A particle at rest lights one pixel at every count and size (at
+most 24 stray pixels in 1.4 million), a streak under 1.5 pixels is one pixel, and a trail's
+light holds across frame rates and speeds. When GPU time passes 90% of the interval the
+density field is updated every second, then every fourth frame; the count and the size
+never change for it. The tier's defaults: Intel 150,000, M1 Max 2 million, M5 Max 4
+million, only the M1 Max row measured. Calm haze leans white; "untitled12" is under 0.6 lit
+for 2% of the time (9%). The 99j review's findings are fixed: the camera holds across a
+track change, a second skip inside the crossfade steps nothing, the melody resets with the
+track. 285 `VisualizerTests` pass; `./scripts/check --changed main` fails only tests that
+fail on main and three UPnP timing ones. Not known until the owner runs it: every figure on
+the M5 Max. Cost: Opus 212k and 132k tokens, 158 and 154 min; Sonnet review 107k.
 
 ### 13. Release readiness
 
