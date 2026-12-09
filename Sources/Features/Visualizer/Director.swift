@@ -250,7 +250,7 @@ struct Director {
     private(set) var isIdle = true
     private var lastOnsets = SIMD3<Float>.zero
     /// The level and bands eased over `heardSeconds`; nil until the first step.
-    private(set) var heard: LiveFeatures?
+    private var heard: LiveFeatures?
     /// The seeks the position had counted at the last step.
     private var seeks = 0
     /// The beats the grid's phase is moved by, toward the live low onsets.
@@ -294,7 +294,6 @@ struct Director {
         clock = BeatClock()
         lookBeat = Int.min / 2
         gridNudge = 0
-        heard = nil
         beatFast = [Float](repeating: 1, count: Self.lullBeats)
         sinceSample = 0
         sinceBurst = .infinity
