@@ -1143,6 +1143,21 @@ Decided up front, each recorded in its part's ADR:
         note does something the eye can tie to the key: its place across the frame by
         pitch, its light by how hard, fading as the note decays. Dropped, with the reason
         in the ADR, if the notes read wrong on the track.
+      Implementation plan:
+      - Sway: `Ambience` gives the sway's drift, turn and breath, its reach and pace by the
+        character and a wanderer that holds it still at times; the last pass reads each pixel
+        from the turned, moved and zoomed frame (`Sway.swift`), so the trails' accumulators
+        are never resampled. Sway, with row and help; `SwayTests`; the cost from
+        `FlockPerfTests`, whose calm state now sways.
+      - Piano, measured first: `StruckNotes` in the live analysis, a 4096-point spectrum every
+        512 samples, rising prominent peaks as keys, partials folded into their fundamental,
+        each note followed as it decays, and a piano confidence from the notes' rate, decay
+        and tuning. `StruckNotesTrackTests` measures the five tracks and checks "C U Soon"'s
+        notes against a 16384-point spectrum.
+      - The notes held: `LiveFeatures.notes` and `piano`; `PianoKeys` in the director gates
+        them on the confidence and places each key on the frame; the steer pass lights and
+        gently pushes the particles around each note's place. Piano Notes, with row and help;
+        the harness's timeline and chart show the notes and the confidence. ADR 0253.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at

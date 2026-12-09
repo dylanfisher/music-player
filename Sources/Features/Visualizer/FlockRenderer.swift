@@ -561,6 +561,8 @@ final class FlockRenderer {
         // A step of zero draws the same flock again, and adding it to the average would only
         // grow the average's weight, so it starts the average over with this one frame.
         encodeCeiling(&uniforms, dt: dt)
+        uniforms.sway = Self.swayUniform(
+            (direction?.ambience ?? ambience).sway, width: target.width, height: target.height)
         encodeSlowTrails(&uniforms, dt: dt, on: commands)
         let keep =
             tuning.isOn(.trails) && dt > 0

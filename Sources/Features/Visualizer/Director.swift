@@ -32,6 +32,8 @@ struct Director {
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private var cuts = CameraCuts(seed: 1)
     private(set) var melody = Melody()
+    /// A piano's struck notes as glints (ADR 0253).
+    private(set) var piano = PianoKeys()
     /// The palette the melody's took over from, to go back to.
     private var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
@@ -787,6 +789,7 @@ struct Director {
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue
+        direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
         direction.spin = spin.value
         direction.flow = flow.value
         return direction

@@ -347,7 +347,17 @@ extension FlockShaders {
                                      texture2d<float, access::read> tiled [[texture(2)]],
                                      const device uint *trails [[buffer(3)]],
                                      device atomic_uint *whites [[buffer(4)]]) {
+            // The sway moves the composed frame as a whole, so the trails and the flock move
+            // together and nothing is resampled into the trails' accumulators. The nearest
+            // pixel is read, so a line stays one pixel wide.
             float2 pixel = in.position.xy;
+            if (u.sway.x != 1.0 || any(u.sway.yzw != 0.0)) {
+                float2 center = 0.5 * u.view.xy;
+                float2 offset = pixel - center;
+                pixel = center + float2(u.sway.x * offset.x - u.sway.y * offset.y,
+                                        u.sway.y * offset.x + u.sway.x * offset.y) + u.sway.zw;
+                pixel = clamp(floor(pixel) + 0.5, float2(0.5), u.view.xy - 0.5);
+            }
             float2 bend = float2(0.0);
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
@@ -430,7 +440,7 @@ extension FlockShaders {
                 light *= min(mapped, headroom) / brightest;
             }
             // One pixel in whiteStride a side counted, into whiteSlots counters each.
-            uint2 place = uint2(pixel);
+            uint2 place = uint2(in.position.xy);
             if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
                 uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
                 atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);

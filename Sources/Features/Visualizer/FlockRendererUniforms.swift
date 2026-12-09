@@ -140,7 +140,7 @@ extension FlockRenderer {
             t.float(.formationPull) * ambience.formationPull
             * Self.ringsGive(
                 occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
-        return FlockUniforms(
+        var uniforms = FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
             steer: SIMD4(
                 t.float(.alignment) * loose, t.float(.cohesion) * loose, settle,
@@ -221,6 +221,9 @@ extension FlockRenderer {
                 direction?.melodyHue ?? 0),
             bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
             bankWays: Self.bankWays(ambience))
+        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
+        uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
+        return uniforms
     }
 
     /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's

@@ -106,4 +106,13 @@ struct FlockUniforms {
     /// the picture's is, z 1 when the last pass counts the frame's white, w the share of the
     /// trailing particles that draw dark.
     var ceiling = SIMD4<Float>(1, 1, 0, 0)
+    /// The sway (ADR 0253): the last pass shows each pixel from the frame drawn at the
+    /// center plus `[x -y; y x]` times its offset from the center, plus zw, in pixels.
+    var sway = SIMD4<Float>(1, 0, 0, 0)
+    /// A piano's struck notes (ADR 0253): xyz where each lights and pushes the flock, in
+    /// world units, w its light, 0 for none.
+    var notes = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// xyz: the way the camera looks, unit length; w: how far from the line of sight
+    /// through a note its glint reaches, in world units.
+    var noteShape = SIMD4<Float>.zero
 }

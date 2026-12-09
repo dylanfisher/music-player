@@ -65,6 +65,7 @@ struct FlockPerfTests {
             ambience.settle = Ambience.bankSettle
             ambience.separation = 1 - Ambience.bankParting
             ambience.white = Ambience.calmWhite
+            ambience.sway = Ambience.swayReach * SIMD4(0.7, -0.5, 0.6, 0.5)
             renderer.ambience = ambience
             source = { _ in .untapped }
         } else {

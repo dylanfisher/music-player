@@ -33,6 +33,7 @@ enum Tune: String, CaseIterable {
     case litShare, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade, slowDrift,
         calmLightCeiling
     case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor, melodyOrder
+    case sway, pianoNotes
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
@@ -301,6 +302,10 @@ enum Tune: String, CaseIterable {
         case .cameraCuts: Self.number("Camera cuts", .director, 0...1, 0.5)
         case .melodyColor: Self.number("Melody color", .director, 0...30, 0, "/h")
         case .melodyOrder: Self.choice("Melody hue order", .director, Melody.Order.chromatic)
+        // The whole picture's slow drift, turn and breath (ADR 0253).
+        case .sway: Self.number("Sway", .director, 0...2, 1)
+        // A piano's struck notes as glints in the flock (ADR 0253).
+        case .pianoNotes: Self.number("Piano notes", .director, 0...2, 1)
         case .calmLightCeiling:
             Self.number("Calm light ceiling", .director, 0...6, 4, "stops")
         // What the director plans from the song's map (ADR 0249).

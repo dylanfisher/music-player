@@ -19,17 +19,28 @@ public struct LiveFeatures: Sendable, Equatable {
     /// to 11 (12 to 15 are 0), each its share of the whole, smoothed as the bands are: what a
     /// melody's note can be read from (ADR 0250).
     public var pitchClasses: SIMD16<Float>
+    /// The four notes struck last, as a piano's are (ADR 0253), the newest first: each its
+    /// key, as a MIDI number, then its strength, 0 to 1, falling as it decays; 0 for none.
+    public var notes: SIMD8<Float>
+    /// How piano-like the last few seconds were: a few struck notes a second, most of them
+    /// decaying, on one tuning.
+    public var piano: Float
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
-        pitchClasses: SIMD16<Float> = .zero
+        pitchClasses: SIMD16<Float> = .zero, notes: SIMD8<Float> = .zero, piano: Float = 0
     ) {
         self.bands = bands
         self.level = level
         self.onsets = onsets
         self.isTapped = isTapped
         self.pitchClasses = pitchClasses
+        self.notes = notes
+        self.piano = piano
     }
+
+    /// The keys `notes` holds, as MIDI numbers: A1 (55 Hz) to C7 (2093 Hz).
+    public static let noteKeys = 33...96
 
     /// Nothing tapped.
     public static let untapped = LiveFeatures(
@@ -37,7 +48,8 @@ public struct LiveFeatures: Sendable, Equatable {
 }
 
 /// Turns mono samples into `LiveFeatures`: a 1024-point FFT every 256 samples, about every
-/// 5.5 ms at the 44.1 or 48 kHz the tap delivers. Time constants are in seconds, so the result
+/// 5.5 ms at the 44.1 or 48 kHz the tap delivers, and the struck notes' 4096-point one every
+/// 512. Time constants are in seconds, so the result
 /// doesn't depend on the rate. Value in, value out: it holds no device, and after its buffers
 /// are made it allocates nothing.
 final class LiveAnalyzer {
@@ -72,6 +84,7 @@ final class LiveAnalyzer {
     static let middleCHz = 261.6256
 
     private let fft = PowerSpectrum(points: points)
+    let struckNotes = StruckNotes()
     private var window = [Float](repeating: 0, count: points)
     private var sinceHop = 0
     private var power = [Float](repeating: 0, count: points / 2)
@@ -105,6 +118,9 @@ final class LiveAnalyzer {
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
+        struckNotes.add(samples.baseAddress!, count: samples.count)
+        features.notes = struckNotes.lanes
+        features.piano = struckNotes.confidence
     }
 
     /// Adds `seconds` of silence at the last rate, for time in which nothing played.
@@ -113,6 +129,9 @@ final class LiveAnalyzer {
         push(Int(seconds * rateHz)) { target, _, count in
             target.update(repeating: 0, count: count)
         }
+        struckNotes.add(nil, count: Int(seconds * rateHz))
+        features.notes = struckNotes.lanes
+        features.piano = struckNotes.confidence
     }
 
     /// Moves `total` samples into the end of the window, `fill` writing each run of them, and
@@ -164,6 +183,7 @@ final class LiveAnalyzer {
             }
         }
         self.binHz = binHz
+        struckNotes.configure(rate)
         // A peak needs its neighbors on both sides.
         let firstPitchBin = max(Int((Self.pitchRangeHz.lowerBound / binHz).rounded(.up)), 1)
         pitchBins =

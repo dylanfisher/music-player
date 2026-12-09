@@ -41,6 +41,9 @@ struct Direction: Equatable {
     /// The camera's cut and push, and the melody palette's hue, 0 to 1 (ADR 0250).
     var camera = CameraCuts.Frame()
     var melodyHue: Float = 0
+    /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up
+    /// the frame, and light, 0 for none, then 0.
+    var glints = SIMD16<Float>.zero
     /// What the particles' brightness is multiplied by.
     var light: Float = 1
     /// How far toward white every particle goes, crowded or not.

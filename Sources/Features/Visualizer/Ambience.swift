@@ -73,6 +73,10 @@ struct Ambience {
         var tracerReach: Float = 0
         /// How long a calm look may hold now, in seconds.
         var hold: Float = 90
+        /// The whole picture's sway (ADR 0253): x and y how far it has drifted, as shares of
+        /// half the frame, z how far it has turned, in radians, w how far it has breathed in,
+        /// as a share of its size.
+        var sway = SIMD4<Float>.zero
     }
 
     /// Each value that wanders, one wanderer each.
@@ -80,7 +84,7 @@ struct Ambience {
         case windAngle, windTilt, windStrength, layerAngle, layers, layerSpeed, cloud
         case cloudScale, steer, trail, trailShare, trailSeconds, trailSpread, trailTurn
         case tracerShare, tracerLength, tracerReach, hold, formationPull
-        case bank, bankScale, bankLevel, bankSlide, darkShare
+        case bank, bankScale, bankLevel, bankSlide, darkShare, sway
     }
 
     /// The wanderers' periods, in seconds: none faster than a minute or slower than seven.
@@ -138,7 +142,20 @@ struct Ambience {
     /// seconds.
     static let trailTurnSeconds: Float = 600
 
+    /// The sway's reach at Sway 1: its drift, turn and breath, each at its farthest.
+    static let swayReach = SIMD4<Float>(0.02, 0.02, 0.026, 0.03)
+    /// Its periods, in seconds, for calm music; music that isn't calm sways
+    /// `restlessSway` times faster and `restlessReach` as far. Under `stillAt` of its
+    /// wanderer it holds still.
+    static let swayPeriods = SIMD4<Float>(41, 53, 67, 31)
+    static let restlessSway: Float = 1.8
+    static let restlessReach: Float = 0.35
+    static let stillAt: ClosedRange<Float> = -0.4...0.2
+
     private(set) var frame = Frame()
+    /// Where the sway's four motions are in their turns, in radians, kept apart so a change of
+    /// their rate doesn't make them jump.
+    private var swayPhase = SIMD4<Float>.zero
     private var rates: [Float] = []
     private var rates2: [Float] = []
     private var phases: [Float] = []
@@ -291,6 +308,18 @@ struct Ambience {
         frame.tracerLength = base.float(.tracerLength) * (0.6 + 0.4 * w(.tracerLength))
         frame.tracerReach = 0.3 * (1 + w(.tracerReach))
         frame.hold = base.float(.ambientHold) * exp2(0.5 * w(.hold))
+
+        // The sway: calm music sways farther and slower; its own wanderer, not scaled by the
+        // drift's depth, holds it still at times.
+        let settled = TrackCharacter.smooth(calm, 0.2...0.7)
+        let pace = Self.restlessSway + (1 - Self.restlessSway) * settled
+        swayPhase += dt * pace * 2 * .pi / Self.swayPeriods
+        swayPhase -= (swayPhase / (2 * .pi)).rounded(.down) * 2 * .pi
+        let reach =
+            base.float(.sway) * (Self.restlessReach + (1 - Self.restlessReach) * settled)
+            * TrackCharacter.smooth(wander(.sway), Self.stillAt)
+        let wave = SIMD4(sin(swayPhase.x), sin(swayPhase.y), sin(swayPhase.z), sin(swayPhase.w))
+        frame.sway = reach * Self.swayReach * (wave + SIMD4(0, 0, 0, 1)) * SIMD4(1, 1, 1, 0.5)
         return frame
     }
 }
