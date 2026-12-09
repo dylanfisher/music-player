@@ -15,6 +15,8 @@ struct TuningReadouts {
     var nominalSeconds: Double
     var gpuSeconds: Double?
     var particles: Int
+    /// Why fewer particles are drawn than were chosen (`VisualizerModel.particleNote`).
+    var particleNote: String? = nil
     var sceneSize: Size?
     var drawableSize: Size?
     var headroom: Double
@@ -28,6 +30,13 @@ struct TuningReadouts {
     var director: [String]?
     var gpuName: String
     var system: String
+
+    /// "1,250,000 particles", with why when it isn't the count chosen.
+    static func particlesText(_ particles: Int, note: String?) -> String {
+        "\(particles.formatted()) particles" + (note.map { " (\($0))" } ?? "")
+    }
+
+    private var particlesText: String { Self.particlesText(particles, note: particleNote) }
 
     private static func ms(_ seconds: Double?) -> String {
         seconds.map { String(format: "%.2f ms", $0 * 1000) } ?? "– ms"
@@ -47,7 +56,7 @@ struct TuningReadouts {
         [
             "\(fps)  avg \(Self.ms(frames?.averageSeconds))  worst \(Self.ms(frames?.worstSeconds))"
                 + "  spread \(Self.ms(frames?.spreadSeconds))",
-            "GPU \(Self.ms(gpuSeconds))  \(particles.formatted()) particles  step \(timestep.rawValue)"
+            "GPU \(Self.ms(gpuSeconds))  \(particlesText)  step \(timestep.rawValue)"
                 + " \(Self.ms(stepSeconds)) of \(Self.ms(nominalSeconds))",
             "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
                 + String(format: "%.2f", headroom),
@@ -61,7 +70,7 @@ struct TuningReadouts {
     /// The readouts as one comment line of the settings text.
     var summary: String {
         "# \(fps), worst \(Self.ms(frames?.worstSeconds)), spread \(Self.ms(frames?.spreadSeconds)),"
-            + " GPU \(Self.ms(gpuSeconds)), \(particles.formatted()) particles,"
+            + " GPU \(Self.ms(gpuSeconds)), \(particlesText),"
             + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
             + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
             + " occupancy \(occupied), director \(director?.joined(separator: "  ") ?? "off"),"

@@ -220,7 +220,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 now: now, nominal: nominal,
                 timestep: values.choice(.timestep, as: TimestepMode.self),
                 halving: values.isOn(.halving)) ?? 0
-        if model.particles != renderer.particleCount { renderer.reduce(to: model.particles) }
+        if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         features = shaping.features(
             live: live, mode: values.choice(.audio, as: AudioMode.self),
             smoothingSeconds: values[.audioSmoothing], dt: Double(dt))
@@ -244,14 +244,21 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// Builds the particles again when the Particles parameter asks for another count.
     private func applyParticles(_ values: TuningValues) {
         let wanted = values.particles(tier: tier)
-        guard wanted != builtParticles, wanted != refusedParticles else { return }
+        guard wanted != builtParticles else {
+            refusedParticles = nil
+            model.refused = nil
+            return
+        }
+        guard wanted != refusedParticles else { return }
         do {
             try renderer.rebuild(capacity: wanted)
             builtParticles = wanted
             refusedParticles = nil
             model.restartParticles(at: wanted)
+            model.refused = nil
         } catch {
             refusedParticles = wanted
+            model.refused = wanted
             tuning.reportProblem("Couldn't make \(wanted.formatted()) particles: \(error)")
         }
     }
@@ -268,7 +275,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         return TuningReadouts(
             frames: model.frames.summary(now: CACurrentMediaTime()),
             nominalSeconds: nominalSeconds, gpuSeconds: gpuTimes.seconds,
-            particles: renderer.particleCount,
+            particles: renderer.particleCount, particleNote: model.particleNote,
             sceneSize: renderer.sceneSize.map {
                 TuningReadouts.Size(width: $0.width, height: $0.height)
             },

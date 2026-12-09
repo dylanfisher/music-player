@@ -118,6 +118,10 @@ struct Director {
     static let kickHeardBeats: Float = 2
     /// How fast the pulse on the beat decays, as the analysis's onsets do.
     static let beatKickSeconds: Float = 0.15
+    /// How long the level and bands the director reads take to follow the music, whatever the
+    /// panel's smoothing gives the flock: its values were tuned on input eased this much, and
+    /// with none they'd jump with each frame's level (ADR 0248).
+    static let heardSeconds: Float = 0.3
     /// A return (ADR 0248): the lull, what `lullHeld` of the last `lullBeats` beats' fast
     /// intensity stayed under, at least `lullDepth` under it now, and `returnJump` risen over
     /// the last `returnBeats`, not in a track's first `lullSeconds`, while its range is still
@@ -234,6 +238,8 @@ struct Director {
     private var idlePhrases = 0
     private(set) var isIdle = true
     private var lastOnsets = SIMD3<Float>.zero
+    /// The level and bands eased over `heardSeconds`; nil until the first step.
+    private var heard: LiveFeatures?
     private var wasTapped = false
     private var wasLocked = false
     private var wasBreakdown = false
@@ -306,9 +312,16 @@ struct Director {
     /// the panel's values `base`; `position`, the seconds into the track played now, lets it
     /// plan from the map.
     mutating func step(
-        features: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues,
+        features live: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues,
         position: Double? = nil
     ) -> Direction {
+        var features = live
+        if let heard {
+            let share = 1 - exp(-dt / Self.heardSeconds)
+            features.level = heard.level + (live.level - heard.level) * share
+            features.bands = heard.bands + (live.bands - heard.bands) * share
+        }
+        heard = features
         var direction = Direction(base: base)
         let planning = plan != nil && position != nil && base.isOn(.planFromMap)
         if planning != wasPlanning {

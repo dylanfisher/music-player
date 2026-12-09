@@ -4,9 +4,9 @@ extension Tune {
     var help: String {
         switch self {
         case .timestep:
-            "How far each frame moves the flock. Fixed to frames steps by the screen's frame "
-                + "interval, so timing jitter doesn't reach the motion; Measured and Smoothed "
-                + "follow the clock."
+            "How far each frame moves the flock. Smoothed, the default, follows an average of "
+                + "the clock; Fixed to frames steps by the screen's frame interval, so timing "
+                + "jitter doesn't reach the motion; Measured follows the clock frame by frame."
         case .streaks:
             "How each particle is drawn: a one-pixel line back along its velocity, a line back "
                 + "to where it was last frame, or a soft, wider capsule."
@@ -31,13 +31,14 @@ extension Tune {
         case .cameraOrbit:
             "Circles the camera slowly around the flock."
         case .halving:
-            "Halves the particles when frames run late for two seconds, down to 50,000."
+            "Halves the particles when frames run late for two seconds, down to 50,000. Off, "
+                + "the default, the count chosen is always the count drawn."
         case .audio:
             "Where the music the flock follows comes from: what's playing, held still, none, "
                 + "or a 120 BPM test pattern with breakdowns and drops."
         case .audioSmoothing:
-            "How long the level and bands take to follow the music. Higher is calmer, lower "
-                + "follows every change."
+            "How long the level and bands take to follow the music. Higher is calmer; 0, the "
+                + "default, follows every change."
         case .alignment:
             "How strongly each particle turns to move with its neighbors. Higher makes long "
                 + "parallel ribbons."

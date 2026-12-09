@@ -231,3 +231,29 @@ has them set, besides copying, pasting and presets. This replaces ADR 0245's
   6016×3384 (20.4 MP, against 2.3 MP capped), and on the M1 Max the test pattern costs 10.85 ms
   of GPU a frame at 1M particles and 20.62 ms at 2M there (`measureParticleCounts` at that
   size); 99l does the performance work.
+- **The owner's diagnostics are the defaults:** timestep smoothed, scene cap off, halving off,
+  audio smoothing 0 (the owner on the M5 Max, 2026-12-08). The director eases the level and
+  bands it reads over its own 0.3 s whatever the panel's smoothing, since its values were
+  tuned on input eased that much and with none they jumped with each frame's level.
+- **The count chosen is the count drawn.** The owner chose 5,000,000 on an M5 Max and saw
+  1,250,000 with nothing saying why: halving, on then, had cut it twice, and a budget never
+  grew back. Now a count picked in the panel is made as picked, limited only by what the GPU
+  can allocate; with halving off nothing cuts it, and turning halving off restores it. When
+  the drawn count differs, the stats line and the panel's readout say why: "1,250,000
+  particles (halved from 5,000,000 for late frames)" or "(5,000,000 couldn't be made)".
+- **The device tier is the default only, and scales with the GPU** (`ParticleTier`): any
+  GPU that isn't Apple's keeps 150,000 (the 2015 MacBook Pro); an Apple GPU draws 1,000,000
+  times its generation's speed (M1 1, M2 1.15, M3 and M4 1.5, M5 2) times the square root of
+  its cores (from the IORegistry's `gpu-core-count`) over the base M1's 8, rounded down to one
+  of the panel's counts, at most 5,000,000. Calibrated on the M1 Max here (1M at 1920×1080 in
+  5.4 ms, 2M in 9.6 ms) and the owner's M5 Max (1.25M at 5120×2880 in 6.15 ms). Square root,
+  not linear: the flock's cost grows with the screen too, which a bigger chip usually drives.
+
+  | Mac | Default |
+  |---|---|
+  | Intel (2015 MacBook Pro) | 150,000 |
+  | M1, M1 Pro, M2, M4 | 1,000,000 |
+  | M1 Max, M1 Ultra, M2 Max, M5 | 2,000,000 |
+  | M3 Max, M4 Max | 3,000,000 |
+  | M5 Max | 4,000,000 |
+  | M5 Ultra | 5,000,000 |

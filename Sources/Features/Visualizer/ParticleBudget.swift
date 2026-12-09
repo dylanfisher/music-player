@@ -1,6 +1,7 @@
-/// How many particles the flock draws (ADR 0244): it starts at the device's tier and halves,
-/// down to a floor, each time the frames run later than the screen's interval for a while. It
-/// never grows back within a window's life, so the picture doesn't step up and down.
+/// How many particles the flock draws (ADR 0244): it starts at the count chosen and, while
+/// halving is on, halves, down to a floor, each time the frames run later than the screen's
+/// interval for a while. It doesn't grow back while halving stays on, so the picture doesn't
+/// step up and down; with halving off it's the count chosen (ADR 0248).
 struct ParticleBudget {
     /// How long the frames must run late before the count halves.
     static let lateSeconds = 2.0
@@ -9,10 +10,19 @@ struct ParticleBudget {
     static let floor = 50_000
 
     private(set) var count: Int
+    /// The count asked for, before any halving.
+    let chosen: Int
     private var lateSince: Double?
 
     init(count: Int) {
         self.count = count
+        chosen = count
+    }
+
+    /// Back to the count chosen, with halving off.
+    mutating func restore() {
+        count = chosen
+        lateSince = nil
     }
 
     /// Takes the average frame interval at `now`, seconds on a steady clock, against

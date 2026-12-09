@@ -11,6 +11,9 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     static let size = NSSize(width: 500, height: 780)
     /// The director's log, a fixed height inside the scrolling sections.
     static let logHeight: CGFloat = 150
+    /// The width of a row's label, which every parameter's label and unit fit in.
+    static let labelWidth: CGFloat = 160
+    static let labelFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
     /// The sections open when the panel is made: the jerk's suspects.
     static let openGroups: Set<Tune.Group> = [.diagnostics, .audio, .particles]
 
@@ -27,7 +30,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     private let presetName = NSTextField()
     private let target = PanelTarget()
     private var rows: [Tune: TuningRow] = [:]
-    private let logView = DirectorLogView()
+    let logView = DirectorLogView()
     /// Called once the panel has closed.
     var closed: () -> Void = {}
 
@@ -183,6 +186,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     private func addLog(to sections: NSStackView) {
         logView.translatesAutoresizingMaskIntoConstraints = false
         logView.heightAnchor.constraint(equalToConstant: Self.logHeight).isActive = true
+        logView.setContentCompressionResistancePriority(.required, for: .vertical)
         let copy = button("Copy Log") { [weak self] in
             guard let self else { return }
             let pasteboard = NSPasteboard.general
@@ -193,6 +197,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
         sections.addArrangedSubview(NSStackView(views: [title, copy]))
         sections.addArrangedSubview(logView)
+        sections.setVisibilityPriority(.mustHold, for: logView)
         logView.widthAnchor.constraint(equalTo: sections.widthAnchor).isActive = true
     }
 
@@ -302,11 +307,11 @@ private final class TuningRow: NSStackView {
         self.model = model
         super.init(frame: .zero)
         spacing = 6
-        let small = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        let small = TuningPanel.labelFont
         label.font = small
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        label.widthAnchor.constraint(equalToConstant: TuningPanel.labelWidth).isActive = true
         label.toolTip = tune.help
         switch tune.kind {
         case .number(let range, _, _):

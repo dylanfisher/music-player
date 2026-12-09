@@ -51,6 +51,16 @@ struct VisualizerModel {
 
     /// The particles to draw now.
     var particles: Int { budget.count }
+    /// A count the Particles parameter asked for that the GPU couldn't make.
+    var refused: Int?
+
+    /// Why fewer particles are drawn than were chosen, nil when they're all drawn, for the
+    /// stats line and the panel.
+    var particleNote: String? {
+        if let refused { return "\(refused.formatted()) couldn't be made" }
+        guard budget.count < budget.chosen else { return nil }
+        return "halved from \(budget.chosen.formatted()) for late frames"
+    }
 
     private mutating func restartClock() {
         lastFrame = nil
@@ -83,7 +93,9 @@ struct VisualizerModel {
             frames.record(interval: interval, at: now)
             frameSeconds =
                 frameSeconds.map { $0 + (interval - $0) * Self.frameAverageShare } ?? interval
-            if let frameSeconds, halving, !isPaused {
+            if !halving {
+                budget.restore()
+            } else if let frameSeconds, !isPaused {
                 _ = budget.observe(frameSeconds: frameSeconds, nominal: nominal, now: now)
             }
             let smoothed = (smoothedSeconds ?? nominal)
@@ -117,15 +129,19 @@ struct VisualizerModel {
         guard showsStats else { return nil }
         if let lastStats, now - lastStats < Self.statsSeconds { return nil }
         lastStats = now
-        return Self.statsLine(frameSeconds: frameSeconds, particles: particles, headroom: headroom)
+        return Self.statsLine(
+            frameSeconds: frameSeconds, particles: particles, note: particleNote,
+            headroom: headroom)
     }
 
-    static func statsLine(frameSeconds: Double?, particles: Int, headroom: Double) -> String {
+    static func statsLine(frameSeconds: Double?, particles: Int, note: String?, headroom: Double)
+        -> String
+    {
         let timing =
             frameSeconds.map {
                 String(format: "%.1f ms  %.0f fps", $0 * 1000, $0 > 0 ? 1 / $0 : 0)
             } ?? "– ms  – fps"
-        return timing + "  \(particles.formatted()) particles  headroom "
+        return timing + "  \(TuningReadouts.particlesText(particles, note: note))  headroom "
             + String(format: "%.2f", headroom)
     }
 

@@ -102,4 +102,47 @@ import Testing
         #expect(visualizer.tuningWindow == nil)
         visualizer.window?.close()
     }
+
+    /// At the panel's default size the director's log shows at least eight lines, with text
+    /// past them, and no row's label is cut short.
+    @Test func theTuningPanelShowsTheLogAndWholeLabels() throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
+        visualizer.toggleTuning()
+        let panel = try #require(visualizer.tuningWindow)
+        panel.setContentSize(NSSize(width: 450, height: 800))
+        let controller = try #require(panel.windowController as? TuningPanel)
+        var log = DirectorLog()
+        for line in 0..<40 { log.add("line \(line)", seconds: Float(line), beat: line) }
+        controller.logView.show(log)
+        panel.contentView?.layoutSubtreeIfNeeded()
+        let lineHeight = try #require(controller.logView.textView.font).boundingRectForFont.height
+        #expect(controller.logView.frame.height >= 8 * lineHeight)
+        #expect(controller.logView.contentView.bounds.height >= 8 * lineHeight)
+        #expect(controller.logView.textView.frame.height >= 40 * lineHeight * 0.9)
+        let cut = Tune.allCases.filter { tune in
+            let field = NSTextField(
+                labelWithString: TuningPanelModel(overriding: TuningValues()).row(tune).label)
+            field.font = TuningPanel.labelFont
+            return field.intrinsicContentSize.width > TuningPanel.labelWidth - 10
+        }
+        #expect(
+            cut.isEmpty, "\(cut.map { TuningPanelModel(overriding: TuningValues()).row($0).label })"
+        )
+        // And as laid out: no label shown is narrower than its text.
+        func labels(_ view: NSView) -> [NSTextField] {
+            view.subviews.flatMap(labels)
+                + ((view as? NSTextField).map {
+                    $0.isEditable || $0.isHiddenOrHasHiddenAncestor ? [] : [$0]
+                } ?? [])
+        }
+        let narrow = labels(try #require(panel.contentView)).filter {
+            $0.lineBreakMode == .byTruncatingTail
+                && $0.frame.width + 0.5 < $0.intrinsicContentSize.width
+        }
+        #expect(narrow.isEmpty, "\(narrow.map { ($0.stringValue, $0.frame.width) })")
+        visualizer.toggleTuning()
+        visualizer.window?.close()
+    }
 }

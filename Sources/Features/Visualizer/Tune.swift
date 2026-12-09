@@ -147,7 +147,7 @@ enum Tune: String, CaseIterable {
 
     private var spec: Spec {
         switch self {
-        case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.fixed)
+        case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.smoothed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
         case .softLimits: Self.toggle("Soft speed limits", .diagnostics, false)
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics, false)
@@ -157,11 +157,11 @@ enum Tune: String, CaseIterable {
         case .orbForces: Self.toggle("Orbs' forces", .diagnostics)
         case .orbDrawing: Self.toggle("Draw the orbs", .diagnostics, false)
         case .cameraOrbit: Self.toggle("Camera orbit", .diagnostics)
-        case .halving: Self.toggle("Halve particles when late", .diagnostics)
+        case .halving: Self.toggle("Halve particles when late", .diagnostics, false)
 
         case .audio: Self.choice("Audio", .audio, AudioMode.live)
         // A level that changes every frame would change the flock's top speed every frame.
-        case .audioSmoothing: Self.number("Level and band smoothing", .audio, 0...1, 0.3, "s")
+        case .audioSmoothing: Self.number("Smoothing", .audio, 0...1, 0, "s")
 
         // The density, in particles per cell over the mean of a full sphere, the flock
         // settles at: above it separation pushes out, below it cohesion pulls in.
@@ -209,7 +209,7 @@ enum Tune: String, CaseIterable {
         // centering pull and the lowest speed fall to 0 and these take over.
         case .spread: Self.number("Spread", .events, 0...1, 0)
         case .spreadDensity:
-            Self.number("Settling density at full spread", .events, 0.5...6, 1, "per cell")
+            Self.number("Spread settling", .events, 0.5...6, 1, "per cell")
         case .spreadSeparation:
             Self.number("Separation at full spread", .events, 1...6, 3, "×")
         case .spreadFlowScale: Self.number("Flow scale at full spread", .events, 1...6, 3, "×")
@@ -219,7 +219,7 @@ enum Tune: String, CaseIterable {
         case .shockSpeed: Self.number("Shock speed", .events, 0.5...6, 2, "u/s")
         case .shockWidth: Self.number("Shock width", .events, 0.02...0.5, 0.08, "u")
         case .shockReach: Self.number("Shock reach", .events, 0.3...3, 1.5, "u")
-        case .minorShocks: Self.number("Mid and high onset shocks", .events, 0...1, 0.3, "×")
+        case .minorShocks: Self.number("Mid and high shocks", .events, 0...1, 0.3, "×")
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
@@ -271,7 +271,7 @@ enum Tune: String, CaseIterable {
         // In stops: at 1 the most intense part of a song is twice as bright as its middle;
         // the quietest dims by a third of that.
         case .intensityLight:
-            Self.number("Intensity to brightness", .director, 0...3, 1.5, "stops")
+            Self.number("Intensity to light", .director, 0...3, 1.5, "stops")
         case .intensityWhite: Self.number("Intensity to whiteness", .director, 0...1, 0.6)
         // A drop or an entrance bursts only when the fast intensity reaches this.
         case .burstIntensity: Self.number("Bursts from intensity", .director, 0...1, 0.6)
@@ -282,15 +282,15 @@ enum Tune: String, CaseIterable {
         case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 1)
         case .dynamicSpeed: Self.number("Intensity to speed", .director, 0...3, 1.2, "stops")
         case .dynamicDistance:
-            Self.number("Quiet moves the camera back", .director, 0...3, 0, "u")
+            Self.number("Quiet pulls camera back", .director, 0...3, 0, "u")
         case .dynamicStreak:
-            Self.number("Intensity to streak length", .director, 0...2, 0.6, "stops")
+            Self.number("Intensity to streaks", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
         case .calmSlowing: Self.number("Calm slows the motion", .director, 0...0.9, 0.6)
         // What the director plans from the song's map (ADR 0249).
         case .planFromMap: Self.toggle("Plan from the song's map", .director)
-        case .planLead: Self.number("Preparation before a drop", .director, 2...32, 8, "beats")
-        case .arrivalSwell: Self.number("Swell at a calm track's peak", .director, 0...2, 1, "×")
+        case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")
+        case .arrivalSwell: Self.number("Calm track's peak swell", .director, 0...2, 1, "×")
 
         // Each axis of the look, the director's pick or one fixed (ADR 0248).
         case .formation: Self.choice("Formation", .look, Formation.director)
@@ -307,8 +307,8 @@ enum Tune: String, CaseIterable {
         case .orbPairing: Self.number("Orb pairing", .look, 0...1, 0.6)
         case .orbFade: Self.number("Orb fade time", .look, 0.1...8, 2, "s")
         case .monoAccents: Self.number("Mono accent share", .look, 0...0.2, 0.02)
-        case .strobe: Self.number("Hard music strobes the beat", .look, 0...4, 2, "×")
-        case .takeoverZoom: Self.number("Takeover camera distance", .look, 0.2...1, 0.35, "×")
+        case .strobe: Self.number("Beat strobe, hard music", .look, 0...4, 2, "×")
+        case .takeoverZoom: Self.number("Takeover distance", .look, 0.2...1, 0.35, "×")
         case .takeoverSprites: Self.number("Takeover sprite radius", .look, 1...4, 2.2, "px")
         case .cometSpin: Self.number("Comet wake spin", .look, 0...10, 3, "u/s²")
         case .cometSpinSeconds: Self.number("Comet wake time", .look, 0...12, 5, "s")

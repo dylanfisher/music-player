@@ -184,7 +184,7 @@ import simd
         #expect(renderer.capacity == Self.particles)
         #expect(renderer.particleCount == Self.particles)
         #expect(try renderer.readPositions().count == Self.particles)
-        renderer.reduce(to: Self.particles / 2)
+        renderer.draw(count: Self.particles / 2)
     }
 
     @Test func theFlockStaysInItsBoundsFor600Steps() throws {
@@ -468,18 +468,40 @@ import simd
         #expect(FlockRenderer.knee(headroom: 4, share: 0.8) == 1)
     }
 
-    @Test func onlyAnAppleGPUGetsTheTopTier() throws {
-        #expect(FlockRenderer.particleCount(isAppleGPU: true) == 1_000_000)
-        // An Intel integrated GPU shares memory with the CPU but isn't an Apple GPU, and a
-        // discrete one isn't either.
-        #expect(FlockRenderer.particleCount(isAppleGPU: false) == 150_000)
+    /// The default count for each class of Mac (ADR 0248).
+    @Test(
+        arguments: [
+            (nil, nil, 150_000),  // an Intel Mac's GPU, as the 2015 MacBook Pro's
+            (7, 8, 1_000_000),  // M1
+            (7, 16, 1_000_000),  // M1 Pro
+            (7, 32, 2_000_000),  // M1 Max
+            (7, 64, 2_000_000),  // M1 Ultra
+            (8, 38, 2_000_000),  // M2 Max
+            (9, 10, 1_000_000),  // M4
+            (9, 40, 3_000_000),  // M4 Max
+            (10, 10, 2_000_000),  // M5
+            (10, 40, 4_000_000),  // M5 Max
+            (10, 80, 5_000_000),  // M5 Ultra, at the panel's most
+            (7, nil, 1_000_000),  // an Apple GPU that doesn't say its cores
+        ] as [(Int?, Int?, Int)])
+    func theTierScalesWithTheGPU(generation: Int?, cores: Int?, count: Int) {
+        #expect(ParticleTier.count(generation: generation, cores: cores) == count)
     }
 
-    @Test func theDeviceTierComesFromItsGPUFamily() throws {
+    @Test func theDeviceTierComesFromItsGPU() throws {
         let device = try FlockRenderer.systemDevice()
-        #expect(
-            FlockRenderer.particleCount(for: device)
-                == FlockRenderer.particleCount(isAppleGPU: device.supportsFamily(.apple1)))
+        let count = FlockRenderer.particleCount(for: device)
+        if device.supportsFamily(.apple1) {
+            #expect(count >= ParticleTier.appleBase)
+            #expect(ParticleTier.gpuCores() != nil)
+        } else {
+            #expect(count == ParticleTier.otherGPU)
+        }
+        // A count picked in the panel is made as picked, whatever the tier.
+        var values = TuningValues()
+        values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m5)!)
+        let picked = try FlockRenderer(device: device, particleCount: values.particles(tier: count))
+        #expect(picked.particleCount == 5_000_000)
     }
 
     @Test func theUniformsHaveNoPadding() {

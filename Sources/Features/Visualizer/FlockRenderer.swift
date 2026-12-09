@@ -24,10 +24,8 @@ final class FlockRenderer {
     static let gridHalfWidth: Float = 1.6
     static let sphereRadius: Float = 1
     static let pixelFormat = MTLPixelFormat.rgba16Float
-    /// The particle tiers: an Apple silicon GPU draws a million; an Intel Mac's GPU, with its
-    /// own memory or sharing the CPU's, until the 2015 MacBook Pro is measured, 150,000.
-    static let appleSiliconParticles = 1_000_000
-    static let otherParticles = 150_000
+    /// The count at which a particle's light was tuned; more particles each give less.
+    static let referenceParticles: Float = 1_000_000
     /// The most particles splatted into the grid; past it a stride picks a sample that stands
     /// for all (ADR 0247).
     static let largestSplat = 1_000_000
@@ -193,15 +191,8 @@ final class FlockRenderer {
         return device
     }
 
-    /// Intel integrated GPUs report unified memory too, so the tier keys on the Apple GPU
-    /// families, which only Apple silicon supports on a Mac.
-    static func particleCount(for device: MTLDevice) -> Int {
-        particleCount(isAppleGPU: device.supportsFamily(.apple1))
-    }
-
-    static func particleCount(isAppleGPU: Bool) -> Int {
-        isAppleGPU ? appleSiliconParticles : otherParticles
-    }
+    /// The device tier's count (`ParticleTier`).
+    static func particleCount(for device: MTLDevice) -> Int { ParticleTier.count(for: device) }
 
     /// Compiles the shaders and seeds `particleCount` particles, the same ones every time.
     init(device: MTLDevice, particleCount: Int) throws {
@@ -345,10 +336,16 @@ final class FlockRenderer {
 
     /// Draws only the first `count` particles from now on, at most `capacity`; the rest stay
     /// where they are.
-    func reduce(to count: Int) {
+    /// Draws `count` of the particles made: fewer while frames run late, all of them again
+    /// once halving is off.
+    func draw(count: Int) {
         precondition(count > 0 && count <= capacity, "\(count) particles of \(capacity)")
+        let cut = count < particleCount
         particleCount = count
-        director.note("particles cut to \(count.formatted()) for late frames")
+        director.note(
+            cut
+                ? "particles cut to \(count.formatted()) for late frames"
+                : "particles back to \(count.formatted())")
     }
 
     /// An event fired from the window's keys, noted in the director's log.
@@ -709,7 +706,7 @@ final class FlockRenderer {
         let sceneWidth = Float(width) * scale
         let sceneHeight = Float(height) * scale
         let share =
-            sceneWidth * sceneHeight / Self.referencePixels * Float(Self.appleSiliconParticles)
+            sceneWidth * sceneHeight / Self.referencePixels * Self.referenceParticles
             / count
         let streak = min(t.float(.streakFrames), t.float(.longestStreak))
         let topSpeed =

@@ -16,8 +16,17 @@ final class DirectorLogView: NSScrollView {
         textView.isRichText = false
         textView.font = .monospacedDigitSystemFont(
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        // Grows with its text and tracks the width, so a line never wraps to nothing and the
+        // view scrolls instead of clipping.
+        textView.minSize = .zero
+        textView.maxSize = NSSize(
+            width: CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
         textView.autoresizingMask = [.width]
         textView.textContainer?.widthTracksTextView = true
+        textView.textContainer?.containerSize = NSSize(
+            width: 0, height: CGFloat.greatestFiniteMagnitude)
         documentView = textView
         hasVerticalScroller = true
         borderType = .bezelBorder

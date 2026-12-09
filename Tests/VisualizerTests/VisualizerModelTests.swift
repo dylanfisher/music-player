@@ -250,6 +250,34 @@ import Testing
         }
         #expect(model.particles == 500_000)
         #expect(
-            model.statsLine(now: now, headroom: 1)?.contains(500_000.formatted()) == true)
+            model.statsLine(now: now, headroom: 1)?.contains(
+                "\(500_000.formatted()) particles (halved from \(1_000_000.formatted()) for late"
+                    + " frames)") == true)
+        // Halving turned off draws the count chosen again, and says nothing more.
+        _ = model.step(now: now, nominal: Self.nominal, timestep: .measured, halving: false)
+        #expect(model.particles == 1_000_000)
+        #expect(model.particleNote == nil)
+    }
+
+    /// The owner chose 5,000,000 on a Mac whose frames ran late and saw 1,250,000 with no
+    /// reason given: with halving off, its default, the count chosen is the count drawn.
+    @Test func lateFramesNeverCutAChosenCountWithHalvingOff() {
+        var model = VisualizerModel(particles: 5_000_000)
+        model.isOpen = true
+        var now = 0.0
+        while now < 10 {
+            _ = model.step(now: now, nominal: Self.nominal, timestep: .smoothed, halving: false)
+            now += Self.nominal * 3
+        }
+        #expect(model.particles == 5_000_000)
+        #expect(model.particleNote == nil)
+        #expect(!TuningValues().isOn(.halving))
+        var values = TuningValues()
+        values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m5)!)
+        #expect(values.particles(tier: ParticleTier.appleBase) == 5_000_000)
+        model.refused = 5_000_000
+        #expect(
+            TuningReadouts.particlesText(model.particles, note: model.particleNote)
+                == "\(5_000_000.formatted()) particles (\(5_000_000.formatted()) couldn't be made)")
     }
 }
