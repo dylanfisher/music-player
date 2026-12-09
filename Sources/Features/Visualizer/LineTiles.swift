@@ -156,8 +156,8 @@ final class LineTiles {
     }
 
     /// Encodes `count` lines of the particles, with `uniforms`, for a `width` by `height`
-    /// scene: the particles' into `scene`, made when the size changes, which it returns; the
-    /// trails', the trailing share from `range`'s first particle, into `trails`. Nil when the
+    /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`; the
+    /// trails', the trailing share from `range`'s first particle, into `trails`. False when the
     /// GPU couldn't make what it needs.
     @discardableResult
     func encode(
@@ -166,11 +166,11 @@ final class LineTiles {
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), count: Int, width: Int, height: Int, range: SIMD2<UInt32> = .zero,
         trails: MTLBuffer? = nil
-    ) -> MTLTexture? {
-        guard prepare(width: width, height: height), let counts, let starts else { return nil }
+    ) -> Bool {
+        guard prepare(width: width, height: height), let counts, let starts else { return false }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.
-        guard growList() else { return nil }
+        guard growList() else { return false }
         let side = Self.tileSide
         let tiles = MTLSize(
             width: (width + side - 1) / side, height: (height + side - 1) / side, depth: 1)
@@ -178,10 +178,10 @@ final class LineTiles {
         var capacity = UInt32(list.length / 4)
         var lineCount = UInt32(count)
         var range = range
-        guard let blit = commands.makeBlitCommandEncoder() else { return nil }
+        guard let blit = commands.makeBlitCommandEncoder() else { return false }
         blit.fill(buffer: counts, range: 0..<Int(tileCount) * 4, value: 0)
         blit.endEncoding()
-        guard let encoder = commands.makeComputeCommandEncoder() else { return nil }
+        guard let encoder = commands.makeComputeCommandEncoder() else { return false }
         let perLine = MTLSize(
             width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
         let group = MTLSize(width: Self.tileThreads, height: 1, depth: 1)
@@ -213,7 +213,7 @@ final class LineTiles {
         encoder.setBuffer(trails, offset: 0, index: 14)
         encoder.dispatchThreadgroups(tiles, threadsPerThreadgroup: group)
         encoder.endEncoding()
-        return scene
+        return true
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,

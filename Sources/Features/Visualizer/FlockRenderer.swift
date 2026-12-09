@@ -1,7 +1,10 @@
 import Accelerate
 import Analysis
+import Log
 import Metal
 import simd
+
+private let logger = moduleLogger()
 
 /// Why the flock can't draw: no Metal device, or the shaders didn't compile, with the
 /// compiler's text.
@@ -127,12 +130,16 @@ final class FlockRenderer {
     private let tonePipeline: MTLRenderPipelineState
     private let countPipeline: MTLComputePipelineState
     /// The lines drawn tile by tile in compute (ADR 0251).
-    private let lineTiles: LineTiles
-    private let trailTiles: LineTiles
-    /// Whether the lines may be drawn in compute: on an Apple GPU, or the tests' say.
+    private var lineTiles: LineTiles?
+    private var trailTiles: LineTiles?
+    /// Whether the lines may be drawn in compute: on an Apple GPU whose tiles could be made,
+    /// or the tests' say.
     var rasterizes: Bool
+    /// Why the tiles weren't made or were given up, nil while they're in use or the GPU isn't
+    /// an Apple one.
+    private(set) var tileProblem: String?
     /// Why the lines are drawn as lines on a GPU that draws tiles, for the stats line.
-    var tileNote: String? { lineTiles.problem ?? trailTiles.problem }
+    var tileNote: String? { tileProblem ?? lineTiles?.problem ?? trailTiles?.problem }
     /// The slow trails' accumulator while the rasterizer draws them, in place of `slowTrails`.
     private var trailRaster: MTLBuffer? {
         didSet { trailRaster?.label = scene.map { "\($0.width)" } }
@@ -241,8 +248,24 @@ final class FlockRenderer {
         let options = MTLCompileOptions()
         options.languageVersion = .version2_4
         let library: MTLLibrary
+        var compiledTiles = false
         do {
-            library = try device.makeLibrary(source: FlockShaders.source, options: options)
+            // The tiles' kernels are compiled where they're drawn; if they fail, the rest
+            // still draws the lines as lines.
+            if device.supportsFamily(.apple1) {
+                do {
+                    library = try device.makeLibrary(
+                        source: FlockShaders.tileSource, options: options)
+                    compiledTiles = true
+                } catch {
+                    logger.error(
+                        "the line tiles' shaders didn't compile: \(error, privacy: .public)")
+                    tileProblem = "line tiles didn't compile: lines drawn singly"
+                    library = try device.makeLibrary(source: FlockShaders.source, options: options)
+                }
+            } else {
+                library = try device.makeLibrary(source: FlockShaders.source, options: options)
+            }
         } catch {
             throw VisualizerError(
                 description:
@@ -289,11 +312,21 @@ final class FlockRenderer {
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
             function: try function("countOccupied"))
-        rasterizes = device.supportsFamily(.apple1)
-        lineTiles = try LineTiles(
-            device: device, library: library, particles: particleCount, kind: .particles)
-        trailTiles = try LineTiles(
-            device: device, library: library, particles: particleCount, kind: .trails)
+        rasterizes = false
+        if compiledTiles {
+            do {
+                lineTiles = try LineTiles(
+                    device: device, library: library, particles: particleCount, kind: .particles)
+                trailTiles = try LineTiles(
+                    device: device, library: library, particles: particleCount, kind: .trails)
+                rasterizes = true
+            } catch {
+                lineTiles = nil
+                trailTiles = nil
+                logger.error("the line tiles couldn't be made: \(error, privacy: .public)")
+                tileProblem = "line tiles couldn't be made: lines drawn singly"
+            }
+        }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -385,8 +418,8 @@ final class FlockRenderer {
             particleCount = count
             trailWeight = 0
             try seed()
-            try lineTiles.rebuild(particles: count)
-            try trailTiles.rebuild(particles: count)
+            try lineTiles?.rebuild(particles: count)
+            try trailTiles?.rebuild(particles: count)
             // The slow trails' lines were the old particles'.
             slowTrailsClear = true
             sinceTrail = .infinity
@@ -394,11 +427,10 @@ final class FlockRenderer {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
             do {
-                try lineTiles.rebuild(particles: capacity)
-                try trailTiles.rebuild(particles: capacity)
+                try lineTiles?.rebuild(particles: capacity)
+                try trailTiles?.rebuild(particles: capacity)
             } catch {
-                // Tiles that can't hold the particles kept: they're drawn as lines instead.
-                rasterizes = false
+                giveUpTiles("the line tiles couldn't hold \(capacity) particles: \(error)")
             }
             throw error
         }
@@ -406,19 +438,28 @@ final class FlockRenderer {
 
     func makeCommandBuffer() -> MTLCommandBuffer? { queue.makeCommandBuffer() }
 
+    /// Draws the lines as lines from now on, logs `why`, and says so in the stats line.
+    func giveUpTiles(_ why: String) {
+        logger.error("\(why, privacy: .public)")
+        rasterizes = false
+        lineTiles = nil
+        trailTiles = nil
+        tileProblem = "line tiles given up: lines drawn singly"
+    }
+
     /// Gives the particles' tile list room for `entries` only, to try a frame that overflows it.
     func limitTileList(entries: Int) throws {
-        try lineTiles.resizeList(entries: entries)
+        try lineTiles?.resizeList(entries: entries)
     }
 
     /// Makes the particles' tile list's growth fail, for a test.
     var tileListFailsToGrow: Bool {
-        get { lineTiles.failsToGrow }
-        set { lineTiles.failsToGrow = newValue }
+        get { lineTiles?.failsToGrow ?? false }
+        set { lineTiles?.failsToGrow = newValue }
     }
 
     /// The entries the particles' tile list holds.
-    var tileListEntries: Int { lineTiles.capacity }
+    var tileListEntries: Int { lineTiles?.capacity ?? 0 }
 
     /// Draws only the first `count` particles from now on, at most `capacity`; the rest stay
     /// where they are.
@@ -515,14 +556,17 @@ final class FlockRenderer {
         let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
         let lines = !sprites && takeover < 1
         var tiled: MTLTexture?
-        if lines && canRaster(uniforms) && !tuning.isOn(.trails) {
+        if lines, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
             lineUniforms.look.x *= 1 - takeover
             pass("particles", commands) { commands in
-                tiled = lineTiles.encode(
+                if lineTiles.encode(
                     on: commands, uniforms: &lineUniforms,
                     particles: (positions, velocities, previous, lights), count: particleCount,
                     width: scene.width, height: scene.height)
+                {
+                    tiled = lineTiles.scene
+                }
             }
         }
         let drawsScene = held > 0 || sprites || takeover > 0 || lines && tiled == nil
@@ -621,10 +665,12 @@ final class FlockRenderer {
             return
         }
         if canRaster(uniforms) {
-            encodeTrailRaster(
+            if encodeTrailRaster(
                 &uniforms, scene: scene, ambience: ambience, dt: dt, draws: draws,
                 trailing: trailing, on: commands)
-            return
+            {
+                return
+            }
         }
         trailRaster = nil
         if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
@@ -651,11 +697,12 @@ final class FlockRenderer {
     }
 
     /// The slow trails drawn by the rasterizer into their own accumulator, which the last
-    /// pass fades by `uniforms.raster.z` (ADR 0251).
+    /// pass fades by `uniforms.raster.z` (ADR 0251). False when the GPU couldn't make what it
+    /// needs, when the trails are drawn as lines instead.
     private func encodeTrailRaster(
         _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
         draws: Bool, trailing: Int, on commands: MTLCommandBuffer
-    ) {
+    ) -> Bool {
         slowTrails = nil
         if let trailRaster, Self.fits(trailRaster, scene) {
             if slowTrailsClear { clear(trailRaster) }
@@ -663,21 +710,27 @@ final class FlockRenderer {
             trailRaster = zeroed(Self.rasterLength(scene))
         }
         slowTrailsClear = false
-        guard let trailRaster else { return }
-        uniforms.raster.w = 1
+        guard let trailRaster, let trailTiles else { return false }
         // A step of zero neither fades the trails nor adds to them.
-        guard dt > 0 else { return }
+        guard dt > 0 else {
+            uniforms.raster.w = 1
+            return true
+        }
         let count = draws ? min(trailing, particleCount) : 0
         let range = SIMD2<UInt32>(
             UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
         var trailUniforms = uniforms
         trailUniforms.raster.z = exp(-dt / ambience.trailSeconds)
+        var encoded = false
         pass("slow trails", commands) { commands in
-            trailTiles.encode(
+            encoded = trailTiles.encode(
                 on: commands, uniforms: &trailUniforms,
                 particles: (positions, velocities, previous, lights), count: count,
                 width: scene.width, height: scene.height, range: range, trails: trailRaster)
         }
+        // A trail the tiles couldn't add to would freeze, stale, in the last pass.
+        if encoded { uniforms.raster.w = 1 }
+        return encoded
     }
 
     private func encodeSlowTrails(
@@ -890,7 +943,8 @@ final class FlockRenderer {
     /// 1:1 with its target and no lens bending it, since the last pass reads each pixel once,
     /// at its own place, where it clears or fades it.
     private func canRaster(_ uniforms: FlockUniforms) -> Bool {
-        rasterizes && uniforms.tone.z == 1 && uniforms.lens.x == 0 && uniforms.lens.z == 0
+        rasterizes && lineTiles != nil && trailTiles != nil && uniforms.tone.z == 1
+            && uniforms.lens.x == 0 && uniforms.lens.z == 0
     }
 
     /// Three planes of 32-bit counts the size of `scene`.

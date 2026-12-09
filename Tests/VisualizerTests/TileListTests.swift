@@ -72,4 +72,18 @@ import simd
         #expect(renderer.tileNote != nil)
         #expect(after.top > 0 && after.bottom > 0)
     }
+
+    /// A renderer whose tiles were given up draws the particles and the slow trails as lines,
+    /// lights what the tiled one does, and says so in the stats line.
+    @Test func aRendererWithoutTilesDrawsLines() throws {
+        let tiled = try Self.lit(frames: 20)
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 20_000)
+        renderer.giveUpTiles("a test")
+        renderer.rasterizes = true
+        #expect(renderer.tileNote != nil)
+        let drawn = try Self.lit(frames: 20, renderer: renderer)
+        #expect(drawn.top > 0 && drawn.bottom > 0)
+        #expect(abs(Double(drawn.bottom) / Double(tiled.bottom) - 1) < 0.02)
+    }
 }

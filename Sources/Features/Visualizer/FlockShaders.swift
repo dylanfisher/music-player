@@ -2,7 +2,7 @@
 /// build` compiles no `.metal` file (ADR 0244). It uses nothing past MSL 2.4 and the Mac1 GPU
 /// family, so it runs on the 2015 MacBook Pro's Iris Pro and Radeon as well as Apple silicon.
 enum FlockShaders {
-    /// The whole source: the simulation here, then the drawing and the lines' tiles.
+    /// The simulation here, then the drawing.
     static let source = """
         #include <metal_stdlib>
         using namespace metal;
@@ -661,5 +661,9 @@ enum FlockShaders {
                 * (1.0 + u.hits.z * struck + glow);
             lights[id] = half4(half3(light), half(struck));
         }
-        """ + drawing + tiles
+        """ + drawing
+
+    /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
+    /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).
+    static let tileSource = source + tiles
 }

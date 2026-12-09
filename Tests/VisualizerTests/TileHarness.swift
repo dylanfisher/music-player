@@ -18,7 +18,7 @@ struct TileHarness {
         device = try FlockRenderer.systemDevice()
         let options = MTLCompileOptions()
         options.languageVersion = .version2_4
-        library = try device.makeLibrary(source: FlockShaders.source, options: options)
+        library = try device.makeLibrary(source: FlockShaders.tileSource, options: options)
         renderer = try FlockRenderer(device: device, particleCount: 64)
         self.width = width
         self.height = height
@@ -72,7 +72,7 @@ struct TileHarness {
         guard let commands = renderer.makeCommandBuffer() else {
             throw VisualizerError(description: "No command buffer.")
         }
-        let scene = tiles.encode(
+        let encoded = tiles.encode(
             on: commands, uniforms: &uniforms,
             particles: (positions, velocities, previous, lights), count: lines.count,
             width: width, height: height, trails: kind == .trails ? trails : nil)
@@ -80,7 +80,9 @@ struct TileHarness {
         commands.waitUntilCompleted()
         var pixels = [Float](repeating: 0, count: 4 * plane)
         if kind == .particles {
-            guard let scene else { throw VisualizerError(description: "No scene.") }
+            guard encoded, let scene = tiles.scene else {
+                throw VisualizerError(description: "No scene.")
+            }
             pixels = try renderer.pixels(of: scene)
         } else {
             let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
