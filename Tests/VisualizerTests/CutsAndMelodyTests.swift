@@ -142,14 +142,14 @@ import Testing
         #expect(director.looks.look.palette != .melody)
     }
 
-    /// Hard music cuts, only on a phrase's downbeat; calm music never does, and with cuts off
-    /// nothing does.
-    @Test func cutsLandOnlyOnPhraseDownbeatsAndNeverWhenCalm() {
+    /// Hard music runs beat-locked rhythmic jump sequences; calm music never does instant jumps,
+    /// and with cuts off nothing moves.
+    @Test func cutsLandOnlyOnBeatsAndNeverWhenCalm() {
         let hard = DirectorTests.run(seconds: 300, source: DirectorTests.hard)
         let cuts = hard.filter(\.direction.camera.cut)
-        #expect(cuts.count >= 3, "\(cuts.count) cuts")
+        #expect(cuts.count >= 4, "\(cuts.count) cuts")
         for cut in cuts {
-            #expect(cut.beatBegan && cut.beats % cut.phraseBeats == 0, "a cut at \(cut.time) s")
+            #expect(cut.beatBegan, "a cut off the beat at \(cut.time) s")
         }
         let calm = DirectorTests.run(seconds: 300, source: DirectorTests.ambient)
         #expect(!calm.contains { $0.direction.camera.cut })
@@ -175,7 +175,7 @@ import Testing
             return try #require(renderer.lastStep)
         }
         let before = try uniforms()
-        renderer.cut = CameraCuts.Frame(angle: 2, above: 0.5, distance: 0.7, cut: true)
+        renderer.cut = CameraCuts.Frame(angle: 2, elevation: 0.7, distance: 0.7, cut: true)
         let after = try uniforms()
         #expect(before.viewProjection != after.viewProjection)
         #expect(before.look.y == after.look.y && before.draw.y == after.draw.y)

@@ -102,11 +102,13 @@ extension FlockRenderer {
         let cut = direction?.camera ?? self.cut
         if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
         let distance = eyeDistance ?? lookDistance * cut.distance
+        let baseElevation: Float = 0.29 * sin(cameraAngle * 0.7)
+        let lookElevation = baseElevation + (Float.pi / 2 - baseElevation) * shape.above
         let viewProjection = Self.camera(
-            angle: cameraAngle + cut.angle, distance: distance,
+            azimuth: cameraAngle + cut.angle, elevation: lookElevation + cut.elevation,
+            distance: distance,
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-            aspect: Float(width) / Float(max(height, 1)),
-            above: shape.above + (1 - shape.above) * cut.above)
+            aspect: Float(width) / Float(max(height, 1)))
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Spread loosens the flock into a field; a burst's scatter spreads it as far while

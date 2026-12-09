@@ -1,0 +1,150 @@
+import Foundation
+import Testing
+
+@testable import Visualizer
+
+/// Rhythmic beat-locked jump sequences and fast eased camera tweens (ADR 0256).
+@Suite struct CameraCutsTests {
+    /// Drives `cuts` through `beats` beats of hard music, returning `(beat, frame)` for each beat.
+    private static func runHardBeats(seed: UInt32, beats: Int, rate: Float = 1) -> (
+        pattern: CameraCuts.Pattern, totalBeats: Int, frames: [(beat: Int, frame: CameraCuts.Frame)]
+    )? {
+        var cuts = CameraCuts(seed: seed)
+        let dt: Float = 1 / 60
+        let framesPerBeat = 30
+        var started: (CameraCuts.Pattern, Int)?
+        var out: [(Int, CameraCuts.Frame)] = []
+        for beat in 0..<beats {
+            for frameIndex in 0..<framesPerBeat {
+                let isBeat = frameIndex == 0
+                let isDownbeat = isBeat && beat % 16 == 0
+                let frame = cuts.step(
+                    dt: dt,
+                    moment: CameraCuts.Moment(
+                        beatBegan: isBeat, downbeat: isDownbeat, sectionStart: isDownbeat,
+                        hardness: 0.9, calm: 0.1),
+                    rate: rate)
+                if started == nil, let seq = cuts.activeSequence {
+                    started = (seq.pattern, seq.totalBeats)
+                }
+                if isBeat { out.append((beat, frame)) }
+            }
+        }
+        guard let started else { return nil }
+        return (started.0, started.1, out)
+    }
+
+    /// Nudge-and-flip sequences take a small consistent step on beats 1–3 and jump to the
+    /// opposite side (~π radians) on beat 4 across a 16-, 32-, or 64-beat run.
+    @Test func nudgeAndFlipStepsThreeBeatsAndJumpsOppositeOnBeatFour() throws {
+        let match = try #require(
+            (1..<64).lazy.compactMap { seed in
+                Self.runHardBeats(seed: UInt32(seed), beats: 16)
+            }.first { $0.pattern == .nudgeAndFlip })
+        #expect(CameraCuts.sequenceLengths.contains(match.totalBeats))
+        // Beats 0, 1, 2 are beats 1–3 (small steps); beat 3 is beat 4 (opposite-side jump).
+        let frames = match.frames
+        #expect(frames[0].frame.cut && frames[1].frame.cut && frames[2].frame.cut)
+        #expect(frames[3].frame.cut)
+        let step1 = abs(CameraCuts.wrapAngle(frames[1].frame.angle - frames[0].frame.angle))
+        let step2 = abs(CameraCuts.wrapAngle(frames[2].frame.angle - frames[1].frame.angle))
+        #expect(step1 >= CameraCuts.nudgeAngleRange.lowerBound - 1e-4)
+        #expect(step1 <= CameraCuts.nudgeAngleRange.upperBound + 1e-4)
+        #expect(abs(step1 - step2) < 1e-4)
+        let beat4Jump = abs(CameraCuts.wrapAngle(frames[3].frame.angle - frames[2].frame.angle))
+        #expect(abs(beat4Jump - .pi) < 1e-3, "beat 4 jump was \(beat4Jump) rad, expected π")
+    }
+
+    /// Every-four-beats sequences cut on beat 0, 4, 8, 12 and hold steady on beats 1–3.
+    @Test func everyFourBeatsCutsOnlyOnBarDownbeats() throws {
+        let match = try #require(
+            (1..<64).lazy.compactMap { seed in
+                Self.runHardBeats(seed: UInt32(seed), beats: 16)
+            }.first { $0.pattern == .everyFourBeats })
+        #expect(CameraCuts.sequenceLengths.contains(match.totalBeats))
+        for index in 0..<16 {
+            let cut = match.frames[index].frame.cut
+            if index % 4 == 0 {
+                #expect(cut, "expected cut on bar downbeat \(index)")
+            } else {
+                #expect(!cut, "unexpected cut on beat \(index)")
+            }
+        }
+    }
+
+    /// Non-hard section changes ease smoothly over 0.35–0.75 s without ever setting `cut = true`,
+    /// so trails are not cleared.
+    @Test func sectionChangeOnNonHardMusicTweensSmoothlyWithoutClearingTrails() {
+        var cuts = CameraCuts(seed: 7)
+        let dt: Float = 1 / 60
+        let first = cuts.step(
+            dt: dt,
+            moment: CameraCuts.Moment(
+                beatBegan: true, downbeat: true, sectionStart: true, hardness: 0.3, calm: 0.3),
+            rate: 1)
+        #expect(!first.cut)
+        #expect(first.tweening)
+        var frames = [first]
+        var tweenFrames = 1
+        for _ in 0..<60 {
+            let next = cuts.step(
+                dt: dt,
+                moment: CameraCuts.Moment(hardness: 0.3, calm: 0.3),
+                rate: 1)
+            #expect(!next.cut)
+            if next.tweening { tweenFrames += 1 }
+            frames.append(next)
+        }
+        let duration = Float(tweenFrames) * dt
+        #expect(
+            duration >= CameraCuts.tweenSeconds.lowerBound - dt
+                && duration <= CameraCuts.tweenSeconds.upperBound + dt,
+            "tween lasted \(duration) s")
+        let totalTurn = abs(CameraCuts.wrapAngle(frames.last!.angle - frames.first!.angle))
+        #expect(totalTurn > 0.5, "camera moved only \(totalTurn) rad")
+        // No single frame snaps: every step is a small fraction of the total turn.
+        for (a, b) in zip(frames, frames.dropFirst()) {
+            let delta = abs(CameraCuts.wrapAngle(b.angle - a.angle))
+            #expect(delta < 0.25, "abrupt jump of \(delta) rad in one frame during tween")
+        }
+    }
+
+    /// Calm music never triggers rhythmic hard jumps, and burst cooldown blocks jumps.
+    @Test func calmAndBurstCooldownNeverJump() {
+        var calm = CameraCuts(seed: 5)
+        for beat in 0..<64 {
+            let frame = calm.step(
+                dt: 0.5,
+                moment: CameraCuts.Moment(
+                    beatBegan: true, downbeat: beat % 16 == 0, sectionStart: beat % 16 == 0,
+                    hardness: 0.9, calm: 0.8),
+                rate: 1)
+            #expect(!frame.cut)
+            #expect(calm.activeSequence == nil)
+        }
+        var cooled = CameraCuts(seed: 5)
+        let blocked = cooled.step(
+            dt: 1 / 60,
+            moment: CameraCuts.Moment(
+                beatBegan: true, downbeat: true, sectionStart: true,
+                beatsSinceBurst: CameraCuts.afterBurstBeats - 1, hardness: 0.9, calm: 0.1),
+            rate: 1)
+        #expect(!blocked.cut)
+        #expect(cooled.activeSequence == nil)
+    }
+
+    /// Identical seeds produce identical sequences; rate 0 resets and stays neutral.
+    @Test func cutsAreDeterministicAndRespectRateZero() {
+        let a = Self.runHardBeats(seed: 11, beats: 32)
+        let b = Self.runHardBeats(seed: 11, beats: 32)
+        #expect(a?.pattern == b?.pattern && a?.totalBeats == b?.totalBeats)
+        #expect(a?.frames.map(\.frame) == b?.frames.map(\.frame))
+        var off = CameraCuts(seed: 11)
+        let frame = off.step(
+            dt: 1 / 60,
+            moment: CameraCuts.Moment(
+                beatBegan: true, downbeat: true, sectionStart: true, hardness: 0.9, calm: 0.1),
+            rate: 0)
+        #expect(frame == CameraCuts.Frame())
+    }
+}

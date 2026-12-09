@@ -77,7 +77,7 @@ extension DirectorTests {
             let (from, to) = (before.camera, after.camera)
             if !to.cut {
                 #expect(abs(to.angle - from.angle) < 0.01, "camera angle at \(change)")
-                #expect(abs(to.above - from.above) < 0.01, "camera height at \(change)")
+                #expect(abs(to.elevation - from.elevation) < 0.01, "camera elevation at \(change)")
                 #expect(abs(to.distance - from.distance) < 0.01, "camera distance at \(change)")
             }
         }

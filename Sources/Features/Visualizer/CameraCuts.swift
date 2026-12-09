@@ -1,27 +1,28 @@
 import Foundation
 
-/// The camera's cuts and pushes (ADR 0250), beside the drift. Hard music can cut, in one
-/// frame, on a phrase's downbeat to another side, height or distance, and the camera pushes in
-/// slowly between cuts; music that doesn't cut, calm music among it, swings slowly in and out
-/// instead. With the song's map a section's start is preferred: a phrase's downbeat inside a
-/// section cuts at half its chance. A cut never lands with a burst or a comet, so not on a
-/// drop's first beat, nor within `afterBurstBeats` of a burst, nor while the flock gathers for
-/// a planned one, since those move the picture themselves. Values in, values out; its
-/// randomness is seeded by the track, apart from the director's, so turning the cuts on
-/// doesn't change the looks.
+/// The camera's rhythmic jump sequences, eased view tweens and pushes (ADR 0250, ADR 0256),
+/// beside the drift. Hard music runs beat-locked jump sequences across 16-, 32-, or 64-beat
+/// stretches (either a small step on beats 1–3 with an opposite-side jump on beat 4, or clean
+/// jumps every 4 beats). View changes outside a rhythmic sequence—section changes, non-hard
+/// music, and returning to baseline—ease smoothly over 0.35–0.75 s without clearing trails.
+/// A jump never lands with a burst or comet, within `afterBurstBeats` of a burst, or while
+/// the flock gathers for a planned event. Values in, values out; seeded by the track.
 struct CameraCuts {
-    /// What the renderer takes each frame: added to the orbit's angle, the share of the way to
-    /// looking down from above, what the camera's distance is multiplied by, and whether the
-    /// camera cut this frame, after which the trails start over.
+    /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
+    /// what the camera's distance is multiplied by, whether an instant rhythmic jump fired this
+    /// frame (after which trails start over), and whether a smooth tween is in progress.
     struct Frame: Equatable {
         var angle: Float = 0
-        var above: Float = 0
+        var elevation: Float = 0
         var distance: Float = 1
         var cut = false
+        var tweening = false
     }
 
     /// What the director tells it about this frame.
     struct Moment {
+        /// A beat began this frame.
+        var beatBegan = false
         /// A phrase's downbeat began this frame, and whether a section of the map starts there.
         var downbeat = false
         var sectionStart = false
@@ -35,7 +36,36 @@ struct CameraCuts {
         var calm: Float = 0
     }
 
-    /// A cut lands no sooner than this many beats after a burst.
+    /// The rhythmic beat pattern for a hard-music jump sequence.
+    enum Pattern: Equatable {
+        /// Small consistent step/nudge on beats 1–3 and an opposite-side jump on beat 4.
+        case nudgeAndFlip
+        /// Clean jump on beat 1 of every 4-beat bar.
+        case everyFourBeats
+    }
+
+    /// An active beat-locked jump sequence.
+    struct Sequence: Equatable {
+        var pattern: Pattern
+        var totalBeats: Int
+        var beatIndex: Int = 0
+        var sign: Float
+        var nudgeAngle: Float
+        var nudgeElevation: Float
+    }
+
+    private struct Tween: Equatable {
+        var fromAngle: Float
+        var deltaAngle: Float
+        var fromElevation: Float
+        var toElevation: Float
+        var fromDistance: Float
+        var toDistance: Float
+        var elapsed: Float = 0
+        var duration: Float
+    }
+
+    /// A jump lands no sooner than this many beats after a burst.
     static let afterBurstBeats: Float = 8
     /// The preparation over which the flock is gathering for a planned event.
     static let preparing: Float = 0.05
@@ -45,14 +75,25 @@ struct CameraCuts {
     static let pushSeconds: Float = 30
     static let calmPush: Float = 0.12
     static let calmPushSeconds: Float = 90
-    /// The distances a cut picks between, as shares of the directed distance, and the most it
-    /// rises toward looking down.
+    /// The distances a jump picks between, as shares of the directed distance.
     static let distances: ClosedRange<Float> = 0.7...1.3
-    static let highest: Float = 0.6
+    /// Rhythmic sequence lengths in beats.
+    static let sequenceLengths = [16, 32, 64]
+    /// Duration range for fast eased camera tweens, in seconds.
+    static let tweenSeconds: ClosedRange<Float> = 0.35...0.75
+    /// Elevation reach for hard rhythmic jumps and for gentle eased tweens, in radians.
+    static let maxElevation: Float = 0.75 * .pi
+    static let gentleElevation: Float = 0.45
+    /// Per-beat step range for `.nudgeAndFlip` on beats 1–3.
+    static let nudgeAngleRange: ClosedRange<Float> = 0.14...0.26
+    static let nudgeElevationRange: ClosedRange<Float> = 0.06...0.14
 
     private(set) var frame = Frame()
+    /// The active rhythmic jump sequence, if one is running.
+    private(set) var activeSequence: Sequence?
+    private var tween: Tween?
     private var random: SeededRandom
-    /// The distance and height the last cut set, which the push moves from.
+    /// The distance the last jump or tween set, which the push moves from.
     private var cutDistance: Float = 1
     private var sinceCut: Float = 0
     private var seconds: Float = 0
@@ -73,48 +114,81 @@ struct CameraCuts {
     /// is instead of jumping back to the front in one frame.
     mutating func reseed(_ seed: UInt32) {
         random = Self.random(seed)
+        activeSequence = nil
     }
 
-    /// Whether music this hard and calm cuts at all: hard, by the looks' range, and not calm.
+    /// Whether music this hard and calm runs rhythmic jump sequences at all.
     static func cuts(hardness: Float, calm: Float) -> Bool {
         calm < LookDirector.calmLooks
             && TrackCharacter.smooth(hardness, LookDirector.hardCuts) >= 0.5
     }
 
-    /// The frame for a step of `dt` at `moment`, cutting on its downbeat by `rate`, the chance
-    /// a section's start cuts, 0 for no cuts or pushes at all.
+    /// Wraps an angle in radians into `(-π, π]`.
+    static func wrapAngle(_ angle: Float) -> Float {
+        var wrapped = angle.truncatingRemainder(dividingBy: 2 * .pi)
+        if wrapped > .pi { wrapped -= 2 * .pi }
+        if wrapped <= -.pi { wrapped += 2 * .pi }
+        return wrapped
+    }
+
+    /// The frame for a step of `dt` at `moment`, cutting or tweening by `rate`, 0 for off.
     mutating func step(dt: Float, moment: Moment, rate: Float) -> Frame {
         seconds += dt
         sinceCut += dt
         frame.cut = false
+        frame.tweening = false
         guard rate > 0 else {
             frame = Frame()
             cutDistance = 1
+            activeSequence = nil
+            tween = nil
             return frame
         }
-        let cuts = Self.cuts(hardness: moment.hardness, calm: moment.calm)
-        cutting += ((cuts ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
-        if !cuts {
-            let share = SongCues.share(dt, Self.cuttingSeconds)
-            cutDistance += (1 - cutDistance) * share
-            frame.above -= frame.above * share
+        let isHard = Self.cuts(hardness: moment.hardness, calm: moment.calm)
+        cutting += ((isHard ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
+        let blocked =
+            moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
+            || moment.preparation >= Self.preparing
+
+        if blocked || !isHard, activeSequence != nil {
+            activeSequence = nil
+            startReturnTween()
         }
-        if cuts, moment.downbeat,
-            !moment.burst, moment.beatsSinceBurst >= Self.afterBurstBeats,
-            moment.preparation < Self.preparing,
-            random.next() < (moment.sectionStart ? rate : 0.5 * rate)
-        {
-            frame.cut = true
-            sinceCut = 0
-            // Another side, a third to two thirds of the way around, so the cut reads as one.
-            let turn = (1 + random.next()) / 3 * 2 * .pi
-            frame.angle = (frame.angle + (random.next() < 0.5 ? turn : -turn))
-                .truncatingRemainder(dividingBy: 2 * .pi)
-            frame.above = random.next() < 0.6 ? 0 : Self.highest * random.next()
-            cutDistance =
-                Self.distances.lowerBound
-                + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
+
+        if !isHard {
+            if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
+                startGentleTween()
+            } else if tween == nil {
+                let share = SongCues.share(dt, Self.cuttingSeconds)
+                cutDistance += (1 - cutDistance) * share
+                frame.elevation -= frame.elevation * share
+            }
+        } else if !blocked {
+            if var sequence = activeSequence {
+                if moment.beatBegan {
+                    sequence.beatIndex += 1
+                    if sequence.beatIndex >= sequence.totalBeats {
+                        activeSequence = nil
+                        startReturnTween()
+                    } else {
+                        applySequenceBeat(sequence)
+                        activeSequence = sequence
+                    }
+                }
+            } else if moment.downbeat {
+                if random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
+                    let sequence = makeSequence()
+                    applySequenceBeat(sequence)
+                    activeSequence = sequence
+                    tween = nil
+                } else if moment.sectionStart {
+                    startGentleTween()
+                }
+            }
         }
+
+        advanceTween(dt: dt)
+
         // Between cuts the camera closes in, eased out over the push; music that doesn't cut
         // swings slowly in and out instead.
         let x = min(sinceCut / Self.pushSeconds, 1)
@@ -122,5 +196,93 @@ struct CameraCuts {
         let swing = 1 - Self.calmPush * (0.5 - 0.5 * cos(2 * .pi * seconds / Self.calmPushSeconds))
         frame.distance = cutDistance * (swing + (pushed - swing) * cutting)
         return frame
+    }
+
+    private mutating func makeSequence() -> Sequence {
+        let lengthIndex = min(
+            Int(random.next() * Float(Self.sequenceLengths.count)),
+            Self.sequenceLengths.count - 1)
+        let pattern: Pattern = random.next() < 0.55 ? .nudgeAndFlip : .everyFourBeats
+        let sign: Float = random.next() < 0.5 ? 1 : -1
+        let nudgeAngle =
+            Self.nudgeAngleRange.lowerBound
+            + (Self.nudgeAngleRange.upperBound - Self.nudgeAngleRange.lowerBound) * random.next()
+        let nudgeElevation =
+            Self.nudgeElevationRange.lowerBound
+            + (Self.nudgeElevationRange.upperBound - Self.nudgeElevationRange.lowerBound)
+            * random.next()
+        return Sequence(
+            pattern: pattern, totalBeats: Self.sequenceLengths[lengthIndex], beatIndex: 0,
+            sign: sign, nudgeAngle: nudgeAngle, nudgeElevation: nudgeElevation)
+    }
+
+    private mutating func applySequenceBeat(_ sequence: Sequence) {
+        let beatInBar = sequence.beatIndex % 4
+        switch sequence.pattern {
+        case .nudgeAndFlip:
+            frame.cut = true
+            sinceCut = 0
+            if beatInBar < 3 {
+                frame.angle = Self.wrapAngle(frame.angle + sequence.sign * sequence.nudgeAngle)
+                frame.elevation = Self.wrapAngle(
+                    frame.elevation + sequence.sign * sequence.nudgeElevation)
+                cutDistance = max(Self.distances.lowerBound, cutDistance * 0.96)
+            } else {
+                // Beat 4: jump to the opposite side and shift elevation and distance.
+                frame.angle = Self.wrapAngle(frame.angle + .pi)
+                frame.elevation = Self.wrapAngle(
+                    -frame.elevation + (random.next() * 2 - 1) * 0.35)
+                cutDistance =
+                    Self.distances.lowerBound
+                    + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
+            }
+        case .everyFourBeats:
+            guard beatInBar == 0 else { return }
+            frame.cut = true
+            sinceCut = 0
+            let turn = (1 + random.next()) / 3 * 2 * .pi
+            frame.angle = Self.wrapAngle(frame.angle + (random.next() < 0.5 ? turn : -turn))
+            frame.elevation = (random.next() * 2 - 1) * Self.maxElevation
+            cutDistance =
+                Self.distances.lowerBound
+                + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
+        }
+    }
+
+    private mutating func startGentleTween() {
+        let duration =
+            Self.tweenSeconds.lowerBound
+            + (Self.tweenSeconds.upperBound - Self.tweenSeconds.lowerBound) * random.next()
+        let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
+        let targetElevation = (random.next() * 2 - 1) * Self.gentleElevation
+        let targetDistance: Float = 0.85 + 0.3 * random.next()
+        tween = Tween(
+            fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
+            toElevation: targetElevation, fromDistance: cutDistance, toDistance: targetDistance,
+            duration: duration)
+    }
+
+    private mutating func startReturnTween() {
+        let duration = (Self.tweenSeconds.lowerBound + Self.tweenSeconds.upperBound) * 0.5
+        tween = Tween(
+            fromAngle: frame.angle, deltaAngle: 0, fromElevation: frame.elevation,
+            toElevation: 0, fromDistance: cutDistance, toDistance: 1, duration: duration)
+    }
+
+    private mutating func advanceTween(dt: Float) {
+        guard var active = tween else { return }
+        active.elapsed = min(active.elapsed + dt, active.duration)
+        let progress = active.elapsed / max(active.duration, 1e-4)
+        let eased = progress * progress * (3 - 2 * progress)
+        frame.angle = Self.wrapAngle(active.fromAngle + active.deltaAngle * eased)
+        frame.elevation = active.fromElevation + (active.toElevation - active.fromElevation) * eased
+        cutDistance = active.fromDistance + (active.toDistance - active.fromDistance) * eased
+        if active.elapsed >= active.duration {
+            tween = nil
+            frame.tweening = false
+        } else {
+            tween = active
+            frame.tweening = true
+        }
     }
 }
