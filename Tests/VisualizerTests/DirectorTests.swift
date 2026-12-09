@@ -287,7 +287,7 @@ import Testing
         #expect(abs(samples - Int(60 / beat)) <= 1, "\(samples) samples in 60 s")
     }
 
-    /// A new track starts the beat over: the last one's lock and count say nothing of it.
+    /// A new track starts the beat over: the last one's lock, count and level say nothing of it.
     @Test func aNewTrackStartsTheBeatOver() {
         var director = Director()
         var shaping = AudioShaping()
@@ -300,8 +300,11 @@ import Testing
                 features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base)
         }
         #expect(director.clock.isLocked && director.clock.beats > 16)
+        #expect(director.heard != nil)
         director.startTrack(VisualizedTrack(title: "next", artist: nil, genre: nil))
         #expect(!director.clock.isLocked && director.clock.beats == 0)
+        // The level heard eases from the new track's first frame, not the last track's.
+        #expect(director.heard == nil)
     }
 
     @Test func aNewTrackSnapsNoValue() {
