@@ -110,23 +110,6 @@ extension FlockShaders {
 
         constant float rasterScale = \(FlockRenderer.rasterScale);
 
-        // The pixel at `at`, in pixels from the top left, into the scene's accumulator: its
-        // light added to the three planes, each a whole scene of counts.
-        static void addLight(device atomic_uint *scene, float2 at, half3 color, float2 size) {
-            if (any(at < 0.0) || any(at >= size)) return;
-            uint pixel = uint(at.y) * uint(size.x) + uint(at.x);
-            uint plane = uint(size.x) * uint(size.y);
-            uint3 add = uint3(float3(color) * rasterScale + 0.5);
-            if (add.r > 0u) atomic_fetch_add_explicit(&scene[pixel], add.r, memory_order_relaxed);
-            if (add.g > 0u) {
-                atomic_fetch_add_explicit(&scene[plane + pixel], add.g, memory_order_relaxed);
-            }
-            if (add.b > 0u) {
-                atomic_fetch_add_explicit(&scene[2u * plane + pixel], add.b,
-                                          memory_order_relaxed);
-            }
-        }
-
         // The speed past which a slow trail thins, in frame heights a second (ADR 0251).
         constant float trailReach = \(FlockRenderer.trailReach);
 
@@ -181,49 +164,6 @@ extension FlockShaders {
             out.color = half3(float3(lights[id].rgb)
                               * (u.look.x * weight * trailLight(pixels, u) / max(pixels, 1.0)));
             return out;
-        }
-
-        // The slow trails `trailVertex` draws, drawn in a compute pass into their own
-        // accumulator instead (ADR 0251), which the last pass reads, fades and writes back:
-        // `trailLight`'s light spread over the pixels whose centers the segment passes along
-        // its longer axis, or put on its head's pixel when it passes none. `range` is the
-        // trailing share: its first particle and count.
-        kernel void rasterTrails(const device float4 *positions [[buffer(0)]],
-                                 const device float4 *velocities [[buffer(1)]],
-                                 constant FlockUniforms &u [[buffer(2)]],
-                                 constant uint2 &range [[buffer(3)]],
-                                 const device float4 *previous [[buffer(4)]],
-                                 const device half4 *lights [[buffer(5)]],
-                                 device atomic_uint *trails [[buffer(6)]],
-                                 uint index [[thread_position_in_grid]]) {
-            if (index >= range.y) return;
-            uint id = (range.x + index) % uint(u.grid.w);
-            float4 stored = positions[id];
-            float speed = length(velocities[id].xyz);
-            float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
-                * exp2(-u.trail.z * fract(stored.w * 6151.0));
-            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
-            float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
-            if (weight <= 1e-3 || head.w <= 0.0 || tail.w <= 0.0) return;
-            float2 size = u.view.xy;
-            float2 a = float2(head.x / head.w * 0.5 + 0.5, 0.5 - head.y / head.w * 0.5) * size;
-            float2 b = float2(tail.x / tail.w * 0.5 + 0.5, 0.5 - tail.y / tail.w * 0.5) * size;
-            float2 span = a - b;
-            bool across = abs(span.x) >= abs(span.y);
-            float from = across ? b.x : b.y;
-            float to = across ? a.x : a.y;
-            uint steps = uint(abs(floor(to - 0.5) - floor(from - 0.5)));
-            steps = min(steps, uint(largestSprite));
-            float3 light = float3(lights[id].rgb)
-                * (u.look.x * weight * trailLight(length(span), u) / float(max(steps, 1u)));
-            if (steps == 0u) {
-                addLight(trails, a, half3(light), size);
-                return;
-            }
-            for (uint step = 0; step < steps; step++) {
-                addLight(trails, b + span * ((float(step) + 0.5) / float(steps)), half3(light),
-                         size);
-            }
         }
 
         struct SpritePoint {
@@ -329,7 +269,7 @@ extension FlockShaders {
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
-                                     device uint *trails [[buffer(3)]]) {
+                                     const device uint *trails [[buffer(3)]]) {
             float2 pixel = in.position.xy;
             float2 bend = float2(0.0);
             float3 orbLight = float3(0.0);
@@ -385,16 +325,11 @@ extension FlockShaders {
                                               : scene.sample(sceneSampler, at).rgb;
                 }
                 if (u.trail.w > 0.5 && u.raster.w > 0.5) {
-                    // The rasterized trails, faded by u.raster.z for the next frame.
+                    // The trails drawn in tiles, faded there.
                     uint plane = uint(size.x) * uint(size.y);
                     uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
-                    uint3 held = uint3(trails[index], trails[plane + index],
-                                       trails[2u * plane + index]);
-                    sampled += float3(held) * (1.0 / rasterScale);
-                    uint3 kept = uint3(float3(held) * u.raster.z);
-                    trails[index] = kept.r;
-                    trails[plane + index] = kept.g;
-                    trails[2u * plane + index] = kept.b;
+                    sampled += float3(trails[index], trails[plane + index],
+                                      trails[2u * plane + index]) * (1.0 / rasterScale);
                 } else if (u.trail.w > 0.5) {
                     sampled += u.draw.z > 0.5 ? trail.sample(sharpSampler, at).rgb
                                               : trail.sample(sceneSampler, at).rgb;

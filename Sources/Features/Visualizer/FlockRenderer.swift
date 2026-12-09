@@ -128,7 +128,7 @@ final class FlockRenderer {
     private let countPipeline: MTLComputePipelineState
     /// The lines drawn tile by tile in compute (ADR 0251).
     private let lineTiles: LineTiles
-    private let trailRasterPipeline: MTLComputePipelineState
+    private let trailTiles: LineTiles
     /// Whether the lines may be drawn in compute: on an Apple GPU, or the tests' say.
     var rasterizes: Bool
     /// The slow trails' accumulator while the rasterizer draws them, in place of `slowTrails`.
@@ -287,10 +287,11 @@ final class FlockRenderer {
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
             function: try function("countOccupied"))
-        trailRasterPipeline = try device.makeComputePipelineState(
-            function: try function("rasterTrails"))
         rasterizes = device.supportsFamily(.apple1)
-        lineTiles = try LineTiles(device: device, library: library, particles: particleCount)
+        lineTiles = try LineTiles(
+            device: device, library: library, particles: particleCount, kind: .particles)
+        trailTiles = try LineTiles(
+            device: device, library: library, particles: particleCount, kind: .trails)
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -384,6 +385,7 @@ final class FlockRenderer {
             try seed()
             // Last, so a failure before it leaves the tiles sized for the particles kept.
             try lineTiles.rebuild(particles: count)
+            try trailTiles.rebuild(particles: count)
             // The slow trails' lines were the old particles'.
             slowTrailsClear = true
             sinceTrail = .infinity
@@ -497,7 +499,7 @@ final class FlockRenderer {
             pass("particles", commands) { commands in
                 tiled = lineTiles.encode(
                     on: commands, uniforms: &lineUniforms,
-                    particles: (positions, velocities, previous, lights, particleCount),
+                    particles: (positions, velocities, previous, lights), count: particleCount,
                     width: scene.width, height: scene.height)
             }
         }
@@ -640,26 +642,19 @@ final class FlockRenderer {
         }
         slowTrailsClear = false
         guard let trailRaster else { return }
-        uniforms.raster.z = dt > 0 ? exp(-dt / ambience.trailSeconds) : 1
         uniforms.raster.w = 1
-        guard draws && dt > 0 else { return }
-        let count = min(trailing, particleCount)
-        var range = SIMD2<UInt32>(
-            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)),
-            UInt32(count))
+        // A step of zero neither fades the trails nor adds to them.
+        guard dt > 0 else { return }
+        let count = draws ? min(trailing, particleCount) : 0
+        let range = SIMD2<UInt32>(
+            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
         var trailUniforms = uniforms
+        trailUniforms.raster.z = exp(-dt / ambience.trailSeconds)
         pass("slow trails", commands) { commands in
-            guard let encoder = commands.makeComputeCommandEncoder() else { return }
-            encoder.setComputePipelineState(trailRasterPipeline)
-            encoder.setBuffer(positions, offset: 0, index: 0)
-            encoder.setBuffer(velocities, offset: 0, index: 1)
-            encoder.setBytes(&trailUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            encoder.setBytes(&range, length: MemoryLayout<SIMD2<UInt32>>.size, index: 3)
-            encoder.setBuffer(previous, offset: 0, index: 4)
-            encoder.setBuffer(lights, offset: 0, index: 5)
-            encoder.setBuffer(trailRaster, offset: 0, index: 6)
-            dispatch(encoder, trailRasterPipeline, threads: count)
-            encoder.endEncoding()
+            trailTiles.encode(
+                on: commands, uniforms: &trailUniforms,
+                particles: (positions, velocities, previous, lights), count: count,
+                width: scene.width, height: scene.height, range: range, trails: trailRaster)
         }
     }
 

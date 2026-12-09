@@ -32,6 +32,24 @@ extension FlockShaders {
             return (uint2(u.view.xy) + tileSide - 1u) / tileSide;
         }
 
+        // Counts `line` into every tile it can fall in.
+        static void countLine(TileLine line, device atomic_uint *counts,
+                              constant FlockUniforms &u) {
+            uint2 tiles = tilesOf(u);
+            int4 span = tileSpan(line, tiles);
+            for (int y = span.y; y <= span.w; y++) {
+                for (int x = span.x; x <= span.z; x++) {
+                    atomic_fetch_add_explicit(&counts[uint(y) * tiles.x + uint(x)], 1u,
+                                              memory_order_relaxed);
+                }
+            }
+        }
+
+        // A point in clip space as pixels from the scene's top left.
+        static float2 scenePixel(float4 clip, constant FlockUniforms &u) {
+            return float2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5) * u.view.xy;
+        }
+
         // Works out each particle's line, as `drawVertex` draws it, and counts it into every
         // tile it can fall in.
         kernel void tileLines(const device float4 *positions [[buffer(0)]],
@@ -41,31 +59,71 @@ extension FlockShaders {
                               const device half4 *lights [[buffer(5)]],
                               device TileLine *lines [[buffer(6)]],
                               device atomic_uint *counts [[buffer(7)]],
+                              constant uint &lineCount [[buffer(13)]],
                               uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+            if (id >= lineCount) return;
             Streak streak = streakOf(id, positions, velocities, previous, lights, u);
             TileLine line;
             line.color = half4(0.0h);
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
             if (streak.drawn && any(streak.color != 0.0h)) {
-                float2 size = u.view.xy;
-                line.head = float2(streak.head.x / streak.head.w * 0.5 + 0.5,
-                                   0.5 - streak.head.y / streak.head.w * 0.5) * size;
-                line.tail = streak.still ? line.head
-                    : float2(streak.tail.x / streak.tail.w * 0.5 + 0.5,
-                             0.5 - streak.tail.y / streak.tail.w * 0.5) * size;
+                line.head = scenePixel(streak.head, u);
+                line.tail = streak.still ? line.head : scenePixel(streak.tail, u);
                 line.color = half4(streak.color, 1.0h);
-                uint2 tiles = tilesOf(u);
-                int4 span = tileSpan(line, tiles);
-                for (int y = span.y; y <= span.w; y++) {
-                    for (int x = span.x; x <= span.z; x++) {
-                        atomic_fetch_add_explicit(&counts[uint(y) * tiles.x + uint(x)], 1u,
-                                                  memory_order_relaxed);
-                    }
-                }
+                countLine(line, counts, u);
             }
             lines[id] = line;
+        }
+
+        // The first and last pixel, along its longer axis, whose center `line` passes.
+        static int2 centersPassed(TileLine line) {
+            float2 span = line.head - line.tail;
+            bool across = abs(span.x) >= abs(span.y);
+            float from = across ? line.tail.x : line.tail.y;
+            float to = across ? line.head.x : line.head.y;
+            return int2(int(ceil(min(from, to) - 0.5)), int(ceil(max(from, to) - 0.5)) - 1);
+        }
+
+        // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
+        // frame: `trailLight`'s light spread over the pixels it passes, or on its head's
+        // pixel, as a still line, when it passes none. `range` is the trailing share: its
+        // first particle and count.
+        kernel void trailLines(const device float4 *positions [[buffer(0)]],
+                               const device float4 *velocities [[buffer(1)]],
+                               constant FlockUniforms &u [[buffer(2)]],
+                               constant uint2 &range [[buffer(3)]],
+                               const device float4 *previous [[buffer(4)]],
+                               const device half4 *lights [[buffer(5)]],
+                               device TileLine *lines [[buffer(6)]],
+                               device atomic_uint *counts [[buffer(7)]],
+                               constant uint &lineCount [[buffer(13)]],
+                               uint index [[thread_position_in_grid]]) {
+            if (index >= lineCount) return;
+            uint id = (range.x + index) % uint(u.grid.w);
+            float4 stored = positions[id];
+            float speed = length(velocities[id].xyz);
+            float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
+                * exp2(-u.trail.z * fract(stored.w * 6151.0));
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
+            TileLine line;
+            line.color = half4(0.0h);
+            line.head = float2(-1.0);
+            line.tail = float2(-1.0);
+            if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
+                line.head = scenePixel(head, u);
+                line.tail = scenePixel(tail, u);
+                float pixels = length(line.head - line.tail);
+                int2 passed = centersPassed(line);
+                int steps = min(passed.y - passed.x + 1, int(largestSprite));
+                if (steps <= 0) line.tail = line.head;
+                line.color = half4(half3(float3(lights[id].rgb)
+                                         * (u.look.x * weight * trailLight(pixels, u)
+                                            / float(max(steps, 1)))), 1.0h);
+                countLine(line, counts, u);
+            }
+            lines[index] = line;
         }
 
         // The tiles' counts made into where each tile's list starts, by one threadgroup: each
@@ -111,8 +169,9 @@ extension FlockShaders {
                                 device atomic_uint *cursors [[buffer(7)]],
                                 device uint *list [[buffer(8)]],
                                 constant uint &capacity [[buffer(9)]],
+                                constant uint &lineCount [[buffer(13)]],
                                 uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
+            if (id >= lineCount) return;
             TileLine line = lines[id];
             if (line.color.w == 0.0h) return;
             uint2 tiles = tilesOf(u);
@@ -122,6 +181,45 @@ extension FlockShaders {
                     uint slot = atomic_fetch_add_explicit(&cursors[uint(y) * tiles.x + uint(x)], 1u,
                                                           memory_order_relaxed);
                     if (slot < capacity) list[slot] = id;
+                }
+            }
+        }
+
+        // A tile's lines from its list, their light added up in `light`: three planes of a
+        // tile's fixed-point counts.
+        static void addTileLines(threadgroup atomic_uint *light, const device TileLine *lines,
+                                 const device uint *list, uint from, uint end, float2 origin,
+                                 uint lane) {
+            for (uint at = from + lane; at < end; at += tileThreads) {
+                TileLine line = lines[list[at]];
+                uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
+                float2 span = line.head - line.tail;
+                // The pixels whose centers the line passes along its longer axis, as the
+                // hardware lights them, those in this tile; a still line's one pixel.
+                bool across = abs(span.x) >= abs(span.y);
+                float from = across ? line.tail.x : line.tail.y;
+                float to = across ? line.head.x : line.head.y;
+                float start = across ? origin.x : origin.y;
+                int2 passed = centersPassed(line);
+                int first = max(passed.x, int(start));
+                int last = min(passed.y, int(start) + int(tileSide) - 1);
+                if (all(span == 0.0)) {
+                    first = int(floor(from));
+                    last = first;
+                }
+                for (int step = first; step <= last; step++) {
+                    float2 at = all(span == 0.0) ? line.head
+                        : line.tail + span * ((float(step) + 0.5 - from) / (to - from));
+                    float2 local = floor(at) - origin;
+                    if (across) local.x = float(step) - origin.x;
+                    else local.y = float(step) - origin.y;
+                    if (any(local < 0.0) || any(local >= float(tileSide))) continue;
+                    uint pixel = uint(local.y) * tileSide + uint(local.x);
+                    atomic_fetch_add_explicit(&light[pixel], add.r, memory_order_relaxed);
+                    atomic_fetch_add_explicit(&light[tileSide * tileSide + pixel], add.g,
+                                              memory_order_relaxed);
+                    atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + pixel], add.b,
+                                              memory_order_relaxed);
                 }
             }
         }
@@ -143,39 +241,8 @@ extension FlockShaders {
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint number = tile.y * tiles.x + tile.x;
-            uint end = min(cursors[number], capacity);
-            float2 origin = float2(tile * tileSide);
-            for (uint at = starts[number] + lane; at < end; at += tileThreads) {
-                TileLine line = lines[list[at]];
-                uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
-                float2 span = line.head - line.tail;
-                // The pixels whose centers the line passes along its longer axis, as the
-                // hardware lights them, those in this tile; a still particle's one pixel.
-                bool across = abs(span.x) >= abs(span.y);
-                float from = across ? line.tail.x : line.tail.y;
-                float to = across ? line.head.x : line.head.y;
-                float start = across ? origin.x : origin.y;
-                int first = max(int(ceil(min(from, to) - 0.5)), int(start));
-                int last = min(int(ceil(max(from, to) - 0.5)) - 1, int(start) + int(tileSide) - 1);
-                if (all(span == 0.0)) {
-                    first = int(floor(from));
-                    last = first;
-                }
-                for (int step = first; step <= last; step++) {
-                    float2 at = all(span == 0.0) ? line.head
-                        : line.tail + span * ((float(step) + 0.5 - from) / (to - from));
-                    float2 local = floor(at) - origin;
-                    if (across) local.x = float(step) - origin.x;
-                    else local.y = float(step) - origin.y;
-                    if (any(local < 0.0) || any(local >= float(tileSide))) continue;
-                    uint pixel = uint(local.y) * tileSide + uint(local.x);
-                    atomic_fetch_add_explicit(&light[pixel], add.r, memory_order_relaxed);
-                    atomic_fetch_add_explicit(&light[tileSide * tileSide + pixel], add.g,
-                                              memory_order_relaxed);
-                    atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + pixel], add.b,
-                                              memory_order_relaxed);
-                }
-            }
+            addTileLines(light, lines, list, starts[number], min(cursors[number], capacity),
+                         float2(tile * tileSide), lane);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint2 size = uint2(scene.get_width(), scene.get_height());
             for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
@@ -188,6 +255,46 @@ extension FlockShaders {
                     atomic_load_explicit(&light[2u * tileSide * tileSide + pixel],
                                          memory_order_relaxed));
                 scene.write(half4(half3(held * (1.0 / rasterScale)), 1.0h), at);
+            }
+        }
+
+        // One threadgroup a tile of the slow trails' counts, three planes the size of the
+        // scene that hold the trails from frame to frame: the tile's counts faded by
+        // u.raster.z, its new segments added, and written back for the last pass to read.
+        kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
+                                const device uint *cursors [[buffer(7)]],
+                                const device uint *list [[buffer(8)]],
+                                constant uint &capacity [[buffer(9)]],
+                                const device uint *starts [[buffer(10)]],
+                                constant FlockUniforms &u [[buffer(2)]],
+                                device uint *trails [[buffer(14)]],
+                                uint2 tile [[threadgroup_position_in_grid]],
+                                uint2 tiles [[threadgroups_per_grid]],
+                                uint lane [[thread_index_in_threadgroup]]) {
+            threadgroup atomic_uint light[3u * tileSide * tileSide];
+            uint2 size = uint2(u.view.xy);
+            uint plane = size.x * size.y;
+            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+                uint pixel = index % (tileSide * tileSide);
+                uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
+                uint held = 0u;
+                if (all(at < size)) {
+                    uint kept = trails[index / (tileSide * tileSide) * plane + at.y * size.x + at.x];
+                    held = uint(float(kept) * u.raster.z);
+                }
+                atomic_store_explicit(&light[index], held, memory_order_relaxed);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint number = tile.y * tiles.x + tile.x;
+            addTileLines(light, lines, list, starts[number], min(cursors[number], capacity),
+                         float2(tile * tileSide), lane);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+                uint pixel = index % (tileSide * tileSide);
+                uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
+                if (any(at >= size)) continue;
+                trails[index / (tileSide * tileSide) * plane + at.y * size.x + at.x] =
+                    atomic_load_explicit(&light[index], memory_order_relaxed);
             }
         }
         """
