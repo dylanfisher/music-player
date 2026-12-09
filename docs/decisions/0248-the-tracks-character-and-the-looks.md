@@ -23,13 +23,18 @@ is.
   techno, hard techno, trance, drum and bass, dubstep, rock, metal, pop, jazz, classical),
   each with its words and a prior. The genre and the styles are matched against it, longest
   phrase first, and never the artist or the title: a word there says nothing of the sound
-  ("peakgabber" makes ambient music). Several families average; none gives no prior.
+  ("peakgabber" makes ambient music). Within one item of a tag the last family named is the
+  one, as a compound's head word says what it is ("Drone Metal" is metal); the families of
+  several items ("House/Techno") average; none gives no prior. A tag is read to its first
+  1000 characters.
   `VisualizedTrack.styles` comes from the index's MOOD column, where YATE writes Discogs
   styles.
 - **The sound.** The onset rate, the tempo lock and BPM, the level, the low bands, the
   intensity's span and the drops heard give traits of their own. With a prior, the character
   follows the sound over 40 s; with none, or once the sound contradicts the tag by 0.35 after
-  15 s, over 12 s. The sound overrules a tag the audio contradicts.
+  15 s, over 12 s; past that, over half as long as it has been heard, so it is the whole
+  track's. The drops can't contradict a tag before a drop is heard. The sound overrules a tag
+  the audio contradicts.
 
 The log says what the tags gave, and each later move of 0.15 or more. The readout shows it.
 
@@ -50,14 +55,16 @@ character (`LookDirector`):
   lattice (lines of a grid along three axes), mirror (one to three planes or an n-fold turn, a kaleidoscope),
   rings (stacked about an axis), columns, and takeover (the camera zoomed into a full field
   drawn with larger sprites; it ends on a downbeat by gathering into a frame-filling
-  formation). Never the formation it has or the one before. Lattice and columns are hard
-  looks, which a calm track (calm over 0.6) never gets.
+  formation in two beats, or for a calm track over its slow ease, with no snap). Never the
+  formation it has or the one before, so a burst never takes over right after a takeover.
+  Lattice and columns are hard looks, which a calm track (calm over 0.6) never gets.
 - **Palette**: the orbs' hues; mono, gray with Mono Accents (2%) of particles in one bright
   saturated hue, which show as streaks; tracer, dark with the fastest particles hot and
   saturated, judged by the speed over the top speed unclamped, since the soft limits and hits
   let most of the flock past it; duotone by crowding;
   ember by speed; a hue by the direction of travel. Tracer is a hard look. A palette cross-fades
-  and doesn't change again until it has.
+  on its own clock and doesn't change again until it has: a change of look meanwhile leaves
+  the fade going, and a palette the panel fixes waits for its end.
 - **Brightness law**: each particle's light is (k + 1) xᵏ of its own number x, whose mean is 1:
   even (k = 0), power (k = 5, most faint and a few very bright) and bright (k = 0.5, most
   bright), bright weighted most.
@@ -98,3 +105,76 @@ picks; the takeover is exempt from the upper occupancy bound, since filling the 
 it is for. The uniforms grow by five float4s. The genre table and the weights are guesses to be
 tuned against the owner's library; 99i's song map can later replace the live character with
 one known from the first second.
+
+## Tuned on the owner's music (99h2)
+
+The rules above were guesses, tuned against generated stand-ins. They are now tuned against
+four real tracks: "Breathe" (breakbeat with drops), a Liebing remix (hard techno), "Powder
+Fog" and "Untitled 12" (ambient, the second 48 minutes).
+
+**The harness.** `FlockTrackTests` runs only when `VISUALIZER_TRACK` names a file. It decodes
+the track with the app's own `FileDecoder`, mixes it to mono at its rate as the tap does, and
+feeds `LiveAnalyzer`, the shaping and the director at 120 frames a second without drawing; the
+48-minute track runs in about 23 s. It reads the genre and styles with the app's metadata
+reader and seeds each track as the app would at the epoch. It writes a summary, a timeline
+and a chart under `.build/visualizer-track/<name>/`. `VISUALIZER_STILLS` draws stills at 300k
+particles through the renderer, `looks` for one after each change of look, or seconds.
+`VISUALIZER_TRACK=pattern`, `ambient` or `hard` runs a stand-in for 300 s instead.
+
+**The reference folder.** The tracks are read-only copies in
+`~/Library/Caches/MusicPlayer/visualizer-reference/` on the build Mac. Nothing reads them from
+the NAS, nothing writes there, nothing plays aloud, and nothing that could rebuild the audio
+goes into the repo: the outputs are measures and pictures, under `.build/`.
+
+**What the tracks showed.** The ambient tracks are mastered as loud, with as much bass, as the
+rest (level 0.8 to 0.9, low bands 0.5 to 0.76); only the onset rate tells them apart, 1.7 and
+2.4 a second against "Breathe"'s 6.7 and the remix's 12.8. A rolling bass on the offbeats made
+the old tempo vote flip between tempos. The remix's breakdown leaves the bass up, so no
+breakdown is detected and its return is a lull of the kick. The stand-ins now read at these
+levels.
+
+**What changed.**
+
+- The tempo is voted from the pairs of recent onsets, each pair's interval explained by a
+  candidate beat past chance, half beats at half weight, near 128 BPM preferred within
+  0.4 octave. Six steady votes lock it on the grid with the most onsets. It unlocks only after
+  five misfits with the vote also gone.
+- Once locked, the flock's kick lands on each beat a low onset was heard within two beats of.
+- Busy music (2.5 to 5.5 onsets a second) is what can be hard or fast. Calm is 0.8 of not
+  busy and 0.1 each of quiet level and bass; a locked tempo says nothing of calm.
+- The intensity weighs the onsets as much as the level (0.35, 0.3 low, 0.35 onsets), its quiet
+  and loud mixes at 0.55 and 0.75. Its rise is over a trough that follows over three beats, as
+  a share of the track's span, at least 0.25.
+- An entrance alone doesn't burst. The kick back after a lull bursts: the fast intensity
+  0.2 over its value 4 beats before and 0.2 over the lull's of the last 32 beats, 30 s into a
+  track that isn't calm. A drop bursts only after a breakdown that held two beats past its
+  start: the remix's outro falls for under one.
+- A comeback's hand-off rises over 0.1 s, so a second one doesn't jump the values.
+- A calm track holds a full, slow field up to a drive 0.4 higher, and one calm enough to slow
+  gains up to a stop of light.
+- Hard music leans away from ribbons and the field and gets at least five orbs: four rings
+  around four orbs clumped under its kick.
+
+**Before and after.** Mean directed top speed, as a share of the panel's.
+
+| Track | Tempo | Character | Intensity p5 to p95 | Bursts | Comets | Top speed |
+|---|---|---|---|---|---|---|
+| Liebing, before | 133.3 BPM at 21.8 s, locked 25% | hard | 0.70 to 1 | none | 16 | 0.98 |
+| Liebing, after | 126.9 BPM at 20.9 s, locked 97% | hard from 0 s | 0.78 to 1 | 5:09 (the return) | 17 | 0.99 |
+| "Breathe", before | 107.5 BPM at 11.1 s, locked 14% | hard from 241 s | 0.29 to 1 | none | 8 | 0.77 |
+| "Breathe", after | 107.5 BPM at 11.1 s, locked 55% | neither | 0.12 to 1 | 0:38, 1:21, 2:08, 3:23 | 6 | 0.61 |
+| "Powder Fog", before | 84.7 BPM at 136 s | calm 0.96 | 0.30 to 0.99 | none | 14 | 0.70 |
+| "Powder Fog", after | 84.7 BPM at 136 s | calm from 0 s | 0.23 to 0.48 | none | none | 0.08 |
+| "Untitled 12", before | 97.3 BPM at 18.3 s | hard from 1374 s | 0.79 to 0.99 | none | 66 | 0.86 |
+| "Untitled 12", after | 97.3 BPM at 18.3 s | calm from 12 s | 0.30 to 0.89 | none | none | 0.21 |
+
+The remix's kick lands on 97% of its beats, none off them. The ambient tracks run at 8% and
+21% of its pace, fully spread, a stop brighter, and pick no hard look; they may take over,
+slowly. The remix leans to mirror, sheets, rings and vortex in heading, mono and ember;
+"Powder Fog" to shells, fields and sheets in hues; "Untitled 12" to fields, mirror and shells
+in duotone.
+
+Still reading wrong: the remix locks only once its kick enters at 0:17, and its columns don't
+read as columns under the kick. "Breathe"'s burst at 2:08 sits on a slow build, not a plain
+change. A director held to rings around a ring of orbs still dips under the clump line about
+three times in two and a half minutes of hard techno, so that test allows three.
