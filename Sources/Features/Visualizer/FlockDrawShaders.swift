@@ -127,14 +127,26 @@ extension FlockShaders {
             }
         }
 
+        // The speed past which a slow trail thins, in frame heights a second (ADR 0251).
+        constant float trailReach = \(FlockRenderer.trailReach);
+
+        // The light a slow trail lays down this frame against the particle's own, for a
+        // segment `pixels` long: light for the frame's time, the trail's share of the
+        // particle's, spread along it, so a second of trail holds the same light at any frame
+        // rate and a fast particle's lies thinner, not brighter in all; but no more on a
+        // pixel than a crossing at the speed it thins from, so a slow or still particle
+        // doesn't pile light up on its own pixel.
+        static float trailLight(float pixels, constant FlockUniforms &u) {
+            return min(pixels, u.motion.x * u.view.y * trailReach);
+        }
+
         // A slow trail (ADR 0248): a one-pixel line from where the particle was last frame,
         // into the trail's own picture, which fades on its own clock. Its light falls to
         // nothing as the particle speeds up, so fast music leaves none and nothing reads as a
-        // glow, and each particle's is fainter, so shorter, by its own number. A line drawn
-        // across a pixel adds about the trail's share of the particle's light, whatever its
-        // speed, so a second of trail holds the same light at any frame rate: a line under a
-        // pixel long lights its pixel about as often as it is long. The particles drawn are the
-        // trailing share, picked by the draw's range.
+        // glow, and each particle's is fainter, so shorter, by its own number. Its light
+        // is `trailLight`'s, spread over the line; a line under a pixel lights the pixel
+        // its head is in, as a particle at rest does. The particles drawn are the trailing
+        // share, picked by the draw's range.
         vertex DrawPoint trailVertex(const device float4 *positions [[buffer(0)]],
                                      const device float4 *velocities [[buffer(1)]],
                                      constant FlockUniforms &u [[buffer(2)]],
@@ -154,17 +166,28 @@ extension FlockShaders {
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
             }
+            float2 half_view = u.view.xy * 0.5;
+            float2 span = (head.xy / head.w - tail.xy / tail.w) * half_view;
+            float pixels = length(span);
+            if (pixels < 1.0) {
+                // As `streakOf` draws a particle at rest: its head's pixel and no other.
+                float2 way = pixels > 1e-4 ? span / pixels : float2(1.0, 0.0);
+                float2 pixel = (floor((head.xy / head.w + 1.0) * half_view) + 0.5) / half_view
+                    - 1.0;
+                head = float4(pixel * head.w, head.z, head.w);
+                tail = float4((pixel - 0.75 * way / half_view) * head.w, head.z, head.w);
+            }
             out.position = (corner & 1u) ? tail : head;
-            out.color = half3(float3(lights[id].rgb) * (u.look.x * weight));
+            out.color = half3(float3(lights[id].rgb)
+                              * (u.look.x * weight * trailLight(pixels, u) / max(pixels, 1.0)));
             return out;
         }
 
         // The slow trails `trailVertex` draws, drawn in a compute pass into their own
-        // accumulator instead (ADR 0251), which the last pass reads, fades and writes back.
-        // A segment lights a pixel each time it crosses into one along its longer axis, as a
-        // line lights the pixels whose centers it passes, so one under a pixel long lights
-        // its pixel about as often as it is long, and a second of trail holds the same light
-        // at any frame rate. `range` is the trailing share: its first particle and count.
+        // accumulator instead (ADR 0251), which the last pass reads, fades and writes back:
+        // `trailLight`'s light spread over the pixels whose centers the segment passes along
+        // its longer axis, or put on its head's pixel when it passes none. `range` is the
+        // trailing share: its first particle and count.
         kernel void rasterTrails(const device float4 *positions [[buffer(0)]],
                                  const device float4 *velocities [[buffer(1)]],
                                  constant FlockUniforms &u [[buffer(2)]],
@@ -182,7 +205,6 @@ extension FlockShaders {
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
             if (weight <= 1e-3 || head.w <= 0.0 || tail.w <= 0.0) return;
-            half3 color = half3(float3(lights[id].rgb) * (u.look.x * weight));
             float2 size = u.view.xy;
             float2 a = float2(head.x / head.w * 0.5 + 0.5, 0.5 - head.y / head.w * 0.5) * size;
             float2 b = float2(tail.x / tail.w * 0.5 + 0.5, 0.5 - tail.y / tail.w * 0.5) * size;
@@ -192,8 +214,15 @@ extension FlockShaders {
             float to = across ? a.x : a.y;
             uint steps = uint(abs(floor(to - 0.5) - floor(from - 0.5)));
             steps = min(steps, uint(largestSprite));
+            float3 light = float3(lights[id].rgb)
+                * (u.look.x * weight * trailLight(length(span), u) / float(max(steps, 1u)));
+            if (steps == 0u) {
+                addLight(trails, a, half3(light), size);
+                return;
+            }
             for (uint step = 0; step < steps; step++) {
-                addLight(trails, b + span * ((float(step) + 0.5) / float(steps)), color, size);
+                addLight(trails, b + span * ((float(step) + 0.5) / float(steps)), half3(light),
+                         size);
             }
         }
 

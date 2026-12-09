@@ -190,6 +190,9 @@ final class FlockRenderer {
     /// moving about a pixel a frame, as the slowest do on a 5K or 6K screen, would otherwise
     /// light two at half light each (ADR 0251).
     static let stillPixels: Float = 1.5
+    /// The speed past which a slow trail lies thinner, in frame heights a second: a pixel a
+    /// frame at 60 frames a second on 1080 rows (ADR 0251).
+    static let trailReach: Float = 60.0 / 1080
     var slowTrailsClear = true
     private var sinceTrail = Float.infinity
     private let trailPass = MTLRenderPassDescriptor()

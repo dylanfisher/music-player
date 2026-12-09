@@ -261,35 +261,49 @@ import simd
         #expect(after < 0.2 * held, "\(after) after the rebuild, \(held) before")
     }
 
+    /// A second of trails at `fps` frames a second, the flock between `speed` and 0.9 of it,
+    /// summed over the trails' picture, at 1280 by 720 with `rasterizes` as asked.
+    static func trailLight(fps: Float, speed: Float = 0.4, rasterizes: Bool = true) throws
+        -> Float
+    {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.rasterizes = renderer.rasterizes && rasterizes
+        renderer.tuning[.director] = 0
+        renderer.tuning[.trailSpeed] = 1
+        renderer.tuning[.topSpeed] = Double(speed)
+        renderer.tuning[.lowestSpeed] = Double(speed * 0.9)
+        var ambience = Ambience.Frame()
+        ambience.trail = 1
+        ambience.trailShare = 1
+        ambience.trailSpread = 0
+        ambience.trailSeconds = 100
+        renderer.ambience = ambience
+        let target = try renderer.makeTarget(width: 1280, height: 720)
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<Int(fps) {
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.quiet, dt: 1 / fps, headroom: 1,
+                on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return try renderer.readSlowTrails().reduce(0, +)
+    }
+
+    /// A faster trail lies thinner, not brighter in all: a second of trails holds the same
+    /// light at twice the speed, spread over twice the length, drawn in compute or as lines.
+    @Test(arguments: [true, false]) func aFasterTrailHoldsNoMoreLight(rasterizes: Bool) throws {
+        let slow = try Self.trailLight(fps: 60, speed: 0.25, rasterizes: rasterizes)
+        let fast = try Self.trailLight(fps: 60, speed: 0.5, rasterizes: rasterizes)
+        #expect(slow > 1, "the trails hold \(slow)")
+        #expect(abs(fast / slow - 1) < 0.15, "\(fast) at twice the speed, \(slow)")
+    }
+
     /// A trail's light doesn't follow the frame rate: a second of trails at 120 frames a second
     /// holds what a second at 60 does, for lines longer than a pixel a frame.
     @Test func aTrailsLightDoesNotFollowTheFrameRate() throws {
-        func trail(fps: Float) throws -> Float {
-            let renderer = try FlockRenderer(
-                device: FlockRenderer.systemDevice(), particleCount: 4096)
-            renderer.tuning[.director] = 0
-            renderer.tuning[.trailSpeed] = 1
-            renderer.tuning[.topSpeed] = 0.4
-            renderer.tuning[.lowestSpeed] = 0.35
-            var ambience = Ambience.Frame()
-            ambience.trail = 1
-            ambience.trailShare = 1
-            ambience.trailSpread = 0
-            ambience.trailSeconds = 100
-            renderer.ambience = ambience
-            let target = try renderer.makeTarget(width: 1280, height: 720)
-            let commands = try #require(renderer.makeCommandBuffer())
-            for _ in 0..<Int(fps) {
-                renderer.encodeFrame(
-                    into: target, features: FlockRendererTests.quiet, dt: 1 / fps,
-                    headroom: 1, on: commands)
-            }
-            commands.commit()
-            commands.waitUntilCompleted()
-            return try renderer.readSlowTrails().reduce(0, +)
-        }
-        let sixty = try trail(fps: 60)
-        let double = try trail(fps: 120)
+        let sixty = try Self.trailLight(fps: 60)
+        let double = try Self.trailLight(fps: 120)
         #expect(sixty > 1, "the trails hold \(sixty)")
         #expect(abs(double / sixty - 1) < 0.15, "\(double) at 120 fps, \(sixty) at 60")
     }
