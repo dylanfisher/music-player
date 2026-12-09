@@ -1080,6 +1080,53 @@ Decided up front, each recorded in its part's ADR:
       default if 120 fps holds with it. Where everything on can't hold 8.3 ms, the costly
       features scale themselves down before a frame is dropped, and the Result says what
       each costs. The owner confirms on their screen with the panel's fps, worst and spread.
+- [ ] **99m. Light that holds: trails that fade and draw dark, no white frame, no strobe**
+      (ADR 0252). The owner, on 2026-12-09, of a solo piano track ("C U Soon") at 2 to 3
+      million particles: the trails are "looking really nice in ambient music, but we end
+      up where there's too much white", most of the frame clipped; "once enough trails have
+      been created, we either need to be fading out the tails of the trails or we should
+      start redrawing black trails over the white (maybe we do both)"; "i like this idea of
+      playing with positive and negative drawing space"; in general "we don't end up in
+      situations where the screen is mostly white"; after a change from the piano track to
+      a dubstep one "i could see the previous trails behind the new drawing"; and dense
+      light areas pulse or strobe, at 3 million and at fewer, "something that happens when
+      the pixels get close together".
+      - **A ceiling on white**: the share of the frame at or near clipping is measured as
+        the lit share is, and held under a set share on every track and look, calm or hard:
+        the trails' light, then the picture's, comes down before the frame clips, eased so
+        it never pumps. A parameter for the share; the timeline charts it.
+      - **Tails fade as the trails fill**: the more of the frame the trails light, the
+        sooner their tails go, so old light leaves as new is drawn.
+      - **Dark trails**: a share of the trailing particles draws dark, taking light out of
+        the trails where it passes, so lines are cut into a lit area as they are drawn onto
+        a dark one. The share rises as the frame fills and wanders as the other calm values
+        do; 0 turns it off. A dark trail is a thin, crisp line as a light one is.
+      - **Stale trails**: found and fixed with a test that fails first: after a change of
+        track, and whenever the trails stop being drawn, what they hold fades out and never
+        stays frozen behind the new picture; a new track's trails start within a short fade.
+      - **The strobe**: reproduced in the harness first (a dense, bright, near-still clump
+        at 1, 2 and 4 million, the frame-to-frame change of its light measured), the cause
+        named, then fixed, with a test on that measure. Suspects, none confirmed: the tile
+        list thinning a different set each frame, a tile's sum overflowing, the density
+        field updated every second or fourth frame, the running average's weight, one-pixel
+        particles moving across pixel centers.
+      - Checked on "C U Soon", "Incandescent Powder Fog" and "untitled12" at 2 million: the
+        clipped share over the track before and after, stills, and the GPU's time.
+- [ ] **99n. The picture sways, and a piano's notes** (ADR 0253). The owner, on 2026-12-09:
+      "it would also be nice if the entire drawing could sometimes move or sway if
+      possible, if that's not too resource intensive", and "if there's anything we can
+      look at in that song to detect piano keys ... and do something interesting with
+      piano".
+      - **Sway**: at times the whole picture, trails included, drifts, turns or breathes
+        slowly, by the character and wandering as the calm values do, so the trails move
+        with the flock and don't smear. One parameter, 0 off. Kept only if it costs under
+        0.3 ms of GPU time a frame at 2 million; the Result gives the cost.
+      - **Piano**: first, what the analysis can tell on "C U Soon" against the other four
+        tracks: struck, decaying, harmonic notes; which key, octave included; how hard; and
+        how sure it is that the track is a piano. Then, if the notes hold up, each struck
+        note does something the eye can tie to the key: its place across the frame by
+        pitch, its light by how hard, fading as the note decays. Dropped, with the reason
+        in the ADR, if the notes read wrong on the track.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
