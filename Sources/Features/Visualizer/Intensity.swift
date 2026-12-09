@@ -54,7 +54,7 @@ struct Intensity {
     /// count.
     private var onsetCount: Float = 0
     private(set) var onsetRate: Float = 0
-    private var silentFor: Float = 0
+    private var silence = Silence()
     /// Seconds since the first sound.
     private var heardFor: Float = 0
     /// Whether sound has been heard since the start, which the followers start from.
@@ -83,14 +83,10 @@ struct Intensity {
         guard dt > 0 else { return }
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
-        if level < SongCues.silentLevel {
-            silentFor += dt
-        } else {
-            let wasSilent = silentFor >= SongCues.silentSeconds
-            // The silence goes on until the level, rising smoothed, reaches sound.
-            if wasSilent, level <= SongCues.soundLevel { return }
-            silentFor = 0
-            if wasSilent { startTrack() }
+        let step = silence.step(level: level, dt: dt)
+        if step == .waiting { return }
+        if step != .silent {
+            if step == .soundAfterSilence { startTrack() }
             if !heard {
                 // The followers start from the first sound, so none is still climbing from 0.
                 heard = true

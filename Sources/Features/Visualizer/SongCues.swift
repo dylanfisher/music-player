@@ -26,7 +26,7 @@ struct SongCues {
     static let surgeRise: Float = 0.1
     static let surgeBeats: Float = 16
     /// Silence: the level under `silentLevel` for `silentSeconds`; sound after it, over
-    /// `soundLevel`.
+    /// `soundLevel` within `Silence.riseSeconds` of leaving it.
     static let silentLevel: Float = 0.08
     static let soundLevel: Float = 0.2
     static let silentSeconds: Float = 1.5
@@ -36,7 +36,7 @@ struct SongCues {
     private var levelLong: Float?
     private var levelShort: Float = 0
     private var belowSeconds: Float = 0
-    private var silentFor: Float = 0
+    private var silence = Silence()
     private var sinceSurge: Float = .infinity
     private var isSurging = false
     /// The seconds of sound the averages have taken in.
@@ -52,16 +52,10 @@ struct SongCues {
         let level = isTapped ? level : 0
         sinceSurge += dt
         defer { levelShort += (level - levelShort) * Self.share(dt, Self.levelShortSeconds) }
-        if level < Self.silentLevel {
-            silentFor += dt
-            return nil
-        }
-        let wasSilent = silentFor >= Self.silentSeconds
-        // A level rising out of silence, smoothed, takes a few frames to reach sound: until it
-        // does, the silence goes on, so the sound after it isn't missed.
-        if wasSilent, level <= Self.soundLevel { return nil }
-        silentFor = 0
-        if wasSilent {
+        switch silence.step(level: level, dt: dt) {
+        case .silent, .waiting: return nil
+        case .sound: break
+        case .soundAfterSilence:
             // The averages start again from the sound, which has nothing to compare with.
             lowAverage = low
             levelLong = level
@@ -107,5 +101,49 @@ struct SongCues {
     /// The share of the way an average with time constant `seconds` moves in `dt`.
     static func share(_ dt: Float, _ seconds: Float) -> Float {
         1 - exp(-dt / seconds)
+    }
+}
+
+/// Silence and how it ends, for `SongCues` and `Intensity` alike: the level under
+/// `SongCues.silentLevel` for `SongCues.silentSeconds` is silence. A level rising out of it,
+/// smoothed, takes a few frames to reach `SongCues.soundLevel`, so the silence waits up to
+/// `riseSeconds` for it, and sound that reaches it is sound after silence. Quiet music that
+/// stays under it ends the silence when the wait is over, with no cue: it is the same piece
+/// going on, not a new start.
+struct Silence {
+    static let riseSeconds: Float = 0.5
+
+    enum Step {
+        /// Under the silent level.
+        case silent
+        /// Over it after a silence, not yet at sound nor past the wait.
+        case waiting
+        case sound
+        case soundAfterSilence
+    }
+
+    private var silentFor: Float = 0
+    private var risingFor: Float = 0
+
+    mutating func step(level: Float, dt: Float) -> Step {
+        if level < SongCues.silentLevel {
+            silentFor += dt
+            risingFor = 0
+            return .silent
+        }
+        guard silentFor >= SongCues.silentSeconds else {
+            silentFor = 0
+            return .sound
+        }
+        if level > SongCues.soundLevel {
+            silentFor = 0
+            risingFor = 0
+            return .soundAfterSilence
+        }
+        risingFor += dt
+        guard risingFor >= Self.riseSeconds else { return .waiting }
+        silentFor = 0
+        risingFor = 0
+        return .sound
     }
 }

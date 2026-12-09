@@ -305,4 +305,36 @@ import Testing
         }
         #expect(heard == 1)
     }
+
+    /// Quiet music after a rest, under the sound level, is the piece going on: it is measured,
+    /// and a crescendo out of it later is no sound after silence.
+    @Test func quietMusicAfterARestIsNoNewStart() {
+        var cues = SongCues()
+        var intensity = Intensity()
+        var cued: [Double] = []
+        var quietValues: [Float] = []
+        for frame in 0..<Int(32 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            let level: Float =
+                switch time {
+                case ..<10: 0.6
+                case ..<16: 0
+                case ..<26: 0.14
+                default: min(0.14 + Float(time - 26) * 0.1, 0.6)
+                }
+            if cues.advance(
+                low: level, level: level, lowOnset: false, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps)) == .soundAfterSilence
+            {
+                cued.append(time)
+            }
+            intensity.advance(
+                level: level, low: level, onsets: 0, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
+            if time >= 17 && time < 26 { quietValues.append(intensity.fastMix) }
+        }
+        #expect(cued.allSatisfy { $0 < 1 }, "\(cued)")
+        // The quiet passage's own mix, not the rest's, which a frozen measure would keep.
+        #expect(quietValues.min()! > 0.08, "\(quietValues.min()!)")
+    }
 }
