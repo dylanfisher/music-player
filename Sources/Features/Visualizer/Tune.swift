@@ -262,8 +262,8 @@ enum Tune: String, CaseIterable {
         // Under this occupancy for four seconds the flock is clumped, and an event breaks
         // it up.
         case .clumpOccupancy: Self.number("Clumped below occupancy", .director, 0...0.5, 0.1)
-        // In stops: at 1 the most intense part of a song is twice as bright as its middle
-        // and the least half.
+        // In stops: at 1 the most intense part of a song is twice as bright as its middle;
+        // the quietest dims by a third of that.
         case .intensityLight:
             Self.number("Intensity to brightness", .director, 0...3, 1.5, "stops")
         case .intensityWhite: Self.number("Intensity to whiteness", .director, 0...1, 0.6)
@@ -273,10 +273,10 @@ enum Tune: String, CaseIterable {
         case .entranceRise: Self.number("Entrance rise", .director, 0.02...0.5, 0.15)
         case .cometIntensity: Self.number("Comets from intensity", .director, 0...1, 0.5)
         // How far the intensity moves each: quiet against loud (ADR 0247).
-        case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 0.5)
+        case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 1)
         case .dynamicSpeed: Self.number("Intensity to speed", .director, 0...3, 1.2, "stops")
         case .dynamicDistance:
-            Self.number("Quiet moves the camera back", .director, 0...3, 0.3, "u")
+            Self.number("Quiet moves the camera back", .director, 0...3, 0, "u")
         case .dynamicStreak:
             Self.number("Intensity to streak length", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)

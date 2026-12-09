@@ -387,7 +387,10 @@ import Testing
         // Near the end of a phrase's loud part, and at the end of its breakdown.
         let loud = frames.first { abs($0.time - 43.9) < 0.01 }!.direction
         let quiet = frames.first { abs($0.time - 47.9) < 0.01 }!.direction
-        #expect(loud.light > 1.5 && quiet.light < 0.7, "\(loud.light), \(quiet.light)")
+        // A quiet part dims by half a stop at most.
+        #expect(
+            loud.light > 1.5 && quiet.light >= 0.7 && quiet.light < 0.8,
+            "\(loud.light), \(quiet.light)")
         #expect(loud.whiteness > 0.3 && quiet.whiteness == 0)
         #expect(loud.whiteHot < quiet.whiteHot && loud.heat > quiet.heat)
     }
@@ -629,6 +632,22 @@ import Testing
         #expect(frames.contains { $0.direction.event == .unclump(.spread) })
     }
 
+    /// Ambient music is a wide, slow, bright field: fully spread, the camera not backed off,
+    /// and dimmed by half a stop at most, through all four moods.
+    @Test func ambientMusicIsAWideSlowFieldThatLeansBright() {
+        let base = TuningValues()
+        let frames = Self.run(seconds: 300, source: Self.ambient).filter { $0.time > 30 }
+        let spreads = frames.map(\.direction.spread)
+        #expect(spreads.min()! > 0.85, "spread \(spreads.min()!)")
+        let lights = frames.map(\.direction.light)
+        #expect(lights.min()! >= 0.7, "light \(lights.min()!)")
+        // A shells mood adds 0.3 of distance, and the drift a little.
+        let distances = frames.map(\.direction.cameraDistance)
+        #expect(distances.max()! < base.float(.cameraDistance) + 1.2, "\(distances.max()!)")
+        let speeds = frames.map(\.direction.topSpeed)
+        #expect(speeds.max()! < 0.5 * base.float(.topSpeed), "\(speeds.max()!)")
+    }
+
     /// A calm track moves at well under the pattern's pace; hard techno isn't slowed.
     @Test func aCalmTrackMovesSlowerAndAHardOneDoesnt() {
         func paces(_ source: (Double) -> LiveFeatures) -> (top: Float, flow: Float, path: Float) {
@@ -676,7 +695,7 @@ import Testing
             var bands = SIMD16<Float>(repeating: 0.4 + 0.5 * x)
             for band in Orbs.lowBands { bands[band] = 0.2 + 0.7 * x }
             return LiveFeatures(bands: bands, level: 0.45 + 0.5 * x, onsets: .zero, isTapped: true)
-        }.filter { $0.time > 3 }
+        }.filter { $0.time > 10 }
         for (a, b) in zip(frames, frames.dropFirst()) {
             #expect(b.direction.spread <= a.direction.spread + 1e-5, "spread at \(b.time)")
             #expect(b.direction.topSpeed >= a.direction.topSpeed - 1e-5, "speed at \(b.time)")

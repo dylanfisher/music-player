@@ -87,6 +87,13 @@ struct Director {
     /// After a comeback the dynamics read the fast intensity, handing back to the swell over
     /// this many beats.
     static let comebackBeats: Float = 4
+    /// The drive between which the flock goes from a full field to none, so a quiet track's
+    /// loudest part, which reads about 0.3, is still a wide field.
+    static let fullField: ClosedRange<Float> = 0.3...0.6
+    /// How far a mood is blended toward the ribbons at full intensity.
+    static let loudMoodShare: Float = 0.8
+    /// How much of the intensity's stops of light a quiet part dims by.
+    static let quietLightShare: Float = 1.0 / 3
     /// A mood's ease after a comeback runs in this many beats, no faster, so no value moves
     /// more than 3 of its spans a second.
     static let comebackMoodBeats: Float = 2
@@ -145,6 +152,8 @@ struct Director {
     private var spin = Eased(1)
     private var flow = Eased(1)
     private var spreadShift = Eased(0)
+    /// The intensity's push on the spread, eased over two beats.
+    private var spreadPush = Eased(0)
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
     private var accent: Float = 0
@@ -417,7 +426,13 @@ struct Director {
         // -1 at the quietest, 1 at the most intense, eased in from the start.
         let loud = (2 * drive - 1) * fade
         func dynamic(_ tune: Tune) -> Float { base.float(tune) * loud }
-        let shaped = shape
+        // A loud part keeps only a fifth of its mood's tightening: the vortex's and the
+        // shells' attraction and spin and weak flow packed hard techno into a clump.
+        let shaped = shape.mixed(with: .of(.ribbons), Self.loudMoodShare * max(loud, 0))
+        // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
+        // eases to none at its top, and a loud part's tightening goes on from there.
+        spreadPush.target = ((1 - Calm.smooth(drive, Self.fullField)) - max(loud, 0)) * fade
+        spreadPush.step(SongCues.share(dt, 2 * beat))
         // The intensity's whitening comes in with the drift.
         let whitening = intensity.value * fade
         let white = base.float(.intensityWhite)
@@ -427,7 +442,7 @@ struct Director {
         direction.spread = clamped(
             .spread,
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
-                + depth * 0.2 * w(0) - dynamic(.dynamicSpread))
+                + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value)
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5) * exp2(dynamic(.dynamicSpeed))
@@ -465,8 +480,10 @@ struct Director {
             .heat, base.float(.heat) + (1 - base.float(.heat)) * white * whitening)
         let hot = min(max((whitening - 0.4) / 0.6, 0), 1)
         direction.whiteness = white * 0.6 * hot * hot * (3 - 2 * hot)
-        direction.light =
-            exp2(dynamic(.intensityLight)) * (1 + 0.6 * base.float(.barAccent) * accent)
+        // Loud parts are brighter by the full stops; quiet ones dim by a third of them, since a
+        // quiet part's wide field already carries its light.
+        let lightStops = dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare : 1)
+        direction.light = exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
         // A quiet part's shocks are weak, and its kick barely shows.
         direction.shockScale = 1 - base.float(.dynamicShocks) * (1 - drive)
         direction.shock *= direction.shockScale

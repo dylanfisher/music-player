@@ -52,6 +52,11 @@ final class FlockRenderer {
     /// How far from the center, in sphere radii, a particle can stray: the far plane's reach.
     static let particleReach: Float = 1.2
 
+    /// The most the kick's hardness scales the low onset's shocks: harder shocks, with the
+    /// moods' attraction, packed hard techno into a clump. The beat's light, the camera's punch
+    /// and the thump go on with the hardness.
+    static let shockKickMost: Float = 0.75
+
     /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
     /// what keeps the farthest particle it pushes out in front of the near plane for a camera
     /// at `distance`, which an eye on its circle is never nearer than.
@@ -579,7 +584,7 @@ final class FlockRenderer {
         let minor = direction?.shockScale ?? 1
         events.follow(
             onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
-            scales: SIMD3(kick, minor, minor))
+            scales: SIMD3(min(kick, Self.shockKickMost), minor, minor))
         if let direction {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)

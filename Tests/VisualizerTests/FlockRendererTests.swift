@@ -583,6 +583,37 @@ import simd
         #expect(share(0.1) == 0)
     }
 
+    /// Hard techno at full intensity, with the director on, stays tight but doesn't collapse: its
+    /// occupancy stays near the ribbons' (12 to 20%) through all four moods, and the unclump
+    /// rule fires rarely (ADR 0247).
+    @Test func hardTechnoStaysTightWithoutCollapsing() throws {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 250_000)
+        var shaping = AudioShaping()
+        var samples: [Float] = []
+        let fps = 60.0
+        // Past two sections of 64 beats at 138 BPM, so each mood is seen.
+        for batch in 0..<Int(150 * fps / 30) {
+            let commands = try #require(made.makeCommandBuffer())
+            for step in 0..<30 {
+                let time = Double(batch * 30 + step) / fps
+                let features = shaping.features(
+                    live: DirectorTests.hard(time), mode: .live,
+                    smoothingSeconds: made.tuning[.audioSmoothing], dt: 1 / fps)
+                made.encodeStep(features: features, dt: Float(1 / fps), on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            if Double(batch * 30) / fps > 20 { samples.append(try made.readOccupancy()) }
+        }
+        let mean = samples.reduce(0, +) / Float(samples.count)
+        let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
+        #expect(mean > 0.12 && mean < 0.3, "\(mean)")
+        #expect(collapsed < 0.1, "\(collapsed)")
+        let unclumps = made.director.log.lines.filter { $0.contains("unclump") }
+        #expect(unclumps.count <= 2, "\(unclumps)")
+    }
+
     /// A different particle count changes only the light each particle adds, never how big it
     /// is drawn: the streak length and sprite radius stay, the light scales with the count.
     @Test func theCountChangesTheLightButNotTheSize() throws {
