@@ -898,15 +898,57 @@ Decided up front, each recorded in its part's ADR:
         differ as stated (mono: the share of saturated pixels is small and not zero); the
         power law's brightness spread; looks never repeat in a row and ambient picks no
         hard look. The clip writes a still of every formation and palette.
-- [ ] **99i. Looking ahead** (ADR 0249). The tap holds what is queued for the device and not
-      yet played, so the director can hear the next seconds: a second analysis at the write
-      end gives the intensity and the cues ahead of the picture. Measure first how much lead
-      each format and device gives, and say so; with under a second it is off. With it: a
-      drop is known before it lands, so the flock gathers, dims and slows over the last bar
-      (the build) and the burst is on the kick, sized by how far the intensity will rise; a
-      burst is called off when what follows isn't intense; an entrance is prepared the same
-      way; a track's quiet ending eases out. The log says what it saw coming. Tests on a
-      stand-in tap with a known lead, and that with no lead the director is 99g's.
+- [ ] **99i. The song's map** (ADR 0249). The owner, on 2026-12-08: look far ahead and judge
+      the whole song. When a track starts, the app reads the whole file once more in the
+      background, on the decode path `FileAnalyzer` uses, at utility priority, and keeps a
+      `SongMap` in the Caches folder under the file's stamp, so each track pays once. Measure
+      first how long that takes for a 10-minute FLAC from a slow volume (`FileLatency`) and
+      say so. The map holds, at about ten frames a second: the intensity over the whole
+      track, scaled between its true quietest and loudest; the tempo and a beat grid; the
+      sections and their boundaries (intro, build, breakdown, drop, outro, a return of an
+      earlier section), each drop ranked by how far the intensity rises across it; and the
+      track's character, known from the first second. With a map and the playing position
+      the director plans the song: a look for each section, the largest burst for the
+      largest drop and lesser changes for lesser ones, a returning section bringing its look
+      back; each drop prepared over the bar before it (the flock gathers, dims and slows)
+      and burst on the kick; no burst for a change the map shows goes nowhere; a calm track
+      slow from its start; the real ending eased out. Until the map is ready, when the file
+      can't be read, or when the position and the map disagree, the director is the live
+      one of 99g and 99h, and the log says which is in use and what the map holds. The
+      visualizer reads no file itself: the App tier hands it the map. Tests: the map of
+      generated audio with known sections, drops and tempo; the plan made from it; the
+      prepared drop lands its burst within a frame of the kick; the fallback; the cache and
+      a changed file. The clip runs a mapped song and prints the plan.
+- [ ] **99j. Stereo, melody and camera cuts** (ADR 0250). The owner said yes to each.
+      - **Stereo**, an option in the panel, off by default until it's measured: the tap
+        carries left and right (ADR 0243's mono tap gains a second channel only while the
+        option is on), the analysis gives each side's bands and onsets, and the two sides
+        push the two sides of the field: orbs placed and shocks started by where the sound
+        sits. Mono material looks as it does now. The tap's bench row is run again.
+      - **Melody to color**: the strongest pitch class of the mids, from the FFT the
+        analysis already makes, eased, as a hue. It is one palette behavior among 99h's,
+        picked by the director only at times, with a parameter for how often, 0 for never.
+      - **Camera cuts**: beside the drift, the camera can cut on a phrase's downbeat to
+        another distance, angle or side, in one frame, and push slowly between cuts. The
+        character decides: hard music cuts, calm music only pushes. One parameter, 0 off.
+      - Tests: a signal panned left moves only the left side's values; mono matches the
+        mono tap; a sine's pitch class gives its hue and the palette is picked no more
+        often than asked; cuts land only on phrase downbeats and never when calm.
+- [ ] **99k. Depth and bloom** (ADR 0251). Depth of field: particles far from a focal
+      distance the director moves are drawn larger and fainter, strongest in a takeover,
+      so the picture has a near and a far. Bloom: the brightest light spreads as a glow, a
+      few half-size blurs of what is over a threshold, added before the map to the screen's
+      headroom. Each has a switch and a strength, and neither changes a particle's size at
+      rest: in focus and under the threshold a particle is the crisp pixel it was. GPU ms a
+      frame for each at 1 and 5 million decides whether it is on by default.
+- [ ] **99l. The performance pass** (ADR 0252). The owner's goal: a steady 120 fps at 2
+      million particles. After everything above: measure the CPU and the GPU time of a
+      frame, pass by pass (splat, steer, draw, each post pass), at 2 million with every
+      feature on, then cut the largest first, measuring each change. The scene at the
+      screen's own size instead of the cap, so a particle is one screen pixel, becomes the
+      default if 120 fps holds with it. Where everything on can't hold 8.3 ms, the costly
+      features scale themselves down before a frame is dropped, and the Result says what
+      each costs. The owner confirms on their screen with the panel's fps, worst and spread.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
