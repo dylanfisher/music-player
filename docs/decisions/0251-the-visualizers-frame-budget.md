@@ -1,0 +1,242 @@
+# 0251. The visualizer's frame budget
+
+- **Date:** 2026-12-09
+- **Status:** accepted
+
+## Context
+
+Phase 99l. The owner: "our goal is steady 120 fps even at 2 million particles", and "make sure
+that selecting different particle counts doesn't change the size of particles. i like when
+particles look like 1 crisp pixel". At 120 Hz a frame has 8.33 ms, on the CPU and on the GPU
+each. The owner's M5 Max at 5120×2880 drew 1.25M particles in 6.15 ms of GPU time while the
+panel's "step" read 9.02 ms. This machine is an M1 Max with 32 GPU cores and a 3456×2234 screen.
+
+## Decision
+
+### How it is measured
+
+`FlockPerfTests`, run with `VISUALIZER_PERF=<label>`, draws 240 frames of each state at each
+count and scene size after 20 s of warm-up, with the scene cap off, and writes the CPU time of
+encoding a frame, the GPU time of the frame, and the GPU time of each pass, mean, p95 and worst,
+to `.build/visualizer-perf/<label>.txt`. The states: hard (the director over the hard test
+pattern), calm (the ambient haze, its banks and slow trails) and burst (a burst every second).
+Timing a pass puts it on a command buffer of its own and waits for it, so passes don't overlap;
+the frame's own time is taken without that. CPU times are from the debug build `swift test`
+makes, so they overstate a release build.
+
+### What "step" was
+
+The panel's "step X of Y ms" is the smoothed timestep: the mean interval between frames as they
+were shown, against the screen's. Over 8.33 means frames missed the screen's refresh, whatever
+the GPU time. Two things caused it at 6.15 ms of GPU:
+
+- **The beat clock's vote, on the main thread, at every beat.** Each vote tried some 130 beat
+  lengths and paired the kept onsets again for each, up to 276 pairs: 9.2 ms in a debug build.
+  The pairs are now made once a vote (2.5 ms in debug), with the same result to the bit.
+- **The GPU's own time near the budget.** The window server composites the 5120×2880 drawable
+  on the same GPU, so 6.15 ms of the flock's leaves little for it; the passes below take that
+  down.
+
+### Why the draw grew with the screen
+
+Before this phase the particles' draw took about 3.5 ms a million at 1920×1080 and 8.5 at
+5120×2880, so it grew with the count and the screen both. Measured at 2M in the hard state:
+
+- **Not the lines' length.** Drawn as lines, two million particles each made one pixel long took
+  6.0 ms at 1080p and 13.5 at 5K, against 7.7 and 16.7 at their own lengths. Each line costs the
+  hardware's tiler a primitive, and that cost grows with the target's size, whatever the line
+  covers: at 5K the scene is 14.7 million half-float pixels, and a draw of millions of tiny
+  primitives makes the tiler flush and reload it many times over.
+- **Not the atomics as such.** The first builder's compute pass added each short line by atomics
+  straight into three planes of counts the size of the scene. Two million single pixels that way
+  took 0.8 ms at 1080p and 5.1 at 5K: at 5K the counts are 177 MB, past the M1 Max's 48 MB of
+  system cache, and every add misses it.
+- In the hard state nearly every line is over two pixels (99.7% at 1080p), so that pass listed
+  them all for the hardware, which is why it gained nothing there.
+
+### The changes kept
+
+Ms a frame on the M1 Max after them, the scene 1:1 with the screen; the passes' means, each
+timed alone. CPU is the debug build's encoding:
+
+| State | Count | Size | GPU mean / p95 / worst | CPU mean / p95 | Splat | Steer | Trails | Lines | Last pass |
+|---|---|---|---|---|---|---|---|---|---|
+| hard | 1M | 1920×1080 | 3.78 / 3.98 / 4.09 | 0.19 / 0.17 | 1.53 | 0.32 | – | 0.91 | 0.23 |
+| hard | 1M | 3456×2234 | 4.59 / 4.82 / 4.96 | 0.19 / 0.18 | 1.45 | 0.31 | – | 1.31 | 0.78 |
+| hard | 1M | 5120×2880 | 5.91 / 6.25 / 6.36 | 0.18 / 0.15 | 1.51 | 0.32 | – | 1.81 | 1.46 |
+| hard | 1M | 6016×3384 | 6.67 / 6.89 / 7.02 | 0.20 / 0.33 | 1.47 | 0.32 | – | 1.97 | 1.80 |
+| calm | 1M | 1920×1080 | 3.64 / 3.74 / 3.80 | 0.11 / 0.12 | 1.47 | 0.32 | 0.41 | 0.65 | 0.19 |
+| calm | 1M | 3456×2234 | 4.61 / 4.71 / 4.76 | 0.14 / 0.25 | 1.46 | 0.32 | 0.83 | 0.76 | 0.62 |
+| calm | 1M | 5120×2880 | 5.82 / 5.95 / 6.08 | 0.12 / 0.19 | 1.44 | 0.32 | 1.41 | 0.92 | 1.09 |
+| calm | 1M | 6016×3384 | 6.76 / 6.90 / 7.02 | 0.11 / 0.13 | 1.52 | 0.32 | 1.78 | 1.07 | 1.49 |
+| burst | 1M | 1920×1080 | 3.51 / 3.69 / 3.99 | 0.19 / 0.19 | 1.52 | 0.33 | – | 0.70 | 0.23 |
+| burst | 1M | 3456×2234 | 4.50 / 4.84 / 5.00 | 0.19 / 0.18 | 1.58 | 0.32 | – | 0.95 | 0.78 |
+| burst | 1M | 5120×2880 | 6.03 / 6.35 / 6.46 | 0.19 / 0.21 | 1.34 | 0.33 | – | 1.68 | 1.48 |
+| burst | 1M | 6016×3384 | 6.62 / 6.80 / 6.94 | 0.18 / 0.17 | 1.34 | 0.32 | – | 1.92 | 1.81 |
+| hard | 2M | 1920×1080 | 5.99 / 6.26 / 6.40 | 0.20 / 0.17 | 1.56 | 0.61 | – | 1.83 | 0.23 |
+| hard | 2M | 3456×2234 | 6.87 / 7.10 / 7.22 | 0.19 / 0.17 | 1.45 | 0.60 | – | 2.50 | 0.78 |
+| hard | 2M | 5120×2880 | 8.66 / 9.25 / 9.46 | 0.21 / 0.35 | 1.62 | 0.61 | – | 3.32 | 1.46 |
+| hard | 2M | 6016×3384 | 9.21 / 9.44 / 9.63 | 0.19 / 0.22 | 1.51 | 0.61 | – | 3.57 | 1.81 |
+| calm | 2M | 1920×1080 | 5.73 / 5.94 / 6.02 | 0.11 / 0.15 | 1.45 | 0.61 | 0.66 | 1.48 | 0.19 |
+| calm | 2M | 3456×2234 | 6.75 / 6.83 / 6.96 | 0.12 / 0.16 | 1.57 | 0.61 | 1.07 | 1.77 | 0.60 |
+| calm | 2M | 5120×2880 | 8.01 / 8.13 / 8.17 | 0.13 / 0.27 | 1.50 | 0.61 | 1.63 | 1.92 | 1.08 |
+| calm | 2M | 6016×3384 | 8.89 / 9.19 / 9.28 | 0.12 / 0.17 | 1.50 | 0.61 | 2.04 | 2.06 | 1.48 |
+| burst | 2M | 1920×1080 | 5.59 / 5.97 / 6.30 | 0.19 / 0.18 | 1.57 | 0.62 | – | 1.60 | 0.23 |
+| burst | 2M | 3456×2234 | 6.91 / 7.26 / 7.53 | 0.19 / 0.18 | 1.64 | 0.61 | – | 2.07 | 0.78 |
+| burst | 2M | 5120×2880 | 8.87 / 9.39 / 9.64 | 0.19 / 0.20 | 1.39 | 0.62 | – | 3.07 | 1.46 |
+| burst | 2M | 6016×3384 | 9.41 / 9.70 / 9.80 | 0.19 / 0.17 | 1.41 | 0.62 | – | 3.49 | 1.80 |
+| hard | 4M | 1920×1080 | 11.78 / 12.29 / 12.44 | 0.20 / 0.18 | 1.72 | 1.19 | – | 4.87 | 0.23 |
+| hard | 4M | 3456×2234 | 13.39 / 13.96 / 14.09 | 0.20 / 0.22 | 1.63 | 1.17 | – | 7.09 | 0.78 |
+| hard | 4M | 5120×2880 | 17.23 / 18.82 / 19.09 | 0.19 / 0.21 | 1.71 | 1.19 | – | 9.12 | 1.46 |
+| hard | 4M | 6016×3384 | 17.25 / 17.88 / 22.04 | 0.21 / 0.28 | 1.66 | 1.18 | – | 9.22 | 1.81 |
+| calm | 4M | 1920×1080 | 10.92 / 11.09 / 11.18 | 0.13 / 0.25 | 1.69 | 1.18 | 1.25 | 3.75 | 0.18 |
+| calm | 4M | 3456×2234 | 12.65 / 12.79 / 12.89 | 0.12 / 0.15 | 1.67 | 1.18 | 1.64 | 4.83 | 0.60 |
+| calm | 4M | 5120×2880 | 13.79 / 13.91 / 13.98 | 0.13 / 0.23 | 1.64 | 1.18 | 2.13 | 5.09 | 1.08 |
+| calm | 4M | 6016×3384 | 14.77 / 14.91 / 14.94 | 0.11 / 0.14 | 1.59 | 1.18 | 2.55 | 5.24 | 1.48 |
+| burst | 4M | 1920×1080 | 11.01 / 11.92 / 12.54 | 0.20 / 0.21 | 1.72 | 1.22 | – | 4.36 | 0.23 |
+| burst | 4M | 3456×2234 | 13.85 / 14.40 / 14.76 | 0.22 / 0.38 | 1.76 | 1.19 | – | 5.91 | 0.78 |
+| burst | 4M | 5120×2880 | 17.98 / 19.62 / 19.89 | 0.19 / 0.20 | 1.53 | 1.21 | – | 8.69 | 1.46 |
+| burst | 4M | 6016×3384 | 17.88 / 18.74 / 18.80 | 0.20 / 0.27 | 1.55 | 1.20 | – | 9.56 | 1.81 |
+
+So on this M1 Max 2M holds 120 frames a second at its own 3456×2234 in every state (7.26 ms at
+p95 at worst) and not at 5120×2880 (8.0 to 8.9 ms mean); 1M holds at every size up to 6016×3384
+(7.0 ms worst); 4M holds nowhere. Above 1080p the lines and the last pass grow with the pixels,
+the splat and the steering with the count only. The owner's M5 Max drew the old path 2.5 times
+as fast as this one (1.25M at 5K in 6.15 ms, against 15.5 here), and if it draws the tiles as
+much faster it would take 2M at 5120×2880 in some 3.5 ms and 4M in about 6.9 to 7.5, with room
+left for the window server's composite. That is an estimate from one clip of the old path, not a
+measurement.
+
+- **The lines drawn in compute, a tile at a time.** Each particle's line is worked out once and
+  counted into the 32-pixel tiles it crosses; one threadgroup scans the counts into where each
+  tile's list starts; each line is listed in its tiles; and one threadgroup a tile adds its
+  lines' pixels in threadgroup memory, three fixed-point counts a pixel at 65,536 to 1.0, and
+  writes the tile once into a half-float texture the last pass reads. A line lights the pixels
+  whose centers it passes along its longer axis, as the hardware's lines do: a test holds the
+  lit pixels and the light within 1% of the drawn lines'. The list grows when a frame's lines
+  overflow it; that frame draws the first. It needs an Apple GPU, the scene 1:1 with the
+  target, no lens and no running trail, since the last pass reads each pixel at its own place;
+  otherwise the lines are drawn as before. Hard at 2M: 14.1 to 6.0 ms at 1080p, 21.8 to 8.5 at 5K.
+- **The slow trails in the same tiles.** Their segments are listed the same way, and each tile's
+  threadgroup fades the trails' counts, adds its segments and writes the counts back, so the
+  last pass only reads them. Calm at 2M, 5K: the trails 2.7 to 1.6 ms, the last pass 1.5 to 1.1.
+- **The orbs' lens and burst skipped where they add nothing.** The last pass worked out every
+  orb's terms within 16 radii of it, millions of pixels at 5K, with an exp, an atan2 and a cos
+  for the lens and the burst though the lens is off whenever the lines are in tiles and the
+  burst is zero between onsets. The last pass at 2M, 5K: 1.9 to 1.45 ms.
+- **The banks' ways once a frame.** The four waves' directions were built at every particle; the
+  uniforms carry them now. No measurable gain (the steer pass stays at 0.31 ms at 1M).
+- **The beat clock's pairs once a vote**, above.
+- **A calm frame far short of its lit share lets its banks and mirror go.** Untitled12, in its
+  mirror look with the camera pushed in (36:56 to 40:12), sat under 0.6 lit for 9% of its
+  settled time at 1M, with two thirds of its banks given and the light at its most. The banks
+  now give the rest of the way from 0.15 short of the share (`Ambience.bankSparse`) to 0.3
+  short (`bankEmpty`), and the mirror's share of folded particles goes with them; calm music
+  only, and a frame at its share keeps both whole. Under 0.6 lit: 9% to 2%; contrast p95 1.89
+  to 1.45, p50 1.05 as before; its dense banks still read white with detail.
+
+### One pixel, and the trails' light
+
+- **A streak under a pixel and a half is one pixel.** At the slowest speed on a 5K or 6K screen a
+  particle moves about a pixel a frame, and a line that long lights two pixels at half light
+  each. Under `FlockRenderer.stillPixels`, 1.5, a streak is drawn as a particle at rest is: its
+  head's pixel at the whole of its light.
+- **A slow trail lays light down by time, spread along it.** A segment lit each pixel it crossed
+  with the trail's share of the particle's light, so a segment p pixels long laid down p times
+  the light of one under a pixel, and fast trails were spiky; dividing by the pixels alone makes
+  the light follow the frame rate. A segment now lays down light for the frame's time, spread
+  over the pixels it covers, up to what crossing a pixel gave at `FlockRenderer.trailReach`, a
+  pixel a frame at 60 fps on 1080 rows, so a slow or still particle doesn't pile light on its
+  pixel. A second of trail holds the same light at 60 and 120 fps, and at twice the speed.
+
+### Tried and dropped
+
+- Walking every line with atomics into counts the size of the scene, however long: 90 ms at 1M
+  at 6016×3384 in the hard state (the first builder).
+- Adding short lines by atomics and listing the rest for an indirect draw (the first builder's
+  pass, ae6d89b2), with a switch to drawn lines when few were short (5305f0c2): replaced by the
+  tiles, which cost less in every state and size.
+- The three counts side by side in one plane: the last pass took 0.7 ms longer at 6016×3384.
+- **The splat in compute**, each sample added by atomics into four fixed-point counts a cell and
+  written into the atlas: the splat went from 1.5 to 0.7 ms and the frame about 1.5 ms faster.
+  But blended in half floats the momentum sums lose small adds, about a quarter of their size in
+  a test frame, and the calm haze was tuned on that: with exact sums the even haze clumped (its
+  contrast 0.91 to 1.16, above the banks' 1.08) and `theLitShareHoldsOnACalmSignal` failed.
+  Holding each cell to the half floats' ceiling didn't bring it back. It would need the haze
+  tuned again.
+- The A/B the first builder left open: 11780e8e against 5305f0c2 at 5120×2880, hard, three runs
+  each alternating, came out the same to 0.1 ms (1M 12.4, 2M 25.0); the 21.7 ms baseline at 2M
+  was an earlier session's.
+
+### Scaling before frames drop
+
+`FeatureScale` watches the GPU's frame time. While it averages over 90% of the screen's interval
+for half a second, it steps down; once under 60% for three seconds, it steps back. In order:
+
+1. The density field is splatted every other frame, the steps between steering by the last one
+   (about 0.8 ms a frame back).
+2. Every fourth frame (about 1.2 ms back).
+
+The stats line says which step is in force. The particles' count and size never change for it:
+only halving, when the user turns it on, changes the count. Nothing else scales: the rest of
+the frame's cost is the particles' own (steering and drawing), which is the count.
+
+### The device tier
+
+The default is the most a Mac holds at 120 frames a second at its own screen's size. The frame's
+cost is all but proportional to the count, so the tier grows with the cores, 2M at the M1 Max's
+32, which holds them at 3456×2234 (above), times the generation's speed, rounded down to one of
+the panel's counts, and at most 4M (`ParticleTier.most`): 5M would take an M5 Max about 8.6 ms
+at 5120×2880, by the estimate above. A count picked in the panel is always drawn as picked:
+
+| GPU | Cores | Default |
+|---|---|---|
+| Intel (the 2015 MacBook Pro) | – | 150,000 |
+| M1 | 8 | 500,000 |
+| M1 Pro | 16 | 1,000,000 |
+| M1 Max | 32 | 2,000,000 |
+| M1 Ultra | 64 | 4,000,000 |
+| M2 Max | 38 | 2,000,000 |
+| M4 | 10 | 500,000 |
+| M4 Max | 40 | 3,000,000 |
+| M5 | 10 | 1,000,000 |
+| M5 Max | 40 | 4,000,000 |
+| M5 Ultra | 80 | 4,000,000 |
+
+Only the M1 Max's row is measured; the rest scale from it by cores and generation.
+
+### One crisp pixel
+
+A particle whose streak is under a pixel and a half lights exactly its own pixel, at the whole
+of its light: its head is snapped to the pixel's center and its tail drawn 0.75 px behind, inside
+the same pixel, in the tiles and on the drawn lines alike. `OnePixelTests` checks it at 4096
+particles at rest and with every streak between one and 1.5 pixels, in tiles and as lines, and
+with `VISUALIZER_ONE_PIXEL` set at 150k, 1M, 2M, 4M and 5M at 1920×1080, 5120×2880 and
+6016×3384 with the cap off, where the scene is the target's size. The count changes each
+particle's light, not its size:
+
+| Count | 1920×1080 | 5120×2880 | 6016×3384 |
+|---|---|---|---|
+| 150k | 91,636 heads, 2 strays, light 0.069 | 138,356, 4, 0.016 | 141,437, 0, 0.012 |
+| 1M | 178,768, 0, 0.106 | 626,232, 10, 0.067 | 701,692, 16, 0.055 |
+| 2M | 195,880, 0, 0.110 | 891,284, 12, 0.088 | 1,061,868, 18, 0.079 |
+| 4M | 204,524, 1, 0.112 | 1,122,103, 14, 0.100 | 1,410,056, 24, 0.095 |
+| 5M | 205,880, 0, 0.112 | 1,184,814, 6, 0.103 | 1,508,382, 17, 0.099 |
+
+Heads are the pixels the particles' heads fall in, strays the lit pixels outside them (at most
+24 in 1.4 million, where a tail crosses a pixel's corner), light the frame's mean. The lit
+pixels match the heads to within 0.01%; the light, not the size, is what the count changes.
+
+## Consequences
+
+- An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
+  1M, or a pick of 2M runs at about 112 to 125 frames and `FeatureScale` halves the splat.
+- The tiles need an Apple GPU, the scene 1:1 with the target, no lens and no running trail;
+  otherwise, and on an Intel Mac, the lines are drawn as lines, as before. If the tiles can't
+  be made for a new count, the lines are drawn as lines too.
+- The tiles' list grows when a frame overflows it, and that frame draws only the lines that
+  fit; a frame later it draws them all.
+- The splat, about 1.5 ms at any size, is now the largest pass at 1080p; a compute splat would
+  take a millisecond off but needs the calm haze tuned again.
+- The M5 Max's numbers are estimated from one clip of the old path; the owner's own run of
+  `FlockPerfTests` would settle the tier's top rows.
