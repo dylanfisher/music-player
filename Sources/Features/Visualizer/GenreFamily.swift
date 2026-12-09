@@ -23,7 +23,7 @@ enum GenreFamily: String, CaseIterable {
             ["downtempo", "trip hop", "chillout", "chill out", "lounge", "dub", "idm", "lo fi"]
         case .house: ["house", "deep house", "tech house", "garage", "disco", "nu disco"]
         case .techno:
-            ["techno", "minimal", "acid", "electro", "ebm", "dub techno", "detroit techno"]
+            ["techno", "minimal", "acid", "electro", "ebm", "detroit techno"]
         case .hardTechno:
             [
                 "hard techno", "industrial", "hardcore", "gabber", "hardstyle", "schranz",
@@ -97,24 +97,33 @@ enum GenreFamily: String, CaseIterable {
         var found: Set<GenreFamily> = []
         for tag in [genre, styles].compactMap({ $0?.prefix(longestTag) }) {
             for item in tag.split(whereSeparator: separators.contains) {
-                if let family = head(of: String(item)) { found.insert(family) }
+                found.formUnion(head(of: String(item)))
             }
         }
         return allCases.filter(found.contains)
     }
 
-    /// The family of the last phrase `item` names, nil for none.
-    private static func head(of item: String) -> GenreFamily? {
+    /// The dance families a calm word before them softens, and the families that soften:
+    /// "Dub Techno", "Ambient House" and "Ambient Techno" are calmer than techno or house, so
+    /// they read as both. "Drone Metal" is still metal.
+    static let softened: Set<GenreFamily> = [.house, .techno, .trance, .dubstep, .drumAndBass]
+    static let softening: Set<GenreFamily> = [.ambient, .downtempo]
+
+    /// The family of the last phrase `item` names, with a softening family named before it;
+    /// none for none.
+    private static func head(of item: String) -> [GenreFamily] {
         var text = normalized(item)
-        var last: (at: Int, family: GenreFamily)?
+        var named: [(at: Int, family: GenreFamily)] = []
         for (phrase, family) in phrases {
             while let range = text.range(of: phrase) {
-                let at = text.distance(from: text.startIndex, to: range.lowerBound)
-                if at >= (last?.at ?? -1) { last = (at, family) }
+                named.append((text.distance(from: text.startIndex, to: range.lowerBound), family))
                 text.replaceSubrange(range, with: " | ")
             }
         }
-        return last?.family
+        guard let last = named.max(by: { $0.at < $1.at }) else { return [] }
+        guard softened.contains(last.family) else { return [last.family] }
+        return [last.family]
+            + named.filter { $0.at < last.at && softening.contains($0.family) }.map(\.family)
     }
 
     /// `text` lowercased, every character but letters and digits a space, "&" and a lone

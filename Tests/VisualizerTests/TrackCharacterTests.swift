@@ -16,7 +16,9 @@ import Testing
             ("Dubstep", nil, [.dubstep]),
             ("Ambient; Drone", nil, [.ambient]),
             ("Electronic", nil, []),
-            ("Electronic", "Dub Techno", [.techno]),
+            ("Electronic", "Dub Techno", [.downtempo, .techno]),
+            ("Ambient Techno", nil, [.ambient, .techno]),
+            ("Ambient House", nil, [.ambient, .house]),
             ("Electronic", "Dark Ambient, Drone", [.ambient]),
             ("Hip-Hop", nil, [.pop]),
             ("Trip Hop", nil, [.downtempo]),
@@ -52,6 +54,17 @@ import Testing
                 drops: 0),
             for: 300)
         #expect(character.traits.hardness > 0.6, "\(character.traits)")
+    }
+
+    /// A calm word before a dance genre makes it calmer than the genre alone.
+    @Test func dubTechnoIsCalmerThanTechno() {
+        func calm(_ genre: String) -> Float {
+            var character = TrackCharacter()
+            character.start(VisualizedTrack(title: "t", artist: nil, genre: genre))
+            return character.traits.calm
+        }
+        #expect(calm("Dub Techno") > calm("Techno") + 0.2)
+        #expect(calm("Ambient House") > calm("House") + 0.2)
     }
 
     /// A tag far too long is read only so far, and quickly.
