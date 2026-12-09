@@ -254,7 +254,7 @@ struct Director {
     /// The seeks the position had counted at the last step.
     private var seeks = 0
     /// The beats the grid's phase is moved by, toward the live low onsets.
-    private var gridNudge = 0.0
+    private(set) var gridNudge = 0.0
     /// Seconds since the log last said the map held a live burst back.
     private var sinceHeldBurst = Float.infinity
     private var wasTapped = false
@@ -338,6 +338,7 @@ struct Director {
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         let jumped = seeks != self.seeks
         self.seeks = seeks
+        if jumped { gridNudge = 0 }
         var features = live
         if let heard {
             let share = 1 - exp(-dt / Self.heardSeconds)

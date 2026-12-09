@@ -284,6 +284,18 @@ import Testing
         }
     }
 
+    /// A seek lands somewhere the nudge learned elsewhere says nothing of, so it starts over.
+    @Test func aSeekStartsTheNudgeOver() {
+        let run = Self.run(
+            seconds: 20, map: Self.dropMap, source: { DirectorTests.hard($0 - 0.06) })
+        var director = run.director
+        #expect(director.gridNudge != 0)
+        _ = director.step(
+            features: DirectorTests.hard(60), occupancy: nil, dt: Float(1 / Self.fps),
+            base: TuningValues(), position: 60, seeks: 1)
+        #expect(director.gridNudge == 0)
+    }
+
     /// With the grid, the kick stops showing on the beat within about a beat of the last kick
     /// heard, not two.
     @Test func theGridsBeatsStopShowingTheKickSoonAfterItStops() {
