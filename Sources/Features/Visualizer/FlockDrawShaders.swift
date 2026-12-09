@@ -34,8 +34,56 @@ extension FlockShaders {
         // that fast across the screen at the top speed.
         constant float largestSprite = 48.0;
 
-        // The longest streak, in pixels, drawn as one pixel (ADR 0251).
-        constant float stillPixels = \(FlockRenderer.stillPixels);
+        // The speed, in pixels a second, under which a streak is one pixel (ADR 0251).
+        constant float stillSpeed = \(FlockRenderer.stillSpeed);
+
+        // The pixels, from the target's top left, a clip position falls in.
+        static float2 targetPixel(float4 clip, constant FlockUniforms &u) {
+            return (clip.xy / clip.w * 0.5 + 0.5) * u.view.xy;
+        }
+
+        // The first and last pixel, along its longer axis, whose center the line from `from` to
+        // `to` passes, in pixels; last before first for a line that passes none.
+        static int2 centersBetween(float2 from, float2 to) {
+            float2 span = to - from;
+            bool across = abs(span.x) >= abs(span.y);
+            float low = across ? min(from.x, to.x) : min(from.y, to.y);
+            float high = across ? max(from.x, to.x) : max(from.y, to.y);
+            return int2(int(ceil(low - 0.5)), int(ceil(high - 0.5)) - 1);
+        }
+
+        // The pixels a line from `head` to `tail` lights, at least one: the divisor of its
+        // light, so a line adds its whole light however many pixel centers it happens to pass.
+        // A line at rest lights one.
+        static float pixelsLit(float4 head, float4 tail, bool rest, constant FlockUniforms &u) {
+            if (rest) return 1.0;
+            int2 passed = centersBetween(targetPixel(tail, u), targetPixel(head, u));
+            return float(max(passed.y - passed.x + 1, 1));
+        }
+
+        // Eases a line from a particle at rest's one pixel to its own length as it speeds up,
+        // by how far it is past `still`, the length at the speed under which it is at rest,
+        // until twice that. At rest its head is the center of the pixel it is in and its tail
+        // 0.75 of a pixel back along its way, inside that diamond's exit and no other's, so it
+        // lights that pixel only; between, the head and the length ease toward the line's. Gives
+        // how far along, 0 at rest and 1 for the line as it is.
+        static float easeLine(thread float4 &head, thread float4 &tail, float still,
+                              constant FlockUniforms &u) {
+            float2 half_view = u.view.xy * 0.5;
+            float2 span = (head.xy / head.w - tail.xy / tail.w) * half_view;
+            float pixels = length(span);
+            still = max(still, 1e-3);
+            float along = smoothstep(still, 2.0 * still, pixels);
+            if (along >= 1.0) return 1.0;
+            float2 way = pixels > 1e-4 ? span / pixels : float2(1.0, 0.0);
+            float2 at = head.xy / head.w;
+            float2 center = (floor((at + 1.0) * half_view) + 0.5) / half_view - 1.0;
+            float2 eased = mix(center, at, along);
+            float reach = mix(0.75, pixels, along);
+            head = float4(eased * head.w, head.z, head.w);
+            tail = float4((eased - reach * way / half_view) * head.w, head.z, head.w);
+            return along;
+        }
 
         // A particle's line over its streak, its ends in clip space and its light per pixel
         // it covers, as `drawVertex` and `tileLines` draw it; `drawn` false for one with an
@@ -62,34 +110,23 @@ extension FlockShaders {
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
-            float pixels = max(length(span), 1.0);
+            float pixels = length(span);
             out.drawn = head.w > 0.0 && tail.w > 0.0;
-            out.still = out.drawn && length(span) < stillPixels;
-            if (out.still) {
-                // A line under a pixel long can cover no pixel's center and draw nothing: a
-                // slow particle, most of a calm flock, would vanish; one under a pixel and a
-                // half lights two at half light, a soft pair. Its head goes to the center of
-                // the pixel it is in and it is drawn three quarters of a pixel back along its
-                // way, so it leaves that pixel's diamond and ends inside no other's: it lights
-                // that one pixel, at the whole of its light, and no second.
-                pixels = 1.0;
-                float2 way = length(span) > 1e-4 ? normalize(span) : float2(1.0, 0.0);
-                float2 half_view = u.view.xy * 0.5;
-                float2 pixel = (floor((head.xy / head.w + 1.0) * half_view) + 0.5) / half_view
-                    - 1.0;
-                float2 back = pixel - 0.75 * way / half_view;
-                head = float4(pixel * head.w, head.z, head.w);
-                tail = float4(back * head.w, head.z, head.w);
-            }
+            // Eased to one pixel under a pixel and a half a frame at 60 fps, a speed, so the
+            // frame rate moves nothing: a line under a pixel long can cover no pixel's center
+            // and draw nothing, and a slow particle, most of a calm flock, would vanish.
+            float along = out.drawn ? easeLine(head, tail, u.motion.x * u.look.y * stillSpeed, u)
+                                    : 1.0;
+            out.still = out.drawn && along == 0.0;
             if (out.drawn && pixels > largestSprite) {
                 // Shortened in the world, near enough the same on the screen at this length.
                 back = mix(stored.xyz, back, largestSprite / pixels);
                 tail = u.viewProjection * float4(back, 1.0);
-                pixels = largestSprite;
             }
             out.head = head;
             out.tail = tail;
-            out.color = half3(float3(lights[id].rgb) * (u.look.x / pixels));
+            out.color = half3(float3(lights[id].rgb)
+                              * (u.look.x / pixelsLit(head, tail, out.still, u)));
             return out;
         }
 
@@ -157,17 +194,12 @@ extension FlockShaders {
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
             }
-            if (pixels < 1.0) {
-                // As `streakOf` draws a particle at rest: its head's pixel and no other.
-                float2 way = pixels > 1e-4 ? span / pixels : float2(1.0, 0.0);
-                float2 pixel = (floor((head.xy / head.w + 1.0) * half_view) + 0.5) / half_view
-                    - 1.0;
-                head = float4(pixel * head.w, head.z, head.w);
-                tail = float4((pixel - 0.75 * way / half_view) * head.w, head.z, head.w);
-            }
+            // As `streakOf` draws a particle at rest: its head's pixel and no other.
+            float along = easeLine(head, tail, u.motion.x * stillSpeed, u);
             out.position = (corner & 1u) ? tail : head;
             out.color = half3(float3(lights[id].rgb)
-                              * (u.look.x * weight * trailLight(pixels, u) / max(pixels, 1.0)));
+                              * (u.look.x * weight * trailLight(pixels, u)
+                                 / pixelsLit(head, tail, along == 0.0, u)));
             return out;
         }
 

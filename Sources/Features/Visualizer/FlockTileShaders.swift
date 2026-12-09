@@ -50,6 +50,11 @@ extension FlockShaders {
             return float2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5) * u.view.xy;
         }
 
+        // The first and last pixel, along its longer axis, whose center `line` passes.
+        static int2 centersPassed(TileLine line) {
+            return centersBetween(line.tail, line.head);
+        }
+
         // Works out each particle's line, as `drawVertex` draws it, and counts it into every
         // tile it can fall in.
         kernel void tileLines(const device float4 *positions [[buffer(0)]],
@@ -70,24 +75,19 @@ extension FlockShaders {
             if (streak.drawn && any(streak.color != 0.0h)) {
                 line.head = scenePixel(streak.head, u);
                 line.tail = streak.still ? line.head : scenePixel(streak.tail, u);
+                // A short line that passes no pixel's center lights its head's pixel, as the
+                // hardware's does.
+                int2 passed = centersPassed(line);
+                if (passed.y < passed.x) line.tail = line.head;
                 line.color = half4(streak.color, 1.0h);
                 countLine(line, counts, u);
             }
             lines[id] = line;
         }
 
-        // The first and last pixel, along its longer axis, whose center `line` passes.
-        static int2 centersPassed(TileLine line) {
-            float2 span = line.head - line.tail;
-            bool across = abs(span.x) >= abs(span.y);
-            float from = across ? line.tail.x : line.tail.y;
-            float to = across ? line.head.x : line.head.y;
-            return int2(int(ceil(min(from, to) - 0.5)), int(ceil(max(from, to) - 0.5)) - 1);
-        }
-
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
-        // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes, or on its head's
-        // pixel, as a still line, when it passes none. `range` is the trailing share: its
+        // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes,
+        // or on its head's pixel, as a still line, when it passes none. `range` is the trailing share: its
         // first particle and count.
         kernel void trailLines(const device float4 *positions [[buffer(0)]],
                                const device float4 *velocities [[buffer(1)]],
@@ -112,20 +112,22 @@ extension FlockShaders {
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
             if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
-                float2 headPixel = scenePixel(head, u);
-                float2 tailPixel = scenePixel(tail, u);
-                float pixels = length(headPixel - tailPixel);
+                float pixels = length(scenePixel(head, u) - scenePixel(tail, u));
                 // A segment longer than a streak is a jump, a respawn or a takeover, not a
                 // trail: it draws nothing, as in `trailVertex`.
                 if (pixels <= largestSprite) {
-                    line.head = headPixel;
-                    line.tail = tailPixel;
+                    float along = easeLine(head, tail, u.motion.x * stillSpeed, u);
+                    line.head = scenePixel(head, u);
+                    line.tail = scenePixel(tail, u);
                     int2 passed = centersPassed(line);
                     int steps = passed.y - passed.x + 1;
-                    if (steps <= 0) line.tail = line.head;
+                    if (steps <= 0 || along == 0.0) {
+                        line.tail = line.head;
+                        steps = 1;
+                    }
                     line.color = half4(half3(float3(lights[id].rgb)
                                              * (u.look.x * weight * trailLight(pixels, u)
-                                                / float(max(steps, 1)))), 1.0h);
+                                                / float(steps))), 1.0h);
                     countLine(line, counts, u);
                 }
             }

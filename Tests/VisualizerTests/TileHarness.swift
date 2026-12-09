@@ -52,6 +52,53 @@ struct TileHarness {
         return made
     }
 
+    /// The particles' lines drawn by the hardware, as `drawVertex` and `drawFragment` do, into
+    /// a target the scene's size: the rgb light of every pixel, rows from the top, and the
+    /// total of it.
+    func drawn(lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float) throws -> (
+        pixels: [Float], total: Float
+    ) {
+        var uniforms = uniforms(dt: dt, particles: lines.count)
+        let positions = try buffer(lines.map { world($0.to) })
+        let previous = try buffer(lines.map { world($0.from) })
+        let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
+        let lights = try buffer(
+            [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = library.makeFunction(name: "drawVertex")
+        descriptor.fragmentFunction = library.makeFunction(name: "drawFragment")
+        let color = descriptor.colorAttachments[0]!
+        color.pixelFormat = FlockRenderer.pixelFormat
+        color.isBlendingEnabled = true
+        color.sourceRGBBlendFactor = .one
+        color.destinationRGBBlendFactor = .one
+        color.sourceAlphaBlendFactor = .one
+        color.destinationAlphaBlendFactor = .one
+        let pipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        let target = try renderer.makeTarget(width: width, height: height)
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].storeAction = .store
+        guard let commands = renderer.makeCommandBuffer(),
+            let encoder = commands.makeRenderCommandEncoder(descriptor: pass)
+        else { throw VisualizerError(description: "No encoder.") }
+        encoder.setRenderPipelineState(pipeline)
+        encoder.setVertexBuffer(positions, offset: 0, index: 0)
+        encoder.setVertexBuffer(velocities, offset: 0, index: 1)
+        encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+        encoder.setVertexBuffer(previous, offset: 0, index: 4)
+        encoder.setVertexBuffer(lights, offset: 0, index: 5)
+        encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 2 * lines.count)
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let pixels = try renderer.pixels(of: target)
+        var total: Float = 0
+        for pixel in 0..<width * height { total += pixels[4 * pixel] }
+        return (pixels, total)
+    }
+
     /// The scene `kind`'s lines make, one per `(from, to)` pair in pixels, over `dt` seconds:
     /// the rgb light of every pixel, rows from the top, and the total of it.
     func run(

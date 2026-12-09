@@ -195,10 +195,11 @@ final class FlockRenderer {
     /// faintest particle at 5 million on a small window keeps two significant digits, and a
     /// pixel holds 65,536, past the last pass's clamp.
     static let rasterScale: Float = 65536
-    /// The longest streak, in pixels, drawn as one pixel at its whole light: a particle
-    /// moving about a pixel a frame, as the slowest do on a 5K or 6K screen, would otherwise
-    /// light two at half light each (ADR 0251).
-    static let stillPixels: Float = 1.5
+    /// The speed, in pixels a second, under which a streak is drawn as a particle at rest is:
+    /// one pixel at its whole light; a pixel and a half a frame at 60 fps, as the slowest
+    /// particles move on a 5K or 6K screen. It eases to the line over as much again
+    /// (ADR 0251). It is a speed, not a length, so the frame rate doesn't move it.
+    static let stillSpeed: Float = 90
     /// The speed past which a slow trail lies thinner, in frame heights a second: a pixel a
     /// frame at 60 frames a second on 1080 rows (ADR 0251).
     static let trailReach: Float = 60.0 / 1080

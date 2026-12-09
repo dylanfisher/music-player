@@ -159,7 +159,7 @@ final class LineTiles {
     /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`; the
     /// trails', the trailing share from `range`'s first particle, into `trails`. False when the
     /// GPU couldn't make what it needs.
-    @discardableResult
+
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (

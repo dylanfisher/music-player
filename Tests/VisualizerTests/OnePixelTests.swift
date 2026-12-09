@@ -111,8 +111,10 @@ import simd
         let tiled = try frame(rasterizes: true)
         let drawn = try frame(rasterizes: false)
         #expect(drawn.lit > 20_000, "\(drawn)")
-        #expect(abs(Float(tiled.lit) / Float(drawn.lit) - 1) < 0.01, "\(tiled) against \(drawn)")
-        #expect(abs(tiled.light / drawn.light - 1) < 0.01, "\(tiled) against \(drawn)")
+        // The hardware lights the pixel a line leaves its diamond in, the tiles those whose
+        // centers it passes, so it lights a few more at the ends of short lines.
+        #expect(abs(Float(tiled.lit) / Float(drawn.lit) - 1) < 0.03, "\(tiled) against \(drawn)")
+        #expect(abs(tiled.light / drawn.light - 1) < 0.03, "\(tiled) against \(drawn)")
     }
 
     /// A particle whose streak is a pixel or a little more, as the slowest are on a 5K or 6K

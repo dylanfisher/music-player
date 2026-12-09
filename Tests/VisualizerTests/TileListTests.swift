@@ -84,6 +84,6 @@ import simd
         #expect(renderer.tileNote != nil)
         let drawn = try Self.lit(frames: 20, renderer: renderer)
         #expect(drawn.top > 0 && drawn.bottom > 0)
-        #expect(abs(Double(drawn.bottom) / Double(tiled.bottom) - 1) < 0.02)
+        #expect(abs(Double(drawn.bottom) / Double(tiled.bottom) - 1) < 0.04)
     }
 }

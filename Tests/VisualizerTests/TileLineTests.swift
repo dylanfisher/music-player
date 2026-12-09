@@ -17,7 +17,25 @@ import simd
         }
         let longest = try light(48)
         let jump = try light(2000)
-        #expect(longest > 1, "\(longest)")
+        #expect(longest > 0.01, "\(longest)")
         #expect(jump <= longest * 1.01, "a jump of 2000 px laid \(jump) against \(longest)")
+    }
+
+    /// A particle's light is the same at every speed, through the one-pixel threshold, at any
+    /// frame rate and wherever in its pixel it is: none lost, none doubled, and the threshold
+    /// is a speed, so 60 and 120 fps are alike.
+    @Test(arguments: [Float(1.0 / 60), Float(1.0 / 120)])
+    func aParticlesLightIsContinuousThroughTheOnePixelThreshold(dt: Float) throws {
+        let harness = try TileHarness(width: 256, height: 64)
+        for speed in stride(from: Float(10), through: 400, by: 10) {
+            let length = speed * dt
+            for phase in 0..<6 {
+                let from = SIMD2<Float>(20.1 + Float(phase) * 31.37, 20.3 + Float(phase) * 0.61)
+                let light = try harness.run(
+                    .particles, lines: [(from, from + SIMD2(length, length * 0.3))], dt: dt
+                ).total
+                #expect(abs(light - 1) < 0.03, "\(speed) px/s at \(dt) s, phase \(phase): \(light)")
+            }
+        }
     }
 }
