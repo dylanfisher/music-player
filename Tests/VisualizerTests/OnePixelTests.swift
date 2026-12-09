@@ -20,9 +20,11 @@ import simd
     }
 
     /// `count` particles held all but still, drawn into a `width` by `height` target with the
-    /// cap off, against where each one is.
-    static func rest(count: Int, width: Int, height: Int) throws -> Lit {
+    /// cap off, against where each one is; `rasterizes` false takes the drawn lines Intel GPUs
+    /// get.
+    static func rest(count: Int, width: Int, height: Int, rasterizes: Bool = true) throws -> Lit {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+        renderer.rasterizes = renderer.rasterizes && rasterizes
         renderer.tuning[.director] = 0
         renderer.tuning[.sceneCap] = 0
         renderer.tuning[.trails] = 0
@@ -67,9 +69,15 @@ import simd
 
     /// Every lit pixel holds a particle, and nearly every particle's pixel is lit: the few
     /// left are where float rounding puts a head on a pixel's edge.
-    @Test func aParticleAtRestLightsExactlyItsPixel() throws {
-        let lit = try Self.rest(count: 4096, width: 1280, height: 720)
+    @Test(arguments: [true, false]) func aParticleAtRestLightsExactlyItsPixel(rasterizes: Bool)
+        throws
+    {
+        let lit = try Self.rest(count: 4096, width: 1280, height: 720, rasterizes: rasterizes)
         #expect(lit.lit <= 4096)
+        Self.expectCrisp(lit)
+    }
+
+    static func expectCrisp(_ lit: Lit) {
         #expect(Float(lit.strays) <= 0.005 * Float(lit.lit), "\(lit)")
         #expect(Float(lit.lit) >= 0.99 * Float(lit.heads), "\(lit)")
     }

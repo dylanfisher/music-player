@@ -34,16 +34,21 @@ extension FlockShaders {
         // that fast across the screen at the top speed.
         constant float largestSprite = 48.0;
 
-        // A one-pixel line over the particle's streak, two vertices a particle, with its light
-        // spread along it; with the scene's trail it draws a continuous streak.
-        vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
-                                    const device float4 *velocities [[buffer(1)]],
-                                    constant FlockUniforms &u [[buffer(2)]],
-                                    const device float4 *previous [[buffer(4)]],
-                                    const device half4 *lights [[buffer(5)]],
-                                    uint corner [[vertex_id]]) {
-            DrawPoint out;
-            uint id = corner >> 1;
+        // A particle's line over its streak, its ends in clip space and its light per pixel
+        // it covers, as `drawVertex` and `rasterParticles` draw it; `drawn` false for one
+        // with an end behind the eye, which the rasterizer skips.
+        struct Streak {
+            float4 head;
+            float4 tail;
+            half3 color;
+            bool still;
+            bool drawn;
+        };
+
+        static Streak streakOf(uint id, const device float4 *positions,
+                               const device float4 *velocities, const device float4 *previous,
+                               const device half4 *lights, constant FlockUniforms &u) {
+            Streak out;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
             // The kick's thump pushes the whole drawn flock out from the center and back.
@@ -55,7 +60,9 @@ extension FlockShaders {
             float4 tail = u.viewProjection * float4(back, 1.0);
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
             float pixels = max(length(span), 1.0);
-            if (head.w > 0.0 && tail.w > 0.0 && length(span) < 1.0) {
+            out.drawn = head.w > 0.0 && tail.w > 0.0;
+            out.still = out.drawn && length(span) < 1.0;
+            if (out.still) {
                 // A line under a pixel long can cover no pixel's center and draw nothing: a
                 // slow particle, most of a calm flock, would vanish. Its head goes to the
                 // center of the pixel it is in and it is drawn three quarters of a pixel back
@@ -69,15 +76,120 @@ extension FlockShaders {
                 head = float4(pixel * head.w, head.z, head.w);
                 tail = float4(back * head.w, head.z, head.w);
             }
-            if (head.w > 0.0 && tail.w > 0.0 && pixels > largestSprite) {
+            if (out.drawn && pixels > largestSprite) {
                 // Shortened in the world, near enough the same on the screen at this length.
                 back = mix(stored.xyz, back, largestSprite / pixels);
                 tail = u.viewProjection * float4(back, 1.0);
                 pixels = largestSprite;
             }
-            out.position = (corner & 1u) ? tail : head;
+            out.head = head;
+            out.tail = tail;
             out.color = half3(float3(lights[id].rgb) * (u.look.x / pixels));
             return out;
+        }
+
+        // A one-pixel line over the particle's streak, two vertices a particle, with its light
+        // spread along it; with the scene's trail it draws a continuous streak.
+        vertex DrawPoint drawVertex(const device float4 *positions [[buffer(0)]],
+                                    const device float4 *velocities [[buffer(1)]],
+                                    constant FlockUniforms &u [[buffer(2)]],
+                                    const device float4 *previous [[buffer(4)]],
+                                    const device half4 *lights [[buffer(5)]],
+                                    uint corner [[vertex_id]]) {
+            DrawPoint out;
+            Streak streak = streakOf(corner >> 1, positions, velocities, previous, lights, u);
+            out.position = (corner & 1u) ? streak.tail : streak.head;
+            out.color = streak.color;
+            return out;
+        }
+
+        constant float rasterScale = \(FlockRenderer.rasterScale);
+
+        // The pixel at `at`, in pixels from the top left, into the scene's accumulator: its
+        // light added to the three planes, each a whole scene of counts.
+        static void addLight(device atomic_uint *scene, float2 at, half3 color, float2 size) {
+            if (any(at < 0.0) || any(at >= size)) return;
+            uint pixel = uint(at.y) * uint(size.x) + uint(at.x);
+            uint plane = uint(size.x) * uint(size.y);
+            uint3 add = uint3(float3(color) * rasterScale + 0.5);
+            if (add.r > 0u) atomic_fetch_add_explicit(&scene[pixel], add.r, memory_order_relaxed);
+            if (add.g > 0u) {
+                atomic_fetch_add_explicit(&scene[plane + pixel], add.g, memory_order_relaxed);
+            }
+            if (add.b > 0u) {
+                atomic_fetch_add_explicit(&scene[2u * plane + pixel], add.b,
+                                          memory_order_relaxed);
+            }
+        }
+
+        // The longest line, in pixels along its longer axis, the rasterizer walks; a longer
+        // one goes to the hardware.
+        constant uint rasterLongest = \(FlockRenderer.rasterLongest);
+
+        // A long line the rasterizer worked out and left to the hardware: its ends in
+        // normalized device coordinates and its light per pixel.
+        struct LongLine {
+            float2 head;
+            float2 tail;
+            half4 color;
+        };
+
+        // The long lines the rasterizer listed, drawn as `drawVertex` draws them.
+        vertex DrawPoint longLineVertex(const device LongLine *longLines [[buffer(3)]],
+                                        uint corner [[vertex_id]]) {
+            DrawPoint out;
+            LongLine line = longLines[corner >> 1];
+            out.position = float4((corner & 1u) ? line.tail : line.head, 0.0, 1.0);
+            out.color = line.color.rgb;
+            return out;
+        }
+
+        // The lines `drawVertex` draws, drawn in a compute pass instead (ADR 0251): each
+        // particle adds its light by atomics into a fixed-point accumulator the last pass
+        // reads and clears. A still particle lights its own pixel; a longer line the pixels
+        // along its longer axis, one a step, its light per pixel as the line's, so it adds
+        // what the rasterized line does. Drawing a million lines through the tiler cost more
+        // than the steering, splat and last pass together; this costs a thread a particle.
+        kernel void rasterParticles(const device float4 *positions [[buffer(0)]],
+                                    const device float4 *velocities [[buffer(1)]],
+                                    constant FlockUniforms &u [[buffer(2)]],
+                                    const device float4 *previous [[buffer(4)]],
+                                    const device half4 *lights [[buffer(5)]],
+                                    device atomic_uint *scene [[buffer(6)]],
+                                    device atomic_uint *longDraw [[buffer(7)]],
+                                    device LongLine *longLines [[buffer(8)]],
+                                    uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            Streak streak = streakOf(id, positions, velocities, previous, lights, u);
+            if (!streak.drawn || all(streak.color == 0.0h)) return;
+            float2 size = u.view.xy;
+            float2 head = float2(streak.head.x / streak.head.w * 0.5 + 0.5,
+                                 0.5 - streak.head.y / streak.head.w * 0.5) * size;
+            if (streak.still) {
+                addLight(scene, head, streak.color, size);
+                return;
+            }
+            float2 tail = float2(streak.tail.x / streak.tail.w * 0.5 + 0.5,
+                                 0.5 - streak.tail.y / streak.tail.w * 0.5) * size;
+            float2 span = head - tail;
+            // A line through the near plane can project thousands of pixels long, which the
+            // hardware clips; no more than the longest streak is walked.
+            uint steps = uint(clamp(ceil(max(abs(span.x), abs(span.y))), 1.0, largestSprite + 2.0));
+            if (steps > rasterLongest) {
+                // Long lines cost a walk of atomics each, which the hardware draws far faster:
+                // listed for `longLineVertex`, two vertices each in the indirect draw's count.
+                uint at = atomic_fetch_add_explicit(&longDraw[0], 2u, memory_order_relaxed);
+                LongLine line;
+                line.head = streak.head.xy / streak.head.w;
+                line.tail = streak.tail.xy / streak.tail.w;
+                line.color = half4(streak.color, 1.0h);
+                longLines[at >> 1] = line;
+                return;
+            }
+            for (uint step = 0; step < steps; step++) {
+                addLight(scene, tail + span * ((float(step) + 0.5) / float(steps)), streak.color,
+                         size);
+            }
         }
 
         // A slow trail (ADR 0248): a one-pixel line from where the particle was last frame,
@@ -110,6 +222,44 @@ extension FlockShaders {
             out.position = (corner & 1u) ? tail : head;
             out.color = half3(float3(lights[id].rgb) * (u.look.x * weight));
             return out;
+        }
+
+        // The slow trails `trailVertex` draws, drawn in a compute pass into their own
+        // accumulator instead (ADR 0251), which the last pass reads, fades and writes back.
+        // A segment lights a pixel each time it crosses into one along its longer axis, as a
+        // line lights the pixels whose centers it passes, so one under a pixel long lights
+        // its pixel about as often as it is long, and a second of trail holds the same light
+        // at any frame rate. `range` is the trailing share: its first particle and count.
+        kernel void rasterTrails(const device float4 *positions [[buffer(0)]],
+                                 const device float4 *velocities [[buffer(1)]],
+                                 constant FlockUniforms &u [[buffer(2)]],
+                                 constant uint2 &range [[buffer(3)]],
+                                 const device float4 *previous [[buffer(4)]],
+                                 const device half4 *lights [[buffer(5)]],
+                                 device atomic_uint *trails [[buffer(6)]],
+                                 uint index [[thread_position_in_grid]]) {
+            if (index >= range.y) return;
+            uint id = (range.x + index) % uint(u.grid.w);
+            float4 stored = positions[id];
+            float speed = length(velocities[id].xyz);
+            float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
+                * exp2(-u.trail.z * fract(stored.w * 6151.0));
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
+            if (weight <= 1e-3 || head.w <= 0.0 || tail.w <= 0.0) return;
+            half3 color = half3(float3(lights[id].rgb) * (u.look.x * weight));
+            float2 size = u.view.xy;
+            float2 a = float2(head.x / head.w * 0.5 + 0.5, 0.5 - head.y / head.w * 0.5) * size;
+            float2 b = float2(tail.x / tail.w * 0.5 + 0.5, 0.5 - tail.y / tail.w * 0.5) * size;
+            float2 span = a - b;
+            bool across = abs(span.x) >= abs(span.y);
+            float from = across ? b.x : b.y;
+            float to = across ? a.x : a.y;
+            uint steps = uint(abs(floor(to - 0.5) - floor(from - 0.5)));
+            steps = min(steps, uint(largestSprite));
+            for (uint step = 0; step < steps; step++) {
+                addLight(trails, b + span * ((float(step) + 0.5) / float(steps)), color, size);
+            }
         }
 
         struct SpritePoint {
@@ -213,7 +363,9 @@ extension FlockShaders {
                                      texture2d<float, access::sample> scene [[texture(0)]],
                                      texture2d<float, access::sample> trail [[texture(1)]],
                                      constant FlockUniforms &u [[buffer(0)]],
-                                     constant Orb *orbs [[buffer(1)]]) {
+                                     constant Orb *orbs [[buffer(1)]],
+                                     device uint *raster [[buffer(2)]],
+                                     device uint *trails [[buffer(3)]]) {
             float2 pixel = in.position.xy;
             float2 bend = float2(0.0);
             float3 orbLight = float3(0.0);
@@ -253,10 +405,34 @@ extension FlockShaders {
             // repeat the edge's pixels across the picture.
             float2 size = float2(scene.get_width(), scene.get_height());
             float3 sampled = float3(0.0);
+            if (u.raster.x > 0.5) {
+                // The rasterizer's lines, 1:1 with the target and never bent, since the lens
+                // is off whenever it draws; read and cleared for the next frame.
+                uint plane = uint(size.x) * uint(size.y);
+                uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
+                sampled = float3(raster[index], raster[plane + index],
+                                 raster[2u * plane + index]) * (1.0 / rasterScale);
+                raster[index] = 0u;
+                raster[plane + index] = 0u;
+                raster[2u * plane + index] = 0u;
+            }
             if (all(at >= 0.0) && all(at <= size)) {
-                sampled = u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
-                                         : scene.sample(sceneSampler, at).rgb;
-                if (u.trail.w > 0.5) {
+                if (u.raster.y > 0.5) {
+                    sampled += u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
+                                              : scene.sample(sceneSampler, at).rgb;
+                }
+                if (u.trail.w > 0.5 && u.raster.w > 0.5) {
+                    // The rasterized trails, faded by u.raster.z for the next frame.
+                    uint plane = uint(size.x) * uint(size.y);
+                    uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
+                    uint3 held = uint3(trails[index], trails[plane + index],
+                                       trails[2u * plane + index]);
+                    sampled += float3(held) * (1.0 / rasterScale);
+                    uint3 kept = uint3(float3(held) * u.raster.z);
+                    trails[index] = kept.r;
+                    trails[plane + index] = kept.g;
+                    trails[2u * plane + index] = kept.b;
+                } else if (u.trail.w > 0.5) {
                     sampled += u.draw.z > 0.5 ? trail.sample(sharpSampler, at).rgb
                                               : trail.sample(sceneSampler, at).rgb;
                 }

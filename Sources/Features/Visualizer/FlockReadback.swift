@@ -92,7 +92,31 @@ extension FlockRenderer {
 
     /// The slow trails' picture as RGBA floats, nothing before one is drawn; for the tests.
     func readSlowTrails() throws -> [Float] {
+        if let raster = slowTrailsRaster { return try rgba(raster) }
         guard let slowTrails = slowTrailsTexture else { return [] }
         return try pixels(of: slowTrails)
+    }
+
+    /// A rasterizer's accumulator, three planes of fixed-point counts, as RGBA floats with no
+    /// alpha.
+    private func rgba(_ raster: MTLBuffer) throws -> [Float] {
+        guard let shared = device.makeBuffer(length: raster.length, options: .storageModeShared),
+            let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
+        else { throw VisualizerError(description: "The GPU couldn't read the trails back.") }
+        blit.copy(
+            from: raster, sourceOffset: 0, to: shared, destinationOffset: 0, size: raster.length)
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let plane = raster.length / 3 / MemoryLayout<UInt32>.size
+        let counts = shared.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
+        var values = [Float](repeating: 0, count: 4 * plane)
+        for pixel in 0..<plane {
+            for channel in 0..<3 {
+                values[4 * pixel + channel] =
+                    Float(counts[channel * plane + pixel]) / Self.rasterScale
+            }
+        }
+        return values
     }
 }

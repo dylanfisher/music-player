@@ -126,6 +126,22 @@ final class FlockRenderer {
     private let trailPipeline: MTLRenderPipelineState
     private let tonePipeline: MTLRenderPipelineState
     private let countPipeline: MTLComputePipelineState
+    private let rasterPipeline: MTLComputePipelineState
+    private let longLinePipeline: MTLRenderPipelineState
+    /// The rasterizer's long lines: the indirect draw's arguments, whose vertex count it
+    /// adds to, and the lines worked out, one slot a particle (ADR 0251).
+    private let longDraw: MTLBuffer
+    private var longLines: MTLBuffer
+    private let trailRasterPipeline: MTLComputePipelineState
+    /// Whether the lines may be drawn by the rasterizer: on an Apple GPU, or the tests' say.
+    var rasterizes: Bool
+    private var raster: MTLBuffer? {
+        didSet { raster?.label = scene.map { "\($0.width)" } }
+    }
+    /// The slow trails' accumulator while the rasterizer draws them, in place of `slowTrails`.
+    private var trailRaster: MTLBuffer? {
+        didSet { trailRaster?.label = scene.map { "\($0.width)" } }
+    }
     private let occupancyCount: OccupancyCount
     /// When the GPU last counted the occupancy, in `seconds`.
     private var countedAt = -Float.infinity
@@ -171,6 +187,18 @@ final class FlockRenderer {
     /// it's dark and is neither drawn nor added.
     private var slowTrails: MTLTexture?
     var slowTrailsTexture: MTLTexture? { slowTrails }
+    /// The slow trails' accumulator while the rasterizer draws them, for the tests.
+    var slowTrailsRaster: MTLBuffer? { trailRaster }
+    /// The fixed point the rasterizer adds light in (ADR 0251): 1/65536 of a unit, so the
+    /// faintest particle at 5 million on a small window keeps two significant digits, and a
+    /// pixel holds 65,536, past the last pass's clamp.
+    static let rasterScale: Float = 65536
+    /// The longest line, in pixels along its longer axis, the rasterizer adds by atomics; a
+    /// longer one costs a walk of atomics, which the hardware draws faster, so it is listed
+    /// and drawn as a line.
+    static let rasterLongest = 2
+    /// A long line as the shaders' `LongLine` holds it: two float2 ends and a half4 light.
+    static let longLineBytes = 24
     var slowTrailsClear = true
     private var sinceTrail = Float.infinity
     private let trailPass = MTLRenderPassDescriptor()
@@ -268,6 +296,25 @@ final class FlockRenderer {
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
             function: try function("countOccupied"))
+        rasterPipeline = try device.makeComputePipelineState(
+            function: try function("rasterParticles"))
+        trailRasterPipeline = try device.makeComputePipelineState(
+            function: try function("rasterTrails"))
+        rasterizes = device.supportsFamily(.apple1)
+        longLinePipeline = try pipeline("longLineVertex", "drawFragment", blend: .one)
+        guard
+            let longDraw = device.makeBuffer(
+                length: MemoryLayout<MTLDrawPrimitivesIndirectArguments>.stride,
+                options: .storageModeShared),
+            let longLines = device.makeBuffer(
+                length: particleCount * Self.longLineBytes, options: .storageModePrivate)
+        else { throw VisualizerError(description: "The GPU couldn't hold the long lines.") }
+        longDraw.contents().storeBytes(
+            of: MTLDrawPrimitivesIndirectArguments(
+                vertexCount: 0, instanceCount: 1, vertexStart: 0, baseInstance: 0),
+            as: MTLDrawPrimitivesIndirectArguments.self)
+        self.longDraw = longDraw
+        self.longLines = longLines
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
@@ -345,8 +392,14 @@ final class FlockRenderer {
     func rebuild(capacity count: Int) throws {
         precondition(count > 0, "\(count) particles")
         let kept = (positions, velocities, previous, lights, capacity, particleCount, trailWeight)
+        let keptLines = longLines
         do {
             (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
+            guard
+                let made = device.makeBuffer(
+                    length: count * Self.longLineBytes, options: .storageModePrivate)
+            else { throw VisualizerError(description: "The GPU couldn't hold the long lines.") }
+            longLines = made
             capacity = count
             particleCount = count
             trailWeight = 0
@@ -357,6 +410,7 @@ final class FlockRenderer {
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
+            longLines = keptLines
             throw error
         }
     }
@@ -454,49 +508,85 @@ final class FlockRenderer {
         let held = trailWeight * keep
         trailWeight = held + 1
         uniforms.look.x /= trailWeight
+        let takeover = uniforms.axis.w
+        let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
+        let lines = !sprites && takeover < 1
+        let accumulator = lines ? rasterAccumulator(for: scene, uniforms: uniforms) : nil
+        // The rasterizer's long lines are drawn into the scene too.
+        let drawsScene = held > 0 || sprites || takeover > 0 || lines
+        uniforms.raster.x = accumulator == nil ? 0 : 1
+        uniforms.raster.y = drawsScene ? 1 : 0
+        if let accumulator {
+            var lineUniforms = uniforms
+            lineUniforms.look.x *= 1 - takeover
+            pass("particles", commands) { commands in
+                guard let blit = commands.makeBlitCommandEncoder() else { return }
+                blit.fill(buffer: longDraw, range: 0..<MemoryLayout<UInt32>.size, value: 0)
+                blit.endEncoding()
+                guard let encoder = commands.makeComputeCommandEncoder() else { return }
+                encoder.setComputePipelineState(rasterPipeline)
+                encoder.setBuffer(positions, offset: 0, index: 0)
+                encoder.setBuffer(velocities, offset: 0, index: 1)
+                encoder.setBytes(
+                    &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+                encoder.setBuffer(previous, offset: 0, index: 4)
+                encoder.setBuffer(lights, offset: 0, index: 5)
+                encoder.setBuffer(accumulator, offset: 0, index: 6)
+                encoder.setBuffer(longDraw, offset: 0, index: 7)
+                encoder.setBuffer(longLines, offset: 0, index: 8)
+                dispatch(encoder, rasterPipeline)
+                encoder.endEncoding()
+            }
+        }
         scenePass.colorAttachments[0].texture = scene
         scenePass.colorAttachments[0].loadAction = held > 0 ? .load : .clear
-        pass("particles", commands) { commands in
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: scenePass) else {
-                return
+        if drawsScene {
+            pass("sprites", commands) { commands in
+                guard let encoder = commands.makeRenderCommandEncoder(descriptor: scenePass) else {
+                    return
+                }
+                if held > 0 {
+                    let fade = held / trailWeight
+                    encoder.setRenderPipelineState(fadePipeline)
+                    encoder.setBlendColor(red: fade, green: fade, blue: fade, alpha: fade)
+                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                }
+                encoder.setVertexBuffer(positions, offset: 0, index: 0)
+                encoder.setVertexBuffer(velocities, offset: 0, index: 1)
+                encoder.setVertexBuffer(previous, offset: 0, index: 4)
+                encoder.setVertexBuffer(lights, offset: 0, index: 5)
+                // The takeover's larger sprites cross-fade with the lines, the light shared out
+                // between them, so the drawn size eases (ADR 0248).
+                if sprites || takeover > 0 {
+                    var spriteUniforms = uniforms
+                    if !sprites { spriteUniforms.look.x *= takeover }
+                    spriteUniforms.draw.y = Self.spriteRadius(
+                        width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
+                        takeover: takeover, sprites: sprites)
+                    encoder.setRenderPipelineState(spritePipeline)
+                    encoder.setVertexBytes(
+                        &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+                    encoder.setFragmentBytes(
+                        &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                    encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
+                }
+                if lines && accumulator != nil {
+                    // Worked out, light and all, by the rasterizer.
+                    encoder.setRenderPipelineState(longLinePipeline)
+                    encoder.setVertexBuffer(longLines, offset: 0, index: 3)
+                    encoder.drawPrimitives(
+                        type: .line, indirectBuffer: longDraw, indirectBufferOffset: 0)
+                } else if lines {
+                    var lineUniforms = uniforms
+                    lineUniforms.look.x *= 1 - takeover
+                    encoder.setRenderPipelineState(drawPipeline)
+                    encoder.setVertexBytes(
+                        &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+                    encoder.drawPrimitives(
+                        type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
+                }
+                encoder.endEncoding()
             }
-            if held > 0 {
-                let fade = held / trailWeight
-                encoder.setRenderPipelineState(fadePipeline)
-                encoder.setBlendColor(red: fade, green: fade, blue: fade, alpha: fade)
-                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            }
-            encoder.setVertexBuffer(positions, offset: 0, index: 0)
-            encoder.setVertexBuffer(velocities, offset: 0, index: 1)
-            encoder.setVertexBuffer(previous, offset: 0, index: 4)
-            encoder.setVertexBuffer(lights, offset: 0, index: 5)
-            // The takeover's larger sprites cross-fade with the lines, the light shared out
-            // between them, so the drawn size eases (ADR 0248).
-            let takeover = uniforms.axis.w
-            let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
-            if sprites || takeover > 0 {
-                var spriteUniforms = uniforms
-                if !sprites { spriteUniforms.look.x *= takeover }
-                spriteUniforms.draw.y = Self.spriteRadius(
-                    width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
-                    takeover: takeover, sprites: sprites)
-                encoder.setRenderPipelineState(spritePipeline)
-                encoder.setVertexBytes(
-                    &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-                encoder.setFragmentBytes(
-                    &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-                encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
-            }
-            if !sprites && takeover < 1 {
-                var lineUniforms = uniforms
-                lineUniforms.look.x *= 1 - takeover
-                encoder.setRenderPipelineState(drawPipeline)
-                encoder.setVertexBytes(
-                    &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-                encoder.drawPrimitives(
-                    type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
-            }
-            encoder.endEncoding()
         }
         tonePass.colorAttachments[0].texture = target
         pass("tone", commands) { commands in
@@ -509,6 +599,9 @@ final class FlockRenderer {
             encoder.setFragmentBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             setOrbs(encoder.setFragmentBytes, index: 1)
+            // Unread unless the rasterizer drew.
+            encoder.setFragmentBuffer(accumulator ?? positions, offset: 0, index: 2)
+            encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
@@ -543,6 +636,13 @@ final class FlockRenderer {
             slowTrailsClear = true
             return
         }
+        if canRaster(uniforms) {
+            encodeTrailRaster(
+                &uniforms, scene: scene, ambience: ambience, dt: dt, draws: draws,
+                trailing: trailing, on: commands)
+            return
+        }
+        trailRaster = nil
         if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: Self.pixelFormat, width: scene.width, height: scene.height,
@@ -563,6 +663,43 @@ final class FlockRenderer {
             encodeSlowTrails(
                 on: commands, ambience: ambience, uniforms: &uniforms, dt: dt, draws: draws,
                 trailing: trailing)
+        }
+    }
+
+    /// The slow trails drawn by the rasterizer into their own accumulator, which the last
+    /// pass fades by `uniforms.raster.z` (ADR 0251).
+    private func encodeTrailRaster(
+        _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
+        draws: Bool, trailing: Int, on commands: MTLCommandBuffer
+    ) {
+        slowTrails = nil
+        if let trailRaster, Self.fits(trailRaster, scene) {
+            if slowTrailsClear { clear(trailRaster) }
+        } else {
+            trailRaster = zeroed(Self.rasterLength(scene))
+        }
+        slowTrailsClear = false
+        guard let trailRaster else { return }
+        uniforms.raster.z = dt > 0 ? exp(-dt / ambience.trailSeconds) : 1
+        uniforms.raster.w = 1
+        guard draws && dt > 0 else { return }
+        let count = min(trailing, particleCount)
+        var range = SIMD2<UInt32>(
+            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)),
+            UInt32(count))
+        var trailUniforms = uniforms
+        pass("slow trails", commands) { commands in
+            guard let encoder = commands.makeComputeCommandEncoder() else { return }
+            encoder.setComputePipelineState(trailRasterPipeline)
+            encoder.setBuffer(positions, offset: 0, index: 0)
+            encoder.setBuffer(velocities, offset: 0, index: 1)
+            encoder.setBytes(&trailUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setBytes(&range, length: MemoryLayout<SIMD2<UInt32>>.size, index: 3)
+            encoder.setBuffer(previous, offset: 0, index: 4)
+            encoder.setBuffer(lights, offset: 0, index: 5)
+            encoder.setBuffer(trailRaster, offset: 0, index: 6)
+            dispatch(encoder, trailRasterPipeline, threads: count)
+            encoder.endEncoding()
         }
     }
 
@@ -736,11 +873,14 @@ final class FlockRenderer {
     }
 
     /// One thread a particle, in whole threadgroups: the Mac1 family has no uneven ones.
-    private func dispatch(_ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState)
-    {
+    private func dispatch(
+        _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState,
+        threads: Int? = nil
+    ) {
         let width = min(256, pipeline.maxTotalThreadsPerThreadgroup)
+        let threads = threads ?? particleCount
         encoder.dispatchThreadgroups(
-            MTLSize(width: (particleCount + width - 1) / width, height: 1, depth: 1),
+            MTLSize(width: (threads + width - 1) / width, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
     }
 
@@ -753,6 +893,54 @@ final class FlockRenderer {
 
     /// The scene's size in pixels, once a frame has been drawn.
     var sceneSize: (width: Int, height: Int)? { scene.map { ($0.width, $0.height) } }
+
+    /// The rasterizer's accumulator for `scene` (ADR 0251), three fixed-point counts
+    /// of light a pixel, made zeroed when the size changes; nil where the lines are drawn as lines:
+    /// a GPU without an Apple family, the scene's running trail, which fades the lines in
+    /// the scene's texture, a scene scaled to its target, or a lens that bends it, since the
+    /// last pass reads each pixel once, where it clears it.
+    private func rasterAccumulator(for scene: MTLTexture, uniforms: FlockUniforms)
+        -> MTLBuffer?
+    {
+        guard canRaster(uniforms), !tuning.isOn(.trails) else { return nil }
+        if let raster, Self.fits(raster, scene) { return raster }
+        raster = zeroed(Self.rasterLength(scene))
+        return raster
+    }
+
+    /// Whether the rasterizer can draw into a scene with `uniforms`: on an Apple GPU, the scene
+    /// 1:1 with its target and no lens bending it, since the last pass reads each pixel once,
+    /// at its own place, where it clears or fades it.
+    private func canRaster(_ uniforms: FlockUniforms) -> Bool {
+        rasterizes && uniforms.tone.z == 1 && uniforms.lens.x == 0 && uniforms.lens.z == 0
+    }
+
+    /// Three planes of 32-bit counts the size of `scene`.
+    private static func rasterLength(_ scene: MTLTexture) -> Int {
+        3 * scene.width * scene.height * MemoryLayout<UInt32>.size
+    }
+
+    /// Whether `buffer` is an accumulator for `scene`; the width tells two of one length apart.
+    private static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
+        buffer.length == rasterLength(scene) && buffer.label == "\(scene.width)"
+    }
+
+    /// A private buffer of `length` bytes, zeroed on the GPU before the next frame's work.
+    private func zeroed(_ length: Int) -> MTLBuffer? {
+        guard let made = device.makeBuffer(length: length, options: .storageModePrivate) else {
+            return nil
+        }
+        clear(made)
+        return made
+    }
+
+    private func clear(_ buffer: MTLBuffer) {
+        guard let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
+        else { return }
+        blit.fill(buffer: buffer, range: 0..<buffer.length, value: 0)
+        blit.endEncoding()
+        commands.commit()
+    }
 
     /// The scene target, made again, with no trail, only when the size changes.
     private func sceneTexture(width: Int, height: Int) -> MTLTexture? {

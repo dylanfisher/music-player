@@ -128,7 +128,8 @@ struct FlockPerfTests {
                     let passes = renderer.passTimes?.drain() ?? [:]
                     renderer.passTimes = nil
                     let order = [
-                        "splat", "gradient", "count", "steer", "slow trails", "particles", "tone",
+                        "splat", "gradient", "count", "steer", "slow trails", "particles",
+                        "sprites", "tone",
                     ]
                     let passText = order.compactMap { name in
                         passes[name].map { "\(name) \(Self.spread($0))" }

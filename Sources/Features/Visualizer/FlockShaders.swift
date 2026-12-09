@@ -38,6 +38,7 @@ enum FlockShaders {
             float4 tracer;
             float4 bank;
             float4 bankWays[4];
+            float4 raster;
         };
 
         struct Orb {
