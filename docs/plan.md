@@ -992,7 +992,7 @@ Decided up front, each recorded in its part's ADR:
       tempo gives no grid, so it moves at a sixth of its 99h2 pace; calm must not follow from
       a missing grid, and a track with a wide intensity range moves with its swells. The
       rings clump under hard techno, left at 3 unclumps in 150 s, is looked at once more.
-- [ ] **99i3. Ambient that fills the frame, and trails** (in ADR 0248). The owner, on
+- [x] **99i3. Ambient that fills the frame, and trails** (in ADR 0248). The owner, on
       2026-12-09, of the ambient tracks: the particles bunch up and leave "so much empty
       space"; they should blow apart "much slower and more gentle. more like blowing in the
       wind, or clouds, or layers of haze"; "an ambient mode shouldn't get stuck on one
@@ -1209,6 +1209,27 @@ techno (unclumps 3 to 0, the test's limit back to 2), and the hard track's comet
 the first phrase of an intense section (8 to 3). 246 `VisualizerTests` pass. Not seen on the
 owner's Mac: the squashed log in the panel was not reproduced here. Cost: Opus 117k tokens,
 257 calls, 96 min.
+
+**Result (99i3):** the share of the frame lit is measured on a 32×18 grid, and under 0.8 a
+calm track widens its space, brings the camera closer, loosens its formation and raises its
+light by up to 1.5 stops, the particles carried by sliding haze layers and a slow curl at
+the calm top speed. Trails are drawn into their own texture: a sliding share of the
+particles leaves 1-pixel lines of differing lengths that fade out as a particle nears 0.15
+units a second, so fast music has none. A calm look changes one axis after at most 75 s,
+over 20 s. Nineteen of the director's values wander over 1 to 7 minutes, seeded by the
+track. At 300,000 particles, before and after: "Incandescent Powder Fog" is lit over a
+median 0.76 of the frame (0.47), under 0.6 for 4% of the time (95%), with 19 look changes
+(3) and at most 1:38 without one (15:21); "untitled12" 0.83 (0.61), 0% (48%), 47 changes
+(9) and 1:36 (17:46); a quarter of their particles trail. The hard track draws no trail
+and bursts where it did; "Breathe" keeps its pace. Haze and trails cost 0.48 ms of GPU time
+a frame at 1 million and 1.05 ms at 2 million. The 99i2 review's findings are fixed: a
+saved line the panel can't use stays in the file and an unchanged tuning is never written,
+quitting doesn't open the visualizer, a stall isn't a seek, a seek resets the grid's nudge,
+a failed seed is refused; the eased level still carries across a track change, since
+resetting it made the kick jump. Weak: the stills are an even field of dim specks and
+short curls with none of a cloud's dense and thin places (99j looks again, at a million);
+47 changes may be many. 259 `VisualizerTests` pass. Cost: Opus 90k tokens, 155 calls, 80
+min; Sonnet review 88k.
 
 ### 13. Release readiness
 
