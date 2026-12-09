@@ -222,7 +222,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 timestep: values.choice(.timestep, as: TimestepMode.self),
                 halving: values.isOn(.halving)) ?? 0
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
-        model.observe(gpuSeconds: gpuTimes.seconds, nominal: nominal, now: now)
+        model.observe(sample: gpuTimes.sample, nominal: nominal, now: now)
         renderer.fieldEvery = model.scale.fieldEvery
         model.drawNote = renderer.tileNote
         features = shaping.features(
@@ -237,7 +237,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         commands.present(drawable)
         let times = gpuTimes
         commands.addCompletedHandler { done in
-            times.record(done.gpuEndTime - done.gpuStartTime)
+            times.record(done.gpuEndTime - done.gpuStartTime, at: CACurrentMediaTime())
         }
         commands.commit()
         showStats(now: now)

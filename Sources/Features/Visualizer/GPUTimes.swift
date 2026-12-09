@@ -5,15 +5,19 @@ import Foundation
 /// state, so it's safe to share.
 final class GPUTimes: @unchecked Sendable {
     private let lock = NSLock()
-    private var last: Double?
+    private var last: (seconds: Double, at: Double)?
 
-    func record(_ seconds: Double) {
+    /// Records a frame of `seconds`, finished at `at` on the clock the view's frames use.
+    func record(_ seconds: Double, at: Double) {
         lock.lock()
-        last = seconds
+        last = (seconds, at)
         lock.unlock()
     }
 
-    var seconds: Double? {
+    var seconds: Double? { sample?.seconds }
+
+    /// The last frame's time and when it finished.
+    var sample: (seconds: Double, at: Double)? {
         lock.lock()
         defer { lock.unlock() }
         return last

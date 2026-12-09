@@ -66,17 +66,19 @@ struct VisualizerModel {
         return "halved from \(budget.chosen.formatted()) for late frames"
     }
 
-    /// Takes the GPU time of the last frame drawn, at `now`, against `nominal`, the screen's
-    /// interval, for `scale`; not while paused, when the frames say nothing of the playing.
-    mutating func observe(gpuSeconds: Double?, nominal: Double, now: Double) {
-        guard let gpuSeconds, !isPaused else { return }
-        scale.observe(gpuSeconds: gpuSeconds, nominal: nominal, now: now)
+    /// Takes the GPU time of the last frame drawn and when it finished, at `now`, against
+    /// `nominal`, the screen's interval, for `scale`; not while paused, when the frames say
+    /// nothing of the playing.
+    mutating func observe(sample: (seconds: Double, at: Double)?, nominal: Double, now: Double) {
+        guard let sample, !isPaused else { return }
+        scale.observe(gpuSeconds: sample.seconds, sampledAt: sample.at, nominal: nominal, now: now)
     }
 
     private mutating func restartClock() {
         lastFrame = nil
         smoothedSeconds = nil
         budget.resume()
+        scale.reset()
     }
 
     /// Starts over at `particles`, after the Particles parameter changed.

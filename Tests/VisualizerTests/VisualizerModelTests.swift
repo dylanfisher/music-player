@@ -293,7 +293,7 @@ import Testing
             while now < end {
                 now += nominal
                 _ = model.step(now: now, nominal: nominal, timestep: .smoothed, halving: false)
-                model.observe(gpuSeconds: gpu, nominal: nominal, now: now)
+                model.observe(sample: (gpu, now), nominal: nominal, now: now)
             }
         }
         run(0.5 * nominal, for: 5)
@@ -312,5 +312,60 @@ import Testing
         run(0.5 * nominal, for: 10)
         #expect(model.scale.fieldEvery == 1)
         #expect(model.scale.note == nil)
+    }
+
+    /// A pause, a hidden window or a resume starts the average over, and a sample from before
+    /// it, or one never renewed, doesn't step the field down.
+    @Test func aStaleSampleDoesNotStepTheFieldDown() {
+        let nominal = 1.0 / 120
+        var scale = FeatureScale()
+        for index in 0..<240 {
+            scale.observe(
+                gpuSeconds: 0.95 * nominal, sampledAt: 0, nominal: nominal,
+                now: 1 + Double(index) * nominal)
+        }
+        #expect(scale.fieldEvery == 1)
+        var model = VisualizerModel(particles: 2_000_000)
+        var now = 0.0
+        func run(_ gpu: Double, for seconds: Double) {
+            let end = now + seconds
+            while now < end {
+                now += nominal
+                model.observe(sample: (gpu, now), nominal: nominal, now: now)
+            }
+        }
+        run(0.95 * nominal, for: 0.45)
+        model.isVisible = false
+        model.isVisible = true
+        run(0.95 * nominal, for: 0.1)
+        #expect(model.scale.fieldEvery == 1)
+        run(0.95 * nominal, for: 0.45)
+        #expect(model.scale.fieldEvery == 2)
+    }
+
+    /// A step back that has to be undone at once, because the step saved more than the gap
+    /// between the thresholds, is waited for twice as long the next time.
+    @Test func aStepBackThatIsUndoneWaitsLongerNextTime() {
+        let nominal = 1.0 / 120
+        var scale = FeatureScale()
+        var now = 0.0
+        func run(_ share: Double, for seconds: Double) {
+            let end = now + seconds
+            while now < end {
+                now += nominal
+                scale.observe(
+                    gpuSeconds: share * nominal, sampledAt: now, nominal: nominal, now: now)
+            }
+        }
+        run(0.95, for: 0.7)
+        #expect(scale.level == 1)
+        for wait in [3.0, 6.0, 12.0] {
+            run(0.5, for: wait - 0.3)
+            #expect(scale.level == 1, "\(wait) s")
+            run(0.5, for: 0.6)
+            #expect(scale.level == 0, "\(wait) s")
+            run(0.95, for: 0.7)
+            #expect(scale.level == 1)
+        }
     }
 }
