@@ -224,10 +224,47 @@ import Testing
         #expect(panel.presetNames == ["A"])
         panel.loadPreset(named: "A")
         #expect(panel.values.changes == [.cohesion])
-        #expect(shown.first == "The saved tuning discarded:")
+        #expect(shown.first == "The saved tuning couldn't use:")
         #expect(shown.count == 5, "\(shown)")
         #expect(shown.contains { $0.contains("nonsense") })
         #expect(shown.contains { $0.contains("preset A") && $0.contains("alignment") })
+    }
+
+    /// A hand-written, reordered or unusable config isn't rewritten when nothing changed, and
+    /// the lines the panel can't use outlive a save of something else.
+    @Test func anUnchangedTuningIsNeverWrittenAndUnusableLinesStay() {
+        let config = StandInConfig()
+        config.saved = SavedTuning(
+            current: ["trailSeconds=0.4", "alignment = 4", "renamed = 1", "cohesion = 400"],
+            presets: ["A": ["cohesion = 2", "gone = 3"], " B ": ["alignment = 1"]])
+        let panel = model(config)
+        panel.save()
+        #expect(config.writes == 0)
+        #expect(panel.presetNames == ["A", "B"])
+        panel.set(.separation, 2)
+        panel.save()
+        #expect(config.writes == 1)
+        #expect(
+            config.saved.current == [
+                "alignment = 4", "separation = 2", "trailSeconds = 0.4", "renamed = 1",
+                "cohesion = 400",
+            ])
+        #expect(
+            config.saved.presets == ["A": ["cohesion = 2", "gone = 3"], "B": ["alignment = 1"]])
+        // Setting a parameter the kept line names drops the old line, so it isn't given twice.
+        panel.set(.cohesion, 1)
+        panel.save()
+        #expect(config.saved.current.filter { $0.hasPrefix("cohesion") } == ["cohesion = 1"])
+    }
+
+    @Test func savingOverAPresetSaysSo() {
+        let panel = model()
+        panel.savePreset(named: "Calm")
+        #expect(panel.report.isEmpty)
+        panel.set(.alignment, 3)
+        panel.savePreset(named: " Calm ")
+        #expect(panel.report == ["Replaced preset Calm."])
+        #expect(panel.presetNames == ["Calm"])
     }
 
     @Test func aSaveTheConfigRefusesIsReportedAndRetried() {

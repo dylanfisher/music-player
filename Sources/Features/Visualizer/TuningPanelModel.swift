@@ -46,14 +46,18 @@ final class TuningPanelModel {
     private let write: ((SavedTuning) throws -> Void)?
     /// Runs the debounced save after a wait; tests run it when they choose.
     private let runAfter: (Double, @escaping @MainActor () -> Void) -> Void
-    /// What was last saved or loaded, so an unchanged set isn't written again.
+    /// What was last saved or loaded, as a save would write it, so an unchanged set isn't
+    /// written again.
     private var saved: SavedTuning
+    /// The saved lines the panel can't use, written back with each save rather than lost.
+    private var kept = SavedTuning()
     private var saveScheduled = false
     private var lastText: Double?
     private var lastChart: Double?
 
-    /// The values and presets the config gave; a line that can't be used is discarded, logged
-    /// and listed in the panel, and the rest loads. `write` saves them back.
+    /// The values and presets the config gave; a line that can't be used is logged and listed
+    /// in the panel, kept for the next save when another build might use it, and the rest
+    /// loads. `write` saves them back.
     init(
         saved: SavedTuning, write: @escaping (SavedTuning) throws -> Void,
         runAfter: @escaping (Double, @escaping @MainActor () -> Void) -> Void = { seconds, work in
@@ -64,14 +68,15 @@ final class TuningPanelModel {
     ) {
         self.write = write
         self.runAfter = runAfter
-        self.saved = saved
         let read = saved.read()
         values = read.current
         presets = read.presets
+        kept = read.kept
+        self.saved = SavedTuning(current: read.current, presets: read.presets, kept: read.kept)
         for line in read.discarded {
-            logger.error("discarded from the saved visualizer tuning: \(line, privacy: .public)")
+            logger.error("couldn't use from the saved visualizer tuning: \(line, privacy: .public)")
         }
-        report = Self.listed(read.discarded, heading: "The saved tuning discarded")
+        report = Self.listed(read.discarded, heading: "The saved tuning couldn't use")
     }
 
     /// `values`, sent with the launch, which nothing saves.
@@ -188,8 +193,9 @@ final class TuningPanelModel {
             changed()
             return
         }
+        let replaced = presets[trimmed] != nil
         presets[trimmed] = values
-        report = []
+        report = replaced ? ["Replaced preset \(trimmed)."] : []
         save()
         changed()
     }
@@ -227,7 +233,7 @@ final class TuningPanelModel {
     func save() {
         saveScheduled = false
         guard let write else { return }
-        let next = SavedTuning(current: values, presets: presets)
+        let next = SavedTuning(current: values, presets: presets, kept: kept)
         guard next != saved else { return }
         do {
             try write(next)
