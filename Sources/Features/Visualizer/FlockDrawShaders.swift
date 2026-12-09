@@ -55,6 +55,14 @@ extension FlockShaders {
             float4 tail = u.viewProjection * float4(back, 1.0);
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
             float pixels = max(length(span), 1.0);
+            if (head.w > 0.0 && tail.w > 0.0 && length(span) < 1.0) {
+                // A line under a pixel long can cover no pixel's center and draw nothing: a
+                // slow particle, most of a calm flock, would vanish. It is drawn a pixel long,
+                // back along its way, so every particle lights one crisp pixel.
+                float2 way = length(span) > 1e-4 ? normalize(span) : float2(1.0, 0.0);
+                float2 back = head.xy / head.w - way / (u.view.xy * 0.5);
+                tail = float4(back * head.w, head.z, head.w);
+            }
             if (head.w > 0.0 && tail.w > 0.0 && pixels > largestSprite) {
                 // Shortened in the world, near enough the same on the screen at this length.
                 back = mix(stored.xyz, back, largestSprite / pixels);

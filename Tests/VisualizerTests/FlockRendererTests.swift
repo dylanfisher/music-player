@@ -51,6 +51,22 @@ import simd
         return try renderer.pixels(of: target)
     }
 
+    /// A slow particle, whose streak is under a pixel, still lights a pixel: most of a slow
+    /// flock's particles each light one.
+    @Test func aSlowParticleLightsAPixel() throws {
+        var values = TuningValues()
+        values[.topSpeed] = 0.02
+        values[.lowestSpeed] = 0.018
+        values[.trails] = 0
+        let pixels = try frame(
+            renderer(values), steps: 30, features: Self.quiet, headroom: 1, width: 1280,
+            height: 720)
+        let lit = stride(from: 0, to: pixels.count, by: 4).filter {
+            pixels[$0] + pixels[$0 + 1] + pixels[$0 + 2] > 0
+        }.count
+        #expect(Double(lit) > 0.7 * Double(Self.particles), "\(lit) pixels lit")
+    }
+
     @Test func aFrameIsFiniteAndNotBlack() throws {
         let pixels = try frame(renderer(), steps: 0, features: Self.quiet, headroom: 1)
         #expect(pixels.allSatisfy { $0.isFinite })
