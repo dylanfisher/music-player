@@ -304,9 +304,10 @@ struct Director {
 
         // A rise of the music within about two beats: the beat coming back, a track starting
         // loud. The dynamics follow it at once; it bursts when what comes is intense.
-        // Not in the director's first seconds: switched on mid-song, the rise from nothing to
-        // the music playing isn't one.
-        if !isIdle, seconds >= Self.easeInSeconds, intensity.rise > base.float(.entranceRise),
+        // Not in the director's or the track's first seconds: switched on mid-song, the rise
+        // from nothing to the music playing isn't one, nor is a change of track.
+        if !isIdle, seconds >= Self.easeInSeconds, trackSeconds >= Self.easeInSeconds,
+            intensity.rise > base.float(.entranceRise),
             comeback < 0.5
         {
             comeback = 1

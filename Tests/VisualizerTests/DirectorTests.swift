@@ -758,4 +758,48 @@ import Testing
         #expect(log.lines.last!.hasSuffix("line \(DirectorLog.capacity + 4)"))
         #expect(log.written == DirectorLog.capacity + 5)
     }
+
+    /// Quiet music with a kick on every beat, a breakdown from 5 to 8 s and the kick back.
+    static func quietDrop(_ seconds: Double) -> LiveFeatures {
+        let breakdown = seconds >= 5 && seconds < 8
+        let since = seconds.truncatingRemainder(dividingBy: 0.5)
+        let kick: Float = breakdown ? 0 : Float(exp(-since / 0.12))
+        var bands = SIMD16<Float>(repeating: 0.35)
+        for band in Orbs.lowBands { bands[band] = breakdown ? 0.1 : 0.4 + 0.1 * kick }
+        return LiveFeatures(
+            bands: bands, level: 0.4, onsets: SIMD3(kick, 0, 0), isTapped: true)
+    }
+
+    /// A loud track, then another: the change of track is no entrance and bursts nothing, and
+    /// a drop early in a quiet next track is judged on that track's peak, not the last one's.
+    @Test(arguments: ["hard", "ambient"])
+    func aTrackChangeBurstsNothing(_ next: String) {
+        let source: (Double) -> LiveFeatures =
+            switch next {
+            case "hard": Self.hard
+            case "ambient": Self.ambient
+            default: Self.quietDrop
+            }
+        var director = Director()
+        var shaping = AudioShaping()
+        var events: [Director.Event] = []
+        for index in 0..<Int(52 * Self.fps) {
+            let time = Double(index) / Self.fps
+            if index == Int(40 * Self.fps) {
+                director.startTrack(VisualizedTrack(title: next, artist: nil, genre: nil))
+            }
+            let features = shaping.features(
+                live: time < 40 ? Self.hard(time) : source(time - 40), mode: .live,
+                smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            let event = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues()
+            ).event
+            if time >= 40, let event { events.append(event) }
+        }
+        #expect(!events.contains { if case .burst = $0 { true } else { false } }, "\(events)")
+        #expect(!events.contains(.entrance), "\(events)")
+        if next == "quietDrop" {
+            #expect(director.log.lines.contains { $0.contains("drop") }, "no drop to judge")
+        }
+    }
 }

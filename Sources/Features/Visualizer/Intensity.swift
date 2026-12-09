@@ -96,7 +96,9 @@ struct Intensity {
                 mix = first
                 swellMix = first
                 fastMix = first
-                trough = 0
+                // A track is judged on its own measure: its first sound is where a rise
+                // starts from, so a track change is no entrance.
+                trough = first
             }
         }
         let share = SongCues.share(dt, Self.smoothingSeconds)
