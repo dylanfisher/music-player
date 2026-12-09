@@ -63,6 +63,9 @@ struct BeatClock {
     /// How many votes in a row, one an onset, must each explain enough and agree within
     /// `agreeShare` to lock: onsets at random win a vote now and then, never the same one.
     static let steadyVotes = 6
+    /// Votes are taken at most this often: each tries every beat length against every pair of
+    /// onsets, about 30,000 bells, and dense hats would ask for one every few frames.
+    static let voteSeconds: Float = 0.15
     /// The beat lengths tried, in steps of this share, then refined around the best.
     static let tryStep: Float = 0.01
     /// The tempo the votes lean to when two in range explain as much, as a bell over octaves:
@@ -90,6 +93,10 @@ struct BeatClock {
     private var history: [Float] = []
     /// The last votes' beat lengths, newest first, 0 for one that didn't explain enough.
     private var voted = SIMD8<Float>.zero
+    /// When the last vote was taken, what the votes then agreed on, and how many were taken.
+    private var lastVote = -Float.infinity
+    private var steady: Float?
+    private(set) var votesTaken = 0
 
     var bpm: Float { 60 / beatSeconds }
 
@@ -273,15 +280,29 @@ struct BeatClock {
     /// Votes on the kept onsets and says the beat length when the last `steadyVotes` votes
     /// each explained enough and agree.
     private mutating func steadyVote() -> Float? {
+        guard seconds - lastVote >= Self.voteSeconds else { return steady }
+        lastVote = seconds
+        votesTaken += 1
         let vote = votes()
         for index in stride(from: 7, to: 0, by: -1) { voted[index] = voted[index - 1] }
         voted[0] = vote.map { $0.share >= Self.explained ? $0.seconds : 0 } ?? 0
-        var sorted = (0..<Self.steadyVotes).map { voted[$0] }
-        sorted.sort()
+        // An insertion sort of the newest votes, in place.
+        var sorted = SIMD8<Float>(repeating: .infinity)
+        for index in 0..<Self.steadyVotes { sorted[index] = voted[index] }
+        for i in 1..<Self.steadyVotes {
+            var j = i
+            while j > 0 && sorted[j - 1] > sorted[j] {
+                sorted.swapAt(j - 1, j)
+                j -= 1
+            }
+        }
         let median = sorted[Self.steadyVotes / 2]
-        guard sorted[0] > 0, sorted.allSatisfy({ abs($0 - median) < Self.agreeShare * median / 2 })
-        else { return nil }
-        return median
+        steady = median
+        for index in 0..<Self.steadyVotes
+        where sorted[0] <= 0 || abs(sorted[index] - median) >= Self.agreeShare * median / 2 {
+            steady = nil
+        }
+        return steady
     }
 
     /// Locked, the beat length moves toward what the votes say when they say it steadily and

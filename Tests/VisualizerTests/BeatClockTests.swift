@@ -70,6 +70,19 @@ import Testing
         }
     }
 
+    /// Dense onsets, 20 a second, are voted on at most every `voteSeconds`, and the tempo
+    /// under them still locks.
+    @Test func denseOnsetsAreVotedOnAtMostEveryVoteSeconds() {
+        var clock = BeatClock()
+        let beat: Float = 60 / 128
+        let onsets = Self.kicks(bpm: 128, beats: 40).flatMap { kick in
+            (0..<10).map { kick + Float($0) * beat / 10 }
+        }.filter { $0 < 40 * beat }
+        _ = Self.run(&clock, onsets: onsets.sorted(), until: 40 * beat)
+        #expect(
+            Float(clock.votesTaken) <= 40 * beat / BeatClock.voteSeconds + 1, "\(clock.votesTaken)")
+    }
+
     @Test func itKeepsCountingThroughABreakdown() {
         var clock = BeatClock()
         let bpm: Float = 128

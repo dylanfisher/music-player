@@ -957,7 +957,19 @@ struct Director {
     var preparation: Float { build.value }
 
     /// The fast intensity `lullHeld` of the last `lullBeats` beats stayed under.
-    private func lullLevel() -> Float { beatFast.sorted()[Self.lullHeld - 1] }
+    private func lullLevel() -> Float {
+        // The rank by counting, since sorting a copy would allocate on the draw path.
+        let rank = Self.lullHeld - 1
+        for candidate in beatFast {
+            var below = 0
+            var equal = 0
+            for value in beatFast {
+                if value < candidate { below += 1 } else if value == candidate { equal += 1 }
+            }
+            if below <= rank && rank < below + equal { return candidate }
+        }
+        preconditionFailure("no value of rank \(rank) in \(beatFast.count)")
+    }
 
     /// A seeded pick from `choices`, never `avoiding` or `alsoAvoiding`.
     private mutating func pick<Choice: Equatable>(
