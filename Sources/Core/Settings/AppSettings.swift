@@ -109,8 +109,8 @@ public struct AppSettings: SettingsSchema {
         "discogs.artwork", title: "Discogs Artwork", default: DiscogsArtworkMode.off,
         "The Discogs tagger writes the release's cover: never, where none, or always.")
     public let visualizerTuning = Setting(
-        "visualizer.tuning", title: "Visualizer Tuning", default: VisualizerTuning(),
-        "The tuning panel's values that differ from the defaults, saved as you change them.")
+        "visualizer.tuning", title: "Saved Visualizer Tuning", default: VisualizerTuning(),
+        "The tuning panel's values that differ from the defaults.")
     public let visualizerTuningPresets = Setting(
         "visualizer.tuningPresets", title: "Visualizer Tuning Presets",
         default: VisualizerTuningPresets(), "The tuning panel's presets, by name.")

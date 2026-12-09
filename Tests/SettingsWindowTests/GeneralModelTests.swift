@@ -97,7 +97,8 @@ private var appearanceChoices: [SettingKind.Choice] {
         schema.discogsKeepExistingValues.key, schema.discogsSkipVideo.key,
         schema.discogsFillSortArtist.key, schema.discogsArtwork.key, schema.recommenderToken.key,
         schema.threadsOtherArtistsOnly.key, schema.threadsHiddenKinds.key,
-        schema.threadsPlayed.key, schema.threadsYears.key,
+        schema.threadsPlayed.key, schema.threadsYears.key, schema.visualizerTuning.key,
+        schema.visualizerTuningPresets.key,
     ]
     #expect(
         model.rows.map(\.key) == schema.settings.map(\.key).filter { !inTheFileOnly.contains($0) })
@@ -290,7 +291,8 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
     #expect(!keys.contains(schema.discogsArtwork.key))
     for key in [
         schema.threadsOtherArtistsOnly.key, schema.threadsHiddenKinds.key,
-        schema.threadsPlayed.key, schema.threadsYears.key,
+        schema.threadsPlayed.key, schema.threadsYears.key, schema.visualizerTuning.key,
+        schema.visualizerTuningPresets.key,
     ] {
         #expect(!keys.contains(key), "\(key) is set from the Threads panel")
     }
@@ -361,7 +363,7 @@ private func modelWithFolders() -> GeneralModel { modelWithFoldersAndValues().0 
     let windowTitle = model.rows.first { $0.key == schema.windowTitle.key }
     #expect(titleFormat?.control != nil && titleFormat?.control == windowTitle?.control)
     let listed = sections.flatMap(\.rows).map(\.key)
-    #expect(listed.count == AppSettings().settings.count - 20)
+    #expect(listed.count == AppSettings().settings.count - 22)
     #expect(!listed.contains(AppSettings().resume.key))
     #expect(!listed.contains(AppSettings().browserGroupings.key))
     #expect(!listed.contains(AppSettings().watchedFolders.key))
