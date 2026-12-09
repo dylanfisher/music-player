@@ -153,7 +153,9 @@ final class SongMapBuilder {
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
             hitRate: hitRate, frameSeconds: SongMap.frameSeconds,
             durationSeconds: durationSeconds, beats: beats,
-            allowsDrops: calm < Self.calmWithoutDrops)
+            allowsDrops: calm < Self.calmWithoutDrops,
+            mergeShorterThan: calm < Self.calmWithoutDrops
+                ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds)
         let character = SongCharacter(
             level: level, low: low, hitRate: hitRate, intensity: intensity, beats: beats,
             sections: sections, calm: calm)

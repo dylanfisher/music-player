@@ -7,12 +7,18 @@ import Foundation
 enum SectionFinder {
     /// The seconds averaged on each side of a boundary.
     static let sideSeconds = 6.0
-    /// The shortest section.
+    /// The shortest section, and for a calm track, whose changes are slow, a longer one.
     static let shortestSeconds = 8.0
+    static let calmShortestSeconds = 25.0
     /// A boundary's change of profile is at least this, and this share of the 95th
     /// percentile of the changes: the largest is often a fade at either end.
     static let leastChange: Float = 0.05
     static let leastShareOfTypical: Float = 0.5
+    /// Neighboring sections whose mean intensities differ by less than `mergeIntensity`, or
+    /// whose profiles are nearer than `mergeDistance`, are one part: an ambient track's texture
+    /// wanders past any threshold relative to its own noise without anyone hearing a new part.
+    static let mergeIntensity: Float = 0.1
+    static let mergeDistance: Float = 0.01
     /// The seconds at each end of a section its start and end intensity are read over.
     static let edgeSeconds = 3.0
     /// How much more intense than an intro or outro its neighbor is, and than a breakdown the
@@ -47,7 +53,8 @@ enum SectionFinder {
     /// with no drops unless `allowsDrops`.
     static func sections(
         profiles: [Float], dimensions: Int, intensity: [Float], hitRate: [Float],
-        frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool
+        frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
+        mergeShorterThan shortMerged: Double = shortestSeconds
     ) -> [SongSection] {
         let count = intensity.count
         let boundaries = boundaryFrames(
@@ -66,11 +73,13 @@ enum SectionFinder {
                 starts.append(seconds)
             }
         }
+        starts = merged(
+            starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
+            frameSeconds: frameSeconds, durationSeconds: durationSeconds,
+            shortestSeconds: shortMerged)
         let ends = Array(starts.dropFirst()) + [durationSeconds]
         let spans = zip(starts, ends).map { start, end in
-            let first = min(Int(start / frameSeconds), count - 1)
-            let last = min(max(Int((end / frameSeconds).rounded(.up)), first + 1), count)
-            return first..<last
+            frames(start: start, end: end, frameSeconds: frameSeconds, count: count)
         }
         func mean(_ range: Range<Int>) -> Float {
             range.isEmpty ? 0 : range.reduce(0) { $0 + intensity[$1] } / Float(range.count)
@@ -137,6 +146,71 @@ enum SectionFinder {
             }
         }
         return sections
+    }
+
+    private static func frames(start: Double, end: Double, frameSeconds: Double, count: Int)
+        -> Range<Int>
+    {
+        let first = min(Int(start / frameSeconds), count - 1)
+        let last = min(max(Int((end / frameSeconds).rounded(.up)), first + 1), count)
+        return first..<last
+    }
+
+    /// `starts` without those that begin a part like the one before it, the most alike pair
+    /// first, each merged part judged on its whole.
+    static func merged(
+        _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
+        frameSeconds: Double, durationSeconds: Double, shortestSeconds: Double
+    ) -> [Double] {
+        struct Part {
+            var start: Double
+            var count = 0
+            var intensity: Float = 0
+            var profile: [Float]
+            var mean: Float { intensity / Float(max(count, 1)) }
+            var average: [Float] { profile.map { $0 / Float(max(count, 1)) } }
+        }
+        let ends = Array(starts.dropFirst()) + [durationSeconds]
+        var parts = zip(starts, ends).map { start, end -> Part in
+            var part = Part(start: start, profile: [Float](repeating: 0, count: dimensions))
+            for frame in frames(
+                start: start, end: end, frameSeconds: frameSeconds, count: intensity.count)
+            {
+                part.count += 1
+                part.intensity += intensity[frame]
+                for dimension in 0..<dimensions {
+                    part.profile[dimension] += profiles[frame * dimensions + dimension]
+                }
+            }
+            return part
+        }
+        while parts.count > 1 {
+            // A score under 1 is a pair alike enough to merge; a part shorter than the
+            // shortest section joins the neighbor it is likelier to belong to, however unlike.
+            let scores = (1..<parts.count).map { index -> Float in
+                let before = parts[index - 1]
+                let after = parts[index]
+                let score = min(
+                    abs(before.mean - after.mean) / mergeIntensity,
+                    distance(before.average, after.average) / mergeDistance)
+                // The first and last parts are an intro and an outro, which can be short.
+                let beforeShort = index > 1 && after.start - before.start < shortestSeconds
+                let afterShort =
+                    index + 1 < parts.count
+                    && parts[index + 1].start - after.start < shortestSeconds
+                return beforeShort || afterShort ? score - 1_000 : score
+            }
+            guard let best = scores.indices.min(by: { scores[$0] < scores[$1] }),
+                scores[best] < 1
+            else { break }
+            let gone = parts.remove(at: best + 1)
+            parts[best].count += gone.count
+            parts[best].intensity += gone.intensity
+            for dimension in 0..<dimensions {
+                parts[best].profile[dimension] += gone.profile[dimension]
+            }
+        }
+        return parts.map(\.start)
     }
 
     /// The section before the breakdown that ends just before `index`, or just before it.

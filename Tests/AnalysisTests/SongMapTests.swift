@@ -106,3 +106,32 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
     #expect(map.section(at: bar(60)) == 4)
     #expect(map.character.hardness > map.character.calm, "\(describe(map))")
 }
+
+/// Ten minutes of one noisy pad whose level wanders by a quarter over half a minute is
+/// one part, not a new one wherever the wander peaks.
+@Test func aFlatPadWithSlowWanderIsFewSections() {
+    var audio = SongAudio(seconds: 600)
+    for second in 0..<600 {
+        let wander = 1 + 0.25 * sin(Double(second) / 4) + 0.2 * sin(Double(second) / 5.3) + 0.15 * sin(Double(second) / 2.9)
+        let start = Double(second)
+        audio.noise(
+            from: start, to: start + 1, startGain: 0.05 * wander, endGain: 0.05 * wander)
+    }
+    let map = audio.map
+    #expect(map.sections.count <= 4, "\(describe(map))")
+}
+
+/// Real steps of level are each a section of their own, however long the track.
+@Test func levelStepsAreEachASection() {
+    var audio = SongAudio(seconds: 200)
+    let gains = [0.02, 0.1, 0.03, 0.2, 0.06]
+    for (index, gain) in gains.enumerated() {
+        let start = Double(index) * 40
+        audio.noise(from: start, to: start + 40, startGain: gain, endGain: gain)
+    }
+    let map = audio.map
+    #expect(map.sections.count == gains.count, "\(describe(map))")
+    for (section, index) in zip(map.sections, 0...) {
+        #expect(abs(section.startSeconds - Double(index) * 40) < 3, "\(describe(map))")
+    }
+}
