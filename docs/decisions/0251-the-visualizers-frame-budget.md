@@ -107,19 +107,41 @@ much faster it would take 2M at 5120×2880 in some 3.5 ms and 4M in about 6.9 to
 left for the window server's composite. That is an estimate from one clip of the old path, not a
 measurement.
 
+After the review's fixes (the lists' overflow rule, the trail's jump and fade, the eased one
+pixel, the clip, the exact pixel counts), the same run at 2M, ms a frame; none is more than
+0.12 ms from the table above:
+
+| State | Size | GPU mean / p95 / worst | Last pass | Lines | Slow trails |
+|---|---|---|---|---|---|
+| hard | 1920×1080 | 6.01 / 6.25 / 6.37 | 0.23 | 1.86 | – |
+| hard | 3456×2234 | 6.93 / 7.14 / 7.31 | 0.78 | 2.56 | – |
+| hard | 5120×2880 | 8.71 / 9.32 / 9.48 | 1.45 | 3.38 | – |
+| calm | 1920×1080 | 5.74 / 5.97 / 6.03 | 0.18 | 1.50 | 0.68 |
+| calm | 3456×2234 | 6.84 / 6.98 / 7.05 | 0.60 | 1.82 | 1.12 |
+| calm | 5120×2880 | 8.13 / 8.25 / 8.50 | 1.08 | 1.97 | 1.70 |
+| burst | 1920×1080 | 5.59 / 5.92 / 6.17 | 0.23 | 1.63 | – |
+| burst | 3456×2234 | 6.96 / 7.32 / 7.72 | 0.78 | 2.12 | – |
+| burst | 5120×2880 | 8.90 / 9.45 / 9.57 | 1.45 | 3.11 | – |
+
 - **The lines drawn in compute, a tile at a time.** Each particle's line is worked out once and
   counted into the 32-pixel tiles it crosses; one threadgroup scans the counts into where each
   tile's list starts; each line is listed in its tiles; and one threadgroup a tile adds its
   lines' pixels in threadgroup memory, three fixed-point counts a pixel at 65,536 to 1.0, and
   writes the tile once into a half-float texture the last pass reads. A line lights the pixels
   whose centers it passes along its longer axis, as the hardware's lines do: a test holds the
-  lit pixels and the light within 1% of the drawn lines'. The list grows when a frame's lines
-  overflow it; that frame draws the first. It needs an Apple GPU, the scene 1:1 with the
+  lit pixels and the light within 3% of the drawn lines' (the hardware's diamond rule lights a
+  few more pixels at the ends of short lines). It needs an Apple GPU, the scene 1:1 with the
   target, no lens and no running trail, since the last pass reads each pixel at its own place;
   otherwise the lines are drawn as before. Hard at 2M: 14.1 to 6.0 ms at 1080p, 21.8 to 8.5 at 5K.
 - **The slow trails in the same tiles.** Their segments are listed the same way, and each tile's
   threadgroup fades the trails' counts, adds its segments and writes the counts back, so the
   last pass only reads them. Calm at 2M, 5K: the trails 2.7 to 1.6 ms, the last pass 1.5 to 1.1.
+  A segment longer than a streak, 48 pixels, is a jump (a respawn or a takeover), not a trail,
+  and neither the tiles nor `trailVertex` draw it: it had drawn every pixel at a light divided
+  by 48 at most, up to N/48 times too bright for the trail's life. The fade rounds each count up
+  or down by chance, by a hash of the pixel and the time: truncating took a whole count off a
+  frame, so a count under 1/(1-fade) decayed linearly, and 40 counts faded by 0.98 a frame were
+  gone in 40 frames, not at 5 after 100.
 - **The orbs' lens and burst skipped where they add nothing.** The last pass worked out every
   orb's terms within 16 radii of it, millions of pixels at 5K, with an exp, an atan2 and a cos
   for the lens and the burst though the lens is off whenever the lines are in tiles and the
@@ -137,10 +159,24 @@ measurement.
 
 ### One pixel, and the trails' light
 
-- **A streak under a pixel and a half is one pixel.** At the slowest speed on a 5K or 6K screen a
-  particle moves about a pixel a frame, and a line that long lights two pixels at half light
-  each. Under `FlockRenderer.stillPixels`, 1.5, a streak is drawn as a particle at rest is: its
-  head's pixel at the whole of its light.
+- **A streak under a speed is one pixel, and eases into the line over as much again.** At the
+  slowest speed on a 5K or 6K screen a particle moves about a pixel a frame, and a line that
+  long lights two pixels at half light each. Under `FlockRenderer.stillSpeed`, 90 pixels a
+  second (a pixel and a half a frame at 60 fps), a streak is drawn as a particle at rest is:
+  its head's pixel at the whole of its light. Between that and twice it the head eases from
+  its pixel's center to where it is, and the length from 0.75 of a pixel to the line's, by a
+  smoothstep, so nothing pops where the speed passes the threshold. The threshold is a speed,
+  its step the frame's own (`u.motion.x` times the frames a streak spans), so 60 and 120 fps
+  ease at the same speeds; under it the 120 fps streak is under 0.75 of a pixel. A line's light
+  is divided by the pixel centers it passes (at least one), not its length, so its light is
+  the same at every speed and phase: `aParticlesLightIsContinuousThroughTheOnePixelThreshold`
+  holds it within 3% from 10 to 400 px/s at both rates. `trailVertex` and `trailLines` use the
+  same rule, a trail's segment being a frame's travel. A tile line that passes no center lights
+  its head's pixel, as the hardware's does. The hardware's lines light the same pixels but for
+  a few at the ends, so their light for a line a few pixels long is up to 5% over (45% at 2
+  px at 60 fps, in the ease).
+- **A streak with an end behind the eye is clipped to a clip w of 0.05** in `streakOf`, so the
+  tiles draw the part in front, as the hardware's clipper does, where they skipped the streak.
 - **A slow trail lays light down by time, spread along it.** A segment lit each pixel it crossed
   with the trail's share of the particle's light, so a segment p pixels long laid down p times
   the light of one under a pixel, and fast trails were spiky; dividing by the pixels alone makes
@@ -177,6 +213,12 @@ for half a second, it steps down; once under 60% for three seconds, it steps bac
    (about 0.8 ms a frame back).
 2. Every fourth frame (about 1.2 ms back).
 
+A sample is taken once and only while younger than four intervals, and a pause, a hidden
+window or a resume starts the average and the timer over, so a frame that wasn't drawn doesn't
+step it down. A step back saves more than the 0.3 between the thresholds can undo: stepping
+down at 0.9 after a step back at 0.6 within 15 s doubles the wait for the next step back, 3 s to
+at most 48 s, and a step down after a calm minute starts it over at 3 s.
+
 The stats line says which step is in force. The particles' count and size never change for it:
 only halving, when the user turns it on, changes the count. Nothing else scales: the rest of
 the frame's cost is the particles' own (steering and drawing), which is the count.
@@ -204,6 +246,11 @@ at 5120×2880, by the estimate above. A count picked in the panel is always draw
 | M5 Ultra | 80 | 4,000,000 |
 
 Only the M1 Max's row is measured; the rest scale from it by cores and generation.
+`ParticleTierTests` tables the M1 to M5 base, Pro, Max and Ultra, and a generation newer than
+known, which takes the newest's speed. An Apple GPU that doesn't say its cores is taken for 8,
+a base M1's, and logged: too many particles late-frames every frame and `FeatureScale` can only
+slow the field, while a pick of more in the panel is one click, so an unreadable Max gets the
+least that is safe, 1M on an M5.
 
 ### One crisp pixel
 
@@ -232,10 +279,20 @@ pixels match the heads to within 0.01%; the light, not the size, is what the cou
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
   1M, or a pick of 2M runs at about 112 to 125 frames and `FeatureScale` halves the splat.
 - The tiles need an Apple GPU, the scene 1:1 with the target, no lens and no running trail;
-  otherwise, and on an Intel Mac, the lines are drawn as lines, as before. If the tiles can't
-  be made for a new count, the lines are drawn as lines too.
-- The tiles' list grows when a frame overflows it, and that frame draws only the lines that
-  fit; a frame later it draws them all.
+  otherwise, and on an Intel Mac, the lines are drawn as lines, as before. Their kernels are
+  compiled with the rest only on an Apple GPU, and if that fails the rest is compiled alone: a
+  kernel that doesn't compile, a pipeline that can't be made, a count the tiles can't be made
+  for, a list that can't grow and a trail the tiles can't encode each log, say so in the stats
+  line and draw the lines, or the trails, as lines. No Mac loses the visualizer for them.
+- **The tiles' list never draws with holes.** It starts at 8 entries a line (4 for the trails'),
+  at most 16, since a streak up to 48 pixels touches up to 4×4 tiles and a fast flock averages
+  3 to 6. The scan lays the lists out in tile order, and when the frame's entries are more than
+  the list holds it gives every tile the same share of its count, so the frame thins evenly
+  across the scene, never cutting the rows past a point: a cut had left a black band at the
+  bottom that flickered on beats. The scan writes the entries wanted; the CPU reads it from a
+  frame already finished, logs once that it was over, and grows the list to 1.25 times it (at
+  least 1.5 times the list) before the next frame is encoded. A list that can't be made
+  draws the lines as lines until it can.
 - The splat, about 1.5 ms at any size, is now the largest pass at 1080p; a compute splat would
   take a millisecond off but needs the calm haze tuned again.
 - The M5 Max's numbers are estimated from one clip of the old path; the owner's own run of
