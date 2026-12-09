@@ -596,7 +596,7 @@ let package = Package(
         ),
         .testTarget(
             name: "VisualizerTests",
-            dependencies: ["Analysis", "Playback", "Visualizer"],
+            dependencies: ["Analysis", "HALOutput", "Metadata", "Playback", "Visualizer"],
             swiftSettings: strictSwift
         ),
         .testTarget(

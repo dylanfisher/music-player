@@ -62,7 +62,7 @@ struct FlockClipTests {
         renderer.encodeFrame(into: target, features: quiet, dt: 1.0 / 60, headroom: 1, on: commands)
         commands.commit()
         commands.waitUntilCompleted()
-        try writePNG(
+        try Self.writePNG(
             renderer.pixels(of: target), to: Self.folder.appendingPathComponent("still.png"))
     }
 
@@ -101,7 +101,7 @@ struct FlockClipTests {
                 String(
                     format: "visualizer event %@: occupancy %.3f", name,
                     try renderer.readOccupancy()))
-            try writePNG(
+            try Self.writePNG(
                 renderer.pixels(of: target),
                 to: Self.folder.appendingPathComponent("event-\(name).png"))
         }
@@ -156,7 +156,7 @@ struct FlockClipTests {
                     renderer.particleCount,
                     gpuSeconds.reduce(0, +) / Double(gpuSeconds.count) * 1000))
             if count == nil {
-                try writePNG(
+                try Self.writePNG(
                     renderer.pixels(of: target),
                     to: Self.folder.appendingPathComponent("look-\(name).png"))
             }
@@ -215,7 +215,8 @@ struct FlockClipTests {
             if index > 60 { gpuSeconds.append(commands.gpuEndTime - commands.gpuStartTime) }
             if writtenFrames.contains(index) {
                 let name = String(format: "frame-%05.2fs.png", time)
-                try writePNG(renderer.pixels(of: target), to: folder.appendingPathComponent(name))
+                try Self.writePNG(
+                    renderer.pixels(of: target), to: folder.appendingPathComponent(name))
             }
         }
         let sorted = gpuSeconds.sorted()
@@ -293,7 +294,7 @@ struct FlockClipTests {
         var highest: (value: Float, frame: Int)?
         let sheetColumns = 8
         let cell = (width: Self.width / sheetColumns, height: Self.height / sheetColumns)
-        let sheet = try srgbContext(width: Self.width, height: Self.height)
+        let sheet = try Self.srgbContext(width: Self.width, height: Self.height)
         var sheetFrames = 0
         /// The frame after a beat began, drawn for the sheet.
         var sheetDue = false
@@ -325,9 +326,9 @@ struct FlockClipTests {
             }
             if !due.isEmpty || drawsSheet {
                 let pixels = try renderer.pixels(of: target)
-                let image = try srgbImage(pixels)
+                let image = try Self.srgbImage(pixels)
                 for still in due {
-                    try writePNG(image, to: folder.appendingPathComponent(still.name + ".png"))
+                    try Self.writePNG(image, to: folder.appendingPathComponent(still.name + ".png"))
                     print("visualizer still \(music) \(still.name): " + Self.describe(pixels))
                 }
                 if drawsSheet {
@@ -392,7 +393,7 @@ struct FlockClipTests {
         var stripBeat = renderer.director.clock.beats
         var stripFrames = 0
         var stripped = 0
-        let strip = try srgbContext(width: Self.width, height: Self.height)
+        let strip = try Self.srgbContext(width: Self.width, height: Self.height)
         let stripEvery = 4
         var stripIndex = frames
         while stripped < 8 && stripIndex < frames + Int(4 * fps) {
@@ -411,7 +412,7 @@ struct FlockClipTests {
                 let pixels = try renderer.pixels(of: target)
                 let place = stripped
                 strip.draw(
-                    try srgbImage(pixels),
+                    try Self.srgbImage(pixels),
                     in: CGRect(
                         x: (place % 4) * Self.width / 4,
                         y: Self.height - (place / 4 + 1) * Self.height / 2,
@@ -425,11 +426,11 @@ struct FlockClipTests {
             stripFrames += 1
             stripBeat = renderer.director.clock.beats
         }
-        try writePNG(
+        try Self.writePNG(
             #require(strip.makeImage()), to: folder.appendingPathComponent("strip-one-beat.png"))
         print("visualizer director log (\(music)):")
         for line in renderer.director.log.lines { print("  " + line) }
-        try writePNG(
+        try Self.writePNG(
             #require(sheet.makeImage()), to: folder.appendingPathComponent("sheet-64-beats.png"))
         // The intensity stills, from a second run to the frames found in this one.
         let lowFrame = try #require(lowest).frame
@@ -463,7 +464,7 @@ struct FlockClipTests {
             print(
                 "visualizer still \(music) \(index == lowFrame ? "intensity-low" : "intensity-high"): "
                     + Self.describe(pixels))
-            try writePNG(
+            try Self.writePNG(
                 pixels,
                 to: folder.appendingPathComponent(
                     index == lowFrame ? "intensity-low.png" : "intensity-high.png"))
@@ -497,13 +498,13 @@ struct FlockClipTests {
     }
 
     /// RGBA floats in extended linear Display P3, as an 8-bit sRGB PNG.
-    private func writePNG(_ pixels: [Float], to url: URL) throws {
-        let image = try srgbImage(pixels)
-        try writePNG(image, to: url)
+    static func writePNG(_ pixels: [Float], to url: URL) throws {
+        let image = try Self.srgbImage(pixels)
+        try Self.writePNG(image, to: url)
     }
 
     /// RGBA floats in extended linear Display P3, as an 8-bit sRGB image.
-    private func srgbImage(_ pixels: [Float]) throws -> CGImage {
+    static func srgbImage(_ pixels: [Float]) throws -> CGImage {
         var pixels = pixels
         let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
         let image = try pixels.withUnsafeMutableBytes { bytes in
@@ -515,12 +516,12 @@ struct FlockClipTests {
                         | CGBitmapInfo.floatComponents.rawValue
                         | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage())
         }
-        let context = try srgbContext(width: Self.width, height: Self.height)
+        let context = try Self.srgbContext(width: Self.width, height: Self.height)
         context.draw(image, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
         return try #require(context.makeImage())
     }
 
-    private func srgbContext(width: Int, height: Int) throws -> CGContext {
+    static func srgbContext(width: Int, height: Int) throws -> CGContext {
         let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         return try #require(
             CGContext(
@@ -529,7 +530,7 @@ struct FlockClipTests {
                 bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
     }
 
-    private func writePNG(_ image: CGImage, to url: URL) throws {
+    static func writePNG(_ image: CGImage, to url: URL) throws {
         let destination = try #require(
             CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
         )
