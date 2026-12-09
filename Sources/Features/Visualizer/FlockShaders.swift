@@ -363,6 +363,8 @@ enum FlockShaders {
         // rings about the axis, stacked along it a spacing apart, that the flock runs around;
         // columns along it.
         static float3 formationPull(float3 p, float pick, constant FlockUniforms &u) {
+            // Most looks have no formation: nothing to work out. The axis is unit length.
+            if (all(u.form == 0.0)) return float3(0.0);
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);

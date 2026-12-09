@@ -65,6 +65,13 @@ final class FlockRenderer {
         return min(kick, shockKickMost * hardness / Float(Tune.kickHardness.defaultValue))
     }
 
+    /// The formations' axis for the shader, which takes it as unit length: `axis` normalized,
+    /// or straight up for one too short to have a direction, which would make them NaN.
+    static func formationAxis(_ axis: SIMD3<Float>) -> SIMD3<Float> {
+        let length = simd_length(axis)
+        return length > 1e-6 ? axis / length : SIMD3(0, 1, 0)
+    }
+
     /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
     /// what keeps the farthest particle it pushes out in front of the near plane for a camera
     /// at `distance`, which an eye on its circle is never nearer than.
@@ -748,7 +755,7 @@ final class FlockRenderer {
             form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
             fold: SIMD4(
                 shape.mirror, Float(geometry.planes), Float(geometry.turns), geometry.spacing),
-            axis: SIMD4(geometry.axis, takeover),
+            axis: SIMD4(Self.formationAxis(geometry.axis), takeover),
             stir: SIMD4(
                 look.selfStir, t.float(.monoAccents),
                 t.float(.baseHue) + t.float(.hueBand) * sin(2 * .pi * huePhase),

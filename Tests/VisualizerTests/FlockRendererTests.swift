@@ -583,6 +583,15 @@ import simd
         #expect(share(0.1) == 0)
     }
 
+    /// The formations' axis reaches the shader at unit length, and one with no direction
+    /// becomes straight up, not NaN.
+    @Test func theFormationsAxisIsAlwaysAUnitVector() {
+        #expect(FlockRenderer.formationAxis(SIMD3(0, 0, 2)) == SIMD3(0, 0, 1))
+        #expect(FlockRenderer.formationAxis(.zero) == SIMD3(0, 1, 0))
+        let tilted = FlockRenderer.formationAxis(SIMD3(1, 1, 0))
+        #expect(abs(simd_length(tilted) - 1) < 1e-6)
+    }
+
     /// Hard techno at full intensity, with the director on, stays tight but doesn't collapse: its
     /// occupancy stays near the ribbons' (12 to 20%) in every formation the hard character can
     /// pick, each held from the panel, and as the director picks them, and the unclump rule
