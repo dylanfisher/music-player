@@ -111,6 +111,9 @@ struct Director {
     static let loudMoodShare: Float = 0.8
     /// How much of the intensity's stops of light a quiet part dims by.
     static let quietLightShare: Float = 1.0 / 3
+    /// The stops of light a fully calm track gains: its slow particles draw short lines, so
+    /// the owner's ambient tracks drew a field near black at no dimming at all.
+    static let calmLight: Float = 1
     /// A look's ease after a comeback runs in this many beats, no faster, so no value moves
     /// more than 3 of its spans a second.
     static let comebackLookBeats: Float = 2
@@ -675,9 +678,11 @@ struct Director {
         direction.whiteness = white * 0.6 * hot * hot * (3 - 2 * hot)
         // Loud parts are brighter by the full stops; quiet ones dim by a third of them, since a
         // quiet part's wide field already carries its light.
-        // A calm track doesn't dim at all: the owner wants it to lean bright.
+        // A calm track doesn't dim at all, and one calm enough to slow gains up to
+        // `calmLight`: the owner wants it to lean bright.
         let lightStops =
             dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
+            + Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
             * (1 - Self.buildDim * build.value)

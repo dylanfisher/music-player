@@ -670,14 +670,14 @@ import Testing
     }
 
     /// Ambient music is a wide, slow, bright field: fully spread, the camera not backed off,
-    /// and dimmed by half a stop at most, through all four moods.
+    /// and brighter by half a stop at least, through all four moods.
     @Test func ambientMusicIsAWideSlowFieldThatLeansBright() {
         let base = TuningValues()
         let frames = Self.run(seconds: 300, source: Self.ambient).filter { $0.time > 30 }
         let spreads = frames.map(\.direction.spread)
         #expect(spreads.min()! > 0.85, "spread \(spreads.min()!)")
         let lights = frames.map(\.direction.light)
-        #expect(lights.min()! >= 0.7, "light \(lights.min()!)")
+        #expect(lights.min()! >= 1.4, "light \(lights.min()!)")
         // A shells mood adds 0.3 of distance, and the drift a little.
         let distances = frames.map(\.direction.cameraDistance)
         #expect(distances.max()! < base.float(.cameraDistance) + 1.2, "\(distances.max()!)")
@@ -727,17 +727,15 @@ import Testing
         base[.directorShift] = 0
         base[.barAccent] = 0
         base[.calmSlowing] = 0
-        // A build as "Breathe"'s: the level and bass rise, and the percussion comes in, from
-        // an onset a second to twelve.
+        // A build as "Breathe"'s, its percussion steady so the calm holds: the level and
+        // the bass rise.
         let frames = Self.run(seconds: 30, base: base) { time in
             let x = Float(time / 30)
             var bands = SIMD16<Float>(repeating: 0.4 + 0.5 * x)
             for band in Orbs.lowBands { bands[band] = 0.2 + 0.7 * x }
-            let period = 1 / (1 + 11 * Double(x))
-            let since = time.truncatingRemainder(dividingBy: period)
-            let hit = Float(exp(-since / 0.05))
+            let hit = Float(exp(-time.truncatingRemainder(dividingBy: 0.125) / 0.05))
             return LiveFeatures(
-                bands: bands, level: 0.6 + 0.35 * x, onsets: SIMD3(0, hit, 0), isTapped: true)
+                bands: bands, level: 0.5 + 0.45 * x, onsets: SIMD3(0, hit, 0), isTapped: true)
         }.filter { $0.time > 10 }
         for (a, b) in zip(frames, frames.dropFirst()) {
             #expect(b.direction.spread <= a.direction.spread + 1e-5, "spread at \(b.time)")
