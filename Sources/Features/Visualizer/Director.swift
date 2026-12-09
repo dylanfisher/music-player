@@ -8,7 +8,7 @@ import Foundation
 ///
 /// Under it, a `BeatClock` counts beats, bars of 4, phrases and sections of 64; `SongCues`
 /// finds breakdowns, drops, surges and sound after silence; `Intensity` says how intense this
-/// part of the song is, slowly and fast; `Calm` says how calm the whole track is. On it: a
+/// part of the song is, slowly and fast; `TrackCharacter` says how calm the whole track is. On it: a
 /// burst only for a drop or an entrance into intense music, at most once in 32 beats, which
 /// leaves the picture in another mood; every phrase's downbeat fires something else, never
 /// what the last one did; a section's downbeat changes the mood; a bar's downbeat gets a small
@@ -125,7 +125,7 @@ struct Director {
     private(set) var clock = BeatClock()
     private(set) var cues = SongCues()
     private(set) var intensity = Intensity()
-    private(set) var calm = Calm()
+    private(set) var character = TrackCharacter()
     private(set) var log: DirectorLog
     private(set) var mood = Mood.ribbons
     /// The mood before this one, which the next change avoids too, so three changes go
@@ -204,7 +204,7 @@ struct Director {
     mutating func startTrack(_ track: VisualizedTrack?) {
         intensity.startTrack()
         cues = SongCues()
-        calm.startOver()
+        character.startOver()
         trackSeconds = 0
         peak = 0
         kickRate = 0
@@ -252,7 +252,7 @@ struct Director {
         intensity.advance(
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
             dt: dt)
-        calm.advance(
+        character.advance(
             onsetRate: intensity.onsetRate, isLocked: clock.isLocked,
             level: tapped ? features.level : 0, low: tapped ? low : 0, fast: intensity.fast,
             slowing: base.float(.calmSlowing), beatSeconds: beat, isIdle: isIdle, dt: dt)
@@ -339,7 +339,7 @@ struct Director {
                 if clock.align(to: phraseBeats) { began = true }
             }
             let steady = kickRate * beat >= Self.steadyKick
-            if mayBurst() && peak >= burstAt && steady && calm.value < Self.calmLogged {
+            if mayBurst() && peak >= burstAt && steady && character.calm < Self.calmLogged {
                 burst(.drop)
             } else if sinceBurst > 0 {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
@@ -354,7 +354,7 @@ struct Director {
             if intense { fire(.comet, why: "surge") }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
-            calm.startOver()
+            character.startOver()
             peak = 0
             kickRate = 0
         case nil: break
@@ -411,7 +411,7 @@ struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let pace = calm.pace
+        let pace = character.pace
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -448,7 +448,8 @@ struct Director {
         let shaped = shape.mixed(with: .of(.ribbons), Self.loudMoodShare * max(loud, 0))
         // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
         // eases to none at its top, and a loud part's tightening goes on from there.
-        spreadPush.target = ((1 - Calm.smooth(drive, Self.fullField)) - max(loud, 0)) * fade
+        spreadPush.target =
+            ((1 - TrackCharacter.smooth(drive, Self.fullField)) - max(loud, 0)) * fade
         spreadPush.step(SongCues.share(dt, 2 * beat))
         // The intensity's whitening comes in with the drift.
         let whitening = intensity.value * fade
@@ -549,10 +550,11 @@ struct Director {
             if now == 1 { note(String(format: "loud, intensity %.2f", value)) }
             zone = now
         }
-        let isCalm = wasCalm ? calm.value > Self.calmLogged - 0.1 : calm.value > Self.calmLogged
+        let isCalm =
+            wasCalm ? character.calm > Self.calmLogged - 0.1 : character.calm > Self.calmLogged
         if isCalm != wasCalm {
             wasCalm = isCalm
-            note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", calm.value))
+            note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", character.calm))
         }
     }
 
@@ -568,7 +570,7 @@ struct Director {
                 beats / Self.barBeats + 1, beats / phraseBeats + 1),
             String(
                 format: "%@  intensity %.2f fast %.2f  calm %.2f", mood.rawValue, intensity.value,
-                intensity.fast, calm.value),
+                intensity.fast, character.calm),
             "last " + (lastEvent?.description ?? "–"),
         ]
     }

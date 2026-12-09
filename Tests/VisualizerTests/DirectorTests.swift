@@ -293,20 +293,20 @@ import Testing
     /// The calm holds while nothing plays and starts over on sound after silence: moderate
     /// music resumed after a pause on an ambient track isn't slowed for another 20 seconds.
     @Test func theCalmHoldsInSilenceAndStartsOverAfterIt() {
-        var calm = Calm()
+        var calm = TrackCharacter()
         for _ in 0..<(60 * 60) {
             calm.advance(
                 onsetRate: 0, isLocked: false, level: 0.45, low: 0.3, fast: 0,
                 slowing: 0.6, beatSeconds: 0.5, dt: 1 / 60)
         }
-        let held = calm.value
+        let held = calm.calm
         #expect(held > 0.8)
         for _ in 0..<(60 * 60) {
             calm.advance(
                 onsetRate: 0, isLocked: false, level: 0, low: 0, fast: 0,
                 slowing: 0.6, beatSeconds: 0.5, isIdle: true, dt: 1 / 60)
         }
-        #expect(calm.value == held)
+        #expect(calm.calm == held)
 
         // Ambient for two minutes, silence, then moderate music: kicks at 120 BPM and a
         // middling level. The calm held through the silence, then starts over with the sound.
@@ -331,11 +331,11 @@ import Testing
                 live: live, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
             _ = director.step(
                 features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
-            if abs(time - 119.9) < 0.01 { heldAt = director.calm.value }
+            if abs(time - 119.9) < 0.01 { heldAt = director.character.calm }
             if abs(time - 134.9) < 0.01 {
-                #expect(abs(director.calm.value - heldAt) < 0.01, "\(director.calm.value)")
+                #expect(abs(director.character.calm - heldAt) < 0.01, "\(director.character.calm)")
             }
-            if abs(time - 136) < 0.01 { resumed = director.calm.value }
+            if abs(time - 136) < 0.01 { resumed = director.character.calm }
         }
         #expect(heldAt > 0.8, "\(heldAt)")
         #expect(resumed < 0.2, "\(resumed)")

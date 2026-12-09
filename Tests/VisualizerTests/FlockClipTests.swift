@@ -303,7 +303,7 @@ struct FlockClipTests {
                         format: "%6.2fs  %4d  %3d  %6d  %6.1f  %9.2f  %4.2f  %4.2f  %-7@  %9@  %@",
                         time, after.clock.beats, after.clock.beats / 4 + 1,
                         after.clock.beats / after.phraseBeats + 1, after.clock.bpm,
-                        after.intensity.value, after.intensity.fast, after.calm.value,
+                        after.intensity.value, after.intensity.fast, after.character.calm,
                         after.mood.rawValue,
                         renderer.occupancy.map { String(format: "%.2f", $0) } ?? "-",
                         event?.description ?? ""))
