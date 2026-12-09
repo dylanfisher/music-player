@@ -254,10 +254,12 @@ struct LookDirector {
         if t.calm > calmLooks && Palette.hard.contains(palette) { return 0 }
         return switch palette {
         case .director: 0
-        case .hues: 1 + t.calm
-        case .mono: 0.5 + t.hardness
+        // Calm music leans black and white with saturated specks; the tinted palettes stay
+        // as occasional picks.
+        case .hues: 1 - 0.5 * t.calm
+        case .mono: 0.5 + t.hardness + 3 * t.calm
         case .tracer: 1.5 * t.hardness + 0.5 * t.drops
-        case .duotone: 0.6 + 0.6 * t.calm
+        case .duotone: 0.6 - 0.3 * t.calm
         case .ember: 0.4 + 0.6 * t.hardness + 0.4 * t.drops
         case .heading: 0.6 + 0.4 * t.pace
         // Only the melody brings it in (`Melody`).

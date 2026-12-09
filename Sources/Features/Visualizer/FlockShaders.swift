@@ -371,8 +371,16 @@ enum FlockShaders {
             float k = u.palette.w;
             float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
             // A calm haze goes toward white but for a few particles, by their own number, that
-            // keep their color: the saturated specks in the white banks.
+            // keep their color, fully saturated and brighter: the specks of tracer fire in the
+            // white banks. A gray stays gray.
             float calmWhite = accent >= u.tracer.z ? u.tracer.y : 0.0;
+            if (accent < u.tracer.z && u.tracer.y > 0.0) {
+                float high = max(color.r, max(color.g, color.b));
+                float low = min(color.r, min(color.g, color.b));
+                if (high - low > 0.05 * high) {
+                    color = (color - low) / (high - low) * high * (1.0 + 3.0 * u.tracer.y);
+                }
+            }
             return mix(color, float3(1.0), saturate(u.look.z * heat + u.limits.w + calmWhite))
                 * (fade * law * (0.4 + 1.2 * speed));
         }

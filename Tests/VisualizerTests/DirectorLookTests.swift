@@ -155,4 +155,14 @@ extension DirectorTests {
             #expect(looks.paletteShare == 1)
         }
     }
+
+    /// Calm music picks mono, black and white with saturated specks, more often than every
+    /// tinted palette together, and still picks them now and then (99l).
+    @Test func calmMusicLeansBlackAndWhite() {
+        let calm = TrackCharacter.Traits(hardness: 0, pace: 0.2, drops: 0, calm: 1)
+        let tinted: [Palette] = [.hues, .duotone, .ember, .heading]
+        let weights = tinted.map { LookDirector.weight($0, calm) }
+        #expect(LookDirector.weight(.mono, calm) > weights.reduce(0, +), "\(weights)")
+        #expect(weights.allSatisfy { $0 > 0 }, "\(weights)")
+    }
 }

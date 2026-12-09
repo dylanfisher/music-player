@@ -126,6 +126,29 @@ import simd
         }
     }
 
+    /// A calm haze's particles are mostly white or gray, a few of them saturated through,
+    /// whatever the palette (99l): the owner's "mostly black and white with small bits of
+    /// extreme saturated streaks".
+    @Test func aCalmHazeLeansWhiteWithAFewSaturatedSpecks() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        renderer.tuning[.director] = 0
+        renderer.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .hues)!)
+        renderer.ambience.white = Ambience.calmWhite
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<120 {
+            renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let lights = try renderer.readLights().map { SIMD3($0.x, $0.y, $0.z) }
+            .filter { $0.max() > 1e-4 }
+        let whiteness = lights.map { $0.min() / $0.max() }.sorted()
+        let saturated = Float(whiteness.filter { $0 < 0.1 }.count) / Float(lights.count)
+        #expect(whiteness[whiteness.count / 2] > 0.8, "median \(whiteness[whiteness.count / 2])")
+        #expect(saturated > 0.01 && saturated < 0.09, "\(saturated)")
+    }
+
     /// The power law makes most particles faint and a few very bright, the bright law the
     /// opposite; the mean light stays near the same.
     @Test func theBrightnessLawsSpreadTheLight() throws {

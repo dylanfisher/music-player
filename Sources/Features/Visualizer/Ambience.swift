@@ -114,9 +114,9 @@ struct Ambience {
     static let bankSettle: Float = 2.5
     static let bankParting: Float = 0.5
     /// How far a calm haze goes toward white, and the share of particles that keep their
-    /// color.
-    static let calmWhite: Float = 0.6
-    static let colored: Float = 0.12
+    /// color, fully saturated: mostly black and white with a few saturated specks.
+    static let calmWhite: Float = 0.85
+    static let colored: Float = 0.06
     /// A new track's wanderers take over from the last one's over this many seconds, so its
     /// seed moves no value in one frame.
     static let reseedSeconds: Float = 20
