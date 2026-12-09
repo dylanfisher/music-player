@@ -93,6 +93,8 @@ struct TrackCharacter {
     /// The share of the seconds heard over which the character follows the sound, past
     /// `untaggedSeconds` or `taggedSeconds`.
     static let heardShare: Float = 0.5
+    /// The longest that following takes, so an hour-long mix still moves with what it plays.
+    static let longestFollowSeconds: Float = 120
     /// The map's share of the character beside the tags' prior: the map is measured over the
     /// whole track, the tags are a guess, often wrong. How long the traits take to follow it.
     static let mapShare: Float = 0.75
@@ -187,11 +189,13 @@ struct TrackCharacter {
                 heardSeconds >= Self.contradictionSeconds
                 && known.distance(to: prior ?? known) >= Self.contradiction
             // The character is the whole track's: past the first seconds it follows over half
-            // as long as it has been heard, so a long ambient track's livelier last minutes
-            // don't make it a hard one, while its first, unsettled seconds fade.
+            // as long as it has been heard, up to two minutes, so a long ambient track's
+            // livelier minutes don't make it a hard one, its first, unsettled seconds fade,
+            // and an hour-long mix still follows what it plays. With the map, the map leads.
             let seconds =
                 prior == nil || contradicted ? Self.untaggedSeconds : Self.taggedSeconds
-            let share = SongCues.share(dt, max(seconds, Self.heardShare * heardSeconds))
+            let share = SongCues.share(
+                dt, min(max(seconds, Self.heardShare * heardSeconds), Self.longestFollowSeconds))
             traits.hardness += (sound.hardness - traits.hardness) * share
             traits.pace += (sound.pace - traits.pace) * share
             // The drops the sound gives count the track's so far already.

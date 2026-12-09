@@ -32,6 +32,28 @@ import Testing
         #expect(GenreFamily.families(genre: genre, styles: styles) == families)
     }
 
+    /// An hour of calm music then five minutes of hard music: the character still moves to it.
+    @Test func anHourLongMixStillMoves() {
+        var character = TrackCharacter()
+        character.start(nil)
+        func hear(_ heard: TrackCharacter.Heard, for seconds: Int) {
+            for _ in 0..<(seconds * 10) {
+                character.advance(heard, fast: 0.5, slowing: 0.6, beatSeconds: 0.5, dt: 0.1)
+            }
+        }
+        hear(
+            TrackCharacter.Heard(
+                onsetRate: 1, isLocked: false, bpm: 120, level: 0.5, low: 0.3, span: 0.1, drops: 0),
+            for: 3600)
+        #expect(character.traits.hardness < 0.2)
+        hear(
+            TrackCharacter.Heard(
+                onsetRate: 13, isLocked: true, bpm: 130, level: 0.95, low: 0.85, span: 0.1,
+                drops: 0),
+            for: 300)
+        #expect(character.traits.hardness > 0.6, "\(character.traits)")
+    }
+
     /// A tag far too long is read only so far, and quickly.
     @Test func aHugeTagIsReadOnlySoFar() {
         let huge = String(repeating: "techno ", count: 100_000) + "ambient"
