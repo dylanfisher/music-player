@@ -349,6 +349,9 @@ final class FlockRenderer {
             particleCount = count
             trailWeight = 0
             try seed()
+            // The slow trails' lines were the old particles'.
+            slowTrailsClear = true
+            sinceTrail = .infinity
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept

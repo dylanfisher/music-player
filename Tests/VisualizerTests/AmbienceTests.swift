@@ -183,6 +183,34 @@ import simd
         #expect(try trail(speed: 0.04, share: 0) == 0)
     }
 
+    /// A change of the particle count leaves none of the old particles' trails in the picture.
+    @Test func aRebuildLeavesNoOldTrail() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.tuning[.director] = 0
+        renderer.tuning[.topSpeed] = 0.05
+        renderer.tuning[.lowestSpeed] = 0.04
+        var ambience = Ambience.Frame()
+        ambience.trail = 1
+        ambience.trailShare = 1
+        renderer.ambience = ambience
+        let target = try renderer.makeTarget(width: 320, height: 180)
+        func frames(_ count: Int) throws -> Float {
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<count {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.quiet, dt: 1 / Self.fps,
+                    headroom: 1, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.readSlowTrails().reduce(0, +)
+        }
+        let held = try frames(30)
+        try renderer.rebuild(capacity: 4096)
+        let after = try frames(1)
+        #expect(after < 0.2 * held, "\(after) after the rebuild, \(held) before")
+    }
+
     /// A trail's light doesn't follow the frame rate: a second of trails at 120 frames a second
     /// holds what a second at 60 does, for lines longer than a pixel a frame.
     @Test func aTrailsLightDoesNotFollowTheFrameRate() throws {
