@@ -619,6 +619,8 @@ import simd
         made.tuning[.formation] = Formation.allCases.firstIndex(of: formation).map(Double.init)!
         var shaping = AudioShaping()
         var samples: [Float] = []
+        // The samples while no takeover is in the picture, the director's picks' too.
+        var framed: [Float] = []
         let fps = 60.0
         // Past two sections of 64 beats at 138 BPM, so each mood is seen.
         for batch in 0..<Int(150 * fps / 30) {
@@ -632,12 +634,17 @@ import simd
             }
             commands.commit()
             commands.waitUntilCompleted()
-            if Double(batch * 30) / fps > 20 { samples.append(try made.readOccupancy()) }
+            if Double(batch * 30) / fps > 20 {
+                let occupancy = try made.readOccupancy()
+                samples.append(occupancy)
+                if made.director.looks.shape.takeover == 0 { framed.append(occupancy) }
+            }
         }
         let mean = samples.reduce(0, +) / Float(samples.count)
+        let framedMean = framed.reduce(0, +) / Float(max(framed.count, 1))
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.
-        #expect(mean > 0.12 && (formation == .takeover || mean < 0.3), "\(mean)")
+        #expect(mean > 0.12 && (formation == .takeover || framedMean < 0.3), "\(mean)")
         #expect(collapsed < 0.1, "\(collapsed)")
         // The rings around a ring of orbs dip under the clump line now and then, from the
         // look's picks; three in two and a half minutes is still rare.
