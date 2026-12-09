@@ -15,12 +15,20 @@ public struct LiveFeatures: Sendable, Equatable {
     /// tap just turned on. Every value is 0 then, and the display shows nothing rather than
     /// silence.
     public var isTapped: Bool
+    /// The spectrum's peaks from 200 Hz to 2 kHz folded into the 12 pitch classes, C first, in lanes 0
+    /// to 11 (12 to 15 are 0), each its share of the whole, smoothed as the bands are: what a
+    /// melody's note can be read from (ADR 0250).
+    public var pitchClasses: SIMD16<Float>
 
-    public init(bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool) {
+    public init(
+        bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
+        pitchClasses: SIMD16<Float> = .zero
+    ) {
         self.bands = bands
         self.level = level
         self.onsets = onsets
         self.isTapped = isTapped
+        self.pitchClasses = pitchClasses
     }
 
     /// Nothing tapped.
@@ -54,6 +62,11 @@ final class LiveAnalyzer {
     static let minimumFlux: Float = 0.2
     /// After an onset its group waits this long, so one hit that rises over two hops counts once.
     static let refractorySeconds = 0.06
+    /// The range folded into the pitch classes: a melody's fundamentals and first harmonics,
+    /// over the bass and under the cymbals.
+    static let pitchRangeHz = 200.0...2000.0
+    /// C4, from which the pitch classes count.
+    static let middleCHz = 261.6256
 
     private let fft = PowerSpectrum(points: points)
     private var window = [Float](repeating: 0, count: points)
@@ -66,6 +79,10 @@ final class LiveAnalyzer {
     private var middleCosines = [Float](repeating: 0, count: bandCount * points)
     private var middleSines = [Float](repeating: 0, count: bandCount * points)
     private var rateHz = 0.0
+    /// The bins in the pitch range, and a bin's width in Hz.
+    private var pitchBins = 1..<1
+    private var binHz = 0.0
+    private var pitch = SIMD16<Float>.zero
     private var attack: Float = 0
     private var release: Float = 0
     private var pulseDecay: Float = 0
@@ -143,6 +160,13 @@ final class LiveAnalyzer {
                 middleSines[band * Self.points + index] = Float(hann * sin(cycles * Double(index)))
             }
         }
+        self.binHz = binHz
+        // A peak needs its neighbors on both sides.
+        let firstPitchBin = max(Int((Self.pitchRangeHz.lowerBound / binHz).rounded(.up)), 1)
+        pitchBins =
+            firstPitchBin..<max(
+                min(Int(Self.pitchRangeHz.upperBound / binHz) + 1, lastBin), firstPitchBin)
+        pitch = .zero
         let hopSeconds = Double(Self.hopSamples) / rate
         func follow(_ seconds: Double) -> Float { Float(exp(-hopSeconds / seconds)) }
         attack = follow(Self.attackSeconds)
@@ -171,6 +195,8 @@ final class LiveAnalyzer {
         // A full-scale sine's mean square is a half, which the scale puts at 0 dB.
         let level = Self.scaled(meanSquare * 2)
         features.bands = smoothed(features.bands, toward: raw)
+        foldPitches()
+        features.pitchClasses = smoothed(features.pitchClasses, toward: pitch)
         features.level =
             level + (features.level - level) * (level > features.level ? attack : release)
         let rise = (raw - previousRaw).replacing(with: 0, where: raw .< previousRaw)
@@ -188,6 +214,35 @@ final class LiveAnalyzer {
             }
             meanFlux[group] = meanFlux[group] * thresholdFollow + flux * (1 - thresholdFollow)
         }
+    }
+
+    /// Folds the spectrum's peaks over the pitch range into `pitch`, each class its share of
+    /// them; all 0 for silence. Each peak's frequency is placed between bins by a parabola
+    /// through its log power and its neighbors', which a bin's 43 Hz can't tell apart below
+    /// about 700 Hz, and its power goes to the two classes it falls between.
+    private func foldPitches() {
+        pitch = .zero
+        var total: Float = 0
+        power.withUnsafeBufferPointer { power in
+            for bin in pitchBins where power[bin] > power[bin - 1] && power[bin] >= power[bin + 1] {
+                let (a, b, c) = (
+                    log(max(power[bin - 1], 1e-20)), log(max(power[bin], 1e-20)),
+                    log(max(power[bin + 1], 1e-20))
+                )
+                let curve = a - 2 * b + c
+                let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+                let semitones = 12 * log2((Double(bin) + Double(offset)) * binHz / Self.middleCHz)
+                let folded = semitones - 12 * (semitones / 12).rounded(.down)
+                let lower = Int(folded.rounded(.down))
+                let upper = Float(folded) - Float(lower)
+                let value = power[bin]
+                pitch[lower % 12] += value * (1 - upper)
+                pitch[(lower + 1) % 12] += value * upper
+                total += value
+            }
+        }
+        // Under the dB scale's floor is silence, which has no note.
+        pitch = total / fft.fullScalePower > 1e-7 ? pitch / total : .zero
     }
 
     /// The power in `band`, scaled as `vDSP_fft_zrip`'s bins are.
