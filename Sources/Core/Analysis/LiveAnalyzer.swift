@@ -39,6 +39,8 @@ public struct LiveFeatures: Sendable, Equatable {
     public var piano: Float
     /// Stereo image features (pan, width, onset bias).
     var stereo: StereoFeatures = .zero
+    /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
+    var vocal: VocalFeatures = .zero
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -104,6 +106,7 @@ final class LiveAnalyzer {
 
     private let fft = PowerSpectrum(points: points)
     let struckNotes = StruckNotes()
+    let vocalDetector = VocalDetector()
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -275,6 +278,7 @@ final class LiveAnalyzer {
     /// Forgets everything: nothing is tapped.
     func reset() {
         rateHz = 0
+        vocalDetector.reset()
         features = .untapped
     }
 
@@ -299,6 +303,8 @@ final class LiveAnalyzer {
         }
         self.binHz = binHz
         struckNotes.configure(rate)
+        vocalDetector.configure(
+            sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         // A peak needs its neighbors on both sides.
         let firstPitchBin = max(Int((Self.pitchRangeHz.lowerBound / binHz).rounded(.up)), 1)
         pitchBins =
@@ -367,6 +373,13 @@ final class LiveAnalyzer {
         } else {
             features.stereo = .zero
         }
+        power.withUnsafeBufferPointer { mid in
+            sidePower.withUnsafeBufferPointer { side in
+                vocalDetector.update(
+                    midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
+            }
+        }
+        features.vocal = vocalDetector.features
     }
 
     /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.
