@@ -58,8 +58,7 @@ final class SongMapBuilder {
     private func analyzeHop() {
         hop.withUnsafeBufferPointer { analyzer.add($0, sampleRateHz: rateHz) }
         hops += 1
-        let end = startSeconds + Double(hops * LiveAnalyzer.hopSamples) / rateHz
-        let center = end - Double(LiveAnalyzer.points / 2) / rateHz
+        let center = windowEnd(hop: hops) - Double(LiveAnalyzer.points / 2) / rateHz
         let frame = max(0, Int(center * SongMap.framesPerSecond))
         while hopCounts.count <= frame {
             levelSums.append(0)
@@ -84,6 +83,14 @@ final class SongMapBuilder {
             onsetCounts[frame] += 1
             if group > 0, analyzer.flux[group] >= Self.hitFlux { hitCounts[frame] += 1 }
         }
+    }
+
+    /// The seconds into the track at which the analysis window of the `hop`th hop (counting
+    /// from 1) ends. Every time in a map is the time of the audio it describes: a frame's
+    /// values are those of the windows centered in it, and a beat is where the low flux
+    /// peaks, a quarter of a window before the end of the window the click is rising in.
+    private func windowEnd(hop: Int) -> Double {
+        startSeconds + Double(hop * LiveAnalyzer.hopSamples) / rateHz
     }
 
     /// The map of the samples added, which last `durationSeconds`.
@@ -143,11 +150,13 @@ final class SongMapBuilder {
             profiles[base + bands] =
                 SectionFinder.onsetWeight * min(onsetRate[frame] / IntensityMix.denseOnsets, 1)
         }
-        // A hit is heard in the first hop whose window it entered, so it sounded half a hop
-        // before that hop's end, on average.
+        // The flux of a click peaks in the hop where the click is a quarter of the window from
+        // its end, where the Hann window rises fastest.
         let hopSeconds = Double(LiveAnalyzer.hopSamples) / rateHz
         let beats = BeatGrid.find(
-            lowFlux: lowFlux, firstSeconds: startSeconds + hopSeconds / 2, hopSeconds: hopSeconds)
+            lowFlux: lowFlux,
+            firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
+            hopSeconds: hopSeconds)
         let calm = SongCharacter.calm(level: level, low: low, hitRate: hitRate, beats: beats)
         let sections = SectionFinder.sections(
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,

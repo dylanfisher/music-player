@@ -169,3 +169,34 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
     let grid = try #require(map.beats, "\(describe(map))")
     #expect(abs(grid.bpm - 85) < 0.2, "\(describe(map))")
 }
+
+/// A kick at a known time is a beat within 2 ms of it, and a burst at a known time raises
+/// the level of the frame at that time, or the next, most: beats and frames tell the time of playback.
+@Test(arguments: [0.31, 0.37, 0.43, 0.49])
+func aBeatIsFoundAtItsOwnTime(offset: Double) throws {
+    var audio = SongAudio(seconds: 62)
+    let kicks = Array(stride(from: offset, to: 61, by: 0.5))
+    for kick in kicks { audio.kick(at: kick, gain: 0.5) }
+    let map = audio.map
+    let grid = try #require(map.beats, "\(describe(map))")
+    for index in [0, grid.count / 2, grid.count - 1] {
+        let seconds = grid.seconds(ofBeat: index)
+        let nearest = kicks.min { abs($0 - seconds) < abs($1 - seconds) }!
+        #expect(abs(seconds - nearest) < 0.002, "beat \(index) at \(seconds)")
+    }
+}
+
+@Test(arguments: [0.23, 0.27, 0.33, 0.37])
+func aBurstRaisesTheFrameAtItsTime(offset: Double) {
+    var audio = SongAudio(seconds: 20)
+    let bursts = Array(stride(from: offset + 1, to: 19, by: 1.0))
+    for burst in bursts { audio.hat(at: burst, gain: 0.5) }
+    let map = audio.map
+    for burst in bursts {
+        let index = Int(burst * 10)
+        let loudest = (index - 2)...(index + 2)
+        let frame = loudest.max { map.frame($0).level < map.frame($1).level }!
+        // The level's attack takes up to a frame to show a burst.
+        #expect([index, index + 1].contains(frame), "burst at \(burst) raised frame \(frame)")
+    }
+}
