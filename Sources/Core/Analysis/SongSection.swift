@@ -35,14 +35,19 @@ public struct SongSection: Sendable, Equatable, Codable {
     package var arrivalRank: Int?
     /// The earlier section whose band profile this one repeats, by its index.
     var returnOf: Int?
+    /// For a drop, the duration in seconds of a short quiet rest immediately before
+    /// `startSeconds`, or `nil` when none precedes it.
+    var preDropRestSeconds: Double?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case startSeconds, endSeconds, kind, intensity, rise, dropRank, arrivalRank, returnOf
+        case preDropRestSeconds
     }
 
     init(
         startSeconds: Double, endSeconds: Double, kind: Kind, intensity: Float, rise: Float,
-        dropRank: Int? = nil, arrivalRank: Int? = nil, returnOf: Int? = nil
+        dropRank: Int? = nil, arrivalRank: Int? = nil, returnOf: Int? = nil,
+        preDropRestSeconds: Double? = nil
     ) {
         self.startSeconds = startSeconds
         self.endSeconds = endSeconds
@@ -52,6 +57,7 @@ public struct SongSection: Sendable, Equatable, Codable {
         self.dropRank = dropRank
         self.arrivalRank = arrivalRank
         self.returnOf = returnOf
+        self.preDropRestSeconds = preDropRestSeconds
     }
 
     public init(from decoder: any Decoder) throws {
@@ -64,11 +70,15 @@ public struct SongSection: Sendable, Equatable, Codable {
         dropRank = try container.decodeIfPresent(Int.self, forKey: .dropRank)
         arrivalRank = try container.decodeIfPresent(Int.self, forKey: .arrivalRank)
         returnOf = try container.decodeIfPresent(Int.self, forKey: .returnOf)
+        preDropRestSeconds = try container.decodeIfPresent(Double.self, forKey: .preDropRestSeconds)
         guard startSeconds.isFinite, startSeconds >= 0, endSeconds.isFinite,
             endSeconds > startSeconds, (0...1).contains(intensity), (-1...1).contains(rise),
             (dropRank != nil) == (kind == .drop), dropRank.map({ $0 >= 1 }) ?? true,
             arrivalRank.map({ $0 >= 1 && kind != .drop }) ?? true,
-            returnOf.map({ $0 >= 0 }) ?? true
+            returnOf.map({ $0 >= 0 }) ?? true,
+            preDropRestSeconds.map({
+                $0.isFinite && $0 > 0 && $0 <= startSeconds && kind == .drop
+            }) ?? true
         else { throw invalidMap(decoder, "a section out of range") }
     }
 }

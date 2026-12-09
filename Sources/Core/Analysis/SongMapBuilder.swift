@@ -160,11 +160,14 @@ final class SongMapBuilder {
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
         let sections = SectionFinder.sections(
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
-            hitRate: hitRate, frameSeconds: SongMap.frameSeconds,
+            hitRate: hitRate, level: level, frameSeconds: SongMap.frameSeconds,
             durationSeconds: durationSeconds, beats: beats,
             allowsDrops: calm < Self.calmWithoutDrops,
             mergeShorterThan: calm < Self.calmWithoutDrops
                 ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds)
+        let peakStretches = SectionFinder.peakStretches(
+            intensity: intensity, frameSeconds: SongMap.frameSeconds,
+            durationSeconds: durationSeconds)
         let character = SongCharacter(
             level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
             intensity: intensity, beats: beats, sections: sections, calm: calm)
@@ -174,7 +177,7 @@ final class SongMapBuilder {
         }
         return SongMap(
             durationSeconds: durationSeconds, frames: frames, beats: beats, sections: sections,
-            character: character)
+            peakStretches: peakStretches, character: character)
     }
 }
 

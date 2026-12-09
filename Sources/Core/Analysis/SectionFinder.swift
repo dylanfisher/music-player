@@ -46,7 +46,27 @@ enum SectionFinder {
     static let buildRise: Float = 0.2
     /// Profiles nearer than this, as the root mean square of their difference, are one part
     /// returning.
-    static let returnDistance: Float = 0.02
+    static let returnDistance: Float = 0.045
+    /// Mean-centered band shape distance under which a slightly louder or softer repeat still
+    /// matches its first occurrence.
+    static let returnShapeDistance: Float = 0.032
+    /// Tighter shape distance allowed when a final repeat shifts in overall loudness.
+    static let returnLoudnessShiftedShape: Float = 0.022
+    /// Maximum onset-density and mean-intensity difference for a returning section.
+    static let returnOnsetDifference: Float = 0.12
+    static let returnIntensityDifference: Float = 0.22
+    /// Short quiet rest immediately preceding a drop (0.5–4 s).
+    static let preDropRestMinSeconds = 0.5
+    static let preDropRestMaxSeconds = 4.0
+    /// How much quieter than the drop's opening level a pre-drop rest must be, and how much
+    /// louder the audio right before the rest must be so a long breakdown isn't mistaken for one.
+    static let preDropRestDropBelow: Float = 0.18
+    static let preDropRestRebound: Float = 0.12
+    /// Minimum peak intensity, window duration, and bridgeable dip for showcase peak stretches.
+    static let peakStretchMinimumIntensity: Float = 0.72
+    static let peakStretchFloorFromMax: Float = 0.15
+    static let peakStretchMinSeconds = 4.0
+    static let peakStretchBridgeSeconds = 1.5
     /// What a frame's onset density weighs beside a band, so a part that only adds a beat
     /// still reads as a change.
     static let onsetWeight: Float = 0.5
@@ -59,6 +79,7 @@ enum SectionFinder {
     /// with no drops unless `allowsDrops`.
     static func sections(
         profiles: [Float], dimensions: Int, intensity: [Float], hitRate: [Float],
+        level: [Float] = [],
         frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
         mergeShorterThan shortMerged: Double = shortestSeconds
     ) -> [SongSection] {
@@ -83,6 +104,11 @@ enum SectionFinder {
             starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
             frameSeconds: frameSeconds, durationSeconds: durationSeconds,
             shortestSeconds: shortMerged)
+        if level.count == count {
+            starts = advancePastLeadingRests(
+                starts, level: level, frameSeconds: frameSeconds,
+                durationSeconds: durationSeconds, beats: beats)
+        }
         let ends = Array(starts.dropFirst()) + [durationSeconds]
         let spans = zip(starts, ends).map { start, end in
             frames(start: start, end: end, frameSeconds: frameSeconds, count: count)
@@ -150,15 +176,194 @@ enum SectionFinder {
         let averages = spans.map {
             profile(of: $0, trim: trim, profiles: profiles, dimensions: dimensions)
         }
-        // A part like the one just before it is the same part, not a return.
+        // Link each repeating section to the canonical first occurrence of that part, never to
+        // the immediately preceding section or its root.
+        let bandCount = max(1, dimensions - 1)
         for index in sections.indices where index >= 2 {
-            let nearest = (0..<(index - 1)).map { ($0, distance(averages[$0], averages[index])) }
-                .min { $0.1 < $1.1 }
-            if let (earlier, gap) = nearest, gap < returnDistance {
-                sections[index].returnOf = earlier
+            let previousRoot = sections[index - 1].returnOf ?? (index - 1)
+            var bestRoot: Int?
+            var bestScore = Float.infinity
+            for earlier in 0..<(index - 1) {
+                let root = sections[earlier].returnOf ?? earlier
+                guard root != previousRoot else { continue }
+                let intensityGap = abs(means[earlier] - means[index])
+                guard intensityGap <= returnIntensityDifference else { continue }
+                let rawGap = distance(averages[earlier], averages[index])
+                let shapeGap = centeredBandDistance(
+                    averages[earlier], averages[index], bandCount: bandCount)
+                let onsetGap =
+                    dimensions > bandCount
+                    ? abs(averages[earlier][bandCount] - averages[index][bandCount]) : 0
+                let directMatch = rawGap < 0.02
+                let profileMatch =
+                    rawGap < returnDistance && shapeGap < returnShapeDistance
+                    && onsetGap <= returnOnsetDifference
+                let shiftedChorusMatch =
+                    shapeGap < returnLoudnessShiftedShape && onsetGap <= 0.08
+                    && intensityGap <= 0.20
+                guard directMatch || profileMatch || shiftedChorusMatch else { continue }
+                let score = shapeGap + 0.5 * rawGap + 0.2 * intensityGap
+                if score < bestScore {
+                    bestScore = score
+                    bestRoot = root
+                }
+            }
+            sections[index].returnOf = bestRoot
+        }
+        if level.count == count {
+            for index in sections.indices where sections[index].kind == .drop {
+                sections[index].preDropRestSeconds = preDropRest(
+                    before: spans[index].lowerBound, startSeconds: sections[index].startSeconds,
+                    level: level, frameSeconds: frameSeconds)
             }
         }
         return sections
+    }
+
+    /// Finds sustained high-intensity stretches in `intensity` that can host rare showcase
+    /// sequences in the visualizer (ADR 0261).
+    static func peakStretches(
+        intensity: [Float], frameSeconds: Double, durationSeconds: Double
+    ) -> [SongMap.PeakStretch] {
+        guard !intensity.isEmpty else { return [] }
+        let maxIntensity = intensity.max() ?? 0
+        guard maxIntensity >= peakStretchMinimumIntensity else { return [] }
+        let threshold = max(peakStretchMinimumIntensity, maxIntensity - peakStretchFloorFromMax)
+        let bridgeFloor = threshold - 0.15
+        let bridgeFrames = Int((peakStretchBridgeSeconds / frameSeconds).rounded())
+        let minFrames = Int((peakStretchMinSeconds / frameSeconds).rounded())
+
+        var rawRuns: [Range<Int>] = []
+        var runStart: Int?
+        for frame in intensity.indices {
+            if intensity[frame] >= threshold {
+                if runStart == nil { runStart = frame }
+            } else if let start = runStart {
+                rawRuns.append(start..<frame)
+                runStart = nil
+            }
+        }
+        if let start = runStart { rawRuns.append(start..<intensity.count) }
+        guard !rawRuns.isEmpty else { return [] }
+
+        var mergedRuns: [Range<Int>] = [rawRuns[0]]
+        for next in rawRuns.dropFirst() {
+            let previous = mergedRuns[mergedRuns.count - 1]
+            let gap = previous.upperBound..<next.lowerBound
+            if gap.count <= bridgeFrames, gap.allSatisfy({ intensity[$0] >= bridgeFloor }) {
+                mergedRuns[mergedRuns.count - 1] = previous.lowerBound..<next.upperBound
+            } else {
+                mergedRuns.append(next)
+            }
+        }
+
+        return mergedRuns.compactMap { run in
+            guard run.count >= minFrames else { return nil }
+            let start = Double(run.lowerBound) * frameSeconds
+            let end = min(durationSeconds, Double(run.upperBound) * frameSeconds)
+            guard end > start else { return nil }
+            let peak = run.map { intensity[$0] }.max() ?? threshold
+            return SongMap.PeakStretch(startSeconds: start, endSeconds: end, peakIntensity: peak)
+        }
+    }
+
+    /// When a section boundary lands at the start of a short quiet rest (0.4–4 s) immediately
+    /// before a sharp jump in level, advances the boundary to the end of the rest so the drop
+    /// starts when the audio hits rather than at the beginning of the silence.
+    private static func advancePastLeadingRests(
+        _ starts: [Double], level: [Float], frameSeconds: Double, durationSeconds: Double,
+        beats: BeatGrid?
+    ) -> [Double] {
+        guard starts.count > 1 else { return starts }
+        var refined = starts
+        let count = level.count
+        let maxRestFrames = Int((preDropRestMaxSeconds / frameSeconds).rounded())
+        let minRestFrames = max(1, Int((0.4 / frameSeconds).rounded()))
+        let headFrames = max(1, Int((1.5 / frameSeconds).rounded()))
+        for index in 1..<refined.count {
+            let startFrame = min(Int(refined[index] / frameSeconds), count - 1)
+            let nextSeconds = index + 1 < refined.count ? refined[index + 1] : durationSeconds
+            let scanEnd = min(count, startFrame + maxRestFrames + headFrames)
+            guard scanEnd > startFrame + minRestFrames else { continue }
+            // Estimate the loud level just after any short leading rest.
+            let postStart = min(count - 1, startFrame + maxRestFrames)
+            let postEnd = min(count, postStart + headFrames)
+            let postLevel =
+                (postStart..<postEnd).reduce(Float(0)) { $0 + level[$1] }
+                / Float(max(1, postEnd - postStart))
+            let quietCeiling = postLevel - preDropRestDropBelow
+            guard quietCeiling > 0, level[startFrame] <= quietCeiling else { continue }
+            var cursor = startFrame
+            while cursor < min(count, startFrame + maxRestFrames), level[cursor] <= quietCeiling {
+                cursor += 1
+            }
+            let restFrames = cursor - startFrame
+            guard restFrames >= minRestFrames, restFrames <= maxRestFrames, cursor < count else {
+                continue
+            }
+            let afterEnd = min(count, cursor + headFrames)
+            let afterLevel =
+                (cursor..<afterEnd).reduce(Float(0)) { $0 + level[$1] }
+                / Float(max(1, afterEnd - cursor))
+            guard afterLevel - level[startFrame] >= preDropRestDropBelow else { continue }
+            var candidate = Double(cursor) * frameSeconds
+            if let beats, candidate >= beats.firstSeconds - beats.beatSeconds / 2,
+                candidate <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
+            {
+                let snapped = beats.seconds(ofBeat: beats.nearestBeat(to: candidate))
+                if abs(snapped - candidate) <= 0.25 { candidate = snapped }
+            }
+            if candidate > refined[index], nextSeconds - candidate >= shortestSeconds / 2 {
+                refined[index] = candidate
+            }
+        }
+        return refined
+    }
+
+    /// Detects a short (0.5–4 s) quiet dip or silence immediately preceding a drop frame.
+    private static func preDropRest(
+        before dropFrame: Int, startSeconds: Double, level: [Float], frameSeconds: Double
+    ) -> Double? {
+        let count = level.count
+        guard dropFrame > 0, dropFrame < count else { return nil }
+        let headFrames = max(1, Int((2.0 / frameSeconds).rounded()))
+        let headEnd = min(count, dropFrame + headFrames)
+        let dropHeadLevel =
+            (dropFrame..<headEnd).reduce(Float(0)) { $0 + level[$1] }
+            / Float(max(1, headEnd - dropFrame))
+        let quietCeiling = dropHeadLevel - preDropRestDropBelow
+        guard quietCeiling > 0 else { return nil }
+
+        // Allow up to 0.2 s of beat-snap alignment right at the drop boundary.
+        let tolerance = Int((0.2 / frameSeconds).rounded())
+        var runEnd = dropFrame
+        while runEnd > 0 && dropFrame - runEnd < tolerance && level[runEnd - 1] > quietCeiling {
+            runEnd -= 1
+        }
+        guard runEnd > 0, level[runEnd - 1] <= quietCeiling else { return nil }
+
+        let maxFrames = Int((preDropRestMaxSeconds / frameSeconds).rounded())
+        var runStart = runEnd
+        while runStart > 0 && level[runStart - 1] <= quietCeiling {
+            runStart -= 1
+            if runEnd - runStart > maxFrames { return nil }
+        }
+        let restFrames = runEnd - runStart
+        let restSeconds = min(startSeconds, Double(restFrames) * frameSeconds)
+        guard restSeconds >= preDropRestMinSeconds, restSeconds <= preDropRestMaxSeconds else {
+            return nil
+        }
+
+        // Confirm the audio immediately before the rest was noticeably louder (a short rest, not
+        // the tail of a long quiet breakdown).
+        let preWindow = max(1, Int((2.0 / frameSeconds).rounded()))
+        let preStart = max(0, runStart - preWindow)
+        guard preStart < runStart else { return nil }
+        let restMean =
+            (runStart..<runEnd).reduce(Float(0)) { $0 + level[$1] } / Float(max(1, restFrames))
+        let prePeak = (preStart..<runStart).map { level[$0] }.max() ?? 0
+        guard prePeak - restMean >= preDropRestRebound else { return nil }
+        return restSeconds
     }
 
     private static func frames(start: Double, end: Double, frameSeconds: Double, count: Int)
@@ -294,5 +499,26 @@ enum SectionFinder {
     private static func distance(_ a: [Float], _ b: [Float]) -> Float {
         let squared = zip(a, b).reduce(Float(0)) { $0 + ($1.0 - $1.1) * ($1.0 - $1.1) }
         return (squared / Float(a.count)).squareRoot()
+    }
+
+    /// Root mean square distance between the first `bandCount` values after subtracting each
+    /// vector's mean, so a level-shifted repeat keeps a small shape distance.
+    private static func centeredBandDistance(_ a: [Float], _ b: [Float], bandCount: Int) -> Float {
+        let n = min(bandCount, min(a.count, b.count))
+        guard n > 0 else { return 0 }
+        var meanA: Float = 0
+        var meanB: Float = 0
+        for i in 0..<n {
+            meanA += a[i]
+            meanB += b[i]
+        }
+        meanA /= Float(n)
+        meanB /= Float(n)
+        var squared: Float = 0
+        for i in 0..<n {
+            let d = (a[i] - meanA) - (b[i] - meanB)
+            squared += d * d
+        }
+        return (squared / Float(n)).squareRoot()
     }
 }

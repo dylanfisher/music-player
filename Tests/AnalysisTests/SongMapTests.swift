@@ -269,4 +269,116 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     let map = audio.map
     #expect(map.character.calm > 0.8, "\(describe(map))")
     #expect(map.character.pace < 0.1, "\(describe(map))")
+    #expect(map.peakStretches.isEmpty, "\(describe(map))")
+}
+
+/// An A/B/A/B/C/B song structure links every returning verse to the first A and every returning
+/// chorus (including a slightly louder final chorus) to the first B, leaving the bridge C
+/// unmatched.
+@Test func verseChorusBridgeRepeatsLinkToFirstOccurrence() {
+    let songBPM = 120.0
+    let sectionBars = 12
+    func sBar(_ index: Int) -> Double { SongAudio.seconds(ofBar: index, bpm: songBPM) }
+    var audio = SongAudio(seconds: sBar(sectionBars * 6))
+    let beat = 60.0 / songBPM
+
+    func addVerse(bars: Range<Int>) {
+        // Sparser verse: half-time kick, light hat, low bass and mid vocal-register tone.
+        for index in stride(from: bars.lowerBound * 4, to: bars.upperBound * 4, by: 2) {
+            audio.kick(at: Double(index) * beat, gain: 0.22)
+        }
+        audio.tone(110, from: sBar(bars.lowerBound), to: sBar(bars.upperBound), gain: 0.08)
+        audio.tone(220, from: sBar(bars.lowerBound), to: sBar(bars.upperBound), gain: 0.06)
+    }
+
+    func addChorus(bars: Range<Int>, boost: Double = 1.0) {
+        audio.groove(bars: bars, bpm: songBPM, kick: 0.65 * boost, hat: 0.16 * boost)
+        for index in stride(from: bars.lowerBound * 4 + 1, to: bars.upperBound * 4, by: 2) {
+            audio.snare(at: Double(index) * beat, gain: 0.22 * boost)
+        }
+        for hz in [440.0, 554.37, 659.25, 880.0] {
+            audio.tone(
+                hz, from: sBar(bars.lowerBound), to: sBar(bars.upperBound), gain: 0.07 * boost)
+        }
+    }
+
+    func addBridge(bars: Range<Int>) {
+        audio.pad(from: sBar(bars.lowerBound), to: sBar(bars.upperBound), gain: 0.04)
+        audio.tone(311.13, from: sBar(bars.lowerBound), to: sBar(bars.upperBound), gain: 0.03)
+    }
+
+    // A (0), B (1), A (2), B (3), C (4), B louder (5).
+    addVerse(bars: 0..<12)
+    addChorus(bars: 12..<24, boost: 1.0)
+    addVerse(bars: 24..<36)
+    addChorus(bars: 36..<48, boost: 1.0)
+    addBridge(bars: 48..<60)
+    addChorus(bars: 60..<72, boost: 1.25)
+
+    let map = audio.map
+    #expect(map.sections.count == 6, "\(describe(map))")
+    guard map.sections.count == 6 else { return }
+    #expect(map.sections[0].returnOf == nil, "\(describe(map))")
+    #expect(map.sections[1].returnOf == nil, "\(describe(map))")
+    #expect(map.sections[2].returnOf == 0, "\(describe(map))")
+    #expect(map.sections[3].returnOf == 1, "\(describe(map))")
+    #expect(map.sections[4].returnOf == nil, "\(describe(map))")
+    #expect(map.sections[5].returnOf == 1, "\(describe(map))")
+}
+
+/// A short quiet rest immediately before a drop is recorded on that drop section, while a drop
+/// with no pre-drop silence records none.
+@Test func preDropRestIsDetectedBeforeADrop() {
+    var audio = SongAudio(seconds: bar(72))
+    let beat = 60.0 / bpm
+    // Quiet intro (0..<16) -> moderate groove (16..<32) -> breakdown + build (32..<48) ->
+    // 1.5 s silence rest right before bar 48 -> big drop (48..<64) -> outro (64..<72).
+    audio.groove(bars: 0..<16, bpm: bpm, kick: 0, hat: 0.04)
+    audio.pad(from: 0, to: bar(16), gain: 0.03)
+    audio.groove(bars: 16..<32, bpm: bpm, kick: 0.35, hat: 0.08)
+    audio.tone(50, from: bar(16), to: bar(32), gain: 0.1)
+    audio.pad(from: bar(32), to: bar(48) - 1.5, gain: 0.06)
+    audio.noise(from: bar(40), to: bar(48) - 1.5, startGain: 0.01, endGain: 0.25)
+    for step in (40 * 4)..<(48 * 4) {
+        let time = Double(step) * beat
+        if time < bar(48) - 1.5 {
+            audio.snare(at: time, gain: 0.18)
+        }
+    }
+    // 1.5 s rest from bar(48) - 1.5 to bar(48), then drop.
+    audio.groove(bars: 48..<64, bpm: bpm, kick: 0.9, hat: 0.15)
+    audio.tone(50, from: bar(48), to: bar(64), gain: 0.3)
+    audio.pad(from: bar(48), to: bar(64), gain: 0.06)
+    audio.groove(bars: 64..<72, bpm: bpm, kick: 0.15, hat: 0.06)
+
+    let map = audio.map
+    let mainDrop = map.sections.first { $0.kind == .drop && $0.dropRank == 1 }
+    #expect(mainDrop != nil, "\(describe(map))")
+    if let rest = mainDrop?.preDropRestSeconds {
+        #expect((0.8...2.4).contains(rest), "expected ~1.5 s rest, got \(rest): \(describe(map))")
+    } else {
+        Issue.record("expected preDropRestSeconds on main drop: \(describe(map))")
+    }
+
+    // The standard sectionsTrack has a continuous build into its main drop with no silence rest.
+    let standardMap = sectionsTrack().map
+    let standardMainDrop = standardMap.sections.first { $0.kind == .drop && $0.dropRank == 1 }
+    #expect(standardMainDrop?.preDropRestSeconds == nil, "\(describe(standardMap))")
+}
+
+/// Peak-intensity stretches identify the sustained high-energy climax of a track and survive
+/// Codable round-trips.
+@Test func peakStretchesIdentifyClimaxAndRoundTrip() throws {
+    let map = sectionsTrack().map
+    #expect(!map.peakStretches.isEmpty, "\(describe(map))")
+    let mainDrop = try #require(map.sections.first { $0.kind == .drop && $0.dropRank == 1 })
+    let overlapsMainDrop = map.peakStretches.contains { stretch in
+        stretch.startSeconds < mainDrop.endSeconds && stretch.endSeconds > mainDrop.startSeconds
+            && stretch.endSeconds - stretch.startSeconds >= 4.0 && stretch.peakIntensity >= 0.85
+    }
+    #expect(overlapsMainDrop, "stretches: \(map.peakStretches)\n\(describe(map))")
+
+    let data = try PropertyListEncoder().encode(map)
+    let decoded = try PropertyListDecoder().decode(SongMap.self, from: data)
+    #expect(decoded == map)
 }

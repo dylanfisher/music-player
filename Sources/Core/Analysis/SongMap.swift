@@ -22,6 +22,34 @@ public struct SongMap: Sendable, Equatable, Codable {
         package var onsetRate: Float
     }
 
+    /// A sustained high-intensity window in the song map (ADR 0261).
+    struct PeakStretch: Sendable, Equatable, Codable {
+        var startSeconds: Double
+        var endSeconds: Double
+        /// Maximum intensity reached inside the stretch, 0 to 1.
+        var peakIntensity: Float
+
+        enum CodingKeys: String, CodingKey, CaseIterable {
+            case startSeconds, endSeconds, peakIntensity
+        }
+
+        init(startSeconds: Double, endSeconds: Double, peakIntensity: Float) {
+            self.startSeconds = startSeconds
+            self.endSeconds = endSeconds
+            self.peakIntensity = peakIntensity
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try strictContainer(decoder, CodingKeys.self)
+            startSeconds = try container.decode(Double.self, forKey: .startSeconds)
+            endSeconds = try container.decode(Double.self, forKey: .endSeconds)
+            peakIntensity = try container.decode(Float.self, forKey: .peakIntensity)
+            guard startSeconds.isFinite, startSeconds >= 0, endSeconds.isFinite,
+                endSeconds > startSeconds, (0...1).contains(peakIntensity)
+            else { throw invalidMap(decoder, "a peak stretch out of range") }
+        }
+    }
+
     package var durationSeconds: Double
     private var intensityCodes: [UInt8]
     private var levelCodes: [UInt8]
@@ -29,11 +57,12 @@ public struct SongMap: Sendable, Equatable, Codable {
     private var onsetRateCodes: [UInt8]
     package var beats: BeatGrid?
     public internal(set) var sections: [SongSection]
+    var peakStretches: [PeakStretch]
     package var character: SongCharacter
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
-        character: SongCharacter
+        peakStretches: [PeakStretch] = [], character: SongCharacter
     ) {
         precondition(
             frames.count == Self.frameCount(durationSeconds: durationSeconds),
@@ -48,6 +77,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         }
         self.beats = beats
         self.sections = sections
+        self.peakStretches = peakStretches
         self.character = character
         findMixRange()
     }
@@ -103,7 +133,8 @@ public struct SongMap: Sendable, Equatable, Codable {
     private static func value(_ code: UInt8) -> Float { Float(code) / 255 }
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case durationSeconds, intensity, level, low, onsetRate, beats, sections, character
+        case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
+        case character
     }
 
     public init(from decoder: any Decoder) throws {
@@ -127,6 +158,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         onsetRateCodes = try codes(.onsetRate)
         beats = try container.decodeIfPresent(BeatGrid.self, forKey: .beats)
         sections = try container.decode([SongSection].self, forKey: .sections)
+        peakStretches = try container.decode([PeakStretch].self, forKey: .peakStretches)
         character = try container.decode(SongCharacter.self, forKey: .character)
         if let beats, beats.seconds(ofBeat: beats.count - 1) > durationSeconds {
             throw invalidMap(decoder, "beats past the end")
@@ -135,6 +167,11 @@ public struct SongMap: Sendable, Equatable, Codable {
             sections.last?.endSeconds == durationSeconds,
             zip(sections, sections.dropFirst()).allSatisfy({ $0.endSeconds == $1.startSeconds })
         else { throw invalidMap(decoder, "sections that don't cover the track in order") }
+        guard peakStretches.allSatisfy({ $0.endSeconds <= durationSeconds }),
+            zip(peakStretches, peakStretches.dropFirst()).allSatisfy({
+                $0.endSeconds <= $1.startSeconds
+            })
+        else { throw invalidMap(decoder, "peak stretches out of order or past the end") }
         for (index, section) in sections.enumerated() {
             if let earlier = section.returnOf, earlier >= index {
                 throw invalidMap(decoder, "a section returning to one after it")
@@ -157,6 +194,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         try container.encode(Data(onsetRateCodes), forKey: .onsetRate)
         try container.encodeIfPresent(beats, forKey: .beats)
         try container.encode(sections, forKey: .sections)
+        try container.encode(peakStretches, forKey: .peakStretches)
         try container.encode(character, forKey: .character)
     }
 }
