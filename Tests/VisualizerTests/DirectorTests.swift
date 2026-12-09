@@ -772,7 +772,7 @@ import Testing
 
     /// A loud track, then another: the change of track is no entrance and bursts nothing, and
     /// a drop early in a quiet next track is judged on that track's peak, not the last one's.
-    @Test(arguments: ["hard", "ambient"])
+    @Test(arguments: ["hard", "ambient", "quietDrop"])
     func aTrackChangeBurstsNothing(_ next: String) {
         let source: (Double) -> LiveFeatures =
             switch next {

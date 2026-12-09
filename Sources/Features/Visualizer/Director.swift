@@ -263,8 +263,12 @@ struct Director {
             comeback *= exp(-dt / (Self.comebackBeats * beat))
         }
         noteChanges()
-        if dt > 0, !cues.isBreakdown {
-            peak = max(intensity.swell, peak * exp(-dt / Self.peakSeconds))
+        // The peak is the track's own: not the last track's settling swell, nor in its first
+        // seconds, while the smoothed level still carries the last track's tail.
+        if dt > 0, !cues.isBreakdown, trackSeconds >= Self.easeInSeconds,
+            let swell = intensity.measuredSwell
+        {
+            peak = max(swell, peak * exp(-dt / Self.peakSeconds))
         }
         let fast = intensity.fast
         let burstAt = base.float(.burstIntensity)

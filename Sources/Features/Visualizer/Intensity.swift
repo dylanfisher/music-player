@@ -135,6 +135,10 @@ struct Intensity {
         fast += (scaled(fastMix) - fast) * follow
     }
 
+    /// The swell on this track's own measure, not easing from the last track's, or nil before
+    /// its first sound: what a drop's peak is judged on.
+    var measuredSwell: Float? { heard ? scaled(swellMix) : nil }
+
     /// `mix` between the track's lowest and highest, leaning on the absolute mix while the
     /// range is narrow, then capped by the absolute mix.
     private func scaled(_ mix: Float) -> Float {
