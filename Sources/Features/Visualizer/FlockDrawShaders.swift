@@ -175,20 +175,36 @@ extension FlockShaders {
             return min(pixels, u.motion.x * u.view.y * trailReach);
         }
 
+        // The darkness a dark trail lays on a pixel it crosses, against the light trail's
+        // share: one crossing takes all the light out of the pixel, which then comes back as
+        // the trail fades (ADR 0252).
+        constant float darkLight = \(FlockRenderer.darkLight);
+
+        // Whether the trailing particle numbered `number` draws dark: the share u.ceiling.w of
+        // them, by a hash of the number apart from the ones that pick the trail's length.
+        static bool drawsDark(float number, constant FlockUniforms &u) {
+            return fract(number * 7919.0) < u.ceiling.w;
+        }
+
+        struct TrailPoint {
+            float4 position [[position]];
+            half4 color;
+        };
+
         // A slow trail (ADR 0248): a one-pixel line from where the particle was last frame,
         // into the trail's own picture, which fades on its own clock. Its light falls to
         // nothing as the particle speeds up, so fast music leaves none and nothing reads as a
         // glow, and each particle's is fainter, so shorter, by its own number. Its light
         // is `trailLight`'s, spread over the line; a line under a pixel lights the pixel
         // its head is in, as a particle at rest does. The particles drawn are the trailing
-        // share, picked by the draw's range.
-        vertex DrawPoint trailVertex(const device float4 *positions [[buffer(0)]],
+        // share, picked by the draw's range. A dark one adds its darkness to the alpha.
+        vertex TrailPoint trailVertex(const device float4 *positions [[buffer(0)]],
                                      const device float4 *velocities [[buffer(1)]],
                                      constant FlockUniforms &u [[buffer(2)]],
                                      const device float4 *previous [[buffer(4)]],
                                      const device half4 *lights [[buffer(5)]],
                                      uint corner [[vertex_id]]) {
-            DrawPoint out;
+            TrailPoint out;
             uint id = corner >> 1;
             float4 stored = positions[id];
             float speed = length(velocities[id].xyz);
@@ -196,7 +212,7 @@ extension FlockShaders {
                 * exp2(-u.trail.z * fract(stored.w * 6151.0));
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
-            out.color = half3(0.0h);
+            out.color = half4(0.0h);
             if (weight <= 1e-3 || head.w <= 0.0 || tail.w <= 0.0) {
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
@@ -212,11 +228,14 @@ extension FlockShaders {
             // As `streakOf` draws a particle at rest: its head's pixel and no other.
             float along = easeLine(head, tail, u.motion.x * stillSpeed, u);
             out.position = (corner & 1u) ? tail : head;
-            out.color = half3(float3(lights[id].rgb)
-                              * (u.look.x * weight * trailLight(pixels, u)
-                                 / pixelsLit(head, tail, along == 0.0, u)));
+            float laid = weight * trailLight(pixels, u) / pixelsLit(head, tail, along == 0.0, u);
+            out.color = drawsDark(stored.w, u)
+                ? half4(0.0h, 0.0h, 0.0h, half(darkLight * laid))
+                : half4(half3(float3(lights[id].rgb) * (u.look.x * laid)), 0.0h);
             return out;
         }
+
+        fragment half4 trailFragment(TrailPoint in [[stage_in]]) { return in.color; }
 
         struct SpritePoint {
             float4 position [[position]];
@@ -308,6 +327,11 @@ extension FlockShaders {
             return out;
         }
 
+        constant uint whiteStride = \(WhiteCount.stride);
+        constant uint whiteSlots = \(WhiteCount.slots);
+        constant float nearWhite = \(LightCeiling.nearWhite);
+        constant float trailLit = \(LightCeiling.trailLit);
+
         constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
         constexpr sampler sharpSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
 
@@ -321,7 +345,8 @@ extension FlockShaders {
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
-                                     const device uint *trails [[buffer(3)]]) {
+                                     const device uint *trails [[buffer(3)]],
+                                     device atomic_uint *whites [[buffer(4)]]) {
             float2 pixel = in.position.xy;
             float2 bend = float2(0.0);
             float3 orbLight = float3(0.0);
@@ -371,6 +396,8 @@ extension FlockShaders {
                 // is off whenever they are.
                 sampled = tiled.read(uint2(pixel)).rgb;
             }
+            // The slow trails' light, and the darkness the dark ones cut out of the picture.
+            float4 trailed = float4(0.0);
             if (all(at >= 0.0) && all(at <= size)) {
                 if (u.raster.y > 0.5) {
                     sampled += u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
@@ -380,13 +407,17 @@ extension FlockShaders {
                     // The trails drawn in tiles, faded there.
                     uint plane = uint(size.x) * uint(size.y);
                     uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
-                    sampled += float3(trails[index], trails[plane + index],
-                                      trails[2u * plane + index]) * (1.0 / rasterScale);
+                    trailed = float4(trails[index], trails[plane + index],
+                                     trails[2u * plane + index], trails[3u * plane + index])
+                        * (1.0 / rasterScale);
                 } else if (u.trail.w > 0.5) {
-                    sampled += u.draw.z > 0.5 ? trail.sample(sharpSampler, at).rgb
-                                              : trail.sample(sceneSampler, at).rgb;
+                    trailed = u.draw.z > 0.5 ? trail.sample(sharpSampler, at)
+                                             : trail.sample(sceneSampler, at);
                 }
             }
+            // The ceiling on white brings the trails down first, then the whole picture.
+            sampled = (sampled + trailed.rgb * u.ceiling.x) * u.ceiling.y
+                * (1.0 - min(trailed.w, 1.0));
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
@@ -397,6 +428,20 @@ extension FlockShaders {
                 float room = headroom - knee;
                 float mapped = knee + room * (1.0 - exp(-(brightest - knee) / room));
                 light *= min(mapped, headroom) / brightest;
+            }
+            // One pixel in whiteStride a side counted, into whiteSlots counters each.
+            uint2 place = uint2(pixel);
+            if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
+                uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
+                atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
+                if (max(light.r, max(light.g, light.b)) >= nearWhite) {
+                    atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u,
+                                              memory_order_relaxed);
+                }
+                if (max(trailed.r, max(trailed.g, trailed.b)) >= trailLit) {
+                    atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
+                                              memory_order_relaxed);
+                }
             }
             return float4(light, 1.0);
         }

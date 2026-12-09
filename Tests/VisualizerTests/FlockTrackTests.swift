@@ -19,7 +19,9 @@ import Testing
 /// at 300k particles or `VISUALIZER_PARTICLES`, so the director hears the occupancy and the lit share as in the app, and
 /// the lit share and the contrast go in the timeline and the chart. `VISUALIZER_STILLS`, which renders, draws
 /// stills: `looks` for one a few seconds after each change of look, or seconds,
-/// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
+/// comma-separated. `VISUALIZER_DRAW`, which renders, draws every frame, as the app does, so
+/// the trails build up, and reads the frame back twice a second for the share of it near white
+/// (ADR 0252). The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
 /// file is mapped first, as the app maps it, and the director plans from the map with the
 /// track's time as the played position (ADR 0249), from `VISUALIZER_MAP_AT` seconds in, or
 /// never with `VISUALIZER_MAP_AT=none`. `VISUALIZER_FPS` runs it at another frame rate. The
@@ -30,6 +32,7 @@ struct FlockTrackTests {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = environment["VISUALIZER_FPS"].flatMap(Double.init) ?? 120
     static let stillParticles = environment["VISUALIZER_PARTICLES"].flatMap(Int.init) ?? 300_000
+    static let drawsAll = environment["VISUALIZER_DRAW"] != nil
     /// A still after a change of look waits this long, so the change has eased.
     static let stillDelay = 4.0
     /// When the map is handed over, nil for never.
@@ -131,6 +134,8 @@ struct FlockTrackTests {
         /// in a rendered run.
         var lit: Float?
         var contrast: Float?
+        /// The share of the drawn frame near white, read back, in a run that draws every frame.
+        var white: Float?
         /// The slow trails' light and the share of particles that leave one.
         var trail: Float
         var trailShare: Float
@@ -248,7 +253,8 @@ struct FlockTrackTests {
         run.map = try standIn == nil && mapAt != nil ? mapFile(at: url) : nil
         let stills =
             rendering ? try environment["VISUALIZER_STILLS"].map { try stillFrames($0) } : nil
-        let renders = rendering && (stills != nil || environment["VISUALIZER_RENDER"] != nil)
+        let renders =
+            rendering && (stills != nil || drawsAll || environment["VISUALIZER_RENDER"] != nil)
         let renderer = renders ? try renderer(for: run) : nil
         let target = try renderer?.makeTarget(
             width: FlockClipTests.width, height: FlockClipTests.height)
@@ -258,6 +264,7 @@ struct FlockTrackTests {
         run.log += director.log.lines
         var lastLow: Float = 0
         var lastKick: Float = 0
+        var white: Float?
         var frame = 0
         run.looks.append((0, director.looks.look))
         while true {
@@ -275,7 +282,7 @@ struct FlockTrackTests {
             let direction: Direction
             if let renderer, let target {
                 if run.map != nil { renderer.songPosition = SongPosition(seconds: time, seeks: 0) }
-                direction = try step(
+                (direction, white) = try step(
                     renderer, features: features, frame: frame, still: stills?.contains(frame),
                     into: target, commands: &commands)
                 director = renderer.director
@@ -305,7 +312,7 @@ struct FlockTrackTests {
                     isBreakdown: director.cues.isBreakdown, topSpeed: direction.topSpeed,
                     spread: direction.spread, light: direction.light, kick: direction.kick,
                     preparation: director.preparation, lit: renderer?.litShare,
-                    contrast: renderer?.contrast,
+                    contrast: renderer?.contrast, white: white,
                     trail: direction.ambience.trail, trailShare: direction.ambience.trailShare,
                     note: director.melody.note, confidence: director.melody.confidence,
                     hue: director.melody.hue,
@@ -462,6 +469,18 @@ struct FlockTrackTests {
                 lits[lits.count / 20], lits[lits.count / 2], lits[lits.count * 19 / 20],
                 under(0.4) * 100, under(0.5) * 100, under(0.6) * 100)
         }
+        let whites = settled.compactMap(\.white).sorted()
+        if !whites.isEmpty {
+            func over(_ line: Float) -> Float {
+                Float(whites.filter { $0 > line }.count) / Float(whites.count)
+            }
+            text += String(
+                format:
+                    "near-white share: p50 %.3f p95 %.3f max %.3f mean %.3f; over 0.1 %.0f%%, 0.25 %.0f%%, 0.5 %.0f%%\n",
+                whites[whites.count / 2], whites[whites.count * 19 / 20], whites.last!,
+                whites.reduce(0, +) / Float(whites.count), over(0.1) * 100, over(0.25) * 100,
+                over(0.5) * 100)
+        }
         let contrasts = settled.compactMap(\.contrast).sorted()
         if !contrasts.isEmpty {
             text += String(
@@ -509,11 +528,11 @@ struct FlockTrackTests {
     /// Every second's values, then the director's log.
     static func timeline(_ run: Run) -> String {
         var text =
-            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  trail share note conf mel\n"
+            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  white trail share note conf mel\n"
         for sample in run.samples where Int(sample.time * Float(fps)) % Int(fps) == 0 {
             text += String(
                 format:
-                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %.2f  %.2f  %@  %.2f %@\n",
+                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %@  %.2f  %.2f  %@  %.2f %@\n",
                 clock(sample.time).padding(toLength: 7, withPad: " ", startingAt: 0),
                 sample.value, sample.swell, sample.fast, sample.drive, sample.level, sample.low,
                 sample.traits.hardness, sample.traits.pace, sample.traits.drops,
@@ -521,7 +540,8 @@ struct FlockTrackTests {
                 sample.isBreakdown ? "B" : "-", sample.topSpeed, log2(sample.light),
                 sample.spread, sample.kick, sample.lit.map { String(format: "%.2f", $0) } ?? "-",
                 sample.contrast.map { String(format: "%.2f", $0) } ?? "-",
-                sample.trail, sample.trailShare,
+                sample.white.map { String(format: "%.3f", $0) } ?? "-  ", sample.trail,
+                sample.trailShare,
                 sample.note.map { Self.noteNames[$0] } ?? "-", sample.confidence,
                 sample.melody ? "M" : "-")
         }
@@ -685,6 +705,7 @@ struct FlockTrackTests {
         plot(3, magenta, width: 1.5) { $0.preparation }
         plot(3, cyan, width: 1.5) { $0.lit }
         plot(3, white, width: 1) { $0.contrast.map { $0 / 3 } }
+        plot(3, red, width: 2.5) { $0.white }
         plot(3, orange, width: 1.5) {
             $0.trail * $0.trailShare / Float(Tune.slowTrails.range.upperBound)
         }
@@ -694,7 +715,7 @@ struct FlockTrackTests {
                 ("top speed", green), ("light stops -2..2", yellow), ("spread", blue),
                 ("kick weight", red), ("preparation", magenta), ("lit share", cyan),
                 ("contrast / 3", white),
-                ("trailing share", orange),
+                ("trailing share", orange), ("near white", red),
             ])
         // The map's sections along the bottom of the intensity lane, and its planned events.
         if let map = run.map {
@@ -773,14 +794,23 @@ struct FlockTrackTests {
         return renderer
     }
 
-    /// One frame of a rendered run: a step, or a still drawn and written when `still`.
+    /// One frame of a rendered run: a step, or a still drawn and written when `still`; every
+    /// frame drawn with `drawsAll`, the share near white read twice a second.
     static func step(
         _ renderer: FlockRenderer, features: LiveFeatures, frame: Int, still: Bool?,
         into target: MTLTexture, commands: inout MTLCommandBuffer?
-    ) throws -> Direction {
+    ) throws -> (Direction, Float?) {
         let buffer = try #require(commands)
         let dt = Float(1 / fps)
-        guard still == true else {
+        if drawsAll && still != true && frame % Int(fps / 2) != 0 {
+            renderer.encodeFrame(into: target, features: features, dt: dt, headroom: 1, on: buffer)
+            if frame % 30 == 0 {
+                buffer.commit()
+                commands = renderer.makeCommandBuffer()
+            }
+            return (try #require(renderer.direction), nil)
+        }
+        guard still == true || drawsAll else {
             renderer.encodeStep(features: features, dt: dt, on: buffer)
             if frame % 30 == 0 {
                 buffer.commit()
@@ -788,19 +818,31 @@ struct FlockTrackTests {
                 if frame % 240 == 0 { buffer.waitUntilCompleted() }
                 commands = renderer.makeCommandBuffer()
             }
-            return try #require(renderer.direction)
+            return (try #require(renderer.direction), nil)
         }
         renderer.encodeFrame(into: target, features: features, dt: dt, headroom: 1, on: buffer)
         buffer.commit()
         buffer.waitUntilCompleted()
         let pixels = try renderer.pixels(of: target)
+        let white = whiteShare(pixels)
+        commands = renderer.makeCommandBuffer()
+        guard still == true else { return (try #require(renderer.direction), white) }
         let look = renderer.director.looks.look
         let name = String(
             format: "still-%06.1fs-%@-%@", Double(frame) / fps, look.formation.rawValue,
             look.palette.rawValue)
         print("visualizer track still \(name): " + FlockClipTests.describe(pixels))
         try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name + ".png"))
-        commands = renderer.makeCommandBuffer()
-        return try #require(renderer.direction)
+        return (try #require(renderer.direction), white)
+    }
+
+    /// The share of RGBA `pixels` whose brightest channel is at least the ceiling's near white.
+    static func whiteShare(_ pixels: [Float]) -> Float {
+        var count = 0
+        for index in Swift.stride(from: 0, to: pixels.count, by: 4)
+        where max(pixels[index], pixels[index + 1], pixels[index + 2]) >= LightCeiling.nearWhite {
+            count += 1
+        }
+        return Float(count) / Float(max(pixels.count / 4, 1))
     }
 }

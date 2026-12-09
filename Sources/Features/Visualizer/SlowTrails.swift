@@ -1,0 +1,161 @@
+import Metal
+
+/// The slow trails (ADR 0248, 99i3), drawn into their own picture or the rasterizer's planes
+/// and faded there; and the ceiling on white, the tails' fade and the dark trails that keep
+/// them from filling the frame (ADR 0252).
+extension FlockRenderer {
+    /// The rasterizer's planes for the slow trails: the light's three and the dark trails'
+    /// darkness.
+    static let trailPlanes = 4
+    /// The darkness a dark trail lays on a pixel it crosses at full weight: one crossing at
+    /// full weight takes all the light out of it.
+    static let darkLight: Float = 1
+    /// After a change of track the trails fade within `flushFade` seconds for `flushSeconds`,
+    /// so the last track's light leaves before the new one's builds.
+    static let flushSeconds: Float = 2
+    static let flushFade: Float = 0.3
+    /// The least share of their fade time the trails keep as they stop being drawn.
+    static let stoppedFade: Float = 0.1
+
+    /// `seconds`, a fade time, held to `flushFade` while a change of track flushes the trails.
+    func flushed(_ seconds: Float) -> Float {
+        trailFlush > 0 ? min(seconds, Self.flushFade) : seconds
+    }
+
+    /// How long the slow trails take to fade now: the ambience's time, shorter as the trails
+    /// fill the frame and as their light goes, and short after a change of track.
+    func fadeSeconds(_ ambience: Ambience.Frame) -> Float {
+        let drawn = min(max(ambience.trail / Ambience.trailLight, Self.stoppedFade), 1)
+        return flushed(ambience.trailSeconds * ceilingFrame.fade * drawn)
+    }
+
+    /// The ceiling's values for this frame, from the last count of the frame's white.
+    func encodeCeiling(_ uniforms: inout FlockUniforms, dt: Float) {
+        trailFlush = max(trailFlush - dt, 0)
+        let ambience = direction?.ambience ?? self.ambience
+        ceilingFrame = lightCeiling.step(
+            dt: dt, white: whiteCount.white, trails: whiteCount.trails,
+            ceiling: tuning.float(.whiteCeiling), tailFade: tuning.float(.tailFade))
+        uniforms.ceiling.x = ceilingFrame.trails
+        uniforms.ceiling.y = ceilingFrame.picture
+        uniforms.ceiling.w = ambience.darkShare * ceilingFrame.fullness
+    }
+
+    /// Fades the slow trails and draws the trailing share's new segments into them, while
+    /// the director asks for trails or what they hold hasn't faded; `uniforms.trail.w` says
+    /// whether the last pass adds them.
+    func encodeSlowTrails(
+        _ uniforms: inout FlockUniforms, dt: Float, on commands: MTLCommandBuffer
+    ) {
+        let ambience = direction?.ambience ?? self.ambience
+        let trailing = Int(ambience.trailShare * Float(particleCount))
+        let draws = ambience.trail > 0 && trailing > 0
+        if dt > 0 { sinceTrail = draws ? 0 : sinceTrail + dt }
+        // Past ten fade times a trail holds under a twenty-thousandth of its light.
+        let lit = sinceTrail < 10 * fadeSeconds(ambience)
+        uniforms.trail.w = lit && !slowTrailsClear || draws ? 1 : 0
+        guard uniforms.trail.w > 0, let scene else {
+            slowTrailsClear = true
+            return
+        }
+        if canRaster(uniforms) {
+            if encodeTrailRaster(
+                &uniforms, scene: scene, ambience: ambience, dt: dt, draws: draws,
+                trailing: trailing, on: commands)
+            {
+                return
+            }
+        }
+        trailRaster = nil
+        if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: Self.pixelFormat, width: scene.width, height: scene.height,
+                mipmapped: false)
+            descriptor.storageMode = .private
+            descriptor.usage = [.renderTarget, .shaderRead]
+            slowTrails = device.makeTexture(descriptor: descriptor)
+            slowTrailsClear = true
+        }
+        guard let slowTrails else { return }
+        trailPass.colorAttachments[0].texture = slowTrails
+        trailPass.colorAttachments[0].loadAction = slowTrailsClear ? .clear : .load
+        trailPass.colorAttachments[0].clearColor = MTLClearColor(
+            red: 0, green: 0, blue: 0, alpha: 0)
+        trailPass.colorAttachments[0].storeAction = .store
+        slowTrailsClear = false
+        pass("slow trails", commands) { commands in
+            encodeSlowTrails(
+                on: commands, ambience: ambience, uniforms: &uniforms, dt: dt, draws: draws,
+                trailing: trailing)
+        }
+    }
+
+    /// The slow trails drawn by the rasterizer into their own accumulator, which the last
+    /// pass fades by `uniforms.raster.z` (ADR 0251). False when the GPU couldn't make what it
+    /// needs, when the trails are drawn as lines instead.
+    private func encodeTrailRaster(
+        _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
+        draws: Bool, trailing: Int, on commands: MTLCommandBuffer
+    ) -> Bool {
+        slowTrails = nil
+        if let trailRaster, Self.fits(trailRaster, scene) {
+            if slowTrailsClear { clear(trailRaster) }
+        } else {
+            trailRaster = zeroed(Self.rasterLength(scene))
+        }
+        slowTrailsClear = false
+        guard let trailRaster, let trailTiles else { return false }
+        // A step of zero neither fades the trails nor adds to them.
+        guard dt > 0 else {
+            uniforms.raster.w = 1
+            return true
+        }
+        let count = draws ? min(trailing, particleCount) : 0
+        let range = SIMD2<UInt32>(
+            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
+        var trailUniforms = uniforms
+        trailUniforms.raster.z = exp(-dt / fadeSeconds(ambience))
+        var encoded = false
+        pass("slow trails", commands) { commands in
+            encoded = trailTiles.encode(
+                on: commands, uniforms: &trailUniforms,
+                particles: (positions, velocities, previous, lights), count: count,
+                width: scene.width, height: scene.height, range: range, trails: trailRaster)
+        }
+        // A trail the tiles couldn't add to would freeze, stale, in the last pass.
+        if encoded { uniforms.raster.w = 1 }
+        return encoded
+    }
+
+    private func encodeSlowTrails(
+        on commands: MTLCommandBuffer, ambience: Ambience.Frame, uniforms: inout FlockUniforms,
+        dt: Float, draws: Bool, trailing: Int
+    ) {
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
+        if dt > 0 {
+            let keep = exp(-dt / fadeSeconds(ambience))
+            encoder.setRenderPipelineState(fadePipeline)
+            encoder.setBlendColor(red: keep, green: keep, blue: keep, alpha: keep)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        if draws && dt > 0 {
+            encoder.setRenderPipelineState(trailPipeline)
+            encoder.setVertexBuffer(positions, offset: 0, index: 0)
+            encoder.setVertexBuffer(velocities, offset: 0, index: 1)
+            encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setVertexBuffer(previous, offset: 0, index: 4)
+            encoder.setVertexBuffer(lights, offset: 0, index: 5)
+            // The trailing share is a run of the particles from a start that slides, so which
+            // ones trail changes over minutes; their order is the seed's, which is random.
+            let count = min(trailing, particleCount)
+            let start = min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)
+            let first = min(count, particleCount - start)
+            encoder.drawPrimitives(type: .line, vertexStart: 2 * start, vertexCount: 2 * first)
+            if count > first {
+                encoder.drawPrimitives(
+                    type: .line, vertexStart: 0, vertexCount: 2 * (count - first))
+            }
+        }
+        encoder.endEncoding()
+    }
+}

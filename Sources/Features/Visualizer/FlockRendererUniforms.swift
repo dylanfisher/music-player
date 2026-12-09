@@ -149,7 +149,7 @@ extension FlockRenderer {
                 dt, topSpeed, min(t.float(.lowestSpeed) * loose, topSpeed), seconds + dt),
             bounds: SIMD4(
                 Self.sphereRadius, t.float(.boundPull),
-                sphereCells / Float(Self.splatted(particleCount)),
+                sphereCells / Float(Self.splatted(particleCount, thinning: splatThinning)),
                 t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
             viewProjection: viewProjection,
             look: SIMD4(
@@ -175,7 +175,7 @@ extension FlockRenderer {
                 Self.orbDrawnRadii),
             tone: SIMD4(
                 room, Self.knee(headroom: room, share: t.float(.knee)), scale,
-                Float(Self.splatStride(particleCount))),
+                Float(Self.splatStride(particleCount, thinning: splatThinning))),
             flock: SIMD4(
                 t.float(.separation) * toward(.spreadSeparation) * ambience.separation,
                 t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),

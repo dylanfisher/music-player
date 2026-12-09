@@ -223,7 +223,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 halving: values.isOn(.halving)) ?? 0
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         model.observe(sample: gpuTimes.sample, nominal: nominal, now: now)
-        renderer.fieldEvery = model.scale.fieldEvery
+        renderer.splatThinning = model.scale.splatThinning
         model.drawNote = renderer.tileNote
         features = shaping.features(
             live: live, mode: values.choice(.audio, as: AudioMode.self),

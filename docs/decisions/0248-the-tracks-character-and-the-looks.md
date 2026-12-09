@@ -360,6 +360,8 @@ start that slides once round in about ten minutes, so which particles trail chan
 seed's order makes them random. The trails come in over 20 s once the directed top speed is
 under that speed and go over 3 s. Drawing a run rather than every particle with a weight
 keeps the cost to the share. With no trail asked for and the last faded, nothing is drawn.
+Since 99m (ADR 0252) the fade shortens as the trails fill the frame and as their light goes,
+a change of track fades them within 0.3 s, and a share of the run draws dark.
 
 **Tracers.** In the mono and tracer palettes a saturated particle's streak is drawn up to
 Tracer Length times longer, by its own number; the mono accents' share is multiplied by 0.4

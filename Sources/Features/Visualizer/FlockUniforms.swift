@@ -102,4 +102,8 @@ struct FlockUniforms {
     /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
     /// the scene's texture holds a picture to add.
     var raster: SIMD4<Float> = .zero
+    /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
+    /// the picture's is, z 1 when the last pass counts the frame's white, w the share of the
+    /// trailing particles that draw dark.
+    var ceiling = SIMD4<Float>(1, 1, 0, 0)
 }

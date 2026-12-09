@@ -62,6 +62,9 @@ struct Ambience {
         var trailStart: Float = 0
         var trailSeconds: Float = 4
         var trailSpread: Float = 2
+        /// The share of the trailing particles that draw dark at a frame full of trails
+        /// (ADR 0252).
+        var darkShare: Float = 0
         /// What the mono palette's share of saturated particles is multiplied by; how many
         /// times longer a tracer's streak is drawn at most; how far the tracer palette's heat
         /// is moved toward a particle, by its own number.
@@ -77,7 +80,7 @@ struct Ambience {
         case windAngle, windTilt, windStrength, layerAngle, layers, layerSpeed, cloud
         case cloudScale, steer, trail, trailShare, trailSeconds, trailSpread, trailTurn
         case tracerShare, tracerLength, tracerReach, hold, formationPull
-        case bank, bankScale, bankLevel, bankSlide
+        case bank, bankScale, bankLevel, bankSlide, darkShare
     }
 
     /// The wanderers' periods, in seconds: none faster than a minute or slower than seven.
@@ -280,6 +283,7 @@ struct Ambience {
         frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare))
         frame.trailSeconds = base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds))
         frame.trailSpread = 2 + 1.5 * w(.trailSpread)
+        frame.darkShare = base.float(.darkTrails) * (0.6 + 0.4 * w(.darkShare))
         frame.trailStart += dt / Self.trailTurnSeconds * (0.6 + 0.4 * w(.trailTurn))
         frame.trailStart -= frame.trailStart.rounded(.down)
 

@@ -33,12 +33,15 @@ final class FlockRenderer {
     /// for all (ADR 0247).
     static let largestSplat = 1_000_000
 
-    /// Every how many particles one is splatted, for `count` drawn.
-    static func splatStride(_ count: Int) -> Int { (count + largestSplat - 1) / largestSplat }
+    /// Every how many particles one is splatted, for `count` drawn, the sample thinned
+    /// `thinning` times more for the frames' time (ADR 0252).
+    static func splatStride(_ count: Int, thinning: Int = 1) -> Int {
+        (count + largestSplat - 1) / largestSplat * max(thinning, 1)
+    }
 
     /// How many particles the splat draws: those at whole strides under `count`.
-    static func splatted(_ count: Int) -> Int {
-        let stride = splatStride(count)
+    static func splatted(_ count: Int, thinning: Int = 1) -> Int {
+        let stride = splatStride(count, thinning: thinning)
         return (count + stride - 1) / stride
     }
 
@@ -125,13 +128,13 @@ final class FlockRenderer {
     private let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
-    private let fadePipeline: MTLRenderPipelineState
-    private let trailPipeline: MTLRenderPipelineState
+    let fadePipeline: MTLRenderPipelineState
+    let trailPipeline: MTLRenderPipelineState
     private let tonePipeline: MTLRenderPipelineState
     private let countPipeline: MTLComputePipelineState
     /// The lines drawn tile by tile in compute (ADR 0251).
     private var lineTiles: LineTiles?
-    private var trailTiles: LineTiles?
+    private(set) var trailTiles: LineTiles?
     /// Whether the lines may be drawn in compute: on an Apple GPU whose tiles could be made,
     /// or the tests' say.
     var rasterizes: Bool
@@ -141,10 +144,17 @@ final class FlockRenderer {
     /// Why the lines are drawn as lines on a GPU that draws tiles, for the stats line.
     var tileNote: String? { tileProblem ?? lineTiles?.problem ?? trailTiles?.problem }
     /// The slow trails' accumulator while the rasterizer draws them, in place of `slowTrails`.
-    private var trailRaster: MTLBuffer? {
+    var trailRaster: MTLBuffer? {
         didSet { trailRaster?.label = scene.map { "\($0.width)" } }
     }
     private let occupancyCount: OccupancyCount
+    /// The frame's share near white and lit by the slow trails, and the ceiling it sets
+    /// (ADR 0252).
+    let whiteCount: WhiteCount
+    var lightCeiling = LightCeiling()
+    var ceilingFrame = LightCeiling.Frame()
+    /// Seconds left of the quick fade a change of track gives the trails.
+    var trailFlush: Float = 0
     /// When the GPU last counted the occupancy, in `seconds`.
     private var countedAt = -Float.infinity
     /// The uniforms of the last step, which `readOccupancy` counts with.
@@ -154,7 +164,7 @@ final class FlockRenderer {
     private let field: MTLTexture
     /// The curl of the flock's mean velocity, laid out like the grid, for its self-stir.
     private let curl: MTLTexture
-    private var scene: MTLTexture?
+    private(set) var scene: MTLTexture?
     /// The last target drawn into, whose shape a step that draws nothing keeps.
     private var drawnSize = (width: 1920, height: 1080)
     private let atlasPass = MTLRenderPassDescriptor()
@@ -187,7 +197,7 @@ final class FlockRenderer {
     /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
     /// start clear; and the seconds since a particle last left a trail in it, after which
     /// it's dark and is neither drawn nor added.
-    private var slowTrails: MTLTexture?
+    var slowTrails: MTLTexture?
     var slowTrailsTexture: MTLTexture? { slowTrails }
     /// The slow trails' accumulator while the rasterizer draws them, for the tests.
     var slowTrailsRaster: MTLBuffer? { trailRaster }
@@ -204,8 +214,8 @@ final class FlockRenderer {
     /// frame at 60 frames a second on 1080 rows (ADR 0251).
     static let trailReach: Float = 60.0 / 1080
     var slowTrailsClear = true
-    private var sinceTrail = Float.infinity
-    private let trailPass = MTLRenderPassDescriptor()
+    var sinceTrail = Float.infinity
+    let trailPass = MTLRenderPassDescriptor()
     /// Seconds simulated, which move the flow field.
     private(set) var seconds: Float = 0
     /// The orbs' clock, which runs at the path speed; the hue's phase in turns of its swing;
@@ -305,7 +315,7 @@ final class FlockRenderer {
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
         spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
-        trailPipeline = try pipeline("trailVertex", "drawFragment", blend: .one)
+        trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
         steerPipeline = try device.makeComputePipelineState(
             function: try function("steerParticles"))
@@ -329,6 +339,7 @@ final class FlockRenderer {
             }
         }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
+        whiteCount = try WhiteCount(device: device)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
@@ -499,6 +510,7 @@ final class FlockRenderer {
         let seed = seed()
         trackSeed = seed
         songMap = nil
+        trailFlush = Self.flushSeconds
         director.startTrack(track, seed: seed)
     }
 
@@ -548,8 +560,11 @@ final class FlockRenderer {
         // the weight that keeps the average's light the same, all of it for the first frame.
         // A step of zero draws the same flock again, and adding it to the average would only
         // grow the average's weight, so it starts the average over with this one frame.
+        encodeCeiling(&uniforms, dt: dt)
         encodeSlowTrails(&uniforms, dt: dt, on: commands)
-        let keep = tuning.isOn(.trails) && dt > 0 ? exp(-dt / tuning.float(.trailSeconds)) : 0
+        let keep =
+            tuning.isOn(.trails) && dt > 0
+            ? exp(-dt / flushed(tuning.float(.trailSeconds))) : 0
         let held = trailWeight * keep
         trailWeight = held + 1
         uniforms.look.x /= trailWeight
@@ -622,6 +637,12 @@ final class FlockRenderer {
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else {
                 return
             }
+            // The frame's white, counted when the last count is in.
+            let counted = whiteCount.begin(on: commands)
+            uniforms.ceiling.z = counted == nil ? 0 : 1
+            if let counted {
+                commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(counted) }
+            }
             encoder.setRenderPipelineState(tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
             encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
@@ -631,6 +652,7 @@ final class FlockRenderer {
             // Unread unless the lines were drawn in tiles.
             encoder.setFragmentTexture(tiled ?? scene, index: 2)
             encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
+            encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
@@ -648,130 +670,10 @@ final class FlockRenderer {
         slowTrailsClear = true
     }
 
-    /// Fades the slow trails and draws the trailing share's new segments into them, while
-    /// the director asks for trails or what they hold hasn't faded; `uniforms.trail.w` says
-    /// whether the last pass adds them.
-    private func encodeSlowTrails(
-        _ uniforms: inout FlockUniforms, dt: Float, on commands: MTLCommandBuffer
-    ) {
-        let ambience = direction?.ambience ?? self.ambience
-        let trailing = Int(ambience.trailShare * Float(particleCount))
-        let draws = ambience.trail > 0 && trailing > 0
-        if dt > 0 { sinceTrail = draws ? 0 : sinceTrail + dt }
-        // Past ten fade times a trail holds under a twenty-thousandth of its light.
-        let lit = sinceTrail < 10 * ambience.trailSeconds
-        uniforms.trail.w = lit && !slowTrailsClear || draws ? 1 : 0
-        guard uniforms.trail.w > 0, let scene else {
-            slowTrailsClear = true
-            return
-        }
-        if canRaster(uniforms) {
-            if encodeTrailRaster(
-                &uniforms, scene: scene, ambience: ambience, dt: dt, draws: draws,
-                trailing: trailing, on: commands)
-            {
-                return
-            }
-        }
-        trailRaster = nil
-        if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
-            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: Self.pixelFormat, width: scene.width, height: scene.height,
-                mipmapped: false)
-            descriptor.storageMode = .private
-            descriptor.usage = [.renderTarget, .shaderRead]
-            slowTrails = device.makeTexture(descriptor: descriptor)
-            slowTrailsClear = true
-        }
-        guard let slowTrails else { return }
-        trailPass.colorAttachments[0].texture = slowTrails
-        trailPass.colorAttachments[0].loadAction = slowTrailsClear ? .clear : .load
-        trailPass.colorAttachments[0].clearColor = MTLClearColor(
-            red: 0, green: 0, blue: 0, alpha: 0)
-        trailPass.colorAttachments[0].storeAction = .store
-        slowTrailsClear = false
-        pass("slow trails", commands) { commands in
-            encodeSlowTrails(
-                on: commands, ambience: ambience, uniforms: &uniforms, dt: dt, draws: draws,
-                trailing: trailing)
-        }
-    }
-
-    /// The slow trails drawn by the rasterizer into their own accumulator, which the last
-    /// pass fades by `uniforms.raster.z` (ADR 0251). False when the GPU couldn't make what it
-    /// needs, when the trails are drawn as lines instead.
-    private func encodeTrailRaster(
-        _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
-        draws: Bool, trailing: Int, on commands: MTLCommandBuffer
-    ) -> Bool {
-        slowTrails = nil
-        if let trailRaster, Self.fits(trailRaster, scene) {
-            if slowTrailsClear { clear(trailRaster) }
-        } else {
-            trailRaster = zeroed(Self.rasterLength(scene))
-        }
-        slowTrailsClear = false
-        guard let trailRaster, let trailTiles else { return false }
-        // A step of zero neither fades the trails nor adds to them.
-        guard dt > 0 else {
-            uniforms.raster.w = 1
-            return true
-        }
-        let count = draws ? min(trailing, particleCount) : 0
-        let range = SIMD2<UInt32>(
-            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
-        var trailUniforms = uniforms
-        trailUniforms.raster.z = exp(-dt / ambience.trailSeconds)
-        var encoded = false
-        pass("slow trails", commands) { commands in
-            encoded = trailTiles.encode(
-                on: commands, uniforms: &trailUniforms,
-                particles: (positions, velocities, previous, lights), count: count,
-                width: scene.width, height: scene.height, range: range, trails: trailRaster)
-        }
-        // A trail the tiles couldn't add to would freeze, stale, in the last pass.
-        if encoded { uniforms.raster.w = 1 }
-        return encoded
-    }
-
-    private func encodeSlowTrails(
-        on commands: MTLCommandBuffer, ambience: Ambience.Frame, uniforms: inout FlockUniforms,
-        dt: Float, draws: Bool, trailing: Int
-    ) {
-        guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
-        if dt > 0 {
-            let keep = exp(-dt / ambience.trailSeconds)
-            encoder.setRenderPipelineState(fadePipeline)
-            encoder.setBlendColor(red: keep, green: keep, blue: keep, alpha: keep)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-        }
-        if draws && dt > 0 {
-            encoder.setRenderPipelineState(trailPipeline)
-            encoder.setVertexBuffer(positions, offset: 0, index: 0)
-            encoder.setVertexBuffer(velocities, offset: 0, index: 1)
-            encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            encoder.setVertexBuffer(previous, offset: 0, index: 4)
-            encoder.setVertexBuffer(lights, offset: 0, index: 5)
-            // The trailing share is a run of the particles from a start that slides, so which
-            // ones trail changes over minutes; their order is the seed's, which is random.
-            let count = min(trailing, particleCount)
-            let start = min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)
-            let first = min(count, particleCount - start)
-            encoder.drawPrimitives(type: .line, vertexStart: 2 * start, vertexCount: 2 * first)
-            if count > first {
-                encoder.drawPrimitives(
-                    type: .line, vertexStart: 0, vertexCount: 2 * (count - first))
-            }
-        }
-        encoder.endEncoding()
-    }
-
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
-    /// them and the orbs. The grid is splatted every `fieldEvery` steps, the steps between
-    /// steering by the last.
+    /// them and the orbs.
     private func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
-        fieldStep = (fieldStep + 1) % max(fieldEvery, 1)
-        if fieldStep == 0 { encodeField(&uniforms, on: commands) }
+        encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
     }
 
@@ -786,7 +688,8 @@ final class FlockRenderer {
             encoder.setVertexBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             encoder.drawPrimitives(
-                type: .point, vertexStart: 0, vertexCount: Self.splatted(particleCount))
+                type: .point, vertexStart: 0,
+                vertexCount: Self.splatted(particleCount, thinning: splatThinning))
             encoder.endEncoding()
         }
         pass("gradient", commands) { commands in
@@ -837,14 +740,14 @@ final class FlockRenderer {
     /// (ADR 0251); nil in the app, where every pass goes on the frame's.
     var passTimes: PassTimes?
 
-    /// Every how many steps the grid is splatted again, which `FeatureScale` raises before the
-    /// frames run late (ADR 0251); and where in that count the last step was.
-    var fieldEvery = 1
-    private var fieldStep = 0
+    /// How many times thinner the splat's sample is, which `FeatureScale` raises before the
+    /// frames run late (ADR 0251, 0252). The grid is still splatted every step: splatted every
+    /// second or fourth, the whole frame's light pulsed at that rate.
+    var splatThinning = 1
 
     /// Encodes the pass `name` by `body` on `commands`, or while `passTimes` is set on a
     /// command buffer of its own, committed and waited for now, whose GPU time it records.
-    private func pass(
+    func pass(
         _ name: String, _ commands: MTLCommandBuffer, _ body: (MTLCommandBuffer) -> Void
     ) {
         guard let passTimes, let own = queue.makeCommandBuffer() else { return body(commands) }
@@ -943,23 +846,23 @@ final class FlockRenderer {
     /// Whether the rasterizer can draw into a scene with `uniforms`: on an Apple GPU, the scene
     /// 1:1 with its target and no lens bending it, since the last pass reads each pixel once,
     /// at its own place, where it clears or fades it.
-    private func canRaster(_ uniforms: FlockUniforms) -> Bool {
+    func canRaster(_ uniforms: FlockUniforms) -> Bool {
         rasterizes && lineTiles != nil && trailTiles != nil && uniforms.tone.z == 1
             && uniforms.lens.x == 0 && uniforms.lens.z == 0
     }
 
-    /// Three planes of 32-bit counts the size of `scene`.
-    private static func rasterLength(_ scene: MTLTexture) -> Int {
-        3 * scene.width * scene.height * MemoryLayout<UInt32>.size
+    /// The slow trails' planes of 32-bit counts the size of `scene`.
+    static func rasterLength(_ scene: MTLTexture) -> Int {
+        trailPlanes * scene.width * scene.height * MemoryLayout<UInt32>.size
     }
 
     /// Whether `buffer` is an accumulator for `scene`; the width tells two of one length apart.
-    private static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
+    static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
         buffer.length == rasterLength(scene) && buffer.label == "\(scene.width)"
     }
 
     /// A private buffer of `length` bytes, zeroed on the GPU before the next frame's work.
-    private func zeroed(_ length: Int) -> MTLBuffer? {
+    func zeroed(_ length: Int) -> MTLBuffer? {
         guard let made = device.makeBuffer(length: length, options: .storageModePrivate) else {
             return nil
         }
@@ -967,7 +870,7 @@ final class FlockRenderer {
         return made
     }
 
-    private func clear(_ buffer: MTLBuffer) {
+    func clear(_ buffer: MTLBuffer) {
         guard let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
         else { return }
         blit.fill(buffer: buffer, range: 0..<buffer.length, value: 0)

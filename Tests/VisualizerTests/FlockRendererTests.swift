@@ -550,7 +550,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 33 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 34 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 
@@ -791,11 +791,11 @@ import simd
         #expect(hard > 1.5 * soft, "\(soft) against \(hard)")
     }
 
-    /// With the field slowed for the frames' time (ADR 0251), the grid is splatted every
-    /// `fieldEvery` steps and the particles are steered every step.
-    @Test func aSlowedFieldIsSplattedEveryFewSteps() throws {
+    /// With the field thinned for the frames' time (ADR 0251, 0252), the grid is still
+    /// splatted every step, from a sample that many times sparser.
+    @Test func aThinnedFieldIsSplattedEveryStepFromASparserSample() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
-        renderer.fieldEvery = 4
+        renderer.splatThinning = 4
         renderer.passTimes = PassTimes()
         for _ in 0..<8 {
             let commands = try #require(renderer.makeCommandBuffer())
@@ -804,7 +804,8 @@ import simd
             commands.waitUntilCompleted()
         }
         let passes = try #require(renderer.passTimes).drain()
-        #expect(passes["splat"]?.count == 2)
-        #expect(passes["steer"]?.count == 8)
+        #expect(passes["splat"]?.count == 8)
+        #expect(FlockRenderer.splatted(4096, thinning: 4) == 1024)
+        #expect(FlockRenderer.splatted(2_000_000, thinning: 2) == 500_000)
     }
 }

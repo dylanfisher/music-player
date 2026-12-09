@@ -297,20 +297,21 @@ import Testing
             }
         }
         run(0.5 * nominal, for: 5)
-        #expect(model.scale.fieldEvery == 1)
+        #expect(model.scale.splatThinning == 1)
         run(0.95 * nominal, for: 0.4)
-        #expect(model.scale.fieldEvery == 1)
+        #expect(model.scale.splatThinning == 1)
         run(0.95 * nominal, for: 0.4)
-        #expect(model.scale.fieldEvery == 2)
+        #expect(model.scale.splatThinning == 2)
         run(0.95 * nominal, for: 1)
-        #expect(model.scale.fieldEvery == 4)
+        #expect(model.scale.splatThinning == 4)
         #expect(model.particles == 2_000_000)
         #expect(
-            model.statsLine(now: now, headroom: 1)?.hasSuffix("field at a quarter rate") == true)
+            model.statsLine(now: now, headroom: 1)?.hasSuffix("field from a quarter of the sample")
+                == true)
         run(0.7 * nominal, for: 10)
-        #expect(model.scale.fieldEvery == 4)
+        #expect(model.scale.splatThinning == 4)
         run(0.5 * nominal, for: 10)
-        #expect(model.scale.fieldEvery == 1)
+        #expect(model.scale.splatThinning == 1)
         #expect(model.scale.note == nil)
     }
 
@@ -324,7 +325,7 @@ import Testing
                 gpuSeconds: 0.95 * nominal, sampledAt: 0, nominal: nominal,
                 now: 1 + Double(index) * nominal)
         }
-        #expect(scale.fieldEvery == 1)
+        #expect(scale.splatThinning == 1)
         var model = VisualizerModel(particles: 2_000_000)
         var now = 0.0
         func run(_ gpu: Double, for seconds: Double) {
@@ -338,9 +339,9 @@ import Testing
         model.isVisible = false
         model.isVisible = true
         run(0.95 * nominal, for: 0.1)
-        #expect(model.scale.fieldEvery == 1)
+        #expect(model.scale.splatThinning == 1)
         run(0.95 * nominal, for: 0.45)
-        #expect(model.scale.fieldEvery == 2)
+        #expect(model.scale.splatThinning == 2)
     }
 
     /// A step back that has to be undone at once, because the step saved more than the gap

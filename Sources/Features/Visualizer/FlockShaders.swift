@@ -39,6 +39,7 @@ enum FlockShaders {
             float4 bank;
             float4 bankWays[4];
             float4 raster;
+            float4 ceiling;
         };
 
         struct Orb {

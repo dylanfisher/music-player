@@ -2,14 +2,14 @@
 /// frame takes most of the screen's interval for a moment, it steps down, and once it has room
 /// to spare for a while it steps back; a step back that has to be undone at once waits twice
 /// as long the next time, so a step that saves more than the gap between the two thresholds
-/// doesn't cycle. It only ever slows the density field the particles
+/// doesn't cycle. It only ever thins the sample of the density field the particles
 /// steer by; the particles' count and size are the halving's to change, and only when that's
 /// on.
 struct FeatureScale {
-    /// Each step: every how many frames the field is splatted again, and what the stats line
-    /// says of it.
-    static let steps: [(fieldEvery: Int, note: String?)] = [
-        (1, nil), (2, "field at half rate"), (4, "field at a quarter rate"),
+    /// Each step: how many times thinner the field's sample is (ADR 0252), and what the
+    /// stats line says of it.
+    static let steps: [(splatThinning: Int, note: String?)] = [
+        (1, nil), (2, "field from half the sample"), (4, "field from a quarter of the sample"),
     ]
     /// A GPU frame over this share of the screen's interval counts as busy, and under
     /// `idleShare` as idle.
@@ -38,7 +38,7 @@ struct FeatureScale {
     private var steppedUp = -Double.infinity
     private var lastSample = -Double.infinity
 
-    var fieldEvery: Int { Self.steps[level].fieldEvery }
+    var splatThinning: Int { Self.steps[level].splatThinning }
     var note: String? { Self.steps[level].note }
 
     /// Forgets the frames so far, for a pause, a hidden window or a resume: what they took

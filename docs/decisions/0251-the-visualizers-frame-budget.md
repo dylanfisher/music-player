@@ -209,9 +209,9 @@ pixel, the clip, the exact pixel counts), the same run at 2M, ms a frame; none i
 `FeatureScale` watches the GPU's frame time. While it averages over 90% of the screen's interval
 for half a second, it steps down; once under 60% for three seconds, it steps back. In order:
 
-1. The density field is splatted every other frame, the steps between steering by the last one
-   (about 0.8 ms a frame back).
-2. Every fourth frame (about 1.2 ms back).
+1. The density field is splatted from half its sample, every frame (ADR 0252: splatted every
+   other frame instead, the whole frame's light pulsed at that rate).
+2. From a quarter of its sample.
 
 A sample is taken once and only while younger than four intervals, and a pause, a hidden
 window or a resume starts the average and the timer over, so a frame that wasn't drawn doesn't
@@ -277,7 +277,7 @@ pixels match the heads to within 0.01%; the light, not the size, is what the cou
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
-  1M, or a pick of 2M runs at about 112 to 125 frames and `FeatureScale` halves the splat.
+  1M, or a pick of 2M runs at about 112 to 125 frames and `FeatureScale` thins the splat's sample.
 - The tiles need an Apple GPU, the scene 1:1 with the target, no lens and no running trail;
   otherwise, and on an Intel Mac, the lines are drawn as lines, as before. Their kernels are
   compiled with the rest only on an Apple GPU, and if that fails the rest is compiled alone: a

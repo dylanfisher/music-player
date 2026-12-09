@@ -39,7 +39,8 @@ enum Tune: String, CaseIterable {
     case takeoverSprites, cometSpin, cometSpinSeconds
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
-    case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength
+    case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
+    case darkTrails
     // The orbs' light and lens.
     case coreLight, coreSize, coreWhite, haloLight, haloReach, ringLight, ringWidth, ringTravel
     case ringRays, lensStrength, lensReach, lensTwist
@@ -48,7 +49,7 @@ enum Tune: String, CaseIterable {
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView
     // The scene and the tone curve.
-    case sceneMegapixels, knee
+    case sceneMegapixels, knee, whiteCeiling
 
     /// The panel's sections, in order.
     enum Group: String, CaseIterable {
@@ -348,6 +349,9 @@ enum Tune: String, CaseIterable {
         case .slowTrailSeconds: Self.number("Slow trail length", .particles, 0.5...12, 4, "s")
         case .trailSpeed: Self.number("Trails end at speed", .particles, 0.02...1, 0.15, "u/s")
         case .tracerLength: Self.number("Tracer length", .particles, 0...4, 1.5, "×")
+        // The ceiling on white and what keeps the trails from filling the frame (ADR 0252).
+        case .tailFade: Self.number("Tails fade when full", .particles, 0...6, 3, "stops")
+        case .darkTrails: Self.number("Dark trails", .particles, 0...1, 0.35)
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
         case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 3.19)
@@ -382,6 +386,7 @@ enum Tune: String, CaseIterable {
         case .sceneMegapixels: Self.number("Scene size cap", .scene, 0.5...8, 2.304, "MP")
         // Below the headroom by this share, light passes unchanged, up to SDR white at most.
         case .knee: Self.number("Tone curve knee", .scene, 0.3...0.95, 0.691)
+        case .whiteCeiling: Self.number("White ceiling", .scene, 0.02...1, 0.15)
         }
     }
 }

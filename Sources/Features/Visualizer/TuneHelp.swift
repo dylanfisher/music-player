@@ -309,6 +309,13 @@ extension Tune {
         case .tracerLength:
             "How many times longer the saturated streaks of the mono and tracer palettes can "
                 + "be drawn; each particle draws its own share of it, and the share wanders."
+        case .tailFade:
+            "How many stops shorter the slow trails' fade gets once they light half the "
+                + "frame, so old light leaves as new is drawn; 0 keeps their length."
+        case .darkTrails:
+            "The most of the trailing particles that draw dark, cutting thin black lines into "
+                + "the lit trails. It comes in as the trails fill the frame and wanders; 0 "
+                + "turns it off."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:
@@ -402,6 +409,10 @@ extension Tune {
         case .knee:
             "Where the tone curve starts to compress the brightest light, as a share of the "
                 + "screen's headroom."
+        case .whiteCeiling:
+            "The most of the frame that may be near white. Past it the slow trails' light, "
+                + "then the whole picture's, comes down slowly until it's under; 1 for no "
+                + "ceiling."
         }
     }
 }

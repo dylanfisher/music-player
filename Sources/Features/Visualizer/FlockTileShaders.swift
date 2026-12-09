@@ -8,6 +8,7 @@ extension FlockShaders {
     static let tiles = """
         constant uint tileSide = \(LineTiles.tileSide);
         constant uint tileThreads = \(LineTiles.tileThreads);
+        constant uint trailPlanes = \(FlockRenderer.trailPlanes);
 
         // A particle's line, in pixels from the scene's top left: a still particle's tail is
         // its head, the one pixel it lights. No light for one not drawn.
@@ -88,7 +89,8 @@ extension FlockShaders {
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
         // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes,
         // or on its head's pixel, as a still line, when it passes none. `range` is the trailing share: its
-        // first particle and count.
+        // first particle and count. A dark one (ADR 0252) carries its darkness as a negative
+        // alpha, which the tiles add into the fourth plane.
         kernel void trailLines(const device float4 *positions [[buffer(0)]],
                                const device float4 *velocities [[buffer(1)]],
                                constant FlockUniforms &u [[buffer(2)]],
@@ -125,10 +127,11 @@ extension FlockShaders {
                         line.tail = line.head;
                         steps = 1;
                     }
-                    line.color = half4(half3(float3(lights[id].rgb)
-                                             * (u.look.x * weight * trailLight(pixels, u)
-                                                / float(steps))), 1.0h);
-                    countLine(line, counts, u);
+                    float laid = weight * trailLight(pixels, u) / float(steps);
+                    line.color = drawsDark(stored.w, u)
+                        ? half4(0.0h, 0.0h, 0.0h, half(-darkLight * laid))
+                        : half4(half3(float3(lights[id].rgb) * (u.look.x * laid)), 1.0h);
+                    if (line.color.w != 0.0h) countLine(line, counts, u);
                 }
             }
             lines[index] = line;
@@ -216,13 +219,15 @@ extension FlockShaders {
         }
 
         // A tile's lines from its list, their light added up in `light`: three planes of a
-        // tile's fixed-point counts.
+        // tile's fixed-point counts, and with `dark` a fourth, the dark trails' darkness.
         static void addTileLines(threadgroup atomic_uint *light, const device TileLine *lines,
                                  const device uint *list, uint from, uint end, float2 origin,
-                                 uint lane) {
+                                 uint lane, bool dark) {
             for (uint at = from + lane; at < end; at += tileThreads) {
                 TileLine line = lines[list[at]];
+                bool darkLine = dark && line.color.w < 0.0h;
                 uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
+                uint darkness = uint(-float(line.color.w) * rasterScale + 0.5);
                 float2 span = line.head - line.tail;
                 // The pixels whose centers the line passes along its longer axis, as the
                 // hardware lights them, those in this tile; a still line's one pixel.
@@ -245,6 +250,11 @@ extension FlockShaders {
                     else local.y = float(step) - origin.y;
                     if (any(local < 0.0) || any(local >= float(tileSide))) continue;
                     uint pixel = uint(local.y) * tileSide + uint(local.x);
+                    if (darkLine) {
+                        atomic_fetch_add_explicit(&light[3u * tileSide * tileSide + pixel],
+                                                  darkness, memory_order_relaxed);
+                        continue;
+                    }
                     atomic_fetch_add_explicit(&light[pixel], add.r, memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[tileSide * tileSide + pixel], add.g,
                                               memory_order_relaxed);
@@ -271,7 +281,7 @@ extension FlockShaders {
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint number = tile.y * tiles.x + tile.x;
             addTileLines(light, lines, list, starts[number], min(cursors[number], starts[number + 1u]),
-                         float2(tile * tileSide), lane);
+                         float2(tile * tileSide), lane, false);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint2 size = uint2(scene.get_width(), scene.get_height());
             for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
@@ -297,9 +307,10 @@ extension FlockShaders {
             return float(h >> 8u) * (1.0 / 16777216.0);
         }
 
-        // One threadgroup a tile of the slow trails' counts, three planes the size of the
-        // scene that hold the trails from frame to frame: the tile's counts faded by
-        // u.raster.z, its new segments added, and written back for the last pass to read.
+        // One threadgroup a tile of the slow trails' counts, four planes the size of the
+        // scene that hold the trails from frame to frame, the light's three and the dark
+        // trails' darkness: the tile's counts faded by u.raster.z, its new segments added, and
+        // written back for the last pass to read.
         kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
                                 const device uint *cursors [[buffer(7)]],
                                 const device uint *list [[buffer(8)]],
@@ -309,10 +320,11 @@ extension FlockShaders {
                                 uint2 tile [[threadgroup_position_in_grid]],
                                 uint2 tiles [[threadgroups_per_grid]],
                                 uint lane [[thread_index_in_threadgroup]]) {
-            threadgroup atomic_uint light[3u * tileSide * tileSide];
+            threadgroup atomic_uint light[trailPlanes * tileSide * tileSide];
             uint2 size = uint2(u.view.xy);
             uint plane = size.x * size.y;
-            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+            for (uint index = lane; index < trailPlanes * tileSide * tileSide;
+                 index += tileThreads) {
                 uint pixel = index % (tileSide * tileSide);
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 uint held = 0u;
@@ -325,9 +337,10 @@ extension FlockShaders {
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint number = tile.y * tiles.x + tile.x;
             addTileLines(light, lines, list, starts[number], min(cursors[number], starts[number + 1u]),
-                         float2(tile * tileSide), lane);
+                         float2(tile * tileSide), lane, true);
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+            for (uint index = lane; index < trailPlanes * tileSide * tileSide;
+                 index += tileThreads) {
                 uint pixel = index % (tileSide * tileSide);
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
