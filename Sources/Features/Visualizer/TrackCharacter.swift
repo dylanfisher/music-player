@@ -102,7 +102,7 @@ struct TrackCharacter {
     static let returnBeats: Float = 1
     /// Between these onsets a second the music goes from calm to busy. On the owner's tracks
     /// the onset rate is what tells ambient from the rest: the two ambient tracks are
-    /// mastered as loud, with as much bass, as "Breathe" (level 0.8 to 0.9, low bands 0.5 to
+    /// mastered as loud, with as much bass, as the swelling one (level 0.8 to 0.9, low bands 0.5 to
     /// 0.76), but give 1.7 and 2.4 onsets a second against its 6.7 and hard techno's 12.8.
     /// Busy music is what can be hard or fast at all; a locked tempo says nothing of calm,
     /// since a slow drone's pulse locks it too.

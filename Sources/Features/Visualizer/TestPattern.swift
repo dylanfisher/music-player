@@ -7,7 +7,7 @@ import Foundation
 /// last 8 are a breakdown, with no kick and the low bands and level down, and whose first beat
 /// is the drop, louder (ADR 0246). Its levels are those of the owner's techno, as the live
 /// analysis reads it (ADR 0248): the level about 0.8 and the low bands 0.6 to 0.9, falling to
-/// about 0.6 and 0.15 in the breakdown, as "Breathe"'s quiet parts do. The tuning panel's test
+/// about 0.6 and 0.15 in the breakdown, as the swelling reference track's quiet parts do. The tuning panel's test
 /// pattern and the clip test both use it (ADR 0245).
 enum TestPattern {
     static let beatSeconds = 0.5

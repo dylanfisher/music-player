@@ -78,7 +78,7 @@ struct Director {
     static let peakSeconds: Float = 16
     static let steadyKick: Float = 0.4
     /// The beats a breakdown must hold, past the four it takes to start, for its drop to
-    /// burst: the Liebing remix's outro falls for under one before its last kick.
+    /// burst: the hard reference track's outro falls for under one before its last kick.
     static let heldBreakdownBeats: Float = 2
     /// How long the flock must stay under the clump threshold before it's loosened, and for
     /// how long a loosening spread holds before it eases back.
@@ -161,7 +161,7 @@ struct Director {
     /// intensity stayed under, at least `lullDepth` under it now, and `returnJump` risen over
     /// the last `returnBeats`, not in a track's first `lullSeconds`, while its range is still
     /// being found. On the owner's tracks
-    /// this is the Liebing remix's kick back after its breakdown and "Breathe"'s returns from
+    /// this is the hard reference track's kick back after its breakdown and the swelling one's returns from
     /// its valleys, and not a slow swell or a dip of a few seconds.
     static let lullBeats = 32
     static let lullHeld = 24

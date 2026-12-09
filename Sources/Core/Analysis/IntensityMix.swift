@@ -13,7 +13,7 @@ package enum IntensityMix {
     package static let lowShare: Float = 0.3
     package static let onsetShare: Float = 0.35
     /// The mix at which the absolute cap starts to lift, and where it is gone: the owner's
-    /// ambient tracks mix about 0.5 and 0.62, "Breathe" 0.47 in its quiet parts to 0.75, and
+    /// ambient tracks mix about 0.5 and 0.62, the swelling one 0.47 in its quiet parts to 0.75, and
     /// hard techno about 0.94.
     package static let quietMix: Float = 0.55
     package static let loudMix: Float = 0.75
