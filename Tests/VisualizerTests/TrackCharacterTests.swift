@@ -96,6 +96,21 @@ import Testing
         #expect(abs(character.traits.pace - expected) < 0.02, "\(character.traits), \(expected)")
     }
 
+    /// A measure that isn't a number counts as none and leaves the traits numbers.
+    @Test func aNaNMeasureLeavesTheTraitsNumbers() {
+        var character = TrackCharacter()
+        character.start(nil)
+        let heard = TrackCharacter.Heard(
+            onsetRate: .nan, isLocked: true, bpm: .infinity, level: .nan, low: .nan, span: .nan,
+            drops: 0)
+        for _ in 0..<60 {
+            character.advance(heard, fast: .nan, slowing: 0.5, beatSeconds: 0.5, dt: 1.0 / 60)
+        }
+        let t = character.traits
+        let finite = [t.hardness, t.pace, t.drops, t.calm].allSatisfy(\.isFinite)
+        #expect(finite, "\(t)")
+    }
+
     /// A tag sets the character from the start; the sound overrules a tag it contradicts.
     @Test func theTagLeadsAndTheSoundOverrulesIt() {
         let early = Self.character(1, genre: "Dubstep", DirectorTests.hard)

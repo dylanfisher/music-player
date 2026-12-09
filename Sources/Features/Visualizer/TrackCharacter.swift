@@ -146,6 +146,12 @@ struct TrackCharacter {
         dt: Float
     ) {
         guard dt > 0 else { return }
+        // A measure that isn't a number is none: one NaN would stay in the traits for good.
+        var heard = heard
+        for path in [\Heard.onsetRate, \.bpm, \.level, \.low] where !heard[keyPath: path].isFinite {
+            heard[keyPath: path] = 0
+        }
+        if heard.span?.isFinite == false { heard.span = nil }
         if !isIdle {
             heardSeconds += dt
             sound = Self.traits(of: heard)
