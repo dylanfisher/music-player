@@ -80,6 +80,7 @@ struct SongPlan {
     let traits: TrackCharacter.Traits
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
     private let beatOffset: Int
+    private let phraseBeats: Int
     private var position: Double?
     /// The furthest the position has been since the last jump; events up to it have fired.
     private var reached: Double?
@@ -88,6 +89,7 @@ struct SongPlan {
 
     /// The plan of `map`, a track whose tags named `families`, with phrases of `phraseBeats`.
     init(map: SongMap, families: [GenreFamily], phraseBeats: Int) {
+        self.phraseBeats = phraseBeats
         self.map = map
         let sections = map.sections
         let hasDrops = sections.contains { $0.dropRank != nil }
@@ -225,6 +227,12 @@ struct SongPlan {
             return traits.calm < LookDirector.calmLooks && fast >= Self.strongReturn
         }
         return [.drop, .main].contains(section.kind)
+    }
+
+    /// Whether `seconds` is in the first phrase of its section, where a phrase's comet lands.
+    func opensSection(at seconds: Double) -> Bool {
+        let start = map.sections[map.section(at: seconds)].startSeconds
+        return seconds - start < self.seconds(ofBeats: Double(phraseBeats))
     }
 
     /// Whether `seconds` is before the section the strongest material is held for.

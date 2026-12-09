@@ -221,3 +221,12 @@ in, so no directed value moves faster than the 3 spans a second the director all
   thread. A drop on the fourth beat and two drops closer together than the lead were tested and
   each burst once, so nothing changed for them. The scans of the sections and events each frame
   are of a few dozen items at most and stay linear.
+
+## Comets on a section's first phrase (99i2)
+
+The hard reference track still had a dozen comets with its map, then eight: every phrase's
+downbeat, in intense music, was a chance of one. With the map, a comet now lands on the first
+phrase of an intense section, always, and on no other phrase, whose events are the gentle ones.
+The hard track gets three (just after each drop, and at its last section); Breathe, whose
+sections the map also gives, gets six, each on a section's first phrase. Without the map
+nothing changed.

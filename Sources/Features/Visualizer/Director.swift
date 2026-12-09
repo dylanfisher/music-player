@@ -677,10 +677,17 @@ struct Director {
                         // The drop's burst, on this downbeat or just before it, is its event.
                         event = event ?? .cue(.drop)
                     } else {
+                        // With the map, a comet lands on the first phrase of an intense
+                        // section, and only there: a hard track's every phrase had been
+                        // a chance of one, a dozen in a track.
+                        let opens = planning && position.map { plan!.opensSection(at: $0) } == true
                         let choices =
                             isIdle
-                            ? Self.idleEvents : intense ? Self.phraseEvents : Self.gentleEvents
-                        let kind = pick(from: choices, avoiding: lastPhrase)
+                            ? Self.idleEvents
+                            : intense && !planning ? Self.phraseEvents : Self.gentleEvents
+                        let kind =
+                            planning && intense && opens && lastPhrase != .comet
+                            ? .comet : pick(from: choices, avoiding: lastPhrase)
                         fire(kind, why: "phrase")
                         lastPhrase = kind
                         if event == nil || event == .look(looks.look.formation) {

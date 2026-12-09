@@ -294,6 +294,27 @@ import Testing
         #expect(shown.isEmpty, "\(shown.map(\.time))")
     }
 
+    /// With the map, hard music's comets land on the first phrase of a section, and on few
+    /// of them.
+    @Test func cometsLandOnTheFirstPhraseOfASection() {
+        let map = Self.map(
+            duration: 240,
+            [
+                Part(start: 0, kind: .main, intensity: 0.9),
+                Part(start: 100, kind: .main, intensity: 0.92),
+                Part(start: 180, kind: .main, intensity: 0.95),
+            ])
+        let run = Self.run(seconds: 240, map: map, source: DirectorTests.hard)
+        let comets = run.frames.filter { $0.direction.comet > 0 }.map(\.time)
+        let phrase = 16 * Self.beat
+        #expect(!comets.isEmpty)
+        for time in comets {
+            #expect(
+                [0.0, 100, 180].contains { time >= $0 && time - $0 < phrase + 1 / Self.fps },
+                "a comet at \(time)")
+        }
+    }
+
     @Test func withTheSwitchOffTheDirectorIsTheLiveOne() {
         var off = TuningValues()
         off[.planFromMap] = 0
