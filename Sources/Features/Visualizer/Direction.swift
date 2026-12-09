@@ -31,6 +31,11 @@ struct Direction: Equatable {
     var saturation: Float
     var whiteHot: Float
     var heat: Float
+    /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
+    /// isn't one of the values the panel's markers follow.
+    var orbCount: Float
+    /// The look (ADR 0248).
+    var look = LookFrame()
     /// What the particles' brightness is multiplied by.
     var light: Float = 1
     /// How far toward white every particle goes, crowded or not.
@@ -73,6 +78,7 @@ struct Direction: Equatable {
         saturation = base.float(.saturation)
         whiteHot = base.float(.whiteHot)
         heat = base.float(.heat)
+        orbCount = base.float(.orbCount)
     }
 
     /// The value it gives `tune`, or nil for one it doesn't move.

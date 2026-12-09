@@ -149,7 +149,7 @@ extension Tune {
         case .burstKick:
             "How hard a burst throws the flock outward."
         case .burstSeconds:
-            "How long a burst's scatter keeps the flock loose, and how long the mood change "
+            "How long a burst's scatter keeps the flock loose, and how long the change of look "
                 + "after it takes."
         case .burstSpeed:
             "How much a burst's scatter raises the top speed."
@@ -283,6 +283,52 @@ extension Tune {
             "How far the camera is from the center. Lower is closer and fills the picture."
         case .fieldOfView:
             "How wide the camera sees. Higher shows more, smaller."
+        case .formation:
+            "The shape the flock takes: Director picks one for the music, or fix ribbons, a "
+                + "field, a vortex, shells, sheets, a lattice, a mirror, rings, columns or a "
+                + "takeover from inside a full field."
+        case .palette:
+            "How the particles are colored: Director picks, or fix the orbs' hues, black and "
+                + "white with a few saturated streaks, tracer fire, two hues, embers or a hue "
+                + "by direction of travel."
+        case .brightnessLaw:
+            "How brightness varies between particles: all alike, most faint and a few very "
+                + "bright, or most bright and a few faint. The total light stays the same."
+        case .cameraMove:
+            "How the camera moves: Director picks, or fix an orbit, inside the flock, a slow "
+                + "push in and out, or looking down from above."
+        case .orbArrangement:
+            "Where the orbs sit: on their own slow paths, on a turning ring, on a line, or at "
+                + "the corners of a turning solid."
+        case .directorOrbs:
+            "Lets the director change how many orbs there are with the look. Off, the Orbs "
+                + "value holds."
+        case .formationPull:
+            "How hard sheets, a lattice, rings and columns pull the particles onto their shape. "
+                + "Higher draws crisper lines and planes."
+        case .selfStir:
+            "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
+                + "is dense and fast. Higher makes more of them."
+        case .orbPairing:
+            "How far the director lets orbs pair up and circle each other before they part."
+        case .orbFade:
+            "How long an orb takes to grow in or shrink away when the number of orbs changes."
+        case .monoAccents:
+            "In the black and white palette, the share of particles drawn in a saturated hue."
+        case .strobe:
+            "How much harder the beat flashes the picture in hard music. 0 leaves the beat's "
+                + "pulse as it is."
+        case .takeoverZoom:
+            "In a takeover, the camera's distance as a share of its usual one: lower puts it "
+                + "deeper inside the field."
+        case .takeoverSprites:
+            "In a takeover, the radius particles are drawn at, the one time they grow past a "
+                + "crisp pixel. They ease to it and back."
+        case .cometSpin:
+            "How hard a comet's wake keeps spinning the flock around its path after it has "
+                + "passed."
+        case .cometSpinSeconds:
+            "How long a comet's wake keeps spinning after it has passed."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

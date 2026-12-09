@@ -1,0 +1,282 @@
+import simd
+
+/// The director's looks (ADR 0248): which look the picture has, how far the change to it has
+/// eased, and the picks. Each axis is picked on its own, weighted by the track's character, so
+/// the combinations multiply; the formation never repeats the current or the last one, so no
+/// look comes twice in a row, and a calm track never gets a hard one. An axis the panel fixes
+/// stays fixed. Values in, values out: the randomness is the director's.
+struct LookDirector {
+    /// Why the look changes.
+    enum Reason: String {
+        /// A section's downbeat: a new formation, and each other axis by even chance.
+        case section
+        /// After a burst: a new formation and palette, a takeover likely where drops matter.
+        case burst
+        /// A phrase's downbeat in hard music: one other axis, a fast cut.
+        case cut
+        /// The end of a takeover, on a downbeat: a formation that fills the frame.
+        case gather
+        /// N in the window: every axis the director picks.
+        case hand
+    }
+
+    /// The axis the geometric formations line up on, which planes or turns a mirror folds
+    /// by, and how far apart the sheets, lines and rings are; kept while a geometric formation
+    /// is in the picture, so a change between two of them doesn't turn it in one frame.
+    struct Geometry: Equatable {
+        var axis = SIMD3<Float>(0, 1, 0)
+        /// 1 to 3 mirror planes, or 0 to turn `turns`-fold about the axis.
+        var planes = 1
+        var turns = 0
+        var spacing: Float = 0.25
+    }
+
+    /// The character over which a look is hard enough to cut on phrases, and calm enough to
+    /// get no hard look.
+    static let hardCuts: Float = 0.65
+    static let calmLooks: Float = 0.6
+    /// The share of a burst's new looks that are takeovers where drops matter fully.
+    static let burstTakeover: Float = 0.6
+
+    private(set) var look = Look.start
+    private var lastFormation = Formation.ribbons
+    private var fromShape = LookShape.of(.start)
+    private(set) var fromPalette = Palette.hues
+    /// How far the change to `look` has eased, 0 to 1, and over how many seconds.
+    private(set) var progress: Float = 1
+    private(set) var seconds: Float = 2
+    private(set) var geometry = Geometry()
+
+    /// The shape now, partway through a change.
+    var shape: LookShape {
+        let x = progress
+        return fromShape.mixed(with: .of(look), x * x * (3 - 2 * x))
+    }
+
+    /// How far the palette has gone from `fromPalette` to the look's, eased.
+    var paletteShare: Float {
+        let x = progress
+        return x * x * (3 - 2 * x)
+    }
+
+    /// Eases the change by `dt`, over at most `fastest` seconds when given.
+    mutating func step(dt: Float, fastest: Float? = nil) {
+        let time = fastest.map { min(seconds, $0) } ?? seconds
+        progress = min(progress + dt / max(time, 1e-3), 1)
+    }
+
+    /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
+    /// `fixed` holds, and returns it.
+    @discardableResult
+    mutating func change(
+        _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
+        random: inout SeededRandom
+    ) -> Look {
+        let now = shape
+        // A palette still easing keeps the one it eases to, so no color jumps.
+        let paletteDone = progress >= 1
+        fromShape = now
+        if paletteDone { fromPalette = look.palette }
+        var next = look
+        func chance(_ share: Float) -> Bool { random.next() < share }
+        switch reason {
+        case .cut:
+            switch Int(random.next() * 4) {
+            case 0: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
+            case 1: next.camera = pickCamera(traits, &random)
+            case 2: next.law = pickLaw(traits, &random)
+            default:
+                next.arrangement = pickArrangement(traits, &random)
+                next.orbs = pickOrbs(traits, &random)
+            }
+        case .gather:
+            next.formation = Self.pick(
+                Formation.framing, avoiding: [look.formation, lastFormation], random: &random
+            ) { Self.weight($0, traits) }
+            next.camera = .orbit
+        case .section, .burst, .hand:
+            let takeover =
+                reason == .burst && chance(Self.burstTakeover * traits.drops)
+                && look.formation != .takeover
+            next.formation =
+                takeover
+                ? .takeover
+                : Self.pick(
+                    Formation.picks, avoiding: [look.formation, lastFormation], random: &random
+                ) { Self.weight($0, traits) }
+            let all = reason == .hand
+            if paletteDone && (all || reason == .burst || chance(0.5)) {
+                next.palette = pickPalette(traits, &random)
+            }
+            if all || chance(0.5) { next.camera = pickCamera(traits, &random) }
+            if all || chance(0.5) { next.law = pickLaw(traits, &random) }
+            if all || chance(0.4) {
+                next.arrangement = pickArrangement(traits, &random)
+                next.orbs = pickOrbs(traits, &random)
+            }
+        }
+        if next.formation != look.formation { lastFormation = look.formation }
+        look = Self.holding(next, to: fixed)
+        if !now.isGeometric {
+            geometry = Geometry(
+                axis: Self.axis(&random), planes: 1 + min(Int(random.next() * 3), 2),
+                turns: random.next() < 0.4 ? 3 + min(Int(random.next() * 4), 3) : 0,
+                spacing: 0.2 + 0.1 * random.next())
+            if geometry.turns > 0 { geometry.planes = 0 }
+        }
+        progress = 0
+        self.seconds = seconds
+        return look
+    }
+
+    /// Takes the panel's fixed axes over `seconds` where they differ from the look's; true
+    /// when it changed anything.
+    mutating func hold(_ fixed: Look?, over seconds: Float) -> Bool {
+        let held = Self.holding(look, to: fixed)
+        guard held != look else { return false }
+        fromShape = shape
+        if progress >= 1 { fromPalette = look.palette }
+        if held.formation != look.formation { lastFormation = look.formation }
+        look = held
+        progress = 0
+        self.seconds = seconds
+        return true
+    }
+
+    /// `look` with each axis `fixed` holds that isn't the director's.
+    static func holding(_ look: Look, to fixed: Look?) -> Look {
+        guard let fixed else { return look }
+        var held = look
+        if fixed.formation != .director { held.formation = fixed.formation }
+        if fixed.palette != .director { held.palette = fixed.palette }
+        if fixed.law != .director { held.law = fixed.law }
+        if fixed.camera != .director { held.camera = fixed.camera }
+        if fixed.arrangement != .director { held.arrangement = fixed.arrangement }
+        if fixed.orbs > 0 { held.orbs = fixed.orbs }
+        return held
+    }
+
+    // MARK: The weights
+
+    /// How likely each formation is for `t`: hard music leans geometric, calm music to fields,
+    /// veils and rings and never a hard look, and drops to takeovers, vortices and mirrors.
+    static func weight(_ formation: Formation, _ t: TrackCharacter.Traits) -> Float {
+        if t.calm > calmLooks && Formation.hard.contains(formation) { return 0 }
+        return switch formation {
+        case .director: 0
+        case .ribbons: 1
+        case .field: 0.5 + 1.5 * t.calm
+        case .vortex: max(0.6 + 0.6 * t.drops - 0.5 * t.calm, 0.05)
+        case .shells: 0.6 + 0.6 * t.calm
+        case .sheets: 0.5 + t.hardness + 0.8 * t.calm
+        case .lattice: 1.6 * t.hardness
+        case .mirror: 0.4 + t.hardness + t.drops
+        case .rings: 0.5 + 0.8 * t.calm + 0.4 * t.drops
+        case .columns: 1.4 * t.hardness
+        case .takeover: 0.4 + 0.8 * t.drops
+        }
+    }
+
+    static func weight(_ palette: Palette, _ t: TrackCharacter.Traits) -> Float {
+        if t.calm > calmLooks && Palette.hard.contains(palette) { return 0 }
+        return switch palette {
+        case .director: 0
+        case .hues: 1 + t.calm
+        case .mono: 0.5 + t.hardness
+        case .tracer: 1.5 * t.hardness + 0.5 * t.drops
+        case .duotone: 0.6 + 0.6 * t.calm
+        case .ember: 0.4 + 0.6 * t.hardness + 0.4 * t.drops
+        case .heading: 0.6 + 0.4 * t.pace
+        }
+    }
+
+    private func pickPalette(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Palette {
+        Self.pick(Palette.picks, avoiding: [look.palette], random: &random) {
+            Self.weight($0, t)
+        }
+    }
+
+    private func pickLaw(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)
+        -> BrightnessLaw
+    {
+        Self.pick(BrightnessLaw.picks, avoiding: [look.law], random: &random) { law in
+            switch law {
+            case .director: 0
+            case .even: 0.5 + t.calm
+            case .power: 0.4 + t.hardness
+            // The owner: mostly lean towards brightness.
+            case .bright: 1.5
+            }
+        }
+    }
+
+    private func pickCamera(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)
+        -> CameraMove
+    {
+        Self.pick(CameraMove.picks, avoiding: [look.camera], random: &random) { camera in
+            switch camera {
+            case .director: 0
+            case .orbit: 1 + t.calm
+            case .inside: 0.3 + 0.5 * t.drops
+            case .push: 0.4 + t.calm
+            case .above: 0.3 + 0.6 * t.hardness
+            }
+        }
+    }
+
+    private func pickArrangement(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)
+        -> OrbArrangement
+    {
+        Self.pick(OrbArrangement.picks, avoiding: [look.arrangement], random: &random) {
+            arrangement in
+            switch arrangement {
+            case .director: 0
+            case .paths: 1 + t.calm
+            case .ring: 0.5 + 0.5 * t.hardness
+            case .line: 0.3 + 0.6 * t.hardness
+            case .solid: 0.5 + 0.5 * t.hardness
+            }
+        }
+    }
+
+    /// Calm music gets few orbs, hard music many.
+    private func pickOrbs(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Int {
+        let fewest = Orbs.fewest + Int((2 * t.hardness).rounded())
+        let most = max(fewest, Orbs.fewest + 2 + Int((4 * t.hardness - 2 * t.calm).rounded()))
+        return min(fewest + Int(random.next() * Float(most - fewest + 1)), min(most, Orbs.most))
+    }
+
+    /// A world axis more often than not, so sheets and lines read as parallel to the frame.
+    private static func axis(_ random: inout SeededRandom) -> SIMD3<Float> {
+        let roll = random.next()
+        if roll < 0.6 {
+            return [SIMD3<Float>(0, 1, 0), SIMD3(1, 0, 0), SIMD3(0, 0, 1)][min(Int(roll * 5), 2)]
+        }
+        let z = random.next() * 2 - 1
+        let angle = random.next() * 2 * .pi
+        let r = (1 - z * z).squareRoot()
+        return SIMD3(r * cos(angle), r * sin(angle), z)
+    }
+
+    /// A pick from `choices` by `weight`, never one of `avoiding`; with no weight left, any
+    /// allowed one.
+    static func pick<Choice: Equatable>(
+        _ choices: [Choice], avoiding: [Choice], random: inout SeededRandom,
+        weight: (Choice) -> Float
+    ) -> Choice {
+        let allowed = choices.filter { !avoiding.contains($0) }
+        precondition(!allowed.isEmpty, "nothing left to pick from \(choices.count) choices")
+        let weights = allowed.map { max(weight($0), 0) }
+        let total = weights.reduce(0, +)
+        let roll = random.next()
+        guard total > 0 else {
+            return allowed[min(Int(roll * Float(allowed.count)), allowed.count - 1)]
+        }
+        var left = roll * total
+        for (choice, share) in zip(allowed, weights) {
+            if left < share { return choice }
+            left -= share
+        }
+        return allowed[weights.lastIndex { $0 > 0 }!]
+    }
+}

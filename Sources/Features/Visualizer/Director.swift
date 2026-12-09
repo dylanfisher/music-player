@@ -8,11 +8,14 @@ import Foundation
 ///
 /// Under it, a `BeatClock` counts beats, bars of 4, phrases and sections of 64; `SongCues`
 /// finds breakdowns, drops, surges and sound after silence; `Intensity` says how intense this
-/// part of the song is, slowly and fast; `TrackCharacter` says how calm the whole track is. On it: a
-/// burst only for a drop or an entrance into intense music, at most once in 32 beats, which
-/// leaves the picture in another mood; every phrase's downbeat fires something else, never
-/// what the last one did; a section's downbeat changes the mood; a bar's downbeat gets a small
-/// accent; the intensity moves the spread, the speed, the camera, the streaks, the shocks and
+/// part of the song is, slowly and fast; `TrackCharacter` says how hard, fast, drop-led and
+/// calm the whole track is; `LookDirector` keeps the look (ADR 0248). On it: a burst only for a
+/// drop or an entrance into intense music, at most once in 32 beats, which leaves the picture
+/// in another look; every phrase's downbeat fires something else, never what the last one
+/// did; a section's downbeat changes the look, and in hard music every phrase's cuts; a bar's
+/// downbeat gets a small accent; the character sets the kick, the shocks, the strobe and the
+/// drift's pace, and where drops matter a build gathers and dims the flock for the largest
+/// burst; the intensity moves the spread, the speed, the camera, the streaks, the shocks and
 /// the light, and the values wander on a clock whose own rate wanders; a calm track moves
 /// slower; and a flock clumped for four seconds is loosened. With nothing tapped, or silence
 /// for a couple of seconds, it is idle: the tempo lock is released, the drift goes on, and only
@@ -38,7 +41,7 @@ struct Director {
         case entrance
         case burst(BurstReason)
         case unclump(PhraseEvent)
-        case mood(Mood)
+        case look(Formation)
         case bar
 
         var description: String {
@@ -48,7 +51,7 @@ struct Director {
             case .entrance: "entrance"
             case .burst(let reason): "burst: \(reason.rawValue)"
             case .unclump(let event): "unclump: \(event.rawValue)"
-            case .mood(let mood): "mood: \(mood.rawValue)"
+            case .look(let formation): "look: \(formation.rawValue)"
             case .bar: "bar"
             }
         }
@@ -93,15 +96,28 @@ struct Director {
     /// The drive between which the flock goes from a full field to none, so a quiet track's
     /// loudest part, which reads about 0.3, is still a wide field.
     static let fullField: ClosedRange<Float> = 0.3...0.6
-    /// How far a mood is blended toward the ribbons at full intensity.
+    /// How far a look's tightening (its pace, attraction, spin, flow, spread and distance, not
+    /// its formation's own forces) is blended toward the ribbons at full intensity.
     static let loudMoodShare: Float = 0.8
     /// How much of the intensity's stops of light a quiet part dims by.
     static let quietLightShare: Float = 1.0 / 3
-    /// A mood's ease after a comeback runs in this many beats, no faster, so no value moves
+    /// A look's ease after a comeback runs in this many beats, no faster, so no value moves
     /// more than 3 of its spans a second.
-    static let comebackMoodBeats: Float = 2
-    /// A section's downbeat this soon after a burst's change of mood, in beats, keeps it.
-    static let moodHoldBeats = sectionBeats / 2
+    static let comebackLookBeats: Float = 2
+    /// A section's downbeat this soon after a burst's change of look, in beats, keeps it.
+    static let lookHoldBeats = sectionBeats / 2
+    /// How long a takeover lasts before a phrase's downbeat gathers it, in beats, and how
+    /// long the gathering takes.
+    static let takeoverBeats = 16
+    static let gatherBeats: Float = 2
+    /// How long a dubstep build takes to gather and dim the flock fully, in beats, and how
+    /// far it gathers, dims and slows it.
+    static let buildBeats: Float = 8
+    static let buildGather: Float = 0.5
+    static let buildDim: Float = 0.5
+    static let buildSlow: Float = 0.3
+    /// The drops trait from which a build gathers and a drop gets the largest burst.
+    static let dropHeavy: ClosedRange<Float> = 0.5...0.9
     /// The intensity under which a part is quiet and over which it is loud, for the log and
     /// the bar shocks, and how far back it must come to leave.
     static let quietIntensity: Float = 0.3
@@ -121,7 +137,6 @@ struct Director {
     static let rateSeconds: Float = 2
     /// The wanderers: one for each value moved, and the last for the drift's rate.
     static let wanderers = 16
-    static let moods = Mood.allCases
     static let phraseEvents = PhraseEvent.allCases
 
     private(set) var clock = BeatClock()
@@ -129,21 +144,27 @@ struct Director {
     private(set) var intensity = Intensity()
     private(set) var character = TrackCharacter()
     private(set) var log: DirectorLog
-    private(set) var mood = Mood.ribbons
-    /// The mood before this one, which the next change avoids too, so three changes go
-    /// through all four.
-    private var lastMood = Mood.ribbons
+    private(set) var looks = LookDirector()
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts.
     private(set) var phraseBeats = PhraseLength.beats16.beats
     /// What the dynamics read, the swell or after a comeback the fast intensity.
     private(set) var drive: Float = 0.5
-    private var fromShape = MoodShape.of(.ribbons)
-    /// How far the change to `mood` has eased, 0 to 1, and over how many seconds.
-    private var moodProgress: Float = 1
-    private var moodSeconds: Float = 2
-    /// The beat of the last change of mood.
-    private var moodBeat = Int.min / 2
+    /// The beat of the last change of look.
+    private var lookBeat = Int.min / 2
+    /// Whether the last frame had the director's orbs change at once.
+    private var orbsAtOnce = false
+    /// How long the breakdown now has lasted, for a build.
+    private var breakdownSeconds: Float = 0
+    /// The kick a drop gives where drops matter, decaying over a beat.
+    private var dropKick: Float = 0
+    /// The mids and highs, eased.
+    private var mids = Eased(0)
+    private var highs = Eased(0)
+    /// The character as it shapes the kick, the shocks and the strobe, eased, so a new track's
+    /// character doesn't jump them; and a build, eased back after its drop.
+    private var shown = TrackCharacter.Traits.neutral
+    private var build = Eased(0)
     private var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
@@ -296,7 +317,12 @@ struct Director {
         }
         let fast = intensity.fast
         let burstAt = base.float(.burstIntensity)
-        let intense = !isIdle && fast >= base.float(.cometIntensity)
+        let traits = character.traits
+        // Hard music cuts on phrases; a calm track gets no comets.
+        let hardCut = TrackCharacter.smooth(traits.hardness, 0.55...0.75)
+        let intense =
+            !isIdle && fast >= base.float(.cometIntensity)
+            && traits.calm < LookDirector.calmLooks
 
         var event: Event?
         func fire(_ kind: PhraseEvent, why: String) {
@@ -313,18 +339,21 @@ struct Director {
             }
             note("\(why): \(kind.rawValue)")
         }
+        // Where drops matter, a drop's burst is the largest there is, with the thump.
+        let heavy = TrackCharacter.smooth(traits.drops, Self.dropHeavy)
         func burst(_ reason: BurstReason) {
-            direction.burst = base.float(.directorBurst)
+            direction.burst =
+                base.float(.directorBurst) * (reason == .drop ? 1 + heavy : 1)
+            if reason == .drop { dropKick = heavy }
             sinceBurst = 0
             event = .burst(reason)
             note(String(format: "burst: %@, fast intensity %.2f", reason.rawValue, fast))
-            // The picture after a burst is another one: a new mood over the scatter, a jump
+            // The picture after a burst is another one: a new look over the scatter, a jump
             // of hue, and it stands for the next section's change. A section's downbeat that
-            // just changed the mood has done it.
-            if clock.beats - moodBeat >= Self.barBeats {
-                changeMood(over: base.float(.burstSeconds), why: "after the burst")
-            } else {
-                moodSeconds = max(moodSeconds, base.float(.burstSeconds))
+            // just changed the look has done it. The orbs may change count at once under it.
+            if clock.beats - lookBeat >= Self.barBeats {
+                changeLook(.burst, over: base.float(.burstSeconds), base: base)
+                orbsAtOnce = true
             }
             hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
         }
@@ -385,9 +414,24 @@ struct Director {
 
         if began {
             let count = clock.beats
-            if count % Self.sectionBeats == 0 && count - moodBeat >= Self.moodHoldBeats {
-                changeMood(over: Float(Self.barBeats) * beat, why: "section")
-                event = event ?? .mood(mood)
+            // Calm music eases between looks over two bars, hard music over half of one.
+            let ease = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
+            if looks.look.formation == .takeover, count % phraseBeats == 0,
+                count - lookBeat >= Self.takeoverBeats
+            {
+                // A takeover ends on a downbeat, gathering to a shape that fills the frame.
+                changeLook(.gather, over: Self.gatherBeats * beat, base: base)
+                event = event ?? .look(looks.look.formation)
+            } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
+                changeLook(.section, over: ease, base: base)
+                event = event ?? .look(looks.look.formation)
+            } else if hardCut > 0.5, count % phraseBeats == 0, count - lookBeat >= phraseBeats {
+                // Hard music cuts on phrases: a new formation every other one, one other axis
+                // on the rest.
+                let reason: LookDirector.Reason =
+                    (count / phraseBeats) % 2 == 0 ? .section : .cut
+                changeLook(reason, over: beat, base: base)
+                event = event ?? .look(looks.look.formation)
             }
             if count % phraseBeats == 0 {
                 idlePhrases += 1
@@ -403,11 +447,13 @@ struct Director {
                         let kind = pick(from: choices, avoiding: lastPhrase)
                         fire(kind, why: "phrase")
                         lastPhrase = kind
-                        if event == nil || event == .mood(mood) { event = .phrase(kind) }
+                        if event == nil || event == .look(looks.look.formation) {
+                            event = .phrase(kind)
+                        }
                     }
                 }
             } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity {
-                direction.shock = base.float(.barAccent)
+                direction.shock = base.float(.barAccent) * (1 - traits.calm)
                 accent = 1
                 event = event ?? .bar
             }
@@ -436,6 +482,7 @@ struct Director {
         let wander = exp2(0.7 * sin(0.07 * seconds + phases[15]))
         let rateTarget =
             base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander * pace
+            * (0.6 + 0.8 * traits.pace)
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate
         hueTurns += dt * driftRate / Self.hueTurnSeconds
@@ -446,10 +493,30 @@ struct Director {
         flow.step(ease)
         spreadShift.step(SongCues.share(dt, beat))
         loosen.step(SongCues.share(dt, 1))
-        // Coming back from a quiet part, a mood's ease runs in two beats.
-        let moodTime =
-            comeback > 0.5 ? min(moodSeconds, Self.comebackMoodBeats * beat) : moodSeconds
-        moodProgress = min(moodProgress + dt / max(moodTime, 1e-3), 1)
+        // Coming back from a quiet part, a look's ease runs in two beats.
+        looks.step(dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil)
+        if looks.hold(LookFrame.fixedLook(base), over: Float(Self.barBeats) * beat) {
+            note("look: \(looks.look.description), from the panel")
+        }
+        breakdownSeconds = cues.isBreakdown ? breakdownSeconds + dt : 0
+        // Where drops matter, a build gathers, dims and slows the flock toward its drop, and
+        // lets go over a beat after it.
+        build.target = min(breakdownSeconds / (Self.buildBeats * beat), 1) * heavy
+        build.value = build.target > build.value ? build.target : build.value
+        build.step(SongCues.share(dt, beat))
+        let shownShare = SongCues.share(dt, 2)
+        shown.hardness += (traits.hardness - shown.hardness) * shownShare
+        shown.calm += (traits.calm - shown.calm) * shownShare
+        let shownCut = TrackCharacter.smooth(shown.hardness, 0.55...0.75)
+        dropKick *= exp(-dt / beat)
+        var mid: Float = 0
+        for band in Orbs.groups[1] { mid += features.bands[band] }
+        var high: Float = 0
+        for band in Orbs.groups[2] { high += features.bands[band] }
+        mids.target = tapped ? mid / Float(Orbs.groups[1].count) : 0
+        highs.target = tapped ? high / Float(Orbs.groups[2].count) : 0
+        mids.step(SongCues.share(dt, 1))
+        highs.step(SongCues.share(dt, 1))
 
         let fade = min(seconds / Self.easeInSeconds, 1)
         let depth = base.float(.driftDepth) * fade
@@ -458,12 +525,19 @@ struct Director {
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5
         }
         func octaves(_ index: Int, _ reach: Float) -> Float { exp2(depth * reach * w(index)) }
+        // A second wanderer from each, a quarter turn on.
+        func w2(_ index: Int) -> Float {
+            (cos(rates[index] * driftSeconds + phases[index]) + 0.5
+                * cos(rates2[index] * driftSeconds + phases2[index])) / 1.5
+        }
         // -1 at the quietest, 1 at the most intense, eased in from the start.
         let loud = (2 * drive - 1) * fade
         func dynamic(_ tune: Tune) -> Float { base.float(tune) * loud }
-        // A loud part keeps only a fifth of its mood's tightening: the vortex's and the
-        // shells' attraction and spin and weak flow packed hard techno into a clump.
-        let shaped = shape.mixed(with: .of(.ribbons), Self.loudMoodShare * max(loud, 0))
+        // A loud part keeps only a fifth of its look's tightening: the vortex's and the
+        // shells' attraction and spin and weak flow packed hard techno into a clump. The
+        // formations' own forces stay whole.
+        let lookShape = looks.shape
+        let shaped = lookShape.mixed(with: LookShape(), Self.loudMoodShare * max(loud, 0))
         // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
         // eases to none at its top, and a loud part's tightening goes on from there.
         spreadPush.target =
@@ -478,11 +552,12 @@ struct Director {
         direction.spread = clamped(
             .spread,
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
-                + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value)
+                + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
+                - Self.buildGather * build.value)
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5) * exp2(dynamic(.dynamicSpeed))
-                * pace)
+                * pace * (1 - Self.buildSlow * build.value))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
@@ -493,10 +568,14 @@ struct Director {
             .orbSpin, base.float(.orbSpin) * shaped.spin * octaves(4, 0.8) * pace)
         direction.flowStrength = clamped(
             .flowStrength, base.float(.flowStrength) * shaped.flow * octaves(5, 0.6))
-        direction.flowScale = clamped(.flowScale, base.float(.flowScale) * octaves(6, 0.6))
+        // The mids make the stirring finer, the highs the streaks longer.
+        direction.flowScale = clamped(
+            .flowScale,
+            base.float(.flowScale) * octaves(6, 0.6) * exp2(0.8 * (mids.value - 0.5) * fade))
         direction.streakFrames = clamped(
             .streakFrames,
-            base.float(.streakFrames) * octaves(7, 0.7) * exp2(dynamic(.dynamicStreak)))
+            base.float(.streakFrames) * octaves(7, 0.7) * exp2(dynamic(.dynamicStreak))
+                * exp2(0.6 * (highs.value - 0.5) * fade))
         direction.cameraDistance = clamped(
             .cameraDistance,
             base.float(.cameraDistance) + shaped.distance + depth * (0.5 + 0.5 * w(8))
@@ -519,26 +598,45 @@ struct Director {
         // Loud parts are brighter by the full stops; quiet ones dim by a third of them, since a
         // quiet part's wide field already carries its light.
         let lightStops = dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare : 1)
-        direction.light = exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
-        // A quiet part's shocks are weak, and its kick barely shows.
-        direction.shockScale = 1 - base.float(.dynamicShocks) * (1 - drive)
+        direction.light =
+            exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
+            * (1 - Self.buildDim * build.value)
+        // A quiet part's shocks are weak, and its kick barely shows; a calm track has no
+        // shocks to speak of, a hard one the hardest kick; a drop where drops matter thumps.
+        let soft = 1 - 0.8 * shown.calm
+        direction.shockScale = (1 - base.float(.dynamicShocks) * (1 - drive)) * soft
         direction.shock *= direction.shockScale
-        direction.kick = drive * drive.squareRoot()
+        direction.kick = max(
+            drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft, dropKick)
+        direction.orbCount =
+            base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
+        direction.look = LookFrame(
+            shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
+            palette: looks.look.palette, paletteShare: looks.paletteShare,
+            arrangement: looks.look.arrangement,
+            pairing: base.float(.orbPairing) * max(0, 1.4 * w2(12) - 0.4) * fade,
+            selfStir: base.float(.selfStir) * exp2(depth * 1.2 * w2(13)),
+            strobe: 1 + base.float(.strobe) * shownCut, orbsAtOnce: orbsAtOnce)
+        orbsAtOnce = false
         direction.spin = spin.value
         direction.flow = flow.value
         return direction
     }
 
-    /// Changes the mood, never to this one or the last, eased over `seconds`.
-    private mutating func changeMood(over seconds: Float, why: String) {
-        fromShape = shape
-        let next = pick(from: Self.moods, avoiding: mood, lastMood)
-        lastMood = mood
-        mood = next
-        moodProgress = 0
-        moodSeconds = seconds
-        moodBeat = clock.beats
-        note("mood: \(mood.rawValue), \(why)")
+    /// Changes the look for `reason`, eased over `seconds`.
+    private mutating func changeLook(
+        _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues
+    ) {
+        looks.change(
+            reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
+            random: &random)
+        lookBeat = clock.beats
+        note("look: \(looks.look.description), \(reason.rawValue)")
+    }
+
+    /// N in the window: the next look, every axis the director picks, over a beat.
+    mutating func nextLook(base: TuningValues) {
+        changeLook(.hand, over: clock.beatSeconds, base: base)
     }
 
     /// Logs what changed since the last step: the tempo lock, a breakdown, the intensity
@@ -580,8 +678,8 @@ struct Director {
         }
     }
 
-    /// The tempo, the beat, bar and phrase; the mood, the intensities and the calm; and the
-    /// last event, as three lines for the panel's readouts, so the longest event keeps the
+    /// The tempo, the beat, bar and phrase; the formation, palette and intensities; the
+    /// character; and the last event, as four lines for the panel's readouts, so the longest event keeps the
     /// panel at the width its other lines set.
     var readout: [String] {
         let beats = clock.beats
@@ -591,16 +689,11 @@ struct Director {
                 clock.isLocked ? " locked" : "", beats % Self.barBeats + 1,
                 beats / Self.barBeats + 1, beats / phraseBeats + 1),
             String(
-                format: "%@  intensity %.2f fast %.2f  calm %.2f", mood.rawValue, intensity.value,
-                intensity.fast, character.calm),
+                format: "%@ %@  intensity %.2f fast %.2f", looks.look.formation.rawValue,
+                looks.look.palette.rawValue, intensity.value, intensity.fast),
+            "character " + character.traits.description,
             "last " + (lastEvent?.description ?? "–"),
         ]
-    }
-
-    /// The mood's shape now, partway through a change.
-    private var shape: MoodShape {
-        let x = moodProgress
-        return fromShape.mixed(with: .of(mood), x * x * (3 - 2 * x))
     }
 
     /// A seeded pick from `choices`, never `avoiding` or `alsoAvoiding`.

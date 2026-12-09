@@ -30,6 +30,10 @@ enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
+    // The look.
+    case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
+    case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
+    case takeoverSprites, cometSpin, cometSpinSeconds
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds
@@ -51,6 +55,7 @@ enum Tune: String, CaseIterable {
         case orbs = "Orbs"
         case events = "Spread and Events"
         case director = "Director"
+        case look = "Look"
         case particles = "Particles"
         case orbLight = "Orb Light and Lens"
         case color = "Color"
@@ -250,7 +255,7 @@ enum Tune: String, CaseIterable {
 
         // The values the director moves around the panel's, how far and how fast, and how
         // hard its events hit (ADR 0246).
-        case .director: Self.toggle("Director", .director)
+        case .director: Self.toggle(Group.director.rawValue, .director)
         case .driftDepth: Self.number("Drift depth", .director, 0...1, 0.6)
         case .driftRate: Self.number("Drift rate", .director, 0...4, 1, "×")
         case .phraseLength: Self.choice("Phrase length", .director, PhraseLength.beats16)
@@ -281,6 +286,27 @@ enum Tune: String, CaseIterable {
             Self.number("Intensity to streak length", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
         case .calmSlowing: Self.number("Calm slows the motion", .director, 0...0.9, 0.6)
+
+        // Each axis of the look, the director's pick or one fixed (ADR 0248).
+        case .formation: Self.choice("Formation", .look, Formation.director)
+        case .palette: Self.choice("Color palette", .look, Palette.director)
+        case .brightnessLaw: Self.choice("Brightness law", .look, BrightnessLaw.director)
+        case .cameraMove: Self.choice("Camera move", .look, CameraMove.director)
+        case .orbArrangement: Self.choice("Orb arrangement", .look, OrbArrangement.director)
+        case .directorOrbs: Self.toggle("Director picks the orb count", .look)
+        // How hard the sheets, lattice, rings and columns pull particles onto their shape, at
+        // full weight, per second squared per unit away.
+        case .formationPull: Self.number("Formation pull", .look, 0...120, 40, "1/s²")
+        // The curl of the flock's own velocity fed back as a force.
+        case .selfStir: Self.number("Self-stirring", .look, 0...0.3, 0.04)
+        case .orbPairing: Self.number("Orb pairing", .look, 0...1, 0.6)
+        case .orbFade: Self.number("Orb fade time", .look, 0.1...8, 2, "s")
+        case .monoAccents: Self.number("Mono accent share", .look, 0...0.2, 0.04)
+        case .strobe: Self.number("Hard music strobes the beat", .look, 0...4, 2, "×")
+        case .takeoverZoom: Self.number("Takeover camera distance", .look, 0.2...1, 0.35, "×")
+        case .takeoverSprites: Self.number("Takeover sprite radius", .look, 1...4, 2.2, "px")
+        case .cometSpin: Self.number("Comet wake spin", .look, 0...10, 3, "u/s²")
+        case .cometSpinSeconds: Self.number("Comet wake time", .look, 0...12, 5, "s")
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, up to the longest.

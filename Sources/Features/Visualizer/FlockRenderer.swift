@@ -53,7 +53,7 @@ final class FlockRenderer {
     static let particleReach: Float = 1.2
 
     /// With the director on, the most the kick's weight scales the low onset's shocks at the
-    /// default Kick Hardness: harder shocks, with the moods' attraction, packed hard techno into
+    /// default Kick Hardness: harder shocks, with the looks' attraction, packed hard techno into
     /// a clump. The bound moves with the hardness, so turning it up still hardens the shocks,
     /// and the beat's light, the camera's punch and the thump go on with the weight whole.
     static let shockKickMost: Float = 0.75

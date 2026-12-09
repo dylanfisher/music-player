@@ -118,7 +118,7 @@ import Testing
     @Test func thePatternsDropFiresABurstOnItsDownbeat() {
         var director = Director()
         var frames: [Frame] = []
-        var moods: [Director.Mood] = []
+        var looks: [Look] = []
         var shaping = AudioShaping()
         var beats = 0
         for index in 0..<Int(50 * Self.fps) {
@@ -132,7 +132,7 @@ import Testing
                     time: time, direction: direction, beats: director.clock.beats,
                     beatBegan: director.clock.beats != beats, phraseBeats: director.phraseBeats))
             beats = director.clock.beats
-            moods.append(director.mood)
+            looks.append(director.looks.look)
         }
         for drop in [16.0, 32, 48] {
             // The burst is decided at the drop, within a couple of frames of the kick.
@@ -140,8 +140,8 @@ import Testing
             #expect(near.contains { $0.direction.burst > 0 }, "no burst at \(drop)")
             #expect(near.contains { $0.direction.event == .burst(.drop) }, "not the drop's")
             // The picture after it is another one.
-            let before = moods[Int((drop - 0.5) * Self.fps)]
-            let after = moods[Int((drop + 0.5) * Self.fps)]
+            let before = looks[Int((drop - 0.5) * Self.fps)]
+            let after = looks[Int((drop + 0.5) * Self.fps)]
             #expect(before != after, "\(before) after the drop at \(drop)")
             // The drop's beat is a phrase's downbeat, and the next burst is 32 beats on.
             #expect(
@@ -398,25 +398,31 @@ import Testing
         #expect(loud.whiteHot < quiet.whiteHot && loud.heat > quiet.heat)
     }
 
-    @Test func aSectionsDownbeatChangesTheMoodThroughAllFour() {
-        var moods: [Director.Mood] = []
+    /// The look changes only on phrases' downbeats, at least every section, and never to the
+    /// formation it had or the one before.
+    @Test func theLookChangesOnDownbeatsAndNeverRepeats() {
+        var formations: [Formation] = []
         var director = Director()
         var shaping = AudioShaping()
-        for index in 0..<Int(140 * Self.fps) {
+        for index in 0..<Int(300 * Self.fps) {
             let time = Double(index) / Self.fps
             let features = shaping.features(
                 live: .untapped, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
             _ = director.step(
                 features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
-            if moods.last != director.mood {
-                moods.append(director.mood)
-                // At 120 BPM, a section is 32 s.
-                #expect(
-                    moods.count == 1 || abs(time - 32 * Double(moods.count - 1)) < 0.02,
-                    "\(director.mood) at \(time)")
+            let formation = director.looks.look.formation
+            if formations.last != formation {
+                // At 120 BPM, a phrase of 16 beats is 8 s.
+                let phrase = (time / 8).rounded() * 8
+                #expect(formations.isEmpty || abs(time - phrase) < 0.02, "\(formation) at \(time)")
+                formations.append(formation)
             }
         }
-        #expect(Set(moods) == Set(Director.Mood.allCases), "\(moods)")
+        for index in formations.indices.dropFirst(2) {
+            #expect(formations[index] != formations[index - 1])
+            #expect(formations[index] != formations[index - 2], "\(formations)")
+        }
+        #expect(formations.count >= 9 && Set(formations).count >= 5, "\(formations)")
     }
 
     @Test func withTheDirectorOffTheRendererUsesThePanelsValues() {
@@ -488,7 +494,7 @@ import Testing
     static func isGentle(_ event: Director.Event) -> Bool {
         switch event {
         case .phrase(let kind): Director.idleEvents.contains(kind)
-        case .mood, .unclump: true
+        case .look, .unclump: true
         case .cue, .bar, .entrance, .burst: false
         }
     }
@@ -732,7 +738,7 @@ import Testing
         let lines = director.log.lines
         for expected in [
             "beat 0  track: Vapourspace — Breathe (Techno)", "tempo locked at 120.0 BPM",
-            "breakdown starts", "breakdown ends", "  drop", "burst: drop", "after the burst",
+            "breakdown starts", "breakdown ends", "  drop", "burst: drop", ", burst",
             "quiet, intensity", "loud, intensity",
         ] {
             #expect(lines.contains { $0.contains(expected) }, "no \"\(expected)\" in \(lines)")
@@ -843,5 +849,40 @@ import Testing
             frames.contains { [.cue(.drop), .burst(.drop)].contains($0.direction.event) },
             "no drop to judge")
         #expect(frames.allSatisfy { $0.direction.burst == 0 })
+    }
+
+    /// The looks over a run of `source`, in order, each once per change.
+    static func looks(_ seconds: Double, _ source: (Double) -> LiveFeatures) -> [Look] {
+        var director = Director()
+        var shaping = AudioShaping()
+        var looks: [Look] = []
+        for index in 0..<Int(seconds * fps) {
+            let time = Double(index) / fps
+            let features = shaping.features(
+                live: source(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / fps), base: TuningValues())
+            if looks.last != director.looks.look { looks.append(director.looks.look) }
+        }
+        return looks
+    }
+
+    /// Ambient music never gets a hard look, once its calm is heard.
+    @Test func ambientPicksNoHardLook() {
+        let looks = Self.looks(900, Self.ambient).dropFirst(2)
+        #expect(looks.count >= 5, "\(looks)")
+        for look in looks {
+            #expect(!Formation.hard.contains(look.formation), "\(look.description)")
+            #expect(!Palette.hard.contains(look.palette), "\(look.description)")
+        }
+    }
+
+    /// Hard techno cuts on phrases and leans geometric.
+    @Test func hardTechnoCutsOftenAndLeansGeometric() {
+        let hard = Self.looks(300, Self.hard)
+        let ambient = Self.looks(300, Self.ambient)
+        #expect(hard.count > 2 * ambient.count, "\(hard.count) against \(ambient.count)")
+        let geometric = hard.filter { LookShape.of($0).isGeometric }.count
+        #expect(geometric * 3 >= hard.count, "\(hard.map(\.description))")
     }
 }

@@ -217,7 +217,7 @@ struct FlockClipTests {
         var shaping = AudioShaping()
         var pending: [(frame: Int, name: String)] = []
         var lastBeat = renderer.director.clock.beats
-        var moodsSeen: Set<Director.Mood> = []
+        var looksSeen: Set<String> = []
         var lowest: (value: Float, frame: Int)?
         var highest: (value: Float, frame: Int)?
         let sheetColumns = 8
@@ -229,7 +229,8 @@ struct FlockClipTests {
         var commands = try #require(renderer.makeCommandBuffer())
         print("visualizer director run: \(music)")
         print(
-            "time     beat  bar  phrase  BPM     intensity  fast  calm  mood     occupancy  event")
+            "time     beat  bar  phrase  BPM     intensity  fast  calm  formation  occupancy  event"
+        )
         for index in 0..<frames {
             let time = Double(index) / fps
             let features = shaping.features(
@@ -285,11 +286,14 @@ struct FlockClipTests {
             case .cue(.drop)?: later(1, "drop")
             default: break
             }
-            if after.mood != director.mood {
-                moodsSeen.insert(after.mood)
-                later(8 * Double(after.clock.beatSeconds), "mood-\(after.mood.rawValue)")
+            if after.looks.look != director.looks.look {
+                let look = after.looks.look
+                looksSeen.insert(look.description)
+                later(
+                    8 * Double(after.clock.beatSeconds),
+                    "look-\(look.formation.rawValue)-\(look.palette.rawValue)")
             }
-            if index == Int(10 * fps) { later(1 / fps, "mood-ribbons") }
+            if index == Int(10 * fps) { later(1 / fps, "look-start") }
             if time > 20 {
                 let value = after.intensity.value
                 if value < (lowest?.value ?? .infinity) { lowest = (value, index) }
@@ -304,7 +308,7 @@ struct FlockClipTests {
                         time, after.clock.beats, after.clock.beats / 4 + 1,
                         after.clock.beats / after.phraseBeats + 1, after.clock.bpm,
                         after.intensity.value, after.intensity.fast, after.character.calm,
-                        after.mood.rawValue,
+                        after.looks.look.formation.rawValue,
                         renderer.occupancy.map { String(format: "%.2f", $0) } ?? "-",
                         event?.description ?? ""))
             }
@@ -312,7 +316,7 @@ struct FlockClipTests {
         }
         commands.commit()
         commands.waitUntilCompleted()
-        print("visualizer director moods seen: \(moodsSeen.map(\.rawValue).sorted())")
+        print("visualizer director looks seen: \(looksSeen.sorted())")
         // One beat of frames from a beat's start, 8 of them in a strip, to show the kick's thump.
         var stripBeat = renderer.director.clock.beats
         var stripFrames = 0
