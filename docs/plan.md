@@ -982,7 +982,7 @@ Decided up front, each recorded in its part's ADR:
       generated audio with known sections, drops and tempo; the plan made from it; the
       prepared drop lands its burst within a frame of the kick; the fallback; the cache and
       a changed file. The clip runs a mapped song and prints the plan.
-- [ ] **99i2. Settings that stay, and Breathe's pace** (in ADRs 0248 and 0249). The owner, on
+- [x] **99i2. Settings that stay, and Breathe's pace** (in ADRs 0248 and 0249). The owner, on
       2026-12-08: "Cap the scene's size" is off by default; the tuning settings are saved to
       the player's config as the user has them set, besides copying and pasting them and
       loading and saving presets. The base values, not the director's moving ones, are
@@ -992,29 +992,49 @@ Decided up front, each recorded in its part's ADR:
       tempo gives no grid, so it moves at a sixth of its 99h2 pace; calm must not follow from
       a missing grid, and a track with a wide intensity range moves with its swells. The
       rings clump under hard techno, left at 3 unclumps in 150 s, is looked at once more.
-- [ ] **99j. Stereo, melody and camera cuts** (ADR 0250). The owner said yes to each.
-      - **Stereo**, an option in the panel, off by default until it's measured: the tap
-        carries left and right (ADR 0243's mono tap gains a second channel only while the
-        option is on), the analysis gives each side's bands and onsets, and the two sides
-        push the two sides of the field: orbs placed and shocks started by where the sound
-        sits. Mono material looks as it does now. The tap's bench row is run again.
-      - **Melody to color**: the strongest pitch class of the mids, from the FFT the
-        analysis already makes, eased, as a hue. It is one palette behavior among 99h's,
-        picked by the director only at times, with a parameter for how often, 0 for never.
+- [ ] **99i3. Ambient that fills the frame, and trails** (in ADR 0248). The owner, on
+      2026-12-09, of the ambient tracks: the particles bunch up and leave "so much empty
+      space"; they should blow apart "much slower and more gentle. more like blowing in the
+      wind, or clouds, or layers of haze"; "an ambient mode shouldn't get stuck on one
+      phrase"; trails are welcome "when the particles are moving very slow" but must not
+      "end up looking like a 'glow' effect, which is what happens in faster music"; some
+      particles trace longer and the amount changes; and "all parameters are always slowly
+      shifting and changing".
+      - **Filling the frame**: calm music is held to a share of the frame lit, measured as
+        the occupancy already is. Under it the flock is dispersed by slow, wide forces (a
+        wind across the field, drifting layers at different depths and speeds), never a
+        burst, and a sparse picture is brightened.
+      - **Trails by speed**: a particle's trail follows how slowly it moves, not the genre,
+        so fast music gets none and no glow. Which particles trail, how many and how long
+        vary by particle and drift over minutes. A trail stays a thin, crisp line.
+      - **Ambient keeps changing**: a calm look is held no longer than a set time, and
+        changes by a slow crossfade.
+      - **Tracers**: the share of particles that trace, and how long each does, vary by
+        particle and over time.
+      - **Everything drifts**: every value the director sets wanders slowly inside its
+        range, each at its own period, so no two minutes are set alike.
+      - Checked on "Incandescent Powder Fog" and "untitled12": the lit share of the frame
+        over the track, the look changes, and stills. Tests on generated audio: the lit
+        share holds on a calm signal; a fast particle draws no trail; a calm look changes
+        within its hold; each drifting value moves.
+- [ ] **99j. Camera cuts and melody to color** (ADR 0250).
       - **Camera cuts**: beside the drift, the camera can cut on a phrase's downbeat to
         another distance, angle or side, in one frame, and push slowly between cuts. The
         character decides: hard music cuts, calm music only pushes. One parameter, 0 off.
-      - Tests: a signal panned left moves only the left side's values; mono matches the
-        mono tap; a sine's pitch class gives its hue and the palette is picked no more
-        often than asked; cuts land only on phrase downbeats and never when calm.
-- [ ] **99k. Depth and bloom** (ADR 0251). Depth of field: particles far from a focal
-      distance the director moves are drawn larger and fainter, strongest in a takeover,
-      so the picture has a near and a far. Bloom: the brightest light spreads as a glow, a
-      few half-size blurs of what is over a threshold, added before the map to the screen's
-      headroom. Each has a switch and a strength, and neither changes a particle's size at
-      rest: in focus and under the threshold a particle is the crisp pixel it was. GPU ms a
-      frame for each at 1 and 5 million decides whether it is on by default.
-- [ ] **99l. The performance pass** (ADR 0252). The owner's goal: a steady 120 fps at 2
+      - **Melody to color**: the spectrum the analysis already makes, folded into the 12
+        notes over the mids, gives the strongest note and how far it stands out. The note,
+        eased, sets the hue of the saturated streaks and tracers only. It is one palette
+        among 99h's, picked by the director only after the note has stood out for a few
+        seconds and left when it no longer does, with a parameter for how often, 0 for
+        never. Judged on "Breathe"; dropped if the color doesn't follow the tune.
+      - Tests: a sine's note gives its hue; noise never picks the palette; it is picked no
+        more often than asked; cuts land only on phrase downbeats and never when calm.
+- **Maybe later** (the owner, on 2026-12-09, cut both for now). Stereo: the tap carries
+  left and right while a panel option is on, and the two sides push the two sides of the
+  field. Depth of field and bloom: far particles larger and fainter, and the brightest
+  light spreading; if built, a particle in focus stays one crisp pixel and a trail gets
+  no glow.
+- [ ] **99l. The performance pass** (ADR 0251). The owner's goal: a steady 120 fps at 2
       million particles. After everything above: measure the CPU and the GPU time of a
       frame, pass by pass (splat, steer, draw, each post pass), at 2 million with every
       feature on, then cut the largest first, measuring each change. The scene at the
@@ -1150,6 +1170,25 @@ are fixed but two: slow kicks locking at double was not reproduced, and the ring
 stays at 3. Wrong: the map reads "Breathe" calm, so it moves at a sixth of its 99h2 pace
 (99i2); the hard track still fires 12 comets; a returning section does not bring its look
 back. Cost: Opus 299k (core) and 345k (director) tokens, 65 and 61 min; Sonnet 134k fixing.
+
+**Result (99i2):** "Cap the scene's size" is off by default. The panel's values that differ
+from the defaults are written to `config.json` under `visualizer.tuning`, and presets under
+`visualizer.tuningPresets`, 1 s after the last change, patching only those keys at mode 0600;
+the director's moving values aren't saved, and a bad line is dropped and said in the panel.
+The defaults are the owner's: a smoothed step, no halving, no audio smoothing. The tier picks
+only the default count (Intel 150,000; M1 Max 2 million; M5 Max 4 million) and a count the
+user picks is drawn, the status line saying why when it can't be. With the cap off at
+6016×3384 a frame on the M1 Max costs 10.85 ms at 1 million and 20.62 ms at 2 million, which
+99l starts from. The map counts new onsets, so "Breathe" reads calm 0.05 (0.78) and its top
+speed's median is 0.47 (0.11), its quiet stretch still slow, with swells at 3:22 and 5:29;
+the ambient tracks stay at 0.08 and fire nothing. The 99i review's eight position defects are
+fixed: the position never steps back, a pause holds it, another file's position is dropped,
+a live return still bursts on a track whose map has no drop. The engine exposes no output
+latency, so "Map lead" is a panel value, 0 by default. Rings no longer clump under hard
+techno (unclumps 3 to 0, the test's limit back to 2), and the hard track's comets fall on
+the first phrase of an intense section (8 to 3). 246 `VisualizerTests` pass. Not seen on the
+owner's Mac: the squashed log in the panel was not reproduced here. Cost: Opus 117k tokens,
+257 calls, 96 min.
 
 ### 13. Release readiness
 
