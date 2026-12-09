@@ -52,7 +52,7 @@ import Testing
         }
     }
 
-    @Test(arguments: [100, 120, 128, 140, 174] as [Float])
+    @Test(arguments: [75, 85, 100, 120, 128, 140, 174] as [Float])
     func itFindsTheTempoThroughJitterAndAMissedBeat(_ bpm: Float) {
         var clock = BeatClock()
         let beat = 60 / bpm
