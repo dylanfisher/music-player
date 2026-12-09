@@ -34,6 +34,9 @@ enum SectionFinder {
     static let dropJump: Float = 0.2
     /// A part this much less intense than another is one the music was last as intense as.
     static let nearlyAsIntense: Float = 0.1
+    /// An arrival rises as a drop does into a part this far above the track's median intensity,
+    /// with no need of hits or a jump: a swell of a calm track.
+    static let arrivalAboveMedian: Float = 0.2
     /// A drop has this many hits a second: a swell of an ambient texture is no drop.
     static let dropHits: Float = 0.5
     /// A build rises this far from its start to its end.
@@ -133,6 +136,12 @@ enum SectionFinder {
         let drops = sections.indices.filter { sections[$0].kind == .drop }
             .sorted { sections[$0].rise > sections[$1].rise }
         for (rank, index) in drops.enumerated() { sections[index].dropRank = rank + 1 }
+        let median = intensity.sorted()[count / 2]
+        let arrivals = sections.indices.filter {
+            sections[$0].kind != .drop && sections[$0].rise >= dropRise
+                && sections[$0].intensity >= max(dropIntensity, median + arrivalAboveMedian)
+        }.sorted { sections[$0].rise > sections[$1].rise }
+        for (rank, index) in arrivals.enumerated() { sections[index].arrivalRank = rank + 1 }
         let trim = Int(profileTrimSeconds / frameSeconds)
         let averages = spans.map {
             profile(of: $0, trim: trim, profiles: profiles, dimensions: dimensions)

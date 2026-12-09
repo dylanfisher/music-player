@@ -29,16 +29,20 @@ public struct SongSection: Sendable, Equatable, Codable {
     var rise: Float
     /// For a drop, its place among the track's drops by `rise`, 1 for the largest.
     var dropRank: Int?
+    /// For a section that isn't a drop but rises into a part well above the track's median
+    /// intensity, as a swell of a calm track does, its place among those by `rise`, 1 for the
+    /// largest. A drop is the same rise with hits and a jump, so it has no arrival rank.
+    var arrivalRank: Int?
     /// The earlier section whose band profile this one repeats, by its index.
     var returnOf: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
-        case startSeconds, endSeconds, kind, intensity, rise, dropRank, returnOf
+        case startSeconds, endSeconds, kind, intensity, rise, dropRank, arrivalRank, returnOf
     }
 
     init(
         startSeconds: Double, endSeconds: Double, kind: Kind, intensity: Float, rise: Float,
-        dropRank: Int? = nil, returnOf: Int? = nil
+        dropRank: Int? = nil, arrivalRank: Int? = nil, returnOf: Int? = nil
     ) {
         self.startSeconds = startSeconds
         self.endSeconds = endSeconds
@@ -46,6 +50,7 @@ public struct SongSection: Sendable, Equatable, Codable {
         self.intensity = intensity
         self.rise = rise
         self.dropRank = dropRank
+        self.arrivalRank = arrivalRank
         self.returnOf = returnOf
     }
 
@@ -57,10 +62,12 @@ public struct SongSection: Sendable, Equatable, Codable {
         intensity = try container.decode(Float.self, forKey: .intensity)
         rise = try container.decode(Float.self, forKey: .rise)
         dropRank = try container.decodeIfPresent(Int.self, forKey: .dropRank)
+        arrivalRank = try container.decodeIfPresent(Int.self, forKey: .arrivalRank)
         returnOf = try container.decodeIfPresent(Int.self, forKey: .returnOf)
         guard startSeconds.isFinite, startSeconds >= 0, endSeconds.isFinite,
             endSeconds > startSeconds, (0...1).contains(intensity), (-1...1).contains(rise),
             (dropRank != nil) == (kind == .drop), dropRank.map({ $0 >= 1 }) ?? true,
+            arrivalRank.map({ $0 >= 1 && kind != .drop }) ?? true,
             returnOf.map({ $0 >= 0 }) ?? true
         else { throw invalidMap(decoder, "a section out of range") }
     }

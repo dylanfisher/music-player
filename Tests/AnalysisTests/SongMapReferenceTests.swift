@@ -40,7 +40,8 @@ func describe(_ map: SongMap) -> String {
                 format: "%2d %7.2f–%7.2f %-9@ intensity %.2f rise %.2f%@%@", index,
                 section.startSeconds, section.endSeconds, section.kind.rawValue as NSString,
                 section.intensity, section.rise,
-                section.dropRank.map { " drop #\($0)" } ?? "",
+                (section.dropRank.map { " drop #\($0)" } ?? "")
+                    + (section.arrivalRank.map { " arrival #\($0)" } ?? ""),
                 section.returnOf.map { " returns \($0)" } ?? "")
         } + [
             String(

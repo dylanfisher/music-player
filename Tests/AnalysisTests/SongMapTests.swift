@@ -112,7 +112,9 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
 @Test func aFlatPadWithSlowWanderIsFewSections() {
     var audio = SongAudio(seconds: 600)
     for second in 0..<600 {
-        let wander = 1 + 0.25 * sin(Double(second) / 4) + 0.2 * sin(Double(second) / 5.3) + 0.15 * sin(Double(second) / 2.9)
+        let wander =
+            1 + 0.25 * sin(Double(second) / 4) + 0.2 * sin(Double(second) / 5.3) + 0.15
+            * sin(Double(second) / 2.9)
         let start = Double(second)
         audio.noise(
             from: start, to: start + 1, startGain: 0.05 * wander, endGain: 0.05 * wander)
@@ -134,4 +136,20 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
     for (section, index) in zip(map.sections, 0...) {
         #expect(abs(section.startSeconds - Double(index) * 40) < 3, "\(describe(map))")
     }
+}
+
+/// A calm track gets no drops, but the swell that climbs into its loudest part is an arrival.
+@Test func aSwellOfACalmTrackIsAnArrivalNotADrop() {
+    var audio = SongAudio(seconds: 300)
+    audio.noise(from: 0, to: 80, startGain: 0.01, endGain: 0.01)
+    audio.noise(from: 80, to: 130, startGain: 0.01, endGain: 0.04)
+    audio.noise(from: 130, to: 200, startGain: 0.15, endGain: 0.15)
+    audio.noise(from: 200, to: 300, startGain: 0.01, endGain: 0.01)
+    let map = audio.map
+    #expect(map.character.calm >= 0.6, "\(describe(map))")
+    #expect(!map.sections.contains { $0.kind == .drop }, "\(describe(map))")
+    let arrival = map.sections.first { $0.arrivalRank == 1 }
+    #expect(arrival != nil, "\(describe(map))")
+    #expect(abs((arrival?.startSeconds ?? 0) - 130) < 60, "\(describe(map))")
+    #expect(map.sections.compactMap(\.arrivalRank).sorted().first == 1)
 }

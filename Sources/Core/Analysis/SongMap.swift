@@ -117,9 +117,10 @@ public struct SongMap: Sendable, Equatable, Codable {
                 throw invalidMap(decoder, "a section returning to one after it")
             }
         }
-        let ranks = sections.compactMap(\.dropRank).sorted()
-        guard ranks == (0..<ranks.count).map({ $0 + 1 }) else {
-            throw invalidMap(decoder, "drop ranks that aren't 1 to the number of drops")
+        for ranks in [sections.compactMap(\.dropRank), sections.compactMap(\.arrivalRank)] {
+            guard ranks.sorted() == (0..<ranks.count).map({ $0 + 1 }) else {
+                throw invalidMap(decoder, "ranks that aren't 1 to the number of those ranked")
+            }
         }
     }
 
