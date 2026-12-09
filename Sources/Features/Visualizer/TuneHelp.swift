@@ -15,7 +15,7 @@ extension Tune {
                 + "clamped to them each frame, which looks harder and faster."
         case .sceneCap:
             "Draws the particles into a smaller picture on a big screen and scales it up, which "
-                + "saves GPU time. Off, every screen pixel is drawn, the crispest look."
+                + "saves GPU time. Off, the default, every screen pixel is drawn, the crispest look."
         case .upscale:
             "How the capped picture is scaled up to the screen: Linear blends neighboring "
                 + "pixels, softer; Nearest repeats them, blockier but sharp."

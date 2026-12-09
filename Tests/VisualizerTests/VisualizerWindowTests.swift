@@ -3,18 +3,12 @@ import Testing
 
 @testable import Visualizer
 
-/// A tuning file in a folder of its own under the temporary folder, never the app's.
-func temporaryTuningFile() -> URL {
-    FileManager.default.temporaryDirectory
-        .appendingPathComponent("visualizer-tuning-\(UUID().uuidString)", isDirectory: true)
-        .appendingPathComponent("visualizer-tuning.json", isDirectory: false)
-}
-
 @MainActor @Suite struct VisualizerWindowTests {
     @Test func theWindowTapsWhileOpenAndReleasesEverythingOnClose() throws {
         let output = StandInAudio()
         let visualizer = Visualizer(
-            playedAudio: { output }, track: { nil }, tuningFile: temporaryTuningFile(),
+            playedAudio: { output }, track: { nil }, savedTuning: SavedTuning(),
+            saveTuning: { _ in },
             settings: nil)
         weak var view: VisualizerView?
         // The pool lets go of what the window's getters handed back autoreleased.
@@ -36,7 +30,8 @@ func temporaryTuningFile() -> URL {
 
     @Test func aNewWindowStartsUnpausedAndShowingTheTunedValues() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
         visualizer.show()
         visualizer.tuning.isPaused = true
         visualizer.tuning.showsDefaults = true
@@ -63,7 +58,8 @@ func temporaryTuningFile() -> URL {
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
         visualizer.show()
         defer { visualizer.window?.close() }
         let window = try #require(visualizer.window)
@@ -83,7 +79,8 @@ func temporaryTuningFile() -> URL {
 
     @Test func showingItAgainKeepsOneWindow() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
         visualizer.show()
         let first = try #require(visualizer.window)
         visualizer.show()
@@ -94,7 +91,8 @@ func temporaryTuningFile() -> URL {
     /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
     @Test func theTuningPanelTogglesAndFits() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
         visualizer.toggleTuning()
         let panel = try #require(visualizer.tuningWindow)
         #expect(visualizer.window != nil)

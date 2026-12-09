@@ -1,12 +1,14 @@
 import Analysis
 import Commands
 import Log
+import Settings
 import Visualizer
 
 private let logger = moduleLogger()
 
 /// Show Visualizer (ADR 0244): its window reads what the output in use plays. Visualizer
-/// Tuning (ADR 0245) shows its panel, its values kept beside the state file. While it's open
+/// Tuning (ADR 0245) shows its panel, its values and presets kept in the config file
+/// (ADR 0248). While it's open
 /// it maps each track it plays and asks where playback is, for the director's plan
 /// (ADR 0249).
 extension AppDelegate {
@@ -42,6 +44,25 @@ extension AppDelegate {
                     }
                 },
                 position: { [weak self] in await self?.engine?.position() }),
-            tuningFile: paths.visualizerTuningFile, settings: visualizerSettings)
+            savedTuning: SavedTuning(
+                current: settings?[\.visualizerTuning].lines ?? [],
+                presets: settings?[\.visualizerTuningPresets].presets ?? [:]),
+            saveTuning: { [weak self] saved in
+                guard let settings = self?.settings else { throw VisualizerTuningUnsaved() }
+                let current = VisualizerTuning(saved.current)
+                if settings[\.visualizerTuning] != current {
+                    try settings.set(\.visualizerTuning, to: current)
+                }
+                let presets = VisualizerTuningPresets(saved.presets)
+                if settings[\.visualizerTuningPresets] != presets {
+                    try settings.set(\.visualizerTuningPresets, to: presets)
+                }
+            },
+            settings: visualizerSettings)
     }
+}
+
+/// The config file didn't open at launch, so there's nowhere to save the tuning.
+private struct VisualizerTuningUnsaved: Error, CustomStringConvertible {
+    var description: String { "the config file isn't open" }
 }

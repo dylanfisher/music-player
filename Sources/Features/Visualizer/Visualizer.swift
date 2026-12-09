@@ -18,12 +18,13 @@ public final class Visualizer {
 
     /// `playedAudio` is the played audio of the output in use now, and `track` the track
     /// playing, each read again each frame; `song` maps the track playing and says where it is,
-    /// for the director's plan (ADR 0249); `tuningFile` keeps the tuning panel's values and
-    /// presets; `settings`, from `--visualizer-settings`, replaces them for this run and is
-    /// never saved.
+    /// for the director's plan (ADR 0249); `savedTuning` is the tuning panel's values and
+    /// presets as the player's config keeps them, and `saveTuning` writes them back (ADR 0248);
+    /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
-        track: @escaping () -> VisualizedTrack?, song: SongSource? = nil, tuningFile: URL,
+        track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
+        savedTuning: SavedTuning, saveTuning: @escaping (SavedTuning) throws -> Void,
         settings: VisualizerSettings?
     ) {
         self.playedAudio = playedAudio
@@ -31,7 +32,7 @@ public final class Visualizer {
         self.song = song
         tuning =
             settings.map { TuningPanelModel(overriding: $0.values) }
-            ?? TuningPanelModel(store: TuningStore(fileURL: tuningFile))
+            ?? TuningPanelModel(saved: savedTuning, write: saveTuning)
     }
 
     /// The open window, if there is one.

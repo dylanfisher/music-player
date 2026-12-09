@@ -4,9 +4,35 @@ import Testing
 @testable import Analysis
 @testable import Visualizer
 
+/// The player's config as the panel sees it: what was last written, how many writes, and the
+/// debounced saves waiting, which a test runs when it chooses.
+@MainActor final class StandInConfig {
+    var saved = SavedTuning()
+    var writes = 0
+    var waiting: [@MainActor () -> Void] = []
+    var refuses = false
+
+    func write(_ next: SavedTuning) throws {
+        if refuses { throw TuningProblem("the file is broken") }
+        saved = next
+        writes += 1
+    }
+
+    func runWaiting() {
+        let work = waiting
+        waiting = []
+        for item in work { item() }
+    }
+}
+
 @MainActor @Suite struct TuningPanelModelTests {
-    private func model(_ file: URL = temporaryTuningFile()) -> TuningPanelModel {
-        TuningPanelModel(store: TuningStore(fileURL: file))
+    private func model(_ config: StandInConfig = StandInConfig()) -> TuningPanelModel {
+        TuningPanelModel(
+            saved: config.saved, write: { try config.write($0) },
+            runAfter: { seconds, work in
+                #expect(seconds == TuningPanelModel.saveDelaySeconds)
+                config.waiting.append(work)
+            })
     }
 
     private func readouts() -> TuningReadouts {
@@ -90,15 +116,19 @@ import Testing
 
     @Test(arguments: [
         "https://example.com/a?b=c d", "just some prose", "", "bogus = 1\n# alignment = 3",
+        "\u{0}\u{1}=\u{FFFF}\n=\n==", String(repeating: "= = =\n", count: 500),
     ])
     func aPasteWithNoSettingChangesAndSavesNothing(_ text: String) {
-        let file = temporaryTuningFile()
-        let panel = model(file)
+        let config = StandInConfig()
+        let panel = model(config)
         panel.set(.alignment, 3)
+        panel.save()
+        let saved = config.saved
         panel.paste(text)
         #expect(panel.values.changes == [.alignment])
         #expect(panel.report.first?.contains("nothing changed") == true)
-        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(config.saved == saved)
+        #expect(config.writes == 1)
     }
 
     @Test func aPasteOfADefaultValueIsStillAPaste() {
@@ -109,76 +139,138 @@ import Testing
         #expect(panel.report.isEmpty)
     }
 
+    /// Every parameter at a value that isn't its default goes through the text and back.
+    @Test func everyParameterRoundTripsThroughTheText() {
+        for tune in Tune.allCases {
+            var values = TuningValues()
+            values[tune] =
+                tune.defaultValue == tune.range.upperBound
+                ? tune.range.lowerBound : tune.range.upperBound
+            #expect(values.changes == [tune])
+            let read = TuningValues.read(values.lines.joined(separator: "\n"))
+            #expect(read.values == values, "\(tune)")
+            #expect(read.problems.isEmpty)
+            let saved = SavedTuning(current: values, presets: ["P": values]).read()
+            #expect(saved.current == values && saved.presets["P"] == values)
+        }
+    }
+
     @Test func presetsAndTheCurrentValuesOutliveTheModel() {
-        let file = temporaryTuningFile()
-        let first = model(file)
+        let config = StandInConfig()
+        let first = model(config)
         first.set(.trailSeconds, 0.3)
         first.savePreset(named: "Long trails")
         first.set(.trailSeconds, 0.05)
         first.save()
-        let second = model(file)
+        #expect(config.saved.current == ["trailSeconds = 0.05"])
+        #expect(config.saved.presets == ["Long trails": ["trailSeconds = 0.3"]])
+        let second = model(config)
         #expect(second.values[.trailSeconds] == 0.05)
         #expect(second.presetNames == ["Long trails"])
         second.loadPreset(named: "Long trails")
         #expect(second.values[.trailSeconds] == 0.3)
+        #expect(config.saved.current == ["trailSeconds = 0.3"])
         second.deletePreset(named: "Long trails")
-        #expect(model(file).presetNames.isEmpty)
+        #expect(model(config).presetNames.isEmpty)
         second.savePreset(named: "  ")
         #expect(second.report == ["A preset needs a name."])
     }
 
-    @Test(arguments: [
-        "not json",
-        #"{"current": [], "presets": {}, "extra": 1}"#,
-        #"{"current": ["nonsense = 1"], "presets": {}}"#,
-        #"{"current": [], "presets": {"A": ["alignment = 400"]}}"#,
-        #"{"current": []}"#,
-    ])
-    func aFileThatDoesntDecodeIsReportedAndDiscarded(_ text: String) throws {
-        let file = temporaryTuningFile()
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try Data(text.utf8).write(to: file)
-        let panel = model(file)
-        #expect(panel.values == TuningValues())
-        #expect(panel.presetNames.isEmpty)
-        #expect(panel.report.first?.contains("discarded") == true, "\(panel.report)")
-        panel.set(.alignment, 5)
+    /// A slider's drag sets a value each frame; the config is written once, after it stops.
+    @Test func aDragIsSavedOnceAfterItStops() {
+        let config = StandInConfig()
+        let panel = model(config)
+        for step in 1...120 { panel.set(.alignment, Double(step) / 10) }
+        #expect(config.writes == 0)
+        #expect(config.waiting.count == 1)
+        config.runWaiting()
+        #expect(config.writes == 1)
+        #expect(config.saved.current == ["alignment = 12"])
+        // Nothing changed since, so a save at quit writes nothing.
         panel.save()
-        #expect(model(file).values[.alignment] == 5)
+        #expect(config.writes == 1)
+        panel.reset(.alignment)
+        panel.save()
+        config.runWaiting()
+        #expect(config.writes == 2)
+        #expect(config.saved.current.isEmpty)
     }
 
-    @Test func noFileIsTheDefaults() {
+    /// What the director moves each frame is never what's saved: only the panel's own values.
+    @Test func theDirectorsMovingValuesAreNotSaved() {
+        let config = StandInConfig()
+        let panel = model(config)
+        panel.set(.topSpeed, 0.6)
+        var director = Director(seed: 1)
+        var direction: Direction?
+        for frame in 0..<240 {
+            direction = director.step(
+                features: TestPattern.at(Double(frame) / 120), occupancy: 0.3, dt: 1.0 / 120,
+                base: panel.effective)
+        }
+        #expect(direction?.value(of: .topSpeed).map(Double.init) != 0.6)
+        panel.save()
+        #expect(config.saved.current == ["topSpeed = 0.6"])
+    }
+
+    @Test func badSavedLinesAreDiscardedAndTheRestLoads() {
+        let config = StandInConfig()
+        config.saved = SavedTuning(
+            current: ["alignment = 4", "nonsense = 1", "cohesion = 400", "trails = on"],
+            presets: ["A": ["alignment = 400", "cohesion = 2"], " ": ["alignment = 1"]])
+        let panel = model(config)
+        let shown = panel.report
+        #expect(panel.values.changes == [.trails, .alignment])
+        #expect(panel.presetNames == ["A"])
+        panel.loadPreset(named: "A")
+        #expect(panel.values.changes == [.cohesion])
+        #expect(shown.first == "The saved tuning discarded:")
+        #expect(shown.count == 5, "\(shown)")
+        #expect(shown.contains { $0.contains("nonsense") })
+        #expect(shown.contains { $0.contains("preset A") && $0.contains("alignment") })
+    }
+
+    @Test func aSaveTheConfigRefusesIsReportedAndRetried() {
+        let config = StandInConfig()
+        config.refuses = true
+        let panel = model(config)
+        panel.set(.alignment, 5)
+        panel.save()
+        #expect(panel.report.first?.contains("Couldn't save") == true)
+        config.refuses = false
+        panel.save()
+        #expect(config.saved.current == ["alignment = 5"])
+    }
+
+    @Test func nothingSavedIsTheDefaults() {
         let panel = model()
         #expect(panel.values == TuningValues())
         #expect(panel.report.isEmpty)
     }
 
     @Test func launchSettingsAreNeverSaved() throws {
-        let file = temporaryTuningFile()
         var values = TuningValues()
         values[.alignment] = 2
-        // The owner's own file, which the launch's values must leave as it is.
-        let owners = model(file)
-        owners.set(.cohesion, 1.5)
-        owners.save()
-        let before = try Data(contentsOf: file)
         let panel = TuningPanelModel(overriding: values)
+        panel.set(.cohesion, 1.5)
         panel.save()
         panel.paste("alignment = 2\ncohesion = 2")
         panel.savePreset(named: "Launch")
         panel.resetAll()
         panel.loadPreset(named: "Launch")
         #expect(panel.values[.alignment] == 2)
-        #expect(try Data(contentsOf: file) == before)
-        #expect(model(file).values[.cohesion] == 1.5)
-        let settings = file.deletingLastPathComponent().appendingPathComponent("settings.txt")
-        try FileManager.default.createDirectory(
-            at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("visualizer-settings-\(UUID().uuidString)", isDirectory: true)
+        let settings = folder.appendingPathComponent("settings.txt")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data("alignment = 2\n".utf8).write(to: settings)
         #expect(try VisualizerSettings(contentsOf: settings).values == values)
         try Data("alignment = 2\nwhat = 1\n".utf8).write(to: settings)
         #expect(throws: TuningProblem.self) { try VisualizerSettings(contentsOf: settings) }
+    }
+
+    @Test func theSceneIsntCappedByDefault() {
+        #expect(!TuningValues().isOn(.sceneCap))
     }
 
     @Test func holdingShowsTheDefaultsAndLettingGoTheTunedValues() {

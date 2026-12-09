@@ -150,7 +150,7 @@ enum Tune: String, CaseIterable {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.fixed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
         case .softLimits: Self.toggle("Soft speed limits", .diagnostics, false)
-        case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics)
+        case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics, false)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
         case .trails: Self.toggle("Trails", .diagnostics, false)
         case .lens: Self.toggle("Lens", .diagnostics, false)

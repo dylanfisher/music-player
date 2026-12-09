@@ -58,10 +58,6 @@ public struct AppPaths: Sendable {
     public func snapshotDirectory(_ snapshotFolder: String?) -> URL {
         snapshotFolder.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? snapshotDirectory
     }
-    /// The visualizer tuning panel's values and presets (ADR 0245).
-    public var visualizerTuningFile: URL {
-        dataDirectory.appendingPathComponent("visualizer-tuning.json")
-    }
     /// The art column's thumbnails.
     public var thumbnailDirectory: URL { cacheDirectory.appendingPathComponent("Thumbnails") }
     /// The covers fetched from Discogs (ADR 0189).

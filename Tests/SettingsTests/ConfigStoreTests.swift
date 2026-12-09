@@ -750,3 +750,33 @@ private struct FolderSchema: SettingsSchema {
     #expect(settings.isOn("a.flag") == (settings.json(forKey: "a.flag") as? Bool == true))
     #expect(settings.isOn("a.flag"))
 }
+
+@MainActor @Test func theVisualizerTuningIsAPatchThatKeepsTheOtherKeysAndMode0600() throws {
+    let schema = AppSettings()
+    // The app writes them from the tuning panel, so the settings window has no row for them.
+    #expect(schema.visualizerTuning.kind == .windowState)
+    #expect(schema.visualizerTuningPresets.kind == .windowState)
+    let url = configURL()
+    let others = """
+        {
+          // made up, not a secret
+          "appearance.glass": true,
+          "madeUp.key": "kept as it is"
+        }
+
+        """
+    try write(others, to: url)
+    try setMode(0o644, url)
+    let settings = ConfigStore(schema, fileURL: url, check: { _, _, _ in nil }, creating: false)
+    try settings.set(\.visualizerTuning, to: VisualizerTuning(["trailSeconds = 0.4"]))
+    try settings.set(
+        \.visualizerTuningPresets, to: VisualizerTuningPresets(["Long": ["trailSeconds = 1"]]))
+    let text = try read(url)
+    #expect(text.contains("  // made up, not a secret\n  \"appearance.glass\": true,\n"), "\(text)")
+    #expect(text.contains(#""madeUp.key": "kept as it is""#))
+    #expect(try mode(url) == 0o600)
+    let reread = ConfigStore(schema, fileURL: url, check: { _, _, _ in nil }, creating: false)
+    #expect(reread[\.visualizerTuning] == VisualizerTuning(["trailSeconds = 0.4"]))
+    #expect(reread[\.visualizerTuningPresets].presets == ["Long": ["trailSeconds = 1"]])
+    #expect(reread[\.glass])
+}

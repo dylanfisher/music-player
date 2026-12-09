@@ -1,9 +1,12 @@
 import Foundation
+import Log
+
+private let logger = moduleLogger()
 
 /// The tuning panel's logic, with no AppKit (ADR 0245): the values the visualizer draws with,
 /// their rows built from the registry, Copy and Paste Settings, the presets, the A/B hold,
 /// pause and step, and when the readouts are due. One lives as long as the app, so the values
-/// outlast the window, and the file keeps them across launches.
+/// outlast the window, and the player's config keeps them across launches (ADR 0248).
 @MainActor
 final class TuningPanelModel {
     /// How often the readouts' text changes, and how often the chart and meters redraw, so
@@ -13,6 +16,9 @@ final class TuningPanelModel {
     /// The most problems the panel lists at once.
     static let shownProblems = 8
     static let copyHeader = "# Visualizer tuning: the values that differ from the defaults"
+    /// How long after the last change the values are saved, so a slider's drag writes the
+    /// config once, not each frame.
+    static let saveDelaySeconds = 1.0
 
     /// The panel's sections: each group with its parameters, in the registry's order.
     struct Section {
@@ -30,37 +36,49 @@ final class TuningPanelModel {
     var showsDefaults = false
     var isPaused = false
     private var stepPending = false
-    /// What the panel says went wrong last: lines that a paste couldn't use, a file that
-    /// didn't load or save.
+    /// What the panel says went wrong last: lines that a paste couldn't use, saved values that
+    /// were discarded or didn't save.
     private(set) var report: [String] = []
     /// Called after the values, the presets or the report change, for the panel to show them.
     var changed: () -> Void = {}
-    /// Nil while the values came from `--visualizer-settings`, which mustn't overwrite the
-    /// owner's own.
-    private let store: TuningStore?
+    /// Writes the values and presets to the player's config; nil while the values came from
+    /// `--visualizer-settings`, which mustn't overwrite the owner's own.
+    private let write: ((SavedTuning) throws -> Void)?
+    /// Runs the debounced save after a wait; tests run it when they choose.
+    private let runAfter: (Double, @escaping @MainActor () -> Void) -> Void
+    /// What was last saved or loaded, so an unchanged set isn't written again.
+    private var saved: SavedTuning
+    private var saveScheduled = false
     private var lastText: Double?
     private var lastChart: Double?
 
-    /// The values and presets the file holds; a file that doesn't load is reported and
-    /// discarded, and the next save replaces it.
-    init(store: TuningStore) {
-        self.store = store
-        do {
-            let contents = try store.load()
-            values = contents.current
-            presets = contents.presets
-        } catch {
-            values = TuningValues()
-            presets = [:]
-            report = [
-                "\(store.fileURL.path) didn't load, so it was discarded: \(error)"
-            ]
+    /// The values and presets the config gave; a line that can't be used is discarded, logged
+    /// and listed in the panel, and the rest loads. `write` saves them back.
+    init(
+        saved: SavedTuning, write: @escaping (SavedTuning) throws -> Void,
+        runAfter: @escaping (Double, @escaping @MainActor () -> Void) -> Void = { seconds, work in
+            DispatchQueue.main.asyncAfter(deadline: .now() + seconds) {
+                MainActor.assumeIsolated { work() }
+            }
         }
+    ) {
+        self.write = write
+        self.runAfter = runAfter
+        self.saved = saved
+        let read = saved.read()
+        values = read.current
+        presets = read.presets
+        for line in read.discarded {
+            logger.error("discarded from the saved visualizer tuning: \(line, privacy: .public)")
+        }
+        report = Self.listed(read.discarded, heading: "The saved tuning discarded")
     }
 
     /// `values`, sent with the launch, which nothing saves.
     init(overriding values: TuningValues) {
-        store = nil
+        write = nil
+        runAfter = { _, _ in }
+        saved = SavedTuning()
         self.values = values
         presets = [:]
     }
@@ -108,6 +126,7 @@ final class TuningPanelModel {
 
     func set(_ tune: Tune, _ value: Double) {
         values[tune] = value
+        saveSoon()
         changed()
     }
 
@@ -118,6 +137,7 @@ final class TuningPanelModel {
         case .success(let value):
             values[tune] = value
             report = []
+            saveSoon()
         case .failure(let problem):
             report = [problem.description]
         }
@@ -126,6 +146,7 @@ final class TuningPanelModel {
 
     func reset(_ tune: Tune) {
         values[tune] = tune.defaultValue
+        saveSoon()
         changed()
     }
 
@@ -191,13 +212,29 @@ final class TuningPanelModel {
         changed()
     }
 
-    /// Writes the current values and the presets to the file, reporting a failure.
+    /// Saves after `saveDelaySeconds` with no other change, for a slider's drag.
+    private func saveSoon() {
+        guard write != nil, !saveScheduled else { return }
+        saveScheduled = true
+        runAfter(Self.saveDelaySeconds) { [weak self] in
+            guard let self, saveScheduled else { return }
+            save()
+        }
+    }
+
+    /// Writes the current values and the presets to the config now, unless they're what was
+    /// last saved, reporting a failure.
     func save() {
-        guard let store else { return }
+        saveScheduled = false
+        guard let write else { return }
+        let next = SavedTuning(current: values, presets: presets)
+        guard next != saved else { return }
         do {
-            try store.save(TuningStore.Contents(current: values, presets: presets))
+            try write(next)
+            saved = next
         } catch {
-            report = ["Couldn't save \(store.fileURL.path): \(error)"]
+            logger.error("couldn't save the visualizer tuning: \(error, privacy: .public)")
+            report = ["Couldn't save the tuning to the config: \(error)"]
             changed()
         }
     }

@@ -200,3 +200,34 @@ three times in two and a half minutes of hard techno, so that test allows three.
   several orb arrangements (ring, line, a solid of five), not one. Keeping ring and line from
   the rings formation, changing the arrangement on a clump, and holding the loosening's
   spread over the loud tightening each left three or more, so none was kept.
+
+## Settings that stay (99i2)
+
+The owner, on 2026-12-08: the tuning settings are saved to the player's config as the user
+has them set, besides copying, pasting and presets. This replaces ADR 0245's
+`visualizer-tuning.json`, which is no longer read.
+
+- **What is saved:** the panel's base values, every `Tune` the user changed, the particle
+  count and the Diagnostics group's switches included, since those are what the user set. The
+  director's moving values (`Direction`) are never saved, nor the window's momentary state
+  (the stats line, pause, the defaults hold): they belong to the session, not the setting.
+- **Where:** `config.json`, under two keys the settings window shows no row for:
+  `"visualizer.tuning"`, a list of the changed values as `identifier = value` lines, and
+  `"visualizer.tuningPresets"`, an object of preset name to such a list. It is the text Copy
+  Settings writes and Paste Settings and `--visualizer-settings` read, so there is one format.
+  Presets sit beside the values in the config, as the Discogs tagger's saved mappings do.
+- **When:** a change in the panel saves after a second with no other change, so a slider's
+  drag writes once; a preset, a paste and Reset All save at once, and so do closing the panel
+  or window and quitting. A set equal to what was last saved isn't written. The write is the
+  config store's patch of those keys alone (ADR 0082): the other keys' text, the two secrets
+  included, stays as it was, and the file stays mode 0600. A config file with a problem that
+  blocks it refuses the save, which the panel shows.
+- **What is discarded:** the Core setting holds only text, so no tuning line can block the
+  config. The visualizer reads the lines at launch: a line whose parameter is unknown or whose
+  value is out of range or malformed, a line given twice and a preset with no name are
+  discarded, logged and listed in the panel, and the rest loads. A hand edit while the app runs
+  is read at the next launch, and the next change in the panel writes over it.
+- **Scene cap off by default:** a particle is one screen pixel. At 6016×3384 the scene is
+  6016×3384 (20.4 MP, against 2.3 MP capped), and on the M1 Max the test pattern costs 10.85 ms
+  of GPU a frame at 1M particles and 20.62 ms at 2M there (`measureParticleCounts` at that
+  size); 99l does the performance work.
