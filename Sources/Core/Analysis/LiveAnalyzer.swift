@@ -65,6 +65,9 @@ final class LiveAnalyzer {
     /// The range folded into the pitch classes: a melody's fundamentals and first harmonics,
     /// over the bass and under the cymbals.
     static let pitchRangeHz = 200.0...2000.0
+    /// The widest bin the pitch classes are folded from: past it, at 88.2 kHz and up with no
+    /// decimation, a bin spans more than a semitone at 700 Hz and the classes mean nothing.
+    static let widestPitchBinHz = 50.0
     /// C4, from which the pitch classes count.
     static let middleCHz = 261.6256
 
@@ -222,6 +225,7 @@ final class LiveAnalyzer {
     /// about 700 Hz, and its power goes to the two classes it falls between.
     private func foldPitches() {
         pitch = .zero
+        guard binHz <= Self.widestPitchBinHz else { return }
         var total: Float = 0
         power.withUnsafeBufferPointer { power in
             for bin in pitchBins where power[bin] > power[bin - 1] && power[bin] >= power[bin + 1] {

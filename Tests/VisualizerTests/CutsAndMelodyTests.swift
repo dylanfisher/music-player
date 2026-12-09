@@ -10,8 +10,10 @@ import Testing
     static let fps = DirectorTests.fps
     static let rateHz = 44_100.0
 
-    /// The analysis's features at `fps` for `seconds` of `samples(time)`, mono at 44.1 kHz.
-    static func analyzed(_ seconds: Double, _ samples: (Double) -> Float) -> [LiveFeatures] {
+    /// The analysis's features at `fps` for `seconds` of `samples(time)`, mono at `rateHz`.
+    static func analyzed(
+        _ seconds: Double, rateHz: Double = rateHz, _ samples: (Double) -> Float
+    ) -> [LiveFeatures] {
         let analyzer = LiveAnalyzer()
         let perFrame = Int(rateHz / fps)
         var chunk = [Float](repeating: 0, count: perFrame)
@@ -51,6 +53,16 @@ import Testing
         }
         #expect(melody.note == 4)
         #expect(abs(melody.hue - Melody.hue(of: 4, order: order)) < 0.01, "hue \(melody.hue)")
+    }
+
+    /// At 48 kHz a sine still gives its note; at 96 kHz, whose bins are too wide to tell the
+    /// notes apart, the analysis gives none.
+    @Test func aBinTooWideForTheNotesGivesNone() {
+        let at48 = Self.analyzed(1, rateHz: 48_000, Self.sine(440)).last!.pitchClasses
+        let strongest = (0..<12).max { at48[$0] < at48[$1] }
+        #expect(strongest == 9, "\(at48)")
+        let at96 = Self.analyzed(1, rateHz: 96_000, Self.sine(440)).last!.pitchClasses
+        #expect(at96 == .zero, "\(at96)")
     }
 
     /// The director over `features`, with the melody palette asked for up to `perHour` times an
