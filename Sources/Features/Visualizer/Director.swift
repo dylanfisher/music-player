@@ -56,15 +56,18 @@ struct Director {
 
     static let barBeats = 4
     static let sectionBeats = 64
-    /// At most one burst in this many beats.
-    static let burstBeats: Float = 32
+    /// At most one burst in this many beats, counted on the beat clock.
+    static let burstBeats = 32
     /// A drop moves the count to a phrase's downbeat at most once in this many beats; a drop
     /// with no burst is a shock this share of a burst's size.
     static let dropBeats: Float = 16
     static let smallDrop: Float = 0.3
-    /// How long after a drop, in beats, the fast intensity may still reach the burst's
-    /// threshold for the drop to burst.
-    static let dropWindowBeats: Float = 1
+    /// A drop bursts, decided on its own frame, when the low onset that ends the breakdown is
+    /// at least this big and the music before the breakdown was intense: its peak, which
+    /// falls over `peakSeconds` outside a breakdown and is held in one, reached the burst's
+    /// threshold.
+    static let dropOnset: Float = 0.5
+    static let peakSeconds: Float = 16
     /// How long the flock must stay under the clump threshold before it's loosened, and for
     /// how long a loosening spread holds before it eases back.
     static let clumpSeconds: Float = 4
@@ -147,9 +150,12 @@ struct Director {
     private var accent: Float = 0
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
+    /// The beat of the last burst.
+    private var burstBeat = Int.min / 2
     private var sinceDrop: Float = .infinity
-    /// Seconds left in which a drop may still burst.
-    private var dropWindow: Float = 0
+    /// The highest the swell has been lately, outside a breakdown: how intense the music
+    /// before one was.
+    private var peak: Float = 0
     private var comeback: Float = 0
     private var quietFor: Float = 0
     private var idlePhrases = 0
@@ -189,6 +195,7 @@ struct Director {
         cues = SongCues()
         calm.startOver()
         trackSeconds = 0
+        peak = 0
         note("track: " + (track?.description ?? "nothing playing"))
     }
 
@@ -242,12 +249,14 @@ struct Director {
             trackSeconds += dt
             sinceBurst += dt
             sinceDrop += dt
-            dropWindow = max(dropWindow - dt, 0)
             loosenFor = max(loosenFor - dt, 0)
             accent *= exp(-dt / (0.25 * beat))
             comeback *= exp(-dt / (Self.comebackBeats * beat))
         }
         noteChanges()
+        if dt > 0, !cues.isBreakdown {
+            peak = max(intensity.swell, peak * exp(-dt / Self.peakSeconds))
+        }
         let fast = intensity.fast
         let burstAt = base.float(.burstIntensity)
         let intense = !isIdle && fast >= base.float(.cometIntensity)
@@ -269,7 +278,7 @@ struct Director {
         func burst(_ reason: BurstReason) {
             direction.burst = base.float(.directorBurst)
             sinceBurst = 0
-            dropWindow = 0
+            burstBeat = clock.beats
             event = .burst(reason)
             note(String(format: "burst: %@, fast intensity %.2f", reason.rawValue, fast))
             // The picture after a burst is another one: a new mood over the scatter, a jump
@@ -282,9 +291,7 @@ struct Director {
             }
             hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
         }
-        // A beat short, since a drop's burst may come up to a beat after it, so drops 32 beats
-        // apart each get theirs.
-        func mayBurst() -> Bool { !isIdle && sinceBurst >= (Self.burstBeats - 1) * beat }
+        func mayBurst() -> Bool { !isIdle && clock.beats - burstBeat >= Self.burstBeats }
 
         // A rise of the music within about two beats: the beat coming back, a track starting
         // loud. The dynamics follow it at once; it bursts when what comes is intense.
@@ -310,11 +317,12 @@ struct Director {
                 // it one.
                 if clock.align(to: phraseBeats) { began = true }
             }
-            if mayBurst() {
-                dropWindow = Self.dropWindowBeats * beat
+            if mayBurst() && peak >= burstAt && onsets[0] >= Self.dropOnset {
+                burst(.drop)
             } else if sinceBurst > 0 {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
                 direction.shock = base.float(.directorBurst) * Self.smallDrop
+                note(String(format: "drop with no burst, intensity before it %.2f", peak))
             }
         case .surge:
             event = event ?? .cue(.surge)
@@ -322,18 +330,9 @@ struct Director {
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
             calm.startOver()
+            peak = 0
         case nil: break
         }
-        if dropWindow > 0 {
-            if fast >= burstAt && mayBurst() {
-                burst(.drop)
-            } else if dropWindow <= dt {
-                // The music after the drop wasn't intense enough to burst: only a shock.
-                direction.shock = base.float(.directorBurst) * Self.smallDrop
-                note(String(format: "drop not intense enough to burst, fast %.2f", fast))
-            }
-        }
-
         if let occupancy, occupancy < base.float(.clumpOccupancy), dt > 0 {
             clumpedFor += dt
         } else if dt > 0 {
@@ -350,9 +349,8 @@ struct Director {
                 idlePhrases += 1
                 // Idle, every other phrase does nothing.
                 if !isIdle || idlePhrases % 2 == 1 {
-                    if !isIdle && (dropWindow > 0 || sinceBurst < Self.mergeBeats * beat) {
-                        // The drop, and the burst it may give within a beat, are this
-                        // downbeat's event.
+                    if !isIdle && sinceBurst < Self.mergeBeats * beat {
+                        // The drop's burst, on this downbeat or just before it, is its event.
                         event = event ?? .cue(.drop)
                     } else {
                         let choices =

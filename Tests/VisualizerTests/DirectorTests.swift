@@ -135,18 +135,24 @@ import Testing
             moods.append(director.mood)
         }
         for drop in [16.0, 32, 48] {
-            // The burst comes once the music after the drop is intense, within a beat.
-            let near = frames.filter { $0.time > drop - 0.05 && $0.time < drop + 0.55 }
+            // The burst is decided at the drop, within a couple of frames of the kick.
+            let near = frames.filter { $0.time > drop - 0.05 && $0.time < drop + 0.06 }
             #expect(near.contains { $0.direction.burst > 0 }, "no burst at \(drop)")
             #expect(near.contains { $0.direction.event == .burst(.drop) }, "not the drop's")
             // The picture after it is another one.
             let before = moods[Int((drop - 0.5) * Self.fps)]
             let after = moods[Int((drop + 0.5) * Self.fps)]
             #expect(before != after, "\(before) after the drop at \(drop)")
-            // The drop's beat is a phrase's downbeat.
+            // The drop's beat is a phrase's downbeat, and the next burst is 32 beats on.
             #expect(
                 near.contains { $0.beatBegan && $0.beats % $0.phraseBeats == 0 },
                 "the drop at \(drop) isn't a downbeat")
+        }
+        // Drops 32 beats apart each burst, and no two bursts are fewer than 32 beats apart.
+        let bursts = frames.filter { $0.direction.burst > 0 }.map(\.beats)
+        #expect(bursts.count == 3, "\(bursts)")
+        for (before, after) in zip(bursts, bursts.dropFirst()) {
+            #expect(after - before >= Director.burstBeats, "bursts at beats \(before), \(after)")
         }
     }
 
@@ -443,9 +449,33 @@ import Testing
         let bursts = frames.filter { $0.direction.burst > 0 }
         for (before, after) in zip(bursts, bursts.dropFirst()) {
             #expect(after.time - before.time >= 15.5, "bursts at \(before.time) and \(after.time)")
+            #expect(after.beats - before.beats >= Director.burstBeats)
         }
         let drops = frames.filter { $0.direction.event == .cue(.drop) }
         #expect(drops.count > bursts.count)
+    }
+
+    /// A drop out of a breakdown that followed music which was never intense doesn't burst, but
+    /// is a shock: kicks at a middling level for 10 s, then a bass hit every 3.1 s.
+    @Test func aDropAfterMiddlingMusicIsOnlyAShock() {
+        func music(_ seconds: Double) -> LiveFeatures {
+            if seconds < 10 {
+                let kick = Float(exp(-seconds.truncatingRemainder(dividingBy: 0.5) / 0.15))
+                return LiveFeatures(
+                    bands: SIMD16(repeating: 0.5 + 0.1 * kick), level: 0.55,
+                    onsets: SIMD3(kick, 0, 0), isTapped: true)
+            }
+            let since = (seconds - 10).truncatingRemainder(dividingBy: 3.1)
+            let hit = Float(exp(-since / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.05)
+            for band in 0..<5 { bands[band] = 0.05 + 0.2 * hit }
+            return LiveFeatures(
+                bands: bands, level: 0.3, onsets: SIMD3(since < 0.05 ? 1 : hit, 0, 0),
+                isTapped: true)
+        }
+        let frames = Self.run(seconds: 70, source: music)
+        #expect(frames.allSatisfy { $0.direction.burst == 0 })
+        #expect(frames.contains { $0.direction.event == .cue(.drop) && $0.direction.shock > 0 })
     }
 
     /// What a calm director may fire: a gentle phrase event, or an unclump.

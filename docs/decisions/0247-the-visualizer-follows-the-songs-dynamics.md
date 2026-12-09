@@ -24,11 +24,15 @@ only the light, by ±1 stop, and whiteness, and its 3 s smoothing made a returni
 ## Decision
 
 **A burst is earned.** Only two things fire one, and only into intense music, at most once in
-32 beats (counted a beat short, since a drop's burst may land up to a beat late):
+32 beats of the beat clock (a drop is moved by the clock to a phrase's downbeat, so two drops
+32 beats apart each burst):
 
-- **A drop**, which by construction ends a breakdown, when the fast intensity reaches Bursts
-  from Intensity (0.6) within a beat of it. A drop that doesn't, or comes too soon, is a shock
-  at 0.3 of a burst. A phrase's downbeat on a drop waits for that burst as its event.
+- **A drop**, which by construction ends a breakdown, decided on the frame of its low onset,
+  from what is known then: the music before the breakdown was intense (the swell's peak
+  outside a breakdown, falling over 16 s and held in one, reached Bursts from Intensity, 0.6)
+  and the onset is at least 0.5. A drop that isn't, or comes too soon, is a shock at 0.3 of a
+  burst, and the log says so. A phrase's downbeat on or just after a drop's burst has it as
+  its event.
 - **An entrance**: the fast intensity's mix rising over its trough by Entrance Rise (0.15)
   within about two beats (the trough follows it down at once and up over a beat), into music
   over the same threshold: the beat coming back, a track starting loud. Not in the director's
@@ -40,20 +44,25 @@ nothing itself. A clumped flock is loosened by a spread of 0.6 that eases in ove
 holds 6 s and eases out, or when the music is intense by a comet, never a burst. Every burst
 names its reason in the log.
 
-**After a burst the picture is another one:** the mood changes, never to this one or the last,
-with a jump of hue, eased over the burst's scatter time; it counts as the section's change, so
-a section's downbeat within 32 beats of it keeps the mood. A section's downbeat that changed
-the mood in the last bar has done the burst's change.
+**After a burst the picture is usually another one:** the mood changes, never to this one or
+the last, with a jump of hue, eased over the burst's scatter time; a change of mood, a burst's
+or a section's, counts as the section's change, so a section's downbeat within 32 beats of one
+keeps the mood. A mood that changed within the last 4 beats, by a section's downbeat that came
+with the burst or just before it, isn't changed again: the burst only stretches that change's
+ease to the scatter time, and the hue still jumps.
 
 **Intensity has a fast side** (`Intensity`). Beside the 3 s `value`, `swell` follows the mix
 over 1 s and `fast` rises over 0.15 s and falls over 2 s. The dynamics read the swell, and
 after a comeback (an entrance or a drop) the fast one, handing back over 4 beats; a mood's ease
-then runs in a beat. With the panel's 0.3 s audio smoothing, the fast side is at 0.6 or more
+then runs in two beats, no faster, so no value moves more than 3 of its spans a second. With the panel's 0.3 s audio smoothing, the fast side is at 0.6 or more
 half a beat after the pattern's drop.
 
 **The range is the track's so far.** The lowest and highest are of the 3 s mix, from 6 s after
 the first sound (the followers start from it, so none climbs from 0), and never forget; a new
-track and sound after 1.5 s of silence start it over. While the span is under 0.08 the value
+track and sound after 1.5 s of silence start it over: the measuring, but not what is shown,
+which eases to the new measure over 2 s, so nothing snaps on a change of track. The sound is
+what the level reaches over 0.2 after the silence: the level the view gives is smoothed, and a
+level rising out of silence is still silence until then. While the span is under 0.08 the value
 leans on the absolute mix. Every value is then capped by the absolute mix: 0.3 at a mix of 0.38
 and under (an ambient track with no onsets and little bass), rising to 1 at 0.62 (the test
 pattern's loud part). So the loudest part of a quiet track reads about 0.3 and its picture
@@ -78,8 +87,9 @@ a second against 4 (0.35), no tempo lock (0.2), the level under 0.55 to 0.8 (0.2
 bands under 0.35 to 0.7 (0.25), followed over 20 s. From 0.5 to 0.9 it slows, by Calm Slows
 the Motion (0.6), the top and lowest speed, the flow's speed, the orbs' path speed and spin,
 the drift's rate and the camera's orbit: a fully calm track moves at 40%. The pace eases down
-over 4 s and comes back within a beat as the fast intensity passes 0.4 to 0.7. The readout
-shows it and the log notes it crossing 0.6 and back under 0.5. 99h's track character takes the
+over 4 s and comes back within a beat as the fast intensity passes 0.4 to 0.7. The measure
+holds while nothing plays, since silence says nothing of the music, and starts over with a new
+track or sound after silence, the pace easing to what it then gives. The readout shows it and the log notes it crossing 0.6 and back under 0.5. 99h's track character takes the
 measure over.
 
 **A new track** reaches the visualizer as a `VisualizedTrack` (title, artist, genre), which the
@@ -128,9 +138,11 @@ triangle for three, a tetrahedron for four. The orbs array holds only the active
   range, and the absolute cap now keeps a quiet track from reading as intense.
 - **The range from the swell or fast mix** — rejected: with no forgetting, the first frame's
   kick set the top for the whole track, and it read low thereafter.
-- **A burst on the drop's own frame** — not possible with the condition the plan asked for:
-  what follows the drop isn't known yet. A burst up to a beat late, with the count already on
-  the downbeat, was the trade.
+- **A burst once the music after the drop reads intense** — what the first version did, and
+  rejected: the fast intensity took up to a beat to clear its threshold, so the burst landed up
+  to a beat after the kick. The trade of deciding at the drop: a drop into music that then stays
+  quiet bursts anyway, if the music before its breakdown was intense and the onset is big. The
+  whole-song map of phase 99i will say what follows a drop and make it exact.
 - **A 32-bit float atlas** for the splat at 5 million — rejected: blending into 32-bit float
   targets isn't something every GPU family this runs on is known to support, and sampling also
   keeps the splat's cost at a million's.
