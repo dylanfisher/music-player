@@ -849,7 +849,7 @@ Decided up front, each recorded in its part's ADR:
         tier through a closure read each frame.
       - Tests as listed above; the clip gains the ambient and hard runs and a particle-count
         GPU run. ADR 0247, and a one-line pointer in 0246.
-- [ ] **99h. The track's character, more looks, and color** (ADR 0248). The owner: hard
+- [x] **99h. The track's character, more looks, and color** (ADR 0248). The owner: hard
       techno and ambient should look plainly unlike each other; use the track's tags, techno
       or drone or dubstep (known for its drops, so accent them); more modes and more
       emergence so it doesn't get old; whole-field takeovers that feel zoomed in, then back
@@ -942,6 +942,22 @@ Decided up front, each recorded in its part's ADR:
       - Splits where a file nears 1,000 lines. Tests as listed, the hard GPU test over every
         formation the hard character picks, and the clip's stills of every formation and
         palette with GPU ms each. ADR 0248.
+- [ ] **99h2. Tuned on the owner's music** (in ADR 0248). Every threshold so far was tuned
+      on generated signals. On 2026-12-08 the owner named four tracks and allowed reading
+      them: Vapourspace's "Breathe" (builds and swells), a Chris Liebing remix of
+      Traversable Wormhole (the hard end), TMA3's "Incandescent Powder Fog" and a 48-minute
+      untitled track (the ambient end, the last with no useful tags). Read-only copies sit
+      in `~/Library/Caches/MusicPlayer/visualizer-reference/`, outside git and every
+      library; nothing reads the NAS. The clip, on an environment flag naming a file there,
+      decodes it, runs the live analysis at the frame rate and the director over it without
+      drawing, and prints the timeline (tempo, character, intensity, cues, bursts, looks)
+      with a chart of the intensity, the calm and the events over the track; a second flag
+      draws stills at chosen times. Then tune, from the four timelines: the hard track
+      locks its tempo, reads hard within seconds, bursts only where it plainly changes and
+      its kick shows on every beat; "Breathe"'s swells move the intensity over most of its
+      range and its picture follows; the two ambient tracks read calm, move slowly, fire no
+      burst or comet and pick no hard look; the four pick plainly different looks. Tests
+      stay on generated signals, with the stand-ins reshaped to what the real tracks showed.
 - [ ] **99i. The song's map** (ADR 0249). The owner, on 2026-12-08: look far ahead and judge
       the whole song. When a track starts, the app reads the whole file once more in the
       background, on the decode path `FileAnalyzer` uses, at utility priority, and keeps a
@@ -1071,6 +1087,22 @@ still bursts until 99i's map; the shock's kick is capped at 0.75 however hard th
 set; every threshold was tuned on generated stand-ins, not the owner's music; at 6016×3384
 the scene cap makes a particle a soft 3 pixels (99l). Cost: Opus 351k tokens, 127 calls,
 37 min; Sonnet review 116k; fixer 279k, 126 calls, 61 min.
+
+**Result, 99h (2026-12-08, on the branch, review pending):** a `TrackCharacter` (99g's calm
+measure, now with hardness, pace and drops) comes from the genre and styles tags by family
+and from the sound, which takes over within 40 s, or 12 s with no tag or one the sound
+contradicts. A look is five axes picked apart: ten formations (ribbons, field, vortex,
+shells, sheets, lattice, mirror, rings, columns, takeover), six palettes (hues, mono with 2%
+saturated streaks, tracer, duotone, ember, heading), three brightness laws, four cameras, and
+the orbs' count and arrangement, with orbs fading in and out over eight slots. The flock's
+own curl is fed back as a force and a comet leaves a swirl. N goes to the next look. The
+second review's six director defects from 99g are fixed. GPU ms a frame at 1920×1080, mean:
+1M 6.54 (6.44 before), 2M 12.27 (12.13); rings and lattice cost the most (6.94 and 7.52 at
+1M). These were timed while another agent ran on the Mac and are higher than 99g's 5.40 and
+9.59 for the same code, so 99l times them again alone. Weak in the stills: the mirror's
+symmetry is loose, tracer shows hot patches more than thin lines, the power law is subtle
+where dense. The genre priors and look weights are guesses until 99h2. Cost: Opus 253k
+tokens, 253 calls, 89 min.
 
 ### 13. Release readiness
 
