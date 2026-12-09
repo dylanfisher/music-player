@@ -8,7 +8,8 @@ import Foundation
 /// span between the track's quietest and loudest, and the drops heard. Each trait starts at the
 /// prior, or a neutral guess with none, and follows what the sound says over `taggedSeconds`,
 /// or `untaggedSeconds` with no prior or once the sound plainly contradicts the tag, so an
-/// ambient track tagged gabber reads as ambient within a minute.
+/// ambient track tagged gabber reads as ambient within a minute; and later over half as long as
+/// it has been heard, so it is the whole track's and a section doesn't swing it.
 ///
 /// The calm slows the picture: from 0.5 to 0.9 it scales the pace down by Calm Slows the
 /// Motion; the pace eases down over seconds and comes back within a beat when the fast intensity
@@ -75,11 +76,19 @@ struct TrackCharacter {
     /// contradicts the tag.
     static let contradiction: Float = 0.35
     static let contradictionSeconds: Float = 15
+    /// The share of the seconds heard over which the character follows the sound, past
+    /// `untaggedSeconds` or `taggedSeconds`.
+    static let heardShare: Float = 0.5
     /// How long the pace takes to slow, and, in beats, to come back.
     static let slowSeconds: Float = 4
     static let returnBeats: Float = 1
-    /// The onsets a second at which the music isn't calm at all.
-    static let busyOnsets: Float = 4
+    /// Between these onsets a second the music goes from calm to busy. On the owner's tracks
+    /// the onset rate is what tells ambient from the rest: the two ambient tracks are
+    /// mastered as loud, with as much bass, as "Breathe" (level 0.8 to 0.9, low bands 0.5 to
+    /// 0.76), but give 1.7 and 2.4 onsets a second against its 6.7 and hard techno's 12.8.
+    /// Busy music is what can be hard or fast at all; a locked tempo says nothing of calm,
+    /// since a slow drone's pulse locks it too.
+    static let busyOnsets: ClosedRange<Float> = 2.5...5.5
     /// Between these the level and the low bands go from calm to not.
     static let quietLevel: ClosedRange<Float> = 0.55...0.8
     static let quietLow: ClosedRange<Float> = 0.35...0.7
@@ -87,7 +96,7 @@ struct TrackCharacter {
     /// to hard.
     static let hardLevel: ClosedRange<Float> = 0.6...0.9
     static let hardLow: ClosedRange<Float> = 0.45...0.8
-    static let hardOnsets: ClosedRange<Float> = 2...7
+    static let hardOnsets: ClosedRange<Float> = 4...12
     static let hardBPM: ClosedRange<Float> = 115...140
     /// Between these a locked tempo and the onset rate go from slow to fast.
     static let paceBPM: ClosedRange<Float> = 80...160
@@ -96,9 +105,9 @@ struct TrackCharacter {
     static let dropSpan: ClosedRange<Float> = 0.1...0.35
     static let dropsHeard: Float = 3
     /// The calm from which the motion starts to slow, and where it is fully slowed.
-    static let slowing: ClosedRange<Float> = 0.5...0.9
+    static let slowing: ClosedRange<Float> = 0.45...0.75
     /// The fast intensity over which the calm stops slowing the motion: the music came back.
-    static let waking: ClosedRange<Float> = 0.4...0.7
+    static let waking: ClosedRange<Float> = 0.5...0.8
 
     /// What the tags said, nil for nothing known, and the families they named.
     private(set) var prior: Traits?
@@ -147,12 +156,16 @@ struct TrackCharacter {
             let contradicted =
                 heardSeconds >= Self.contradictionSeconds
                 && known.distance(to: prior ?? known) >= Self.contradiction
+            // The character is the whole track's: past the first seconds it follows over half
+            // as long as it has been heard, so a long ambient track's livelier last minutes
+            // don't make it a hard one, while its first, unsettled seconds fade.
             let seconds =
                 prior == nil || contradicted ? Self.untaggedSeconds : Self.taggedSeconds
-            let share = SongCues.share(dt, seconds)
+            let share = SongCues.share(dt, max(seconds, Self.heardShare * heardSeconds))
             traits.hardness += (sound.hardness - traits.hardness) * share
             traits.pace += (sound.pace - traits.pace) * share
-            traits.drops += (sound.drops - traits.drops) * share
+            // The drops the sound gives count the track's so far already.
+            traits.drops += (sound.drops - traits.drops) * SongCues.share(dt, seconds)
             traits.calm += (sound.calm - traits.calm) * share
         }
         let awake = 1 - Self.smooth(fast, Self.waking)
@@ -163,19 +176,19 @@ struct TrackCharacter {
 
     /// What the sound of one step says of each trait.
     static func traits(of heard: Heard) -> Traits {
-        let sparse = 1 - min(heard.onsetRate / busyOnsets, 1)
+        let busy = smooth(heard.onsetRate, busyOnsets)
         let calm =
-            0.35 * sparse + 0.2 * (heard.isLocked ? 0 : 1)
-            + 0.2 * (1 - smooth(heard.level, quietLevel))
-            + 0.25 * (1 - smooth(heard.low, quietLow))
+            0.8 * (1 - busy) + 0.1 * (1 - smooth(heard.level, quietLevel))
+            + 0.1 * (1 - smooth(heard.low, quietLow))
         let hardness =
-            0.3 * smooth(heard.level, hardLevel) + 0.3 * smooth(heard.low, hardLow)
+            busy
+            * (0.3 * smooth(heard.level, hardLevel) + 0.3 * smooth(heard.low, hardLow)
+                + 0.2 * (heard.isLocked ? smooth(heard.bpm, hardBPM) : 0))
             + 0.2 * smooth(heard.onsetRate, hardOnsets)
-            + 0.2 * (heard.isLocked ? smooth(heard.bpm, hardBPM) : 0)
         let pace =
-            heard.isLocked
-            ? 0.6 * smooth(heard.bpm, paceBPM) + 0.4 * smooth(heard.onsetRate, paceOnsets)
-            : smooth(heard.onsetRate, paceOnsets)
+            (heard.isLocked
+                ? 0.6 * smooth(heard.bpm, paceBPM) + 0.4 * smooth(heard.onsetRate, paceOnsets)
+                : smooth(heard.onsetRate, paceOnsets)) * (0.3 + 0.7 * busy)
         let drops =
             0.5 * smooth(heard.span ?? 0, dropSpan)
             + 0.5 * min(Float(heard.drops) / dropsHeard, 1)

@@ -164,8 +164,9 @@ struct LookDirector {
         if t.calm > calmLooks && Formation.hard.contains(formation) { return 0 }
         return switch formation {
         case .director: 0
-        case .ribbons: 1
-        case .field: 0.5 + 1.5 * t.calm
+        // Hard music leans away from the loose ones.
+        case .ribbons: 1 - 0.6 * t.hardness
+        case .field: (0.5 + 1.5 * t.calm) * (1 - 0.6 * t.hardness)
         case .vortex: max(0.6 + 0.6 * t.drops - 0.5 * t.calm, 0.05)
         case .shells: 0.6 + 0.6 * t.calm
         case .sheets: 0.5 + t.hardness + 0.8 * t.calm
@@ -239,9 +240,10 @@ struct LookDirector {
         }
     }
 
-    /// Calm music gets few orbs, hard music many.
+    /// Calm music gets few orbs, hard music many: at least five, since four rings or columns
+    /// under hard techno's kick clump.
     private func pickOrbs(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Int {
-        let fewest = Orbs.fewest + Int((2 * t.hardness).rounded())
+        let fewest = Orbs.fewest + Int((3 * t.hardness).rounded())
         let most = max(fewest, Orbs.fewest + 2 + Int((4 * t.hardness - 2 * t.calm).rounded()))
         return min(fewest + Int(random.next() * Float(most - fewest + 1)), min(most, Orbs.most))
     }
