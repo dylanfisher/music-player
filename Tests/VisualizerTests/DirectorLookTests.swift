@@ -1,0 +1,158 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The director's looks (ADR 0248): what it picks for the character, when it changes them, and
+/// the panel's fixed axes.
+extension DirectorTests {
+    /// The looks over a run of `source`, in order, each once per change.
+    static func looks(
+        _ seconds: Double, _ source: (Double) -> LiveFeatures, director: Director = Director()
+    ) -> [Look] {
+        var director = director
+        var shaping = AudioShaping()
+        var looks: [Look] = []
+        for index in 0..<Int(seconds * fps) {
+            let time = Double(index) / fps
+            let features = shaping.features(
+                live: source(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / fps), base: TuningValues())
+            if looks.last != director.looks.look { looks.append(director.looks.look) }
+        }
+        return looks
+    }
+
+    /// Ambient music never gets a hard look, from its first. It may get a takeover, but a
+    /// slow one: it gathers over the calm's ease, not in two beats on a downbeat.
+    @Test func ambientPicksNoHardLook() {
+        var director = Director()
+        var shaping = AudioShaping()
+        var looks: [Look] = []
+        var gathers: [Float] = []
+        for index in 0..<Int(900 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: Self.ambient(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            let look = director.looks.look
+            if looks.last != look {
+                if looks.last?.formation == .takeover && look.formation != .takeover {
+                    gathers.append(director.looks.seconds / director.clock.beatSeconds)
+                }
+                looks.append(look)
+            }
+        }
+        #expect(looks.count >= 5, "\(looks)")
+        for look in looks {
+            #expect(!Formation.hard.contains(look.formation), "\(look.description)")
+            #expect(!Palette.hard.contains(look.palette), "\(look.description)")
+        }
+        // The default seed picks a takeover in the quarter hour.
+        #expect(!gathers.isEmpty, "\(looks)")
+        #expect(gathers.allSatisfy { $0 >= Float(Director.barBeats) }, "\(gathers)")
+    }
+
+    /// Hard techno cuts on phrases and leans geometric.
+    @Test func hardTechnoCutsOftenAndLeansGeometric() {
+        let hard = Self.looks(300, Self.hard)
+        let ambient = Self.looks(300, Self.ambient)
+        #expect(hard.count > 2 * ambient.count, "\(hard.count) against \(ambient.count)")
+        let geometric = hard.filter { LookShape.of($0).isGeometric }.count
+        #expect(geometric * 3 >= hard.count, "\(hard.map(\.description))")
+    }
+
+    /// Hard music strobes the beat's light pulse harder than ambient, and its kick hits
+    /// harder.
+    @Test func hardMusicStrobesAndKicksHarder() {
+        let hard = Self.run(seconds: 90, source: Self.hard).last!.direction
+        let ambient = Self.run(seconds: 90, source: Self.ambient).last!.direction
+        #expect(hard.look.strobe > 1 + 0.8 * Float(Tune.strobe.defaultValue), "\(hard.look.strobe)")
+        #expect(ambient.look.strobe < 1.2, "\(ambient.look.strobe)")
+    }
+
+    /// A seed given with a new track starts the picks over from it: the same seed gives the
+    /// same looks, another seed others.
+    @Test func aTracksSeedDecidesItsLooks() {
+        func looks(_ seed: UInt32) -> [Look] {
+            var director = Director()
+            director.startTrack(nil, seed: seed)
+            return Self.looks(120, Self.hard, director: director)
+        }
+        #expect(looks(7) == looks(7))
+        #expect(looks(7) != looks(8))
+        let first = Director.seed(nil, at: Date(timeIntervalSince1970: 1))
+        #expect(first != Director.seed(nil, at: Date(timeIntervalSince1970: 2)))
+    }
+
+    /// N in the window: the next look, at once, never the formation it had, and the log says
+    /// so.
+    @MainActor @Test func nGoesToTheNextLook() {
+        #expect(VisualizerView.key(characters: "n", flags: []) == .look)
+        var director = Director()
+        let before = director.looks.look
+        director.nextLook(base: TuningValues())
+        #expect(director.looks.look.formation != before.formation)
+        #expect(director.log.lines.last?.contains("hand") == true, "\(director.log.lines)")
+    }
+
+    /// A burst after a takeover's gather never takes over again at once, however much drops
+    /// matter.
+    @Test func aBurstNeverTakesOverTwiceRunning() {
+        let traits = GenreFamily.dubstep.prior
+        for seed in UInt32(0)..<50 {
+            var looks = LookDirector()
+            var random = SeededRandom(seed: seed)
+            while looks.look.formation != .takeover {
+                looks.change(.burst, traits: traits, fixed: nil, over: 1, random: &random)
+            }
+            looks.change(.gather, traits: traits, fixed: nil, over: 1, random: &random)
+            looks.change(.burst, traits: traits, fixed: nil, over: 1, random: &random)
+            #expect(looks.look.formation != .takeover, "seed \(seed)")
+        }
+    }
+
+    /// The palettes and share a look's frame shows.
+    static func shownPalette(_ looks: LookDirector) -> (Palette, Palette, Float) {
+        (looks.fromPalette, looks.look.palette, looks.paletteShare)
+    }
+
+    /// A change of look while the palette eases, by N twice or a panel's fixed palette, starts
+    /// from the mix shown: the palette never snaps back.
+    @Test(arguments: ["hand", "held"])
+    func aChangeMidFadeKeepsThePaletteShown(_ how: String) {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 3)
+        let traits = GenreFamily.techno.prior
+        // N until the palette changes, then halfway through its ease.
+        while looks.look.palette == .hues {
+            looks.change(.hand, traits: traits, fixed: nil, over: 2, random: &random)
+        }
+        looks.step(dt: 1)
+        let before = Self.shownPalette(looks)
+        #expect(before.2 > 0.2 && before.2 < 0.8)
+        let fixed = Look(
+            formation: .director,
+            palette: Palette.picks.first { $0 != before.0 && $0 != before.1 }!,
+            law: .director, camera: .director, arrangement: .director, orbs: 0)
+        if how == "hand" {
+            looks.change(.hand, traits: traits, fixed: nil, over: 2, random: &random)
+        } else {
+            let changed = looks.hold(fixed, over: 2)
+            #expect(changed)
+        }
+        let after = Self.shownPalette(looks)
+        #expect(after.0 == before.0 && after.1 == before.1 && after.2 == before.2)
+        // The fade goes on to its end, and a held palette follows it.
+        for _ in 0..<240 { looks.step(dt: 1.0 / 60) }
+        if how == "held" {
+            #expect(looks.look.palette == fixed.palette && looks.paletteShare == 1)
+        } else {
+            #expect(looks.paletteShare == 1)
+        }
+    }
+}
