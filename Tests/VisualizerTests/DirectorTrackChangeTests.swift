@@ -73,6 +73,13 @@ extension DirectorTests {
             #expect(abs(log2(now.light) - log2(was.light)) < 0.02, "calm light at \(change)")
             #expect(abs(now.trail - was.trail) < 0.02, "trail at \(change)")
             #expect(abs(now.formationPull - was.formationPull) < 0.02, "pull at \(change)")
+            // Nor the camera, but by a cut, which starts the trails over.
+            let (from, to) = (before.camera, after.camera)
+            if !to.cut {
+                #expect(abs(to.angle - from.angle) < 0.01, "camera angle at \(change)")
+                #expect(abs(to.above - from.above) < 0.01, "camera height at \(change)")
+                #expect(abs(to.distance - from.distance) < 0.01, "camera distance at \(change)")
+            }
         }
     }
 }

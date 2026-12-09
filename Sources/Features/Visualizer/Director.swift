@@ -149,7 +149,7 @@ struct Director {
         if let seed {
             random = SeededRandom(seed: seed)
             ambience.reseed(seed)
-            cuts = CameraCuts(seed: seed)
+            cuts.reseed(seed)
         }
         intensity.startTrack()
         cues = SongCues()

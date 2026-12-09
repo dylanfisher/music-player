@@ -62,7 +62,17 @@ struct CameraCuts {
     static let cuttingSeconds: Float = 10
 
     init(seed: UInt32) {
-        random = SeededRandom(seed: seed ^ 0x5A17_C0DE)
+        random = Self.random(seed)
+    }
+
+    private static func random(_ seed: UInt32) -> SeededRandom {
+        SeededRandom(seed: seed ^ 0x5A17_C0DE)
+    }
+
+    /// A new track's seed: only the cuts' randomness starts over, so the camera stays where it
+    /// is instead of jumping back to the front in one frame.
+    mutating func reseed(_ seed: UInt32) {
+        random = Self.random(seed)
     }
 
     /// Whether music this hard and calm cuts at all: hard, by the looks' range, and not calm.
