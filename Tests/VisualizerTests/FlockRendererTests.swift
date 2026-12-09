@@ -622,6 +622,20 @@ import simd
         #expect(unclumps.count <= 2, "\(unclumps)")
     }
 
+    /// The track heard before the director's first frame keeps its genre's prior: switching
+    /// the director on starts it over, and it hears of the track again.
+    @Test func theDirectorKeepsTheTrackItWasToldOfBeforeItsFirstFrame() throws {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        made.follow(
+            track: VisualizedTrack(title: "Drift", artist: nil, genre: "Ambient"), seed: 7)
+        let commands = try #require(made.makeCommandBuffer())
+        made.encodeStep(features: Self.quiet, dt: 1.0 / 60, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(made.director.character.families == [.ambient])
+    }
+
     /// A different particle count changes only the light each particle adds, never how big it
     /// is drawn: the streak length and sprite radius stay, the light scales with the count.
     @Test func theCountChangesTheLightButNotTheSize() throws {

@@ -134,8 +134,9 @@ final class FlockRenderer {
     /// (ADR 0246).
     private(set) var director = Director()
     private var wasDirected = false
-    /// The track the director last heard of.
+    /// The track the director last heard of, and the seed it came with, nil before one.
     private var track: VisualizedTrack?
+    private var trackSeed: UInt32?
     /// What the director gave the last frame, nil with it off.
     private(set) var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
@@ -351,7 +352,9 @@ final class FlockRenderer {
     func follow(track: VisualizedTrack?, seed: @autoclosure () -> UInt32) {
         guard track != self.track else { return }
         self.track = track
-        director.startTrack(track, seed: seed())
+        let seed = seed()
+        trackSeed = seed
+        director.startTrack(track, seed: seed)
     }
 
     /// N in the window: the director's next look.
@@ -583,7 +586,12 @@ final class FlockRenderer {
         if base.isOn(.director) {
             // Switched on, it starts over: what it kept from before would resume a stale clock,
             // cues and onsets, and its values would jump.
-            if !wasDirected { director = Director(log: director.log) }
+            // It hears of the track again, or the genre's prior and the seed would be lost
+            // until the next one.
+            if !wasDirected {
+                director = Director(log: director.log)
+                if let trackSeed { director.startTrack(track, seed: trackSeed) }
+            }
             direction = director.step(
                 features: features, occupancy: occupancy, dt: dt, base: base)
         } else {
