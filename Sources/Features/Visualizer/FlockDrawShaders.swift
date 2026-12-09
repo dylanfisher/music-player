@@ -34,6 +34,9 @@ extension FlockShaders {
         // that fast across the screen at the top speed.
         constant float largestSprite = 48.0;
 
+        // The longest streak, in pixels, drawn as one pixel (ADR 0251).
+        constant float stillPixels = \(FlockRenderer.stillPixels);
+
         // A particle's line over its streak, its ends in clip space and its light per pixel
         // it covers, as `drawVertex` and `tileLines` draw it; `drawn` false for one with an
         // end behind the eye, which the tiles skip.
@@ -61,13 +64,15 @@ extension FlockShaders {
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
             float pixels = max(length(span), 1.0);
             out.drawn = head.w > 0.0 && tail.w > 0.0;
-            out.still = out.drawn && length(span) < 1.0;
+            out.still = out.drawn && length(span) < stillPixels;
             if (out.still) {
                 // A line under a pixel long can cover no pixel's center and draw nothing: a
-                // slow particle, most of a calm flock, would vanish. Its head goes to the
-                // center of the pixel it is in and it is drawn three quarters of a pixel back
-                // along its way, so it leaves that pixel's diamond and ends inside no other's:
-                // it lights that one pixel and no second.
+                // slow particle, most of a calm flock, would vanish; one under a pixel and a
+                // half lights two at half light, a soft pair. Its head goes to the center of
+                // the pixel it is in and it is drawn three quarters of a pixel back along its
+                // way, so it leaves that pixel's diamond and ends inside no other's: it lights
+                // that one pixel, at the whole of its light, and no second.
+                pixels = 1.0;
                 float2 way = length(span) > 1e-4 ? normalize(span) : float2(1.0, 0.0);
                 float2 half_view = u.view.xy * 0.5;
                 float2 pixel = (floor((head.xy / head.w + 1.0) * half_view) + 0.5) / half_view

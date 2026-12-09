@@ -186,6 +186,10 @@ final class FlockRenderer {
     /// faintest particle at 5 million on a small window keeps two significant digits, and a
     /// pixel holds 65,536, past the last pass's clamp.
     static let rasterScale: Float = 65536
+    /// The longest streak, in pixels, drawn as one pixel at its whole light: a particle
+    /// moving about a pixel a frame, as the slowest do on a 5K or 6K screen, would otherwise
+    /// light two at half light each (ADR 0251).
+    static let stillPixels: Float = 1.5
     var slowTrailsClear = true
     private var sinceTrail = Float.infinity
     private let trailPass = MTLRenderPassDescriptor()

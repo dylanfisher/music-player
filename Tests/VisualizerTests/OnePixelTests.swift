@@ -23,7 +23,9 @@ import simd
     /// cap off, against where each one is. The frame drawn steps a hundredth of a frame, so
     /// none moves a pixel even on a 6K screen, where the slowest the panel allows moves one; `rasterizes` false takes the drawn lines Intel GPUs
     /// get.
-    static func rest(count: Int, width: Int, height: Int, rasterizes: Bool = true) throws -> Lit {
+    static func rest(
+        count: Int, width: Int, height: Int, rasterizes: Bool = true, dt: Float = 1.0 / 6000
+    ) throws -> Lit {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.rasterizes = renderer.rasterizes && rasterizes
         renderer.tuning[.director] = 0
@@ -37,7 +39,7 @@ import simd
             renderer.encodeStep(features: FlockRendererTests.quiet, dt: 1.0 / 60, on: commands)
         }
         renderer.encodeFrame(
-            into: target, features: FlockRendererTests.quiet, dt: 1.0 / 6000, headroom: 1,
+            into: target, features: FlockRendererTests.quiet, dt: dt, headroom: 1,
             on: commands)
         commands.commit()
         commands.waitUntilCompleted()
@@ -111,6 +113,16 @@ import simd
         #expect(drawn.lit > 20_000, "\(drawn)")
         #expect(abs(Float(tiled.lit) / Float(drawn.lit) - 1) < 0.01, "\(tiled) against \(drawn)")
         #expect(abs(tiled.light / drawn.light - 1) < 0.01, "\(tiled) against \(drawn)")
+    }
+
+    /// A particle whose streak is a pixel or a little more, as the slowest are on a 5K or 6K
+    /// screen, is still one pixel at its whole light, not two at half.
+    @Test(arguments: [true, false]) func aStreakUnderAPixelAndAHalfIsOnePixel(rasterizes: Bool)
+        throws
+    {
+        let lit = try Self.rest(
+            count: 4096, width: 1280, height: 720, rasterizes: rasterizes, dt: 0.02)
+        Self.expectCrisp(lit)
     }
 
     static func expectCrisp(_ lit: Lit) {
