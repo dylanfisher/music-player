@@ -548,6 +548,41 @@ import simd
         #expect(abs(try thump(2) - 2 * one) < 1e-5)
     }
 
+    /// At the extremes of hardness, thump and camera distance, no particle the thump pushes
+    /// out reaches the near plane, and a far camera keeps all of the thump asked for.
+    @Test func theThumpNeverCarriesAParticleToTheCamera() throws {
+        for distance in [1.5, 2.0, 6.0] {
+            var tuning = TuningValues()
+            tuning[.cameraDistance] = distance
+            tuning[.kickHardness] = 4
+            tuning[.thump] = 0.3
+            tuning[.director] = 0
+            let made = try renderer(tuning)
+            let commands = try #require(made.makeCommandBuffer())
+            for index in 0..<4 {
+                let kick = LiveFeatures(
+                    bands: SIMD16(repeating: 1), level: 1,
+                    onsets: SIMD3(index == 3 ? 1 : 0, 0, 0), isTapped: true)
+                made.encodeStep(features: kick, dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let drawn = try #require(made.lastStep).draw.w
+            let farthest = FlockRenderer.particleReach * FlockRenderer.sphereRadius * (1 + drawn)
+            #expect(
+                farthest <= Float(distance) - FlockRenderer.nearPlane + 1e-5,
+                "\(farthest) at \(distance)")
+            #expect(drawn > 0)
+        }
+        // A far camera keeps all of the thump asked for; the nearest keeps a part.
+        func share(_ distance: Float) -> Float {
+            FlockRenderer.thumpShare(thump: 0.3, kick: 4, beat: 1, distance: distance)
+        }
+        #expect(share(6) == 1.2)
+        #expect(share(1.5) < 0.3 && share(1.5) > 0)
+        #expect(share(0.1) == 0)
+    }
+
     /// A different particle count changes only the light each particle adds, never how big it
     /// is drawn: the streak length and sprite radius stay, the light scales with the count.
     @Test func theCountChangesTheLightButNotTheSize() throws {

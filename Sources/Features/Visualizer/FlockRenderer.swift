@@ -49,6 +49,16 @@ final class FlockRenderer {
     static let orbDrawnRadii: Float = 16
     /// The camera's near plane, in world units from the eye.
     static let nearPlane: Float = 0.1
+    /// How far from the center, in sphere radii, a particle can stray: the far plane's reach.
+    static let particleReach: Float = 1.2
+
+    /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
+    /// what keeps the farthest particle it pushes out in front of the near plane for a camera
+    /// at `distance`, which an eye on its circle is never nearer than.
+    static func thumpShare(thump: Float, kick: Float, beat: Float, distance: Float) -> Float {
+        let room = (distance - nearPlane) / (particleReach * sphereRadius) - 1
+        return min(thump * kick * beat, max(room, 0))
+    }
     /// How often, in simulated seconds, the GPU counts the occupancy.
     static let occupancySeconds: Float = 0.5
     /// The grid's cells whose centers lie inside the sphere, as `countOccupied` finds them.
@@ -656,7 +666,9 @@ final class FlockRenderer {
             draw: SIMD4(
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
                 base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
-                t.float(.thump) * kick * beat),
+                Self.thumpShare(
+                    thump: t.float(.thump), kick: kick, beat: beat,
+                    distance: eyeDistance ?? t.float(.cameraDistance))),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? 0),
