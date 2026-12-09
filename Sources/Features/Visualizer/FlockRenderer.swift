@@ -312,6 +312,16 @@ final class FlockRenderer {
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
+        try Self.check(commands.status, commands.error, doing: "seed the particles")
+    }
+
+    /// Throws when a command buffer the GPU finished failed: a GPU can make the buffers and
+    /// still fail the work on them, which would leave the particles unseeded.
+    static func check(_ status: MTLCommandBufferStatus, _ error: Error?, doing work: String) throws
+    {
+        guard status == .error || error != nil else { return }
+        throw VisualizerError(
+            description: "The GPU couldn't \(work): " + (error.map { "\($0)" } ?? "it failed"))
     }
 
     /// Makes the buffers again for `count` particles, seeded afresh, with no trail: for a

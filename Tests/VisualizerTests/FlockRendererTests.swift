@@ -187,6 +187,17 @@ import simd
         renderer.draw(count: Self.particles / 2)
     }
 
+    /// A seed the GPU failed is a count that couldn't be made, not particles left unseeded.
+    @Test func aFailedSeedThrows() throws {
+        try FlockRenderer.check(.completed, nil, doing: "seed the particles")
+        #expect(throws: VisualizerError.self) {
+            try FlockRenderer.check(.error, nil, doing: "seed the particles")
+        }
+        #expect(throws: VisualizerError.self) {
+            try FlockRenderer.check(.completed, TuningProblem("lost"), doing: "seed the particles")
+        }
+    }
+
     @Test func theFlockStaysInItsBoundsFor600Steps() throws {
         let renderer = try renderer()
         let commands = try #require(renderer.makeCommandBuffer())
