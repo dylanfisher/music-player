@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// What the music does above the beat (ADR 0246): a breakdown and the drop that ends it, a
@@ -27,7 +28,7 @@ struct SongCues {
     static let surgeBeats: Float = 16
     /// Silence: the level under `silentLevel` for `silentSeconds`; sound after it, over
     /// `soundLevel` within `Silence.riseSeconds` of leaving it.
-    static let silentLevel: Float = 0.08
+    static let silentLevel = IntensityMix.silentLevel
     static let soundLevel: Float = 0.2
     static let silentSeconds: Float = 1.5
 

@@ -123,7 +123,7 @@ final class SongMapBuilder {
             onsets[frame] = Float(onsetCounts[frame])
             hits[frame] = Float(hitCounts[frame])
         }
-        let radius = Int(IntensityMix.smoothingSeconds * SongMap.framesPerSecond / 2)
+        let radius = Int(Double(IntensityMix.smoothingSeconds) * SongMap.framesPerSecond / 2)
         let onsetRate = centeredMean(onsets, radius: radius).map {
             $0 * Float(SongMap.framesPerSecond)
         }

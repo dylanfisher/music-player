@@ -177,7 +177,7 @@ import Testing
         if loud {
             #expect(choruses.allSatisfy { $0 > 0.8 }, "\(choruses)")
         } else {
-            #expect(choruses.allSatisfy { $0 <= Intensity.quietCeiling + 0.01 }, "\(choruses)")
+            #expect(choruses.allSatisfy { $0 <= IntensityMix.quietCeiling + 0.01 }, "\(choruses)")
         }
     }
 

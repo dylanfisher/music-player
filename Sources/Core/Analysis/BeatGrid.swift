@@ -4,14 +4,14 @@ import StrictKeys
 /// A steady beat over part of a song: `count` beats `beatSeconds` apart from `firstSeconds`,
 /// fitted to the low onsets of the whole track (ADR 0249). One tempo for the track, as dance
 /// music has; music whose beat drifts or changes fits badly and gets no grid.
-struct BeatGrid: Sendable, Equatable, Codable {
+package struct BeatGrid: Sendable, Equatable, Codable {
     /// The tempos a beat can be, as `BeatClock` folds them: 70 to 180 BPM.
-    static let shortestBeat = 60.0 / 180
-    static let longestBeat = 60.0 / 70
+    package static let shortestBeat = 60.0 / 180
+    package static let longestBeat = 60.0 / 70
     /// How near, in beats, an onset lands to the grid to be on a beat, and to a quarter of one
     /// to be on a part of it, as `BeatClock` counts them.
-    static let matchShare = 0.12
-    static let partShare = 0.04
+    package static let matchShare = 0.12
+    package static let partShare = 0.04
     /// The share of onsets that land on a beat or a part of one by chance.
     static let chanceShare = 2 * matchShare + 3 * 2 * partShare
     /// Under this confidence, or with fewer onsets on the beat, there is no grid.
@@ -71,7 +71,7 @@ struct BeatGrid: Sendable, Equatable, Codable {
         self.confidence = confidence
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try strictContainer(decoder, CodingKeys.self)
         firstSeconds = try container.decode(Double.self, forKey: .firstSeconds)
         beatSeconds = try container.decode(Double.self, forKey: .beatSeconds)

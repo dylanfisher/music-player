@@ -3,7 +3,7 @@ import StrictKeys
 
 /// What kind of music a whole track is, each measure 0 to 1, from its map (ADR 0249): known
 /// from the first second of playing, where the live measures take tens of seconds.
-struct SongCharacter: Sendable, Equatable, Codable {
+package struct SongCharacter: Sendable, Equatable, Codable {
     /// Few hits, no steady beat, a low level and little bass, as the visualizer's `Calm` scores
     /// a moment; here over the whole track, counting only hard onsets, since an ambient texture
     /// flickers with soft ones, and leaning on them and the beat more than on the level, since
@@ -19,8 +19,8 @@ struct SongCharacter: Sendable, Equatable, Codable {
     /// The hits a second at which the music isn't calm at all, and `Calm`'s level and low bands
     /// that go from calm to not (ADR 0247).
     static let busyHits: Float = 3
-    static let quietLevel: ClosedRange<Float> = 0.55...0.8
-    static let quietLow: ClosedRange<Float> = 0.35...0.7
+    package static let quietLevel: ClosedRange<Float> = 0.55...0.8
+    package static let quietLow: ClosedRange<Float> = 0.35...0.7
     /// The low bands and hits a second of the intense parts that go from soft to hard.
     static let hardLow: ClosedRange<Float> = 0.45...0.75
     static let hardHits: ClosedRange<Float> = 1...4
@@ -43,7 +43,7 @@ struct SongCharacter: Sendable, Equatable, Codable {
         self.pace = pace
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try strictContainer(decoder, CodingKeys.self)
         calm = try container.decode(Float.self, forKey: .calm)
         hardness = try container.decode(Float.self, forKey: .hardness)

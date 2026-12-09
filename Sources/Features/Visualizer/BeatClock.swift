@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// The beat under the music, from the low onsets (ADR 0246): its tempo and where in the beat
@@ -22,13 +23,13 @@ import Foundation
 struct BeatClock {
     static let defaultSeconds: Float = 0.5
     /// The tempos it folds an interval into, as beat lengths: 180 down to 70 BPM.
-    static let shortestBeat: Float = 60.0 / 180
-    static let longestBeat: Float = 60.0 / 70
+    static let shortestBeat = Float(BeatGrid.shortestBeat)
+    static let longestBeat = Float(BeatGrid.longestBeat)
     /// How near, in beats, an onset must land to the beat grid to count as on it.
-    static let matchShare: Float = 0.12
+    static let matchShare = Float(BeatGrid.matchShare)
     /// The same for an interval that is a part of a beat, as a share of the whole beat: under
     /// half the width of a quarter, so the grid's parts don't cover every interval.
-    static let partShare: Float = 0.04
+    static let partShare = Float(BeatGrid.partShare)
     /// The grid's finest division.
     static let partsPerBeat: Float = 4
     /// How near folded intervals must come to their median to agree on a tempo.

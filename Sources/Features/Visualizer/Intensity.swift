@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// How intense this part of the song is, 0 to 1 (ADR 0246, ADR 0247): a mix of the level, the low
@@ -10,27 +11,9 @@ import Foundation
 /// measuring over, but what is shown eases from where it was, so no value jumps. Values in,
 /// values out.
 struct Intensity {
-    static let smoothingSeconds: Float = 3
     static let swellSeconds: Float = 1
     static let fastRiseSeconds: Float = 0.15
     static let fastFallSeconds: Float = 2
-    /// The onsets a second, of all three groups, that count as dense.
-    static let denseOnsets: Float = 8
-    /// The onsets weigh as much as the level: the owner's ambient tracks are as loud as the
-    /// rest and only their onsets tell them apart.
-    static let levelShare: Float = 0.35
-    static let lowShare: Float = 0.3
-    static let onsetShare: Float = 0.35
-    /// The mix at which the absolute cap starts to lift, and where it is gone: the owner's
-    /// ambient tracks mix about 0.5 and 0.62, "Breathe" 0.47 in its quiet parts to 0.75, and
-    /// hard techno about 0.94.
-    static let quietMix: Float = 0.55
-    static let loudMix: Float = 0.75
-    /// The cap on the quietest mix: there the track's loudest part reads this much.
-    static let quietCeiling: Float = 0.3
-    /// The span between the track's lowest and highest at which the range is trusted fully;
-    /// below it the value leans on the absolute mix, as it does when a track starts.
-    static let trustedSpan: Float = 0.08
     /// The range follows the 3 s mix, from this long after the first sound: by then the level
     /// and bands, started from the first sound, have settled, and the onset rate mostly has.
     /// The fast mix would put a single kick at the top of the track.
@@ -100,7 +83,7 @@ struct Intensity {
                 heard = true
                 self.level = level
                 self.low = low
-                let first = Self.levelShare * level + Self.lowShare * low
+                let first = IntensityMix.mix(level: level, low: low, onsetRate: 0)
                 mix = first
                 swellMix = first
                 fastMix = first
@@ -109,16 +92,15 @@ struct Intensity {
                 trough = first
             }
         }
-        let share = SongCues.share(dt, Self.smoothingSeconds)
+        let share = SongCues.share(dt, IntensityMix.smoothingSeconds)
         self.level += (level - self.level) * share
         self.low += (low - self.low) * share
         onsetCount =
-            onsetCount * exp(-dt / Self.smoothingSeconds)
-            + Float(isTapped ? onsets : 0) / Self.smoothingSeconds
+            onsetCount * exp(-dt / IntensityMix.smoothingSeconds)
+            + Float(isTapped ? onsets : 0) / IntensityMix.smoothingSeconds
         onsetRate += (onsetCount - onsetRate) * share
-        let dense = Self.onsetShare * min(onsetRate / Self.denseOnsets, 1)
-        let now = Self.levelShare * level + Self.lowShare * low + dense
-        mix = Self.levelShare * self.level + Self.lowShare * self.low + dense
+        let now = IntensityMix.mix(level: level, low: low, onsetRate: onsetRate)
+        mix = IntensityMix.mix(level: self.level, low: self.low, onsetRate: onsetRate)
         swellMix += (now - swellMix) * SongCues.share(dt, Self.swellSeconds)
         let fastSeconds = now > fastMix ? Self.fastRiseSeconds : Self.fastFallSeconds
         fastMix += (now - fastMix) * SongCues.share(dt, fastSeconds)
@@ -156,12 +138,10 @@ struct Intensity {
     /// `mix` between the track's lowest and highest, leaning on the absolute mix while the
     /// range is narrow, then capped by the absolute mix.
     private func scaled(_ mix: Float) -> Float {
-        let absolute = min(max((mix - Self.quietMix) / (Self.loudMix - Self.quietMix), 0), 1)
-        let ceiling = Self.quietCeiling + (1 - Self.quietCeiling) * absolute
-        guard let lowest, let highest else { return absolute * ceiling }
-        let span = highest - lowest
-        let relative = span > 1e-6 ? min(max((mix - lowest) / span, 0), 1) : absolute
-        let trust = min(span / Self.trustedSpan, 1)
-        return (relative * trust + absolute * (1 - trust)) * ceiling
+        // With no range yet, a span of none leans wholly on the absolute mix.
+        guard let lowest, let highest else {
+            return IntensityMix.scaled(mix, lowest: mix, highest: mix)
+        }
+        return IntensityMix.scaled(mix, lowest: lowest, highest: highest)
     }
 }

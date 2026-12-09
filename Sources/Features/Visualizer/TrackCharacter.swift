@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// The track's character (ADR 0247, ADR 0248): how hard, how fast, how much its drops matter and
@@ -90,8 +91,8 @@ struct TrackCharacter {
     /// since a slow drone's pulse locks it too.
     static let busyOnsets: ClosedRange<Float> = 2.5...5.5
     /// Between these the level and the low bands go from calm to not.
-    static let quietLevel: ClosedRange<Float> = 0.55...0.8
-    static let quietLow: ClosedRange<Float> = 0.35...0.7
+    static let quietLevel = SongCharacter.quietLevel
+    static let quietLow = SongCharacter.quietLow
     /// Between these the level, the low bands, the onset rate and a locked tempo go from soft
     /// to hard.
     static let hardLevel: ClosedRange<Float> = 0.6...0.9
