@@ -1143,6 +1143,39 @@ Decided up front, each recorded in its part's ADR:
         note does something the eye can tie to the key: its place across the frame by
         pitch, its light by how hard, fading as the note decays. Dropped, with the reason
         in the ADR, if the notes read wrong on the track.
+- [ ] **99o. A bust in the flock, a spike** (ADR 0254). The owner, on 2026-12-09: shapes
+      that "represent e.g. faces, statue busts, etc, but in gestural ways that don't
+      repeat ... classical roman statues, busts, etc. that look 3d, sometimes looking at it
+      from front, back, side, etc. kind of an ode to humans". This phase answers one
+      question before any more is built: does a face read in the flock at all, and does a
+      gestural drawing of it look like a sketch or like noise? Kept or dropped by the
+      owner's eye on stills and a recording; the ADR says which and why.
+      - **One scan**: the Smithsonian's plaster bust of Rutherford B. Hayes by Olin Levi
+        Warner, 1876 (National Portrait Gallery, NPG.76.27), CC0, 75k vertices. It's a
+        19th-century portrait bust, not a Roman one; it stands in until the license of a
+        Roman scan is settled. The Scan the World scans of Roman busts are CC BY-NC-SA 4.0
+        where a license could be read (the Bust of Marius, Zenodo record 20227306): a point
+        cloud made from one would be an adaptation under the same license, and that needs
+        the owner's decision before it ships.
+      - **The point cloud**: a tool samples the mesh once into about 100,000 points, each
+        with its surface normal and how sharply the surface bends there, into a small file
+        the app bundles. Not a dependency, but a new bundled asset: the owner agrees to it
+        before it lands.
+      - **A Bust formation**: a share of the particles, set by a parameter, each pulled to
+        a point of the cloud, as the other formations pull to theirs; the rest flock on, so
+        the bust emerges from the flock and leaves into it. The bust turns slowly and the
+        camera sees it from the front, the side and the back in turn.
+      - **Gestural**: the particles go only to the points where the surface bends sharply
+        (the brow, the nose, the lips, the hair, the edge of the bust) and to the
+        silhouette from where the camera stands, so it reads as strokes rather than a
+        filled surface, and the drawing changes as the bust turns. A different subset of
+        points each time it forms, so no two showings match.
+      - **Not in this phase**: procedural heads, more scans, a morph between busts, the
+        director bringing the bust in by the music, a bust tied to the voice. Each waits on
+        the answer.
+      - Checked at 1 and 2 million particles, in mono and in the hues, with and without
+        trails: stills from the front, the side and the back, a recording, and the GPU's
+        time against the field without the bust (budget: under 0.5 ms more at 2 million).
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
