@@ -22,9 +22,22 @@ struct BeatGrid: Sendable, Equatable, Codable {
     static let windowSeconds = 8.0
     static let windowStepSeconds = 4.0
     static let tempoStepBPM = 0.25
-    /// A faster tempo whose windows score this share of the best is the beat, and the best
-    /// its half.
+    /// A faster tempo whose windows score this share of the best, and whose added beats (the
+    /// ones between the best's) hold peaks (`addedShare` as many as the best's own beats, at least `addedStrength` as
+    /// strong), is the beat, and the best its half: a bass note between kicks fills the
+    /// double's beats, but a kick is not what it is.
     static let fasterShare = 0.85
+    static let addedStrength: Float = 0.6
+    static let addedShare = 0.85
+    /// A grid at half the best tempo that scores this share of it, as one with notes between
+    /// its beats does, is the beat unless those notes are as strong as its own.
+    static let slowerShare = 0.6
+    /// Dance music sits in this range, so a tempo outside it gives way to its half or double
+    /// inside it when that scores this share of it.
+    static let usualBPM = 90.0...140.0
+    static let usualShare = 0.9
+    /// A window that fixes the phase has at least this many peaks.
+    static let anchorPeaks = 8
     /// A peak of the low flux that can be a beat: at least the flux of a fifth of the scale's
     /// rise in one band, as an onset needs, and this many times the mean flux over
     /// `meanSeconds` on either side.
@@ -82,6 +95,7 @@ struct BeatGrid: Sendable, Equatable, Codable {
         let meanReach = Int(meanSeconds / hopSeconds)
         let means = centeredMean(flux, radius: meanReach)
         var peaks: [Double] = []
+        var strengths: [Float] = []
         for index in flux.indices where flux[index] >= leastPeakFlux {
             guard flux[index] >= peakOverMean * means[index] else { continue }
             let window = max(0, index - reach)...min(flux.count - 1, index + reach)
@@ -90,14 +104,19 @@ struct BeatGrid: Sendable, Equatable, Codable {
                 flux[$0] < flux[index] || (flux[$0] == flux[index] && $0 >= index)
             }) {
                 peaks.append(firstSeconds + Double(index) * hopSeconds)
+                strengths.append(flux[index])
             }
         }
-        guard peaks.count >= minimumOnBeat, let beat = tempo(of: peaks) else { return nil }
+        guard peaks.count >= minimumOnBeat, let beat = tempo(of: peaks, strengths: strengths) else {
+            return nil
+        }
         return fitted(peaks, beatSeconds: beat.seconds, anchor: beat.anchor)
     }
 
     /// The beat length whose grid the most windows' onsets fill, and an onset on its beat.
-    private static func tempo(of onsets: [Double]) -> (seconds: Double, anchor: Double)? {
+    private static func tempo(of onsets: [Double], strengths: [Float]) -> (
+        seconds: Double, anchor: Double
+    )? {
         let candidates = stride(from: 70.0, through: 180.0, by: tempoStepBPM).map { 60 / $0 }
         var totals = [Double](repeating: 0, count: candidates.count)
         var windows: [ArraySlice<Double>] = []
@@ -117,21 +136,66 @@ struct BeatGrid: Sendable, Equatable, Codable {
             }
         }
         var best = totals.indices.max { totals[$0] < totals[$1] }!
-        while true {
-            let half = candidates[best] / 2
-            let near = candidates.indices.filter { abs(candidates[$0] - half) < 0.03 * half }
-            guard let faster = near.max(by: { totals[$0] < totals[$1] }),
-                totals[faster] >= fasterShare * totals[best]
-            else { break }
+        func nearest(to beat: Double) -> Int? {
+            candidates.indices.filter { abs(candidates[$0] - beat) < 0.03 * beat }
+                .max { totals[$0] < totals[$1] }
+        }
+        func bestWindow(_ beat: Double) -> (share: Double, anchor: Double)? {
+            let enough = windows.filter { $0.count >= anchorPeaks }
+            return (enough.isEmpty ? windows : enough).map { filled($0, beatSeconds: beat) }
+                .max { $0.share < $1.share }
+        }
+        // A grid whose double scores best because notes between its beats fill that double.
+        while let slower = nearest(to: candidates[best] * 2),
+            totals[slower] >= slowerShare * totals[best],
+            let anchor = bestWindow(candidates[slower])?.anchor,
+            !addsBeats(onsets, strengths, beatSeconds: candidates[slower], anchor: anchor)
+        {
+            best = slower
+        }
+        while let faster = nearest(to: candidates[best] / 2),
+            totals[faster] >= fasterShare * totals[best],
+            let anchor = bestWindow(candidates[best])?.anchor,
+            addsBeats(onsets, strengths, beatSeconds: candidates[best], anchor: anchor)
+        {
             best = faster
         }
+        if !usualBPM.contains(60 / candidates[best]) {
+            for neighbor in [nearest(to: candidates[best] / 2), nearest(to: candidates[best] * 2)] {
+                if let neighbor, usualBPM.contains(60 / candidates[neighbor]),
+                    totals[neighbor] >= usualShare * totals[best]
+                {
+                    best = neighbor
+                    break
+                }
+            }
+        }
         let beat = candidates[best]
-        guard
-            let window = windows.max(by: {
-                filled($0, beatSeconds: beat).share < filled($1, beatSeconds: beat).share
-            })
-        else { return nil }
-        return (beat, filled(window, beatSeconds: beat).anchor)
+        guard let window = bestWindow(beat) else { return nil }
+        return (beat, window.anchor)
+    }
+
+    /// Whether the peaks between the beats of a grid `beatSeconds` apart through `anchor` are
+    /// as strong as those on them, so that grid's double is the beat and not its half.
+    private static func addsBeats(
+        _ onsets: [Double], _ strengths: [Float], beatSeconds: Double, anchor: Double
+    ) -> Bool {
+        var on: [Float] = []
+        var between: [Float] = []
+        for (onset, strength) in zip(onsets, strengths) {
+            var phase = ((onset - anchor) / beatSeconds).truncatingRemainder(dividingBy: 1)
+            if phase < 0 { phase += 1 }
+            if min(phase, 1 - phase) < matchShare {
+                on.append(strength)
+            } else if abs(phase - 0.5) < matchShare {
+                between.append(strength)
+            }
+        }
+        guard !on.isEmpty, Double(between.count) >= addedShare * Double(on.count) else {
+            return false
+        }
+        let mean = { (values: [Float]) in values.reduce(0, +) / Float(values.count) }
+        return mean(between) >= addedStrength * mean(on)
     }
 
     /// How well a grid at the phase that fills most fits `window`'s peaks: the geometric mean

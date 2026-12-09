@@ -153,3 +153,19 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
     #expect(abs((arrival?.startSeconds ?? 0) - 130) < 60, "\(describe(map))")
     #expect(map.sections.compactMap(\.arrivalRank).sorted().first == 1)
 }
+
+/// A kick at 85 BPM with a bass note between every other pair of kicks is 85 BPM, not 170: the notes
+/// between fill the double's beats but aren't beats.
+@Test func anOffBeatBassNoteDoesNotDoubleTheTempo() throws {
+    var audio = SongAudio(seconds: 62)
+    let beat = 60.0 / 85
+    for (index, kick) in stride(from: 0.3, to: 61, by: beat).enumerated() {
+        audio.kick(at: kick, gain: 0.5)
+        if index % 2 == 0 {
+            audio.tone(70, from: kick + beat / 2, to: kick + beat / 2 + 0.25, gain: 0.12)
+        }
+    }
+    let map = audio.map
+    let grid = try #require(map.beats, "\(describe(map))")
+    #expect(abs(grid.bpm - 85) < 0.2, "\(describe(map))")
+}
