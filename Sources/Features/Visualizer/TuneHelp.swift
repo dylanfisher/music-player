@@ -225,6 +225,18 @@ extension Tune {
         case .calmSlowing:
             "How much a calm track slows everything: few onsets, no steady beat, quiet. At "
                 + "0.6 a fully calm track moves at 40% of the pace."
+        case .planFromMap:
+            "With the song's map, read from the file when a track starts, the director knows "
+                + "the whole track: its character and range from the first second, the beat "
+                + "from the first kick, and its drops, which it prepares and bursts on. Off, it "
+                + "judges only what it has heard, as it does before the map is ready."
+        case .planLead:
+            "How many beats before a drop the picture gathers, dims and slows, or seconds "
+                + "for music with no steady beat; twice as long where the genre is known for "
+                + "its drops."
+        case .arrivalSwell:
+            "How far the whole field widens, brightens and speeds up when a track with no "
+                + "drops reaches one of its two largest rises."
         case .particles:
             "How many particles there are: the device's tier, or a fixed count up to 5 "
                 + "million. More looks finer and costs more GPU time; the size stays."

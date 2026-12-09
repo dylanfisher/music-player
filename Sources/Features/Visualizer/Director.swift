@@ -43,6 +43,8 @@ struct Director {
         case unclump(PhraseEvent)
         case look(Formation)
         case bar
+        /// A calm track's planned rise: the whole field widens and brightens.
+        case swell
 
         var description: String {
             switch self {
@@ -53,6 +55,7 @@ struct Director {
             case .unclump(let event): "unclump: \(event.rawValue)"
             case .look(let formation): "look: \(formation.rawValue)"
             case .bar: "bar"
+            case .swell: "swell"
             }
         }
     }
@@ -166,6 +169,27 @@ struct Director {
     static let returnBeats = 4
     static let returnJump: Float = 0.2
     static let lullSeconds: Float = 30
+    /// With the song's map (ADR 0249): a planned drop's burst where the genre is known for
+    /// its drops is this much larger and cuts to its new look in a beat; the kick before the
+    /// section the strongest material is held for is this share of its weight; a long
+    /// section changes look on a phrase's downbeat after between `slowestLook` and
+    /// `fastestLook` seconds, by the pace, and a calm track's never does.
+    static let dropLedBurst: Float = 1.4
+    static let heldKick: Float = 0.8
+    static let slowestLook: Float = 120
+    static let fastestLook: Float = 30
+    /// A swell rises over `swellRiseSeconds` and fades over `swellSeconds`; at its full size
+    /// it widens the spread by `swellSpread` and raises the light and top speed by the stops.
+    static let swellRiseSeconds: Float = 1
+    static let swellSeconds: Float = 6
+    static let swellSpread: Float = 0.3
+    static let swellLight: Float = 0.8
+    static let swellSpeed: Float = 0.5
+    /// Over a faded ending the top speed falls by up to this share, the light by up to this
+    /// many stops, and the spread widens by up to this much.
+    static let windDownSpeed: Float = 0.5
+    static let windDownLight: Float = 1
+    static let windDownSpread: Float = 0.3
     /// The wanderers: one for each value moved, and the last for the drift's rate.
     static let wanderers = 16
     static let phraseEvents = PhraseEvent.allCases
@@ -176,6 +200,17 @@ struct Director {
     private(set) var character = TrackCharacter()
     private(set) var log: DirectorLog
     private(set) var looks = LookDirector()
+    /// The plan from the song's map, once the app hands it over, for this track only.
+    private(set) var plan: SongPlan?
+    /// Whether the last step planned from the map, for the log.
+    private var wasPlanning = false
+    /// Whether the takeover is held back for the strongest section, this step.
+    private var heldBack = false
+    /// A planned swell, and the size it fades from.
+    private var swell: Float = 0
+    private var swellAim: Float = 0
+    /// Seconds since the last change of look.
+    private var sinceLook: Float = 0
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts.
     private(set) var phraseBeats = PhraseLength.beats16.beats
@@ -270,6 +305,7 @@ struct Director {
         if let seed { random = SeededRandom(seed: seed) }
         intensity.startTrack()
         cues = SongCues()
+        plan = nil
         character.start(track)
         trackSeconds = 0
         peak = 0
@@ -285,17 +321,41 @@ struct Director {
         loggedTraits = character.traits
     }
 
+    /// The song's map for the track now (ADR 0249): from the next step with a position, the
+    /// director plans from it.
+    mutating func useMap(_ map: SongMap) {
+        let made = SongPlan(map: map, families: character.families, phraseBeats: phraseBeats)
+        plan = made
+        note("map: " + made.summary)
+    }
+
     /// Writes `text` to the log at the time and beat now.
     mutating func note(_ text: String) {
         log.add(text, seconds: trackSeconds, beat: clock.beats)
     }
 
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy` counted, and
-    /// the panel's values `base`.
+    /// the panel's values `base`; `position`, the seconds into the track played now, lets it
+    /// plan from the map.
     mutating func step(
-        features: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues
+        features: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues,
+        position: Double? = nil
     ) -> Direction {
         var direction = Direction(base: base)
+        let planning = plan != nil && position != nil && base.isOn(.planFromMap)
+        if planning != wasPlanning {
+            wasPlanning = planning
+            note(planning ? "planning from the map" : "live, without the map")
+        }
+        var planned = SongPlan.Step()
+        if planning, let position {
+            planned = plan!.advance(to: position, dt: dt, leadBeats: base.float(.planLead))
+            if planned.sought { note(String(format: "at %.1f s in the map", position)) }
+        }
+        let grid = planning ? plan?.map.beats : nil
+        let gridBeat = position.flatMap { position in grid.flatMap { _ in plan?.beat(at: position) }
+        }
+        heldBack = planning && position.map { plan!.holdsBack(at: $0) } == true
         let tapped = features.isTapped
         let onsets = tapped ? features.onsets : .zero
         // The first step tapped only notes the onsets: a pulse still decaying from before
@@ -318,7 +378,14 @@ struct Director {
             quietFor = !tapped || features.level < SongCues.silentLevel ? quietFor + dt : 0
         }
         isIdle = !tapped || quietFor >= Self.idleSeconds
-        var began = clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
+        // With a grid the beat is the map's from its first beat; the live onsets still say
+        // whether a kick is sounding.
+        var began =
+            if let grid, let gridBeat {
+                clock.follow(beat: gridBeat, beatSeconds: Float(grid.beatSeconds))
+            } else {
+                clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
+            }
         let beat = clock.beatSeconds
         if dt > 0 {
             sinceLow = lowRose ? 0 : sinceLow + dt
@@ -329,19 +396,22 @@ struct Director {
             beatSeconds: beat, dt: dt)
         intensity.advance(
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
-            dt: dt)
+            range: planning ? plan?.range : nil, dt: dt)
         character.advance(
             TrackCharacter.Heard(
                 onsetRate: intensity.onsetRate, isLocked: clock.isLocked, bpm: clock.bpm,
                 level: tapped ? features.level : 0, low: tapped ? low : 0,
                 span: intensity.span, drops: drops),
             fast: intensity.fast, slowing: base.float(.calmSlowing), beatSeconds: beat,
-            isIdle: isIdle, dt: dt)
+            isIdle: isIdle, mapped: planning ? plan?.traits : nil, dt: dt)
         if dt > 0 {
             seconds += dt
             trackSeconds += dt
             sinceBurst += dt
             sinceDrop += dt
+            sinceLook += dt
+            swellAim *= exp(-dt / Self.swellSeconds)
+            swell += (swellAim - swell) * SongCues.share(dt, Self.swellRiseSeconds)
             loosenFor = max(loosenFor - dt, 0)
             accent *= exp(-dt / (0.25 * beat))
             comebackAim *= exp(-dt / (Self.comebackBeats * beat))
@@ -390,23 +460,41 @@ struct Director {
         }
         // Where drops matter, a drop's burst is the largest there is, with the thump.
         let heavy = TrackCharacter.smooth(traits.drops, Self.dropHeavy)
-        func burst(_ reason: BurstReason) {
+        let dropLed = plan?.dropLed == true
+        // A planned drop is sized by its rank, the largest drop the largest burst, and leaves
+        // the plainly different look of its section at once: a takeover for the largest.
+        func burst(_ reason: BurstReason, planned: SongPlan.Event? = nil) {
+            let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             direction.burst =
-                base.float(.directorBurst) * (reason == .drop ? 1 + heavy : 1)
-            if reason == .drop { dropKick = heavy }
+                base.float(.directorBurst) * (reason == .drop ? 1 + heavy : 1) * size
+            if reason == .drop { dropKick = heavy * min(size, 1) }
             sinceBurst = 0
             event = .burst(reason)
-            note(String(format: "burst: %@, fast intensity %.2f", reason.rawValue, fast))
+            note(
+                String(
+                    format: "burst: %@, fast intensity %.2f",
+                    planned?.description ?? reason.rawValue,
+                    fast))
             // The picture after a burst is another one: a new look over the scatter, a jump
             // of hue, and it stands for the next section's change. A section's downbeat that
             // just changed the look has done it. The orbs may change count at once under it.
-            if clock.beats - lookBeat >= Self.barBeats {
+            if let planned {
+                changeLook(
+                    .burst, over: dropLed ? beat : base.float(.burstSeconds), base: base,
+                    takeover: planned.size >= 1 ? true : nil)
+                orbsAtOnce = true
+            } else if clock.beats - lookBeat >= Self.barBeats {
                 changeLook(.burst, over: base.float(.burstSeconds), base: base)
                 orbsAtOnce = true
             }
             hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
         }
-        func mayBurst() -> Bool { !isIdle && sinceBurst >= Float(Self.burstBeats) * beat }
+        // With the map, a live burst is one it vouches for: in an intense part of a track with
+        // drops, away from every planned one.
+        let vouched = !planning || position.map { plan!.allowsLiveBurst(at: $0) } == true
+        func mayBurst() -> Bool {
+            !isIdle && vouched && sinceBurst >= Float(Self.burstBeats) * beat
+        }
 
         // A rise of the music within about two beats: the beat coming back, a track starting
         // loud. The dynamics follow it at once; it bursts when what comes is intense.
@@ -450,7 +538,8 @@ struct Director {
                 sinceDrop = 0
                 // A drop starts a phrase in nearly all dance music, so the count moves to make
                 // it one.
-                if clock.align(to: phraseBeats) { began = true }
+                // The map's grid already counts them.
+                if grid == nil, clock.align(to: phraseBeats) { began = true }
             }
             let steady = kickRate * beat >= Self.steadyKick
             // An outro's kick after a fall of a few beats isn't a drop: the breakdown must
@@ -478,26 +567,70 @@ struct Director {
             kickRate = 0
         case nil: break
         }
+        if let fired = planned.fired, !isIdle {
+            comebackAim = 1
+            switch fired.kind {
+            case .drop: burst(.drop, planned: fired)
+            case .arrival:
+                swellAim = max(swellAim, fired.size * base.float(.arrivalSwell))
+                event = .swell
+                note("swell: \(fired.description)")
+            }
+        }
+        if let coming = planned.announced, let position {
+            let left = coming.seconds - position
+            note(
+                grid.map {
+                    "\(coming.description) in \(Int((left / $0.beatSeconds).rounded())) beats"
+                } ?? String(format: "%@ in %.0f s", coming.description, left))
+        }
+        if let index = planned.entered, let plan {
+            let section = plan.map.sections[index]
+            note(
+                String(
+                    format: "section %d of %d: %@, intensity %.2f", index + 1,
+                    plan.map.sections.count, section.kind.rawValue, section.intensity))
+        }
         if let occupancy, occupancy < base.float(.clumpOccupancy), dt > 0 {
             clumpedFor += dt
         } else if dt > 0 {
             clumpedFor = 0
         }
 
+        // Calm music eases between looks over two bars, hard music over half of one.
+        let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
+        // With the map a look changes where a section starts, unless the event that opens it
+        // changes it.
+        if let index = planned.entered,
+            plan?.events.contains(where: { $0.section == index }) != true,
+            sinceLook >= Float(Self.barBeats) * beat
+        {
+            changeLook(.section, over: lookEase, base: base)
+            event = event ?? .look(looks.look.formation)
+        }
+        let withinSection =
+            traits.calm > LookDirector.calmLooks
+            ? Float.infinity
+            : Self.slowestLook - (Self.slowestLook - Self.fastestLook) * traits.pace
         if began {
             let count = clock.beats
-            // Calm music eases between looks over two bars, hard music over half of one.
-            let ease = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
             if looks.look.formation == .takeover, count % phraseBeats == 0,
                 count - lookBeat >= Self.takeoverBeats
             {
                 // A takeover ends on a downbeat, gathering to a shape that fills the frame;
                 // a calm track's takeover gathers over its slow ease, with no snap.
                 let calm = traits.calm > LookDirector.calmLooks
-                changeLook(.gather, over: calm ? ease : Self.gatherBeats * beat, base: base)
+                changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
+            } else if planning {
+                // A long section changes look within it on a phrase's downbeat, at the pace's
+                // rate: hard music one axis, the rest its formation.
+                if count % phraseBeats == 0, sinceLook >= withinSection {
+                    changeLook(hardCut > 0.5 ? .cut : .section, over: lookEase, base: base)
+                    event = event ?? .look(looks.look.formation)
+                }
             } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
-                changeLook(.section, over: ease, base: base)
+                changeLook(.section, over: lookEase, base: base)
                 event = event ?? .look(looks.look.formation)
             } else if hardCut > 0.5, count % phraseBeats == 0, count - lookBeat >= phraseBeats {
                 // Hard music cuts on phrases: a new formation every other one, one other axis
@@ -577,8 +710,14 @@ struct Director {
         breakdownSeconds = cues.isBreakdown ? breakdownSeconds + dt : 0
         // Where drops matter, a build gathers, dims and slows the flock toward its drop, and
         // lets go over a beat after it.
-        build.target = min(breakdownSeconds / (Self.buildBeats * beat), 1) * heavy
-        build.value = build.target > build.value ? build.target : build.value
+        // With the map the build is the preparation for the next planned event, which rises
+        // over a beat, so a map arriving partway through one doesn't snap it.
+        if planning {
+            build.target = planned.prepare
+        } else {
+            build.target = min(breakdownSeconds / (Self.buildBeats * beat), 1) * heavy
+            build.value = build.target > build.value ? build.target : build.value
+        }
         build.step(SongCues.share(dt, beat))
         let shownShare = SongCues.share(dt, 2)
         shown.hardness += (traits.hardness - shown.hardness) * shownShare
@@ -595,6 +734,7 @@ struct Director {
         highs.step(SongCues.share(dt, 1))
 
         let fade = min(seconds / Self.easeInSeconds, 1)
+        let wind = planning ? position.map { plan!.windDown(at: $0) } ?? 0 : 0
         let depth = base.float(.driftDepth) * fade
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
@@ -633,12 +773,14 @@ struct Director {
             .spread,
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
                 + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
-                - Self.buildGather * build.value)
+                - Self.buildGather * build.value + Self.swellSpread * swell
+                + Self.windDownSpread * wind)
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5)
                 * exp2(base.float(.dynamicSpeed) * (2 * fieldDrive - 1) * fade)
-                * pace * (1 - Self.buildSlow * build.value))
+                * pace * (1 - Self.buildSlow * build.value) * exp2(Self.swellSpeed * swell)
+                * (1 - Self.windDownSpeed * wind))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
@@ -686,13 +828,16 @@ struct Director {
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
             * (1 - Self.buildDim * build.value)
+            * exp2(Self.swellLight * swell - Self.windDownLight * wind)
         // A quiet part's shocks are weak, and its kick barely shows; a calm track has no
         // shocks to speak of, a hard one the hardest kick; a drop where drops matter thumps.
         let soft = 1 - 0.8 * shown.calm
         direction.shockScale = (1 - base.float(.dynamicShocks) * (1 - drive)) * soft
         direction.shock *= direction.shockScale
+        // The hardest kick is kept for the strongest section.
         direction.kick = max(
-            drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft, dropKick)
+            drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft
+                * (heldBack ? Self.heldKick : 1), dropKick)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
         direction.look = LookFrame(
@@ -710,12 +855,14 @@ struct Director {
 
     /// Changes the look for `reason`, eased over `seconds`.
     private mutating func changeLook(
-        _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues
+        _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
+        takeover: Bool? = nil
     ) {
         looks.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            random: &random)
+            takeover: takeover ?? (heldBack ? false : nil), random: &random)
         lookBeat = clock.beats
+        sinceLook = 0
         note("look: \(looks.look.description), \(reason.rawValue)")
     }
 
@@ -792,6 +939,9 @@ struct Director {
             "last " + (lastEvent?.description ?? "–"),
         ]
     }
+
+    /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.
+    var preparation: Float { build.value }
 
     /// The fast intensity `lullHeld` of the last `lullBeats` beats stayed under.
     private func lullLevel() -> Float { beatFast.sorted()[Self.lullHeld - 1] }

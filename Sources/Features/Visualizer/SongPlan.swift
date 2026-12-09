@@ -1,0 +1,223 @@
+import Analysis
+import Foundation
+
+/// What the director knows ahead from the song's map (ADR 0249): the events it plans, the
+/// drops and a track's largest rises where it has no drops, each at its first beat; the
+/// section of greatest weight, which it holds its strongest material for; whether the track
+/// fades out; the beat count the grid gives; and the range and character to read the music
+/// on. `advance(to:)` follows the played position, never a clock of its own, so a seek moves
+/// it, and says what the position crossed. Values in, values out.
+struct SongPlan {
+    /// A planned moment.
+    struct Event: Equatable {
+        enum Kind: Equatable {
+            /// A drop, by its rank among the track's drops, 1 the largest: a burst.
+            case drop(rank: Int)
+            /// A rise of a track with no drops, by its rank: a swell of the whole field.
+            case arrival(rank: Int)
+        }
+
+        var kind: Kind
+        /// Its first beat, or the section's start with no grid.
+        var seconds: Double
+        var section: Int
+        /// Its size, 1 for the largest.
+        var size: Float
+
+        var isDrop: Bool { if case .drop = kind { true } else { false } }
+
+        var description: String {
+            switch kind {
+            case .drop(let rank): "drop #\(rank)"
+            case .arrival(let rank): "arrival #\(rank)"
+            }
+        }
+    }
+
+    /// What one step of the position crossed.
+    struct Step {
+        /// A section played into, not sought into.
+        var entered: Int?
+        /// An event whose first beat the position reached this step.
+        var fired: Event?
+        /// An event whose preparation began this step.
+        var announced: Event?
+        /// How far into the preparation for the next event the position is, 0 to 1, times
+        /// its size.
+        var prepare: Float = 0
+        /// Whether the position jumped, a seek or the plan's first step.
+        var sought = false
+    }
+
+    /// The arrivals that swell, by rank, in a track with no drops.
+    static let swellRanks = 2
+    /// The size of every drop or arrival but the largest.
+    static let lesserSize: Float = 0.6
+    /// A position that moves further than this past the step's time has jumped.
+    static let jumpSeconds = 0.5
+    /// A live burst needs a section the map calls a drop or main part at least this intense,
+    /// and no planned event within `liveBurstBeats` beats, or seconds with no grid.
+    static let liveBurstIntensity: Float = 0.6
+    static let liveBurstBeats = 32.0
+    /// A track fades out when it ends on an outro and its last seconds are under this share of
+    /// the part before.
+    static let fadeSeconds = 3.0
+    static let fadeShare: Float = 0.5
+
+    let map: SongMap
+    let events: [Event]
+    /// The section the strongest material is held for: the largest drop's, or the largest
+    /// arrival's.
+    let topSection: Int?
+    let fadesOut: Bool
+    /// Whether the tags name a genre known for its drops, which are prepared longer and hit
+    /// harder.
+    let dropLed: Bool
+    let range: (lowest: Float, highest: Float)
+    let traits: TrackCharacter.Traits
+    /// Added to the grid's beat index, so the largest event's beat starts a phrase.
+    private let beatOffset: Int
+    private var position: Double?
+    private var section = 0
+    private var announcedEvent: Int?
+
+    /// The plan of `map`, a track whose tags named `families`, with phrases of `phraseBeats`.
+    init(map: SongMap, families: [GenreFamily], phraseBeats: Int) {
+        self.map = map
+        let sections = map.sections
+        let hasDrops = sections.contains { $0.dropRank != nil }
+        let grid = map.beats
+        func firstBeat(_ seconds: Double) -> Double {
+            grid.map { $0.seconds(ofBeat: $0.nearestBeat(to: seconds)) } ?? seconds
+        }
+        events = sections.indices.compactMap { index in
+            let section = sections[index]
+            if let rank = section.dropRank {
+                return Event(
+                    kind: .drop(rank: rank), seconds: firstBeat(section.startSeconds),
+                    section: index, size: rank == 1 ? 1 : Self.lesserSize)
+            }
+            if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
+                return Event(
+                    kind: .arrival(rank: rank), seconds: firstBeat(section.startSeconds),
+                    section: index, size: rank == 1 ? 1 : Self.lesserSize)
+            }
+            return nil
+        }
+        let top = events.first { $0.size == 1 }
+        topSection = top?.section
+        if let grid, let top {
+            let beat = Int(((top.seconds - grid.firstSeconds) / grid.beatSeconds).rounded())
+            beatOffset =
+                ((phraseBeats - beat % phraseBeats) % phraseBeats + phraseBeats)
+                % phraseBeats
+        } else {
+            beatOffset = 0
+        }
+        if let last = sections.last {
+            let end = map.durationSeconds
+            let tail = stride(from: max(end - Self.fadeSeconds, 0), to: end, by: 0.1)
+                .map { map.frame(at: $0).intensity }
+            let mean = tail.reduce(0, +) / Float(max(tail.count, 1))
+            // An outro quieter than the part before it, whose last seconds are quieter still:
+            // a fade, not a cut.
+            fadesOut =
+                last.kind == .outro
+                && mean < Self.fadeShare * (sections.dropLast().last?.intensity ?? 0)
+        } else {
+            fadesOut = false
+        }
+        dropLed = families.contains { $0.prior.drops >= GenreFamily.dropLedPrior }
+        range = map.mixRange
+        let character = map.character
+        traits = TrackCharacter.Traits(
+            hardness: character.hardness, pace: character.pace, drops: character.drops,
+            calm: character.calm)
+    }
+
+    /// "127 BPM, 6 sections, 2 drops", for the log.
+    var summary: String {
+        let beat = map.beats.map { String(format: "%.0f BPM", $0.bpm) } ?? "no steady beat"
+        let drops = events.filter(\.isDrop).count
+        let arrivals = events.count - drops
+        let planned =
+            drops > 0
+            ? "\(drops) drop\(drops == 1 ? "" : "s")"
+            : "\(arrivals) swell\(arrivals == 1 ? "" : "s")"
+        return "\(beat), \(map.sections.count) sections, \(planned)"
+    }
+
+    /// The beat count at `seconds`, its fraction the phase, nil with no grid; under 0 before
+    /// the grid's first beat.
+    func beat(at seconds: Double) -> Double? {
+        guard let grid = map.beats else { return nil }
+        return (seconds - grid.firstSeconds) / grid.beatSeconds + Double(beatOffset)
+    }
+
+    /// The seconds of `beats` beats at the grid's tempo, or `beats` seconds with no grid.
+    func seconds(ofBeats beats: Double) -> Double {
+        beats * (map.beats?.beatSeconds ?? 1)
+    }
+
+    /// The preparation's length before `event`, for a lead of `leadBeats`.
+    func lead(_ event: Event, leadBeats: Float) -> Double {
+        seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1))
+    }
+
+    /// Follows the position to `seconds` after a step of `dt`, preparing `leadBeats` before
+    /// each event.
+    mutating func advance(to seconds: Double, dt: Float, leadBeats: Float) -> Step {
+        var step = Step()
+        let last = position
+        position = seconds
+        let now = map.section(at: seconds)
+        defer { section = now }
+        guard let last, abs(seconds - last - Double(dt)) <= Self.jumpSeconds else {
+            step.sought = true
+            announcedEvent = nil
+            return step
+        }
+        if now != section && seconds > last { step.entered = now }
+        if seconds > last {
+            step.fired = events.first { $0.seconds > last && $0.seconds <= seconds }
+        }
+        if let index = events.firstIndex(where: { $0.seconds > seconds }) {
+            let next = events[index]
+            let lead = lead(next, leadBeats: leadBeats)
+            let into = 1 - (next.seconds - seconds) / lead
+            if into > 0 {
+                step.prepare = Float(into) * next.size
+                if announcedEvent != index {
+                    announcedEvent = index
+                    step.announced = next
+                }
+            }
+        }
+        return step
+    }
+
+    /// Whether a live burst at `seconds` is one the map vouches for: in a track with drops, in
+    /// an intense drop or main part, away from every planned event.
+    func allowsLiveBurst(at seconds: Double) -> Bool {
+        guard events.contains(where: \.isDrop) else { return false }
+        let section = map.sections[map.section(at: seconds)]
+        let away = self.seconds(ofBeats: Self.liveBurstBeats)
+        return [.drop, .main].contains(section.kind)
+            && section.intensity >= Self.liveBurstIntensity
+            && !events.contains { abs($0.seconds - seconds) < away }
+    }
+
+    /// Whether `seconds` is before the section the strongest material is held for.
+    func holdsBack(at seconds: Double) -> Bool {
+        guard let topSection else { return false }
+        return seconds < map.sections[topSection].startSeconds
+    }
+
+    /// How far into a faded ending `seconds` is, 0 to 1; 0 outside it or for a track that
+    /// ends by a cut.
+    func windDown(at seconds: Double) -> Float {
+        guard fadesOut, let last = map.sections.last else { return 0 }
+        return Float(
+            min(max((seconds - last.startSeconds) / (last.endSeconds - last.startSeconds), 0), 1))
+    }
+}

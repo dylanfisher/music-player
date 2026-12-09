@@ -3,7 +3,8 @@ import Foundation
 
 /// How intense this part of the song is, 0 to 1 (ADR 0246, ADR 0247): a mix of the level, the low
 /// bands and how dense the onsets are, scaled between the lowest and highest the track has held
-/// so far, so a quiet track's chorus still reads as intense, and capped by how loud the mix is
+/// so far, or over the whole track when the song's map gives its range (ADR 0249), so a quiet
+/// intro of a loud track reads quiet from its first second and a quiet track's chorus still reads as intense, and capped by how loud the mix is
 /// absolutely, so the loudest part of a quiet ambient track stays low and its picture stays
 /// atmospheric. Three followers of the mix: `value` over 3 s follows sections, `swell` over 1 s
 /// follows a build, and `fast` rises in about a sixth of a second and falls over 2 s, so the picture
@@ -52,6 +53,8 @@ struct Intensity {
     private var heard = false
     private var lowest: Float?
     private var highest: Float?
+    /// The whole track's range from its map, which replaces the one heard so far.
+    private var mapRange: (lowest: Float, highest: Float)?
     /// Seconds left over which the shown values ease toward the new measure.
     private var settling: Float = 0
 
@@ -67,11 +70,15 @@ struct Intensity {
     }
 
     /// Steps `dt` with the level, the low bands' mean and how many onsets rose in it, at a
-    /// beat `beatSeconds` long.
+    /// beat `beatSeconds` long; `range`, the map's, scales it instead of the range heard. The
+    /// shown values ease to a change of range as they do after a start over.
     mutating func advance(
-        level: Float, low: Float, onsets: Int, isTapped: Bool, beatSeconds: Float, dt: Float
+        level: Float, low: Float, onsets: Int, isTapped: Bool, beatSeconds: Float,
+        range: (lowest: Float, highest: Float)? = nil, dt: Float
     ) {
         guard dt > 0 else { return }
+        if (range == nil) != (mapRange == nil) { settling = Self.settleSeconds }
+        mapRange = range
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
         let step = silence.step(level: level, dt: dt)
@@ -127,9 +134,14 @@ struct Intensity {
         fast += (scaled(fastMix) - fast) * follow
     }
 
-    /// The span of the 3 s mix between the track's quietest and loudest so far, nil before it
-    /// has measured one.
-    var span: Float? { highest.flatMap { high in lowest.map { high - $0 } } }
+    /// The span of the 3 s mix between the track's quietest and loudest so far, or over the
+    /// whole track by its map, nil before it has measured one.
+    var span: Float? {
+        if let mapRange { return mapRange.highest - mapRange.lowest }
+        return heardSpan
+    }
+
+    private var heardSpan: Float? { highest.flatMap { high in lowest.map { high - $0 } } }
 
     /// The swell on this track's own measure, not easing from the last track's, or nil before
     /// its first sound: what a drop's peak is judged on.
@@ -138,6 +150,9 @@ struct Intensity {
     /// `mix` between the track's lowest and highest, leaning on the absolute mix while the
     /// range is narrow, then capped by the absolute mix.
     private func scaled(_ mix: Float) -> Float {
+        if let mapRange {
+            return IntensityMix.scaled(mix, lowest: mapRange.lowest, highest: mapRange.highest)
+        }
         // With no range yet, a span of none leans wholly on the absolute mix.
         guard let lowest, let highest else {
             return IntensityMix.scaled(mix, lowest: mix, highest: mix)

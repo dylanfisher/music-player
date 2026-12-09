@@ -17,6 +17,10 @@ import Foundation
 /// rises. The measure holds while nothing plays, since silence says nothing of the music;
 /// `startOver` starts it again from the prior for sound after silence, `start(_:)` for a new
 /// track. Values in, values out.
+///
+/// With the song's map (ADR 0249) the map's character, measured over the whole track, takes
+/// the sound's place from the first second: the traits ease to `mapShare` of the map's and the
+/// rest the tags', or the map's alone with no tag, over `mappedSeconds`.
 struct TrackCharacter {
     /// Each trait, 0 to 1.
     struct Traits: Equatable {
@@ -38,6 +42,15 @@ struct TrackCharacter {
                 pace: all.map(\.pace).reduce(0, +) / count,
                 drops: all.map(\.drops).reduce(0, +) / count,
                 calm: all.map(\.calm).reduce(0, +) / count)
+        }
+
+        /// Each trait `share` of the way from this to `other`.
+        func mixed(with other: Traits, _ share: Float) -> Traits {
+            Traits(
+                hardness: hardness + (other.hardness - hardness) * share,
+                pace: pace + (other.pace - pace) * share,
+                drops: drops + (other.drops - drops) * share,
+                calm: calm + (other.calm - calm) * share)
         }
 
         /// The largest difference of any trait from `other`'s.
@@ -80,6 +93,10 @@ struct TrackCharacter {
     /// The share of the seconds heard over which the character follows the sound, past
     /// `untaggedSeconds` or `taggedSeconds`.
     static let heardShare: Float = 0.5
+    /// The map's share of the character beside the tags' prior: the map is measured over the
+    /// whole track, the tags are a guess, often wrong. How long the traits take to follow it.
+    static let mapShare: Float = 0.75
+    static let mappedSeconds: Float = 2
     /// How long the pace takes to slow, and, in beats, to come back.
     static let slowSeconds: Float = 4
     static let returnBeats: Float = 1
@@ -141,10 +158,10 @@ struct TrackCharacter {
 
     /// Steps `dt` with what the sound gave and the fast intensity, at a beat `beatSeconds`
     /// long, slowing the motion by up to `slowing` of its pace. While `isIdle` the measure
-    /// holds.
+    /// holds. `mapped`, the map's character, leads the traits instead of the sound.
     mutating func advance(
         _ heard: Heard, fast: Float, slowing: Float, beatSeconds: Float, isIdle: Bool = false,
-        dt: Float
+        mapped: Traits? = nil, dt: Float
     ) {
         guard dt > 0 else { return }
         // A measure that isn't a number is none: one NaN would stay in the traits for good.
@@ -153,9 +170,15 @@ struct TrackCharacter {
             heard[keyPath: path] = 0
         }
         if heard.span?.isFinite == false { heard.span = nil }
+        if let mapped {
+            let target = (prior ?? mapped).mixed(with: mapped, Self.mapShare)
+            traits = traits.mixed(with: target, SongCues.share(dt, Self.mappedSeconds))
+        }
         if !isIdle {
             heardSeconds += dt
             sound = Self.traits(of: heard)
+        }
+        if !isIdle && mapped == nil {
             // The drops trait can't contradict a tag before a drop is heard: until then the
             // sound says only the span.
             var known = sound

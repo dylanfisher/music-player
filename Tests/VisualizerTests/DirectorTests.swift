@@ -523,7 +523,7 @@ import Testing
         switch event {
         case .phrase(let kind): Director.idleEvents.contains(kind)
         case .look, .unclump: true
-        case .cue, .bar, .entrance, .burst: false
+        case .cue, .bar, .entrance, .burst, .swell: false
         }
     }
 

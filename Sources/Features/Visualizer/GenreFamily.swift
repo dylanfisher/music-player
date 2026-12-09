@@ -49,6 +49,10 @@ enum GenreFamily: String, CaseIterable {
         }
     }
 
+    /// The drops prior from which a family is known for its drops: dubstep, trance, drum and
+    /// bass. The director prepares their drops longer and hits them harder (ADR 0249).
+    static let dropLedPrior: Float = 0.6
+
     /// What the family says of a track, before it's heard.
     var prior: TrackCharacter.Traits {
         switch self {

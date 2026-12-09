@@ -87,17 +87,20 @@ struct LookDirector {
     }
 
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
-    /// `fixed` holds, and returns it.
+    /// `fixed` holds, and returns it. `takeover` true makes a burst's look a takeover, false
+    /// keeps every pick from one, as the plan holds it back for the song's largest moment
+    /// (ADR 0249); nil leaves it to chance.
     @discardableResult
     mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
-        random: inout SeededRandom
+        takeover allowed: Bool? = nil, random: inout SeededRandom
     ) -> Look {
         let now = shape
         // A palette still easing keeps the one it eases to, so no color jumps.
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
         fromShape = now
         var next = look
+        let avoided = allowed == false ? [Formation.takeover] : []
         func chance(_ share: Float) -> Bool { random.next() < share }
         switch reason {
         case .cut:
@@ -111,18 +114,21 @@ struct LookDirector {
             }
         case .gather:
             next.formation = Self.pick(
-                Formation.framing, avoiding: [look.formation, lastFormation], random: &random
+                Formation.framing, avoiding: [look.formation, lastFormation] + avoided,
+                random: &random
             ) { Self.weight($0, traits) }
             next.camera = .orbit
         case .section, .burst, .hand:
             let takeover =
-                reason == .burst && chance(Self.burstTakeover * traits.drops)
+                reason == .burst && allowed != false
+                && (allowed == true || chance(Self.burstTakeover * traits.drops))
                 && look.formation != .takeover && lastFormation != .takeover
             next.formation =
                 takeover
                 ? .takeover
                 : Self.pick(
-                    Formation.picks, avoiding: [look.formation, lastFormation], random: &random
+                    Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
+                    random: &random
                 ) { Self.weight($0, traits) }
             let all = reason == .hand
             if paletteDone && (all || reason == .burst || chance(0.5)) {
