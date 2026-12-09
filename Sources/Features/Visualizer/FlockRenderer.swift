@@ -660,14 +660,17 @@ final class FlockRenderer {
     var passTimes: PassTimes?
 
     /// Encodes the pass `name` by `body` on `commands`, or while `passTimes` is set on a
-    /// command buffer of its own, committed now, whose GPU time it records.
+    /// command buffer of its own, committed and waited for now, whose GPU time it records.
     private func pass(
         _ name: String, _ commands: MTLCommandBuffer, _ body: (MTLCommandBuffer) -> Void
     ) {
         guard let passTimes, let own = queue.makeCommandBuffer() else { return body(commands) }
         body(own)
-        own.addCompletedHandler { passTimes.record(name, $0.gpuEndTime - $0.gpuStartTime) }
         own.commit()
+        // Waited for, or the next pass's buffer starts while this one runs and its time
+        // counts the wait.
+        own.waitUntilCompleted()
+        passTimes.record(name, own.gpuEndTime - own.gpuStartTime)
     }
 
     /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.
