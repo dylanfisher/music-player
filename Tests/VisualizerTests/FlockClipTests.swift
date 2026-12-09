@@ -192,9 +192,14 @@ struct FlockClipTests {
     /// The director (ADR 0246, ADR 0247) for `directorSeconds` over the test pattern, an
     /// ambient stand-in and a hard techno one: a timeline of every beat and event printed,
     /// stills after each phrase's event, the drop's burst, each mood and the lowest and
-    /// highest intensity, and a sheet of one frame a beat over the 64 beats from `sheetStart`.
+    /// highest intensity, a sheet of one frame a beat over the 64 beats from `sheetStart`, and a
+    /// strip of 8 frames across one beat. `VISUALIZER_MUSIC` limits it to one of the three.
     @Test(arguments: ["pattern", "ambient", "hard"])
     func writeADirectorRun(_ music: String) throws {
+        // VISUALIZER_MUSIC names the one run to make: pattern, ambient or hard.
+        if let only = ProcessInfo.processInfo.environment["VISUALIZER_MUSIC"], only != music {
+            return
+        }
         let source: (Double) -> LiveFeatures =
             switch music {
             case "ambient": DirectorTests.ambient
@@ -247,9 +252,11 @@ struct FlockClipTests {
                 #expect(commands.error == nil)
             }
             if !due.isEmpty || drawsSheet {
-                let image = try srgbImage(renderer.pixels(of: target))
+                let pixels = try renderer.pixels(of: target)
+                let image = try srgbImage(pixels)
                 for still in due {
                     try writePNG(image, to: folder.appendingPathComponent(still.name + ".png"))
+                    print("visualizer still \(music) \(still.name): " + Self.describe(pixels))
                 }
                 if drawsSheet {
                     let column = sheetFrames % sheetColumns
@@ -306,6 +313,45 @@ struct FlockClipTests {
         commands.commit()
         commands.waitUntilCompleted()
         print("visualizer director moods seen: \(moodsSeen.map(\.rawValue).sorted())")
+        // One beat of frames from a beat's start, 8 of them in a strip, to show the kick's thump.
+        var stripBeat = renderer.director.clock.beats
+        var stripFrames = 0
+        var stripped = 0
+        let strip = try srgbContext(width: Self.width, height: Self.height)
+        let stripEvery = 4
+        var stripIndex = frames
+        while stripped < 8 && stripIndex < frames + Int(4 * fps) {
+            let time = Double(stripIndex) / fps
+            let features = shaping.features(
+                live: source(time), mode: .live,
+                smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / fps)
+            commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: features, dt: Float(1 / fps), headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            stripIndex += 1
+            if stripFrames == 0 && renderer.director.clock.beats == stripBeat { continue }
+            if stripFrames % stripEvery == 0 {
+                let pixels = try renderer.pixels(of: target)
+                let place = stripped
+                strip.draw(
+                    try srgbImage(pixels),
+                    in: CGRect(
+                        x: (place % 4) * Self.width / 4,
+                        y: Self.height - (place / 4 + 1) * Self.height / 2,
+                        width: Self.width / 4, height: Self.height / 2))
+                stripped += 1
+                print(
+                    String(
+                        format: "visualizer strip %@ %d: thump %.3f, %@", music, place,
+                        renderer.lastStep?.draw.w ?? 0, Self.describe(pixels)))
+            }
+            stripFrames += 1
+            stripBeat = renderer.director.clock.beats
+        }
+        try writePNG(
+            #require(strip.makeImage()), to: folder.appendingPathComponent("strip-one-beat.png"))
         print("visualizer director log (\(music)):")
         for line in renderer.director.log.lines { print("  " + line) }
         try writePNG(
@@ -338,13 +384,41 @@ struct FlockClipTests {
                 into: target, features: features, dt: Float(1 / fps), headroom: 1, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
+            let pixels = try again.pixels(of: target)
+            print(
+                "visualizer still \(music) \(index == lowFrame ? "intensity-low" : "intensity-high"): "
+                    + Self.describe(pixels))
             try writePNG(
-                again.pixels(of: target),
+                pixels,
                 to: folder.appendingPathComponent(
                     index == lowFrame ? "intensity-low.png" : "intensity-high.png"))
             commands = try #require(again.makeCommandBuffer())
         }
         commands.commit()
+    }
+
+    /// The mean linear brightness of RGBA floats, the share of pixels lit, and the box those
+    /// pixels fill as shares of the width and height, to compare pictures by.
+    static func describe(_ pixels: [Float]) -> String {
+        var sum: Float = 0
+        var lit = 0
+        var box = (minX: width, maxX: -1, minY: height, maxY: -1)
+        for y in 0..<height {
+            for x in 0..<width {
+                let at = (y * width + x) * 4
+                let light = 0.2126 * pixels[at] + 0.7152 * pixels[at + 1] + 0.0722 * pixels[at + 2]
+                sum += light
+                if light > 0.02 {
+                    lit += 1
+                    box = (min(box.minX, x), max(box.maxX, x), min(box.minY, y), max(box.maxY, y))
+                }
+            }
+        }
+        let count = Float(width * height)
+        return String(
+            format: "mean %.4f, lit %.3f, box %.2f x %.2f", sum / count, Float(lit) / count,
+            Float(max(box.maxX - box.minX, 0)) / Float(width),
+            Float(max(box.maxY - box.minY, 0)) / Float(height))
     }
 
     /// RGBA floats in extended linear Display P3, as an 8-bit sRGB PNG.
