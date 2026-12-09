@@ -178,7 +178,7 @@ let package = Package(
             name: "Analysis",
             dependencies: [
                 "CacheFolder", "DisplayText", "HALOutput", "Library", "Log", "Metadata", "Playback",
-                "Settings",
+                "Settings", "StrictKeys",
             ],
             path: "Sources/Core/Analysis",
             swiftSettings: strictSwift
@@ -406,7 +406,9 @@ let package = Package(
         ),
         .testTarget(
             name: "AnalysisTests",
-            dependencies: ["Analysis", "Fixtures", "Library", "Metadata", "Playback", "Settings"],
+            dependencies: [
+                "Analysis", "Fixtures", "HALOutput", "Library", "Metadata", "Playback", "Settings",
+            ],
             swiftSettings: strictSwift
         ),
         .testTarget(

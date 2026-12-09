@@ -1,0 +1,179 @@
+import Foundation
+
+/// Makes a song's map from its mono samples at the live analysis's rate (ADR 0249): the live
+/// analyzer hears the whole track as the tap would deliver it, so the map's bands, level and
+/// onsets are the live ones, and each frame of the map averages the analyzer's hops in it.
+final class SongMapBuilder {
+    /// A frame's profile: the 16 bands and the onset density.
+    static let profileDimensions = LiveAnalyzer.bandCount + 1
+    /// The flux of a mid or high onset that is a hit, not a texture's flicker: the onsets of
+    /// an ambient track are dense but soft, and nearly none this hard, where hard techno has 4
+    /// a second. Low onsets don't count: a loud drone's beating fires hard ones.
+    static let hitFlux: Float = 0.5
+    /// A track at least this calm has no drops: its rises are swells.
+    static let calmWithoutDrops: Float = 0.6
+    /// The share of the heard frames whose mix is the bottom of the intensity's range.
+    static let bottomShare = 0.05
+
+    private let analyzer = LiveAnalyzer()
+    private let rateHz: Double
+    /// Where the first sample sits in the track.
+    private let startSeconds: Double
+    private var hop = [Float](repeating: 0, count: LiveAnalyzer.hopSamples)
+    private var hopFill = 0
+    private var hops = 0
+    private var levelSums: [Float] = []
+    private var lowSums: [Float] = []
+    private var bandSums: [Float] = []
+    private var hopCounts: [Int] = []
+    private var onsetCounts: [Int] = []
+    private var hitCounts: [Int] = []
+    /// The low bands' flux of each hop, which the beat is found in.
+    private var lowFlux: [Float] = []
+
+    init(rateHz: Double, startSeconds: Double = 0) {
+        self.rateHz = rateHz
+        self.startSeconds = startSeconds
+    }
+
+    /// Adds the samples that follow the last ones.
+    func add(_ samples: UnsafeBufferPointer<Float>) {
+        var offset = 0
+        while offset < samples.count {
+            let count = min(samples.count - offset, hop.count - hopFill)
+            hop.withUnsafeMutableBufferPointer { hop in
+                (hop.baseAddress! + hopFill).update(
+                    from: samples.baseAddress! + offset, count: count)
+            }
+            hopFill += count
+            offset += count
+            if hopFill == hop.count {
+                hopFill = 0
+                analyzeHop()
+            }
+        }
+    }
+
+    /// One hop at a time, so each of the analyzer's frames is read.
+    private func analyzeHop() {
+        hop.withUnsafeBufferPointer { analyzer.add($0, sampleRateHz: rateHz) }
+        hops += 1
+        let end = startSeconds + Double(hops * LiveAnalyzer.hopSamples) / rateHz
+        let center = end - Double(LiveAnalyzer.points / 2) / rateHz
+        let frame = max(0, Int(center * SongMap.framesPerSecond))
+        while hopCounts.count <= frame {
+            levelSums.append(0)
+            lowSums.append(0)
+            bandSums.append(contentsOf: repeatElement(0, count: LiveAnalyzer.bandCount))
+            hopCounts.append(0)
+            onsetCounts.append(0)
+            hitCounts.append(0)
+        }
+        let features = analyzer.features
+        lowFlux.append(analyzer.flux[0])
+        var low: Float = 0
+        for band in LiveAnalyzer.groups[0] { low += features.bands[band] }
+        levelSums[frame] += features.level
+        lowSums[frame] += low / Float(LiveAnalyzer.groups[0].count)
+        for band in 0..<LiveAnalyzer.bandCount {
+            bandSums[frame * LiveAnalyzer.bandCount + band] += features.bands[band]
+        }
+        hopCounts[frame] += 1
+        // An onset sets its pulse to exactly 1, which only decays after.
+        for group in 0..<3 where features.onsets[group] == 1 {
+            onsetCounts[frame] += 1
+            if group > 0, analyzer.flux[group] >= Self.hitFlux { hitCounts[frame] += 1 }
+        }
+    }
+
+    /// The map of the samples added, which last `durationSeconds`.
+    func finish(durationSeconds: Double) -> SongMap {
+        let count = SongMap.frameCount(durationSeconds: durationSeconds)
+        let bands = LiveAnalyzer.bandCount
+        var level = [Float](repeating: 0, count: count)
+        var low = [Float](repeating: 0, count: count)
+        var bandMeans = [Float](repeating: 0, count: count * bands)
+        var onsets = [Float](repeating: 0, count: count)
+        var hits = [Float](repeating: 0, count: count)
+        for frame in 0..<count {
+            // A frame no hop centered in, as at the very end, holds the one before.
+            guard frame < hopCounts.count, hopCounts[frame] > 0 else {
+                if frame > 0 {
+                    level[frame] = level[frame - 1]
+                    low[frame] = low[frame - 1]
+                    for band in 0..<bands {
+                        bandMeans[frame * bands + band] = bandMeans[(frame - 1) * bands + band]
+                    }
+                }
+                continue
+            }
+            let hopsIn = Float(hopCounts[frame])
+            level[frame] = levelSums[frame] / hopsIn
+            low[frame] = lowSums[frame] / hopsIn
+            for band in 0..<bands {
+                bandMeans[frame * bands + band] = bandSums[frame * bands + band] / hopsIn
+            }
+            onsets[frame] = Float(onsetCounts[frame])
+            hits[frame] = Float(hitCounts[frame])
+        }
+        let radius = Int(IntensityMix.smoothingSeconds * SongMap.framesPerSecond / 2)
+        let onsetRate = centeredMean(onsets, radius: radius).map {
+            $0 * Float(SongMap.framesPerSecond)
+        }
+        let hitRate = centeredMean(hits, radius: radius).map { $0 * Float(SongMap.framesPerSecond) }
+        let smoothLevel = centeredMean(level, radius: radius)
+        let smoothLow = centeredMean(low, radius: radius)
+        let mix = (0..<count).map {
+            IntensityMix.mix(level: smoothLevel[$0], low: smoothLow[$0], onsetRate: onsetRate[$0])
+        }
+        let heard = (0..<count).filter { level[$0] >= IntensityMix.silentLevel }
+        // The quietest twentieth of what's heard reads as the bottom, so a fade in or out isn't
+        // the range, which would leave the whole song at the top of it.
+        let sorted = heard.map { mix[$0] }.sorted()
+        let lowest = sorted.isEmpty ? 0 : sorted[Int(Self.bottomShare * Double(sorted.count - 1))]
+        let highest = sorted.last ?? 0
+        let intensity = (0..<count).map { frame in
+            level[frame] < IntensityMix.silentLevel
+                ? 0 : IntensityMix.scaled(mix[frame], lowest: lowest, highest: highest)
+        }
+        var profiles = [Float](repeating: 0, count: count * Self.profileDimensions)
+        for frame in 0..<count {
+            let base = frame * Self.profileDimensions
+            for band in 0..<bands { profiles[base + band] = bandMeans[frame * bands + band] }
+            profiles[base + bands] =
+                SectionFinder.onsetWeight * min(onsetRate[frame] / IntensityMix.denseOnsets, 1)
+        }
+        // A hit is heard in the first hop whose window it entered, so it sounded half a hop
+        // before that hop's end, on average.
+        let hopSeconds = Double(LiveAnalyzer.hopSamples) / rateHz
+        let beats = BeatGrid.find(
+            lowFlux: lowFlux, firstSeconds: startSeconds + hopSeconds / 2, hopSeconds: hopSeconds)
+        let calm = SongCharacter.calm(level: level, low: low, hitRate: hitRate, beats: beats)
+        let sections = SectionFinder.sections(
+            profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
+            hitRate: hitRate, frameSeconds: SongMap.frameSeconds,
+            durationSeconds: durationSeconds, beats: beats,
+            allowsDrops: calm < Self.calmWithoutDrops)
+        let character = SongCharacter(
+            level: level, low: low, hitRate: hitRate, intensity: intensity, beats: beats,
+            sections: sections, calm: calm)
+        let frames = (0..<count).map {
+            SongMap.Frame(
+                intensity: intensity[$0], level: level[$0], low: low[$0], onsetRate: onsetRate[$0])
+        }
+        return SongMap(
+            durationSeconds: durationSeconds, frames: frames, beats: beats, sections: sections,
+            character: character)
+    }
+}
+
+/// Each value averaged with those up to `radius` on either side, fewer at the ends.
+func centeredMean(_ values: [Float], radius: Int) -> [Float] {
+    var sums = [Double](repeating: 0, count: values.count + 1)
+    for (index, value) in values.enumerated() { sums[index + 1] = sums[index] + Double(value) }
+    return values.indices.map { index in
+        let low = max(0, index - radius)
+        let high = min(values.count, index + radius + 1)
+        return Float((sums[high] - sums[low]) / Double(high - low))
+    }
+}

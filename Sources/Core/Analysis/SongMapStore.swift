@@ -1,0 +1,66 @@
+import CacheFolder
+import Foundation
+import Log
+import Metadata
+
+private let logger = moduleLogger()
+
+/// Song maps kept on disk between launches, beside the spectrograms (ADR 0249), so a track
+/// played before is mapped once: about 24 kB for ten minutes. A cache, not app state: a file
+/// that can't be read or written is logged and the song mapped again. Least recently used goes
+/// first once it holds more than `capacityBytes`. Safe to use from any thread.
+public final class SongMapStore: Sendable {
+    /// About 800 maps of ten minutes.
+    static let capacityBytes = 20_000_000
+    /// Bytes written between trims.
+    static let trimEveryBytes = capacityBytes / 10
+
+    private let folder: CacheFolder
+    var directory: URL { folder.directory }
+
+    public convenience init(directory: URL) {
+        self.init(directory: directory, capacityBytes: Self.capacityBytes)
+    }
+
+    init(directory: URL, capacityBytes: Int) {
+        folder = CacheFolder(
+            directory: directory, noun: "song map", capacityBytes: capacityBytes,
+            trimEveryBytes: Self.trimEveryBytes, report: { logger.error("\($0)") })
+    }
+
+    /// The stored map of `path`, made from the file as `stamp` describes it, or nil.
+    func map(path: String, stamp: FileStamp) -> SongMap? {
+        let key = Self.key(path: path, stamp: stamp)
+        guard let bytes = folder.data(key) else { return nil }
+        do {
+            return try PropertyListDecoder().decode(SongMap.self, from: bytes)
+        } catch {
+            folder.discard(key, because: "doesn't decode (\(error))")
+            return nil
+        }
+    }
+
+    /// Stores `map`, made from `path` as `stamp` describes the file.
+    func store(_ map: SongMap, path: String, stamp: FileStamp) {
+        let encoder = PropertyListEncoder()
+        encoder.outputFormat = .binary
+        do {
+            folder.store(try encoder.encode(map), Self.key(path: path, stamp: stamp), of: path)
+        } catch {
+            folder.fail("can't encode the song map of \(path): \(error)")
+        }
+    }
+
+    /// Removes the least recently used maps until the store is within its capacity, on the
+    /// calling thread.
+    func trim() { folder.trim() }
+
+    /// The file for one map, named by a hash of the path and the file's stamp.
+    func fileURL(path: String, stamp: FileStamp) -> URL {
+        folder.fileURL(Self.key(path: path, stamp: stamp))
+    }
+
+    private static func key(path: String, stamp: FileStamp) -> [String] {
+        [path, "\(stamp.sizeBytes)", "\(stamp.modifiedSeconds.bitPattern)"]
+    }
+}

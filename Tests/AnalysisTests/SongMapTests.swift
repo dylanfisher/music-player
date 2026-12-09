@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+
+private let bpm = 128.0
+private func bar(_ index: Int) -> Double { SongAudio.seconds(ofBar: index, bpm: bpm) }
+
+/// A track with a quiet intro, a first drop, a breakdown, a build and a larger second drop,
+/// and a quieter outro, 16 bars each but the build's 8.
+private func sectionsTrack() -> SongAudio {
+    var audio = SongAudio(seconds: bar(88))
+    audio.groove(bars: 0..<16, bpm: bpm, kick: 0, hat: 0.05)
+    audio.pad(from: 0, to: bar(16), gain: 0.03)
+    audio.groove(bars: 16..<32, bpm: bpm, kick: 0.35, hat: 0.08)
+    audio.tone(50, from: bar(16), to: bar(32), gain: 0.1)
+    audio.pad(from: bar(32), to: bar(56), gain: 0.06)
+    audio.noise(from: bar(48), to: bar(56), startGain: 0.005, endGain: 0.12)
+    let beat = 60 / bpm
+    for (bars, perBeat) in [(48..<52, 1), (52..<54, 2), (54..<56, 4)] {
+        for step in (bars.lowerBound * 4 * perBeat)..<(bars.upperBound * 4 * perBeat) {
+            audio.snare(at: Double(step) * beat / Double(perBeat), gain: 0.15)
+        }
+    }
+    audio.groove(bars: 56..<72, bpm: bpm, kick: 0.9, hat: 0.15)
+    audio.tone(50, from: bar(56), to: bar(72), gain: 0.3)
+    audio.pad(from: bar(56), to: bar(72), gain: 0.06)
+    audio.groove(bars: 72..<88, bpm: bpm, kick: 0.15, hat: 0.08)
+    return audio
+}
+
+@Test func aTrackWithKnownSectionsMapsThem() {
+    let map = sectionsTrack().map
+    let expected: [(Double, SongSection.Kind)] = [
+        (0, .intro), (bar(16), .drop), (bar(32), .breakdown), (bar(48), .build),
+        (bar(56), .drop), (bar(72), .outro),
+    ]
+    #expect(map.sections.map(\.kind) == expected.map(\.1), "\(describe(map))")
+    for (section, (start, _)) in zip(map.sections, expected) {
+        #expect(abs(section.startSeconds - start) <= 60 / bpm, "\(describe(map))")
+    }
+    #expect(map.sections[4].dropRank == 1 && map.sections[1].dropRank == 2, "\(describe(map))")
+}
+
+/// Kicks at `bpm` from `start` for a minute give that tempo, and a grid whose beats land on
+/// the kicks.
+@Test(arguments: [100.0, 128, 140, 174])
+func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
+    let start = 0.3
+    var audio = SongAudio(seconds: 62)
+    let beat = 60 / bpm
+    let kicks = Array(stride(from: start, to: 61, by: beat))
+    for kick in kicks { audio.kick(at: kick, gain: 0.5) }
+    let map = audio.map
+    let grid = try #require(map.beats, "\(describe(map))")
+    #expect(abs(grid.bpm - bpm) < 0.1, "\(describe(map))")
+    #expect(grid.confidence > 0.9, "\(describe(map))")
+    #expect(grid.count >= kicks.count - 2, "\(describe(map))")
+    for index in [0, grid.count / 2, grid.count - 1] {
+        let seconds = grid.seconds(ofBeat: index)
+        let nearest = kicks.min { abs($0 - seconds) < abs($1 - seconds) }!
+        #expect(abs(nearest - seconds) < 0.015, "beat \(index) at \(seconds): \(describe(map))")
+    }
+}
+
+/// Two minutes of noise swelling and fading every 20 seconds keep no beat, have no drop and
+/// are calm.
+@Test func beatlessSwellsGiveNoGridAndACalmCharacter() {
+    var audio = SongAudio(seconds: 120)
+    for start in stride(from: 0.0, to: 120, by: 20) {
+        audio.noise(from: start, to: start + 10, startGain: 0.01, endGain: 0.08)
+        audio.noise(from: start + 10, to: start + 20, startGain: 0.08, endGain: 0.01)
+    }
+    let map = audio.map
+    #expect(map.beats == nil, "\(describe(map))")
+    #expect(!map.sections.contains { $0.kind == .drop }, "\(describe(map))")
+    #expect(map.character.calm >= 0.7, "\(describe(map))")
+    #expect(map.character.hardness < 0.3 && map.character.drops == 0, "\(describe(map))")
+}
+
+/// A part that comes back after another is found as a return of the first.
+@Test func aRepeatedSectionIsAReturn() {
+    var audio = SongAudio(seconds: bar(48))
+    audio.groove(bars: 0..<16, bpm: bpm, kick: 0.5, hat: 0.1)
+    audio.tone(50, from: 0, to: bar(16), gain: 0.15)
+    audio.pad(from: bar(16), to: bar(32), gain: 0.08)
+    let beat = 60 / bpm
+    for index in stride(from: 16 * 4 + 1, to: 32 * 4, by: 2) {
+        audio.snare(at: Double(index) * beat, gain: 0.1)
+    }
+    audio.groove(bars: 32..<48, bpm: bpm, kick: 0.5, hat: 0.1)
+    audio.tone(50, from: bar(32), to: bar(48), gain: 0.15)
+    let map = audio.map
+    #expect(map.sections.count == 3, "\(describe(map))")
+    #expect(map.sections.last?.returnOf == 0, "\(describe(map))")
+    #expect(map.sections[1].returnOf == nil, "\(describe(map))")
+}
+
+/// A map holds a frame a tenth of a second, and the kick track reads harder than calm.
+@Test func aMapHasAFrameATenthOfASecond() {
+    let audio = sectionsTrack()
+    let map = audio.map
+    #expect(map.frameCount == Int((audio.seconds * 10).rounded(.up)))
+    #expect(map.frame(at: bar(60)).intensity > 0.9)
+    #expect(map.frame(at: bar(40)).intensity < 0.2)
+    #expect(map.section(at: bar(60)) == 4)
+    #expect(map.character.hardness > map.character.calm, "\(describe(map))")
+}

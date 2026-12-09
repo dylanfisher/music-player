@@ -1,0 +1,86 @@
+import Accelerate
+import Foundation
+import HALOutput
+import Metadata
+
+/// Maps songs behind their cache (ADR 0249): the map of a file, from `SongMapStore` when it
+/// holds one for the file as its size and modification time describe it, or else read from
+/// the file once, which it only reads, on a task of its own at utility priority, cancelled with
+/// the task that awaits it.
+public final class SongMapper: Sendable {
+    private let store: SongMapStore
+    private let latency: FileLatency?
+
+    /// `latency` makes every read wait as on a network volume, for benchmarks.
+    public init(store: SongMapStore, latency: FileLatency? = nil) {
+        self.store = store
+        self.latency = latency
+    }
+
+    /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
+    /// in the store. Throws what reading the file throws; nothing is stored then.
+    public func map(
+        of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws -> SongMap {
+        let stamp = try await offMain { try fileStamp(path) }
+        if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
+            progress(1)
+            return kept
+        }
+        let latency = latency
+        let map = try await offMain {
+            try mapFile(
+                at: URL(fileURLWithPath: path, isDirectory: false), latency: latency,
+                progress: progress)
+        }
+        await offMain { self.store.store(map, path: path, stamp: stamp) }
+        return map
+    }
+}
+
+/// Decodes the file at `url` on the path the file analysis takes, mixes and decimates it as
+/// the tap does, and maps it. Reads from the calling thread; `latency` makes every read wait
+/// as on a network volume. Throws `CancellationError` at the next read once the task is
+/// cancelled, `AnalysisError.dsd` for a DSD file, `.nonFiniteSample` for a float sample that
+/// isn't a number and `.noAudio` for a file with none. `progress` hears the share read, at
+/// most every hundredth.
+func mapFile(
+    at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
+) throws -> SongMap {
+    guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {
+        throw AnalysisError.dsd
+    }
+    let decoder = try FileDecoder(url: url, latency: latency)
+    let channels = Int(decoder.fileFormat.mChannelsPerFrame)
+    let rateHz = decoder.fileFormat.mSampleRate
+    guard let decimator = TapDecimator(floatChannels: channels, sampleRateHz: rateHz) else {
+        throw AnalysisError.noAudio
+    }
+    try decoder.setOutputFormat(clientFormat(rateHz: rateHz, channels: channels, integer: false))
+    let builder = SongMapBuilder(
+        rateHz: decimator.outputRateHz, startSeconds: Double(decimator.delayFrames) / rateHz)
+    let samples = analysisReadFrames * channels
+    let chunk = UnsafeMutablePointer<Float>.allocate(capacity: samples)
+    defer { chunk.deallocate() }
+    var framesRead: Int64 = 0
+    var reported = -1
+    while true {
+        try Task.checkCancellation()
+        let got = try readHop(decoder, into: chunk, frames: analysisReadFrames)
+        guard got > 0 else { break }
+        var sum: Float = 0
+        vDSP_sve(chunk, 1, &sum, vDSP_Length(got * channels))
+        guard sum.isFinite else { throw AnalysisError.nonFiniteSample }
+        decimator.add(chunk, frames: got, at: UInt64(framesRead)) { mono, _ in builder.add(mono) }
+        framesRead += Int64(got)
+        if decoder.lengthFrames > 0 {
+            let share = Int(100 * framesRead / decoder.lengthFrames)
+            if share > reported {
+                reported = share
+                progress(min(1, Double(share) / 100))
+            }
+        }
+    }
+    guard framesRead > 0 else { throw AnalysisError.noAudio }
+    return builder.finish(durationSeconds: Double(framesRead) / rateHz)
+}

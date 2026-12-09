@@ -1,0 +1,142 @@
+import Foundation
+import StrictKeys
+
+/// A whole song judged at once, so a display can plan ahead of what it hears (ADR 0249): at
+/// `framesPerSecond` over the whole track, the intensity scaled between the track's quietest and
+/// loudest and the level, low bands and onsets a second it came from, each on the live
+/// analysis's scale; the beat; the sections; and the track's character. Each frame's values
+/// are kept in 8 bits, so ten minutes take about 24 kB.
+public struct SongMap: Sendable, Equatable, Codable {
+    static let framesPerSecond = 10.0
+    static var frameSeconds: Double { 1 / framesPerSecond }
+    /// The most frames a map holds, six hours of them, so a damaged length can't ask for more.
+    static let maximumFrames = 6 * 3600 * 10
+    /// The onsets a second one step of a frame's onset rate stands for, up to 25.5.
+    static let onsetRateStep: Float = 0.1
+
+    /// The values of one frame, the level, low bands and intensity from 0 to 1.
+    struct Frame: Equatable {
+        var intensity: Float
+        var level: Float
+        var low: Float
+        var onsetRate: Float
+    }
+
+    var durationSeconds: Double
+    private var intensityCodes: [UInt8]
+    private var levelCodes: [UInt8]
+    private var lowCodes: [UInt8]
+    private var onsetRateCodes: [UInt8]
+    var beats: BeatGrid?
+    public internal(set) var sections: [SongSection]
+    var character: SongCharacter
+
+    init(
+        durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
+        character: SongCharacter
+    ) {
+        precondition(
+            frames.count == Self.frameCount(durationSeconds: durationSeconds),
+            "a map has a frame for each tenth of a second")
+        self.durationSeconds = durationSeconds
+        intensityCodes = frames.map { Self.code($0.intensity) }
+        levelCodes = frames.map { Self.code($0.level) }
+        lowCodes = frames.map { Self.code($0.low) }
+        onsetRateCodes = frames.map {
+            UInt8(min(255, max(0, ($0.onsetRate / Self.onsetRateStep).rounded())))
+        }
+        self.beats = beats
+        self.sections = sections
+        self.character = character
+    }
+
+    static func frameCount(durationSeconds: Double) -> Int {
+        max(1, Int((durationSeconds * framesPerSecond).rounded(.up)))
+    }
+
+    var frameCount: Int { intensityCodes.count }
+
+    func frame(_ index: Int) -> Frame {
+        Frame(
+            intensity: Self.value(intensityCodes[index]), level: Self.value(levelCodes[index]),
+            low: Self.value(lowCodes[index]),
+            onsetRate: Float(onsetRateCodes[index]) * Self.onsetRateStep)
+    }
+
+    /// The frame `seconds` into the track falls in, the first or last outside it.
+    func frame(at seconds: Double) -> Frame {
+        frame(min(max(Int(seconds * Self.framesPerSecond), 0), frameCount - 1))
+    }
+
+    /// The section `seconds` into the track falls in, by its index.
+    func section(at seconds: Double) -> Int {
+        sections.lastIndex { $0.startSeconds <= seconds } ?? 0
+    }
+
+    private static func code(_ value: Float) -> UInt8 {
+        UInt8(min(255, max(0, (value * 255).rounded())))
+    }
+
+    private static func value(_ code: UInt8) -> Float { Float(code) / 255 }
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case durationSeconds, intensity, level, low, onsetRate, beats, sections, character
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try strictContainer(decoder, CodingKeys.self)
+        durationSeconds = try container.decode(Double.self, forKey: .durationSeconds)
+        guard durationSeconds.isFinite, durationSeconds > 0,
+            durationSeconds * Self.framesPerSecond <= Double(Self.maximumFrames)
+        else { throw invalidMap(decoder, "a length out of range") }
+        let frames = Self.frameCount(durationSeconds: durationSeconds)
+        func codes(_ key: CodingKeys) throws -> [UInt8] {
+            let data = try container.decode(Data.self, forKey: key)
+            guard data.count == frames else {
+                throw invalidMap(
+                    decoder, "\(data.count) frames of \(key.stringValue), not \(frames)")
+            }
+            return [UInt8](data)
+        }
+        intensityCodes = try codes(.intensity)
+        levelCodes = try codes(.level)
+        lowCodes = try codes(.low)
+        onsetRateCodes = try codes(.onsetRate)
+        beats = try container.decodeIfPresent(BeatGrid.self, forKey: .beats)
+        sections = try container.decode([SongSection].self, forKey: .sections)
+        character = try container.decode(SongCharacter.self, forKey: .character)
+        if let beats, beats.seconds(ofBeat: beats.count - 1) > durationSeconds {
+            throw invalidMap(decoder, "beats past the end")
+        }
+        guard let first = sections.first, first.startSeconds == 0,
+            sections.last?.endSeconds == durationSeconds,
+            zip(sections, sections.dropFirst()).allSatisfy({ $0.endSeconds == $1.startSeconds })
+        else { throw invalidMap(decoder, "sections that don't cover the track in order") }
+        for (index, section) in sections.enumerated() {
+            if let earlier = section.returnOf, earlier >= index {
+                throw invalidMap(decoder, "a section returning to one after it")
+            }
+        }
+        let ranks = sections.compactMap(\.dropRank).sorted()
+        guard ranks == (0..<ranks.count).map({ $0 + 1 }) else {
+            throw invalidMap(decoder, "drop ranks that aren't 1 to the number of drops")
+        }
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(durationSeconds, forKey: .durationSeconds)
+        try container.encode(Data(intensityCodes), forKey: .intensity)
+        try container.encode(Data(levelCodes), forKey: .level)
+        try container.encode(Data(lowCodes), forKey: .low)
+        try container.encode(Data(onsetRateCodes), forKey: .onsetRate)
+        try container.encodeIfPresent(beats, forKey: .beats)
+        try container.encode(sections, forKey: .sections)
+        try container.encode(character, forKey: .character)
+    }
+}
+
+/// The error a part of a map that decodes but makes no sense throws.
+func invalidMap(_ decoder: any Decoder, _ problem: String) -> DecodingError {
+    .dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: problem))
+}

@@ -1,0 +1,67 @@
+import Foundation
+import StrictKeys
+
+/// One part of a song as its map sees it (ADR 0249): where it starts and ends, what kind of
+/// part it is, how intense it is, and whether it brings back an earlier part.
+public struct SongSection: Sendable, Equatable, Codable {
+    enum Kind: String, Sendable, Codable, CaseIterable {
+        /// The first part, quieter than what follows.
+        case intro
+        /// Rising across itself into a more intense part.
+        case build
+        /// Quieter than the parts on each side.
+        case breakdown
+        /// A rise into an intense part.
+        case drop
+        /// None of the others: a part that holds its level.
+        case main
+        /// The last part, quieter than the one before.
+        case outro
+    }
+
+    var startSeconds: Double
+    var endSeconds: Double
+    var kind: Kind
+    /// The section's mean intensity, 0 to 1.
+    var intensity: Float
+    /// How far the intensity rises into it: its first seconds over the quietest point since the
+    /// music was last nearly as intense as this part; 0 when it was just before.
+    var rise: Float
+    /// For a drop, its place among the track's drops by `rise`, 1 for the largest.
+    var dropRank: Int?
+    /// The earlier section whose band profile this one repeats, by its index.
+    var returnOf: Int?
+
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case startSeconds, endSeconds, kind, intensity, rise, dropRank, returnOf
+    }
+
+    init(
+        startSeconds: Double, endSeconds: Double, kind: Kind, intensity: Float, rise: Float,
+        dropRank: Int? = nil, returnOf: Int? = nil
+    ) {
+        self.startSeconds = startSeconds
+        self.endSeconds = endSeconds
+        self.kind = kind
+        self.intensity = intensity
+        self.rise = rise
+        self.dropRank = dropRank
+        self.returnOf = returnOf
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try strictContainer(decoder, CodingKeys.self)
+        startSeconds = try container.decode(Double.self, forKey: .startSeconds)
+        endSeconds = try container.decode(Double.self, forKey: .endSeconds)
+        kind = try container.decode(Kind.self, forKey: .kind)
+        intensity = try container.decode(Float.self, forKey: .intensity)
+        rise = try container.decode(Float.self, forKey: .rise)
+        dropRank = try container.decodeIfPresent(Int.self, forKey: .dropRank)
+        returnOf = try container.decodeIfPresent(Int.self, forKey: .returnOf)
+        guard startSeconds.isFinite, startSeconds >= 0, endSeconds.isFinite,
+            endSeconds > startSeconds, (0...1).contains(intensity), (-1...1).contains(rise),
+            (dropRank != nil) == (kind == .drop), dropRank.map({ $0 >= 1 }) ?? true,
+            returnOf.map({ $0 >= 0 }) ?? true
+        else { throw invalidMap(decoder, "a section out of range") }
+    }
+}

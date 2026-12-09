@@ -17,11 +17,14 @@ enum AnalysisError: Error, Equatable, CustomStringConvertible {
     case dsd
     /// A float sample is NaN or infinite: the file is damaged.
     case nonFiniteSample
+    /// The file has no channels or no frames.
+    case noAudio
 
     var description: String {
         switch self {
         case .dsd: "DSD files aren't analyzed yet"
         case .nonFiniteSample: "the file holds a sample that isn't a number or is infinite"
+        case .noAudio: "the file holds no audio"
         }
     }
 }
