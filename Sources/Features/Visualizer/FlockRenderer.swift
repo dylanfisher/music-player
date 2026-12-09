@@ -131,6 +131,8 @@ final class FlockRenderer {
     private let trailTiles: LineTiles
     /// Whether the lines may be drawn in compute: on an Apple GPU, or the tests' say.
     var rasterizes: Bool
+    /// Why the lines are drawn as lines on a GPU that draws tiles, for the stats line.
+    var tileNote: String? { lineTiles.problem ?? trailTiles.problem }
     /// The slow trails' accumulator while the rasterizer draws them, in place of `slowTrails`.
     private var trailRaster: MTLBuffer? {
         didSet { trailRaster?.label = scene.map { "\($0.width)" } }
@@ -403,6 +405,20 @@ final class FlockRenderer {
     }
 
     func makeCommandBuffer() -> MTLCommandBuffer? { queue.makeCommandBuffer() }
+
+    /// Gives the particles' tile list room for `entries` only, to try a frame that overflows it.
+    func limitTileList(entries: Int) throws {
+        try lineTiles.resizeList(entries: entries)
+    }
+
+    /// Makes the particles' tile list's growth fail, for a test.
+    var tileListFailsToGrow: Bool {
+        get { lineTiles.failsToGrow }
+        set { lineTiles.failsToGrow = newValue }
+    }
+
+    /// The entries the particles' tile list holds.
+    var tileListEntries: Int { lineTiles.capacity }
 
     /// Draws only the first `count` particles from now on, at most `capacity`; the rest stay
     /// where they are.

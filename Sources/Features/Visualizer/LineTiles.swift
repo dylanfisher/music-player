@@ -1,4 +1,7 @@
+import Log
 import Metal
+
+private let logger = moduleLogger()
 
 /// Lines drawn in compute, tile by tile, on Apple GPUs (ADR 0251): worked out once a line,
 /// listed in the scene's tiles, and added up a tile at a time in threadgroup memory. The
@@ -18,10 +21,16 @@ final class LineTiles {
     static let scanThreads = 256
     /// A line as the shaders' `TileLine` holds it: two float2 ends and a half4 light.
     static let lineBytes = 24
-    /// The list's room, in entries a line, when made, and how much more than a frame's
-    /// whole it is grown to once a frame's lines overflow it.
-    static let entriesALine = 2
-    static let growth = 1.5
+    /// The list's room, in entries a line, when made: a streak up to 48 pixels long crosses
+    /// up to 16 tiles and a fast flock's average is 3 to 6; a slow trail's segment is short.
+    /// `mostEntriesALine` bounds the memory a growing list may take; past it an over-full
+    /// frame thins evenly across the tiles instead.
+    static func entriesALine(_ kind: Kind) -> Int { kind == .particles ? 8 : 4 }
+    static let mostEntriesALine = 16
+    /// How much more than a frame's whole the list is grown to once a frame's lines overflow
+    /// it, at least `minimumGrowth` times its size.
+    static let headroom = 1.25
+    static let minimumGrowth = 1.5
 
     private let device: MTLDevice
     private let kind: Kind
@@ -31,8 +40,18 @@ final class LineTiles {
     private let rasterPipeline: MTLComputePipelineState
     private var lines: MTLBuffer
     private var list: MTLBuffer
-    /// The lines listed at the last frame the GPU finished, which the list is grown to hold.
+    private var particles: Int
+    /// The entries the list has to be grown to, when the GPU's last total didn't fit it.
+    private var wanted = 0
+    /// The lines wanted in the lists at the last frame the GPU finished, which the list is
+    /// grown to hold.
     private let total: MTLBuffer
+    /// Set while the list couldn't be grown or the tiles couldn't be made, so the caller draws
+    /// the lines as lines; for the status line.
+    private(set) var problem: String?
+    /// Makes the growth of the list fail, for a test of the lines drawn singly instead.
+    var failsToGrow = false
+    private var reportedOverflow = false
     private var counts: MTLBuffer?
     private var starts: MTLBuffer?
     private var size = (width: 0, height: 0)
@@ -54,13 +73,15 @@ final class LineTiles {
         guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
             throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
         }
+        total.contents().storeBytes(of: 0, as: UInt32.self)
         self.total = total
-        (lines, list) = try Self.buffers(device, particles)
+        self.particles = particles
+        (lines, list) = try Self.buffers(device, particles, entriesALine: Self.entriesALine(kind))
     }
 
-    private static func buffers(_ device: MTLDevice, _ particles: Int) throws -> (
-        MTLBuffer, MTLBuffer
-    ) {
+    private static func buffers(_ device: MTLDevice, _ particles: Int, entriesALine: Int) throws
+        -> (MTLBuffer, MTLBuffer)
+    {
         guard
             let lines = device.makeBuffer(
                 length: particles * lineBytes, options: .storageModePrivate),
@@ -72,7 +93,66 @@ final class LineTiles {
 
     /// Makes the buffers again for `particles`, for a change of the count.
     func rebuild(particles: Int) throws {
-        (lines, list) = try Self.buffers(device, particles)
+        (lines, list) = try Self.buffers(device, particles, entriesALine: Self.entriesALine(kind))
+        self.particles = particles
+        wanted = 0
+        problem = nil
+        reportedOverflow = false
+        total.contents().storeBytes(of: 0, as: UInt32.self)
+    }
+
+    /// The entries the list holds.
+    var capacity: Int { list.length / 4 }
+
+    /// Makes the list `entries` long, for a test of an over-full frame.
+    func resizeList(entries: Int) throws {
+        guard let made = device.makeBuffer(length: entries * 4, options: .storageModePrivate)
+        else { throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.") }
+        list = made
+        wanted = 0
+    }
+
+    /// Grows the list when the last finished frame wanted more entries than it holds, noting
+    /// it once; false while the list it needs can't be made, when the lines are drawn as lines.
+    private func growList() -> Bool {
+        let listed = Int(total.contents().load(as: UInt32.self))
+        if listed > capacity {
+            let most = particles * Self.mostEntriesALine
+            let target = min(
+                max(
+                    Int(Double(listed) * Self.headroom), Int(Double(capacity) * Self.minimumGrowth)),
+                most)
+            if target > capacity {
+                if !reportedOverflow {
+                    reportedOverflow = true
+                    logger.notice(
+                        "\(String(describing: self.kind), privacy: .public) tiles: \(listed) entries wanted, \(self.capacity) held; growing to \(target)"
+                    )
+                }
+                wanted = target
+            } else if !reportedOverflow {
+                reportedOverflow = true
+                logger.notice(
+                    "\(String(describing: self.kind), privacy: .public) tiles: \(listed) entries wanted, the most held is \(self.capacity); thinning evenly"
+                )
+            }
+        }
+        guard wanted > capacity else {
+            problem = nil
+            return true
+        }
+        guard !failsToGrow,
+            let grown = device.makeBuffer(length: wanted * 4, options: .storageModePrivate)
+        else {
+            if problem == nil {
+                logger.error("the lines' tiles couldn't grow to \(self.wanted) entries")
+            }
+            problem = "line tiles couldn't grow: lines drawn singly"
+            return false
+        }
+        list = grown
+        problem = nil
+        return true
     }
 
     /// Encodes `count` lines of the particles, with `uniforms`, for a `width` by `height`
@@ -88,14 +168,9 @@ final class LineTiles {
         trails: MTLBuffer? = nil
     ) -> MTLTexture? {
         guard prepare(width: width, height: height), let counts, let starts else { return nil }
-        // A frame whose lines overflowed the list drew only the first; the next has room.
-        let listed = Int(total.contents().load(as: UInt32.self))
-        if listed > list.length / 4,
-            let grown = device.makeBuffer(
-                length: Int(Double(listed) * Self.growth) * 4, options: .storageModePrivate)
-        {
-            list = grown
-        }
+        // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
+        // list is grown to hold the next.
+        guard growList() else { return nil }
         let side = Self.tileSide
         let tiles = MTLSize(
             width: (width + side - 1) / side, height: (height + side - 1) / side, depth: 1)
@@ -126,12 +201,12 @@ final class LineTiles {
         encoder.setBuffer(starts, offset: 0, index: 10)
         encoder.setBytes(&tileCount, length: 4, index: 11)
         encoder.setBuffer(total, offset: 0, index: 12)
+        encoder.setBytes(&capacity, length: 4, index: 9)
         encoder.dispatchThreadgroups(
             MTLSize(width: 1, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: Self.scanThreads, height: 1, depth: 1))
         encoder.setComputePipelineState(scatterPipeline)
         encoder.setBuffer(list, offset: 0, index: 8)
-        encoder.setBytes(&capacity, length: 4, index: 9)
         if count > 0 { encoder.dispatchThreadgroups(perLine, threadsPerThreadgroup: group) }
         encoder.setComputePipelineState(rasterPipeline)
         encoder.setTexture(scene, index: 0)

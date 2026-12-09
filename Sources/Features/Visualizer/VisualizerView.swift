@@ -224,6 +224,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
         model.observe(gpuSeconds: gpuTimes.seconds, nominal: nominal, now: now)
         renderer.fieldEvery = model.scale.fieldEvery
+        model.drawNote = renderer.tileNote
         features = shaping.features(
             live: live, mode: values.choice(.audio, as: AudioMode.self),
             smoothingSeconds: values[.audioSmoothing], dt: Double(dt))

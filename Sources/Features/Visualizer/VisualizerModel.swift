@@ -53,6 +53,8 @@ struct VisualizerModel {
 
     /// The particles to draw now.
     var particles: Int { budget.count }
+    /// Why the lines are drawn singly, for the stats line, nil when they're drawn in tiles.
+    var drawNote: String?
     /// A count the Particles parameter asked for that the GPU couldn't make.
     var refused: Int?
 
@@ -140,7 +142,8 @@ struct VisualizerModel {
         lastStats = now
         return Self.statsLine(
             frameSeconds: frameSeconds, particles: particles, note: particleNote,
-            headroom: headroom, scaled: scale.note)
+            headroom: headroom,
+            scaled: [scale.note, drawNote].compactMap { $0 }.joined(separator: "  "))
     }
 
     /// `scaled` says what the flock gave up for the frames' time, nil for nothing.
@@ -153,7 +156,8 @@ struct VisualizerModel {
                 String(format: "%.1f ms  %.0f fps", $0 * 1000, $0 > 0 ? 1 / $0 : 0)
             } ?? "– ms  – fps"
         return timing + "  \(TuningReadouts.particlesText(particles, note: note))  headroom "
-            + String(format: "%.2f", headroom) + (scaled.map { "  \($0)" } ?? "")
+            + String(format: "%.2f", headroom)
+            + (scaled.flatMap { $0.isEmpty ? nil : "  \($0)" } ?? "")
     }
 
     /// Shows the stats line, or hides it, at once.

@@ -126,11 +126,25 @@ extension FlockShaders {
             lines[index] = line;
         }
 
+        // The inclusive scan of `sums`, one per thread, by one threadgroup.
+        static void scanSums(threadgroup uint *sums, uint lane) {
+            for (uint reach = 1u; reach < \(LineTiles.scanThreads)u; reach <<= 1) {
+                uint add = lane >= reach ? sums[lane - reach] : 0u;
+                threadgroup_barrier(mem_flags::mem_threadgroup);
+                sums[lane] += add;
+                threadgroup_barrier(mem_flags::mem_threadgroup);
+            }
+        }
+
         // The tiles' counts made into where each tile's list starts, by one threadgroup: each
-        // thread sums a run of tiles, the runs' sums are scanned, and each run written. The
-        // counts become each list's cursor, which `tileScatter` moves to its end; `starts`
-        // gets one more entry, the whole, which the CPU reads to size the list.
+        // thread sums a run of tiles, the runs' sums are scanned, and each run written. When
+        // the frame's lines are more than `capacity`, every tile is given the same share of
+        // its count, so the frame thins evenly and no tile loses its lines; the lists then
+        // fit, each ending where the next starts. The counts become each list's cursor, which
+        // `tileScatter` moves to its end; `starts` gets one more entry, the end of the last
+        // list; `total` the lines wanted, which the CPU reads to size the list.
         kernel void tileScan(device uint *counts [[buffer(7)]],
+                             constant uint &capacity [[buffer(9)]],
                              device uint *starts [[buffer(10)]],
                              constant uint &tileCount [[buffer(11)]],
                              device uint *total [[buffer(12)]],
@@ -143,32 +157,39 @@ extension FlockShaders {
             for (uint tile = first; tile < last; tile++) sum += counts[tile];
             sums[lane] = sum;
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            for (uint reach = 1u; reach < \(LineTiles.scanThreads)u; reach <<= 1) {
-                uint add = lane >= reach ? sums[lane - reach] : 0u;
-                threadgroup_barrier(mem_flags::mem_threadgroup);
-                sums[lane] += add;
-                threadgroup_barrier(mem_flags::mem_threadgroup);
+            scanSums(sums, lane);
+            uint whole = sums[\(LineTiles.scanThreads)u - 1u];
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            // Rounded down, and a hair under, so the shares never add to more than capacity.
+            float share = whole > capacity ? float(capacity) / float(whole) * 0.999999 : 1.0;
+            sum = 0u;
+            for (uint tile = first; tile < last; tile++) {
+                sum += whole > capacity ? uint(float(counts[tile]) * share) : counts[tile];
             }
+            sums[lane] = sum;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            scanSums(sums, lane);
             uint at = sums[lane] - sum;
             for (uint tile = first; tile < last; tile++) {
                 uint count = counts[tile];
+                uint given = whole > capacity ? uint(float(count) * share) : count;
                 starts[tile] = at;
                 counts[tile] = at;
-                at += count;
+                at += given;
             }
             if (lane == \(LineTiles.scanThreads)u - 1u) {
                 starts[tileCount] = sums[lane];
-                total[0] = sums[lane];
+                total[0] = whole;
             }
         }
 
-        // Lists each line in every tile it can fall in, at its tile's cursor; a list too short
-        // for this frame's lines, which the CPU grows for the next, keeps the first.
+        // Lists each line in every tile it can fall in, at its tile's cursor; a tile whose
+        // list is full, which the scan thins to fit, keeps the first.
         kernel void tileScatter(constant FlockUniforms &u [[buffer(2)]],
                                 const device TileLine *lines [[buffer(6)]],
                                 device atomic_uint *cursors [[buffer(7)]],
                                 device uint *list [[buffer(8)]],
-                                constant uint &capacity [[buffer(9)]],
+                                const device uint *starts [[buffer(10)]],
                                 constant uint &lineCount [[buffer(13)]],
                                 uint id [[thread_position_in_grid]]) {
             if (id >= lineCount) return;
@@ -178,9 +199,10 @@ extension FlockShaders {
             int4 span = tileSpan(line, tiles);
             for (int y = span.y; y <= span.w; y++) {
                 for (int x = span.x; x <= span.z; x++) {
-                    uint slot = atomic_fetch_add_explicit(&cursors[uint(y) * tiles.x + uint(x)], 1u,
+                    uint tile = uint(y) * tiles.x + uint(x);
+                    uint slot = atomic_fetch_add_explicit(&cursors[tile], 1u,
                                                           memory_order_relaxed);
-                    if (slot < capacity) list[slot] = id;
+                    if (slot < starts[tile + 1u]) list[slot] = id;
                 }
             }
         }
@@ -229,7 +251,6 @@ extension FlockShaders {
         kernel void tileRaster(const device TileLine *lines [[buffer(6)]],
                                const device uint *cursors [[buffer(7)]],
                                const device uint *list [[buffer(8)]],
-                               constant uint &capacity [[buffer(9)]],
                                const device uint *starts [[buffer(10)]],
                                texture2d<half, access::write> scene [[texture(0)]],
                                uint2 tile [[threadgroup_position_in_grid]],
@@ -241,7 +262,7 @@ extension FlockShaders {
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint number = tile.y * tiles.x + tile.x;
-            addTileLines(light, lines, list, starts[number], min(cursors[number], capacity),
+            addTileLines(light, lines, list, starts[number], min(cursors[number], starts[number + 1u]),
                          float2(tile * tileSide), lane);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint2 size = uint2(scene.get_width(), scene.get_height());
@@ -264,8 +285,7 @@ extension FlockShaders {
         kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
                                 const device uint *cursors [[buffer(7)]],
                                 const device uint *list [[buffer(8)]],
-                                constant uint &capacity [[buffer(9)]],
-                                const device uint *starts [[buffer(10)]],
+                                 const device uint *starts [[buffer(10)]],
                                 constant FlockUniforms &u [[buffer(2)]],
                                 device uint *trails [[buffer(14)]],
                                 uint2 tile [[threadgroup_position_in_grid]],
@@ -286,7 +306,7 @@ extension FlockShaders {
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
             uint number = tile.y * tiles.x + tile.x;
-            addTileLines(light, lines, list, starts[number], min(cursors[number], capacity),
+            addTileLines(light, lines, list, starts[number], min(cursors[number], starts[number + 1u]),
                          float2(tile * tileSide), lane);
             threadgroup_barrier(mem_flags::mem_threadgroup);
             for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
