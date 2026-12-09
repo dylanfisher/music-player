@@ -902,6 +902,46 @@ Decided up front, each recorded in its part's ADR:
         differ as stated (mono: the share of saturated pixels is small and not zero); the
         power law's brightness spread; looks never repeat in a row and ambient picks no
         hard look. The clip writes a still of every formation and palette.
+      Implementation plan:
+      - First, the six defects a second review of 99g found, each a `fix` with its test: no
+        entrance burst from a track change (the trough starts at the new track's first
+        sound, and nothing bursts in its first 2 s); the drop's peak from the new track's own
+        measure; quiet but audible music after a rest ends the silence without a cue; the
+        drop gate needs a steady kick before the breakdown and a track that isn't calm;
+        bursts spaced by seconds against the beat, which realigning can't shorten; the shock
+        cap only with the director on, and soft, so Kick Hardness keeps its range. Log lines
+        lose their newlines.
+      - Refactors first, each its own commit: `SeededRandom` out of `Director`; `Calm` becomes
+        `TrackCharacter` (one definition: the calm score and the pace move into it).
+      - `GenreFamily` (one table of families and their words, longest phrase first, matched
+        against the genre and the styles only) and `TrackCharacter` (hardness, pace, drops,
+        calm from the tag's prior mixed with the sound heard: onset rate, tempo lock and BPM,
+        the low bands, the intensity's span, the drops heard; the sound takes over as it's
+        heard, at once where it contradicts the tag). `VisualizedTrack` gains `styles`, which
+        the App tier fills from the index's MOOD column, where YATE writes Discogs styles.
+      - `Look` (formation, palette, brightness law, camera, orb arrangement) and `LookShape`,
+        everything a look sets as numbers that mix, so any two cross-fade; `LookDirector`
+        picks each axis on its own, weighted by the character, never the same look twice in
+        a row, and eases between them; it replaces `Mood`. Takeover ends on a downbeat by
+        gathering into a formation that fills the frame.
+      - Shaders: formation forces in the steer pass behind weights (sheets, lattice, rings,
+        columns; mirror evaluates the flow and orbs at the folded point), each skipped at
+        weight 0; the curl of the velocity grid in a second field texture, fed back behind a
+        weight; a comet's spinning wake; palettes as two indices and a mix; the brightness law
+        as one exponent; the takeover's sprites cross-faded with the lines, the only size
+        change. Cameras: inside, push, from above, as weights on the eye.
+      - `Orbs`: eight slots, each with a presence that eases in and out over a few beats, and
+        a layout (corners, bands, onsets) that cross-fades on a change of count or
+        arrangement; ring, line and solid arrangements; pairing.
+      - The director: the character shapes the kick, strobe, event rates, dynamics, drift and
+        which looks are likely; dubstep's build gathers and dims and its drop gets the largest
+        burst; the mids and highs steer the flow's scale and streaks; the seed comes from the
+        track and the time, passed in. `Tune`: a Look group (each axis Director or fixed),
+        takeover and emergence values, with help; N in the window goes to the next look; the
+        readout gains the character and the look.
+      - Splits where a file nears 1,000 lines. Tests as listed, the hard GPU test over every
+        formation the hard character picks, and the clip's stills of every formation and
+        palette with GPU ms each. ADR 0248.
 - [ ] **99i. The song's map** (ADR 0249). The owner, on 2026-12-08: look far ahead and judge
       the whole song. When a track starts, the app reads the whole file once more in the
       background, on the decode path `FileAnalyzer` uses, at utility priority, and keeps a
