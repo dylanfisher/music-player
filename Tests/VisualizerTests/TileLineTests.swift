@@ -63,4 +63,78 @@ import simd
             abs(tiled.total - drawn.total) < 0.1 * drawn.total,
             "\(tiled.total) against \(drawn.total)")
     }
+
+    static func lit(_ pixels: [Float], width: Int, height: Int) -> Set<Int> {
+        Set((0..<width * height).filter { pixels[4 * $0] > 0 })
+    }
+
+    /// A line crossing tile borders lights one pixel for each pixel center it passes along its
+    /// longer axis, none twice, none missed, at one count's share of its light, in scenes
+    /// no multiple of the tile's side; the hardware's lines light the same but for a pixel
+    /// or two at the ends, and where its own rasterizer drops one.
+    @Test(arguments: [(100, 70), (33, 65), (64, 64)])
+    func aLineCrossingTileBordersIsTheSameInBothPaths(width: Int, height: Int) throws {
+        let harness = try TileHarness(width: width, height: height)
+        // None longer than a streak is drawn, 48 pixels.
+        let lines: [(SIMD2<Float>, SIMD2<Float>)] = [
+            (SIMD2(2.3, 5.4), SIMD2(44.6, 5.7)),
+            (SIMD2(6.2, 3.1), SIMD2(6.6, 48.3)),
+            (SIMD2(1.3, 2.2), SIMD2(33.6, 34.7)),
+            (SIMD2(45.7, 3.4), SIMD2(20.4, 40.3)),
+            (SIMD2(28.4, 28.3), SIMD2(32.6, 32.55)),
+        ]
+        for (from, to) in lines {
+            let tiled = try harness.run(.particles, lines: [(from, to)], dt: 1.0 / 60)
+            let drawn = try harness.drawn(lines: [(from, to)], dt: 1.0 / 60)
+            // The pixels the line's centers pass, worked out here.
+            let across = abs(to.x - from.x) >= abs(to.y - from.y)
+            let (major0, major1) = across ? (from.x, to.x) : (from.y, to.y)
+            let (minor0, minor1) = across ? (from.y, to.y) : (from.x, to.x)
+            let first = Int((min(major0, major1) - 0.5).rounded(.up))
+            let last = Int((max(major0, major1) - 0.5).rounded(.up)) - 1
+            var want = Set<Int>()
+            for step in first...last {
+                let along = (Float(step) + 0.5 - major0) / (major1 - major0)
+                let minor = Int((minor0 + along * (minor1 - minor0)).rounded(.down))
+                let (x, y) = across ? (step, minor) : (minor, step)
+                if x >= 0, x < width, y >= 0, y < height { want.insert(y * width + x) }
+            }
+            let got = Self.lit(tiled.pixels, width: width, height: height)
+            #expect(
+                got == want,
+                "\(width)x\(height) \(from) to \(to): \(got.symmetricDifference(want).count) pixels differ"
+            )
+            for pixel in want {
+                #expect(
+                    abs(tiled.pixels[4 * pixel] - 1 / Float(last - first + 1)) < 0.001,
+                    "\(width)x\(height) \(from) to \(to): pixel \(pixel)")
+            }
+            let hardware = Self.lit(drawn.pixels, width: width, height: height)
+            #expect(
+                hardware.symmetricDifference(got).count <= 4,
+                "\(width)x\(height) \(from) to \(to): \(hardware.symmetricDifference(got).count) pixels differ from the hardware's"
+            )
+        }
+    }
+
+    /// A tight clump of particles, each one pixel, adds up the same in both paths in every
+    /// pixel: thousands of lines in one tile's list.
+    @Test func aTightClumpIsTheSameInBothPaths() throws {
+        let harness = try TileHarness(width: 100, height: 70)
+        let lines = (0..<3000).map { index -> (SIMD2<Float>, SIMD2<Float>) in
+            let at = SIMD2<Float>(
+                30 + Float(index % 7) + Float(index % 13) * 0.07,
+                30 + Float(index % 5) + Float(index % 11) * 0.09)
+            return (at, at + SIMD2(0.01, 0.0))
+        }
+        let tiled = try harness.run(.particles, lines: lines, dt: 1.0 / 60, entries: 16_384)
+        let drawn = try harness.drawn(lines: lines, dt: 1.0 / 60)
+        #expect(abs(tiled.total - 3000) < 3, "\(tiled.total)")
+        for pixel in 0..<100 * 70 {
+            let want = drawn.pixels[4 * pixel]
+            #expect(
+                abs(tiled.pixels[4 * pixel] - want) <= 0.01 * max(want, 1),
+                "pixel \(pixel % 100),\(pixel / 100): \(tiled.pixels[4 * pixel]) against \(want)")
+        }
+    }
 }
