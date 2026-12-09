@@ -1112,6 +1112,22 @@ Decided up front, each recorded in its part's ADR:
         particles moving across pixel centers.
       - Checked on "C U Soon", "Incandescent Powder Fog" and "untitled12" at 2 million: the
         clipped share over the track before and after, stills, and the GPU's time.
+      Implementation plan:
+      - The track harness draws every frame with `VISUALIZER_DRAW` and reads back the share
+        near white twice a second, for the before and after.
+      - `WhiteCount`: the last pass counts one pixel in 16 near white and lit by the slow
+        trails, read by a completion handler as the occupancy is. `LightCeiling`: from it the
+        trails' then the picture's exposure, with a band where it holds, the tails' shorter
+        fade and the dark share's fullness. White Ceiling, Tails Fade When Full and Dark
+        Trails, with rows and help.
+      - Dark trails: a fourth plane in the rasterizer's trail counts (alpha in the trails'
+        texture elsewhere), multiplied out of the picture in the last pass.
+      - Stale trails: the fade shortens as the trails stop being drawn, and a change of track
+        fades them within a third of a second for two seconds.
+      - The strobe: `StrobeTests` measures a dense, near-still clump's frame-to-frame light
+        at 1, 2 and 4 million; the fix and its test follow the cause.
+      - The slow trails' encoding moves to a file of its own to keep `FlockRenderer` under its
+        limit. ADR 0252.
 - [ ] **99n. The picture sways, and a piano's notes** (ADR 0253). The owner, on 2026-12-09:
       "it would also be nice if the entire drawing could sometimes move or sway if
       possible, if that's not too resource intensive", and "if there's anything we can
