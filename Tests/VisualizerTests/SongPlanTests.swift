@@ -359,4 +359,67 @@ import Testing
         let sizes = [plain, dubstep].map { $0.frames.map(\.direction.burst).max() ?? 0 }
         #expect(sizes[0] > 0 && sizes[1] > sizes[0] * 1.2, "\(sizes)")
     }
+
+    /// A drop whose section starts between two beats fires on the first beat on or after the
+    /// section start, never rounded backward ahead of the change.
+    @Test func aDropBetweenBeatsFiresOnOrAfterTheSectionStartNeverEarly() throws {
+        let boundary = 80.0 + 0.4 * Self.beat
+        let expectedBeat = 80.0 + Self.beat
+        let map = Self.map(
+            duration: 120,
+            [
+                Part(start: 0, kind: .main, intensity: 0.9),
+                Part(start: 60, kind: .breakdown, intensity: 0.15),
+                Part(start: boundary, kind: .drop, intensity: 0.95, dropRank: 1),
+            ])
+        let run = Self.run(seconds: 90, map: map, source: Self.lull)
+        let bursts = Self.bursts(run)
+        try #require(bursts.count == 1, "\(bursts)")
+        #expect(bursts[0] >= boundary - 1e-6, "drop fired early at \(bursts[0]) before \(boundary)")
+        #expect(abs(bursts[0] - expectedBeat) <= 1.5 / Self.fps, "\(bursts[0]) vs \(expectedBeat)")
+    }
+
+    /// A non-drop section boundary between beats waits for the next beat on or after it before
+    /// firing its section look change or camera cut, so transitions land on the beat.
+    @Test func aSectionLookAndCutWaitForTheFirstBeatOnOrAfterTheBoundary() throws {
+        let boundary = 40.0 + 0.4 * Self.beat
+        let expectedBeat = 40.0 + Self.beat
+        let map = Self.map(
+            duration: 60,
+            [
+                Part(start: 0, kind: .main, intensity: 0.9),
+                Part(start: boundary, kind: .main, intensity: 0.92),
+            ])
+        var plan = SongPlan(map: map, families: [], phraseBeats: 16)
+        var enteredAt: Double?
+        let fps = Self.fps
+        for index in 0..<Int(50 * fps) {
+            let t = Double(index) / fps
+            let step = plan.advance(to: t, dt: Float(1 / fps), leadBeats: 8)
+            if step.entered == 1 { enteredAt = t }
+        }
+        let entered = try #require(enteredAt)
+        #expect(
+            entered >= expectedBeat - 1 / fps,
+            "section entered early at \(entered), before beat \(expectedBeat)")
+        #expect(
+            abs(entered - expectedBeat) <= 1.5 / fps,
+            "section entered at \(entered) instead of \(expectedBeat)")
+    }
+
+    /// When live kicks arrive after the map's grid (output latency), the learned grid nudge
+    /// shifts planned drops too so they land on the audible hit instead of early.
+    @Test func aPlannedDropFollowsTheLiveKickNudgeInsteadOfFiringEarly() throws {
+        let late = 0.06
+        let run = Self.run(
+            seconds: 90, map: Self.dropMap, source: { Self.lull($0 - late) })
+        let bursts = Self.bursts(run)
+        try #require(bursts.count == 1, "\(bursts)")
+        #expect(
+            bursts[0] >= 80 + late - 2 / Self.fps,
+            "drop fired early at \(bursts[0]) against audible drop at \(80 + late)")
+        #expect(
+            abs(bursts[0] - (80 + late)) <= 2.5 / Self.fps,
+            "drop fired at \(bursts[0]) against audible drop at \(80 + late)")
+    }
 }

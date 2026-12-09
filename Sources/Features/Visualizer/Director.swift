@@ -222,17 +222,22 @@ struct Director {
             wasPlanning = planning
             note(planning ? "planning from the map" : "live, without the map")
         }
-        var planned = SongPlan.Step()
-        if planning, let position {
-            planned = plan!.advance(
-                to: position, dt: dt, leadBeats: base.float(.planLead), sought: jumped)
-            if planned.sought { note(String(format: "at %.1f s in the map", position)) }
-        }
         let grid = planning ? plan?.map.beats : nil
-        let gridBeat = position.flatMap { position in
-            grid.flatMap { _ in plan?.beat(at: position).map { $0 + gridNudge } }
+        // Apply the learned kick phase nudge to the plan's position as well as the beat clock so
+        // planned drops, section boundaries and camera cuts land on the audible beat.
+        let mappedPosition = position.map { position in
+            position + (grid.map { gridNudge * $0.beatSeconds } ?? 0)
         }
-        heldBack = planning && position.map { plan!.holdsBack(at: $0) } == true
+        var planned = SongPlan.Step()
+        if planning, let mappedPosition {
+            planned = plan!.advance(
+                to: mappedPosition, dt: dt, leadBeats: base.float(.planLead), sought: jumped)
+            if planned.sought { note(String(format: "at %.1f s in the map", mappedPosition)) }
+        }
+        let gridBeat = mappedPosition.flatMap { mappedPosition in
+            grid.flatMap { _ in plan?.beat(at: mappedPosition) }
+        }
+        heldBack = planning && mappedPosition.map { plan!.holdsBack(at: $0) } == true
         let tapped = features.isTapped
         let onsets = tapped ? features.onsets : .zero
         // The first step tapped only notes the onsets: a pulse still decaying from before
@@ -381,7 +386,7 @@ struct Director {
         // With the map, a live burst is one it vouches for (`SongPlan.allowsLiveBurst`); one
         // it holds back is logged, at most once a burst's spacing, so the owner can see it.
         let vouched =
-            !planning || position.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
+            !planning || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
         func mayBurst() -> Bool {
             guard !isIdle, sinceBurst >= Float(Self.burstBeats) * beat else { return false }
             guard vouched else {
@@ -477,8 +482,8 @@ struct Director {
                 note("swell: \(fired.description)")
             }
         }
-        if let coming = planned.announced, let position {
-            let left = coming.seconds - position
+        if let coming = planned.announced, let mappedPosition {
+            let left = coming.seconds - mappedPosition
             note(
                 grid.map {
                     "\(coming.description) in \(Int((left / $0.beatSeconds).rounded())) beats"
@@ -553,7 +558,8 @@ struct Director {
                         // With the map, a comet lands on the first phrase of an intense
                         // section, and only there: a hard track's every phrase had been
                         // a chance of one, a dozen in a track.
-                        let opens = planning && position.map { plan!.opensSection(at: $0) } == true
+                        let opens =
+                            planning && mappedPosition.map { plan!.opensSection(at: $0) } == true
                         let choices =
                             isIdle
                             ? Self.idleEvents
@@ -580,7 +586,7 @@ struct Director {
         if Ambience.isCalm(traits.calm),
             sinceLook >= max(ambience.frame.hold, calmFade + Self.driftMargin),
             !(planning
-                && position.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
+                && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
                     == true)
         {
             changeLook(.drift, over: calmFade, base: base)
@@ -656,7 +662,7 @@ struct Director {
         highs.step(SongCues.share(dt, 1))
 
         let fade = min(seconds / Self.easeInSeconds, 1)
-        let wind = planning ? position.map { plan!.windDown(at: $0) } ?? 0 : 0
+        let wind = planning ? mappedPosition.map { plan!.windDown(at: $0) } ?? 0 : 0
         let depth = base.float(.driftDepth) * fade
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5

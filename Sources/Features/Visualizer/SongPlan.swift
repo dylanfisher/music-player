@@ -78,6 +78,8 @@ struct SongPlan {
     let dropLed: Bool
     let range: (lowest: Float, highest: Float)
     let traits: TrackCharacter.Traits
+    /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
+    private let sectionStarts: [Double]
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
     private let beatOffset: Int
     private let phraseBeats: Int
@@ -87,6 +89,17 @@ struct SongPlan {
     private var section = 0
     private var announcedEvent: Int?
 
+    /// The first beat of `grid` on or after `seconds`, never rounding backward ahead of the
+    /// change; falls back to `seconds` with no grid or past the grid's end.
+    static func beatOnOrAfter(_ seconds: Double, in grid: BeatGrid?) -> Double {
+        guard let grid else { return seconds }
+        let raw = (seconds - grid.firstSeconds) / grid.beatSeconds
+        let index = Int(ceil(raw - 1e-6))
+        if index <= 0 { return max(grid.firstSeconds, seconds) }
+        if index >= grid.count { return seconds }
+        return grid.seconds(ofBeat: index)
+    }
+
     /// The plan of `map`, a track whose tags named `families`, with phrases of `phraseBeats`.
     init(map: SongMap, families: [GenreFamily], phraseBeats: Int) {
         self.phraseBeats = phraseBeats
@@ -94,19 +107,23 @@ struct SongPlan {
         let sections = map.sections
         let hasDrops = sections.contains { $0.dropRank != nil }
         let grid = map.beats
-        func firstBeat(_ seconds: Double) -> Double {
-            grid.map { $0.seconds(ofBeat: $0.nearestBeat(to: seconds)) } ?? seconds
+        let aligned = sections.indices.map { index in
+            index == 0
+                ? sections[index].startSeconds
+                : Self.beatOnOrAfter(sections[index].startSeconds, in: grid)
         }
+        sectionStarts = aligned
         events = sections.indices.compactMap { index in
             let section = sections[index]
+            let at = Self.beatOnOrAfter(section.startSeconds, in: grid)
             if let rank = section.dropRank {
                 return Event(
-                    kind: .drop(rank: rank), seconds: firstBeat(section.startSeconds),
+                    kind: .drop(rank: rank), seconds: at,
                     section: index, size: rank == 1 ? 1 : Self.lesserSize)
             }
             if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
                 return Event(
-                    kind: .arrival(rank: rank), seconds: firstBeat(section.startSeconds),
+                    kind: .arrival(rank: rank), seconds: at,
                     section: index, size: rank == 1 ? 1 : Self.lesserSize)
             }
             return nil
@@ -171,6 +188,10 @@ struct SongPlan {
         seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1))
     }
 
+    private func sectionIndex(at seconds: Double) -> Int {
+        sectionStarts.lastIndex { $0 <= seconds } ?? 0
+    }
+
     /// Follows the position to `seconds` after a step of `dt`, preparing `leadBeats` before
     /// each event. `sought` says the position jumped; so does one that went back further than
     /// `jumpSeconds` or on further than `longestHitch`: a frame that stalled less than that
@@ -182,7 +203,7 @@ struct SongPlan {
         var step = Step()
         let last = position
         position = seconds
-        let now = map.section(at: seconds)
+        let now = sectionIndex(at: seconds)
         defer { section = now }
         guard let last, let reached, !sought, seconds - last <= Self.longestHitch,
             seconds >= reached - Self.jumpSeconds
@@ -218,7 +239,7 @@ struct SongPlan {
     /// comes near the top, in an intense part of a track the map doesn't call calm, still
     /// bursts.
     func allowsLiveBurst(at seconds: Double, fast: Float) -> Bool {
-        let section = map.sections[map.section(at: seconds)]
+        let section = map.sections[sectionIndex(at: seconds)]
         let away = self.seconds(ofBeats: Self.liveBurstBeats)
         guard section.intensity >= Self.liveBurstIntensity,
             !events.contains(where: { abs($0.seconds - seconds) < away })
@@ -231,19 +252,19 @@ struct SongPlan {
 
     /// Whether `seconds` is in the first phrase of its section, where a phrase's comet lands.
     func opensSection(at seconds: Double) -> Bool {
-        let start = map.sections[map.section(at: seconds)].startSeconds
+        let start = sectionStarts[sectionIndex(at: seconds)]
         return seconds - start < self.seconds(ofBeats: Double(phraseBeats))
     }
 
     /// Whether a section starts after `seconds` and within `span` seconds of it.
     func sectionStarts(after seconds: Double, within span: Double) -> Bool {
-        map.sections.contains { $0.startSeconds > seconds && $0.startSeconds - seconds <= span }
+        sectionStarts.contains { $0 > seconds && $0 - seconds <= span }
     }
 
     /// Whether `seconds` is before the section the strongest material is held for.
     func holdsBack(at seconds: Double) -> Bool {
         guard let topSection else { return false }
-        return seconds < map.sections[topSection].startSeconds
+        return seconds < sectionStarts[topSection]
     }
 
     /// How far into a faded ending `seconds` is, 0 to 1; 0 outside it or for a track that
