@@ -1052,6 +1052,22 @@ import Testing
         #expect(director.log.lines.last?.contains("hand") == true, "\(director.log.lines)")
     }
 
+    /// A burst after a takeover's gather never takes over again at once, however much drops
+    /// matter.
+    @Test func aBurstNeverTakesOverTwiceRunning() {
+        let traits = GenreFamily.dubstep.prior
+        for seed in UInt32(0)..<50 {
+            var looks = LookDirector()
+            var random = SeededRandom(seed: seed)
+            while looks.look.formation != .takeover {
+                looks.change(.burst, traits: traits, fixed: nil, over: 1, random: &random)
+            }
+            looks.change(.gather, traits: traits, fixed: nil, over: 1, random: &random)
+            looks.change(.burst, traits: traits, fixed: nil, over: 1, random: &random)
+            #expect(looks.look.formation != .takeover, "seed \(seed)")
+        }
+    }
+
     /// The palettes and share a look's frame shows.
     static func shownPalette(_ looks: LookDirector) -> (Palette, Palette, Float) {
         (looks.fromPalette, looks.look.palette, looks.paletteShare)

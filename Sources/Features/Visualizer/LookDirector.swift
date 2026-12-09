@@ -117,7 +117,7 @@ struct LookDirector {
         case .section, .burst, .hand:
             let takeover =
                 reason == .burst && chance(Self.burstTakeover * traits.drops)
-                && look.formation != .takeover
+                && look.formation != .takeover && lastFormation != .takeover
             next.formation =
                 takeover
                 ? .takeover
