@@ -62,7 +62,7 @@ public struct PlayedPosition: Sendable, Equatable {
     public var url: URL
     public var isPlaying: Bool
 
-    public init(seconds: Double, item: OutputItem.ID, url: URL, isPlaying: Bool) {
+    init(seconds: Double, item: OutputItem.ID, url: URL, isPlaying: Bool) {
         self.seconds = seconds
         self.item = item
         self.url = url

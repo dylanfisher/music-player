@@ -1,8 +1,8 @@
 import Foundation
-import Playback
 import Testing
 
 @testable import Analysis
+@testable import Playback
 @testable import Visualizer
 
 /// The song's map and the played position as the visualizer gets them from the app
