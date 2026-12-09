@@ -79,6 +79,18 @@ extension Orbs {
         #expect(abs(strong.around - 2 * weak.around) < 1e-5)
     }
 
+    /// A frame with the same layout makes no new arrays: the bands and onsets keep their
+    /// storage.
+    @Test func aFrameKeepsTheActiveArrays() {
+        var orbs = Orbs()
+        orbs.update(Self.quiet, at: 1)
+        let bands = orbs.bands.withUnsafeBufferPointer { $0.baseAddress }
+        let onsets = orbs.onsets.withUnsafeBufferPointer { $0.baseAddress }
+        orbs.update(Self.quiet, at: 2)
+        #expect(orbs.bands.withUnsafeBufferPointer { $0.baseAddress } == bands)
+        #expect(orbs.onsets.withUnsafeBufferPointer { $0.baseAddress } == onsets)
+    }
+
     @Test func withNothingTappedTheyIdle() {
         var orbs = Orbs()
         orbs.update(Self.quiet, at: 5)

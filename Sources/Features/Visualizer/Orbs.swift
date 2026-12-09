@@ -144,6 +144,8 @@ struct Orbs {
     private var turnAngle: Float = 0
     private var pairAngle: Float = 0
     private var updated = false
+    /// Where each active orb is this step, kept so a frame allocates nothing.
+    private var centers: [SIMD3<Float>] = []
 
     init(count: Int = Int(Tune.orbCount.defaultValue)) {
         layout = Layout.make(count, .paths, keeping: nil)
@@ -166,8 +168,13 @@ struct Orbs {
     private mutating func resizeActive() {
         let lit = presence.lastIndex { $0 > 0 }.map { $0 + 1 } ?? 0
         let active = max(layout.count, lit)
-        bands = Array(layout.bands[0..<active])
-        onsets = Array(layout.onsets[0..<active])
+        // A frame allocates nothing: the arrays are made again only when they differ.
+        if !bands.elementsEqual(layout.bands[0..<active]) {
+            bands = Array(layout.bands[0..<active])
+        }
+        if !onsets.elementsEqual(layout.onsets[0..<active]) {
+            onsets = Array(layout.onsets[0..<active])
+        }
         guard active != orbs.count else { return }
         if active < orbs.count {
             orbs.removeLast(orbs.count - active)
@@ -237,7 +244,8 @@ struct Orbs {
             return min(max(sum / Float(range.count), 0), 1)
         }
         func pulse(_ group: Int) -> Float { min(max(features.onsets[group], 0), 1) }
-        var centers = [SIMD3<Float>](repeating: .zero, count: orbs.count)
+        centers.removeAll(keepingCapacity: true)
+        centers.append(contentsOf: repeatElement(.zero, count: orbs.count))
         for index in orbs.indices {
             let phase = Float(index) * 2.39996
             let targetEnergy: Float
