@@ -266,7 +266,43 @@ import Testing
                 level: 0.9, low: 0.8, onsets: 1, isTapped: true, beatSeconds: 0.5,
                 dt: Float(1 / Self.fps))
         }
+        let shown = intensity.value
+        #expect(shown > 0.9)
         intensity.startTrack()
-        #expect(intensity.value == Intensity().value && intensity.onsetRate == 0)
+        // The measure starts over, the value shown stays and then eases to the new measure.
+        #expect(intensity.value == shown && intensity.onsetRate == 0)
+        var steepest: Float = 0
+        for _ in 0..<Int(10 * Self.fps) {
+            let before = intensity.value
+            intensity.advance(
+                level: 0.4, low: 0.2, onsets: 0, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
+            steepest = max(steepest, abs(intensity.value - before))
+        }
+        #expect(intensity.value < 0.4, "\(intensity.value)")
+        #expect(steepest < 3 / Float(Self.fps), "\(steepest)")
+    }
+
+    /// A level rising out of silence smoothed, as the view gives it, still gives the cue.
+    @Test func smoothedSoundAfterSilenceIsACue() {
+        var cues = SongCues()
+        var intensity = Intensity()
+        var level: Float = 0
+        var heard = 0
+        for frame in 0..<Int(20 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            let target: Float = time < 10 ? 0 : 0.7
+            level += (target - level) * (1 - exp(-1 / Float(Self.fps) / 0.3))
+            if cues.advance(
+                low: level, level: level, lowOnset: false, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps)) == .soundAfterSilence
+            {
+                heard += 1
+            }
+            intensity.advance(
+                level: level, low: level, onsets: 0, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
+        }
+        #expect(heard == 1)
     }
 }

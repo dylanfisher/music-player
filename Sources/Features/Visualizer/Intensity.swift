@@ -6,8 +6,9 @@ import Foundation
 /// absolutely, so the loudest part of a quiet ambient track stays low and its picture stays
 /// atmospheric. Three followers of the mix: `value` over 3 s follows sections, `swell` over 1 s
 /// follows a build, and `fast` rises in about a sixth of a second and falls over 2 s, so the picture
-/// can follow a beat coming back at once. A new track and sound after silence start it over.
-/// Values in, values out.
+/// can follow a beat coming back at once. A new track and sound after silence start the
+/// measuring over, but what is shown eases from where it was, so no value jumps. Values in,
+/// values out.
 struct Intensity {
     static let smoothingSeconds: Float = 3
     static let swellSeconds: Float = 1
@@ -32,6 +33,10 @@ struct Intensity {
     /// and bands, started from the first sound, have settled, and the onset rate mostly has.
     /// The fast mix would put a single kick at the top of the track.
     static let warmupSeconds: Float = 6
+    /// After a start over the shown values follow the new measure over this long, the time
+    /// they take at first and shrinking to none by the end of `settleSeconds`.
+    static let settleFollowSeconds: Float = 0.5
+    static let settleSeconds: Float = 2
 
     private(set) var value: Float = 0.5
     private(set) var swell: Float = 0.5
@@ -56,10 +61,18 @@ struct Intensity {
     private var heard = false
     private var lowest: Float?
     private var highest: Float?
+    /// Seconds left over which the shown values ease toward the new measure.
+    private var settling: Float = 0
 
-    /// Starts over, for a new track: the old range is no guide.
+    /// Starts the measuring over, for a new track: the old range is no guide. What is shown
+    /// stays where it was and eases to the new measure, so nothing snaps.
     mutating func startTrack() {
+        let (value, swell, fast) = (value, swell, fast)
         self = Intensity()
+        self.value = value
+        self.swell = swell
+        self.fast = fast
+        settling = Self.settleSeconds
     }
 
     /// Steps `dt` with the level, the low bands' mean and how many onsets rose in it, at a
@@ -74,8 +87,10 @@ struct Intensity {
             silentFor += dt
         } else {
             let wasSilent = silentFor >= SongCues.silentSeconds
+            // The silence goes on until the level, rising smoothed, reaches sound.
+            if wasSilent, level <= SongCues.soundLevel { return }
             silentFor = 0
-            if wasSilent, level > SongCues.soundLevel { startTrack() }
+            if wasSilent { startTrack() }
             if !heard {
                 // The followers start from the first sound, so none is still climbing from 0.
                 heard = true
@@ -109,9 +124,17 @@ struct Intensity {
             highest = max(highest ?? mix, mix)
             lowest = min(lowest ?? mix, mix)
         }
-        value = scaled(mix)
-        swell = scaled(swellMix)
-        fast = scaled(fastMix)
+        guard settling > 0 else {
+            value = scaled(mix)
+            swell = scaled(swellMix)
+            fast = scaled(fastMix)
+            return
+        }
+        settling = max(settling - dt, 0)
+        let follow = SongCues.share(dt, Self.settleFollowSeconds * settling / Self.settleSeconds)
+        value += (scaled(mix) - value) * follow
+        swell += (scaled(swellMix) - swell) * follow
+        fast += (scaled(fastMix) - fast) * follow
     }
 
     /// `mix` between the track's lowest and highest, leaning on the absolute mix while the

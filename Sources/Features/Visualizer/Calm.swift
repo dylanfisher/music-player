@@ -2,7 +2,9 @@ import Foundation
 
 /// How calm the track is, absolutely, 0 to 1, and how much that slows the picture (ADR 0247):
 /// few onsets, no tempo lock, a low level and little bass, held over tens of seconds, so a long
-/// ambient track moves slower whatever its tags say. Unlike `Intensity` it isn't scaled to the
+/// ambient track moves slower whatever its tags say. Held while nothing plays, since silence
+/// says nothing of the music; `startOver` starts the measure again for a new track or sound
+/// after silence, while the pace it gave eases back. Unlike `Intensity` it isn't scaled to the
 /// track, since a calm track's own loudest part is still calm. The pace eases down over seconds
 /// and comes back within a beat when the fast intensity rises. Values in, values out.
 struct Calm {
@@ -25,12 +27,17 @@ struct Calm {
     /// What the pace is multiplied by, 1 down to 1 less the slowing.
     private(set) var pace: Float = 1
 
+    /// Starts the measure again: what the pace is now eases to what the new measure gives.
+    mutating func startOver() {
+        value = 0
+    }
+
     /// Steps `dt` with the onsets a second, whether the tempo is locked, the level, the low
     /// bands' mean and the fast intensity, at a beat `beatSeconds` long, slowing the motion by
-    /// up to `slowing` of its pace.
+    /// up to `slowing` of its pace. While `isIdle` the measure holds.
     mutating func advance(
         onsetRate: Float, isLocked: Bool, level: Float, low: Float, fast: Float,
-        slowing: Float, beatSeconds: Float, dt: Float
+        slowing: Float, beatSeconds: Float, isIdle: Bool = false, dt: Float
     ) {
         guard dt > 0 else { return }
         let sparse = 1 - min(onsetRate / Self.busyOnsets, 1)
@@ -38,7 +45,7 @@ struct Calm {
             0.35 * sparse + 0.2 * (isLocked ? 0 : 1)
             + 0.2 * (1 - Self.smooth(level, Self.quietLevel))
             + 0.25 * (1 - Self.smooth(low, Self.quietLow))
-        value += (score - value) * SongCues.share(dt, Self.holdSeconds)
+        if !isIdle { value += (score - value) * SongCues.share(dt, Self.holdSeconds) }
         let awake = 1 - Self.smooth(fast, Self.waking)
         let target = 1 - slowing * Self.smooth(value, Self.slowing) * awake
         let seconds = target > pace ? Self.returnBeats * beatSeconds : Self.slowSeconds

@@ -84,6 +84,9 @@ struct Director {
     /// After a comeback the dynamics read the fast intensity, handing back to the swell over
     /// this many beats.
     static let comebackBeats: Float = 4
+    /// A mood's ease after a comeback runs in this many beats, no faster, so no value moves
+    /// more than 3 of its spans a second.
+    static let comebackMoodBeats: Float = 2
     /// A section's downbeat this soon after a burst's change of mood, in beats, keeps it.
     static let moodHoldBeats = sectionBeats / 2
     /// The intensity under which a part is quiet and over which it is loud, for the log and
@@ -179,11 +182,12 @@ struct Director {
         }
     }
 
-    /// A new track: the intensity's range, the cues and the calm start over.
+    /// A new track: the intensity's range, the cues and the calm start measuring over; what
+    /// is shown eases from where it was.
     mutating func startTrack(_ track: VisualizedTrack?) {
         intensity.startTrack()
         cues = SongCues()
-        calm = Calm()
+        calm.startOver()
         trackSeconds = 0
         note("track: " + (track?.description ?? "nothing playing"))
     }
@@ -232,7 +236,7 @@ struct Director {
         calm.advance(
             onsetRate: intensity.onsetRate, isLocked: clock.isLocked,
             level: tapped ? features.level : 0, low: tapped ? low : 0, fast: intensity.fast,
-            slowing: base.float(.calmSlowing), beatSeconds: beat, dt: dt)
+            slowing: base.float(.calmSlowing), beatSeconds: beat, isIdle: isIdle, dt: dt)
         if dt > 0 {
             seconds += dt
             trackSeconds += dt
@@ -317,6 +321,7 @@ struct Director {
             if intense { fire(.comet, why: "surge") }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
+            calm.startOver()
         case nil: break
         }
         if dropWindow > 0 {
@@ -399,8 +404,9 @@ struct Director {
         flow.step(ease)
         spreadShift.step(SongCues.share(dt, beat))
         loosen.step(SongCues.share(dt, 1))
-        // Coming back from a quiet part, a mood's ease runs in a beat.
-        let moodTime = comeback > 0.5 ? min(moodSeconds, beat) : moodSeconds
+        // Coming back from a quiet part, a mood's ease runs in two beats.
+        let moodTime =
+            comeback > 0.5 ? min(moodSeconds, Self.comebackMoodBeats * beat) : moodSeconds
         moodProgress = min(moodProgress + dt / max(moodTime, 1e-3), 1)
 
         let fade = min(seconds / Self.easeInSeconds, 1)

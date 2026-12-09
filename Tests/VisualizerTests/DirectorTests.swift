@@ -169,6 +169,40 @@ import Testing
         }
     }
 
+    /// How many spans a second a value may move: 3 everywhere, and 6 for the three the
+    /// comeback of the beat takes, top speed and spread (the light too, but it isn't a value
+    /// the panel tunes), in the 2 seconds after one.
+    static let smoothest: Float = 3
+    static let comebackSmoothest: Float = 6
+    static let comebackWindow = 2.0
+    static let comebackValues: Set<Tune> = [.topSpeed, .spread]
+
+    /// The steepest step of `tune` over `frames`, in spans a frame, outside the comeback's
+    /// window and within it.
+    static func steepest(_ tune: Tune, _ frames: [Frame]) -> (outside: Float, within: Float) {
+        let range = tune.range
+        let span = Float(range.upperBound - range.lowerBound)
+        var outside: Float = 0
+        var within: Float = 0
+        var comebackUntil = -Double.infinity
+        for (last, frame) in zip(frames, frames.dropFirst()) {
+            switch frame.direction.event {
+            case .entrance?, .cue(.drop)?, .burst?: comebackUntil = frame.time + comebackWindow
+            default: break
+            }
+            var change = abs(frame.direction.value(of: tune)! - last.direction.value(of: tune)!)
+            // The hue goes around the wheel.
+            if tune == .baseHue { change = min(change, 1 - change) }
+            change /= span
+            if frame.time < comebackUntil {
+                within = max(within, change)
+            } else {
+                outside = max(outside, change)
+            }
+        }
+        return (outside, within)
+    }
+
     @Test func driftedValuesStayInTheirRangesAndNeverJump() {
         var base = TuningValues()
         base[.driftDepth] = 1
@@ -180,30 +214,125 @@ import Testing
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
-            var steepest: Float = 0
-            var values: [Float] = []
-            for frame in frames {
-                let value = frame.direction.value(of: tune)!
+            let values = frames.map { $0.direction.value(of: tune)! }
+            for value in values {
                 #expect(
                     Double(value) >= range.lowerBound && Double(value) <= range.upperBound,
                     "\(tune.rawValue) at \(value)")
-                if let last = values.last {
-                    var change = abs(value - last)
-                    // The hue goes around the wheel.
-                    if tune == .baseHue { change = min(change, 1 - change) }
-                    steepest = max(steepest, change)
-                }
-                values.append(value)
             }
-            // Eased events included, nothing moves more than 6 spans a second: a mood eased
-            // over a beat after a drop, with the intensity coming back, is the fastest.
-            #expect(steepest <= 6 * span * dt, "\(tune.rawValue) stepped \(steepest)")
+            let steepest = Self.steepest(tune, frames)
+            #expect(
+                steepest.outside <= Self.smoothest * dt,
+                "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
+            // The comeback's values may move faster in the window after it, not outside it.
+            let limit = Self.comebackValues.contains(tune) ? Self.comebackSmoothest : Self.smoothest
+            #expect(
+                steepest.within <= limit * dt,
+                "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
             // And everything moved, but what only the calm moves: the pattern isn't calm.
             if tune != .lowestSpeed && tune != .flowSpeed {
                 #expect(
                     values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
             }
         }
+    }
+
+    /// A run that changes track twice, calm to loud and back: what the director measures starts
+    /// over, but what it shows is continuous, within the smoothness limit everywhere.
+    @Test func aNewTrackSnapsNoValue() {
+        var director = Director()
+        var shaping = AudioShaping()
+        var frames: [Frame] = []
+        let base = TuningValues()
+        let tracks: [(from: Double, music: (Double) -> LiveFeatures)] = [
+            (0, Self.ambient), (60, Self.hard), (120, Self.ambient),
+        ]
+        var beats = 0
+        for index in 0..<Int(180 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let track = tracks.last { $0.from <= time }!
+            if time == track.from, time > 0 { director.startTrack(nil) }
+            let features = shaping.features(
+                live: track.music(time - track.from), mode: .live,
+                smoothingSeconds: base[.audioSmoothing], dt: 1 / Self.fps)
+            let direction = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base)
+            frames.append(
+                Frame(
+                    time: time, direction: direction, beats: director.clock.beats,
+                    beatBegan: director.clock.beats != beats, phraseBeats: director.phraseBeats))
+            beats = director.clock.beats
+        }
+        let dt = Float(1 / Self.fps)
+        for tune in Tune.allCases where Direction(base: base).value(of: tune) != nil {
+            let steepest = Self.steepest(tune, frames)
+            #expect(
+                steepest.outside <= Self.smoothest * dt,
+                "\(tune.rawValue) stepped \(steepest.outside / dt) spans a second")
+            let limit = Self.comebackValues.contains(tune) ? Self.comebackSmoothest : Self.smoothest
+            #expect(
+                steepest.within <= limit * dt,
+                "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
+        }
+        // Neither the light nor the kick jumps at a change of track, outside a comeback.
+        for change in [60.0, 120.0] {
+            let at = Int(change * Self.fps)
+            let before = frames[at - 1].direction
+            let after = frames[at].direction
+            #expect(abs(log2(after.light) - log2(before.light)) < 0.1, "light at \(change)")
+            #expect(abs(after.kick - before.kick) < 0.05, "kick at \(change)")
+        }
+    }
+
+    /// The calm holds while nothing plays and starts over on sound after silence: moderate
+    /// music resumed after a pause on an ambient track isn't slowed for another 20 seconds.
+    @Test func theCalmHoldsInSilenceAndStartsOverAfterIt() {
+        var calm = Calm()
+        for _ in 0..<(60 * 60) {
+            calm.advance(
+                onsetRate: 0, isLocked: false, level: 0.45, low: 0.3, fast: 0,
+                slowing: 0.6, beatSeconds: 0.5, dt: 1 / 60)
+        }
+        let held = calm.value
+        #expect(held > 0.8)
+        for _ in 0..<(60 * 60) {
+            calm.advance(
+                onsetRate: 0, isLocked: false, level: 0, low: 0, fast: 0,
+                slowing: 0.6, beatSeconds: 0.5, isIdle: true, dt: 1 / 60)
+        }
+        #expect(calm.value == held)
+
+        // Ambient for two minutes, silence, then moderate music: kicks at 120 BPM and a
+        // middling level. The calm held through the silence, then starts over with the sound.
+        var director = Director()
+        var shaping = AudioShaping()
+        var heldAt: Float = 0
+        var resumed: Float = 1
+        for index in 0..<Int(150 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let live: LiveFeatures
+            if time < 120 {
+                live = Self.ambient(time)
+            } else if time < 135 {
+                live = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+            } else {
+                let kick = Float(exp(-time.truncatingRemainder(dividingBy: 0.5) / 0.15))
+                live = LiveFeatures(
+                    bands: SIMD16(repeating: 0.6), level: 0.7, onsets: SIMD3(kick, 0, 0),
+                    isTapped: true)
+            }
+            let features = shaping.features(
+                live: live, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            if abs(time - 119.9) < 0.01 { heldAt = director.calm.value }
+            if abs(time - 134.9) < 0.01 {
+                #expect(abs(director.calm.value - heldAt) < 0.01, "\(director.calm.value)")
+            }
+            if abs(time - 136) < 0.01 { resumed = director.calm.value }
+        }
+        #expect(heldAt > 0.8, "\(heldAt)")
+        #expect(resumed < 0.2, "\(resumed)")
     }
 
     @Test func theHueGoesAroundTheWholeWheel() {

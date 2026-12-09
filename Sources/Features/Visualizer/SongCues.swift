@@ -57,8 +57,11 @@ struct SongCues {
             return nil
         }
         let wasSilent = silentFor >= Self.silentSeconds
+        // A level rising out of silence, smoothed, takes a few frames to reach sound: until it
+        // does, the silence goes on, so the sound after it isn't missed.
+        if wasSilent, level <= Self.soundLevel { return nil }
         silentFor = 0
-        if wasSilent, level > Self.soundLevel {
+        if wasSilent {
             // The averages start again from the sound, which has nothing to compare with.
             lowAverage = low
             levelLong = level
