@@ -111,7 +111,10 @@ extension FlockRenderer {
         let elevation = lookElevation + cut.elevation
         let rawCamera = FlockCamera(
             azimuth: azimuth, elevation: elevation, distance: lookDistance * cut.distance)
-        let framed = shape.framing.apply(
+        // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
+        let activeFraming = CameraFraming.neutral.mixed(
+            with: shape.framing, min(max(ambience.formationPull, 0), 1))
+        let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
         let distance = eyeDistance ?? framed.distance
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
