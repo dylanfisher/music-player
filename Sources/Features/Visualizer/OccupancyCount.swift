@@ -30,6 +30,8 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastLit: Float?
     private var lastContrast: Float?
     private weak var carrier: MTLCommandBuffer?
+    /// The number of the last count begun.
+    private var generation = 0
 
     init(device: MTLDevice, sphereCells: Int) throws {
         guard
@@ -48,20 +50,27 @@ final class OccupancyCount: @unchecked Sendable {
     /// Zeroes the count for a new one, carried by `commands`, and marks it on the GPU; false
     /// while the last is still there. A last count whose command buffer was dropped without
     /// being committed never finishes, so its buffer gone is taken as done: a committed one
-    /// is kept by Metal until its completion handler has run.
-    func begin(on commands: MTLCommandBuffer) -> Bool {
+    /// is kept by Metal until its completion handler has run. Returns the count's number, which
+    /// `finish` takes, or nil.
+    func begin(on commands: MTLCommandBuffer) -> Int? {
         lock.lock()
         defer { lock.unlock() }
-        guard !pending || carrier == nil else { return false }
+        guard !pending || carrier == nil else { return nil }
         pending = true
         carrier = commands
+        generation += 1
         buffer.contents().storeBytes(of: 0, as: UInt32.self)
         memset(screen.contents(), 0, screen.length)
-        return true
+        return generation
     }
 
-    /// Reads the count the GPU finished.
-    func finish() {
+    /// Reads the count `number` the GPU finished; nothing for one a later `begin` took over
+    /// from, whose buffers that `begin` zeroed.
+    func finish(_ number: Int) {
+        lock.lock()
+        let current = number == generation
+        lock.unlock()
+        guard current else { return }
         let occupied = buffer.contents().load(as: UInt32.self)
         let flags = screen.contents().bindMemory(to: UInt32.self, capacity: Self.screenCells)
         var total = 0
@@ -80,11 +89,12 @@ final class OccupancyCount: @unchecked Sendable {
         }
         let contrast = total > 0 ? (squares / Float(Self.screenCells)).squareRoot() / mean : 0
         lock.lock()
+        defer { lock.unlock() }
+        guard number == generation else { return }
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastContrast = contrast
         pending = false
-        lock.unlock()
     }
 
     /// The last count's share, or nil before the first is read.

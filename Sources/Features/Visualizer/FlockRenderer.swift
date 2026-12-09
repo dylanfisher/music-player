@@ -627,13 +627,13 @@ final class FlockRenderer {
         // The occupancy about twice a second, read when the GPU is done, never waited on.
         if seconds - countedAt >= Self.occupancySeconds {
             pass("count", commands) { commands in
-                guard occupancyCount.begin(on: commands),
+                guard let number = occupancyCount.begin(on: commands),
                     let encoder = commands.makeComputeCommandEncoder()
                 else { return }
                 countedAt = seconds
                 encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
                 encoder.endEncoding()
-                commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish() }
+                commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish(number) }
             }
         }
         events.write(shocks: &shocks, comets: &comets)
@@ -714,7 +714,7 @@ final class FlockRenderer {
     /// waited for; for the tests.
     func readCounts() throws -> (occupancy: Float, lit: Float) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
-        guard let commands = queue.makeCommandBuffer(), count.begin(on: commands),
+        guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands),
             let encoder = commands.makeComputeCommandEncoder()
         else { throw VisualizerError(description: "The GPU couldn't count the occupancy.") }
         guard var uniforms = lastStep else {
@@ -724,7 +724,7 @@ final class FlockRenderer {
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
-        count.finish()
+        count.finish(number)
         guard let share = count.share, let lit = count.litShare else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }

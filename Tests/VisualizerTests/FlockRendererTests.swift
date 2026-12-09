@@ -8,6 +8,24 @@ import simd
 /// Frames rendered offscreen on this Mac's GPU, with few particles so each test takes about a
 /// second.
 @Suite struct FlockRendererTests {
+    /// A count a later one took over from reads nothing: its handler, late, would read the
+    /// buffers the later `begin` zeroed.
+    @Test func aCountTakenOverFromIsDropped() throws {
+        let device = try FlockRenderer.systemDevice()
+        let count = try OccupancyCount(device: device, sphereCells: 100)
+        let queue = try #require(device.makeCommandQueue())
+        // A buffer dropped without being committed, its count never finished.
+        let old = try #require(
+            autoreleasepool { queue.makeCommandBuffer().flatMap { count.begin(on: $0) } })
+        let commands = try #require(queue.makeCommandBuffer())
+        let new = try #require(count.begin(on: commands))
+        count.buffer.contents().storeBytes(of: 50, as: UInt32.self)
+        count.finish(old)
+        #expect(count.share == nil)
+        count.finish(new)
+        #expect(count.share == 0.5)
+    }
+
     static let particles = 4096
     static let quiet = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false)
     static let loud = LiveFeatures(
