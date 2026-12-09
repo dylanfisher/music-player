@@ -86,7 +86,7 @@ extension FlockShaders {
         }
 
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
-        // frame: `trailLight`'s light spread over the pixels it passes, or on its head's
+        // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes, or on its head's
         // pixel, as a still line, when it passes none. `range` is the trailing share: its
         // first particle and count.
         kernel void trailLines(const device float4 *positions [[buffer(0)]],
@@ -112,16 +112,22 @@ extension FlockShaders {
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
             if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
-                line.head = scenePixel(head, u);
-                line.tail = scenePixel(tail, u);
-                float pixels = length(line.head - line.tail);
-                int2 passed = centersPassed(line);
-                int steps = min(passed.y - passed.x + 1, int(largestSprite));
-                if (steps <= 0) line.tail = line.head;
-                line.color = half4(half3(float3(lights[id].rgb)
-                                         * (u.look.x * weight * trailLight(pixels, u)
-                                            / float(max(steps, 1)))), 1.0h);
-                countLine(line, counts, u);
+                float2 headPixel = scenePixel(head, u);
+                float2 tailPixel = scenePixel(tail, u);
+                float pixels = length(headPixel - tailPixel);
+                // A segment longer than a streak is a jump, a respawn or a takeover, not a
+                // trail: it draws nothing, as in `trailVertex`.
+                if (pixels <= largestSprite) {
+                    line.head = headPixel;
+                    line.tail = tailPixel;
+                    int2 passed = centersPassed(line);
+                    int steps = passed.y - passed.x + 1;
+                    if (steps <= 0) line.tail = line.head;
+                    line.color = half4(half3(float3(lights[id].rgb)
+                                             * (u.look.x * weight * trailLight(pixels, u)
+                                                / float(max(steps, 1)))), 1.0h);
+                    countLine(line, counts, u);
+                }
             }
             lines[index] = line;
         }

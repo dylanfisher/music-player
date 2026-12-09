@@ -1,0 +1,98 @@
+import Metal
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The line tiles' kernels run on particles placed in pixels, with the uniforms as the flock
+/// makes them but for a view-projection that is the identity, so a clip position maps to the
+/// scene's pixels directly.
+struct TileHarness {
+    let device: MTLDevice
+    let library: MTLLibrary
+    let renderer: FlockRenderer
+    let width: Int
+    let height: Int
+
+    init(width: Int, height: Int) throws {
+        device = try FlockRenderer.systemDevice()
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        library = try device.makeLibrary(source: FlockShaders.source, options: options)
+        renderer = try FlockRenderer(device: device, particleCount: 64)
+        self.width = width
+        self.height = height
+    }
+
+    /// A pixel position, in pixels from the top left, as the world position that lands on it.
+    func world(_ pixel: SIMD2<Float>) -> SIMD4<Float> {
+        SIMD4(pixel.x / Float(width) * 2 - 1, 1 - pixel.y / Float(height) * 2, 0, 0.5)
+    }
+
+    func uniforms(dt: Float, particles: Int) -> FlockUniforms {
+        var uniforms = renderer.makeUniforms(
+            FlockRendererTests.quiet, dt: dt, headroom: 1, width: width, height: height)
+        uniforms.viewProjection = simd_float4x4(1)
+        uniforms.draw = SIMD4(1, 0, 0, 0)
+        uniforms.look = SIMD4(1, 1, 0, 0)
+        uniforms.reach.z = 0
+        uniforms.grid.w = Float(particles)
+        uniforms.trail = SIMD4(1, 1, 0, 1)
+        uniforms.raster = SIMD4(0, 0, 1, 0)
+        return uniforms
+    }
+
+    private func buffer<T>(_ values: [T]) throws -> MTLBuffer {
+        guard
+            let made = values.withUnsafeBytes({
+                device.makeBuffer(
+                    bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+            })
+        else { throw VisualizerError(description: "No buffer.") }
+        return made
+    }
+
+    /// The scene `kind`'s lines make, one per `(from, to)` pair in pixels, over `dt` seconds:
+    /// the rgb light of every pixel, rows from the top, and the total of it.
+    func run(
+        _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
+        entries: Int = 4096
+    ) throws -> (pixels: [Float], total: Float) {
+        let tiles = try LineTiles(
+            device: device, library: library, particles: lines.count, kind: kind)
+        try tiles.resizeList(entries: entries)
+        var uniforms = uniforms(dt: dt, particles: lines.count)
+        let positions = try buffer(lines.map { world($0.to) })
+        let previous = try buffer(lines.map { world($0.from) })
+        let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
+        let lights = try buffer(
+            [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
+        let plane = width * height
+        let trails = try buffer([UInt32](repeating: 0, count: 3 * plane))
+        guard let commands = renderer.makeCommandBuffer() else {
+            throw VisualizerError(description: "No command buffer.")
+        }
+        let scene = tiles.encode(
+            on: commands, uniforms: &uniforms,
+            particles: (positions, velocities, previous, lights), count: lines.count,
+            width: width, height: height, trails: kind == .trails ? trails : nil)
+        commands.commit()
+        commands.waitUntilCompleted()
+        var pixels = [Float](repeating: 0, count: 4 * plane)
+        if kind == .particles {
+            guard let scene else { throw VisualizerError(description: "No scene.") }
+            pixels = try renderer.pixels(of: scene)
+        } else {
+            let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
+            for pixel in 0..<plane {
+                for channel in 0..<3 {
+                    pixels[4 * pixel + channel] =
+                        Float(counts[channel * plane + pixel]) / FlockRenderer.rasterScale
+                }
+            }
+        }
+        var total: Float = 0
+        for pixel in 0..<plane { total += pixels[4 * pixel] }
+        return (pixels, total)
+    }
+}

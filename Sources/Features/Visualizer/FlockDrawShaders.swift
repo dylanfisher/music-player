@@ -152,6 +152,11 @@ extension FlockShaders {
             float2 half_view = u.view.xy * 0.5;
             float2 span = (head.xy / head.w - tail.xy / tail.w) * half_view;
             float pixels = length(span);
+            if (pixels > largestSprite) {
+                // A jump, a respawn or a takeover, not a trail.
+                out.position = float4(2.0, 2.0, 0.0, 1.0);
+                return out;
+            }
             if (pixels < 1.0) {
                 // As `streakOf` draws a particle at rest: its head's pixel and no other.
                 float2 way = pixels > 1e-4 ? span / pixels : float2(1.0, 0.0);
