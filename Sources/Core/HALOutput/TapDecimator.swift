@@ -5,8 +5,9 @@ import HALRender
 /// divided by a whole number, which brings every common rate to 44.1 or 48 kHz, so the live
 /// analysis sees the same rate from 44.1 kHz to 768 kHz and the tap's ring holds a quarter to a
 /// sixteenth of the samples it would at the device's rate (ADR 0243). The control thread's
-/// alone: its buffers are made once, so a call allocates nothing.
-final class TapDecimator {
+/// alone: its buffers are made once, so a call allocates nothing. The song's map decimates a
+/// decoded file through it too, so the map hears what the live analysis hears (ADR 0249).
+package final class TapDecimator {
     /// The most frames converted at once, which bounds the buffers.
     static let maxInputFrames = 8192
     /// Taps per unit of the factor, plus one: a Blackman-windowed sinc this long passes the
@@ -15,10 +16,10 @@ final class TapDecimator {
     private static let tapsPerFactor = 24
 
     let factor: Int
-    let outputRateHz: Double
+    package let outputRateHz: Double
     /// From the first frame a sample's filter covers to its center, which is where the sample
     /// sits in the written frames.
-    let delayFrames: Int
+    package let delayFrames: Int
     private let samples: HALRenderSampleKind
     private let channels: Int
     private let bytesPerFrame: Int
@@ -45,6 +46,14 @@ final class TapDecimator {
         output = [Float](repeating: 0, count: Self.maxInputFrames / factor + 1)
     }
 
+    /// For interleaved Float32 frames of `channels` channels, as a decoder hands them out; nil
+    /// for no channels.
+    package convenience init?(floatChannels channels: Int, sampleRateHz: Double) {
+        self.init(
+            samples: HALRenderSamplesFloat32, channels: channels,
+            bytesPerFrame: channels * MemoryLayout<Float>.size, sampleRateHz: sampleRateHz)
+    }
+
     /// A low-pass at the output's Nyquist, its gain 1 at DC; a single tap of 1 at factor 1.
     static func lowPass(factor: Int) -> [Float] {
         guard factor > 1 else { return [1] }
@@ -65,7 +74,7 @@ final class TapDecimator {
     /// Takes `frames` frames from `bytes`, the first of them written frame `frame`, and hands
     /// `emit` the samples they complete with the written frame of the first. Frames that don't
     /// follow the last ones start the filter again.
-    func add(
+    package func add(
         _ bytes: UnsafeRawPointer, frames: Int, at frame: UInt64,
         emit: (UnsafeBufferPointer<Float>, UInt64) -> Void
     ) {
