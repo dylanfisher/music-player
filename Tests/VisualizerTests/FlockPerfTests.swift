@@ -151,4 +151,105 @@ struct FlockPerfTests {
         try report.joined(separator: "\n").write(
             to: folder.appendingPathComponent("\(label).txt"), atomically: true, encoding: .utf8)
     }
+
+    /// Reproduces simultaneous burst, comets, camera cut, and takeover morph at 1M–2M particles
+    /// across 1080p and 5K, printing pass times and tile-list usage.
+    @Test func measureHeavyHits() throws {
+        let scenarios:
+            [(name: String, width: Int, height: Int, count: Int, mode: String, fps: Double)] = [
+                ("lines-5K-2M-120", 5120, 2880, 2_000_000, "lines", 120),
+                ("takeover-5K-2M-120", 5120, 2880, 2_000_000, "takeover", 120),
+                ("morph-5K-2M-120", 5120, 2880, 2_000_000, "morph", 120),
+                ("takeover-1080-2M-120", 1920, 1080, 2_000_000, "takeover", 120),
+                ("morph-5K-2M-60", 5120, 2880, 2_000_000, "morph", 60),
+                ("takeover-5K-2M-60", 5120, 2880, 2_000_000, "takeover", 60),
+            ]
+        for scenario in scenarios {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: scenario.count)
+            let dubstep = VisualizedTrack(title: "Louder", artist: "Caspa", genre: "Dubstep")
+            renderer.follow(track: dubstep, seed: 7)
+            if scenario.mode == "inside" {
+                renderer.tuning[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .inside)!)
+            } else if scenario.mode == "takeover" {
+                renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .takeover)!)
+            }
+            var shaping = AudioShaping()
+            let dt = 1 / scenario.fps
+            var commands = try #require(renderer.makeCommandBuffer())
+            for index in 0..<Int(3 * scenario.fps) {
+                let features = shaping.features(
+                    live: DirectorTests.hard(Double(index) * dt), mode: .live,
+                    smoothingSeconds: 0, dt: dt)
+                renderer.encodeStep(features: features, dt: Float(dt), on: commands)
+                if index % 60 == 59 {
+                    commands.commit()
+                    commands.waitUntilCompleted()
+                    commands = try #require(renderer.makeCommandBuffer())
+                }
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let target = try renderer.makeTarget(width: scenario.width, height: scenario.height)
+            var time = 3.0
+            var cpu: [Double] = []
+            var gpu: [Double] = []
+            var maxListed = 0
+            var maxCap = 0
+            for timed in [false, true] {
+                renderer.passTimes = timed ? PassTimes() : nil
+                for index in 0..<60 {
+                    if scenario.mode == "morph" && index % 30 == 10 {
+                        let toggle = (index / 30) % 2 == 0
+                        renderer.tuning[.formation] = Double(
+                            Formation.allCases.firstIndex(of: toggle ? .takeover : .vortex)!)
+                    }
+                    if index % 20 == 10 {
+                        renderer.fire(.burst)
+                        renderer.fire(.comet)
+                        renderer.fire(.comet)
+                    }
+                    let features = shaping.features(
+                        live: DirectorTests.hard(time), mode: .live, smoothingSeconds: 0, dt: dt)
+                    time += dt
+                    let buf = try #require(renderer.makeCommandBuffer())
+                    let start = CACurrentMediaTime()
+                    renderer.encodeFrame(
+                        into: target, features: features, dt: Float(dt), headroom: 1, on: buf)
+                    buf.commit()
+                    let encoded = CACurrentMediaTime() - start
+                    buf.waitUntilCompleted()
+                    #expect(buf.error == nil)
+                    maxListed = max(maxListed, renderer.tileListListed)
+                    maxCap = max(maxCap, renderer.tileListEntries)
+                    guard index >= 5, !timed else { continue }
+                    cpu.append(encoded)
+                    gpu.append(buf.gpuEndTime - buf.gpuStartTime)
+                }
+            }
+            let passes = renderer.passTimes?.drain() ?? [:]
+            renderer.passTimes = nil
+            let order = [
+                "splat", "gradient", "count", "steer", "slow trails", "particles", "sprites",
+                "tone",
+            ]
+            let passText = order.compactMap { name in
+                passes[name].map { "\(name) \(Self.spread($0))" }
+            }.joined(separator: " | ")
+            print(
+                "HEAVY \(scenario.name) | listed=\(maxListed)/\(maxCap) | CPU \(Self.spread(cpu)) | GPU \(Self.spread(gpu)) | \(passText)"
+            )
+            let sorted = gpu.sorted()
+            let p95 = sorted[min(sorted.count * 95 / 100, sorted.count - 1)]
+            let budget = 1 / scenario.fps
+            #expect(
+                p95 < budget,
+                "\(scenario.name) p95 GPU \(p95 * 1000) ms exceeded \(budget * 1000) ms")
+            if maxCap > 0 {
+                #expect(
+                    maxListed <= maxCap,
+                    "\(scenario.name) tile list overflowed: \(maxListed) > \(maxCap)")
+            }
+        }
+    }
 }

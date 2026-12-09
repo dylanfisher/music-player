@@ -61,13 +61,15 @@ extension FlockShaders {
         kernel void tileLines(const device float4 *positions [[buffer(0)]],
                               const device float4 *velocities [[buffer(1)]],
                               constant FlockUniforms &u [[buffer(2)]],
+                              constant uint2 &range [[buffer(3)]],
                               const device float4 *previous [[buffer(4)]],
                               const device half4 *lights [[buffer(5)]],
                               device TileLine *lines [[buffer(6)]],
                               device atomic_uint *counts [[buffer(7)]],
                               constant uint &lineCount [[buffer(13)]],
-                              uint id [[thread_position_in_grid]]) {
-            if (id >= lineCount) return;
+                              uint index [[thread_position_in_grid]]) {
+            if (index >= lineCount) return;
+            uint id = range.x + index;
             Streak streak = streakOf(id, positions, velocities, previous, lights, u);
             TileLine line;
             line.color = half4(0.0h);
@@ -83,7 +85,7 @@ extension FlockShaders {
                 line.color = half4(streak.color, 1.0h);
                 countLine(line, counts, u);
             }
-            lines[id] = line;
+            lines[index] = line;
         }
 
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last

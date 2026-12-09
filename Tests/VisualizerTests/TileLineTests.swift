@@ -64,6 +64,21 @@ import simd
             "\(tiled.total) against \(drawn.total)")
     }
 
+    /// A streak whose head sits right near the near plane is still shortened to `largestSprite`
+    /// pixels on screen, not stretched across hundreds of pixels by world-space interpolation.
+    @Test func aNearPlaneStreakStillStaysWithinLargestSpritePixels() throws {
+        let harness = try TileHarness(width: 1024, height: 64)
+        // Head at z = 0.06 (just past nearW = 0.05), tail at z = 2.0: huge perspective span.
+        let streak = [
+            (from: SIMD4<Float>(-0.5, 0.0, 2.0, 0.5), to: SIMD4<Float>(0.02, 0.0, 0.06, 0.5))
+        ]
+        let tiled = try harness.run(
+            .particles, world: streak, dt: 1.0 / 60, viewProjection: Self.perspective)
+        let lit = Self.lit(tiled.pixels, width: 1024, height: 64)
+        #expect(!lit.isEmpty, "the streak drew nothing")
+        #expect(lit.count <= 52, "near-plane streak lit \(lit.count) pixels, past largestSprite")
+    }
+
     static func lit(_ pixels: [Float], width: Int, height: Int) -> Set<Int> {
         Set((0..<width * height).filter { pixels[4 * $0] > 0 })
     }

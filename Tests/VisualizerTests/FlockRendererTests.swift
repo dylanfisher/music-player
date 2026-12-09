@@ -808,4 +808,34 @@ import simd
         #expect(FlockRenderer.splatted(4096, thinning: 4) == 1024)
         #expect(FlockRenderer.splatted(2_000_000, thinning: 2) == 500_000)
     }
+
+    /// A takeover morph partitions the particles between sprites and tiled lines so the frame
+    /// stays smoothly lit without drawing every particle twice.
+    @Test func aTakeoverMorphStaysLitAcrossLinesAndSprites() throws {
+        let made = try renderer()
+        made.tuning[.director] = 1
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .ribbons)!)
+        let target = try made.makeTarget(width: 128, height: 72)
+        func step(frames: Int) throws -> [Float] {
+            let commands = try #require(made.makeCommandBuffer())
+            for _ in 0..<frames {
+                made.encodeFrame(
+                    into: target, features: Self.loud, dt: 1.0 / 60, headroom: 1, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try made.pixels(of: target)
+        }
+        _ = try step(frames: 15)
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .takeover)!)
+        // Mid-morph: both lines and oriented sprite quads are active.
+        let mid = try step(frames: 30)
+        let takeover = try #require(made.lastStep?.axis.w)
+        #expect(takeover > 0.1 && takeover < 0.9, "takeover weight \(takeover)")
+        #expect(mid.allSatisfy { $0.isFinite })
+        let lit = stride(from: 0, to: mid.count, by: 4).filter {
+            mid[$0] + mid[$0 + 1] + mid[$0 + 2] > 0.01
+        }.count
+        #expect(lit > 50, "only \(lit) pixels lit mid-morph")
+    }
 }

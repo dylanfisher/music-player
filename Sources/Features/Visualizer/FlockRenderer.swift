@@ -470,8 +470,9 @@ final class FlockRenderer {
         set { lineTiles?.failsToGrow = newValue }
     }
 
-    /// The entries the particles' tile list holds.
+    /// The entries the particles' tile list holds, and how many the last finished frame wanted.
     var tileListEntries: Int { lineTiles?.capacity ?? 0 }
+    var tileListListed: Int { lineTiles?.lastListed ?? 0 }
 
     /// Draws only the first `count` particles from now on, at most `capacity`; the rest stay
     /// where they are.
@@ -572,22 +573,28 @@ final class FlockRenderer {
         uniforms.look.x /= trailWeight
         let takeover = uniforms.axis.w
         let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
-        let lines = !sprites && takeover < 1
+        // Partition the randomly ordered particles between sprites and lines during a takeover
+        // morph so the frame draws `particleCount` primitives total instead of twice that.
+        let spriteCount =
+            sprites
+            ? particleCount : Int((min(max(takeover, 0), 1) * Float(particleCount)).rounded())
+        let lineCount = particleCount - spriteCount
+        let lines = lineCount > 0
         var tiled: MTLTexture?
         if lines, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
-            lineUniforms.look.x *= 1 - takeover
             pass("particles", commands) { commands in
                 if lineTiles.encode(
                     on: commands, uniforms: &lineUniforms,
-                    particles: (positions, velocities, previous, lights), count: particleCount,
-                    width: scene.width, height: scene.height)
+                    particles: (positions, velocities, previous, lights), count: lineCount,
+                    width: scene.width, height: scene.height,
+                    range: SIMD2(UInt32(spriteCount), 0))
                 {
                     tiled = lineTiles.scene
                 }
             }
         }
-        let drawsScene = held > 0 || sprites || takeover > 0 || lines && tiled == nil
+        let drawsScene = held > 0 || spriteCount > 0 || lines && tiled == nil
         uniforms.raster.x = tiled == nil ? 0 : 1
         uniforms.raster.y = drawsScene ? 1 : 0
         scenePass.colorAttachments[0].texture = scene
@@ -607,29 +614,25 @@ final class FlockRenderer {
                 encoder.setVertexBuffer(velocities, offset: 0, index: 1)
                 encoder.setVertexBuffer(previous, offset: 0, index: 4)
                 encoder.setVertexBuffer(lights, offset: 0, index: 5)
-                // The takeover's larger sprites cross-fade with the lines, the light shared out
-                // between them, so the drawn size eases (ADR 0248).
-                if sprites || takeover > 0 {
+                if spriteCount > 0 {
                     var spriteUniforms = uniforms
-                    if !sprites { spriteUniforms.look.x *= takeover }
                     spriteUniforms.draw.y = Self.spriteRadius(
                         width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
                         takeover: takeover, sprites: sprites)
                     encoder.setRenderPipelineState(spritePipeline)
                     encoder.setVertexBytes(
                         &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-                    encoder.setFragmentBytes(
-                        &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-                    encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
+                    encoder.drawPrimitives(
+                        type: .triangleStrip, vertexStart: 0, vertexCount: 4,
+                        instanceCount: spriteCount)
                 }
                 if lines && tiled == nil {
                     var lineUniforms = uniforms
-                    lineUniforms.look.x *= 1 - takeover
                     encoder.setRenderPipelineState(drawPipeline)
                     encoder.setVertexBytes(
                         &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                     encoder.drawPrimitives(
-                        type: .line, vertexStart: 0, vertexCount: 2 * particleCount)
+                        type: .line, vertexStart: 2 * spriteCount, vertexCount: 2 * lineCount)
                 }
                 encoder.endEncoding()
             }

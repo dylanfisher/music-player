@@ -103,6 +103,8 @@ final class LineTiles {
 
     /// The entries the list holds.
     var capacity: Int { list.length / 4 }
+    /// The entries the last finished frame wanted in the list.
+    var lastListed: Int { Int(total.contents().load(as: UInt32.self)) }
 
     /// Makes the list `entries` long, for a test of an over-full frame.
     func resizeList(entries: Int) throws {

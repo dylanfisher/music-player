@@ -134,9 +134,12 @@ extension FlockShaders {
                                     : 1.0;
             out.still = out.drawn && along == 0.0;
             if (out.drawn && pixels > largestSprite) {
-                // Shortened in the world, near enough the same on the screen at this length.
-                back = mix(stored.xyz, back, largestSprite / pixels);
-                tail = u.viewProjection * float4(back, 1.0);
+                // Shortened in clip space so streaks passing near the near plane never stay
+                // hundreds of pixels long on screen and flood the tile lists.
+                float2 headNdc = head.xy / head.w;
+                float2 tailNdc = tail.xy / tail.w;
+                float2 shortened = mix(headNdc, tailNdc, largestSprite / pixels);
+                tail = float4(shortened * head.w, head.z, head.w);
             }
             out.head = head;
             out.tail = tail;
@@ -239,40 +242,36 @@ extension FlockShaders {
 
         struct SpritePoint {
             float4 position [[position]];
-            float pointSize [[point_size]];
-            // The point's center on the target, in pixels from the top left; the streak's tail
-            // from it and its direction, in pixels with y up.
-            float2 center [[flat]];
-            float2 tail [[flat]];
-            float2 along [[flat]];
+            // Local coordinates along and across the capsule in pixels, tail at (0, 0).
+            float2 local;
             float length [[flat]];
+            float invRadius2 [[flat]];
             half3 color [[flat]];
         };
 
-        // A soft capsule over the particle's streak, drawn as one point that covers it: the
-        // light falls off smoothly across and at the ends, so a particle moving a fraction of
-        // a pixel moves its light by that fraction instead of snapping a row. The light is
-        // divided by the capsule's integral, so a sprite adds what a line does.
+        // A soft capsule over the particle's streak, drawn as an oriented 4-vertex quad
+        // tightly bounding the capsule instead of a square point sprite: a fast streak covers
+        // only its narrow ribbon rather than a 48x48 square, cutting fragment work up to 8x.
+        // The light is divided by the capsule's integral, so a sprite adds what a line does.
         vertex SpritePoint spriteVertex(const device float4 *positions [[buffer(0)]],
                                         const device float4 *velocities [[buffer(1)]],
                                         constant FlockUniforms &u [[buffer(2)]],
                                         const device float4 *previous [[buffer(4)]],
                                         const device half4 *lights [[buffer(5)]],
-                                        uint id [[vertex_id]]) {
+                                        uint corner [[vertex_id]],
+                                        uint id [[instance_id]]) {
             SpritePoint out;
             float4 stored = positions[id];
             float thump = 1.0 + u.draw.w;
             float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u) * thump;
             float4 head = u.viewProjection * float4(stored.xyz * thump, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
-            out.pointSize = 0.0;
-            out.center = float2(0.0);
-            out.tail = float2(0.0);
-            out.along = float2(1.0, 0.0);
+            out.local = float2(0.0);
             out.length = 0.0;
+            out.invRadius2 = 1.0;
             out.color = half3(0.0h);
-            if (head.w < 0.05 || tail.w < 0.05) {
-                // Behind the camera: off the target, so it adds nothing.
+            if (head.w < nearW || tail.w < nearW || all(lights[id].rgb == 0.0h)) {
+                // Behind the camera or dark: degenerate quad off the target, culled before rasterization.
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
             }
@@ -284,13 +283,22 @@ extension FlockShaders {
             float2 along = streak > 1e-3 ? span / streak : float2(1.0, 0.0);
             streak = min(streak, largestSprite - 2.0 * radius - 1.0);
             tailPixel = headPixel - along * streak;
-            float2 center = (headPixel + tailPixel) * 0.5;
-            out.position = float4(center / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
-            out.pointSize = streak + 2.0 * radius + 1.0;
-            out.center = float2(center.x, u.view.y - center.y);
-            out.tail = tailPixel - center;
-            out.along = along;
+            // Cull quads completely outside the viewport before rasterization.
+            float pad = radius;
+            float2 lo = min(headPixel, tailPixel) - pad;
+            float2 hi = max(headPixel, tailPixel) + pad;
+            if (hi.x < 0.0 || hi.y < 0.0 || lo.x > u.view.x || lo.y > u.view.y) {
+                out.position = float4(2.0, 2.0, 0.0, 1.0);
+                return out;
+            }
+            float2 perp = float2(-along.y, along.x);
+            float lx = (corner & 1u) ? (streak + pad) : -pad;
+            float ly = (corner & 2u) ? pad : -pad;
+            float2 p = tailPixel + along * lx + perp * ly;
+            out.position = float4(p / u.view.xy * 2.0 - 1.0, 0.0, 1.0);
+            out.local = float2(lx, ly);
             out.length = streak;
+            out.invRadius2 = 1.0 / max(radius * radius, 1e-4);
             // The falloff (1 − (d/r)²)² integrates to 16r/15 across the streak and πr²/3 over
             // the two round ends together.
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
@@ -298,14 +306,11 @@ extension FlockShaders {
             return out;
         }
 
-        fragment half4 spriteFragment(SpritePoint in [[stage_in]],
-                                      constant FlockUniforms &u [[buffer(0)]]) {
-            float2 local = float2(in.position.x - in.center.x, in.center.y - in.position.y)
-                - in.tail;
-            float x = dot(local, in.along);
-            float y = dot(local, float2(-in.along.y, in.along.x));
-            float d = distance(float2(x, y), float2(clamp(x, 0.0, in.length), 0.0)) / u.draw.y;
-            float falloff = saturate(1.0 - d * d);
+        fragment half4 spriteFragment(SpritePoint in [[stage_in]]) {
+            float dx = in.local.x - clamp(in.local.x, 0.0, in.length);
+            float d2 = (dx * dx + in.local.y * in.local.y) * in.invRadius2;
+            if (d2 >= 1.0) discard_fragment();
+            float falloff = 1.0 - d2;
             return half4(in.color * half(falloff * falloff), 1.0h);
         }
 
