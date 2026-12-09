@@ -19,12 +19,16 @@ enum AnalysisError: Error, Equatable, CustomStringConvertible {
     case nonFiniteSample
     /// The file has no channels or no frames.
     case noAudio
+    /// The decoder gave up well before the length it stated: the map would end early.
+    case shortRead(read: Int64, stated: Int64)
 
     var description: String {
         switch self {
         case .dsd: "DSD files aren't analyzed yet"
         case .nonFiniteSample: "the file holds a sample that isn't a number or is infinite"
         case .noAudio: "the file holds no audio"
+        case .shortRead(let read, let stated):
+            "the file decoded to \(read) of its \(stated) frames"
         }
     }
 }

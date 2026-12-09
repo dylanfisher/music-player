@@ -38,11 +38,16 @@ public final class SongMapper: Sendable {
     }
 }
 
+/// The share of its stated length a file must decode to be mapped: a decoder that stops early
+/// would leave a map that ends before the song does.
+private let shortestRead = 0.98
+
 /// Decodes the file at `url` on the path the file analysis takes, mixes and decimates it as
 /// the tap does, and maps it. Reads from the calling thread; `latency` makes every read wait
 /// as on a network volume. Throws `CancellationError` at the next read once the task is
 /// cancelled, `AnalysisError.dsd` for a DSD file, `.nonFiniteSample` for a float sample that
-/// isn't a number and `.noAudio` for a file with none. `progress` hears the share read, at
+/// isn't a number, `.noAudio` for a file with none and `.shortRead` for one that decodes to
+/// under 98% of its stated length. `progress` hears the share read, at
 /// most every hundredth.
 func mapFile(
     at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
@@ -82,5 +87,8 @@ func mapFile(
         }
     }
     guard framesRead > 0 else { throw AnalysisError.noAudio }
+    if decoder.lengthFrames > 0, Double(framesRead) < shortestRead * Double(decoder.lengthFrames) {
+        throw AnalysisError.shortRead(read: framesRead, stated: decoder.lengthFrames)
+    }
     return builder.finish(durationSeconds: Double(framesRead) / rateHz)
 }
