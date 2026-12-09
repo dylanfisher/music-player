@@ -1049,6 +1049,24 @@ Decided up front, each recorded in its part's ADR:
         never. Judged on "Breathe"; dropped if the color doesn't follow the tune.
       - Tests: a sine's note gives its hue; noise never picks the palette; it is picked no
         more often than asked; cuts land only on phrase downbeats and never when calm.
+      Implementation plan:
+      - First, the seven items a review of 99i3 found, each a `fix` with its test where one
+        can fail: the calm frame eases across a track change, a trail's light per unit time,
+        a rebuild clears the slow trails, kept tuning lines, a dropped command buffer, the
+        calm drift's timing, and a ceiling on the calm light.
+      - The calm haze's structure (in ADR 0248): a slowly drifting density field of a few
+        cells, seeded by the track, that a share of the particles gathers into, the rest the
+        veils; a contrast figure, the spread of the 32 by 18 frame cells, in the timeline;
+        the calm light brighter and whiter; the harness's stills at a million particles; the
+        calm hold's default so a long ambient track changes every 2 to 4 minutes.
+      - `CameraCuts`, a part of the director: a cut on a phrase's downbeat or a section's
+        start for hard music, a slow push between, never beside a burst; the renderer moves
+        the camera and starts its trails over; Camera Cuts, its row and help.
+      - Pitch classes from the live analysis's spectrum; `Melody`, the note, its confidence,
+        an eased hue and when its palette comes in and goes; the `melody` palette in the
+        shader; Melody Color and the hue order, with rows and help; the harness's note,
+        confidence and palette in use.
+      - ADR 0250; the GPU's time with the banks at 1 and 2 million.
 - **Maybe later** (the owner, on 2026-12-09, cut both for now). Stereo: the tap carries
   left and right while a panel option is on, and the two sides push the two sides of the
   field. Depth of field and bloom: far particles larger and fainter, and the brightest
