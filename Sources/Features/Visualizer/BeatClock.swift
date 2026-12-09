@@ -237,23 +237,35 @@ struct BeatClock {
     /// interval up to `longestPair` counts by how near it lands to a whole number of beats, a
     /// half counting half, less what intervals at random would on average.
     private func share(explainedBy beat: Float) -> Float {
+        share(explainedBy: beat, intervals: pairIntervals())
+    }
+
+    private func share(explainedBy beat: Float, intervals: [Float]) -> Float {
         var sum: Float = 0
-        var pairs = 0
         let spread = 2 * Self.jitterSeconds * Self.jitterSeconds
+        for interval in intervals {
+            let halves = (2 * interval / beat).rounded()
+            guard halves >= 1 else { continue }
+            let miss = interval - halves * beat / 2
+            let weight: Float = halves.truncatingRemainder(dividingBy: 2) == 0 ? 1 : 0.5
+            sum += weight * exp(-miss * miss / spread)
+        }
+        let chance = 1.5 * Self.jitterSeconds * (2 * Float.pi).squareRoot() / beat
+        return intervals.isEmpty ? 0 : sum / Float(intervals.count) - chance
+    }
+
+    /// The kept onsets' pairs no further apart than `longestPair`, each vote's beats are tried
+    /// against: worked out once a vote, not once a beat tried.
+    private func pairIntervals() -> [Float] {
+        var intervals: [Float] = []
+        intervals.reserveCapacity(history.count * (history.count - 1) / 2)
         for later in history.indices {
             for earlier in history.indices where earlier < later {
                 let interval = history[later] - history[earlier]
-                guard interval <= Self.longestPair else { continue }
-                pairs += 1
-                let halves = (2 * interval / beat).rounded()
-                guard halves >= 1 else { continue }
-                let miss = interval - halves * beat / 2
-                let weight: Float = halves.truncatingRemainder(dividingBy: 2) == 0 ? 1 : 0.5
-                sum += weight * exp(-miss * miss / spread)
+                if interval <= Self.longestPair { intervals.append(interval) }
             }
         }
-        let chance = 1.5 * Self.jitterSeconds * (2 * Float.pi).squareRoot() / beat
-        return pairs > 0 ? sum / Float(pairs) - chance : 0
+        return intervals
     }
 
     /// The beat length in range that explains the most of the kept onsets' pairs, leaning to
@@ -264,10 +276,11 @@ struct BeatClock {
             let octaves = log2(60 / beat / Self.likelyBPM) / Self.likelyOctaves
             return exp(-0.5 * octaves * octaves)
         }
+        let intervals = pairIntervals()
         var best: (seconds: Float, share: Float, score: Float) = (0, 0, -1)
         var beat = Self.shortestBeat
         while beat <= Self.longestBeat {
-            let share = share(explainedBy: beat)
+            let share = share(explainedBy: beat, intervals: intervals)
             let score = share * likely(beat)
             if score > best.score { best = (beat, share, score) }
             beat *= 1 + Self.tryStep
@@ -277,7 +290,7 @@ struct BeatClock {
         for step in -8...8 {
             let beat = found * (1 + Float(step) * Self.tryStep / 8)
             guard (Self.shortestBeat...Self.longestBeat).contains(beat) else { continue }
-            let share = share(explainedBy: beat)
+            let share = share(explainedBy: beat, intervals: intervals)
             let score = share * likely(beat)
             if score > best.score { best = (beat, share, score) }
         }
