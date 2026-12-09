@@ -142,47 +142,47 @@ final class FlockRenderer {
     private let atlasPass = MTLRenderPassDescriptor()
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
-    private(set) var orbs = Orbs()
+    var orbs = Orbs()
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
     var events = FlockEvents()
     /// Moves the values around the panel's and starts events while `.director` is on
     /// (ADR 0246).
-    private(set) var director = Director()
-    private var wasDirected = false
+    var director = Director()
+    var wasDirected = false
     /// The track the director last heard of, and the seed it came with, nil before one.
-    private var track: VisualizedTrack?
-    private var trackSeed: UInt32?
+    var track: VisualizedTrack?
+    var trackSeed: UInt32?
     /// The song's map of the track, once the app hands it over, and the seconds into the track
     /// played now, which the director plans from (ADR 0249).
-    private var songMap: SongMap?
+    var songMap: SongMap?
     var songPosition: SongPosition?
     /// What the director gave the last frame, nil with it off.
-    private(set) var direction: Direction?
+    var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
-    private(set) var occupancyLight: Float = 1
+    var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
     private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
-    private var trailWeight: Float = 0
+    var trailWeight: Float = 0
     /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
     /// start clear; and the seconds since a particle last left a trail in it, after which
     /// it's dark and is neither drawn nor added.
     private var slowTrails: MTLTexture?
     var slowTrailsTexture: MTLTexture? { slowTrails }
-    private var slowTrailsClear = true
+    var slowTrailsClear = true
     private var sinceTrail = Float.infinity
     private let trailPass = MTLRenderPassDescriptor()
     /// Seconds simulated, which move the flow field.
     private(set) var seconds: Float = 0
     /// The orbs' clock, which runs at the path speed; the hue's phase in turns of its swing;
     /// the camera's angle. Each is kept apart so a change of its rate doesn't make it jump.
-    private var orbSeconds: Float = 0
+    var orbSeconds: Float = 0
     /// The last step that moved the flock, which a velocity streak spans.
-    private var streakSeconds: Float = 1.0 / 60
-    private var huePhase: Float = 0
-    private var cameraAngle: Float = 0
+    var streakSeconds: Float = 1.0 / 60
+    var huePhase: Float = 0
+    var cameraAngle: Float = 0
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()
@@ -456,7 +456,10 @@ final class FlockRenderer {
         uniforms.look.x /= trailWeight
         scenePass.colorAttachments[0].texture = scene
         scenePass.colorAttachments[0].loadAction = held > 0 ? .load : .clear
-        if let encoder = commands.makeRenderCommandEncoder(descriptor: scenePass) {
+        pass("particles", commands) { commands in
+            guard let encoder = commands.makeRenderCommandEncoder(descriptor: scenePass) else {
+                return
+            }
             if held > 0 {
                 let fade = held / trailWeight
                 encoder.setRenderPipelineState(fadePipeline)
@@ -496,7 +499,10 @@ final class FlockRenderer {
             encoder.endEncoding()
         }
         tonePass.colorAttachments[0].texture = target
-        if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
+        pass("tone", commands) { commands in
+            guard let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) else {
+                return
+            }
             encoder.setRenderPipelineState(tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
             encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
@@ -553,6 +559,17 @@ final class FlockRenderer {
             red: 0, green: 0, blue: 0, alpha: 0)
         trailPass.colorAttachments[0].storeAction = .store
         slowTrailsClear = false
+        pass("slow trails", commands) { commands in
+            encodeSlowTrails(
+                on: commands, ambience: ambience, uniforms: &uniforms, dt: dt, draws: draws,
+                trailing: trailing)
+        }
+    }
+
+    private func encodeSlowTrails(
+        on commands: MTLCommandBuffer, ambience: Ambience.Frame, uniforms: inout FlockUniforms,
+        dt: Float, draws: Bool, trailing: Int
+    ) {
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
         if dt > 0 {
             let keep = exp(-dt / ambience.trailSeconds)
@@ -584,7 +601,10 @@ final class FlockRenderer {
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
     /// them and the orbs.
     private func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
-        if let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) {
+        pass("splat", commands) { commands in
+            guard let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) else {
+                return
+            }
             encoder.setRenderPipelineState(splatPipeline)
             encoder.setVertexBuffer(positions, offset: 0, index: 0)
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
@@ -594,20 +614,31 @@ final class FlockRenderer {
                 type: .point, vertexStart: 0, vertexCount: Self.splatted(particleCount))
             encoder.endEncoding()
         }
-        if let encoder = commands.makeComputeCommandEncoder() {
+        pass("gradient", commands) { commands in
+            guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setComputePipelineState(gradientPipeline)
             encoder.setTexture(atlas, index: 0)
             encoder.setTexture(field, index: 1)
             encoder.setTexture(curl, index: 2)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             dispatchOverAtlas(encoder)
-            // The occupancy about twice a second, read when the GPU is done, never waited on.
-            if seconds - countedAt >= Self.occupancySeconds, occupancyCount.begin(on: commands) {
+            encoder.endEncoding()
+        }
+        // The occupancy about twice a second, read when the GPU is done, never waited on.
+        if seconds - countedAt >= Self.occupancySeconds {
+            pass("count", commands) { commands in
+                guard occupancyCount.begin(on: commands),
+                    let encoder = commands.makeComputeCommandEncoder()
+                else { return }
                 countedAt = seconds
                 encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
+                encoder.endEncoding()
                 commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish() }
             }
-            events.write(shocks: &shocks, comets: &comets)
+        }
+        events.write(shocks: &shocks, comets: &comets)
+        pass("steer", commands) { commands in
+            guard let encoder = commands.makeComputeCommandEncoder() else { return }
             encoder.setComputePipelineState(steerPipeline)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
@@ -622,6 +653,21 @@ final class FlockRenderer {
         }
         seconds += uniforms.motion.x
         lastStep = uniforms
+    }
+
+    /// Times each pass on a command buffer of its own while set, for the performance clip
+    /// (ADR 0251); nil in the app, where every pass goes on the frame's.
+    var passTimes: PassTimes?
+
+    /// Encodes the pass `name` by `body` on `commands`, or while `passTimes` is set on a
+    /// command buffer of its own, committed now, whose GPU time it records.
+    private func pass(
+        _ name: String, _ commands: MTLCommandBuffer, _ body: (MTLCommandBuffer) -> Void
+    ) {
+        guard let passTimes, let own = queue.makeCommandBuffer() else { return body(commands) }
+        body(own)
+        own.addCompletedHandler { passTimes.record(name, $0.gpuEndTime - $0.gpuStartTime) }
+        own.commit()
     }
 
     /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.
@@ -715,275 +761,6 @@ final class FlockRenderer {
         descriptor.usage = [.renderTarget, .shaderRead]
         scene = device.makeTexture(descriptor: descriptor)
         return scene
-    }
-
-    /// The light below which the last pass changes nothing: `share` of the headroom, and
-    /// never past SDR white, so everything up to white looks as it would without EDR.
-    static func knee(headroom: Float, share: Float) -> Float {
-        min(share * headroom, 1)
-    }
-
-    /// The orbs and the uniforms for a step of `dt` drawn into a `width` by `height` target.
-    private func makeUniforms(
-        _ heard: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
-    ) -> FlockUniforms {
-        let base = tuning
-        if base.isOn(.director) {
-            // Switched on, it starts over: what it kept from before would resume a stale clock,
-            // cues and onsets, and its values would jump.
-            // It hears of the track again, or the genre's prior and the seed would be lost
-            // until the next one.
-            if !wasDirected {
-                director = Director(log: director.log)
-                if let trackSeed { director.startTrack(track, seed: trackSeed) }
-                if let songMap { director.useMap(songMap) }
-            }
-            direction = director.step(
-                features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
-                position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
-        } else {
-            direction = nil
-        }
-        wasDirected = base.isOn(.director)
-        // Locked on a kick, the low onset is the director's, on the beat (ADR 0248).
-        var features = heard
-        if let kick = direction?.lowOnset { features.onsets[0] = kick }
-        let t = DirectedTuning(base: base, direction: direction)
-        if dt > 0 {
-            // A burst throws much of the flock out of the sphere, where the count doesn't
-            // look, so its scatter counts as filling the sphere, and so it does before the
-            // first count.
-            let scattered =
-                Self.ribbonOccupancy + (1 - Self.ribbonOccupancy) * events.scatter
-            let target = Self.occupancyLight(
-                max(occupancy ?? 0, scattered), power: t.float(.spreadLight))
-            occupancyLight +=
-                (target - occupancyLight) * (1 - exp(-dt / Self.occupancyLightSeconds))
-        }
-        let cells = Float(Self.gridCells)
-        let cellWidth = 2 * Self.gridHalfWidth / cells
-        let sphereCells =
-            4 / 3 * Float.pi * Self.sphereRadius * Self.sphereRadius * Self.sphereRadius
-            / (cellWidth * cellWidth * cellWidth)
-        let count = Float(particleCount)
-        let room = max(headroom, 1)
-        // A velocity streak spans the last step that moved, so a still flock keeps it.
-        if dt > 0 { streakSeconds = dt }
-        orbSeconds += dt * t.float(.pathSpeed)
-        huePhase += dt / t.float(.hueDriftSeconds)
-        if base.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
-        let look = direction?.look ?? LookFrame.undirected(base)
-        orbs.update(
-            features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
-            count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
-            pairing: look.pairing, atOnce: look.orbsAtOnce)
-        events.advance(dt: dt, tuning: base)
-        // The kick's hardness, from the panel and, with the director on, the intensity.
-        let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
-        let minor = direction?.shockScale ?? 1
-        events.follow(
-            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
-            scales: SIMD3(
-                Self.shockScale(
-                    kick: kick, hardness: base.float(.kickHardness), directed: direction != nil),
-                minor, minor))
-        if let direction {
-            events.startBurst(size: direction.burst)
-            events.startComet(size: direction.comet)
-            events.startShock(at: orbs.orbs[0].position, size: direction.shock)
-        }
-        // The low orb's onset, eased over the attack, brightens the picture and narrows the
-        // field of view a little.
-        let beat = orbs.orbs[0].screen.w
-        let shape = look.shape
-        // The takeover zooms into the field, the inside move goes into the flock, and the
-        // push closes in on it (ADR 0248).
-        let takeover = shape.takeover
-        let lookDistance =
-            t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * takeover)
-            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push)
-        // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
-        // last camera, start over.
-        let cut = direction?.camera ?? self.cut
-        if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
-        let distance = eyeDistance ?? lookDistance * cut.distance
-        let viewProjection = Self.camera(
-            angle: cameraAngle + cut.angle, distance: distance,
-            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-            aspect: Float(width) / Float(max(height, 1)),
-            above: shape.above + (1 - shape.above) * cut.above)
-        project(viewProjection, width: Float(width), height: Float(height))
-        let level = features.isTapped ? min(max(features.level, 0), 1) : 0
-        // Spread loosens the flock into a field; a burst's scatter spreads it as far while
-        // it lasts and raises the top speed, so what the burst threw fills the sphere
-        // instead of gathering again (ADR 0246).
-        let scatter = events.scatter
-        let spread = max(t.float(.spread), scatter, takeover)
-        let loose = 1 - spread
-        func toward(_ full: Tune) -> Float { 1 + (t.float(full) - 1) * spread }
-        // Light per particle for the same total light at any count and size. Only the light
-        // follows the count: a particle's drawn size comes from the panel's size values alone,
-        // so a different count doesn't make the particles look bigger or softer (ADR 0247).
-        let scale = sceneScale(width: width, height: height)
-        let sceneWidth = Float(width) * scale
-        let sceneHeight = Float(height) * scale
-        let share =
-            sceneWidth * sceneHeight / Self.referencePixels * Self.referenceParticles
-            / count
-        let streak = min(t.float(.streakFrames), t.float(.longestStreak))
-        let topSpeed =
-            t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
-            * (1 + (t.float(.burstSpeed) - 1) * scatter)
-        let forces =
-            base.isOn(.orbForces)
-            ? SIMD4(
-                t.float(.orbAttraction) * loose, t.float(.orbRepulsion),
-                t.float(.orbSpin) * loose * (direction?.spin ?? 1), t.float(.onsetKick)) : .zero
-        let ambience = direction?.ambience ?? self.ambience
-        // A calm haze settles denser and parts less, so its banks hold.
-        let settle =
-            (t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread)
-            * ambience.settle
-        let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
-        let lens: Float = base.isOn(.lens) ? 1 : 0
-        let geometry = look.geometry
-        // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
-        // spreads back before the director has to unclump it.
-        let pull =
-            t.float(.formationPull) * ambience.formationPull
-            * Self.ringsGive(
-                occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
-        return FlockUniforms(
-            grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
-            steer: SIMD4(
-                t.float(.alignment) * loose, t.float(.cohesion) * loose, settle,
-                t.float(.flowStrength)),
-            motion: SIMD4(
-                dt, topSpeed, min(t.float(.lowestSpeed) * loose, topSpeed), seconds + dt),
-            bounds: SIMD4(
-                Self.sphereRadius, t.float(.boundPull),
-                sphereCells / Float(Self.splatted(particleCount)),
-                t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
-            viewProjection: viewProjection,
-            look: SIMD4(
-                t.float(.brightness) * share
-                    * (1 + t.float(.beatPulse) * kick * beat * look.strobe)
-                    * (direction?.light ?? 1) * occupancyLight, streak,
-                t.float(.heat), t.float(.coreWhite)),
-            view: SIMD4(
-                sceneWidth, sceneHeight, lookDistance * cut.distance - Self.sphereRadius,
-                lookDistance * cut.distance + 1.2 * Self.sphereRadius),
-            orbForce: forces,
-            orbShape: SIMD4(
-                t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
-                t.float(.centerPull) * loose),
-            orbLook: SIMD4(
-                t.float(.coreLight) * drawsOrbs, t.float(.coreSize),
-                t.float(.haloLight) * drawsOrbs, t.float(.haloReach)),
-            burst: SIMD4(
-                t.float(.ringLight) * drawsOrbs, t.float(.ringTravel), t.float(.ringWidth),
-                t.float(.ringRays)),
-            lens: SIMD4(
-                t.float(.lensStrength) * lens, t.float(.lensReach), t.float(.lensTwist) * lens,
-                Self.orbDrawnRadii),
-            tone: SIMD4(
-                room, Self.knee(headroom: room, share: t.float(.knee)), scale,
-                Float(Self.splatStride(particleCount))),
-            flock: SIMD4(
-                t.float(.separation) * toward(.spreadSeparation) * ambience.separation,
-                t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),
-                t.float(.hitWhite)),
-            draw: SIMD4(
-                base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
-                Self.thumpShare(
-                    thump: t.float(.thump), kick: kick, beat: beat,
-                    distance: distance)),
-            limits: SIMD4(
-                t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
-                direction?.whiteness ?? 0),
-            hits: SIMD4(
-                exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
-                t.float(.occupiedDensity)),
-            form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
-            fold: SIMD4(
-                shape.mirror, Float(geometry.planes), Float(geometry.turns), geometry.spacing),
-            axis: SIMD4(Self.formationAxis(geometry.axis), takeover),
-            stir: SIMD4(
-                look.selfStir,
-                min(
-                    t.float(.monoAccents) * ambience.tracerShare,
-                    Float(Tune.monoAccents.range.upperBound)),
-                t.float(.baseHue) + t.float(.hueBand) * sin(2 * .pi * huePhase),
-                t.float(.saturation)),
-            palette: SIMD4(
-                look.fromPalette.index, look.palette.index, look.paletteShare, shape.exponent),
-            wind: SIMD4(ambience.windAxis * ambience.windSpeed, ambience.steer),
-            // The layers' count across the sphere's width: one per half wave.
-            layers: SIMD4(ambience.layerAxis, .pi * ambience.layers / (2 * Self.sphereRadius)),
-            haze: SIMD4(
-                ambience.layerPhase.x, ambience.layerPhase.y, ambience.cloud,
-                ambience.cloudScale),
-            reach: SIMD4(
-                Self.sphereRadius * ambience.reach, ambience.cloudSeconds, ambience.tracerLength,
-                ambience.tracerReach),
-            trail: SIMD4(ambience.trail, t.float(.trailSpeed), ambience.trailSpread, 0),
-            tracer: SIMD4(
-                Self.tracerShare(look), ambience.white, Ambience.colored,
-                direction?.melodyHue ?? 0),
-            bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
-            bankPhase: ambience.bankPhase)
-    }
-
-    /// How much of the picture's palette is mono or tracer, whose saturated streaks are the
-    /// tracers a longer streak is drawn for.
-    static func tracerShare(_ look: LookFrame) -> Float {
-        func traces(_ palette: Palette) -> Float {
-            [.mono, .tracer, .melody].contains(palette) ? 1 : 0
-        }
-        return traces(look.fromPalette) * (1 - look.paletteShare)
-            + traces(look.palette) * look.paletteShare
-    }
-
-    /// What the formation's pull is multiplied by: 1 away from the clump line, falling to
-    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape.
-    static func ringsGive(occupancy: Float?, clumped: Float, rings: Float) -> Float {
-        guard let occupancy, clumped > 0 else { return 1 }
-        let room = min(max((occupancy - clumped) / (Self.ringsRoom * clumped), 0), 1)
-        return 1 - rings * (1 - room) * (1 - Self.ringsLeast)
-    }
-    /// How far above the clump line, as a share of it, the rings start to give, and the least
-    /// of their pull they keep.
-    static let ringsRoom: Float = 0.5
-    static let ringsLeast: Float = 0.3
-
-    /// What the brightness is multiplied by at `occupancy`: the same light spread over more
-    /// of the picture dims it, so it rises with the occupancy over the ribbons' to `power`,
-    /// and never falls below 1, since a clump is already bright.
-    static func occupancyLight(_ occupancy: Float, power: Float) -> Float {
-        min(max(pow(occupancy / ribbonOccupancy, power), 1), mostOccupancyLight)
-    }
-
-    /// Puts each orb's center and radius on the target, in pixels from the top left.
-    private func project(_ viewProjection: simd_float4x4, width: Float, height: Float) {
-        for index in orbs.orbs.indices {
-            let place = Self.place(
-                of: orbs.orbs[index].center, viewProjection, width: width, height: height)
-            orbs.setScreen(index, place)
-        }
-    }
-
-    /// A sphere's center on a `width` by `height` target, in pixels from the top left, and its
-    /// radius in pixels; a radius of 0, which the last pass skips, for one closer than the near
-    /// plane, where dividing by its depth would give it a huge radius or flip it.
-    static func place(
-        of center: SIMD4<Float>, _ viewProjection: simd_float4x4, width: Float, height: Float
-    ) -> SIMD3<Float> {
-        let clip = viewProjection * SIMD4(center.x, center.y, center.z, 1)
-        guard clip.w > nearPlane else { return .zero }
-        return SIMD3(
-            (clip.x / clip.w * 0.5 + 0.5) * width, (0.5 - clip.y / clip.w * 0.5) * height,
-            center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
     }
 
 }

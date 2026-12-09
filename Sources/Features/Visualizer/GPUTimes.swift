@@ -19,3 +19,27 @@ final class GPUTimes: @unchecked Sendable {
         return last
     }
 }
+
+/// The GPU time of each of the flock's passes, which `FlockRenderer` records while it's set,
+/// each pass on a command buffer of its own (ADR 0251); for the performance clip. `lock`
+/// guards `seconds`.
+final class PassTimes: @unchecked Sendable {
+    private let lock = NSLock()
+    private var seconds: [String: [Double]] = [:]
+
+    func record(_ pass: String, _ time: Double) {
+        lock.lock()
+        seconds[pass, default: []].append(time)
+        lock.unlock()
+    }
+
+    /// The times recorded since the last call, by pass.
+    func drain() -> [String: [Double]] {
+        lock.lock()
+        defer {
+            seconds = [:]
+            lock.unlock()
+        }
+        return seconds
+    }
+}
