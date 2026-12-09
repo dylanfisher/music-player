@@ -179,8 +179,7 @@ struct Director {
     /// -1 quiet, 0 between, 1 loud, as last logged.
     private var zone = 0
     private var wasCalm = false
-    private var drawn: UInt32 = 0
-    private let seed: UInt32
+    private var random: SeededRandom
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
     private var rates2 = SIMD16<Float>.zero
@@ -189,14 +188,14 @@ struct Director {
 
     /// `log` carries over from a director this one replaces.
     init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
-        self.seed = seed
+        random = SeededRandom(seed: seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
-                Self.slowestWander + (Self.fastestWander - Self.slowestWander) * random01()
-            rates2[index] = rates[index] * (1.7 + random01())
-            phases[index] = 2 * .pi * random01()
-            phases2[index] = 2 * .pi * random01()
+                Self.slowestWander + (Self.fastestWander - Self.slowestWander) * random.next()
+            rates2[index] = rates[index] * (1.7 + random.next())
+            phases[index] = 2 * .pi * random.next()
+            phases2[index] = 2 * .pi * random.next()
         }
     }
 
@@ -286,13 +285,14 @@ struct Director {
         func fire(_ kind: PhraseEvent, why: String) {
             switch kind {
             case .comet: direction.comet = base.float(.directorComet)
-            case .hueJump: hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
+            case .hueJump:
+                hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
             case .spinFlip: spin.target = -spin.target
             case .flowFlip: flow.target = -flow.target
             case .spread:
                 spreadShift.target =
                     spreadShift.target > 0
-                    ? 0 : base.float(.directorShift) * (0.55 + 0.3 * random01())
+                    ? 0 : base.float(.directorShift) * (0.55 + 0.3 * random.next())
             }
             note("\(why): \(kind.rawValue)")
         }
@@ -309,7 +309,7 @@ struct Director {
             } else {
                 moodSeconds = max(moodSeconds, base.float(.burstSeconds))
             }
-            hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
+            hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
         }
         func mayBurst() -> Bool { !isIdle && sinceBurst >= Float(Self.burstBeats) * beat }
 
@@ -586,23 +586,12 @@ struct Director {
         let allowed = choices.indices.reduce(0) { count, index in
             choices[index] == avoiding || choices[index] == alsoAvoiding ? count : count + 1
         }
-        var left = min(Int(random01() * Float(allowed)), allowed - 1)
+        var left = min(Int(random.next() * Float(allowed)), allowed - 1)
         for choice in choices where choice != avoiding && choice != alsoAvoiding {
             if left == 0 { return choice }
             left -= 1
         }
         preconditionFailure("nothing left to pick from \(choices.count) choices")
-    }
-
-    private mutating func random01() -> Float {
-        drawn &+= 1
-        var x = (drawn &+ seed &* 0x68E3_1DA4) &* 0x9E37_79B9
-        x ^= x >> 16
-        x &*= 0x7FEB_352D
-        x ^= x >> 15
-        x &*= 0x846C_A68B
-        x ^= x >> 16
-        return Float(x) / 4_294_967_296
     }
 
     /// A value that follows its target by a share each step.
