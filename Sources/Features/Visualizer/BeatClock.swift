@@ -12,6 +12,13 @@ import Foundation
 /// the grid, so onsets on eighths and sixteenths don't unlock it. Unlocked, an onset is a
 /// beat unless one began less than the shortest beat ago, and with no onset for a while, or
 /// nothing tapped, it runs at 120, where the first onset only sets its phase.
+///
+/// Real kicks come with a rolling bass between them and land tens of milliseconds off the
+/// grid, so consecutive intervals rarely agree (ADR 0248). So the onsets of the last few
+/// seconds are kept too, and every pair of them votes: the beat length that explains the
+/// most of their intervals, as whole beats or halves, locks the clock when it explains enough,
+/// and keeps it locked, whatever single onsets miss. An onset's place in the beat, not the
+/// interval since the last one, says whether it's on the grid.
 struct BeatClock {
     static let defaultSeconds: Float = 0.5
     /// The tempos it folds an interval into, as beat lengths: 180 down to 70 BPM.
@@ -38,6 +45,29 @@ struct BeatClock {
     static let agreeing = 4
     /// Unlocked, it counts onsets as beats while the last came this recently.
     static let countingSeconds: Float = 2 * longestBeat
+    /// The onsets the pairs come from: those of the last `historySeconds`, at most
+    /// `historyCount`, and at least `historyOnsets` of them to judge a tempo.
+    static let historySeconds: Float = 6
+    static let historyCount = 24
+    static let historyOnsets = 10
+    /// How far, in seconds, an interval may miss a whole number of beats and still count, as
+    /// a share falling off like a bell; a half beat counts half.
+    static let jitterSeconds: Float = 0.025
+    /// The longest interval of a pair that votes.
+    static let longestPair: Float = 4
+    /// The share of the pairs a beat length must explain past what onsets at random would,
+    /// to lock the clock, and under which, with most onsets off the grid, it lets go.
+    static let explained: Float = 0.06
+    static let unexplained: Float = 0.02
+    /// How many votes in a row, one an onset, must each explain enough and agree within
+    /// `agreeShare` to lock: onsets at random win a vote now and then, never the same one.
+    static let steadyVotes = 6
+    /// The beat lengths tried, in steps of this share, then refined around the best.
+    static let tryStep: Float = 0.01
+    /// The tempo the votes lean to when two in range explain as much, as a bell over octaves:
+    /// a beat and its double explain the same intervals.
+    static let likelyBPM: Float = 128
+    static let likelyOctaves: Float = 0.4
 
     /// The beat's length in seconds.
     private(set) var beatSeconds = defaultSeconds
@@ -55,6 +85,10 @@ struct BeatClock {
     private var foldedCount = 0
     /// The last 8 onsets while locked, newest in the lowest bit: 1 for one off the beat.
     private var fitHistory: UInt8 = 0
+    /// The onsets' times, oldest first.
+    private var history: [Float] = []
+    /// The last votes' beat lengths, newest first, 0 for one that didn't explain enough.
+    private var voted = SIMD8<Float>.zero
 
     var bpm: Float { 60 / beatSeconds }
 
@@ -98,6 +132,7 @@ struct BeatClock {
     /// An onset at `seconds`: whether it began a beat.
     private mutating func hear() -> Bool {
         defer { lastOnset = seconds }
+        keep(seconds)
         guard let lastOnset else { return countOnset() }
         let interval = seconds - lastOnset
         if isLocked {
@@ -106,28 +141,40 @@ struct BeatClock {
                 pullPhase()
                 return false
             }
-            // On the beat when it lands near the grid, wherever that is in a long interval.
-            let fits =
-                whole >= 1 && abs(interval - whole * beatSeconds) < Self.matchShare * beatSeconds
-            let parts = (interval * Self.partsPerBeat / beatSeconds).rounded()
-            let fitsParts =
-                parts >= 1
-                && abs(interval - parts * beatSeconds / Self.partsPerBeat)
-                    < Self.partShare * beatSeconds
-            fitHistory = fitHistory << 1 | (fits || fitsParts ? 0 : 1)
-            if fits {
-                beatSeconds += (interval / whole - beatSeconds) * Self.tempoFollow
-                beatSeconds = min(max(beatSeconds, Self.shortestBeat), Self.longestBeat)
+            // On the grid by where it lands in the beat: on the beat, or on a half or a
+            // quarter of one, which says nothing about where the beat is.
+            let toBeat = phase > 0.5 ? 1 - phase : phase
+            let onBeat = toBeat < Self.matchShare
+            let toHalf = abs(phase - 0.5)
+            let toQuarter = abs(phase * Self.partsPerBeat - (phase * Self.partsPerBeat).rounded())
+            let onPart =
+                toHalf < Self.matchShare || toQuarter / Self.partsPerBeat < Self.partShare
+            fitHistory = fitHistory << 1 | (onBeat || onPart ? 0 : 1)
+            if onBeat {
+                if whole >= 1, abs(interval - whole * beatSeconds) < Self.matchShare * beatSeconds {
+                    beatSeconds += (interval / whole - beatSeconds) * Self.tempoFollow
+                    beatSeconds = min(max(beatSeconds, Self.shortestBeat), Self.longestBeat)
+                }
                 pullPhase()
+                followVotes()
                 return false
             }
-            // An onset on a part of a beat says nothing about where the beat is.
-            if fitsParts { return false }
+            if onPart { return false }
             remember(interval)
             if let agreed = agreement(of: Self.agreeing) {
                 return relock(at: agreed)
             }
-            if fitHistory.nonzeroBitCount >= Self.misfitsToUnlock { unlock() }
+            if let steady = steadyVote(),
+                abs(steady - beatSeconds) >= Self.matchShare * beatSeconds
+            {
+                return relock(at: steady)
+            }
+            if fitHistory.nonzeroBitCount >= Self.misfitsToUnlock,
+                history.count < Self.historyOnsets
+                    || share(explainedBy: beatSeconds) < Self.unexplained
+            {
+                unlock()
+            }
             return false
         }
         remember(interval)
@@ -137,7 +184,115 @@ struct BeatClock {
             lock(at: agreed)
             return began
         }
+        if let steady = steadyVote() { return lockOnTheGrid(at: steady) }
         return countOnset()
+    }
+
+    /// Keeps the onset at `time` and lets go of those older than `historySeconds`.
+    private mutating func keep(_ time: Float) {
+        if history.capacity < Self.historyCount + 1 {
+            history.reserveCapacity(Self.historyCount + 1)
+        }
+        history.append(time)
+        let oldest = time - Self.historySeconds
+        let stale = history.firstIndex { $0 >= oldest } ?? history.count
+        let over = max(history.count - Self.historyCount, 0)
+        history.removeFirst(max(stale, over))
+    }
+
+    /// The share of the kept onsets' pairs a beat of `beat` seconds explains past chance: each
+    /// interval up to `longestPair` counts by how near it lands to a whole number of beats, a
+    /// half counting half, less what intervals at random would on average.
+    private func share(explainedBy beat: Float) -> Float {
+        var sum: Float = 0
+        var pairs = 0
+        let spread = 2 * Self.jitterSeconds * Self.jitterSeconds
+        for later in history.indices {
+            for earlier in history.indices where earlier < later {
+                let interval = history[later] - history[earlier]
+                guard interval <= Self.longestPair else { continue }
+                pairs += 1
+                let halves = (2 * interval / beat).rounded()
+                guard halves >= 1 else { continue }
+                let miss = interval - halves * beat / 2
+                let weight: Float = halves.truncatingRemainder(dividingBy: 2) == 0 ? 1 : 0.5
+                sum += weight * exp(-miss * miss / spread)
+            }
+        }
+        let chance = 1.5 * Self.jitterSeconds * (2 * Float.pi).squareRoot() / beat
+        return pairs > 0 ? sum / Float(pairs) - chance : 0
+    }
+
+    /// The beat length in range that explains the most of the kept onsets' pairs, leaning to
+    /// `likelyBPM`, and the share it explains; nil with too few onsets.
+    private func votes() -> (seconds: Float, share: Float)? {
+        guard history.count >= Self.historyOnsets else { return nil }
+        func likely(_ beat: Float) -> Float {
+            let octaves = log2(60 / beat / Self.likelyBPM) / Self.likelyOctaves
+            return exp(-0.5 * octaves * octaves)
+        }
+        var best: (seconds: Float, share: Float, score: Float) = (0, 0, -1)
+        var beat = Self.shortestBeat
+        while beat <= Self.longestBeat {
+            let share = share(explainedBy: beat)
+            let score = share * likely(beat)
+            if score > best.score { best = (beat, share, score) }
+            beat *= 1 + Self.tryStep
+        }
+        // A finer look around the best.
+        let found = best.seconds
+        for step in -8...8 {
+            let beat = found * (1 + Float(step) * Self.tryStep / 8)
+            guard (Self.shortestBeat...Self.longestBeat).contains(beat) else { continue }
+            let share = share(explainedBy: beat)
+            let score = share * likely(beat)
+            if score > best.score { best = (beat, share, score) }
+        }
+        return (best.seconds, best.share)
+    }
+
+    /// Votes on the kept onsets and says the beat length when the last `steadyVotes` votes
+    /// each explained enough and agree.
+    private mutating func steadyVote() -> Float? {
+        let vote = votes()
+        for index in stride(from: 7, to: 0, by: -1) { voted[index] = voted[index - 1] }
+        voted[0] = vote.map { $0.share >= Self.explained ? $0.seconds : 0 } ?? 0
+        var sorted = (0..<Self.steadyVotes).map { voted[$0] }
+        sorted.sort()
+        let median = sorted[Self.steadyVotes / 2]
+        guard sorted[0] > 0, sorted.allSatisfy({ abs($0 - median) < Self.agreeShare * median / 2 })
+        else { return nil }
+        return median
+    }
+
+    /// Locked, the beat length moves toward what the votes say when they say it steadily and
+    /// near it, so jittered single intervals don't steer it.
+    private mutating func followVotes() {
+        guard let steady = steadyVote(), abs(steady - beatSeconds) < Self.agreeShare * beatSeconds
+        else { return }
+        beatSeconds += (steady - beatSeconds) * Self.tempoFollow
+    }
+
+    /// Locks at a beat of `seconds` from the votes, with the beat where most kept onsets land
+    /// on it: the onsets may be the bass between the kicks. Says whether a beat began.
+    private mutating func lockOnTheGrid(at beat: Float) -> Bool {
+        var best = (origin: seconds, count: -1)
+        for origin in history {
+            var count = 0
+            for time in history {
+                let place = (time - origin) / beat
+                if abs(place - place.rounded()) < Self.matchShare { count += 1 }
+            }
+            if count > best.count { best = (origin, count) }
+        }
+        let place = (seconds - best.origin) / beat
+        let into = place - place.rounded(.down)
+        // This onset is on the beat, or just past it: a beat begins now.
+        let began = into < Self.matchShare
+        if began { beats += 1 }
+        lock(at: beat)
+        phase = began ? 0 : into
+        return began
     }
 
     /// Unlocked, after onsets, an onset is a beat unless one began less than the shortest beat

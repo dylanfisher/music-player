@@ -189,6 +189,42 @@ import Testing
         }
     }
 
+    /// A real hard techno kick, as the analysis hears it (ADR 0248): a third of the kicks
+    /// missed, the rest up to 30 ms off the grid, and a rolling bass on the offbeats and
+    /// sixteenths between them, as many onsets again, so few intervals in a row agree. The
+    /// onsets' pairs still lock it within a few seconds, at the tempo, and it stays locked.
+    @Test func aRealKickUnderARollingBassLocksAndStays() {
+        var clock = BeatClock()
+        let bpm: Float = 127
+        let beat = 60 / bpm
+        var onsets: [Float] = []
+        for index in 0..<200 {
+            let start = Float(index) * beat
+            if Self.jitter(index * 3, most: 1) > -0.33 {
+                onsets.append(start + Self.jitter(index * 3 + 1, most: 0.03))
+            }
+            let part: Float = Self.jitter(index * 3 + 2, most: 1) > 0 ? 0.5 : 0.75
+            onsets.append(start + part * beat + Self.jitter(index * 3 + 5, most: 0.03))
+        }
+        var lockedAt: Float?
+        var lockedFrames = 0
+        var frames = 0
+        var time: Float = 0
+        while time < 200 * beat {
+            let next = min(time + 1, 200 * beat)
+            _ = Self.run(&clock, onsets: onsets, until: next, from: time)
+            time = next
+            if clock.isLocked && lockedAt == nil { lockedAt = time }
+            if lockedAt != nil {
+                frames += 1
+                if clock.isLocked { lockedFrames += 1 }
+            }
+        }
+        #expect((lockedAt ?? .infinity) <= 8, "locked at \(String(describing: lockedAt))")
+        #expect(Float(lockedFrames) >= 0.9 * Float(frames), "\(lockedFrames) of \(frames)")
+        #expect(abs(clock.bpm - bpm) < 1, "\(clock.bpm)")
+    }
+
     /// Four intervals that agree on a tempo near the one it has move the tempo and nothing
     /// else: no beat is dropped or doubled.
     @Test func aRelockNearTheTempoKeepsTheCount() {
