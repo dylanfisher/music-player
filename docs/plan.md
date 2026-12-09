@@ -961,7 +961,7 @@ Decided up front, each recorded in its part's ADR:
       range and its picture follows; the two ambient tracks read calm, move slowly, fire no
       burst or comet and pick no hard look; the four pick plainly different looks. Tests
       stay on generated signals, with the stand-ins reshaped to what the real tracks showed.
-- [ ] **99i. The song's map** (ADR 0249). The owner, on 2026-12-08: look far ahead and judge
+- [x] **99i. The song's map** (ADR 0249). The owner, on 2026-12-08: look far ahead and judge
       the whole song. When a track starts, the app reads the whole file once more in the
       background, on the decode path `FileAnalyzer` uses, at utility priority, and keeps a
       `SongMap` in the Caches folder under the file's stamp, so each track pays once. Measure
@@ -982,6 +982,16 @@ Decided up front, each recorded in its part's ADR:
       generated audio with known sections, drops and tempo; the plan made from it; the
       prepared drop lands its burst within a frame of the kick; the fallback; the cache and
       a changed file. The clip runs a mapped song and prints the plan.
+- [ ] **99i2. Settings that stay, and Breathe's pace** (in ADRs 0248 and 0249). The owner, on
+      2026-12-08: "Cap the scene's size" is off by default; the tuning settings are saved to
+      the player's config as the user has them set, besides copying and pasting them and
+      loading and saving presets. The base values, not the director's moving ones, are
+      written to `config.json` on a change and restored at launch, beside the two secrets and
+      without touching them. Copy and paste work both ways from the panel, and presets save,
+      load and delete by name. Also from 99i: the map reads "Breathe" calm because a drifting
+      tempo gives no grid, so it moves at a sixth of its 99h2 pace; calm must not follow from
+      a missing grid, and a track with a wide intensity range moves with its swells. The
+      rings clump under hard techno, left at 3 unclumps in 150 s, is looked at once more.
 - [ ] **99j. Stereo, melody and camera cuts** (ADR 0250). The owner said yes to each.
       - **Stereo**, an option in the panel, off by default until it's measured: the tap
         carries left and right (ADR 0243's mono tap gains a second channel only while the
@@ -1122,6 +1132,24 @@ the hard track locks only when its kick enters at 0:17; columns don't read as co
 its kick; held to rings, hard techno dips under the clump line about three times in 150 s,
 and that test's limit went from 2 unclumps to 3, which 99i's builder looks at again. Cost:
 Opus 236k tokens, 329 calls, 145 min.
+
+**Result (99i):** the app maps each track with a library row once (`SongMapper`, kept under
+Caches) and hands the director the map and the played position. The map holds intensity,
+level, low bands and onset rate at 10 frames a second, a beat grid, sections with ranked
+drops and arrivals, and the track's character; a 10-minute 16/44.1 FLAC maps in 1.11 s, a
+24/96 one in 3.21 s and 7.80 s on the slow simulated NAS. With a map and "Plan from the
+song's map" on, the character holds from second 0 (three quarters map, a quarter tags), the
+intensity is scaled on the whole song, the beat follows the grid from the first beat, each
+drop bursts on its first beat after 8 beats of gathering (16 and a bigger burst for drop
+genres), a track with no drops swells at its top two arrivals, and looks change at section
+starts. On the four tracks, 99h2 to now: the hard track bursts at 16.8 s and, bigger, at
+308.3 s (one at 5:09 before), is locked at 127.0 from 0 s (20.9 s before) and changes look
+12 times (63); "Breathe" has no burst (4) and swells at 202 s and 329 s; the two ambient
+tracks change look 4 and 10 times (37 and 87) and fire nothing. The 99h2 review's findings
+are fixed but two: slow kicks locking at double was not reproduced, and the rings clump test
+stays at 3. Wrong: the map reads "Breathe" calm, so it moves at a sixth of its 99h2 pace
+(99i2); the hard track still fires 12 comets; a returning section does not bring its look
+back. Cost: Opus 299k (core) and 345k (director) tokens, 65 and 61 min; Sonnet 134k fixing.
 
 ### 13. Release readiness
 
