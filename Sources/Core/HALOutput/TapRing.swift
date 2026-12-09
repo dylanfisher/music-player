@@ -38,6 +38,7 @@ final class TapRing: @unchecked Sendable {
     let session: UInt64
     /// The stream it taps, kept for the reader, which reads the stream's count of bytes consumed.
     let owner: AnyObject
+    let isStereo: Bool
     let factor: Int
     let sampleRateHz: Double
     let bytesPerFrame: Int
@@ -54,25 +55,28 @@ final class TapRing: @unchecked Sendable {
     /// Nil for a layout the IO proc copies opaque, or when the ring can't be allocated, which
     /// leaves the stream untapped.
     init?(
-        _ format: TapFormat, session: UInt64, owner: AnyObject,
+        _ format: TapFormat, session: UInt64, owner: AnyObject, stereo: Bool = false,
         consumed: @escaping () -> UInt64
     ) {
         guard
             let decimator = TapDecimator(
                 samples: format.samples, channels: format.channels,
-                bytesPerFrame: format.bytesPerFrame, sampleRateHz: format.sampleRateHz)
+                bytesPerFrame: format.bytesPerFrame, sampleRateHz: format.sampleRateHz,
+                stereo: stereo)
         else { return nil }
+        let channelsPerSample = stereo ? 2 : 1
         let frames = format.ringFrames + Int(format.sampleRateHz * Self.slackSeconds)
         // A block per slice the decimator converts, and some for partial writes.
         let blocks = frames / TapDecimator.maxInputFrames * 2 + 64
         let bytes =
-            (frames / decimator.factor + 1) * MemoryLayout<Float>.stride
+            (frames / decimator.factor + 1) * channelsPerSample * MemoryLayout<Float>.stride
             + blocks * Self.headerBytes
         guard let ring = RingBufferCreate(bytes) else { return nil }
         self.ring = ring
         self.decimator = decimator
         self.session = session
         self.owner = owner
+        isStereo = stereo
         self.consumed = consumed
         factor = decimator.factor
         sampleRateHz = decimator.outputRateHz
@@ -80,7 +84,8 @@ final class TapRing: @unchecked Sendable {
         latencyFrames = Int64(format.latencySeconds * format.sampleRateHz)
         block = .allocate(
             byteCount: Self.headerBytes
-                + (TapDecimator.maxInputFrames / factor + 1) * MemoryLayout<Float>.stride,
+                + (TapDecimator.maxInputFrames / factor + 1) * channelsPerSample
+                    * MemoryLayout<Float>.stride,
             alignment: 16)
     }
 
@@ -95,18 +100,38 @@ final class TapRing: @unchecked Sendable {
     /// Copies `count` bytes the producer just wrote to the device's ring at written byte `byte`.
     /// A block that doesn't fit is dropped: the producer never waits for the reader.
     func write(_ bytes: UnsafeRawPointer, count: Int, atByte byte: UInt64) {
-        decimator.add(
-            bytes, frames: count / bytesPerFrame, at: byte / UInt64(bytesPerFrame)
-        ) { samples, frame in
-            let size = Self.headerBytes + samples.count * MemoryLayout<Float>.stride
+        let frames = count / bytesPerFrame
+        let startFrame = byte / UInt64(bytesPerFrame)
+        if isStereo {
+            decimator.addStereo(bytes, frames: frames, at: startFrame) { left, right, frame in
+                let channelBytes = left.count * MemoryLayout<Float>.stride
+                let size = Self.headerBytes + channelBytes * 2
+                guard RingBufferCapacity(ring) - RingBufferReadable(ring) >= size else { return }
+                block.storeBytes(
+                    of: Header(frame: frame, count: UInt32(left.count)), as: Header.self)
+                (block + Self.headerBytes).copyMemory(
+                    from: left.baseAddress!, byteCount: channelBytes)
+                (block + Self.headerBytes + channelBytes).copyMemory(
+                    from: right.baseAddress!, byteCount: channelBytes)
+                writePreparedBlock(size: size)
+            }
+            return
+        }
+        decimator.add(bytes, frames: frames, at: startFrame) { samples, frame in
+            let sampleBytes = samples.count * MemoryLayout<Float>.stride
+            let size = Self.headerBytes + sampleBytes
             guard RingBufferCapacity(ring) - RingBufferReadable(ring) >= size else { return }
             block.storeBytes(
                 of: Header(frame: frame, count: UInt32(samples.count)), as: Header.self)
             (block + Self.headerBytes).copyMemory(
-                from: samples.baseAddress!, byteCount: samples.count * MemoryLayout<Float>.stride)
-            let written = RingBufferWrite(ring, block, size)
-            precondition(written == size, "a block the ring had room for didn't fit")
+                from: samples.baseAddress!, byteCount: sampleBytes)
+            writePreparedBlock(size: size)
         }
+    }
+
+    private func writePreparedBlock(size: Int) {
+        let written = RingBufferWrite(ring, block, size)
+        precondition(written == size, "a block the ring had room for didn't fit")
     }
 
     /// The IO proc skips what's written from `fromByte` to `toByte`, the producer's count.
@@ -124,20 +149,42 @@ final class TapRing: @unchecked Sendable {
 
     var currentDiscards: [Range<UInt64>] { lock.withLock { discards } }
 
-    /// The next block into `samples`, which holds the most a block can, and the written frame of
-    /// its first sample and its count; nil when none is waiting.
+    /// The next mono block into `samples`, which holds the most a block can, and the written
+    /// frame of its first sample and its count; nil when none is waiting.
     func readBlock(into samples: UnsafeMutablePointer<Float>) -> (frame: UInt64, count: Int)? {
+        precondition(!isStereo, "stereo ring read through mono readBlock")
+        guard let header = readHeader() else { return nil }
+        let bytes = Int(header.count) * MemoryLayout<Float>.stride
+        readPayload(into: samples, bytes: bytes)
+        return (header.frame, Int(header.count))
+    }
+
+    /// The next stereo block into `left` and `right`, each holding the most a block can, and
+    /// the written frame of its first sample and its frame count; nil when none is waiting.
+    func readStereoBlock(
+        intoLeft left: UnsafeMutablePointer<Float>, right: UnsafeMutablePointer<Float>
+    ) -> (frame: UInt64, count: Int)? {
+        precondition(isStereo, "mono ring read through readStereoBlock")
+        guard let header = readHeader() else { return nil }
+        let bytes = Int(header.count) * MemoryLayout<Float>.stride
+        readPayload(into: left, bytes: bytes)
+        readPayload(into: right, bytes: bytes)
+        return (header.frame, Int(header.count))
+    }
+
+    private func readHeader() -> Header? {
         guard RingBufferReadable(ring) >= Self.headerBytes else { return nil }
         var header = Header(frame: 0, count: 0)
         let read = withUnsafeMutableBytes(of: &header) {
             RingBufferRead(ring, $0.baseAddress!, Self.headerBytes)
         }
-        let bytes = Int(header.count) * MemoryLayout<Float>.stride
+        precondition(read == Self.headerBytes, "a tap block header arrived in part")
+        return header
+    }
+
+    private func readPayload(into target: UnsafeMutablePointer<Float>, bytes: Int) {
         // The producer writes a block in one call, so its samples came with its header.
-        precondition(
-            read == Self.headerBytes && RingBufferRead(ring, samples, bytes) == bytes,
-            "a tap block arrived in part")
-        return (header.frame, Int(header.count))
+        precondition(RingBufferRead(ring, target, bytes) == bytes, "a tap block arrived in part")
     }
 
     /// The most samples one block holds.

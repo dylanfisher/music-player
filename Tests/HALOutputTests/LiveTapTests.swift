@@ -23,6 +23,30 @@ private func readAll(_ audio: any PlayedAudio) -> (samples: [Float], rateHz: Dou
     }
 }
 
+/// Everything stereo that has played since the last read, or nil for nothing tapped.
+private func readAllStereo(
+    _ audio: any PlayedAudio
+) -> (left: [Float], right: [Float], rateHz: Double)? {
+    let leftBuffer = UnsafeMutableBufferPointer<Float>.allocate(capacity: 4096)
+    let rightBuffer = UnsafeMutableBufferPointer<Float>.allocate(capacity: 4096)
+    defer {
+        leftBuffer.deallocate()
+        rightBuffer.deallocate()
+    }
+    var left: [Float] = []
+    var right: [Float] = []
+    var rate = 0.0
+    while true {
+        guard let read = audio.readPlayedStereo(intoLeft: leftBuffer, right: rightBuffer) else {
+            return nil
+        }
+        left += leftBuffer[..<read.count]
+        right += rightBuffer[..<read.count]
+        rate = read.sampleRateHz
+        if read.count < leftBuffer.count { return (left, right, rate) }
+    }
+}
+
 private func fixtures() throws -> URL { try defaultPlaybackFixturesDirectory() }
 
 /// Turned on before a track loads, the reader hands over what the IO proc has taken, less the
@@ -158,4 +182,110 @@ private func fixtures() throws -> URL { try defaultPlaybackFixturesDirectory() }
     stepped.step()
     _ = stepped.device.pull(frames: 20_000)
     #expect(readAll(audio) == nil)
+}
+
+/// Stereo tapping keeps left and right separate with exact channel ordering and hi-res decimation.
+@Test func stereoTapPreservesLeftAndRightChannels() throws {
+    let stepped = try Stepped(countedByTheIOProc: true)
+    let audio = try #require(stepped.output.playedAudio)
+    audio.tapStereo(true)
+    stepped.output.load(
+        OutputItem(id: 1, url: try levelTrack(channels: 2, in: fixtures())), startSeconds: 0,
+        playing: true)
+    stepped.step()
+    _ = stepped.device.pull(frames: 10_000)
+    let read = try #require(readAllStereo(audio))
+    #expect(read.rateHz == 44_100)
+    #expect(read.left.count == 10_000 - latencyFrames)
+    #expect(read.right.count == read.left.count)
+    #expect(read.left.allSatisfy { abs($0 - Float(levelOf(0))) < 1e-4 })
+    #expect(read.right.allSatisfy { abs($0 - Float(levelOf(1))) < 1e-4 })
+
+    // Hi-res 192 kHz sine album: 997 Hz at 0.5 peak on each channel, a quarter turn apart.
+    let album = try sineAlbum(sampleRateHz: 192_000, bitsPerSample: 24, in: fixtures())
+    stepped.output.load(OutputItem(id: 2, url: album.tracks[0]), startSeconds: 0, playing: true)
+    stepped.step()
+    _ = stepped.device.pull(frames: 96_000)
+    let hiRes = try #require(readAllStereo(audio))
+    #expect(hiRes.rateHz == 48_000)
+    let leftRMS = sqrt(
+        hiRes.left.dropFirst(100).map { $0 * $0 }.reduce(0, +) / Float(hiRes.left.count - 100))
+    let rightRMS = sqrt(
+        hiRes.right.dropFirst(100).map { $0 * $0 }.reduce(0, +) / Float(hiRes.right.count - 100))
+    let expectedRMS: Float = 0.5 / Float(2.0).squareRoot()
+    #expect(abs(leftRMS - expectedRMS) < 0.01, "leftRMS \(leftRMS)")
+    #expect(abs(rightRMS - expectedRMS) < 0.01, "rightRMS \(rightRMS)")
+    // Quarter-turn phase difference means inner product is near zero.
+    let dot = zip(hiRes.left.dropFirst(100), hiRes.right.dropFirst(100)).reduce(Float(0)) {
+        $0 + $1.0 * $1.1
+    }
+    let correlation = abs(dot) / Float(hiRes.left.count - 100) / (leftRMS * rightRMS)
+    #expect(correlation < 0.05, "expected quadrature channels, got correlation \(correlation)")
+}
+
+/// A seek while stereo tapping drops skipped frames on both channels and delivers the new audio.
+@Test func stereoTapSeekDropsSkippedFrames() throws {
+    let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("stereo-seek-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer {
+        // Test scratch cleanup; leaving temp folder does not invalidate the test.
+        try? FileManager.default.removeItem(at: folder)
+    }
+    let url = folder.appendingPathComponent("lr-switch.wav", isDirectory: false)
+    // First 2 seconds: left-only +0.5; next 2 seconds: right-only -0.5.
+    let rate = 44_100
+    try writeWAV(at: url, sampleRateHz: rate, bitsPerSample: 16, channels: 2, frames: 4 * rate) {
+        frame, channel in
+        if frame < 2 * rate {
+            return channel == 0 ? 16_384 : 0
+        }
+        return channel == 1 ? -16_384 : 0
+    }
+    let stepped = try Stepped(countedByTheIOProc: true)
+    let audio = try #require(stepped.output.playedAudio)
+    audio.tapStereo(true)
+    stepped.output.load(OutputItem(id: 1, url: url), startSeconds: 0, playing: true)
+    stepped.step()
+    _ = stepped.device.pull(frames: 10_000)
+    let before = try #require(readAllStereo(audio))
+    #expect(before.left.allSatisfy { abs($0 - 0.5) < 1e-3 })
+    #expect(before.right.allSatisfy { abs($0) < 1e-3 })
+
+    stepped.output.seek(toSeconds: 2.5)
+    stepped.step()
+    _ = stepped.device.pull(frames: 15_000)
+    let after = try #require(readAllStereo(audio))
+    #expect(after.left.count > 10_000)
+    #expect(after.left.suffix(5_000).allSatisfy { abs($0) < 1e-3 })
+    #expect(after.right.suffix(5_000).allSatisfy { abs($0 + 0.5) < 1e-3 })
+}
+
+/// Mono tapping duplicates mono to both channels on stereo reads, and mono sources tapped in
+/// stereo produce identical left and right samples.
+@Test func stereoTapMonoFallbackAndMonoSource() throws {
+    let stepped = try Stepped(countedByTheIOProc: true)
+    let audio = try #require(stepped.output.playedAudio)
+    // Mono tap mode read through readPlayedStereo duplicates mono to both L and R.
+    audio.tap(true)
+    stepped.output.load(
+        OutputItem(id: 1, url: try levelTrack(channels: 2, in: fixtures())), startSeconds: 0,
+        playing: true)
+    stepped.step()
+    _ = stepped.device.pull(frames: 5_000)
+    let monoAsStereo = try #require(readAllStereo(audio))
+    #expect(monoAsStereo.left == monoAsStereo.right)
+    let mean = Float((levelOf(0) + levelOf(1)) / 2)
+    #expect(monoAsStereo.left.allSatisfy { abs($0 - mean) < 1e-4 })
+
+    // Stereo tap mode on a mono file delivers identical L and R.
+    audio.tapStereo(true)
+    stepped.output.load(
+        OutputItem(id: 2, url: try levelTrack(channels: 1, in: fixtures())), startSeconds: 0,
+        playing: true)
+    stepped.step()
+    _ = stepped.device.pull(frames: 5_000)
+    let monoSource = try #require(readAllStereo(audio))
+    #expect(!monoSource.left.isEmpty)
+    #expect(monoSource.left == monoSource.right)
 }

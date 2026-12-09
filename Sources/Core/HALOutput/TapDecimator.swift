@@ -16,6 +16,7 @@ package final class TapDecimator {
     private static let tapsPerFactor = 24
 
     let factor: Int
+    let isStereo: Bool
     package let outputRateHz: Double
     /// From the first frame a sample's filter covers to its center, which is where the sample
     /// sits in the written frames.
@@ -25,25 +26,36 @@ package final class TapDecimator {
     private let bytesPerFrame: Int
     private let taps: [Float]
     private var history: [Float]
+    private var rightHistory: [Float]
     private var historyCount = 0
     /// The written frame `history[0]` holds.
     private var historyStart: UInt64 = 0
     private var converted: [Float]
     private var output: [Float]
+    private var rightOutput: [Float]
 
     /// Nil for a layout it can't read, which the IO proc copies opaque.
-    init?(samples: HALRenderSampleKind, channels: Int, bytesPerFrame: Int, sampleRateHz: Double) {
+    init?(
+        samples: HALRenderSampleKind, channels: Int, bytesPerFrame: Int, sampleRateHz: Double,
+        stereo: Bool = false
+    ) {
         guard samples != HALRenderSamplesOpaque, channels > 0 else { return nil }
         self.samples = samples
         self.channels = channels
         self.bytesPerFrame = bytesPerFrame
+        isStereo = stereo
         factor = max(1, Int(sampleRateHz / 44_100))
         outputRateHz = sampleRateHz / Double(factor)
         taps = Self.lowPass(factor: factor)
         delayFrames = (taps.count - 1) / 2
-        history = [Float](repeating: 0, count: taps.count - 1 + Self.maxInputFrames)
+        let historyCapacity = taps.count - 1 + Self.maxInputFrames
+        let outputCapacity = Self.maxInputFrames / factor + 1
+        history = [Float](repeating: 0, count: historyCapacity)
+        rightHistory =
+            stereo && channels > 1 ? [Float](repeating: 0, count: historyCapacity) : []
         converted = [Float](repeating: 0, count: Self.maxInputFrames)
-        output = [Float](repeating: 0, count: Self.maxInputFrames / factor + 1)
+        output = [Float](repeating: 0, count: outputCapacity)
+        rightOutput = stereo && channels > 1 ? [Float](repeating: 0, count: outputCapacity) : []
     }
 
     /// For interleaved Float32 frames of `channels` channels, as a decoder hands them out; nil
@@ -110,6 +122,103 @@ package final class TapDecimator {
             }
             historyCount -= used
             historyStart += UInt64(used)
+        }
+    }
+
+    /// Takes `frames` frames from `bytes`, the first of them written frame `frame`, and hands
+    /// `emit` the decimated left and right channels with the written frame of the first. Mono
+    /// sources emit identical left and right buffers.
+    func addStereo(
+        _ bytes: UnsafeRawPointer, frames: Int, at frame: UInt64,
+        emit: (UnsafeBufferPointer<Float>, UnsafeBufferPointer<Float>, UInt64) -> Void
+    ) {
+        precondition(isStereo, "a mono decimator doesn't emit stereo")
+        if channels == 1 {
+            add(bytes, frames: frames, at: frame) { mono, start in emit(mono, mono, start) }
+            return
+        }
+        if historyCount == 0 || historyStart + UInt64(historyCount) != frame {
+            historyCount = 0
+            historyStart = frame
+        }
+        var done = 0
+        while done < frames {
+            let count = min(Self.maxInputFrames, frames - done)
+            let chunk = bytes + done * bytesPerFrame
+            history.withUnsafeMutableBufferPointer { left in
+                extractChannel(
+                    0, from: chunk, frames: count, into: left.baseAddress! + historyCount)
+            }
+            rightHistory.withUnsafeMutableBufferPointer { right in
+                extractChannel(
+                    1, from: chunk, frames: count, into: right.baseAddress! + historyCount)
+            }
+            historyCount += count
+            done += count
+            let length = taps.count
+            guard historyCount >= length else { continue }
+            let outputs = (historyCount - length) / factor + 1
+            output.withUnsafeMutableBufferPointer { leftOut in
+                rightOutput.withUnsafeMutableBufferPointer { rightOut in
+                    vDSP_desamp(
+                        history, vDSP_Stride(factor), taps, leftOut.baseAddress!,
+                        vDSP_Length(outputs), vDSP_Length(length))
+                    vDSP_desamp(
+                        rightHistory, vDSP_Stride(factor), taps, rightOut.baseAddress!,
+                        vDSP_Length(outputs), vDSP_Length(length))
+                    emit(
+                        UnsafeBufferPointer(rebasing: leftOut[0..<outputs]),
+                        UnsafeBufferPointer(rebasing: rightOut[0..<outputs]),
+                        historyStart + UInt64(delayFrames))
+                }
+            }
+            let used = outputs * factor
+            let remaining = historyCount - used
+            history.withUnsafeMutableBufferPointer { left in
+                let base = left.baseAddress!
+                base.update(from: base + used, count: remaining)
+            }
+            rightHistory.withUnsafeMutableBufferPointer { right in
+                let base = right.baseAddress!
+                base.update(from: base + used, count: remaining)
+            }
+            historyCount -= used
+            historyStart += UInt64(used)
+        }
+    }
+
+    /// Reads one channel of `frames` interleaved frames into `target`, scaled to -1...1.
+    private func extractChannel(
+        _ channel: Int, from bytes: UnsafeRawPointer, frames: Int,
+        into target: UnsafeMutablePointer<Float>
+    ) {
+        let length = vDSP_Length(frames)
+        let stride = vDSP_Stride(channels)
+        switch samples {
+        case HALRenderSamplesFloat32:
+            let source = bytes.assumingMemoryBound(to: Float.self)
+            var zero: Float = 0
+            vDSP_vsadd(source + channel, stride, &zero, target, 1, length)
+        case HALRenderSamplesInt16:
+            let source = bytes.assumingMemoryBound(to: Int16.self)
+            var scale: Float = 1 / 32_768
+            vDSP_vflt16(source + channel, stride, &converted, 1, length)
+            vDSP_vsmul(converted, 1, &scale, target, 1, length)
+        case HALRenderSamplesInt32:
+            let source = bytes.assumingMemoryBound(to: Int32.self)
+            var scale: Float = 1 / 2_147_483_648
+            vDSP_vflt32(source + channel, stride, &converted, 1, length)
+            vDSP_vsmul(converted, 1, &scale, target, 1, length)
+        case HALRenderSamplesInt24:
+            let source = bytes.assumingMemoryBound(to: UInt8.self)
+            let scale: Float = 1 / 2_147_483_648
+            for index in 0..<frames {
+                let byte = source + (index * channels + channel) * 3
+                let word = UInt32(byte[0]) << 8 | UInt32(byte[1]) << 16 | UInt32(byte[2]) << 24
+                target[index] = Float(Int32(bitPattern: word)) * scale
+            }
+        default:
+            preconditionFailure("an opaque layout has no decimator")
         }
     }
 

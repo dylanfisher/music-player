@@ -122,3 +122,107 @@ func everyIntegerLayoutReadsAsTheMeanOfTheChannels(kind: HALRenderSampleKind) th
     #expect(out.count == 100)
     #expect(out.allSatisfy { abs($0 - 0.375) < 1e-4 }, "\(out.prefix(4))")
 }
+
+/// Stereo decimation preserves left and right channel ordering across integer and float layouts.
+@Test(arguments: [
+    HALRenderSamplesFloat32, HALRenderSamplesInt16, HALRenderSamplesInt24, HALRenderSamplesInt32,
+])
+func stereoKeepsLeftAndRightSeparateAcrossLayouts(kind: HALRenderSampleKind) throws {
+    let levels: [Float] = [0.5, -0.25]
+    let width =
+        switch kind {
+        case HALRenderSamplesInt16: 2
+        case HALRenderSamplesInt24: 3
+        default: 4
+        }
+    var bytes: [UInt8] = []
+    for _ in 0..<100 {
+        for level in levels {
+            if kind == HALRenderSamplesFloat32 {
+                withUnsafeBytes(of: level) { bytes += $0 }
+            } else {
+                let word = Int32(Double(level) * 2_147_483_648)
+                withUnsafeBytes(of: word.littleEndian) { bytes += $0.suffix(width) }
+            }
+        }
+    }
+    let decimator = try #require(
+        TapDecimator(
+            samples: kind, channels: 2, bytesPerFrame: 2 * width, sampleRateHz: 48_000,
+            stereo: true))
+    var leftOut: [Float] = []
+    var rightOut: [Float] = []
+    bytes.withUnsafeBytes { raw in
+        decimator.addStereo(raw.baseAddress!, frames: 100, at: 0) { left, right, _ in
+            leftOut += left
+            rightOut += right
+        }
+    }
+    #expect(leftOut.count == 100)
+    #expect(rightOut.count == 100)
+    #expect(leftOut.allSatisfy { abs($0 - 0.5) < 1e-4 }, "\(leftOut.prefix(4))")
+    #expect(rightOut.allSatisfy { abs($0 + 0.25) < 1e-4 }, "\(rightOut.prefix(4))")
+}
+
+/// Stereo hi-res decimation filters each channel independently with no crosstalk and rejects
+/// out-of-band tones.
+@Test func stereoDecimatesHiResChannelsIndependently() throws {
+    let rate = 192_000.0
+    let frames = 96_000
+    let signal = stereo(frames: frames) { frame, channel in
+        let time = Double(frame) / rate
+        if channel == 0 {
+            return Float(0.5 * sin(2 * .pi * 1_000 * time))
+        }
+        // Right carries a 50 kHz tone that must be rejected, and silence in-band.
+        return Float(0.5 * sin(2 * .pi * 50_000 * time))
+    }
+    let decimator = try #require(
+        TapDecimator(
+            samples: HALRenderSamplesFloat32, channels: 2, bytesPerFrame: 8, sampleRateHz: rate,
+            stereo: true))
+    var leftOut: [Float] = []
+    var rightOut: [Float] = []
+    var blocks: [(frame: UInt64, count: Int)] = []
+    signal.withUnsafeBytes { bytes in
+        var done = 0
+        while done < frames {
+            let count = min(5000, frames - done)
+            decimator.addStereo(
+                bytes.baseAddress! + done * 8, frames: count, at: UInt64(done)
+            ) { left, right, frame in
+                leftOut += left
+                rightOut += right
+                blocks.append((frame, left.count))
+            }
+            done += count
+        }
+    }
+    #expect(leftOut.count == rightOut.count)
+    #expect(blocks.first?.frame == UInt64(decimator.delayFrames))
+    let expected = 0.5 / 2.0.squareRoot()
+    let leftLevel = rms(leftOut.dropFirst(1000))
+    let rightLevel = rms(rightOut.dropFirst(1000))
+    #expect(abs(leftLevel / expected - 1) < 0.01, "left level \(leftLevel)")
+    #expect(rightLevel < expected / 1000, "right alias leaked: \(rightLevel)")
+}
+
+/// A mono source decimated in stereo mode produces identical left and right samples.
+@Test func stereoDecimationOfMonoSourceMatchesBothChannels() throws {
+    let rate = 96_000.0
+    let samples = (0..<20_000).map { Float(0.4 * sin(2 * .pi * 880 * Double($0) / rate)) }
+    let decimator = try #require(
+        TapDecimator(
+            samples: HALRenderSamplesFloat32, channels: 1, bytesPerFrame: 4, sampleRateHz: rate,
+            stereo: true))
+    var leftOut: [Float] = []
+    var rightOut: [Float] = []
+    samples.withUnsafeBytes { raw in
+        decimator.addStereo(raw.baseAddress!, frames: samples.count, at: 0) { left, right, _ in
+            leftOut += left
+            rightOut += right
+        }
+    }
+    #expect(!leftOut.isEmpty)
+    #expect(leftOut == rightOut)
+}

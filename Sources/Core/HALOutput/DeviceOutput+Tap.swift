@@ -8,9 +8,9 @@ extension DeviceOutput {
 
     /// The tap's ring for what's written to `stream`, while the tap is on and can read it.
     func tapRing(_ stream: RenderStream) -> TapRing? {
-        tap.ring(for: stream) { [control] session in
+        tap.ring(for: stream) { [control] session, stereo in
             stream.tapFormat.flatMap { format in
-                TapRing(format, session: session, owner: stream) {
+                TapRing(format, session: session, owner: stream, stereo: stereo) {
                     control.consumed?() ?? HALRenderConsumedBytes(stream.render)
                 }
             }
