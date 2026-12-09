@@ -1017,6 +1017,26 @@ Decided up front, each recorded in its part's ADR:
         over the track, the look changes, and stills. Tests on generated audio: the lit
         share holds on a calm signal; a fast particle draws no trail; a calm look changes
         within its hold; each drifting value moves.
+      Implementation plan:
+      - First, the eight items a review of 99i2 found, each a `fix` with its test where the
+        tier has tests: a saved tuning the panel can't use stays on disk, and an unchanged
+        one is never written; quitting saves no tuning when the visualizer never opened; a
+        report after a stall is playing on, not a seek; a seek starts the grid's nudge
+        over; preset names are trimmed and a save over one says so; a seed the GPU failed
+        throws; the director's eased level on a change of track, and the Apple 8 and 9
+        families under macOS 12, are looked at.
+      - The lit share beside the occupancy, counted on the GPU into a coarse grid of the
+        frame, and given to the director; the track harness steps the flock on the GPU so
+        it hears it, and charts it.
+      - `Ambience`: the calm push toward the lit share (a wider sphere, a nearer camera, a
+        looser formation, more light), the haze's layers and cloud curl as a steer the
+        shader follows, the slow trails' and tracers' values, the calm look's hold, and
+        their slow wanderers, seeded by the track.
+      - The slow trails: a texture of their own, faded by their length, drawn into by a
+        sliding run of particles as one-pixel lines, by speed, and added in the tone pass.
+      - The calm hold in the director, changing one axis of the look by a crossfade.
+      - Tune entries, panel rows and help for each new value; ADR 0248's 99i3 section with
+        what drifts and what doesn't; the GPU's time with and without the trails.
 - [ ] **99j. Camera cuts and melody to color** (ADR 0250).
       - **Camera cuts**: beside the drift, the camera can cut on a phrase's downbeat to
         another distance, angle or side, in one frame, and push slowly between cuts. The

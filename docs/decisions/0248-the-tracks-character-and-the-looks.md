@@ -305,3 +305,102 @@ the only one to do so, its lowest occupancy 0.03. The rings' pull now gives near
 whole from half again above it, falling to 30% at it, by the share of rings in the shape.
 Held to rings the same run never dips (lowest 0.08, mean 0.16 to 0.19), and no other
 formation changed; the test's limit is back to two.
+
+## Ambient that fills the frame, and trails (99i3)
+
+The owner, on 2026-12-09, of the two ambient tracks: the particles bunch up and leave "so
+much empty space"; they should blow apart "much slower and more gentle. more like blowing in
+the wind, or clouds, or layers of haze"; an ambient mode "shouldn't get stuck on one phrase";
+trails are welcome on slow particles but must not read as a glow; tracers should vary; and
+"all parameters are always slowly shifting and changing".
+
+**Why calm looks left the frame black.** Three causes, seen in the stills and the counts:
+
+- The formations' springs pull at full strength (Formation Pull 40 per second squared) while a
+  calm flock barely moves (its top speed 0.08 u/s, its flow at a fifth of its speed at full
+  spread), so the shape wins outright: thin rings or planes with black between. Rings held
+  "Powder Fog" for 15 minutes.
+- The flock is a sphere of radius 1, and the frame is wide: at the orbit camera's distance a
+  full sphere leaves the sides black, and the drift and the shells' offset move the camera
+  back as far as 2.4, which leaves a small ball.
+- A calm track's look changed only at a section of the map, never within one, so a picture
+  that had collapsed stayed collapsed.
+
+**The lit share.** The GPU's occupancy count now also adds each grid cell's particles into a
+32 by 18 grid of the frame, as the camera sees it, and the lit share is the share of those
+cells holding at least a quarter of the mean. A ball with black around it, a few rings, or a
+clump all read low; a haze across the frame reads near 1. The occupancy alone can't tell: a
+ball fills its sphere. A first cut that counted a frame cell lit for any occupied grid cell
+in it read the ball as lit, and at low counts a single particle; the quarter of the mean
+doesn't depend on the count.
+
+**Filling the frame.** For a calm track (calm from 0.45 to 0.7), the push that keeps Calm
+Keeps the Frame Lit (0.8) rises over 40 s while the share is under it and falls over 90 s once
+it is 0.08 over; a resting 35% is always on. At the full push the bounding sphere widens by
+45%, the camera's distance past the panel's falls by 80%, the formations' pull gives by 75%,
+and the frame gains up to a stop and a half of light, by the push or by how far it is under
+its share, whichever is more, eased over 4 s, since the push spreads the same light over
+about three times the room. The particles steer,
+at Calm Haze Drift per second, toward the haze's flow: layers drifting past each other, a
+shear along a way that turns over minutes, their speed changing with their depth along a
+normal square to it, Haze Layers of them across the sphere; and a cloud's large curl, the
+flow field at a third of its scale. Both are divergence free, so they spread the flock without
+bunching it, and both move at the calm top speed, so nothing bursts and the speed limits hold.
+A uniform wind was rejected: in a bounded sphere it piles the flock against one side.
+
+**Trails by speed.** The panel's Trails is a running average of whole frames, so every
+particle trails alike and fast music glows. The director's slow trails are a second picture,
+the scene's size, with its own fade (Slow Trail Length, wandering), into which only a run of
+the particles draws: each a one-pixel line from where it was last frame, its light falling
+from whole at 60% of Trails End at Speed (0.15 u/s) to none at it, so a particle of hard
+techno, at 0.9 u/s, draws nothing; and fainter, so shorter, by its own number, over up to 3.5
+octaves. A line across a pixel adds about 0.8 of the particle's light whatever its speed. The
+run is Slow Trails' share of the particles (0.4, wandering from 20% to all of it), from a
+start that slides once round in about ten minutes, so which particles trail changes and the
+seed's order makes them random. The trails come in over 20 s once the directed top speed is
+under that speed and go over 3 s. Drawing a run rather than every particle with a weight
+keeps the cost to the share. With no trail asked for and the last faded, nothing is drawn.
+
+**Tracers.** In the mono and tracer palettes a saturated particle's streak is drawn up to
+Tracer Length times longer, by its own number; the mono accents' share is multiplied by 0.4
+to 2.3, and the tracer palette's heat reaches particles up to 0.6 slower by their own number,
+both wandering.
+
+**A calm look keeps changing.** A calm track's look holds at most Calm Look's Longest Hold
+(75 s, wandering from 53 to 106), then one axis changes, the formation one time in three,
+over Calm Look's Crossfade (20 s); a takeover gathers instead. Nothing else about the looks
+changed, and music that isn't calm never draws the extra picks, so its looks are as before.
+
+**What drifts.** The director's sixteen wanderers already move, at periods of 13 to 40 s on
+its own clock: the spread, top speed, path speed, orb attraction and spin, flow strength and
+scale, streak length, camera distance, field of view, orbit speed, hue, hue band and step,
+saturation, pairing and self-stir. `Ambience` adds nineteen, each at a period of one to
+seven minutes drawn from the track's seed, by Slow Drift Depth: the haze's way, tilt,
+strength, layer turn, count and speed, the cloud's share and scale, the steer, the trails'
+light, share, length, spread and slide, the tracers' share, length and reach, the hold, and
+the formations' pull (±23%, all music). Deliberately not drifted: the light, kick, shocks,
+strobe and whiteness, which follow the music and would blur it; the lowest speed and flow
+speed, which the calm sets; the speed limits, which keep calm music slow; the seed's
+geometry and the orb count, which change with a look; and anything the panel marks
+structural. The panel's values stay the user's: the drift is in `Direction` only and never
+saved.
+
+**Measured** on the track harness, rendered at 300k particles, before (99i2, with the same
+lit share measure) and after:
+
+| | Powder Fog before | after | untitled12 before | after |
+|---|---|---|---|---|
+| lit share p5 / p50 | 0.32 / 0.47 | 0.61 / 0.76 | 0.39 / 0.61 | 0.69 / 0.83 |
+| time under 0.6 | 95% | 4% | 48% | 0% |
+| look changes | 3 | 19 | 9 | 47 |
+| longest without one | 15:21 | 1:38 | 17:46 | 1:36 |
+| slow trails on | - | 100% | - | 99% |
+
+"Liebing" is unchanged: no slow trail (its top speed is over the line but for a few seconds,
+the light at most 0.07), bursts at 0:16.8 and 5:08.3, three comets. "Breathe" keeps its pace
+(top speed p50 0.47, p95 0.91) and draws no slow trail. The GPU's time a frame on the M1 Max,
+mean: 4.96 ms at 1M particles with the haze and trails off, 5.44 ms on; 8.47 and 9.52 ms at
+2M. The stills now cover the frame edge to edge, where before rings and a ball left most of it
+black; at 300k particles they are still dim, a scattering of white, cyan and blue specks and
+short curls rather than a haze, and the app's million particles light about three times as
+many pixels.
