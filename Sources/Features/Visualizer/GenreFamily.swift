@@ -40,7 +40,7 @@ enum GenreFamily: String, CaseIterable {
         case .rock: ["rock", "punk", "grunge", "indie", "shoegaze", "post rock"]
         case .metal: ["metal", "black metal", "death metal", "doom", "thrash", "metalcore"]
         case .pop: ["pop", "synth pop", "synthpop", "r and b", "rnb", "hip hop", "rap", "soul"]
-        case .jazz: ["jazz", "funk", "blues", "fusion", "bossa nova"]
+        case .jazz: ["jazz", "funk", "blues", "fusion", "bossa nova", "bebop", "hard bop"]
         case .classical:
             [
                 "classical", "orchestral", "piano", "chamber", "opera", "baroque",
@@ -80,18 +80,37 @@ enum GenreFamily: String, CaseIterable {
         allCases.flatMap { family in family.words.map { (" \($0) ", family) } }
         .sorted { $0.phrase.count > $1.phrase.count }
 
+    /// The characters that separate a tag's items: "House/Techno" names two families.
+    static let separators: Set<Character> = [",", ";", "/", "|"]
+    /// The most characters of a tag read, so a broken one can't take long.
+    static let longestTag = 1000
+
     /// The families `genre` and `styles` name, in the table's order, each once. A phrase,
-    /// once read, isn't read again inside a longer one.
+    /// once read, isn't read again inside a longer one. Within one item the last family named
+    /// is the one, as a compound's head word says what it is: "Drone Metal" is metal, not
+    /// halfway between ambient and metal.
     static func families(genre: String?, styles: String?) -> [GenreFamily] {
-        var text = normalized([genre, styles].compactMap { $0 }.joined(separator: " "))
         var found: Set<GenreFamily> = []
-        for (phrase, family) in phrases {
-            while let range = text.range(of: phrase) {
-                found.insert(family)
-                text.replaceSubrange(range, with: " | ")
+        for tag in [genre, styles].compactMap({ $0?.prefix(longestTag) }) {
+            for item in tag.split(whereSeparator: separators.contains) {
+                if let family = head(of: String(item)) { found.insert(family) }
             }
         }
         return allCases.filter(found.contains)
+    }
+
+    /// The family of the last phrase `item` names, nil for none.
+    private static func head(of item: String) -> GenreFamily? {
+        var text = normalized(item)
+        var last: (at: Int, family: GenreFamily)?
+        for (phrase, family) in phrases {
+            while let range = text.range(of: phrase) {
+                let at = text.distance(from: text.startIndex, to: range.lowerBound)
+                if at >= (last?.at ?? -1) { last = (at, family) }
+                text.replaceSubrange(range, with: " | ")
+            }
+        }
+        return last?.family
     }
 
     /// `text` lowercased, every character but letters and digits a space, "&" and a lone

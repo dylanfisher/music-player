@@ -22,9 +22,22 @@ import Testing
             ("Trip Hop", nil, [.downtempo]),
             ("House/Techno", nil, [.house, .techno]),
             (nil, "Gabber", [.hardTechno]),
+            ("Hard Bop", nil, [.jazz]),
+            ("Metallic", nil, []),
+            ("", "", []),
+            ("Drone Metal", nil, [.metal]),
+            ("Metal", "Drone", [.ambient, .metal]),
         ] as [(String?, String?, [GenreFamily])])
     func theTagTableReadsTheFamily(_ genre: String?, _ styles: String?, _ families: [GenreFamily]) {
         #expect(GenreFamily.families(genre: genre, styles: styles) == families)
+    }
+
+    /// A tag far too long is read only so far, and quickly.
+    @Test func aHugeTagIsReadOnlySoFar() {
+        let huge = String(repeating: "techno ", count: 100_000) + "ambient"
+        let start = ContinuousClock.now
+        #expect(GenreFamily.families(genre: huge, styles: nil) == [.techno])
+        #expect(ContinuousClock.now - start < .seconds(1))
     }
 
     /// The artist and the title are never read: "peakgabber" makes ambient music.
