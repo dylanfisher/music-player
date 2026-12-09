@@ -809,6 +809,11 @@ Decided up front, each recorded in its part's ADR:
         the log notes it crossing in and out. A small value type of its own, which 99h's
         `TrackCharacter` takes over. Tested: the ambient stand-in's directed top, flow and
         path speed are well under the pattern's; the hard stand-in's aren't reduced.
+      - **A particle's size doesn't follow the count** (the owner, later the same day: they
+        like particles that look like one crisp pixel): 99c lengthened streaks for fewer
+        particles; now only the light compensates, and the streak length, line width and sprite
+        radius come from the panel's size values at every count. Tested: the drawn size
+        uniforms match at two counts while the light scales.
       Implementation plan:
       - Refactor first, its own commit: `Mood` and `MoodShape` move out of `Director.swift`.
       - `Intensity`: the range is the track's so far, no forgetting, started over by

@@ -2,6 +2,7 @@
 
 - **Date:** 2026-12-08
 - **Status:** accepted
+- **Amended by:** [ADR 0247](0247-the-visualizer-follows-the-songs-dynamics.md), which replaces the burst triggers, the clump rule and the intensity's range and light.
 
 ## Context
 
