@@ -77,6 +77,11 @@ struct Ambience {
         /// half the frame, z how far it has turned, in radians, w how far it has breathed in,
         /// as a share of its size.
         var sway = SIMD4<Float>.zero
+        /// Multiplier on camera azimuth orbit speed on calm tracks (ADR 0256), wandering
+        /// smoothly so the camera can speed up and slow down while particles stay slow.
+        var orbitSpeed: Float = 1
+        /// Gentle elevation drift speed in radians per second, wandering freely across 360°.
+        var elevationSpeed: Float = 0
     }
 
     /// Each value that wanders, one wanderer each.
@@ -84,7 +89,7 @@ struct Ambience {
         case windAngle, windTilt, windStrength, layerAngle, layers, layerSpeed, cloud
         case cloudScale, steer, trail, trailShare, trailSeconds, trailSpread, trailTurn
         case tracerShare, tracerLength, tracerReach, hold, formationPull
-        case bank, bankScale, bankLevel, bankSlide, darkShare, sway
+        case bank, bankScale, bankLevel, bankSlide, darkShare, sway, orbitSpeed, elevationDrift
     }
 
     /// The wanderers' periods, in seconds: none faster than a minute or slower than seven.
@@ -151,6 +156,11 @@ struct Ambience {
     static let restlessSway: Float = 1.8
     static let restlessReach: Float = 0.35
     static let stillAt: ClosedRange<Float> = -0.4...0.2
+    /// Calm camera orbit speed wander: octaves of swing around a mild lift, plus the peak
+    /// gentle elevation drift as a share of base orbit speed (ADR 0256).
+    static let calmOrbitOctaves: Float = 1.5
+    static let calmOrbitLift: Float = 0.35
+    static let elevationDriftShare: Float = 0.35
 
     private(set) var frame = Frame()
     /// Where the sway's four motions are in their turns, in radians, kept apart so a change of
@@ -320,6 +330,11 @@ struct Ambience {
             * TrackCharacter.smooth(wander(.sway), Self.stillAt)
         let wave = SIMD4(sin(swayPhase.x), sin(swayPhase.y), sin(swayPhase.z), sin(swayPhase.w))
         frame.sway = reach * Self.swayReach * (wave + SIMD4(0, 0, 0, 1)) * SIMD4(1, 1, 1, 0.5)
+        frame.orbitSpeed =
+            1 + gate * (exp2(Self.calmOrbitOctaves * w(.orbitSpeed) + Self.calmOrbitLift) - 1)
+        frame.elevationSpeed =
+            base.float(.orbitSpeed) * Self.elevationDriftShare * w(.elevationDrift)
+            * (0.4 + 0.6 * gate)
         return frame
     }
 }

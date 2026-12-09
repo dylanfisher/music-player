@@ -765,8 +765,6 @@ struct Director {
                 + (shaped.distance + depth * (0.5 + 0.5 * w(8))) * ambience.frame.distance
                 + base.float(.dynamicDistance) * (1 - drive) * fade)
         direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * octaves(9, 0.3))
-        direction.orbitSpeed = clamped(
-            .orbitSpeed, base.float(.orbitSpeed) * octaves(10, 1.2) * pace)
         let hue = base.float(.baseHue) + hueTurns + depth * 0.3 * w(11) + hueJump.value
         direction.baseHue = hue - hue.rounded(.down)
         direction.hueBand = clamped(.hueBand, base.float(.hueBand) * octaves(12, 1))
@@ -787,6 +785,9 @@ struct Director {
         // reaches its lit share would hold the ambience's at its most.
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base)
+        direction.orbitSpeed = clamped(
+            .orbitSpeed,
+            base.float(.orbitSpeed) * octaves(10, 1.2) * pace * direction.ambience.orbitSpeed)
         let calmStops = min(
             max(
                 Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade

@@ -205,6 +205,37 @@ import simd
         #expect(zip(trail, trail.dropFirst()).allSatisfy { abs($1 - $0) < 0.01 })
         #expect(calm.last!.direction.ambience.steer > 0)
     }
+
+    /// On calm tracks, camera orbit speed and gentle elevation drift wander smoothly across a
+    /// wide range without abrupt frame-to-frame jumps, while non-calm tracks keep multiplier 1.
+    @Test func calmOrbitSpeedVariesSmoothlyAcrossARange() {
+        let base = TuningValues()
+        var calm = Ambience(seed: 7)
+        let dt: Float = 1 / 30
+        var speeds: [Float] = []
+        var elevations: [Float] = []
+        for _ in 0..<(600 * 30) {
+            let frame = calm.step(dt: dt, calm: 0.9, topSpeed: 0.08, lit: 0.4, base: base)
+            speeds.append(frame.orbitSpeed)
+            elevations.append(frame.elevationSpeed)
+        }
+        let slowest = speeds.min()!
+        let fastest = speeds.max()!
+        #expect(fastest / max(slowest, 1e-4) > 2.5, "range \(slowest)...\(fastest)")
+        #expect(fastest > 1.8, "calm orbit never sped up: \(fastest)")
+        #expect(slowest < 0.9, "calm orbit never slowed down: \(slowest)")
+        for (a, b) in zip(speeds, speeds.dropFirst()) {
+            #expect(abs(b - a) < 0.02, "abrupt orbit speed jump \(a) -> \(b)")
+        }
+        for (a, b) in zip(elevations, elevations.dropFirst()) {
+            #expect(abs(b - a) < 0.005, "abrupt elevation drift jump \(a) -> \(b)")
+        }
+        #expect(elevations.max()! > 0.01 && elevations.min()! < -0.01)
+
+        var hard = Ambience(seed: 7)
+        let hardFrame = hard.step(dt: dt, calm: 0.1, topSpeed: 0.6, lit: 0.4, base: base)
+        #expect(hardFrame.orbitSpeed == 1)
+    }
 }
 
 /// The slow trails and the lit share on the GPU.

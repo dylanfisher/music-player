@@ -225,6 +225,7 @@ final class FlockRenderer {
     var streakSeconds: Float = 1.0 / 60
     var huePhase: Float = 0
     var cameraAngle: Float = 0
+    var cameraElevation: Float = 0
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()

@@ -66,7 +66,11 @@ extension FlockRenderer {
         if dt > 0 { streakSeconds = dt }
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
-        if base.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
+        let ambience = direction?.ambience ?? self.ambience
+        if base.isOn(.cameraOrbit) {
+            cameraAngle += dt * t.float(.orbitSpeed)
+            cameraElevation += dt * ambience.elevationSpeed
+        }
         let look = direction?.look ?? LookFrame.undirected(base)
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
@@ -102,7 +106,7 @@ extension FlockRenderer {
         let cut = direction?.camera ?? self.cut
         if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
         let distance = eyeDistance ?? lookDistance * cut.distance
-        let baseElevation: Float = 0.29 * sin(cameraAngle * 0.7)
+        let baseElevation = 0.29 * sin(cameraAngle * 0.7) + cameraElevation
         let lookElevation = baseElevation + (Float.pi / 2 - baseElevation) * shape.above
         let viewProjection = Self.camera(
             azimuth: cameraAngle + cut.angle, elevation: lookElevation + cut.elevation,
@@ -136,7 +140,6 @@ extension FlockRenderer {
             ? SIMD4(
                 t.float(.orbAttraction) * loose, t.float(.orbRepulsion),
                 t.float(.orbSpin) * loose * (direction?.spin ?? 1), t.float(.onsetKick)) : .zero
-        let ambience = direction?.ambience ?? self.ambience
         // A calm haze settles denser and parts less, so its banks hold.
         let settle =
             (t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread)
