@@ -176,6 +176,8 @@ struct Director {
     private(set) var character = TrackCharacter()
     private(set) var log: DirectorLog
     private(set) var looks = LookDirector()
+    /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
+    private(set) var ambience = Ambience(seed: 1)
     /// The plan from the song's map, once the app hands it over, for this track only.
     private(set) var plan: SongPlan?
     /// Whether the last step planned from the map, for the log.
@@ -273,6 +275,7 @@ struct Director {
     /// `log` carries over from a director this one replaces.
     init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
         random = SeededRandom(seed: seed)
+        ambience = Ambience(seed: seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
@@ -286,7 +289,10 @@ struct Director {
     /// A new track: the beat clock, the intensity's range, the cues and the calm start
     /// measuring over; what is shown eases from where it was. A `seed` starts the picks over from it.
     mutating func startTrack(_ track: VisualizedTrack?, seed: UInt32? = nil) {
-        if let seed { random = SeededRandom(seed: seed) }
+        if let seed {
+            random = SeededRandom(seed: seed)
+            ambience = Ambience(seed: seed)
+        }
         intensity.startTrack()
         cues = SongCues()
         plan = nil
@@ -326,14 +332,14 @@ struct Director {
         log.add(text, seconds: trackSeconds, beat: clock.beats)
     }
 
-    /// The step for a frame of `dt` seconds with `features`, the last `occupancy` counted, and
-    /// the panel's values `base`; `position`, the seconds into the track played now, lets it
+    /// The step for a frame of `dt` seconds with `features`, the last `occupancy` and `lit`
+    /// share of the frame counted, and the panel's values `base`; `position`, the seconds into the track played now, lets it
     /// plan from the map, and `seeks`, the seeks counted, says when it jumped. The position is
     /// what the output has taken, ahead of what is heard by the device's latency, so Map Lead
     /// moves it back.
     mutating func step(
-        features live: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues,
-        position reported: Double? = nil, seeks: Int = 0
+        features live: LiveFeatures, occupancy: Float?, lit: Float? = nil, dt: Float,
+        base: TuningValues, position reported: Double? = nil, seeks: Int = 0
     ) -> Direction {
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         let jumped = seeks != self.seeks
@@ -702,6 +708,11 @@ struct Director {
                 event = event ?? .bar
             }
         }
+        // A calm look holds no longer than the hold, then part of it changes by a slow fade.
+        if Ambience.isCalm(traits.calm), sinceLook >= ambience.frame.hold {
+            changeLook(.drift, over: base.float(.ambientFade), base: base)
+            event = event ?? .look(looks.look.formation)
+        }
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
             if intense {
@@ -839,7 +850,8 @@ struct Director {
                 * exp2(0.6 * (highs.value - 0.5) * fade))
         direction.cameraDistance = clamped(
             .cameraDistance,
-            base.float(.cameraDistance) + shaped.distance + depth * (0.5 + 0.5 * w(8))
+            base.float(.cameraDistance)
+                + (shaped.distance + depth * (0.5 + 0.5 * w(8))) * ambience.frame.distance
                 + base.float(.dynamicDistance) * (1 - drive) * fade)
         direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * octaves(9, 0.3))
         direction.orbitSpeed = clamped(
@@ -863,8 +875,11 @@ struct Director {
         let lightStops =
             dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
             + Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
+        direction.ambience = ambience.step(
+            dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base)
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
+            * direction.ambience.light
             * (1 - Self.buildDim * build.value)
             * exp2(Self.swellLight * swell - Self.windDownLight * wind)
         // A quiet part's shocks are weak, and its kick barely shows; a calm track has no

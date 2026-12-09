@@ -89,4 +89,10 @@ extension FlockRenderer {
         }
         return floats
     }
+
+    /// The slow trails' picture as RGBA floats, nothing before one is drawn; for the tests.
+    func readSlowTrails() throws -> [Float] {
+        guard let slowTrails = slowTrailsTexture else { return [] }
+        return try pixels(of: slowTrails)
+    }
 }

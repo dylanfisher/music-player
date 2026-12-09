@@ -30,6 +30,7 @@ enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
+    case litShare, ambientWind, hazeLayers, ambientHold, ambientFade, slowDrift
     case planFromMap, planLead, arrivalSwell, mapLead
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
@@ -37,7 +38,7 @@ enum Tune: String, CaseIterable {
     case takeoverSprites, cometSpin, cometSpinSeconds
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
-    case trailSeconds
+    case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength
     // The orbs' light and lens.
     case coreLight, coreSize, coreWhite, haloLight, haloReach, ringLight, ringWidth, ringTravel
     case ringRays, lensStrength, lensReach, lensTwist
@@ -287,6 +288,13 @@ enum Tune: String, CaseIterable {
             Self.number("Intensity to streaks", .director, 0...2, 0.6, "stops")
         case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
         case .calmSlowing: Self.number("Calm slows the motion", .director, 0...0.9, 0.6)
+        // What calm music does over minutes (ADR 0248, 99i3).
+        case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
+        case .ambientWind: Self.number("Calm haze drift", .director, 0...4, 1.2, "1/s")
+        case .hazeLayers: Self.number("Haze layers", .director, 1...6, 3)
+        case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 75, "s")
+        case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 20, "s")
+        case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)
         // What the director plans from the song's map (ADR 0249).
         case .planFromMap: Self.toggle("Plan from the song's map", .director)
         case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")
@@ -328,6 +336,11 @@ enum Tune: String, CaseIterable {
         case .heat: Self.number("White-hot amount", .particles, 0...1, 0.101)
         // How long the scene's running average takes to fade a frame to 1/e.
         case .trailSeconds: Self.number("Trail length", .particles, 0.01...1, 0.8474, "s")
+        // The director's slow trails, which only a slow particle leaves (ADR 0248, 99i3).
+        case .slowTrails: Self.number("Slow trails", .particles, 0...1, 0.4)
+        case .slowTrailSeconds: Self.number("Slow trail length", .particles, 0.5...12, 4, "s")
+        case .trailSpeed: Self.number("Trails end at speed", .particles, 0.02...1, 0.15, "u/s")
+        case .tracerLength: Self.number("Tracer length", .particles, 0...4, 1.5, "×")
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
         case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 3.19)

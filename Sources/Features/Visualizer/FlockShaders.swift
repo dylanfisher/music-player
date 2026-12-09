@@ -30,6 +30,12 @@ enum FlockShaders {
             float4 axis;
             float4 stir;
             float4 palette;
+            float4 wind;
+            float4 layers;
+            float4 haze;
+            float4 reach;
+            float4 trail;
+            float4 tracer;
         };
 
         struct Orb {
@@ -53,6 +59,8 @@ enum FlockShaders {
 
         constant uint shockCount = \(FlockEvents.shockCount);
         constant uint cometCount = \(FlockEvents.cometCount);
+        constant uint screenColumns = \(OccupancyCount.screenColumns);
+        constant uint screenRows = \(OccupancyCount.screenRows);
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -207,17 +215,30 @@ enum FlockShaders {
         }
 
         // Counts the cells inside the sphere whose density is at least u.hits.w, for the
-        // occupancy, one thread an atlas pixel.
+        // occupancy, one thread an atlas pixel; and adds every cell's particles, in 1/16ths
+        // of the mean of a full sphere, into the frame's cell it falls in, for the lit share.
         kernel void countOccupied(texture2d<float, access::read> atlas [[texture(0)]],
                                   constant FlockUniforms &u [[buffer(0)]],
                                   device atomic_uint *occupied [[buffer(1)]],
+                                  device atomic_uint *screen [[buffer(2)]],
                                   uint2 pixel [[thread_position_in_grid]]) {
             uint cells = uint(u.grid.x);
             uint columns = uint(u.grid.y);
             float3 cell = float3(pixel.x % cells, pixel.y % cells,
                                  pixel.y / cells * columns + pixel.x / cells);
             float3 center = ((cell + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
-            if (length(center) > u.bounds.x || atlas.read(pixel).a < u.hits.w) return;
+            float density = atlas.read(pixel).a;
+            float4 clip = u.viewProjection * float4(center, 1.0);
+            if (density > 0.0 && clip.w > 0.1) {
+                float2 at = clip.xy / clip.w * 0.5 + 0.5;
+                if (all(at >= 0.0) && all(at < 1.0)) {
+                    uint2 frame = uint2(at * float2(screenColumns, screenRows));
+                    atomic_fetch_add_explicit(&screen[frame.y * screenColumns + frame.x],
+                                              uint(density * 16.0 + 0.5),
+                                              memory_order_relaxed);
+                }
+            }
+            if (length(center) > u.bounds.x || density < u.hits.w) return;
             atomic_fetch_add_explicit(occupied, 1u, memory_order_relaxed);
         }
 
@@ -293,7 +314,7 @@ enum FlockShaders {
                 return accent < u.stir.y ? hueColor(hue, 1.0) * 12.0 : float3(0.4);
             case 2: {
                 // Dark, and only the fastest hot.
-                float hot = smoothstep(1.5, 2.1, rate);
+                float hot = smoothstep(1.5, 2.1, rate + u.reach.w * accent);
                 return mix(float3(0.03), hueColor(hue, 1.0) * 2.0, hot * hot);
             }
             case 3:
@@ -494,7 +515,17 @@ enum FlockShaders {
             acceleration += formationPull(p, pick, u);
             acceleration -= u.orbShape.w * p;
             float r = length(p);
-            if (r > u.bounds.x) acceleration -= u.bounds.y * (r - u.bounds.x) * p / r;
+            if (r > u.reach.x) acceleration -= u.bounds.y * (r - u.reach.x) * p / r;
+            // The calm haze (ADR 0248): layers drifting past each other square to the way
+            // they stack, which moves nothing toward anything, so it spreads the flock
+            // without bunching it, and a cloud's large curl, both slow.
+            if (u.wind.w > 0.0) {
+                float x = dot(p, u.layers.xyz) * u.layers.w;
+                float shear = (sin(x + u.haze.x) + 0.6 * sin(1.9 * x + u.haze.y)) * (1.0 / 1.6);
+                float3 drift = u.wind.xyz * shear;
+                drift += length(u.wind.xyz) * u.haze.z * flowAt(p, u.reach.y, u.haze.w);
+                acceleration += u.wind.w * (drift - v);
+            }
 
             // A shock kicks outward what its shell passes; a comet pushes out from its path
             // and drags along it what its head and wake pass, the wake fading toward its end.

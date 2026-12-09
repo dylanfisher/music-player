@@ -1,0 +1,199 @@
+import simd
+
+/// What the director adds over minutes (ADR 0248, 99i3): for calm music, slow wide forces that
+/// keep a share of the frame lit, the layers of a haze drifting past each other at different
+/// depths and a cloud's large curl, never a burst; slow trails, which fade out as a particle
+/// speeds up; the tracers' share and length; and how long a calm look may hold. Each of these
+/// wanders inside its range at its own period of one to seven minutes, seeded by the track so
+/// a run repeats. Values in, values out, as the director is.
+struct Ambience {
+    /// One frame's values, which `Direction` carries to the renderer.
+    struct Frame: Equatable {
+        /// How hard the particles steer toward the haze's flow, per second; 0 for music that
+        /// isn't calm.
+        var steer: Float = 0
+        /// How far the frame is under its lit share, eased, 0 to 1, and how much of the push
+        /// that keeps it lit is on.
+        var sparse: Float = 0
+        var fill: Float = 0
+        /// The way the layers drift, as a unit vector, and the fastest they drift, in u/s.
+        var windAxis = SIMD3<Float>(1, 0, 0)
+        var windSpeed: Float = 0
+        /// The way the layers stack, square to the wind, and how many lie across the sphere.
+        var layerAxis = SIMD3<Float>(0, 1, 0)
+        var layers: Float = 3
+        /// Where the layers have slid to, in radians of their two waves.
+        var layerPhase = SIMD2<Float>(0, 0)
+        /// The cloud's share of the flow, its scale in 1/u and its clock in seconds.
+        var cloud: Float = 0
+        var cloudScale: Float = 0.8
+        var cloudSeconds: Float = 0
+        /// What the bounding sphere's radius, the formations' pull and the light are
+        /// multiplied by.
+        var reach: Float = 1
+        var formationPull: Float = 1
+        /// What the camera's distance past the panel's is multiplied by: a calm frame under
+        /// its lit share draws the camera in.
+        var distance: Float = 1
+        var light: Float = 1
+        /// The slow trails: their light against the particle's, the share of particles that
+        /// leave one, where in the particles that share starts, 0 to 1, how long they take to
+        /// fade, and how many octaves shorter the shortest is than the longest.
+        var trail: Float = 0
+        var trailShare: Float = 0
+        var trailStart: Float = 0
+        var trailSeconds: Float = 4
+        var trailSpread: Float = 2
+        /// What the mono palette's share of saturated particles is multiplied by; how many
+        /// times longer a tracer's streak is drawn at most; how far the tracer palette's heat
+        /// is moved toward a particle, by its own number.
+        var tracerShare: Float = 1
+        var tracerLength: Float = 0
+        var tracerReach: Float = 0
+        /// How long a calm look may hold now, in seconds.
+        var hold: Float = 90
+    }
+
+    /// Each value that wanders, one wanderer each.
+    enum Wander: Int, CaseIterable {
+        case windAngle, windTilt, windStrength, layerAngle, layers, layerSpeed, cloud
+        case cloudScale, steer, trail, trailShare, trailSeconds, trailSpread, trailTurn
+        case tracerShare, tracerLength, tracerReach, hold, formationPull
+    }
+
+    /// The wanderers' periods, in seconds: none faster than a minute or slower than seven.
+    static let shortestPeriod: Float = 60
+    static let longestPeriod: Float = 420
+    /// The calm over which the slow forces come in, fully at its top.
+    static let calmRange: ClosedRange<Float> = 0.45...0.7
+    /// The push that keeps the frame lit comes in over `fillRise` seconds while the frame is
+    /// under its share and goes over `fillFall` once it is `litMargin` over; with no count yet
+    /// (no GPU, as in a run of the director alone) it holds at `blindFill`. Some push is always
+    /// on for calm music: `restingPush` of it.
+    static let fillRise: Float = 40
+    static let fillFall: Float = 90
+    static let litMargin: Float = 0.08
+    static let blindFill: Float = 0.5
+    static let restingPush: Float = 0.35
+    /// How far a calm frame's sphere widens and its formations' pull gives at the full push.
+    static let widest: Float = 0.45
+    static let formationGive: Float = 0.75
+    static let closer: Float = 0.8
+    /// The stops of light a fully sparse calm frame gains, and how fast it follows.
+    static let sparseLight: Float = 1
+    static let sparseSeconds: Float = 4
+    /// Trails come in over `trailRise` seconds once the flock is slow enough, and go over
+    /// `trailFall`. A trail's light against its particle's.
+    static let trailRise: Float = 20
+    static let trailFall: Float = 3
+    static let trailLight: Float = 0.8
+    /// The fastest the trailing share slides through the particles: once around in this many
+    /// seconds.
+    static let trailTurnSeconds: Float = 600
+
+    private(set) var frame = Frame()
+    private var rates: [Float] = []
+    private var rates2: [Float] = []
+    private var phases: [Float] = []
+    private var phases2: [Float] = []
+    private var seconds: Float = 0
+    private var trailRamp: Float = 0
+
+    init(seed: UInt32) {
+        var random = SeededRandom(seed: seed ^ 0xA5A5_5A5A)
+        for _ in Wander.allCases {
+            let period =
+                Self.shortestPeriod * pow(Self.longestPeriod / Self.shortestPeriod, random.next())
+            rates.append(2 * .pi / period)
+            rates2.append(2 * .pi / period * (1.7 + random.next()))
+            phases.append(2 * .pi * random.next())
+            phases2.append(2 * .pi * random.next())
+        }
+    }
+
+    /// The wanderer of `value` now, -1 to 1.
+    func wander(_ value: Wander) -> Float {
+        let index = value.rawValue
+        return
+            (sin(rates[index] * seconds + phases[index]) + 0.5
+            * sin(rates2[index] * seconds + phases2[index])) / 1.5
+    }
+
+    /// Whether `calm` is calm enough for the slow forces and the hold, half way in.
+    static func isCalm(_ calm: Float) -> Bool {
+        TrackCharacter.smooth(calm, calmRange) >= 0.5
+    }
+
+    /// The frame for a step of `dt` with the track's `calm` as shown, the directed top speed,
+    /// the `lit` share of the frame the GPU last counted, and the panel's values.
+    mutating func step(
+        dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues
+    ) -> Frame {
+        seconds += dt
+        let depth = base.float(.slowDrift)
+        func w(_ value: Wander) -> Float { depth * wander(value) }
+        func share(_ seconds: Float) -> Float { SongCues.share(dt, seconds) }
+        let gate = TrackCharacter.smooth(calm, Self.calmRange)
+        let target = base.float(.litShare)
+
+        // The push that keeps the frame lit, slowly, and only for calm music.
+        if gate <= 0 {
+            frame.fill = max(frame.fill - dt / Self.fillRise, 0)
+        } else if let lit {
+            if lit < target {
+                frame.fill = min(frame.fill + dt / Self.fillRise, 1)
+            } else if lit > target + Self.litMargin {
+                frame.fill = max(frame.fill - dt / Self.fillFall, 0)
+            }
+        } else {
+            frame.fill += (Self.blindFill - frame.fill) * share(Self.fillRise)
+        }
+        let sparse = lit.map { min(max((target - $0) / max(target, 1e-3), 0), 1) } ?? 0
+        frame.sparse += (sparse - frame.sparse) * share(Self.sparseSeconds)
+        let push = gate * (Self.restingPush + (1 - Self.restingPush) * frame.fill)
+
+        // The haze: layers that drift past each other, stacked square to the wind, and a
+        // cloud's large curl, the way and the count turning over minutes.
+        let azimuth = Float.pi * w(.windAngle)
+        let tilt = 0.4 * w(.windTilt)
+        let wind = SIMD3(cos(azimuth) * cos(tilt), sin(tilt), sin(azimuth) * cos(tilt))
+        let side = simd_normalize(simd_cross(wind, SIMD3(0, 1, 0)))
+        let over = simd_cross(side, wind)
+        let turn = Float.pi * w(.layerAngle)
+        frame.windAxis = wind
+        frame.layerAxis = cos(turn) * side + sin(turn) * over
+        frame.steer = base.float(.ambientWind) * push * exp2(0.4 * w(.steer))
+        frame.windSpeed = topSpeed * (0.8 + 0.2 * w(.windStrength))
+        frame.layers = min(max(base.float(.hazeLayers) * exp2(0.6 * w(.layers)), 1), 8)
+        let slide = 0.05 * exp2(0.8 * w(.layerSpeed)) * dt
+        frame.layerPhase += SIMD2(slide, -0.7 * slide)
+        frame.layerPhase -= (frame.layerPhase / (2 * .pi)).rounded(.down) * 2 * .pi
+        frame.cloud = 0.5 + 0.4 * w(.cloud)
+        frame.cloudScale = 0.8 * exp2(0.5 * w(.cloudScale))
+        frame.cloudSeconds += dt * 0.3
+        frame.reach = 1 + Self.widest * gate * frame.fill
+        frame.distance = 1 - Self.closer * gate * frame.fill
+        frame.formationPull =
+            (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull))
+        frame.light = exp2(Self.sparseLight * gate * frame.sparse)
+
+        // Slow trails come in while the flock is slower than the speed they end at.
+        let slow =
+            1
+            - TrackCharacter.smooth(
+                topSpeed, 0.6 * base.float(.trailSpeed)...base.float(.trailSpeed))
+        trailRamp += (slow - trailRamp) * share(slow > trailRamp ? Self.trailRise : Self.trailFall)
+        frame.trail = Self.trailLight * trailRamp * exp2(0.5 * w(.trail))
+        frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare))
+        frame.trailSeconds = base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds))
+        frame.trailSpread = 2 + 1.5 * w(.trailSpread)
+        frame.trailStart += dt / Self.trailTurnSeconds * (0.6 + 0.4 * w(.trailTurn))
+        frame.trailStart -= frame.trailStart.rounded(.down)
+
+        frame.tracerShare = exp2(1.2 * w(.tracerShare))
+        frame.tracerLength = base.float(.tracerLength) * (0.6 + 0.4 * w(.tracerLength))
+        frame.tracerReach = 0.3 * (1 + w(.tracerReach))
+        frame.hold = base.float(.ambientHold) * exp2(0.5 * w(.hold))
+        return frame
+    }
+}

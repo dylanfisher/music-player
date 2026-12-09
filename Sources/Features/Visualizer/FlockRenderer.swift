@@ -123,6 +123,7 @@ final class FlockRenderer {
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
     private let fadePipeline: MTLRenderPipelineState
+    private let trailPipeline: MTLRenderPipelineState
     private let tonePipeline: MTLRenderPipelineState
     private let countPipeline: MTLComputePipelineState
     private let occupancyCount: OccupancyCount
@@ -136,6 +137,8 @@ final class FlockRenderer {
     /// The curl of the flock's mean velocity, laid out like the grid, for its self-stir.
     private let curl: MTLTexture
     private var scene: MTLTexture?
+    /// The last target drawn into, whose shape a step that draws nothing keeps.
+    private var drawnSize = (width: 1920, height: 1080)
     private let atlasPass = MTLRenderPassDescriptor()
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
@@ -163,6 +166,14 @@ final class FlockRenderer {
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     private var trailWeight: Float = 0
+    /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
+    /// start clear; and the seconds since a particle last left a trail in it, after which
+    /// it's dark and is neither drawn nor added.
+    private var slowTrails: MTLTexture?
+    var slowTrailsTexture: MTLTexture? { slowTrails }
+    private var slowTrailsClear = true
+    private var sinceTrail = Float.infinity
+    private let trailPass = MTLRenderPassDescriptor()
     /// Seconds simulated, which move the flow field.
     private(set) var seconds: Float = 0
     /// The orbs' clock, which runs at the path speed; the hue's phase in turns of its swing;
@@ -172,6 +183,8 @@ final class FlockRenderer {
     private var streakSeconds: Float = 1.0 / 60
     private var huePhase: Float = 0
     private var cameraAngle: Float = 0
+    /// The slow forces and trails with the director off: none, unless a test sets them.
+    var ambience = Ambience.Frame()
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
     var eyeDistance: Float?
@@ -245,6 +258,7 @@ final class FlockRenderer {
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
         spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
+        trailPipeline = try pipeline("trailVertex", "drawFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
         steerPipeline = try device.makeComputePipelineState(
             function: try function("steerParticles"))
@@ -415,6 +429,7 @@ final class FlockRenderer {
         into target: MTLTexture, features: LiveFeatures, dt: Float, headroom: Float,
         on commands: MTLCommandBuffer
     ) {
+        drawnSize = (target.width, target.height)
         var uniforms = makeUniforms(
             features, dt: dt, headroom: headroom, width: target.width, height: target.height)
         encodeStep(&uniforms, on: commands)
@@ -429,6 +444,7 @@ final class FlockRenderer {
         // the weight that keeps the average's light the same, all of it for the first frame.
         // A step of zero draws the same flock again, and adding it to the average would only
         // grow the average's weight, so it starts the average over with this one frame.
+        encodeSlowTrails(&uniforms, dt: dt, on: commands)
         let keep = tuning.isOn(.trails) && dt > 0 ? exp(-dt / tuning.float(.trailSeconds)) : 0
         let held = trailWeight * keep
         trailWeight = held + 1
@@ -478,6 +494,7 @@ final class FlockRenderer {
         if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
             encoder.setRenderPipelineState(tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
+            encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
             encoder.setFragmentBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             setOrbs(encoder.setFragmentBytes, index: 1)
@@ -490,9 +507,73 @@ final class FlockRenderer {
     /// Steps the flock without drawing it. The scene's trail no longer matches the flock, so
     /// the next frame starts a new one.
     func encodeStep(features: LiveFeatures, dt: Float, on commands: MTLCommandBuffer) {
-        var uniforms = makeUniforms(features, dt: dt, headroom: 1, width: 1, height: 1)
+        // The last target's size, so the camera, and the lit share it sees, keep its shape.
+        var uniforms = makeUniforms(
+            features, dt: dt, headroom: 1, width: drawnSize.width, height: drawnSize.height)
         encodeStep(&uniforms, on: commands)
         trailWeight = 0
+        slowTrailsClear = true
+    }
+
+    /// Fades the slow trails and draws the trailing share's new segments into them, while
+    /// the director asks for trails or what they hold hasn't faded; `uniforms.trail.w` says
+    /// whether the last pass adds them.
+    private func encodeSlowTrails(
+        _ uniforms: inout FlockUniforms, dt: Float, on commands: MTLCommandBuffer
+    ) {
+        let ambience = direction?.ambience ?? self.ambience
+        let trailing = Int(ambience.trailShare * Float(particleCount))
+        let draws = ambience.trail > 0 && trailing > 0
+        if dt > 0 { sinceTrail = draws ? 0 : sinceTrail + dt }
+        // Past ten fade times a trail holds under a twenty-thousandth of its light.
+        let lit = sinceTrail < 10 * ambience.trailSeconds
+        uniforms.trail.w = lit && !slowTrailsClear || draws ? 1 : 0
+        guard uniforms.trail.w > 0, let scene else {
+            slowTrailsClear = true
+            return
+        }
+        if slowTrails?.width != scene.width || slowTrails?.height != scene.height {
+            let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+                pixelFormat: Self.pixelFormat, width: scene.width, height: scene.height,
+                mipmapped: false)
+            descriptor.storageMode = .private
+            descriptor.usage = [.renderTarget, .shaderRead]
+            slowTrails = device.makeTexture(descriptor: descriptor)
+            slowTrailsClear = true
+        }
+        guard let slowTrails else { return }
+        trailPass.colorAttachments[0].texture = slowTrails
+        trailPass.colorAttachments[0].loadAction = slowTrailsClear ? .clear : .load
+        trailPass.colorAttachments[0].clearColor = MTLClearColor(
+            red: 0, green: 0, blue: 0, alpha: 0)
+        trailPass.colorAttachments[0].storeAction = .store
+        slowTrailsClear = false
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
+        if dt > 0 {
+            let keep = exp(-dt / ambience.trailSeconds)
+            encoder.setRenderPipelineState(fadePipeline)
+            encoder.setBlendColor(red: keep, green: keep, blue: keep, alpha: keep)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
+        if draws && dt > 0 {
+            encoder.setRenderPipelineState(trailPipeline)
+            encoder.setVertexBuffer(positions, offset: 0, index: 0)
+            encoder.setVertexBuffer(velocities, offset: 0, index: 1)
+            encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setVertexBuffer(previous, offset: 0, index: 4)
+            encoder.setVertexBuffer(lights, offset: 0, index: 5)
+            // The trailing share is a run of the particles from a start that slides, so which
+            // ones trail changes over minutes; their order is the seed's, which is random.
+            let count = min(trailing, particleCount)
+            let start = min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)
+            let first = min(count, particleCount - start)
+            encoder.drawPrimitives(type: .line, vertexStart: 2 * start, vertexCount: 2 * first)
+            if count > first {
+                encoder.drawPrimitives(
+                    type: .line, vertexStart: 0, vertexCount: 2 * (count - first))
+            }
+        }
+        encoder.endEncoding()
     }
 
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
@@ -518,7 +599,7 @@ final class FlockRenderer {
             // The occupancy about twice a second, read when the GPU is done, never waited on.
             if seconds - countedAt >= Self.occupancySeconds, occupancyCount.begin() {
                 countedAt = seconds
-                encodeCount(encoder, uniforms: &uniforms, into: occupancyCount.buffer)
+                encodeCount(encoder, uniforms: &uniforms, into: occupancyCount)
                 commands.addCompletedHandler { [occupancyCount] _ in occupancyCount.finish() }
             }
             events.write(shocks: &shocks, comets: &comets)
@@ -547,14 +628,17 @@ final class FlockRenderer {
             threadsPerThreadgroup: group)
     }
 
-    /// Counts the occupied cells of the atlas the last splat filled into `buffer`, zeroed.
+    /// Counts the occupied cells of the atlas the last splat filled, and the frame's cells they
+    /// fall in, into `count`'s buffers, zeroed.
     private func encodeCount(
-        _ encoder: MTLComputeCommandEncoder, uniforms: inout FlockUniforms, into buffer: MTLBuffer
+        _ encoder: MTLComputeCommandEncoder, uniforms: inout FlockUniforms,
+        into count: OccupancyCount
     ) {
         encoder.setComputePipelineState(countPipeline)
         encoder.setTexture(atlas, index: 0)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-        encoder.setBuffer(buffer, offset: 0, index: 1)
+        encoder.setBuffer(count.buffer, offset: 0, index: 1)
+        encoder.setBuffer(count.screen, offset: 0, index: 2)
         dispatchOverAtlas(encoder)
     }
 
@@ -562,9 +646,17 @@ final class FlockRenderer {
     /// about twice a second; nil before the first.
     var occupancy: Float? { occupancyCount.share }
 
+    /// The share of the frame's cells an occupied cell fell in at the last count; nil before
+    /// the first.
+    var litShare: Float? { occupancyCount.litShare }
+
     /// The occupancy of the grid the last step filled, counted now and waited for; for the
     /// tests.
-    func readOccupancy() throws -> Float {
+    func readOccupancy() throws -> Float { try readCounts().occupancy }
+
+    /// The occupancy and the lit share of the grid the last step filled, counted now and
+    /// waited for; for the tests.
+    func readCounts() throws -> (occupancy: Float, lit: Float) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         guard count.begin(), let commands = queue.makeCommandBuffer(),
             let encoder = commands.makeComputeCommandEncoder()
@@ -572,15 +664,15 @@ final class FlockRenderer {
         guard var uniforms = lastStep else {
             throw VisualizerError(description: "No step has filled the grid to count.")
         }
-        encodeCount(encoder, uniforms: &uniforms, into: count.buffer)
+        encodeCount(encoder, uniforms: &uniforms, into: count)
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
         count.finish()
-        guard let share = count.share else {
+        guard let share = count.share, let lit = count.litShare else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }
-        return share
+        return (share, lit)
     }
 
     private func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {
@@ -640,7 +732,7 @@ final class FlockRenderer {
                 if let songMap { director.useMap(songMap) }
             }
             direction = director.step(
-                features: heard, occupancy: occupancy, dt: dt, base: base,
+                features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
         } else {
             direction = nil
@@ -742,8 +834,9 @@ final class FlockRenderer {
         let geometry = look.geometry
         // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
         // spreads back before the director has to unclump it.
+        let ambience = direction?.ambience ?? self.ambience
         let pull =
-            t.float(.formationPull)
+            t.float(.formationPull) * ambience.formationPull
             * Self.ringsGive(
                 occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
         return FlockUniforms(
@@ -803,11 +896,33 @@ final class FlockRenderer {
                 shape.mirror, Float(geometry.planes), Float(geometry.turns), geometry.spacing),
             axis: SIMD4(Self.formationAxis(geometry.axis), takeover),
             stir: SIMD4(
-                look.selfStir, t.float(.monoAccents),
+                look.selfStir,
+                min(
+                    t.float(.monoAccents) * ambience.tracerShare,
+                    Float(Tune.monoAccents.range.upperBound)),
                 t.float(.baseHue) + t.float(.hueBand) * sin(2 * .pi * huePhase),
                 t.float(.saturation)),
             palette: SIMD4(
-                look.fromPalette.index, look.palette.index, look.paletteShare, shape.exponent))
+                look.fromPalette.index, look.palette.index, look.paletteShare, shape.exponent),
+            wind: SIMD4(ambience.windAxis * ambience.windSpeed, ambience.steer),
+            // The layers' count across the sphere's width: one per half wave.
+            layers: SIMD4(ambience.layerAxis, .pi * ambience.layers / (2 * Self.sphereRadius)),
+            haze: SIMD4(
+                ambience.layerPhase.x, ambience.layerPhase.y, ambience.cloud,
+                ambience.cloudScale),
+            reach: SIMD4(
+                Self.sphereRadius * ambience.reach, ambience.cloudSeconds, ambience.tracerLength,
+                ambience.tracerReach),
+            trail: SIMD4(ambience.trail, t.float(.trailSpeed), ambience.trailSpread, 0),
+            tracer: SIMD4(Self.tracerShare(look), 0, 0, 0))
+    }
+
+    /// How much of the picture's palette is mono or tracer, whose saturated streaks are the
+    /// tracers a longer streak is drawn for.
+    static func tracerShare(_ look: LookFrame) -> Float {
+        func traces(_ palette: Palette) -> Float { palette == .mono || palette == .tracer ? 1 : 0 }
+        return traces(look.fromPalette) * (1 - look.paletteShare)
+            + traces(look.palette) * look.paletteShare
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to

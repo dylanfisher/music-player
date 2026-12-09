@@ -1,0 +1,231 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+/// What the director adds over minutes for calm music (ADR 0248, 99i3): the slow haze that
+/// keeps the frame lit, slow trails that fast particles never leave, the calm hold and the
+/// values that wander.
+@Suite struct AmbienceTests {
+    static let fps = DirectorTests.fps
+
+    /// The director over `source` for `seconds`, with the looks after each frame.
+    static func direct(
+        _ seconds: Double, base: TuningValues = TuningValues(), seed: UInt32 = 3,
+        source: (Double) -> LiveFeatures
+    ) -> (frames: [DirectorTests.Frame], looks: [Look]) {
+        var director = Director(seed: seed)
+        director.startTrack(nil, seed: seed)
+        var shaping = AudioShaping()
+        var frames: [DirectorTests.Frame] = []
+        var looks: [Look] = []
+        for index in 0..<Int(seconds * fps) {
+            let time = Double(index) / fps
+            let features = shaping.features(
+                live: source(time), mode: .live, smoothingSeconds: base[.audioSmoothing],
+                dt: 1 / fps)
+            let direction = director.step(
+                features: features, occupancy: nil, dt: Float(1 / fps), base: base)
+            frames.append(
+                DirectorTests.Frame(
+                    time: time, direction: direction, beats: director.clock.beats,
+                    beatBegan: false, phraseBeats: director.phraseBeats))
+            looks.append(director.looks.look)
+        }
+        return (frames, looks)
+    }
+
+    /// A calm track changes part of its look before its hold runs out, all through, with no
+    /// burst or comet; a hold the panel shortens changes it more often.
+    @Test func aCalmLookChangesWithinItsHold() {
+        var base = TuningValues()
+        base[.ambientHold] = 60
+        let run = Self.direct(900, base: base, source: DirectorTests.ambient)
+        var changes: [Double] = []
+        for index in run.looks.indices.dropFirst() where run.looks[index] != run.looks[index - 1] {
+            changes.append(run.frames[index].time)
+        }
+        // The wandering hold is at most √2 of the panel's; past it the change is on its way.
+        let longest = 60 * 2.0.squareRoot() + 1
+        let bounds = [30.0] + changes + [900]
+        for (from, to) in zip(bounds, bounds.dropFirst()) {
+            #expect(to - from <= longest, "no change from \(from) to \(to) s")
+        }
+        #expect(changes.count >= 9, "\(changes)")
+        #expect(!run.frames.contains { $0.direction.burst > 0 || $0.direction.comet > 0 })
+    }
+
+    /// Each slow value moves over half an hour and stays in its range; the same seed repeats
+    /// the run, another seed doesn't.
+    @Test func eachSlowValueWandersInItsRange() {
+        let base = TuningValues()
+        func run(seed: UInt32) -> [Ambience.Frame] {
+            var ambience = Ambience(seed: seed)
+            return (0..<3600).map { _ in
+                ambience.step(dt: 0.5, calm: 0.9, topSpeed: 0.08, lit: 0.4, base: base)
+            }
+        }
+        let frames = run(seed: 11)
+        func check(
+            _ name: String, _ value: (Ambience.Frame) -> Float, in range: ClosedRange<Float>,
+            moves: Float
+        ) {
+            let values = frames.map(value)
+            let low = values.min()!
+            let high = values.max()!
+            #expect(range.contains(low) && range.contains(high), "\(name): \(low) to \(high)")
+            #expect(high - low >= moves, "\(name) moved only \(high - low)")
+        }
+        let hold = base.float(.ambientHold)
+        let trails = base.float(.slowTrailSeconds)
+        check("wind's way", { atan2($0.windAxis.z, $0.windAxis.x) }, in: -.pi ... .pi, moves: 2)
+        check("wind's tilt", { asin($0.windAxis.y) }, in: -0.41...0.41, moves: 0.3)
+        check("layers", \.layers, in: 1...8, moves: 1.5)
+        check("steer", \.steer, in: 0...(4 * 1.4), moves: 0.3)
+        check("cloud", \.cloud, in: 0.1...0.9, moves: 0.3)
+        check("formation pull", \.formationPull, in: 0.1...1.3, moves: 0.1)
+        check("trail share", \.trailShare, in: 0...base.float(.slowTrails), moves: 0.15)
+        check("trail length", \.trailSeconds, in: (trails / 1.7)...(trails * 1.7), moves: 2)
+        check("trail spread", \.trailSpread, in: 0.5...3.5, moves: 1)
+        check("trail start", \.trailStart, in: 0...1, moves: 0.5)
+        check("tracer share", \.tracerShare, in: 0.4...2.4, moves: 0.8)
+        check("tracer length", \.tracerLength, in: 0...base.float(.tracerLength), moves: 0.4)
+        check("tracer reach", \.tracerReach, in: 0...0.6, moves: 0.2)
+        check("hold", \.hold, in: (hold / 1.5)...(hold * 1.5), moves: 20)
+        for frame in frames {
+            #expect(abs(simd_dot(frame.windAxis, frame.layerAxis)) < 1e-4)
+        }
+        #expect(run(seed: 11) == frames)
+        #expect(run(seed: 12) != frames)
+        // At no depth, nothing wanders.
+        var still = base
+        still[.slowDrift] = 0
+        var ambience = Ambience(seed: 11)
+        let held = (0..<600).map { _ in
+            ambience.step(dt: 0.5, calm: 0.9, topSpeed: 0.08, lit: 0.4, base: still).hold
+        }
+        #expect(Set(held) == [hold])
+    }
+
+    /// Under its lit share a calm frame is pushed wider and brightened slowly, never at once;
+    /// over it the push eases off; music that isn't calm gets none.
+    @Test func aSparseCalmFrameIsSpreadAndBrightenedSlowly() {
+        let base = TuningValues()
+        var ambience = Ambience(seed: 5)
+        var last = ambience.frame
+        for _ in 0..<(60 * 120) {
+            let frame = ambience.step(
+                dt: 1.0 / 120, calm: 0.9, topSpeed: 0.08, lit: 0.2, base: base)
+            #expect(abs(frame.fill - last.fill) < 0.001 && abs(frame.light - last.light) < 0.01)
+            last = frame
+        }
+        #expect(last.fill > 0.9 && last.reach > 1.25 && last.light > 1.5)
+        #expect(last.formationPull < 0.4)
+        for _ in 0..<(300 * 2) {
+            last = ambience.step(dt: 0.5, calm: 0.9, topSpeed: 0.08, lit: 0.98, base: base)
+        }
+        #expect(last.fill < 0.05 && last.light < 1.05)
+        #expect(last.steer > 0)
+        var hard = Ambience(seed: 5)
+        let loud = hard.step(dt: 0.5, calm: 0, topSpeed: 0.9, lit: 0.1, base: base)
+        #expect(loud.steer == 0 && loud.fill == 0 && loud.light == 1 && loud.reach == 1)
+    }
+
+    /// Hard music leaves no trail and gets no haze; calm music's trails come in slowly.
+    @Test func aHardSignalGetsNoTrailAndACalmOneDoes() {
+        let hard = Self.direct(90, source: DirectorTests.hard).frames
+        #expect(!hard.contains { $0.direction.ambience.trail > 0 })
+        #expect(!hard.dropFirst(Int(10 * Self.fps)).contains { $0.direction.ambience.steer > 0 })
+        let calm = Self.direct(120, source: DirectorTests.ambient).frames
+        let trail = calm.map(\.direction.ambience.trail)
+        #expect(trail.last! > 0.3, "\(trail.last!)")
+        #expect(zip(trail, trail.dropFirst()).allSatisfy { abs($1 - $0) < 0.01 })
+        #expect(calm.last!.direction.ambience.steer > 0)
+    }
+}
+
+/// The slow trails and the lit share on the GPU.
+@Suite(.serialized) struct AmbienceGPUTests {
+    static let fps: Float = 60
+
+    /// A slow particle leaves a trail in the trail's picture and a fast one leaves none, and
+    /// none is drawn for particles outside the trailing share.
+    @Test func onlySlowChosenParticlesLeaveATrail() throws {
+        func trail(speed: Float, share: Float) throws -> Float {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 4096)
+            renderer.tuning[.director] = 0
+            renderer.tuning[.topSpeed] = Double(speed * 1.2)
+            renderer.tuning[.lowestSpeed] = Double(speed)
+            var ambience = Ambience.Frame()
+            ambience.trail = 1
+            ambience.trailShare = share
+            ambience.trailSpread = 0
+            renderer.ambience = ambience
+            let target = try renderer.makeTarget(width: 320, height: 180)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<30 {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.quiet, dt: 1 / Self.fps,
+                    headroom: 1, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let pixels = try renderer.readSlowTrails()
+            return pixels.reduce(0, +)
+        }
+        let slow = try trail(speed: 0.04, share: 1)
+        #expect(slow > 1, "a slow flock's trails hold \(slow)")
+        #expect(try trail(speed: 0.6, share: 1) == 0)
+        #expect(try trail(speed: 0.04, share: 0) == 0)
+    }
+
+    /// On a calm signal over minutes, held to rings, which left half of "Powder Fog"'s frame
+    /// black for a quarter of an hour, the director keeps the frame lit, and the push is what
+    /// keeps it: with no haze and no lit share asked for it falls short.
+    @Test func theLitShareHoldsOnACalmSignal() throws {
+        func run(_ base: TuningValues) throws -> [Float] {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 300_000)
+            renderer.tuning = base
+            renderer.follow(
+                track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
+            var shaping = AudioShaping()
+            var shares: [Float] = []
+            var commands = try #require(renderer.makeCommandBuffer())
+            for frame in 1...Int(240 * Self.fps) {
+                let time = Double(frame) / Double(Self.fps)
+                let features = shaping.features(
+                    live: DirectorTests.ambient(time), mode: .live, smoothingSeconds: 0,
+                    dt: 1 / Double(Self.fps))
+                renderer.encodeStep(features: features, dt: 1 / Self.fps, on: commands)
+                if frame % 30 == 0 {
+                    commands.commit()
+                    commands.waitUntilCompleted()
+                    commands = try #require(renderer.makeCommandBuffer())
+                    if time >= 90, let lit = renderer.litShare { shares.append(lit) }
+                }
+            }
+            commands.commit()
+            return shares.sorted()
+        }
+        var base = TuningValues()
+        base[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
+        base[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .orbit)!)
+        let target = base.float(.litShare)
+        let held = try run(base)
+        let median = held[held.count / 2]
+        let under = Float(held.filter { $0 < target - 0.1 }.count) / Float(held.count)
+        #expect(median >= target - 0.05, "median lit \(median)")
+        #expect(under < 0.1, "under the line \(under * 100)% of the time")
+        var off = base
+        off[.ambientWind] = 0
+        off[.litShare] = 0
+        let loose = try run(off)
+        #expect(
+            loose[loose.count / 2] < target - 0.1, "\(loose[loose.count / 2]) against \(median)")
+    }
+}

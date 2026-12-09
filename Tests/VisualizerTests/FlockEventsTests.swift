@@ -289,6 +289,21 @@ import simd
         #expect(field <= 1)
     }
 
+    /// The lit share sees the frame: the seed's few clumps leave most of it black, a full
+    /// field lights most of it, and none of it is lit with the flock behind the camera.
+    @Test func theLitShareIsTheFrameTheFlockCovers() throws {
+        var tuning = TuningValues()
+        tuning[.spread] = 1
+        let renderer = try renderer(particles: Self.fieldParticles, tuning)
+        try step(renderer, 1)
+        let clumps = try renderer.readCounts().lit
+        try step(renderer, 600)
+        let field = try renderer.readCounts().lit
+        #expect(clumps < 0.4, "clumps light \(clumps)")
+        #expect(field > 0.6 && field <= 1, "a field lights \(field)")
+        #expect(field > clumps * 1.6, "\(field) against \(clumps)")
+    }
+
     /// The renderer counts the occupancy as it draws, and the count arrives without a wait in
     /// the frame.
     @Test func theOccupancyArrivesAfterAFrame() throws {

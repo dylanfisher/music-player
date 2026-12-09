@@ -18,6 +18,8 @@ struct LookDirector {
         case gather
         /// N in the window: every axis the director picks.
         case hand
+        /// A calm look held its longest: one axis, the formation most often, over a slow fade.
+        case drift
     }
 
     /// The axis the geometric formations line up on, which planes or turns a mirror folds
@@ -112,12 +114,26 @@ struct LookDirector {
                 next.arrangement = pickArrangement(traits, &random)
                 next.orbs = pickOrbs(traits, &random)
             }
-        case .gather:
+        case .drift where look.formation == .takeover, .gather:
             next.formation = Self.pick(
                 Formation.framing, avoiding: [look.formation, lastFormation] + avoided,
                 random: &random
             ) { Self.weight($0, traits) }
             next.camera = .orbit
+        case .drift:
+            switch Int(random.next() * 6) {
+            case 0, 1:
+                next.formation = Self.pick(
+                    Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
+                    random: &random
+                ) { Self.weight($0, traits) }
+            case 2: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
+            case 3: next.camera = pickCamera(traits, &random)
+            case 4: next.law = pickLaw(traits, &random)
+            default:
+                next.arrangement = pickArrangement(traits, &random)
+                next.orbs = pickOrbs(traits, &random)
+            }
         case .section, .burst, .hand:
             let takeover =
                 reason == .burst && allowed != false

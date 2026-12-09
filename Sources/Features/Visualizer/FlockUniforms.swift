@@ -72,4 +72,23 @@ struct FlockUniforms {
     /// x: the palette the colors come from and y the one they go to, as `Palette.index`, z:
     /// how far between, w: the brightness law's exponent.
     var palette: SIMD4<Float>
+    /// The calm haze (ADR 0248, 99i3): xyz the way its layers drift times the fastest they
+    /// drift, w how hard a particle steers toward it, per second, 0 for none.
+    var wind: SIMD4<Float>
+    /// xyz: the way the haze's layers stack, unit length, w: their wavenumber, in 1/u.
+    var layers: SIMD4<Float>
+    /// x, y: where the layers' two waves have slid to, z: the cloud's share of the haze's
+    /// flow, w: its scale, in 1/u.
+    var haze: SIMD4<Float>
+    /// x: the radius past which the bounding sphere pulls a particle back, y: the cloud's
+    /// clock, z: how many times longer a tracer's streak is drawn at most, w: how far the
+    /// tracer palette's heat moves toward a particle, by its own number.
+    var reach: SIMD4<Float>
+    /// The slow trails: x their light against a particle's, 0 for none, y the speed at which
+    /// they have faded to nothing, z how many octaves shorter the shortest is, w 1 to add
+    /// the trail to the picture.
+    var trail: SIMD4<Float>
+    /// x: the mono and tracer palettes' share of the picture, which the tracers' length
+    /// follows; y, z, w unused.
+    var tracer: SIMD4<Float>
 }

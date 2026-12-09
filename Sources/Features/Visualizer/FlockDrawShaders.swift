@@ -1,5 +1,6 @@
 /// The flock's drawing passes, the second half of `FlockShaders.source`: the particles as
-/// lines or sprites, the trail's fade and the last pass to the screen (ADR 0244).
+/// lines or sprites, the slow trails, the trail's fade and the last pass to the screen
+/// (ADR 0244).
 extension FlockShaders {
     static let drawing = """
         struct DrawPoint {
@@ -11,9 +12,21 @@ extension FlockShaders {
         // spans (mode 0), or back toward where it was last frame (modes 1 and 2), which at one
         // frame meets the streak drawn the frame before.
         static float3 streakTail(float3 p, float4 velocity, float3 before,
-                                 constant FlockUniforms &u) {
-            if (u.draw.x < 0.5) return p - velocity.xyz * (u.limits.z * u.look.y);
-            return p - (p - before) * u.look.y;
+                                 constant FlockUniforms &u, float longer = 1.0) {
+            float frames = u.look.y * longer;
+            if (u.draw.x < 0.5) return p - velocity.xyz * (u.limits.z * frames);
+            return p - (p - before) * frames;
+        }
+
+        // How many times longer a particle's streak is drawn as a tracer (ADR 0248): a
+        // saturated particle of the mono or tracer palette, by its own share of the length.
+        static float tracerLonger(half3 light, float number, constant FlockUniforms &u) {
+            if (u.reach.z <= 0.0 || u.tracer.x <= 0.0) return 1.0;
+            float3 rgb = float3(light);
+            float brightest = max(rgb.r, max(rgb.g, rgb.b));
+            float saturation = 1.0 - min(rgb.r, min(rgb.g, rgb.b)) / max(brightest, 1e-4);
+            return 1.0 + u.reach.z * u.tracer.x * smoothstep(0.6, 0.9, saturation)
+                * fract(number * 3571.0);
         }
 
         // The longest streak drawn, in pixels, the largest point a sprite draws: a longer one
@@ -35,7 +48,8 @@ extension FlockShaders {
             float4 velocity = velocities[id];
             // The kick's thump pushes the whole drawn flock out from the center and back.
             float thump = 1.0 + u.draw.w;
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u) * thump;
+            float longer = tracerLonger(lights[id].rgb, stored.w, u);
+            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, longer) * thump;
             stored.xyz *= thump;
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
@@ -49,6 +63,39 @@ extension FlockShaders {
             }
             out.position = (corner & 1u) ? tail : head;
             out.color = half3(float3(lights[id].rgb) * (u.look.x / pixels));
+            return out;
+        }
+
+        // A slow trail (ADR 0248): a one-pixel line from where the particle was last frame,
+        // into the trail's own picture, which fades on its own clock. Its light falls to
+        // nothing as the particle speeds up, so fast music leaves none and nothing reads as a
+        // glow, and each particle's is fainter, so shorter, by its own number. A line drawn
+        // across a pixel adds about the trail's share of the particle's light, whatever its
+        // speed. The particles drawn are the trailing share, picked by the draw's range.
+        vertex DrawPoint trailVertex(const device float4 *positions [[buffer(0)]],
+                                     const device float4 *velocities [[buffer(1)]],
+                                     constant FlockUniforms &u [[buffer(2)]],
+                                     const device float4 *previous [[buffer(4)]],
+                                     const device half4 *lights [[buffer(5)]],
+                                     uint corner [[vertex_id]]) {
+            DrawPoint out;
+            uint id = corner >> 1;
+            float4 stored = positions[id];
+            float speed = length(velocities[id].xyz);
+            float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
+                * exp2(-u.trail.z * fract(stored.w * 6151.0));
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
+            out.color = half3(0.0h);
+            if (weight <= 1e-3 || head.w <= 0.0 || tail.w <= 0.0) {
+                out.position = float4(2.0, 2.0, 0.0, 1.0);
+                return out;
+            }
+            float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
+            float pixels = length(span);
+            out.position = (corner & 1u) ? tail : head;
+            out.color = half3(float3(lights[id].rgb)
+                              * (u.look.x * weight * min(pixels, 1.0) / max(pixels, 1.0)));
             return out;
         }
 
@@ -151,6 +198,7 @@ extension FlockShaders {
         // channel so a highlight keeps its hue.
         fragment float4 toneFragment(ScreenPoint in [[stage_in]],
                                      texture2d<float, access::sample> scene [[texture(0)]],
+                                     texture2d<float, access::sample> trail [[texture(1)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]]) {
             float2 pixel = in.position.xy;
@@ -195,6 +243,10 @@ extension FlockShaders {
             if (all(at >= 0.0) && all(at <= size)) {
                 sampled = u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
                                          : scene.sample(sceneSampler, at).rgb;
+                if (u.trail.w > 0.5) {
+                    sampled += u.draw.z > 0.5 ? trail.sample(sharpSampler, at).rgb
+                                              : trail.sample(sceneSampler, at).rgb;
+                }
             }
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.

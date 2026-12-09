@@ -226,6 +226,22 @@ extension Tune {
         case .calmSlowing:
             "How much a calm track slows everything: few onsets, no steady beat, quiet. At "
                 + "0.6 a fully calm track moves at 40% of the pace."
+        case .litShare:
+            "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
+                + "flock wider and the picture brightens, over tens of seconds, never at once."
+        case .ambientWind:
+            "How hard a calm track's particles follow the haze: layers drifting past each "
+                + "other at different depths, and a cloud's slow curl. 0 turns it off."
+        case .hazeLayers:
+            "How many layers of haze lie across the flock, around which the count wanders."
+        case .ambientHold:
+            "The longest a calm track keeps one look before the director changes part of it. "
+                + "The hold itself wanders around this."
+        case .ambientFade:
+            "How long a calm track's change of look takes to fade in."
+        case .slowDrift:
+            "How far the slow values wander over minutes: the haze's way and layers, the "
+                + "trails, the tracers and the hold. 0 holds them at their middles."
         case .planFromMap:
             "With the song's map, read from the file when a track starts, the director knows "
                 + "the whole track: its character and range from the first second, the beat "
@@ -261,6 +277,18 @@ extension Tune {
             "How far fast, crowded particles go toward white."
         case .trailSeconds:
             "How long trails take to fade, with trails on."
+        case .slowTrails:
+            "The most of the particles that leave a thin trail when they move slowly. Which "
+                + "ones, how many and how long wander over minutes; fast particles leave none."
+        case .slowTrailSeconds:
+            "How long the slow trails take to fade, around which the length wanders; each "
+                + "particle's trail is shorter by its own amount."
+        case .trailSpeed:
+            "The speed, in units a second, at which a particle's slow trail has faded to "
+                + "nothing; it starts fading at 60% of this, so fast music leaves none."
+        case .tracerLength:
+            "How many times longer the saturated streaks of the mono and tracer palettes can "
+                + "be drawn; each particle draws its own share of it, and the share wanders."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

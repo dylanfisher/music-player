@@ -36,6 +36,8 @@ struct Direction: Equatable {
     var orbCount: Float
     /// The look (ADR 0248).
     var look = LookFrame()
+    /// The slow forces, trails and tracers (ADR 0248, 99i3).
+    var ambience = Ambience.Frame()
     /// What the particles' brightness is multiplied by.
     var light: Float = 1
     /// How far toward white every particle goes, crowded or not.

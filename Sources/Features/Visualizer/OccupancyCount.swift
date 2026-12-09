@@ -2,24 +2,44 @@ import Foundation
 import Metal
 
 /// The occupancy (ADR 0246): the share of the grid's cells inside the sphere that hold
-/// particles, which the GPU counts into `buffer` and a command buffer's completion handler
+/// particles; and the lit share (ADR 0248), the share of a coarse grid of the frame's cells
+/// that hold at least `litOfMean` of the mean particles a frame cell holds, as the camera sees
+/// the grid, which shows a black stretch of the frame, or a ball with black around it, that
+/// the occupancy can't. The GPU counts both into `buffer` and
+/// `screen`, and a command buffer's completion handler
 /// reads on a Metal thread, so reading it never waits on the GPU. One count is on the GPU at a
 /// time: `begin` refuses while one is, so the handler reads a buffer nothing else writes.
 /// `lock` guards `pending` and `last`, its only mutable state, so it's safe to share.
 final class OccupancyCount: @unchecked Sendable {
+    /// The frame's cells for the lit share: square at 16:9, each about two of the grid's cells
+    /// across at the default camera, so a gap that shows is counted and a single particle's
+    /// cell between others isn't.
+    static let screenColumns = 32
+    static let screenRows = 18
+    static var screenCells: Int { screenColumns * screenRows }
+    static let litOfMean: Float = 0.25
+
     let buffer: MTLBuffer
+    /// The particles in each frame cell, as the GPU adds the grid's cells into them.
+    let screen: MTLBuffer
     /// The cells whose centers lie inside the sphere, the count's whole.
     let sphereCells: Int
     private let lock = NSLock()
     private var pending = false
     private var last: Float?
+    private var lastLit: Float?
 
     init(device: MTLDevice, sphereCells: Int) throws {
         guard
             let buffer = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the occupancy count.") }
+        guard
+            let screen = device.makeBuffer(
+                length: Self.screenCells * MemoryLayout<UInt32>.size, options: .storageModeShared)
+        else { throw VisualizerError(description: "The GPU couldn't hold the lit share's count.") }
         self.buffer = buffer
+        self.screen = screen
         self.sphereCells = sphereCells
     }
 
@@ -31,14 +51,24 @@ final class OccupancyCount: @unchecked Sendable {
         guard !pending else { return false }
         pending = true
         buffer.contents().storeBytes(of: 0, as: UInt32.self)
+        memset(screen.contents(), 0, screen.length)
         return true
     }
 
     /// Reads the count the GPU finished.
     func finish() {
         let occupied = buffer.contents().load(as: UInt32.self)
+        let flags = screen.contents().bindMemory(to: UInt32.self, capacity: Self.screenCells)
+        var total = 0
+        for index in 0..<Self.screenCells { total += Int(flags[index]) }
+        let least = UInt32(Float(total) / Float(Self.screenCells) * Self.litOfMean)
+        var lit = 0
+        for index in 0..<Self.screenCells where total > 0 && flags[index] >= max(least, 1) {
+            lit += 1
+        }
         lock.lock()
         last = Float(occupied) / Float(sphereCells)
+        lastLit = Float(lit) / Float(Self.screenCells)
         pending = false
         lock.unlock()
     }
@@ -48,5 +78,12 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return last
+    }
+
+    /// The last count's lit share of the frame, or nil before the first is read.
+    var litShare: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastLit
     }
 }
