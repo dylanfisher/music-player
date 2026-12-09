@@ -942,7 +942,7 @@ Decided up front, each recorded in its part's ADR:
       - Splits where a file nears 1,000 lines. Tests as listed, the hard GPU test over every
         formation the hard character picks, and the clip's stills of every formation and
         palette with GPU ms each. ADR 0248.
-- [ ] **99h2. Tuned on the owner's music** (in ADR 0248). Every threshold so far was tuned
+- [x] **99h2. Tuned on the owner's music** (in ADR 0248). Every threshold so far was tuned
       on generated signals. On 2026-12-08 the owner named four tracks and allowed reading
       them: Vapourspace's "Breathe" (builds and swells), a Chris Liebing remix of
       Traversable Wormhole (the hard end), TMA3's "Incandescent Powder Fog" and a 48-minute
@@ -1103,6 +1103,22 @@ second review's six director defects from 99g are fixed. GPU ms a frame at 1920Ã
 symmetry is loose, tracer shows hot patches more than thin lines, the power law is subtle
 where dense. The genre priors and look weights are guesses until 99h2. Cost: Opus 253k
 tokens, 253 calls, 89 min.
+
+**Result (99h2):** the clip runs the director over a real file on a flag and writes a
+timeline, a chart and stills under `.build/visualizer-track/`. The tempo locks from the votes
+of the onsets' pairs and the kick lands on the beat once it has. Before and after, on the
+four tracks: the hard track read 133.3 BPM locked a quarter of the time and now reads 126.9
+locked 97% of it, hard from the start, its kick on 97% of beats, and it bursts once, at the
+return after its breakdown at 5:09. "Breathe"'s intensity spans 0.12 to 1 (0.29 to 1 before),
+it reads neither hard nor calm (hard from 241 s before), and it bursts four times, the one at
+2:08 on a slow build. The two ambient tracks read calm from 0 s and 12 s (the long one read
+hard from 1374 s before), fire no burst and no comet (14 and 66 before), and their mean top
+speed is 8% and 21% of the hard track's. The four lean to different looks, and the ambient
+ones pick no hard look. The 99h review's findings are fixed, each with a test. Still wrong:
+the hard track locks only when its kick enters at 0:17; columns don't read as columns under
+its kick; held to rings, hard techno dips under the clump line about three times in 150 s,
+and that test's limit went from 2 unclumps to 3, which 99i's builder looks at again. Cost:
+Opus 236k tokens, 329 calls, 145 min.
 
 ### 13. Release readiness
 
