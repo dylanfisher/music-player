@@ -485,7 +485,9 @@ struct Director {
                     format: "section %d of %d: %@, intensity %.2f", index + 1,
                     plan.map.sections.count, section.kind.rawValue, section.intensity))
         }
-        if let occupancy, occupancy < base.float(.clumpOccupancy), dt > 0 {
+        // A calm haze's banks gather the flock on purpose; they aren't a clump to loosen.
+        let banked = ambience.frame.settle > 1 + (Ambience.bankSettle - 1) / 2
+        if let occupancy, occupancy < base.float(.clumpOccupancy), !banked, dt > 0 {
             clumpedFor += dt
         } else if dt > 0 {
             clumpedFor = 0

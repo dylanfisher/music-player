@@ -374,6 +374,26 @@ import simd
         for (was, now) in zip(before, after) { #expect(abs(now - was) < 1e-5, "\(was) to \(now)") }
     }
 
+    /// The banks gather a calm flock on purpose, so a low occupancy under them is no clump
+    /// to loosen.
+    @Test func theBanksAreNoClump() {
+        var director = Director(seed: 3)
+        var shaping = AudioShaping()
+        let base = TuningValues()
+        var unclumps = 0
+        for index in 0..<Int(180 * DirectorTests.fps) {
+            let features = shaping.features(
+                live: DirectorTests.ambient(Double(index) / DirectorTests.fps), mode: .live,
+                smoothingSeconds: 0.3, dt: 1 / DirectorTests.fps)
+            let direction = director.step(
+                features: features, occupancy: base.float(.clumpOccupancy) / 2, lit: 0.9,
+                dt: Float(1 / DirectorTests.fps), base: base)
+            if case .unclump? = direction.event, index > Int(60 * DirectorTests.fps) { unclumps += 1 }
+        }
+        #expect(director.ambience.frame.settle > 1.5)
+        #expect(unclumps == 0)
+    }
+
     /// How far the banks' contrast keeps from the even haze's and the clumped frame's.
     static let contrastMargin: Float = 0.04
 }
