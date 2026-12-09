@@ -730,7 +730,12 @@ final class FlockRenderer {
         let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
         let lens: Float = base.isOn(.lens) ? 1 : 0
         let geometry = look.geometry
-        let pull = t.float(.formationPull)
+        // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
+        // spreads back before the director has to unclump it.
+        let pull =
+            t.float(.formationPull)
+            * Self.ringsGive(
+                occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
         return FlockUniforms(
             grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
             steer: SIMD4(
@@ -794,6 +799,18 @@ final class FlockRenderer {
             palette: SIMD4(
                 look.fromPalette.index, look.palette.index, look.paletteShare, shape.exponent))
     }
+
+    /// What the formation's pull is multiplied by: 1 away from the clump line, falling to
+    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape.
+    static func ringsGive(occupancy: Float?, clumped: Float, rings: Float) -> Float {
+        guard let occupancy, clumped > 0 else { return 1 }
+        let room = min(max((occupancy - clumped) / (Self.ringsRoom * clumped), 0), 1)
+        return 1 - rings * (1 - room) * (1 - Self.ringsLeast)
+    }
+    /// How far above the clump line, as a share of it, the rings start to give, and the least
+    /// of their pull they keep.
+    static let ringsRoom: Float = 0.5
+    static let ringsLeast: Float = 0.3
 
     /// What the brightness is multiplied by at `occupancy`: the same light spread over more
     /// of the picture dims it, so it rises with the occupancy over the ribbons' to `power`,

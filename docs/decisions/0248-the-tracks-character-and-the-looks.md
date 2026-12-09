@@ -297,3 +297,11 @@ track that only leans calm still surges. An arrival needs at most 0.7 intensity,
 
 "Breathe"'s quiet passage, 174 to 202 s, moves at 0.17 to 0.20 against 0.45 to 0.75 around it.
 It stays drop-less: it has 0.28 hard hits a second, under a drop's 0.5.
+
+## Rings that don't clump (99i2)
+
+Held to rings, hard techno dipped under the clump line three times in 150 s, the formation
+the only one to do so, its lowest occupancy 0.03. The rings' pull now gives near the line:
+whole from half again above it, falling to 30% at it, by the share of rings in the shape.
+Held to rings the same run never dips (lowest 0.08, mean 0.16 to 0.19), and no other
+formation changed; the test's limit is back to two.

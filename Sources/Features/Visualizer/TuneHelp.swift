@@ -323,7 +323,8 @@ extension Tune {
                 + "value holds."
         case .formationPull:
             "How hard sheets, a lattice, rings and columns pull the particles onto their shape. "
-                + "Higher draws crisper lines and planes."
+                + "Higher draws crisper lines and planes. Rings' pull gives as the flock falls "
+                + "toward Clumped Below Occupancy, down to 30% of it at the line."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

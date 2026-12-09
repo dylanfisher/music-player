@@ -668,10 +668,23 @@ import simd
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12 && (formation == .takeover || framedMean < 0.3), "\(mean)")
         #expect(collapsed < 0.1, "\(collapsed)")
-        // The rings around a ring of orbs dip under the clump line now and then, from the
-        // look's picks; three in two and a half minutes is still rare.
+        // The rings' pull gives near the clump line, so even they rarely dip under it.
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }
-        #expect(unclumps.count <= 3, "\(unclumps)")
+        #expect(unclumps.count <= 2, "\(unclumps)")
+    }
+
+    /// The rings' pull is whole well above the clump line and gives as the occupancy falls to
+    /// it; other shapes', and a pull with no count yet, never give.
+    @Test func theRingsPullGivesNearTheClumpLine() {
+        func give(_ occupancy: Float?, rings: Float = 1) -> Float {
+            FlockRenderer.ringsGive(occupancy: occupancy, clumped: 0.1, rings: rings)
+        }
+        #expect(give(nil) == 1)
+        #expect(give(0.2) == 1)
+        #expect(give(0.15) == 1)
+        #expect(abs(give(0.1) - FlockRenderer.ringsLeast) < 1e-6)
+        #expect(give(0.125) < 1 && give(0.125) > FlockRenderer.ringsLeast)
+        #expect(give(0.05, rings: 0) == 1)
     }
 
     /// The track heard before the director's first frame keeps its genre's prior: switching
