@@ -50,6 +50,20 @@ import Testing
         #expect(position.seeks == 1 && position.seconds(at: 60) == 30)
     }
 
+    /// A main-thread stall of two seconds holds the position a second short; the next report,
+    /// where playback really is, is taken up as playing on, not a seek, and a jump past the
+    /// stall still is one.
+    @Test func aReportAfterAStallIsNoSeek() {
+        var position = PlayPosition()
+        position.report(10, playing: true, at: 0)
+        #expect(abs(position.seconds(at: 0.25)! - 10.25) < 1e-9)
+        position.report(12.25, playing: true, at: 2.25)
+        #expect(position.seeks == 0)
+        #expect(abs(position.seconds(at: 2.25)! - 12.25) < 1e-9)
+        position.report(40, playing: true, at: 5)
+        #expect(position.seeks == 1)
+    }
+
     /// A report of another file, as at a gapless change before the app says the next track
     /// started, is dropped; the same file as another item starts the track over, and asks
     /// again for a map that failed.

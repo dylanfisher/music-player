@@ -25,7 +25,8 @@ public struct SongSource {
 /// with gradually, the position running at most `catchUp` faster or slower than the clock, so
 /// it never steps back; a report further off is a seek, jumped to and counted in `seeks`. It
 /// never runs on more than `longestRun` past the last report, so a stalled one can't carry it
-/// far. The playing rate is taken as 1.
+/// far; a report after a stall that lands within the time the stall held it back is taken
+/// up at once, not counted as a seek. The playing rate is taken as 1.
 struct PlayPosition {
     static let seekSeconds = 0.3
     static let catchUp = 0.5
@@ -47,10 +48,14 @@ struct PlayPosition {
             self.playing = false
             return
         }
-        if let ran = self.seconds(at: now), abs(seconds - ran) <= Self.seekSeconds {
+        // A main-thread stall past `longestRun` held the position while playback went on.
+        let stalled = playing ? max(now - reportedAt - Self.longestRun, 0) : 0
+        let ran = self.seconds(at: now)
+        if let ran, abs(seconds - ran) <= Self.seekSeconds {
             behind = seconds - ran
         } else {
-            if value != nil { seeks += 1 }
+            let caughtUp = ran.map { seconds > $0 && seconds - $0 <= stalled + Self.seekSeconds }
+            if value != nil, caughtUp != true { seeks += 1 }
             value = seconds
             at = now
             behind = 0
