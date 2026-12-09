@@ -1,5 +1,8 @@
 import IOKit
+import Log
 import Metal
+
+private let logger = moduleLogger()
 
 /// How many particles a Mac draws when the panel's Particles is Device tier (ADR 0248, ADR
 /// 0251). A count picked in the panel is drawn as picked; this is only the default, the most
@@ -11,7 +14,9 @@ enum ParticleTier {
     static let appleBase = 2_000_000
     /// The M1 Max's GPU cores, which draw `appleBase`.
     static let baseCores = 32
-    /// The cores taken for an Apple GPU that doesn't say: a base M1's.
+    /// The cores taken for an Apple GPU that doesn't say: a base M1's. Too many particles
+    /// late-frames every frame, while a pick of more in the panel is one click, so an
+    /// unreadable Max gets the least that is safe (ADR 0251).
     static let unknownCores = 8
     /// The most it picks: 5,000,000 would take an M5 Max some 8.6 ms a frame at 5120×2880,
     /// by the M1 Max's 21.5 ms over the M5 Max's 2.5 times its speed.
@@ -54,7 +59,11 @@ enum ParticleTier {
         guard device.supportsFamily(.apple1) else { return otherGPU }
         let generation =
             families.first { $0.family.map(device.supportsFamily) == true }?.generation ?? 7
-        return count(generation: generation, cores: gpuCores())
+        let cores = gpuCores()
+        if cores == nil {
+            logger.notice("the GPU's core count is unreadable; taking \(unknownCores) cores")
+        }
+        return count(generation: generation, cores: cores)
     }
 
     /// The Apple GPU's core count, from the IORegistry, nil when it doesn't say.

@@ -270,7 +270,7 @@ struct BeatClock {
 
     /// The beat length in range that explains the most of the kept onsets' pairs, leaning to
     /// `likelyBPM`, and the share it explains; nil with too few onsets.
-    private func votes() -> (seconds: Float, share: Float)? {
+    func votes() -> (seconds: Float, share: Float)? {
         guard history.count >= Self.historyOnsets else { return nil }
         func likely(_ beat: Float) -> Float {
             let octaves = log2(60 / beat / Self.likelyBPM) / Self.likelyOctaves

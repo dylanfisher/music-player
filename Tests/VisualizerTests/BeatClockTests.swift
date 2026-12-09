@@ -290,4 +290,16 @@ import Testing
         _ = clock.advance(lowOnset: 1, isTapped: true, dt: 1e-30)
         #expect(clock.beatSeconds > 0)
     }
+
+    /// The vote on a fixed history of onsets (ADR 0251): the beat length chosen and the share of
+    /// the pairs it explains, pinned, so a change to how the votes are worked out shows.
+    @Test func theVoteOnAFixedHistoryIsPinned() throws {
+        var clock = BeatClock()
+        let onsets = Self.kicks(bpm: 128, beats: 24, missing: [5, 11])
+        _ = Self.run(&clock, onsets: onsets, until: 12)
+        let vote = try #require(clock.votes())
+        // 128 BPM is 0.46875 s; the jitter and the grid of lengths tried put it a hair off.
+        #expect(abs(vote.seconds - 0.468_110) < 1e-4, "\(vote.seconds)")
+        #expect(abs(vote.share - 0.772_41) < 1e-3, "\(vote.share)")
+    }
 }
