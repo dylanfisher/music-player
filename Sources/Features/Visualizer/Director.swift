@@ -34,6 +34,8 @@ struct Director {
     private(set) var melody = Melody()
     /// A piano's struck notes as glints (ADR 0253).
     private(set) var piano = PianoKeys()
+    /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
+    private var contrast = DynamicContrast()
     /// The palette the melody's took over from, to go back to.
     private var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
@@ -165,6 +167,7 @@ struct Director {
         sinceBurst = .infinity
         comebackAim = 0
         character.start(track)
+        contrast.startTrack()
         trackSeconds = 0
         restartMelody()
         peak = 0
@@ -661,6 +664,15 @@ struct Director {
         mids.step(SongCues.share(dt, 1))
         highs.step(SongCues.share(dt, 1))
 
+        let contrastFrame = contrast.step(
+            level: live.level, isTapped: tapped, isIdle: isIdle, dt: dt)
+        if contrastFrame.changeLook && sinceLook >= Float(Self.barBeats) * beat {
+            changeLook(.section, over: max(2 * beat, 1), base: base)
+            event = event ?? .look(looks.look.formation)
+        }
+        if contrastFrame.shock > 0 {
+            note(String(format: "contrast surge, shock %.2f", contrastFrame.shock))
+        }
         let fade = min(seconds / Self.easeInSeconds, 1)
         let wind = planning ? mappedPosition.map { plan!.windDown(at: $0) } ?? 0 : 0
         let depth = base.float(.driftDepth) * fade
@@ -702,13 +714,15 @@ struct Director {
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
                 + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
                 - Self.buildGather * build.value + Self.swellSpread * swell
-                + Self.windDownSpread * wind)
+                + Self.windDownSpread * wind - DynamicContrast.surgeSpreadPull * contrastFrame.surge
+        )
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5)
                 * exp2(base.float(.dynamicSpeed) * (2 * fieldDrive - 1) * fade)
                 * pace * (1 - Self.buildSlow * build.value) * exp2(Self.swellSpeed * swell)
-                * (1 - Self.windDownSpeed * wind))
+                * (1 - Self.windDownSpeed * wind)
+                * exp2(DynamicContrast.surgeSpeedStops * contrastFrame.surge))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
@@ -726,7 +740,8 @@ struct Director {
         direction.streakFrames = clamped(
             .streakFrames,
             base.float(.streakFrames) * octaves(7, 0.7) * exp2(dynamic(.dynamicStreak))
-                * exp2(0.6 * (highs.value - 0.5) * fade))
+                * exp2(0.6 * (highs.value - 0.5) * fade)
+                * exp2(DynamicContrast.surgeStreakStops * contrastFrame.surge))
         direction.cameraDistance = clamped(
             .cameraDistance,
             base.float(.cameraDistance)
@@ -756,11 +771,16 @@ struct Director {
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base)
         let calmStops = min(
-            Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
-                + log2(direction.ambience.light), base.float(.calmLightCeiling))
+            max(
+                Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
+                    + log2(direction.ambience.light),
+                contrastFrame.visibilityStops * fade),
+            base.float(.calmLightCeiling))
         let lightStops =
-            dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
-            + calmStops
+            dynamic(.intensityLight)
+            * (loud < 0
+                ? Self.quietLightShare * (1 - shown.calm) * (1 - contrastFrame.quietGuard) : 1)
+            + calmStops + DynamicContrast.surgeLightStops * contrastFrame.surge
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
             * (1 - Self.buildDim * build.value)
@@ -768,12 +788,13 @@ struct Director {
         // A quiet part's shocks are weak, and its kick barely shows; a calm track has no
         // shocks to speak of, a hard one the hardest kick; a drop where drops matter thumps.
         let soft = 1 - 0.8 * shown.calm
-        direction.shockScale = (1 - base.float(.dynamicShocks) * (1 - drive)) * soft
-        direction.shock *= direction.shockScale
+        direction.shockScale = max(
+            (1 - base.float(.dynamicShocks) * (1 - drive)) * soft, 0.85 * contrastFrame.surge)
+        direction.shock = max(direction.shock * direction.shockScale, contrastFrame.shock)
         // The hardest kick is kept for the strongest section.
         direction.kick = max(
             drive * drive.squareRoot() * (0.6 + 0.6 * shown.hardness) * soft
-                * (heldBack ? Self.heldKick : 1), dropKick)
+                * (heldBack ? Self.heldKick : 1), dropKick, 0.5 * contrastFrame.surge)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
         direction.look = LookFrame(
