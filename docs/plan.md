@@ -1293,6 +1293,17 @@ track. 285 `VisualizerTests` pass; `./scripts/check --changed main` fails only t
 fail on main and three UPnP timing ones. Not known until the owner runs it: every figure on
 the M5 Max. Cost: Opus 212k and 132k tokens, 158 and 154 min; Sonnet review 107k.
 
+**Result (99l, after its review):** the review found that a frame with more tile entries
+than the list held lost whole rows of tiles, a black band on a busy beat; a frame over the
+list now thins every tile alike, the list starts at 8 entries a line and grows, and one
+that can't grow draws hardware lines and says so. A trail segment over 48 pixels is a jump
+and is skipped. The tile kernels are built only on an Apple GPU and any failure falls back
+to lines. The one-pixel rule is a speed, 90 pixels a second, eased so a particle's light is
+constant through it at 60 and 120 fps. The feature scale forgets its samples across a pause
+and waits longer after a step back that is undone. The tiled and drawn paths are compared
+pixel by pixel on small scenes. No row of the 2 million table moved by more than 0.12 ms.
+300 `VisualizerTests` pass. Cost: Sonnet review 95k, fixer 260k tokens, 39 min.
+
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
