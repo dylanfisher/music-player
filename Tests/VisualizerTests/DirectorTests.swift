@@ -978,14 +978,35 @@ import Testing
         return looks
     }
 
-    /// Ambient music never gets a hard look, once its calm is heard.
+    /// Ambient music never gets a hard look, from its first. It may get a takeover, but a
+    /// slow one: it gathers over the calm's ease, not in two beats on a downbeat.
     @Test func ambientPicksNoHardLook() {
-        let looks = Self.looks(900, Self.ambient).dropFirst(2)
+        var director = Director()
+        var shaping = AudioShaping()
+        var looks: [Look] = []
+        var gathers: [Float] = []
+        for index in 0..<Int(900 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: Self.ambient(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            let look = director.looks.look
+            if looks.last != look {
+                if looks.last?.formation == .takeover && look.formation != .takeover {
+                    gathers.append(director.looks.seconds / director.clock.beatSeconds)
+                }
+                looks.append(look)
+            }
+        }
         #expect(looks.count >= 5, "\(looks)")
         for look in looks {
             #expect(!Formation.hard.contains(look.formation), "\(look.description)")
             #expect(!Palette.hard.contains(look.palette), "\(look.description)")
         }
+        // The default seed picks a takeover in the quarter hour.
+        #expect(!gathers.isEmpty, "\(looks)")
+        #expect(gathers.allSatisfy { $0 >= Float(Director.barBeats) }, "\(gathers)")
     }
 
     /// Hard techno cuts on phrases and leans geometric.

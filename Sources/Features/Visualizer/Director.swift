@@ -487,8 +487,10 @@ struct Director {
             if looks.look.formation == .takeover, count % phraseBeats == 0,
                 count - lookBeat >= Self.takeoverBeats
             {
-                // A takeover ends on a downbeat, gathering to a shape that fills the frame.
-                changeLook(.gather, over: Self.gatherBeats * beat, base: base)
+                // A takeover ends on a downbeat, gathering to a shape that fills the frame;
+                // a calm track's takeover gathers over its slow ease, with no snap.
+                let calm = traits.calm > LookDirector.calmLooks
+                changeLook(.gather, over: calm ? ease : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
             } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
                 changeLook(.section, over: ease, base: base)
