@@ -134,14 +134,17 @@ struct BeatClock {
     /// Follows a beat grid (ADR 0249): `beat` is the beat count at the played position, with
     /// its fraction the phase, and `beatSeconds` the grid's beat. Locked from the first beat;
     /// says whether a beat began, as it does when the count moves on, or moves at all after a
-    /// seek. Before the first beat, `beat` under 0, it waits unlocked.
-    mutating func follow(beat: Double, beatSeconds: Float) -> Bool {
+    /// seek, `sought`. A count lower than the last without a seek is held, so a position that
+    /// stepped back can't begin a beat twice. Before the first beat, `beat` under 0, it waits
+    /// unlocked.
+    mutating func follow(beat: Double, beatSeconds: Float, sought: Bool = false) -> Bool {
         guard beat >= 0 else {
             isLocked = false
             return false
         }
         let count = Int(beat.rounded(.down))
-        let began = !isLocked || count != beats
+        if isLocked, !sought, count < beats { return false }
+        let began = !isLocked || count > beats || (sought && count != beats)
         beats = count
         phase = Float(beat - Double(count))
         self.beatSeconds = beatSeconds

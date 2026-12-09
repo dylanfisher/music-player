@@ -116,6 +116,17 @@ struct Director {
     /// The beats after the last low onset over which the kick counts as heard, for the
     /// pulse on the beat.
     static let kickHeardBeats: Float = 2
+    /// With the map's grid, a beat shows its kick only if one was heard within about a beat:
+    /// the grid runs on through a breakdown, the kick doesn't. A quarter over a beat, so a
+    /// kick heard a little before its beat still counts.
+    static let gridKickHeardBeats: Float = 1.25
+    /// How far, in beats, a low onset may be from a grid beat to nudge the grid's phase, the
+    /// most the nudge goes, and the share of the gap each onset closes.
+    static let nudgeReach = 0.25
+    static let nudgeShare = 0.1
+    /// A gap under this, about a frame and a half at 138 BPM, is the frame's own and moves
+    /// nothing.
+    static let nudgeDeadband = 0.03
     /// How fast the pulse on the beat decays, as the analysis's onsets do.
     static let beatKickSeconds: Float = 0.15
     /// How long the level and bands the director reads take to follow the music, whatever the
@@ -240,6 +251,12 @@ struct Director {
     private var lastOnsets = SIMD3<Float>.zero
     /// The level and bands eased over `heardSeconds`; nil until the first step.
     private var heard: LiveFeatures?
+    /// The seeks the position had counted at the last step.
+    private var seeks = 0
+    /// The beats the grid's phase is moved by, toward the live low onsets.
+    private var gridNudge = 0.0
+    /// Seconds since the log last said the map held a live burst back.
+    private var sinceHeldBurst = Float.infinity
     private var wasTapped = false
     private var wasLocked = false
     private var wasBreakdown = false
@@ -276,6 +293,7 @@ struct Director {
         // The last track's tempo, onsets and lulls say nothing of this one.
         clock = BeatClock()
         lookBeat = Int.min / 2
+        gridNudge = 0
         beatFast = [Float](repeating: 1, count: Self.lullBeats)
         sinceSample = 0
         sinceBurst = .infinity
@@ -310,11 +328,16 @@ struct Director {
 
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy` counted, and
     /// the panel's values `base`; `position`, the seconds into the track played now, lets it
-    /// plan from the map.
+    /// plan from the map, and `seeks`, the seeks counted, says when it jumped. The position is
+    /// what the output has taken, ahead of what is heard by the device's latency, so Map Lead
+    /// moves it back.
     mutating func step(
         features live: LiveFeatures, occupancy: Float?, dt: Float, base: TuningValues,
-        position: Double? = nil
+        position reported: Double? = nil, seeks: Int = 0
     ) -> Direction {
+        let position = reported.map { $0 - Double(base.float(.mapLead)) }
+        let jumped = seeks != self.seeks
+        self.seeks = seeks
         var features = live
         if let heard {
             let share = 1 - exp(-dt / Self.heardSeconds)
@@ -330,11 +353,13 @@ struct Director {
         }
         var planned = SongPlan.Step()
         if planning, let position {
-            planned = plan!.advance(to: position, dt: dt, leadBeats: base.float(.planLead))
+            planned = plan!.advance(
+                to: position, dt: dt, leadBeats: base.float(.planLead), sought: jumped)
             if planned.sought { note(String(format: "at %.1f s in the map", position)) }
         }
         let grid = planning ? plan?.map.beats : nil
-        let gridBeat = position.flatMap { position in grid.flatMap { _ in plan?.beat(at: position) }
+        let gridBeat = position.flatMap { position in
+            grid.flatMap { _ in plan?.beat(at: position).map { $0 + gridNudge } }
         }
         heldBack = planning && position.map { plan!.holdsBack(at: $0) } == true
         let tapped = features.isTapped
@@ -351,6 +376,17 @@ struct Director {
         }
         lastOnsets = onsets
         wasTapped = tapped
+        // A low onset near a grid beat nudges the grid's phase toward it, slowly and only so
+        // far: the map's beats can sit off the sound by the device's latency or the
+        // analysis's, and a reported position by more.
+        if lowRose, let gridBeat {
+            let off = gridBeat - gridBeat.rounded()
+            if abs(off) < Self.nudgeReach, abs(off) > Self.nudgeDeadband {
+                let gap = off - (off > 0 ? Self.nudgeDeadband : -Self.nudgeDeadband)
+                gridNudge = min(
+                    max(gridNudge - gap * Self.nudgeShare, -Self.nudgeReach), Self.nudgeReach)
+            }
+        }
         var low: Float = 0
         for band in Orbs.lowBands { low += features.bands[band] }
         low /= Float(Orbs.lowBands.count)
@@ -363,7 +399,8 @@ struct Director {
         // whether a kick is sounding.
         var began =
             if let grid, let gridBeat {
-                clock.follow(beat: gridBeat, beatSeconds: Float(grid.beatSeconds))
+                clock.follow(
+                    beat: gridBeat, beatSeconds: Float(grid.beatSeconds), sought: planned.sought)
             } else {
                 clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
             }
@@ -389,6 +426,7 @@ struct Director {
             seconds += dt
             trackSeconds += dt
             sinceBurst += dt
+            sinceHeldBurst += dt
             sinceDrop += dt
             sinceLook += dt
             swellAim *= exp(-dt / Self.swellSeconds)
@@ -469,11 +507,22 @@ struct Director {
             }
             hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
         }
-        // With the map, a live burst is one it vouches for: in an intense part of a track with
-        // drops, away from every planned one.
-        let vouched = !planning || position.map { plan!.allowsLiveBurst(at: $0) } == true
+        // With the map, a live burst is one it vouches for (`SongPlan.allowsLiveBurst`); one
+        // it holds back is logged, at most once a burst's spacing, so the owner can see it.
+        let vouched =
+            !planning || position.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
         func mayBurst() -> Bool {
-            !isIdle && vouched && sinceBurst >= Float(Self.burstBeats) * beat
+            guard !isIdle, sinceBurst >= Float(Self.burstBeats) * beat else { return false }
+            guard vouched else {
+                if sinceHeldBurst >= Float(Self.burstBeats) * beat {
+                    sinceHeldBurst = 0
+                    note(
+                        String(format: "live burst held back by the map, fast intensity %.2f", fast)
+                    )
+                }
+                return false
+            }
+            return true
         }
 
         // A rise of the music within about two beats: the beat coming back, a track starting
@@ -498,10 +547,10 @@ struct Director {
             beatFast.removeLast()
             beatFast.insert(fast, at: 0)
         }
-        if fast >= burstAt, mayBurst(), seconds >= Self.easeInSeconds,
+        if fast >= burstAt, seconds >= Self.easeInSeconds,
             trackSeconds >= Self.lullSeconds, character.calm < LookDirector.calmLooks,
             fast - beatFast[Self.returnBeats] >= Self.returnJump,
-            fast - lullLevel() >= Self.lullDepth
+            fast - lullLevel() >= Self.lullDepth, mayBurst()
         {
             comebackAim = 1
             event = .entrance
@@ -525,8 +574,8 @@ struct Director {
             // An outro's kick after a fall of a few beats isn't a drop: the breakdown must
             // have held a while.
             let held = breakdownSeconds >= Self.heldBreakdownBeats * beat
-            if mayBurst() && peak >= burstAt && steady && held
-                && character.calm < LookDirector.calmLooks
+            if peak >= burstAt && steady && held && character.calm < LookDirector.calmLooks
+                && mayBurst()
             {
                 burst(.drop)
             } else if sinceBurst > 0 {
@@ -657,7 +706,8 @@ struct Director {
             }
         }
         loosen.target = loosenFor > 0 ? Self.loosenSpread : 0
-        if began && sinceLow < Self.kickHeardBeats * beat { beatKick = 1 }
+        let heardBeats = grid == nil ? Self.kickHeardBeats : Self.gridKickHeardBeats
+        if began && sinceLow < heardBeats * beat { beatKick = 1 }
         if clock.isLocked && !isIdle { direction.lowOnset = beatKick }
         if let event, event != .bar { lastEvent = event }
         direction.event = event
@@ -846,18 +896,6 @@ struct Director {
         note("look: \(looks.look.description), \(reason.rawValue)")
     }
 
-    /// A seed for the picks from `track` and the time `date`, an FNV-1a hash of both.
-    static func seed(_ track: VisualizedTrack?, at date: Date) -> UInt32 {
-        var hash: UInt32 = 2_166_136_261
-        let seconds = UInt64(max(date.timeIntervalSince1970, 0))
-        for byte in Array((track?.description ?? "").utf8)
-            + withUnsafeBytes(of: seconds, Array.init)
-        {
-            hash = (hash ^ UInt32(byte)) &* 16_777_619
-        }
-        return hash
-    }
-
     /// N in the window: the next look, every axis the director picks, over a beat.
     mutating func nextLook(base: TuningValues) {
         changeLook(.hand, over: clock.beatSeconds, base: base)
@@ -900,31 +938,6 @@ struct Director {
             wasCalm = isCalm
             note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", character.calm))
         }
-    }
-
-    /// The tempo, the beat, bar and phrase; the formation, palette and intensities; the
-    /// character; and the last event, as four lines for the panel's readouts, so the longest event keeps the
-    /// panel at the width its other lines set.
-    var readout: [String] {
-        let beats = clock.beats
-        return [
-            String(
-                format: "%.1f BPM%@  beat %d bar %d phrase %d", clock.bpm,
-                clock.isLocked ? " locked" : "", beats % Self.barBeats + 1,
-                beats / Self.barBeats + 1, beats / phraseBeats + 1),
-            String(
-                format: "%@ %@  intensity %.2f fast %.2f", looks.look.formation.rawValue,
-                looks.look.palette.rawValue, intensity.value, intensity.fast),
-            "character " + character.traits.description,
-            "last " + (lastEvent?.description ?? "–"),
-        ]
-    }
-
-    /// Whether a sample a beat apart is due after `seconds` since the last, and the seconds
-    /// left toward the next: the remainder carries over, so the samples keep a beat apart at
-    /// any frame rate, and never more than a beat of it, so a stall doesn't sample in a burst.
-    static func sample(_ seconds: Float, every beat: Float) -> (due: Bool, left: Float) {
-        seconds >= beat ? (true, min(seconds - beat, beat)) : (false, seconds)
     }
 
     /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.

@@ -30,7 +30,7 @@ enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
-    case planFromMap, planLead, arrivalSwell
+    case planFromMap, planLead, arrivalSwell, mapLead
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
@@ -290,6 +290,7 @@ enum Tune: String, CaseIterable {
         // What the director plans from the song's map (ADR 0249).
         case .planFromMap: Self.toggle("Plan from the song's map", .director)
         case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")
+        case .mapLead: Self.number("Map lead", .director, 0...0.5, 0, "s")
         case .arrivalSwell: Self.number("Calm track's peak swell", .director, 0...2, 1, "×")
 
         // Each axis of the look, the director's pick or one fixed (ADR 0248).

@@ -199,6 +199,101 @@ import Testing
         #expect(bursts.last.map { abs($0 - 95) <= 1 / Self.fps } == true, "\(bursts)")
     }
 
+    /// The app's position, reported four times a second 30 ms either side of the truth: one
+    /// burst for the drop, and no beat begun twice.
+    @Test func aNoisyPositionFiresTheDropOnceAndNoBeatTwice() {
+        var position = PlayPosition()
+        var random = SeededRandom(seed: 3)
+        func played(_ time: Double) -> Double {
+            if Int((time * Self.fps).rounded()) % 30 == 0 {
+                position.report(
+                    time + Double(random.next() * 0.06 - 0.03), playing: true, at: time)
+            }
+            return position.seconds(at: time) ?? 0
+        }
+        let run = Self.run(seconds: 100, map: Self.dropMap, position: played, source: Self.lull)
+        #expect(Self.bursts(run).count == 1, "\(Self.bursts(run))")
+        var counts: [Int] = []
+        for (last, frame) in zip(run.frames, run.frames.dropFirst()) where frame.beats != last.beats
+        {
+            counts.append(frame.beats)
+        }
+        #expect(counts == Array(Set(counts)).sorted(), "a beat began twice")
+    }
+
+    /// A map with no drop may have missed one: a return near the top, in an intense part of a
+    /// track it doesn't call calm, still bursts; one in a calm track, or a weaker one, doesn't.
+    @Test func aMapWithNoDropStillLetsAVeryStrongReturnBurst() {
+        let parts = [
+            Part(start: 0, kind: .main, intensity: 0.9),
+            Part(start: 60, kind: .breakdown, intensity: 0.15),
+            Part(start: 80, kind: .main, intensity: 0.95),
+        ]
+        let plan = SongPlan(map: Self.map(duration: 120, parts), families: [], phraseBeats: 16)
+        #expect(plan.allowsLiveBurst(at: 85, fast: 0.95))
+        #expect(!plan.allowsLiveBurst(at: 85, fast: 0.7))
+        #expect(!plan.allowsLiveBurst(at: 70, fast: 0.95))
+        let calm = SongPlan(
+            map: Self.map(duration: 120, parts, calm: 0.8), families: [], phraseBeats: 16)
+        #expect(!calm.allowsLiveBurst(at: 85, fast: 0.95))
+    }
+
+    /// A drop on the fourth beat, inside the lead from the track's start, still bursts on it;
+    /// two drops closer together than the lead each burst once.
+    @Test func anEarlyDropAndTwoCloseDropsEachBurst() throws {
+        let early = Self.map(
+            duration: 60,
+            [
+                Part(start: 0, kind: .intro, intensity: 0.1),
+                Part(start: 4 * Self.beat, kind: .drop, intensity: 0.95, dropRank: 1),
+            ])
+        let first = Self.run(seconds: 30, map: early, source: DirectorTests.hard)
+        let firstBursts = Self.bursts(first)
+        #expect(firstBursts.count == 1, "\(firstBursts)")
+        #expect(
+            firstBursts.first.map { abs($0 - 4 * Self.beat) <= 2 / Self.fps } == true,
+            "\(firstBursts)")
+        let close = Self.map(
+            duration: 120,
+            [
+                Part(start: 0, kind: .main, intensity: 0.9),
+                Part(start: 40, kind: .breakdown, intensity: 0.15),
+                Part(start: 60, kind: .drop, intensity: 0.95, dropRank: 2),
+                Part(start: 60 + 4 * Self.beat, kind: .breakdown, intensity: 0.2),
+                Part(start: 60 + 8 * Self.beat, kind: .drop, intensity: 0.97, dropRank: 1),
+            ])
+        let second = Self.run(seconds: 90, map: close, source: Self.lull)
+        let secondBursts = Self.bursts(second)
+        #expect(secondBursts.count == 2, "\(secondBursts)")
+    }
+
+    /// Kicks 60 ms after the map's grid, as when the map's beats sit off the sound: within
+    /// half a minute the beats begin within a frame or two of the kicks.
+    @Test func theGridIsNudgedTowardTheKicks() {
+        let late = 0.06
+        let run = Self.run(
+            seconds: 40, map: Self.dropMap, source: { DirectorTests.hard($0 - late) })
+        let began = run.frames.indices.dropFirst().filter {
+            run.frames[$0].beats != run.frames[$0 - 1].beats && run.frames[$0].time > 30
+        }.map { run.frames[$0].time }
+        #expect(!began.isEmpty)
+        for time in began {
+            let sinceKick = (time - late).truncatingRemainder(dividingBy: Self.beat)
+            let off = min(sinceKick, Self.beat - sinceKick)
+            #expect(off <= 2.5 / Self.fps, "a beat began \(off) s off its kick at \(time)")
+        }
+    }
+
+    /// With the grid, the kick stops showing on the beat within about a beat of the last kick
+    /// heard, not two.
+    @Test func theGridsBeatsStopShowingTheKickSoonAfterItStops() {
+        let run = Self.run(seconds: 70, map: Self.dropMap, source: Self.lull)
+        let shown = run.frames.filter {
+            $0.time > 60 + 0.3 * Self.beat && $0.time < 70 && $0.direction.lowOnset == 1
+        }
+        #expect(shown.isEmpty, "\(shown.map(\.time))")
+    }
+
     @Test func withTheSwitchOffTheDirectorIsTheLiveOne() {
         var off = TuningValues()
         off[.planFromMap] = 0

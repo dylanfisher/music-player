@@ -1,59 +1,93 @@
 import Analysis
 import Foundation
+import Playback
 
 /// Where the app gets a song's map and the played position (ADR 0249): the visualizer reads no
 /// file itself. `map` maps the file at a path, from the cache or by reading it once; `position`
-/// is the seconds into the track playing, nil with nothing loaded.
+/// is where playback is, with the item and file it belongs to and whether it plays, nil with
+/// nothing loaded.
 public struct SongSource {
     public var map: @MainActor (String) async throws -> SongMap
-    public var position: @MainActor () async -> Double?
+    public var position: @MainActor () async -> PlayedPosition?
 
     public init(
         map: @escaping @MainActor (String) async throws -> SongMap,
-        position: @escaping @MainActor () async -> Double?
+        position: @escaping @MainActor () async -> PlayedPosition?
     ) {
         self.map = map
         self.position = position
     }
 }
 
-/// The played position between the app's reports of it: the last report run on at the
-/// clock's pace while the reports move, held while they don't (a pause), and never run on
-/// more than `longestRun` past the last report, so a stalled report can't carry it far.
+/// The played position between the app's reports of it, which come four times a second and
+/// can each be tens of milliseconds off. It runs on at the clock's pace while the app says
+/// playback plays, and holds while it's paused; a report near where it has run to is caught up
+/// with gradually, the position running at most `catchUp` faster or slower than the clock, so
+/// it never steps back; a report further off is a seek, jumped to and counted in `seeks`. It
+/// never runs on more than `longestRun` past the last report, so a stalled one can't carry it
+/// far. The playing rate is taken as 1.
 struct PlayPosition {
-    /// Reports this close together say the position isn't moving.
-    static let stillSeconds = 0.02
+    static let seekSeconds = 0.3
+    static let catchUp = 0.5
     static let longestRun = 1.0
 
-    private var last: (seconds: Double, at: Double)?
-    private var moving = false
+    private var value: Double?
+    private var at = 0.0
+    private var behind = 0.0
+    private var playing = false
+    private var reportedAt = 0.0
+    /// How many reports were seeks since the first.
+    private(set) var seeks = 0
 
-    /// The app reported `seconds` at `now`; nil, nothing loaded.
-    mutating func report(_ seconds: Double?, at now: Double) {
+    /// The app reported `seconds`, playing or paused, at `now`; nil, nothing loaded.
+    mutating func report(_ seconds: Double?, playing: Bool, at now: Double) {
         guard let seconds else {
-            last = nil
-            moving = false
+            value = nil
+            behind = 0
+            self.playing = false
             return
         }
-        if let last {
-            let ran = now - last.at
-            // A seek moves it as far as playing would, or further: either way it moves.
-            moving = abs(seconds - last.seconds) > Self.stillSeconds || ran < Self.stillSeconds
+        if let ran = self.seconds(at: now), abs(seconds - ran) <= Self.seekSeconds {
+            behind = seconds - ran
+        } else {
+            if value != nil { seeks += 1 }
+            value = seconds
+            at = now
+            behind = 0
         }
-        last = (seconds, now)
+        self.playing = playing
+        reportedAt = now
     }
 
-    /// The position at `now`, nil before a report or with nothing loaded.
-    func seconds(at now: Double) -> Double? {
-        guard let last else { return nil }
-        guard moving else { return last.seconds }
-        return last.seconds + min(max(now - last.at, 0), Self.longestRun)
+    /// The position at `now`, nil before a report or with nothing loaded. `now` only moves
+    /// forward.
+    mutating func seconds(at now: Double) -> Double? {
+        guard var value else { return nil }
+        let until = min(now, reportedAt + Self.longestRun)
+        let dt = max(until - at, 0)
+        at = max(at, now)
+        if playing {
+            let step = min(max(behind, -Self.catchUp * dt), Self.catchUp * dt)
+            value += dt + step
+            behind -= step
+        }
+        self.value = value
+        return value
     }
+}
+
+/// The played position as the director takes it: the seconds into the track, and how many
+/// seeks there have been, so the director knows a jump from playing on.
+struct SongPosition: Equatable {
+    var seconds: Double
+    var seeks: Int
 }
 
 /// Fetches the map of each track the visualizer hears of, in a task cancelled when the track
 /// changes, and asks for the played position every `pollSeconds`. What comes back for a track
-/// no longer playing is dropped.
+/// no longer playing is dropped, and so is a position of another file, as at a gapless change
+/// before the app says the next track started. The same file played again, another item, is a
+/// new start: `restarted` hears of it, and a map that failed is asked for again.
 @MainActor
 final class SongFollower {
     static let pollSeconds = 0.25
@@ -61,6 +95,8 @@ final class SongFollower {
     private let source: SongSource
     private let clock: () -> Double
     private var path: String?
+    /// The item the position's reports are of, nil until the first.
+    private var item: Int?
     private var task: Task<Void, Never>?
     private var polling = false
     private var lastPoll = -Double.infinity
@@ -72,6 +108,8 @@ final class SongFollower {
     /// Hears the map of the track playing once it's ready, or why there is none.
     var mapped: (SongMap) -> Void = { _ in }
     var failed: (String) -> Void = { _ in }
+    /// Hears that the track playing started again as another item.
+    var restarted: () -> Void = {}
 
     /// `clock` gives seconds on a steady clock, the one the frames are drawn by.
     init(source: SongSource, clock: @escaping () -> Double) {
@@ -83,11 +121,20 @@ final class SongFollower {
     func follow(path: String?) {
         guard path != self.path else { return }
         self.path = path
+        startOver()
+        map = nil
+        fetchMap()
+    }
+
+    private func startOver() {
         generation += 1
+        item = nil
+        position.report(nil, playing: false, at: clock())
+    }
+
+    private func fetchMap() {
         task?.cancel()
         task = nil
-        map = nil
-        position.report(nil, at: clock())
         guard let path else { return }
         let source = source
         task = Task { [weak self] in
@@ -100,26 +147,43 @@ final class SongFollower {
                 return
             } catch {
                 guard let self, self.path == path else { return }
+                self.task = nil
                 self.failed("no map of the track: \(error)")
             }
         }
     }
 
     /// The played position at `now`, asking the app again when it's due.
-    func seconds(at now: Double) -> Double? {
+    func position(at now: Double) -> SongPosition? {
         if !polling, now - lastPoll >= Self.pollSeconds {
             polling = true
             lastPoll = now
             let source = source
             let asked = generation
             Task { [weak self] in
-                let seconds = await source.position()
+                let reported = await source.position()
                 guard let self else { return }
                 self.polling = false
                 guard self.generation == asked else { return }
-                self.position.report(seconds, at: self.clock())
+                self.take(reported)
             }
         }
-        return position.seconds(at: now)
+        return position.seconds(at: now).map { SongPosition(seconds: $0, seeks: position.seeks) }
+    }
+
+    /// Takes a report of the position, dropping one of another file.
+    func take(_ reported: PlayedPosition?) {
+        guard let reported else {
+            position.report(nil, playing: false, at: clock())
+            return
+        }
+        guard reported.url.path == path else { return }
+        if let item, reported.item != item {
+            startOver()
+            restarted()
+            if map == nil, task == nil { fetchMap() }
+        }
+        item = reported.item
+        position.report(reported.seconds, playing: reported.isPlaying, at: clock())
     }
 }

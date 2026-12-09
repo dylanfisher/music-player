@@ -49,6 +49,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         self.beats = beats
         self.sections = sections
         self.character = character
+        findMixRange()
     }
 
     static func frameCount(durationSeconds: Double) -> Int {
@@ -78,7 +79,12 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     /// The bottom and top of the intensity's mix over the whole track, between which its
     /// intensity is scaled, so a live measure can be scaled the same way from its first second.
-    package var mixRange: (lowest: Float, highest: Float) {
+    /// Worked out once, where the map is made or decoded, off the main thread.
+    package var mixRange: (lowest: Float, highest: Float) { (mixLowest, mixHighest) }
+    private var mixLowest: Float = 0
+    private var mixHighest: Float = 0
+
+    private mutating func findMixRange() {
         let frames = (0..<frameCount).map(frame)
         let level = frames.map(\.level)
         let radius = SongMapBuilder.smoothingRadius
@@ -86,7 +92,7 @@ public struct SongMap: Sendable, Equatable, Codable {
             smoothLevel: centeredMean(level, radius: radius),
             smoothLow: centeredMean(frames.map(\.low), radius: radius),
             onsetRate: frames.map(\.onsetRate))
-        return SongMapBuilder.mixRange(mix, level: level)
+        (mixLowest, mixHighest) = SongMapBuilder.mixRange(mix, level: level)
     }
 
     private static func code(_ value: Float) -> UInt8 {
@@ -139,6 +145,7 @@ public struct SongMap: Sendable, Equatable, Codable {
                 throw invalidMap(decoder, "ranks that aren't 1 to the number of those ranked")
             }
         }
+        findMixRange()
     }
 
     public func encode(to encoder: any Encoder) throws {

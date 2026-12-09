@@ -235,6 +235,10 @@ extension Tune {
             "How many beats before a drop the picture gathers, dims and slows, or seconds "
                 + "for music with no steady beat; twice as long where the genre is known for "
                 + "its drops."
+        case .mapLead:
+            "How far the map's position is moved back: the app reports what the output has "
+                + "taken, which the device plays this much later. Raise it if planned bursts "
+                + "and the grid's beats land before the sound."
         case .arrivalSwell:
             "How far the whole field widens, brightens and speeds up when a track with no "
                 + "drops reaches one of its two largest rises."

@@ -202,6 +202,26 @@ private func playing(
         ])
 }
 
+/// The visualizer's position names the item and file it belongs to, the next one's at a
+/// gapless change, and whether it plays.
+@Test func thePlayedPositionNamesItsItemAndWhetherItPlays() async {
+    let output = FakeOutput()
+    let engine = await playing(urls, output, clock: Clock())
+    await engine.handle(.trackStarted(1, info))
+    output.setPosition(OutputPosition(item: 1, seconds: 12))
+    #expect(
+        await engine.playedPosition()
+            == PlayedPosition(seconds: 12, item: 1, url: urls[0], isPlaying: true))
+    output.setPosition(OutputPosition(item: 2, seconds: 0.1))
+    #expect(
+        await engine.playedPosition()
+            == PlayedPosition(seconds: 0.1, item: 2, url: urls[1], isPlaying: true))
+    await engine.pause()
+    #expect(await engine.playedPosition()?.isPlaying == false)
+    output.setPosition(OutputPosition(item: 99, seconds: 3))
+    #expect(await engine.playedPosition() == nil)
+}
+
 @Test func losingTheDevicePausesAndItsReturnResumesWhereItWas() async {
     let output = FakeOutput()
     let clock = Clock()

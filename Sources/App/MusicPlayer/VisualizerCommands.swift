@@ -43,7 +43,7 @@ extension AppDelegate {
                         throw error
                     }
                 },
-                position: { [weak self] in await self?.engine?.position() }),
+                position: { [weak self] in await self?.engine?.playedPosition() }),
             savedTuning: SavedTuning(
                 current: settings?[\.visualizerTuning].lines ?? [],
                 presets: settings?[\.visualizerTuningPresets].presets ?? [:]),

@@ -64,6 +64,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         let follower = song.map { SongFollower(source: $0, clock: CACurrentMediaTime) }
         follower?.mapped = { [weak renderer] map in renderer?.useMap(map) }
         follower?.failed = { [weak renderer] problem in renderer?.note(problem) }
+        follower?.restarted = { [weak renderer] in renderer?.restartTrack() }
         self.song = follower
         self.tuning = tuning
         self.tier = tier
@@ -212,7 +213,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         let playing = track()
         renderer.follow(track: playing, seed: Director.seed(playing, at: Date()))
         song?.follow(path: playing?.path)
-        renderer.songPosition = song?.seconds(at: now)
+        renderer.songPosition = song?.position(at: now)
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
         let dt =

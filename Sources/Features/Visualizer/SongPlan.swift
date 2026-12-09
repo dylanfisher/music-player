@@ -55,10 +55,13 @@ struct SongPlan {
     static let lesserSize: Float = 0.6
     /// A position that moves further than this past the step's time has jumped.
     static let jumpSeconds = 0.5
+    static let longestHitch = 2.0
     /// A live burst needs a section the map calls a drop or main part at least this intense,
     /// and no planned event within `liveBurstBeats` beats, or seconds with no grid.
     static let liveBurstIntensity: Float = 0.6
     static let liveBurstBeats = 32.0
+    /// The fast intensity a live return reaches to burst in a track whose map has no drop.
+    static let strongReturn: Float = 0.9
     /// A track fades out when it ends on an outro and its last seconds are under this share of
     /// the part before.
     static let fadeSeconds = 3.0
@@ -78,6 +81,8 @@ struct SongPlan {
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
     private let beatOffset: Int
     private var position: Double?
+    /// The furthest the position has been since the last jump; events up to it have fired.
+    private var reached: Double?
     private var section = 0
     private var announcedEvent: Int?
 
@@ -165,21 +170,30 @@ struct SongPlan {
     }
 
     /// Follows the position to `seconds` after a step of `dt`, preparing `leadBeats` before
-    /// each event.
-    mutating func advance(to seconds: Double, dt: Float, leadBeats: Float) -> Step {
+    /// each event. `sought` says the position jumped; so does one that went back further than
+    /// `jumpSeconds` or on further than `longestHitch`: a frame that stalled less than that
+    /// still fires what it passed. An event fires once, when the position first
+    /// passes it since the last jump, however the position wavers.
+    mutating func advance(
+        to seconds: Double, dt: Float, leadBeats: Float, sought: Bool = false
+    ) -> Step {
         var step = Step()
         let last = position
         position = seconds
         let now = map.section(at: seconds)
         defer { section = now }
-        guard let last, abs(seconds - last - Double(dt)) <= Self.jumpSeconds else {
+        guard let last, let reached, !sought, seconds - last <= Self.longestHitch,
+            seconds >= reached - Self.jumpSeconds
+        else {
             step.sought = true
             announcedEvent = nil
+            reached = seconds
             return step
         }
-        if now != section && seconds > last { step.entered = now }
-        if seconds > last {
-            step.fired = events.first { $0.seconds > last && $0.seconds <= seconds }
+        if seconds > reached {
+            if now != section { step.entered = now }
+            step.fired = events.last { $0.seconds > reached && $0.seconds <= seconds }
+            self.reached = seconds
         }
         if let index = events.firstIndex(where: { $0.seconds > seconds }) {
             let next = events[index]
@@ -196,15 +210,21 @@ struct SongPlan {
         return step
     }
 
-    /// Whether a live burst at `seconds` is one the map vouches for: in a track with drops, in
-    /// an intense drop or main part, away from every planned event.
-    func allowsLiveBurst(at seconds: Double) -> Bool {
-        guard events.contains(where: \.isDrop) else { return false }
+    /// Whether a live burst at `seconds`, with the fast intensity at `fast`, is one the map
+    /// vouches for: in a track with drops, in an intense drop or main part, away from every
+    /// planned event. In a track with none, the map may have missed one, so a return that
+    /// comes near the top, in an intense part of a track the map doesn't call calm, still
+    /// bursts.
+    func allowsLiveBurst(at seconds: Double, fast: Float) -> Bool {
         let section = map.sections[map.section(at: seconds)]
         let away = self.seconds(ofBeats: Self.liveBurstBeats)
+        guard section.intensity >= Self.liveBurstIntensity,
+            !events.contains(where: { abs($0.seconds - seconds) < away })
+        else { return false }
+        guard events.contains(where: \.isDrop) else {
+            return traits.calm < LookDirector.calmLooks && fast >= Self.strongReturn
+        }
         return [.drop, .main].contains(section.kind)
-            && section.intensity >= Self.liveBurstIntensity
-            && !events.contains { abs($0.seconds - seconds) < away }
     }
 
     /// Whether `seconds` is before the section the strongest material is held for.

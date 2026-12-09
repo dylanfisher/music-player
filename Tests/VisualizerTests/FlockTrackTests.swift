@@ -668,7 +668,9 @@ struct FlockTrackTests {
         while Double(frame) / fps <= last {
             frame += 1
             guard let live = try source.features(through: Double(frame) / fps) else { break }
-            if run.map != nil { renderer.songPosition = Double(frame) / fps }
+            if run.map != nil {
+                renderer.songPosition = SongPosition(seconds: Double(frame) / fps, seeks: 0)
+            }
             let features = shaping.features(
                 live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
                 dt: 1 / fps)

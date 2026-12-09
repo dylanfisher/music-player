@@ -1,4 +1,5 @@
 import Foundation
+import Playback
 import Testing
 
 @testable import Analysis
@@ -7,22 +8,78 @@ import Testing
 /// The song's map and the played position as the visualizer gets them from the app
 /// (ADR 0249).
 @Suite struct SongFollowerTests {
-    @Test func thePositionRunsOnWhileItMovesAndHoldsWhileItDoesnt() {
+    @Test func thePositionRunsOnWhilePlayingAndHoldsWhilePaused() {
         var position = PlayPosition()
         #expect(position.seconds(at: 0) == nil)
-        position.report(10, at: 0)
-        // One report says nothing of whether it moves.
-        #expect(position.seconds(at: 0.1) == 10)
-        position.report(10.25, at: 0.25)
-        #expect(abs(position.seconds(at: 0.35)! - 10.35) < 1e-9)
+        position.report(10, playing: true, at: 0)
+        #expect(abs(position.seconds(at: 0.1)! - 10.1) < 1e-9)
         // A stalled report runs on no further than a second.
-        #expect(abs(position.seconds(at: 5)! - 11.25) < 1e-9)
-        // Paused: the same report twice.
-        position.report(10.5, at: 0.5)
-        position.report(10.5, at: 0.75)
-        #expect(position.seconds(at: 2) == 10.5)
-        position.report(nil, at: 1)
-        #expect(position.seconds(at: 1) == nil)
+        #expect(abs(position.seconds(at: 5)! - 11) < 1e-9)
+        // Paused, it holds at once: nothing runs on from the reports' difference.
+        var paused = PlayPosition()
+        paused.report(10, playing: true, at: 0)
+        paused.report(10.25, playing: false, at: 0.25)
+        #expect(paused.seconds(at: 2) == 10.25)
+        // A seek while paused jumps and runs nowhere.
+        paused.report(40, playing: false, at: 2.25)
+        #expect(paused.seconds(at: 3) == 40)
+        #expect(paused.seeks == 1)
+        paused.report(nil, playing: false, at: 4)
+        #expect(paused.seconds(at: 4) == nil)
+    }
+
+    /// Reports 30 ms either side of the truth four times a second: the position never steps
+    /// back, stays within the noise, and counts no seek; a real jump is one.
+    @Test func noisyReportsNeverStepTheBackPosition() {
+        var position = PlayPosition()
+        var random = SeededRandom(seed: 7)
+        var last = -Double.infinity
+        for frame in 0..<(120 * 60) {
+            let now = Double(frame) / 120
+            if frame % 30 == 0 {
+                position.report(
+                    now + Double(random.next() * 0.06 - 0.03), playing: true, at: now)
+            }
+            let seconds = position.seconds(at: now)!
+            #expect(seconds >= last, "stepped back at \(now)")
+            #expect(abs(seconds - now) < 0.08, "\(seconds) at \(now)")
+            last = seconds
+        }
+        #expect(position.seeks == 0)
+        position.report(30, playing: true, at: 60)
+        #expect(position.seeks == 1 && position.seconds(at: 60) == 30)
+    }
+
+    /// A report of another file, as at a gapless change before the app says the next track
+    /// started, is dropped; the same file as another item starts the track over, and asks
+    /// again for a map that failed.
+    @MainActor @Test func anotherFilesPositionIsDroppedAndAReplayRestarts() async {
+        var asked = 0
+        let follower = SongFollower(
+            source: SongSource(
+                map: { _ in
+                    asked += 1
+                    throw Failure()
+                }, position: { nil }), clock: { 0 })
+        var restarts = 0
+        var failures = 0
+        follower.restarted = { restarts += 1 }
+        follower.failed = { _ in failures += 1 }
+        follower.follow(path: "/a.flac")
+        await Self.settle { failures == 1 }
+        let a = URL(fileURLWithPath: "/a.flac")
+        follower.take(PlayedPosition(seconds: 5, item: 1, url: a, isPlaying: true))
+        #expect(follower.position(at: 0)?.seconds == 5)
+        follower.take(
+            PlayedPosition(
+                seconds: 0.1, item: 2, url: URL(fileURLWithPath: "/b.flac"), isPlaying: true))
+        #expect(follower.position(at: 0)?.seconds == 5)
+        #expect(restarts == 0)
+        follower.take(PlayedPosition(seconds: 0.2, item: 3, url: a, isPlaying: true))
+        #expect(restarts == 1)
+        #expect(follower.position(at: 0)?.seconds == 0.2)
+        await Self.settle { failures == 2 }
+        #expect(asked == 2)
     }
 
     struct Failure: Error, CustomStringConvertible {
@@ -46,7 +103,7 @@ import Testing
                     case "bad": throw Failure()
                     default: return map
                     }
-                }, position: { 0 }), clock: { 0 })
+                }, position: { nil }), clock: { 0 })
         var mapped: [SongMap] = []
         var failures: [String] = []
         follower.mapped = { mapped.append($0) }

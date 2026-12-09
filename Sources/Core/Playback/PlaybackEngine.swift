@@ -589,6 +589,25 @@ public actor PlaybackEngine {
         return position.seconds
     }
 
+    /// Where playback is with which item it belongs to and whether it plays, for the
+    /// visualizer's map (ADR 0249): at a gapless change the position can be the next item's
+    /// before the engine has heard it started, and the same file played twice is two items.
+    /// Nil when nothing is loaded or only a restored position is.
+    public func playedPosition() -> PlayedPosition? {
+        guard resumeSeconds == nil, let position = output.position() else { return nil }
+        let queued: Int
+        if let currentItem, position.item == currentItem.id {
+            queued = currentItem.position
+        } else if let nextItem, position.item == nextItem.id {
+            queued = nextItem.position
+        } else {
+            return nil
+        }
+        return PlayedPosition(
+            seconds: position.seconds, item: position.item, url: queue.url(at: queued),
+            isPlaying: state.status == .playing)
+    }
+
     private func load(_ position: Int, startSeconds: Double, playing: Bool) {
         lastItemID += 1
         currentItem = (lastItemID, position)

@@ -188,3 +188,36 @@ in, so no directed value moves faster than the 3 spans a second the director all
   section by its change of intensity, not its boundary alone.
 - The system decoder clamps a truncated WAV's stated length to the bytes left, so the short
   read has no test from a generated file.
+
+## The played position, after the 99i review (99i2)
+
+- **It never steps back between seeks.** The app's reports, four a second, can each be tens
+  of milliseconds off; each used to replace the estimate, so a report could step back and a
+  planned event or a grid beat just crossed was crossed again. `PlayPosition` now catches up
+  with a report near where it has run to by running at most half again faster or slower than
+  the clock, and only a report more than 0.3 s off is a seek, jumped to and counted. The plan
+  fires an event when the position first passes it since the last seek (a high-water mark),
+  and the beat clock begins a beat only for a higher count, or any other after a seek. A
+  position that goes back more than 0.5 s, or on more than 2 s, without a counted seek is one
+  too; a frame that stalls less than that still fires what it passed.
+- **The app says whether playback plays,** with the item and file the position belongs to
+  (`PlaybackEngine.playedPosition()`), instead of the visualizer inferring motion from two
+  reports: a pause holds the position at once and a seek while paused doesn't run on. The
+  playing rate is taken as 1.
+- **A position of another file is dropped,** as at a gapless change before the app says the
+  next track started; the same file played again is another item, which starts the track over
+  in the director, and asks again for a map that failed.
+- **Map lead.** The position is what the output has taken, ahead of the sound by the device's
+  latency, which the engine doesn't expose without reaching into the device output; a panel
+  value, Map Lead, default 0, moves it back. Besides, a low onset within a quarter beat of a
+  grid beat nudges the grid's phase a tenth of the gap toward it, up to a quarter beat, past a
+  dead band of 0.03 beats, so the grid follows the sound whatever the latency.
+- With the grid, a beat shows its kick only if one was heard within 1.25 beats, not 2.
+- **A map with no drop vetoes a live burst less.** It may have missed one: a return whose
+  fast intensity reaches 0.9, in a part of 0.6 or more, of a track the map doesn't call calm,
+  away from every planned event, still bursts. Every live burst the map holds back is logged,
+  at most once a burst's spacing.
+- The intensity's mix range is worked out where the map is made or decoded, off the main
+  thread. A drop on the fourth beat and two drops closer together than the lead were tested and
+  each burst once, so nothing changed for them. The scans of the sections and events each frame
+  are of a few dozen items at most and stay linear.

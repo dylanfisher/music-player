@@ -53,3 +53,19 @@ public struct OutputPosition: Sendable, Equatable {
         self.seconds = seconds
     }
 }
+
+/// Where playback is, as `PlaybackEngine.playedPosition()` gives it: the seconds into `item`,
+/// the file `url` it plays, and whether it's playing rather than paused.
+public struct PlayedPosition: Sendable, Equatable {
+    public var seconds: Double
+    public var item: OutputItem.ID
+    public var url: URL
+    public var isPlaying: Bool
+
+    public init(seconds: Double, item: OutputItem.ID, url: URL, isPlaying: Bool) {
+        self.seconds = seconds
+        self.item = item
+        self.url = url
+        self.isPlaying = isPlaying
+    }
+}

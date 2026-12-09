@@ -153,7 +153,7 @@ final class FlockRenderer {
     /// The song's map of the track, once the app hands it over, and the seconds into the track
     /// played now, which the director plans from (ADR 0249).
     private var songMap: SongMap?
-    var songPosition: Double?
+    var songPosition: SongPosition?
     /// What the director gave the last frame, nil with it off.
     private(set) var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
@@ -372,6 +372,14 @@ final class FlockRenderer {
         trackSeed = seed
         songMap = nil
         director.startTrack(track, seed: seed)
+    }
+
+    /// The track playing started again, as another item: the director starts the track over
+    /// with the map it has.
+    func restartTrack() {
+        guard let trackSeed else { return }
+        director.startTrack(track, seed: trackSeed)
+        if let songMap { director.useMap(songMap) }
     }
 
     /// Writes `text` to the director's log.
@@ -623,7 +631,7 @@ final class FlockRenderer {
             }
             direction = director.step(
                 features: heard, occupancy: occupancy, dt: dt, base: base,
-                position: songPosition)
+                position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
         } else {
             direction = nil
         }
