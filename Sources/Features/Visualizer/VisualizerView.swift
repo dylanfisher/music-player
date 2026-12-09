@@ -222,6 +222,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 timestep: values.choice(.timestep, as: TimestepMode.self),
                 halving: values.isOn(.halving)) ?? 0
         if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
+        model.observe(gpuSeconds: gpuTimes.seconds, nominal: nominal, now: now)
+        renderer.fieldEvery = model.scale.fieldEvery
         features = shaping.features(
             live: live, mode: values.choice(.audio, as: AudioMode.self),
             smoothingSeconds: values[.audioSmoothing], dt: Double(dt))

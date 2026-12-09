@@ -790,4 +790,21 @@ import simd
         #expect(soft > 0)
         #expect(hard > 1.5 * soft, "\(soft) against \(hard)")
     }
+
+    /// With the field slowed for the frames' time (ADR 0251), the grid is splatted every
+    /// `fieldEvery` steps and the particles are steered every step.
+    @Test func aSlowedFieldIsSplattedEveryFewSteps() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.fieldEvery = 4
+        renderer.passTimes = PassTimes()
+        for _ in 0..<8 {
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeStep(features: Self.quiet, dt: 1.0 / 120, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let passes = try #require(renderer.passTimes).drain()
+        #expect(passes["splat"]?.count == 2)
+        #expect(passes["steer"]?.count == 8)
+    }
 }

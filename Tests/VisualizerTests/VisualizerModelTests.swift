@@ -280,4 +280,37 @@ import Testing
             TuningReadouts.particlesText(model.particles, note: model.particleNote)
                 == "\(5_000_000.formatted()) particles (\(5_000_000.formatted()) couldn't be made)")
     }
+
+    /// A GPU busy for most of the interval slows the field, in steps, before frames run late,
+    /// says so on the stats line, never touches the count, and steps back once there's room.
+    @Test func aBusyGPUSlowsTheFieldAndNotTheParticles() {
+        var model = VisualizerModel(particles: 2_000_000)
+        model.showsStats = true
+        let nominal = 1.0 / 120
+        var now = 0.0
+        func run(_ gpu: Double, for seconds: Double) {
+            let end = now + seconds
+            while now < end {
+                now += nominal
+                _ = model.step(now: now, nominal: nominal, timestep: .smoothed, halving: false)
+                model.observe(gpuSeconds: gpu, nominal: nominal, now: now)
+            }
+        }
+        run(0.5 * nominal, for: 5)
+        #expect(model.scale.fieldEvery == 1)
+        run(0.95 * nominal, for: 0.4)
+        #expect(model.scale.fieldEvery == 1)
+        run(0.95 * nominal, for: 0.4)
+        #expect(model.scale.fieldEvery == 2)
+        run(0.95 * nominal, for: 1)
+        #expect(model.scale.fieldEvery == 4)
+        #expect(model.particles == 2_000_000)
+        #expect(
+            model.statsLine(now: now, headroom: 1)?.hasSuffix("field at a quarter rate") == true)
+        run(0.7 * nominal, for: 10)
+        #expect(model.scale.fieldEvery == 4)
+        run(0.5 * nominal, for: 10)
+        #expect(model.scale.fieldEvery == 1)
+        #expect(model.scale.note == nil)
+    }
 }

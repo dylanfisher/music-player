@@ -736,8 +736,15 @@ final class FlockRenderer {
     }
 
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
-    /// them and the orbs.
+    /// them and the orbs. The grid is splatted every `fieldEvery` steps, the steps between
+    /// steering by the last.
     private func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        fieldStep = (fieldStep + 1) % max(fieldEvery, 1)
+        if fieldStep == 0 { encodeField(&uniforms, on: commands) }
+        encodeSteer(&uniforms, on: commands)
+    }
+
+    private func encodeField(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         pass("splat", commands) { commands in
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) else {
                 return
@@ -761,6 +768,9 @@ final class FlockRenderer {
             dispatchOverAtlas(encoder)
             encoder.endEncoding()
         }
+    }
+
+    private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         // The occupancy about twice a second, read when the GPU is done, never waited on.
         if seconds - countedAt >= Self.occupancySeconds {
             pass("count", commands) { commands in
@@ -795,6 +805,11 @@ final class FlockRenderer {
     /// Times each pass on a command buffer of its own while set, for the performance clip
     /// (ADR 0251); nil in the app, where every pass goes on the frame's.
     var passTimes: PassTimes?
+
+    /// Every how many steps the grid is splatted again, which `FeatureScale` raises before the
+    /// frames run late (ADR 0251); and where in that count the last step was.
+    var fieldEvery = 1
+    private var fieldStep = 0
 
     /// Encodes the pass `name` by `body` on `commands`, or while `passTimes` is set on a
     /// command buffer of its own, committed and waited for now, whose GPU time it records.

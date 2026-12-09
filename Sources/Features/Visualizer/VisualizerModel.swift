@@ -33,6 +33,8 @@ struct VisualizerModel {
     var isTapping: Bool { isOpen }
 
     private var budget: ParticleBudget
+    /// What the flock gives up before frames run late (ADR 0251).
+    private(set) var scale = FeatureScale()
     private var lastFrame: Double?
     private var lastStats: Double?
     /// The average interval between frames.
@@ -60,6 +62,13 @@ struct VisualizerModel {
         if let refused { return "\(refused.formatted()) couldn't be made" }
         guard budget.count < budget.chosen else { return nil }
         return "halved from \(budget.chosen.formatted()) for late frames"
+    }
+
+    /// Takes the GPU time of the last frame drawn, at `now`, against `nominal`, the screen's
+    /// interval, for `scale`; not while paused, when the frames say nothing of the playing.
+    mutating func observe(gpuSeconds: Double?, nominal: Double, now: Double) {
+        guard let gpuSeconds, !isPaused else { return }
+        scale.observe(gpuSeconds: gpuSeconds, nominal: nominal, now: now)
     }
 
     private mutating func restartClock() {
@@ -131,18 +140,20 @@ struct VisualizerModel {
         lastStats = now
         return Self.statsLine(
             frameSeconds: frameSeconds, particles: particles, note: particleNote,
-            headroom: headroom)
+            headroom: headroom, scaled: scale.note)
     }
 
-    static func statsLine(frameSeconds: Double?, particles: Int, note: String?, headroom: Double)
-        -> String
-    {
+    /// `scaled` says what the flock gave up for the frames' time, nil for nothing.
+    static func statsLine(
+        frameSeconds: Double?, particles: Int, note: String?, headroom: Double,
+        scaled: String? = nil
+    ) -> String {
         let timing =
             frameSeconds.map {
                 String(format: "%.1f ms  %.0f fps", $0 * 1000, $0 > 0 ? 1 / $0 : 0)
             } ?? "– ms  – fps"
         return timing + "  \(TuningReadouts.particlesText(particles, note: note))  headroom "
-            + String(format: "%.2f", headroom)
+            + String(format: "%.2f", headroom) + (scaled.map { "  \($0)" } ?? "")
     }
 
     /// Shows the stats line, or hides it, at once.
