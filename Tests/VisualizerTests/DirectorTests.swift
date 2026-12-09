@@ -273,6 +273,23 @@ import Testing
 
     /// A run that changes track twice, calm to loud and back: what the director measures starts
     /// over, but what it shows is continuous, within the smoothness limit everywhere.
+    /// A new track starts the beat over: the last one's lock and count say nothing of it.
+    @Test func aNewTrackStartsTheBeatOver() {
+        var director = Director()
+        var shaping = AudioShaping()
+        let base = TuningValues()
+        for index in 0..<Int(30 * Self.fps) {
+            let features = shaping.features(
+                live: Self.hard(Double(index) / Self.fps), mode: .live,
+                smoothingSeconds: base[.audioSmoothing], dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base)
+        }
+        #expect(director.clock.isLocked && director.clock.beats > 16)
+        director.startTrack(VisualizedTrack(title: "next", artist: nil, genre: nil))
+        #expect(!director.clock.isLocked && director.clock.beats == 0)
+    }
+
     @Test func aNewTrackSnapsNoValue() {
         var director = Director()
         var shaping = AudioShaping()

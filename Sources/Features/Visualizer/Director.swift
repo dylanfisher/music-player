@@ -299,13 +299,20 @@ struct Director {
         }
     }
 
-    /// A new track: the intensity's range, the cues and the calm start measuring over; what
-    /// is shown eases from where it was. A `seed` starts the picks over from it.
+    /// A new track: the beat clock, the intensity's range, the cues and the calm start
+    /// measuring over; what is shown eases from where it was. A `seed` starts the picks over from it.
     mutating func startTrack(_ track: VisualizedTrack?, seed: UInt32? = nil) {
         if let seed { random = SeededRandom(seed: seed) }
         intensity.startTrack()
         cues = SongCues()
         plan = nil
+        // The last track's tempo, onsets and lulls say nothing of this one.
+        clock = BeatClock()
+        lookBeat = Int.min / 2
+        beatFast = [Float](repeating: 1, count: Self.lullBeats)
+        sinceSample = 0
+        sinceBurst = .infinity
+        comebackAim = 0
         character.start(track)
         trackSeconds = 0
         peak = 0
