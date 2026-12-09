@@ -190,7 +190,7 @@ struct FlockTrackTests {
             let lowOnset = FlockEvents.isOnset(features.onsets[0], after: lastLow)
             lastLow = features.onsets[0]
             // The low onset the flock follows: the director's on the beat when it gives one.
-            let kick = features.onsets[0]
+            let kick = direction.lowOnset ?? features.onsets[0]
             let kicked = FlockEvents.isOnset(kick, after: lastKick)
             lastKick = kick
             let t = Float(time)

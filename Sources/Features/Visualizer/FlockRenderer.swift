@@ -580,7 +580,7 @@ final class FlockRenderer {
 
     /// The orbs and the uniforms for a step of `dt` drawn into a `width` by `height` target.
     private func makeUniforms(
-        _ features: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
+        _ heard: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
     ) -> FlockUniforms {
         let base = tuning
         if base.isOn(.director) {
@@ -593,11 +593,14 @@ final class FlockRenderer {
                 if let trackSeed { director.startTrack(track, seed: trackSeed) }
             }
             direction = director.step(
-                features: features, occupancy: occupancy, dt: dt, base: base)
+                features: heard, occupancy: occupancy, dt: dt, base: base)
         } else {
             direction = nil
         }
         wasDirected = base.isOn(.director)
+        // Locked on a kick, the low onset is the director's, on the beat (ADR 0248).
+        var features = heard
+        if let kick = direction?.lowOnset { features.onsets[0] = kick }
         let t = DirectedTuning(base: base, direction: direction)
         if dt > 0 {
             // A burst throws much of the flock out of the sphere, where the count doesn't

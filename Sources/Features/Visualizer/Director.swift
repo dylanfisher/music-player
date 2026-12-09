@@ -135,6 +135,11 @@ struct Director {
     static let hueTurnSeconds: Float = 150
     /// How long the drift's rate takes to follow the music.
     static let rateSeconds: Float = 2
+    /// The beats after the last low onset over which the kick counts as heard, for the
+    /// pulse on the beat.
+    static let kickHeardBeats: Float = 2
+    /// How fast the pulse on the beat decays, as the analysis's onsets do.
+    static let beatKickSeconds: Float = 0.15
     /// The wanderers: one for each value moved, and the last for the drift's rate.
     static let wanderers = 16
     static let phraseEvents = PhraseEvent.allCases
@@ -196,6 +201,9 @@ struct Director {
     /// The character as last logged.
     private var loggedTraits = TrackCharacter.Traits.neutral
     private var comeback: Float = 0
+    /// The pulse on the beat, and the seconds since the last low onset.
+    private var beatKick: Float = 0
+    private var sinceLow: Float = .infinity
     private var quietFor: Float = 0
     private var idlePhrases = 0
     private(set) var isIdle = true
@@ -282,6 +290,10 @@ struct Director {
         isIdle = !tapped || quietFor >= Self.idleSeconds
         var began = clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
         let beat = clock.beatSeconds
+        if dt > 0 {
+            sinceLow = lowRose ? 0 : sinceLow + dt
+            beatKick *= exp(-dt / Self.beatKickSeconds)
+        }
         let cue = cues.advance(
             low: low, level: features.level, lowOnset: lowRose, isTapped: tapped,
             beatSeconds: beat, dt: dt)
@@ -471,6 +483,8 @@ struct Director {
             }
         }
         loosen.target = loosenFor > 0 ? Self.loosenSpread : 0
+        if began && sinceLow < Self.kickHeardBeats * beat { beatKick = 1 }
+        if clock.isLocked && !isIdle { direction.lowOnset = beatKick }
         if let event, event != .bar { lastEvent = event }
         direction.event = event
 

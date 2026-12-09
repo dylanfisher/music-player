@@ -714,6 +714,48 @@ import Testing
         #expect(frames.last!.direction.spread < frames.first!.direction.spread - 0.3)
     }
 
+    /// Locked on a kick, the flock's low onset is a pulse on each beat, not the analysis's,
+    /// whose onsets a rolling bass puts all over the beat (ADR 0248); unlocked, and in the
+    /// pattern's breakdown with no kick, there is none.
+    @Test func lockedOnAKickTheFlockKicksOnEachBeat() {
+        // The pattern with a low onset on every offbeat too, as a rolling bass gives.
+        func rolling(_ seconds: Double) -> LiveFeatures {
+            var features = TestPattern.at(seconds)
+            let offbeat = (seconds + 0.25).truncatingRemainder(dividingBy: 0.5)
+            if features.onsets[0] > 0 {
+                features.onsets[0] = max(features.onsets[0], Float(exp(-offbeat / 0.15)))
+            }
+            return features
+        }
+        let frames = Self.run(seconds: 64, source: rolling)
+        #expect(frames.prefix(Int(Self.fps)).allSatisfy { $0.direction.lowOnset == nil })
+        // Once locked, the onsets the flock follows rise on beats only.
+        var rises: [Double] = []
+        var beats: [Double] = []
+        var last: Float = 0
+        for frame in frames where frame.time > 24 {
+            let kick = frame.direction.lowOnset ?? 0
+            if FlockEvents.isOnset(kick, after: last) { rises.append(frame.time) }
+            last = kick
+            if frame.beatBegan { beats.append(frame.time) }
+        }
+        #expect(!rises.isEmpty)
+        for rise in rises {
+            #expect(beats.contains { abs($0 - rise) < 0.01 }, "a kick off the beat at \(rise)")
+        }
+        // The breakdown, beats 24 to 31 of each 32, has no kick after its first two beats.
+        let breakdown = rises.filter {
+            let beat = Int($0 / TestPattern.beatSeconds) % TestPattern.phraseBeats
+            return beat >= TestPattern.phraseBeats - TestPattern.breakdownBeats + 2
+        }
+        #expect(breakdown.isEmpty, "\(breakdown)")
+        let kicked = rises.count
+        let expected =
+            beats.count * (TestPattern.phraseBeats - TestPattern.breakdownBeats)
+            / TestPattern.phraseBeats
+        #expect(kicked >= expected * 9 / 10, "\(kicked) kicks in \(beats.count) beats")
+    }
+
     /// The kick weight: nearly all of the hardness in hard techno, nearly none in ambient.
     @Test func theKickFollowsTheIntensity() {
         let hard = Self.run(seconds: 30, source: Self.hard).last!.direction.kick

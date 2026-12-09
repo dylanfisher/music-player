@@ -54,6 +54,10 @@ struct Direction: Equatable {
     /// How much of the Kick Hardness the low onset gets, from the intensity: about 1 at the
     /// most intense, nearly nothing in a quiet part.
     var kick: Float = 1
+    /// The low onset the flock follows in place of the analysis's, nil for the analysis's:
+    /// with the tempo locked and a kick heard, a pulse on each beat, since a real kick comes
+    /// with a rolling bass whose onsets land all over the beat.
+    var lowOnset: Float?
     /// What fired this frame, for the readouts and the clip's timeline.
     var event: Director.Event?
 
