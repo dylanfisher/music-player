@@ -157,7 +157,12 @@ final class LiveAnalyzer {
 
     /// Adds mono `samples` at `sampleRateHz`. A new rate starts over.
     func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
-        if sampleRateHz != rateHz { configure(sampleRateHz) }
+        if sampleRateHz != rateHz {
+            configure(sampleRateHz)
+        } else if isStereoInput {
+            sidePower.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+            features.stereo = .zero
+        }
         isStereoInput = false
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
@@ -414,29 +419,32 @@ final class LiveAnalyzer {
                         vDSP_zvmags(&lSplit, 1, &leftPower, 1, bins)
                         vDSP_zvmags(&rSplit, 1, &rightPower, 1, bins)
 
-                        vDSP_vadd(lRe.baseAddress!, 1, rRe.baseAddress!, 1, &midReal, 1, bins)
-                        vDSP_vadd(lIm.baseAddress!, 1, rIm.baseAddress!, 1, &midImag, 1, bins)
-                        vDSP_vsmul(midReal, 1, &half, &midReal, 1, bins)
-                        vDSP_vsmul(midImag, 1, &half, &midImag, 1, bins)
-
-                        vDSP_vsub(rRe.baseAddress!, 1, lRe.baseAddress!, 1, &sideReal, 1, bins)
-                        vDSP_vsub(rIm.baseAddress!, 1, lIm.baseAddress!, 1, &sideImag, 1, bins)
-                        vDSP_vsmul(sideReal, 1, &half, &sideReal, 1, bins)
-                        vDSP_vsmul(sideImag, 1, &half, &sideImag, 1, bins)
+                        midReal.withUnsafeMutableBufferPointer { mRe in
+                            midImag.withUnsafeMutableBufferPointer { mIm in
+                                let mr = mRe.baseAddress!
+                                let mi = mIm.baseAddress!
+                                vDSP_vadd(lRe.baseAddress!, 1, rRe.baseAddress!, 1, mr, 1, bins)
+                                vDSP_vadd(lIm.baseAddress!, 1, rIm.baseAddress!, 1, mi, 1, bins)
+                                vDSP_vsmul(mr, 1, &half, mr, 1, bins)
+                                vDSP_vsmul(mi, 1, &half, mi, 1, bins)
+                                var mSplit = DSPSplitComplex(realp: mr, imagp: mi)
+                                vDSP_zvmags(&mSplit, 1, &power, 1, bins)
+                            }
+                        }
+                        sideReal.withUnsafeMutableBufferPointer { sRe in
+                            sideImag.withUnsafeMutableBufferPointer { sIm in
+                                let sr = sRe.baseAddress!
+                                let si = sIm.baseAddress!
+                                vDSP_vsub(rRe.baseAddress!, 1, lRe.baseAddress!, 1, sr, 1, bins)
+                                vDSP_vsub(rIm.baseAddress!, 1, lIm.baseAddress!, 1, si, 1, bins)
+                                vDSP_vsmul(sr, 1, &half, sr, 1, bins)
+                                vDSP_vsmul(si, 1, &half, si, 1, bins)
+                                var sSplit = DSPSplitComplex(realp: sr, imagp: si)
+                                vDSP_zvmags(&sSplit, 1, &sidePower, 1, bins)
+                            }
+                        }
                     }
                 }
-            }
-        }
-        midReal.withUnsafeMutableBufferPointer { mRe in
-            midImag.withUnsafeMutableBufferPointer { mIm in
-                var mSplit = DSPSplitComplex(realp: mRe.baseAddress!, imagp: mIm.baseAddress!)
-                vDSP_zvmags(&mSplit, 1, &power, 1, bins)
-            }
-        }
-        sideReal.withUnsafeMutableBufferPointer { sRe in
-            sideImag.withUnsafeMutableBufferPointer { sIm in
-                var sSplit = DSPSplitComplex(realp: sRe.baseAddress!, imagp: sIm.baseAddress!)
-                vDSP_zvmags(&sSplit, 1, &sidePower, 1, bins)
             }
         }
     }

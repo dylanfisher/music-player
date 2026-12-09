@@ -111,7 +111,7 @@ final class VocalDetector {
         let bins = fftPoints / 2
         binHz = sampleRateHz / Double(fftPoints)
         let firstTotal = max(1, Int((30.0 / binHz).rounded(.up)))
-        totalBins = firstTotal..<bins
+        totalBins = firstTotal..<max(firstTotal, bins)
         let firstVocal = max(1, Int((Self.vocalRangeHz.lowerBound / binHz).rounded(.up)))
         let endVocal = min(bins, Int((Self.vocalRangeHz.upperBound / binHz).rounded(.up)))
         vocalBins = firstVocal..<max(firstVocal, endVocal)
@@ -170,7 +170,7 @@ final class VocalDetector {
         sidePower: UnsafeBufferPointer<Float>,
         fullScalePower: Float
     ) {
-        guard !vocalBins.isEmpty, fullScalePower > 0 else { return }
+        guard !vocalBins.isEmpty, !totalBins.isEmpty, fullScalePower > 0 else { return }
 
         var vocalMid: Float = 0
         var vocalSide: Float = 0

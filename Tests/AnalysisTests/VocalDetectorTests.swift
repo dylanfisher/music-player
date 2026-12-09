@@ -321,3 +321,32 @@ private func pinkNoise(seconds: Double, rate: Double = 48_000) -> [Float] {
     #expect(analyzer.features.vocal.syllable < 0.05)
     #expect(analyzer.features.vocal.vibrato < 0.05)
 }
+
+/// Switching from stereo input with strong side energy to mono input at the same sample rate
+/// clears stale side power so mono vocal detection is not corrupted.
+@Test func switchingFromStereoToMonoAtSameRateClearsSidePower() {
+    let rate = 48_000.0
+    let analyzer = LiveAnalyzer()
+    // Populate `sidePower` with strong out-of-phase vocal-band energy.
+    let loudSide = harmonicTone(f0: 330, seconds: 0.5, rate: rate).map { $0 * 2 }
+    let inverted = loudSide.map { -$0 }
+    loudSide.withUnsafeBufferPointer { left in
+        inverted.withUnsafeBufferPointer { right in
+            analyzer.addStereo(left: left, right: right, sampleRateHz: rate)
+        }
+    }
+    #expect(analyzer.features.stereo.width > 0.9)
+
+    // Switch to mono at the exact same sample rate with a vocal stand-in.
+    let vocal = harmonicTone(
+        f0: 330, seconds: 2.0, rate: rate,
+        vibratoHz: 6.0, vibratoSemitones: 0.35,
+        syllableHz: 5.5, syllableDepth: 0.60)
+    vocal.withUnsafeBufferPointer { mono in
+        analyzer.add(mono, sampleRateHz: rate)
+    }
+    #expect(analyzer.features.stereo == .zero)
+    #expect(
+        analyzer.features.vocal.confidence > 0.80,
+        "stale sidePower corrupted mono vocal confidence: \(analyzer.features.vocal.confidence)")
+}
