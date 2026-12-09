@@ -30,7 +30,7 @@ enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
-    case litShare, ambientWind, hazeLayers, ambientHold, ambientFade, slowDrift
+    case litShare, ambientWind, hazeLayers, ambientHold, ambientFade, slowDrift, calmLightCeiling
     case planFromMap, planLead, arrivalSwell, mapLead
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
@@ -295,6 +295,8 @@ enum Tune: String, CaseIterable {
         case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 75, "s")
         case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 20, "s")
         case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)
+        case .calmLightCeiling:
+            Self.number("Calm light ceiling", .director, 0...4, 2, "stops")
         // What the director plans from the song's map (ADR 0249).
         case .planFromMap: Self.toggle("Plan from the song's map", .director)
         case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")

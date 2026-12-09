@@ -58,6 +58,26 @@ import simd
         #expect(!run.frames.contains { $0.direction.burst > 0 || $0.direction.comet > 0 })
     }
 
+    /// A calm frame that never reaches its lit share is brightened no further than the
+    /// ceiling, its calm lift and the ambience's together.
+    @Test func aCalmFrameShortOfItsShareIsBrightenedUpToTheCeiling() {
+        var base = TuningValues()
+        base[.intensityLight] = 0
+        base[.barAccent] = 0
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        var brightest: Float = 0
+        for index in 0..<Int(300 * Self.fps) {
+            let features = DirectorTests.ambient(Double(index) / Self.fps)
+            let direction = director.step(
+                features: features, occupancy: nil, lit: 0.1, dt: Float(1 / Self.fps),
+                base: base)
+            brightest = max(brightest, log2(direction.light))
+        }
+        #expect(brightest <= base.float(.calmLightCeiling) + 1e-3, "\(brightest) stops")
+        #expect(brightest > base.float(.calmLightCeiling) - 0.1, "\(brightest) stops")
+    }
+
     /// A calm look's drift never starts inside the last change's crossfade, however short the
     /// hold wanders, nor where the map's next section starts within its own fade.
     @Test func aCalmDriftWaitsForTheFadeAndTheNextSection() {

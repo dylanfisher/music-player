@@ -242,6 +242,9 @@ extension Tune {
         case .slowDrift:
             "How far the slow values wander over minutes: the haze's way and layers, the "
                 + "trails, the tracers and the hold. 0 holds them at their middles."
+        case .calmLightCeiling:
+            "The most a calm track's light is raised, in stops, its own lift and that of a "
+                + "frame pushed wide or short of its lit share together."
         case .planFromMap:
             "With the song's map, read from the file when a track starts, the director knows "
                 + "the whole track: its character and range from the first second, the beat "

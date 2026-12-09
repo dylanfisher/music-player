@@ -881,14 +881,18 @@ struct Director {
         // quiet part's wide field already carries its light.
         // A calm track doesn't dim at all, and one calm enough to slow gains up to
         // `calmLight`: the owner wants it to lean bright.
-        let lightStops =
-            dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
-            + Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
+        // The calm lift and the ambience's together are capped, since a frame that never
+        // reaches its lit share would hold the ambience's at its most.
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base)
+        let calmStops = min(
+            Self.calmLight * TrackCharacter.smooth(shown.calm, TrackCharacter.slowing) * fade
+                + log2(direction.ambience.light), base.float(.calmLightCeiling))
+        let lightStops =
+            dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
+            + calmStops
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
-            * direction.ambience.light
             * (1 - Self.buildDim * build.value)
             * exp2(Self.swellLight * swell - Self.windDownLight * wind)
         // A quiet part's shocks are weak, and its kick barely shows; a calm track has no
