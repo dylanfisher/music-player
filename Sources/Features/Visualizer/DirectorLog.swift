@@ -24,6 +24,14 @@ struct DirectorLog: Equatable {
         written += 1
     }
 
+    /// The lines written after the first `count` were, if the ring still holds all of them,
+    /// else nil.
+    func lines(after count: Int) -> [String]? {
+        let added = written - count
+        guard added >= 0, added <= ring.count else { return nil }
+        return Array(lines.suffix(added))
+    }
+
     /// The lines kept, oldest first.
     var lines: [String] {
         guard ring.count == Self.capacity else { return ring }
