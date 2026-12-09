@@ -309,6 +309,10 @@ struct FlockTrackTests {
         if let map = run.map {
             let plan = SongPlan(map: map, families: [], phraseBeats: 16)
             text += "map: \(plan.summary), from \(mapAt ?? 0) s\n"
+            text += String(
+                format: "map character: calm %.2f hard %.2f pace %.2f drops %.2f\n",
+                map.character.calm, map.character.hardness, map.character.pace,
+                map.character.drops)
             for (index, section) in map.sections.enumerated() {
                 text += String(
                     format: "  %2d %@ %@ intensity %.2f%@\n", index,

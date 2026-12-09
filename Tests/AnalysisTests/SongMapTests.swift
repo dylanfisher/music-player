@@ -15,7 +15,7 @@ private func sectionsTrack() -> SongAudio {
     audio.groove(bars: 16..<32, bpm: bpm, kick: 0.35, hat: 0.08)
     audio.tone(50, from: bar(16), to: bar(32), gain: 0.1)
     audio.pad(from: bar(32), to: bar(56), gain: 0.06)
-    audio.noise(from: bar(48), to: bar(56), startGain: 0.005, endGain: 0.12)
+    audio.noise(from: bar(48), to: bar(56), startGain: 0.005, endGain: 0.25)
     let beat = 60 / bpm
     for (bars, perBeat) in [(48..<52, 1), (52..<54, 2), (54..<56, 4)] {
         for step in (bars.lowerBound * 4 * perBeat)..<(bars.upperBound * 4 * perBeat) {
@@ -63,13 +63,14 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
     }
 }
 
-/// Two minutes of noise swelling and fading every 20 seconds keep no beat, have no drop and
-/// are calm.
+/// Two minutes of a pad swelling and fading every 20 seconds keep no beat, have no drop and
+/// are calm. (White noise isn't ambient: it gives an onset in some band every tenth of a
+/// second, where the owner's ambient tracks give two a second.)
 @Test func beatlessSwellsGiveNoGridAndACalmCharacter() {
     var audio = SongAudio(seconds: 120)
     for start in stride(from: 0.0, to: 120, by: 20) {
-        audio.noise(from: start, to: start + 10, startGain: 0.01, endGain: 0.08)
-        audio.noise(from: start + 10, to: start + 20, startGain: 0.08, endGain: 0.01)
+        audio.swell(from: start, to: start + 10, startGain: 0.05, endGain: 0.4)
+        audio.swell(from: start + 10, to: start + 20, startGain: 0.4, endGain: 0.05)
     }
     let map = audio.map
     #expect(map.beats == nil, "\(describe(map))")
@@ -141,10 +142,17 @@ func aClickTrainGivesItsTempoAndGrid(bpm: Double) throws {
 /// A calm track gets no drops, but the swell that climbs into its loudest part is an arrival.
 @Test func aSwellOfACalmTrackIsAnArrivalNotADrop() {
     var audio = SongAudio(seconds: 300)
-    audio.noise(from: 0, to: 80, startGain: 0.01, endGain: 0.01)
-    audio.noise(from: 80, to: 130, startGain: 0.01, endGain: 0.04)
-    audio.noise(from: 130, to: 200, startGain: 0.15, endGain: 0.15)
-    audio.noise(from: 200, to: 300, startGain: 0.01, endGain: 0.01)
+    audio.swell(from: 0, to: 80, startGain: 0.05, endGain: 0.05)
+    audio.swell(from: 80, to: 130, startGain: 0.05, endGain: 0.2)
+    audio.swell(from: 130, to: 200, startGain: 0.75, endGain: 0.75)
+    audio.swell(from: 200, to: 300, startGain: 0.05, endGain: 0.05)
+    // A soft hit at uneven gaps, under two a second as the owner's ambient tracks give,
+    // louder in the loud part.
+    var note = 0.25
+    for gap in Array(repeating: [0.4, 0.9, 0.6, 1.1, 0.7], count: 100).joined() where note < 300 {
+        audio.hat(at: note, gain: (130..<200).contains(note) ? 0.3 : 0.03)
+        note += gap
+    }
     let map = audio.map
     #expect(map.character.calm >= 0.6, "\(describe(map))")
     #expect(!map.sections.contains { $0.kind == .drop }, "\(describe(map))")
@@ -228,4 +236,37 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
             mix[index], lowest: range.lowest, highest: range.highest)
         #expect(abs(scaled - frames[index].intensity) < 0.03, "frame \(index)")
     }
+}
+
+/// A beat whose tempo drifts from 112 to 132 BPM and back, under swells a minute apart, as
+/// "Breathe" does: it may get no grid, but its hits make it not calm, and its intensity spans
+/// its swells (ADR 0248).
+@Test func aDriftingBeatWithSwellsIsNotCalm() {
+    var audio = SongAudio(seconds: 240)
+    var seconds = 0.3
+    while seconds < 239 {
+        let swell = 0.5 - 0.5 * cos(2 * .pi * seconds / 60)
+        audio.kick(at: seconds, gain: 0.1 + 0.6 * swell)
+        audio.hat(at: seconds + 0.12, gain: 0.03 + 0.1 * swell)
+        audio.hat(at: seconds + 0.25, gain: 0.03 + 0.1 * swell)
+        let bpm = 122 + 10 * sin(2 * .pi * seconds / 45)
+        seconds += 60 / bpm
+    }
+    audio.swell(from: 0, to: 240, startGain: 0.1, endGain: 0.1)
+    let map = audio.map
+    #expect(map.character.calm < 0.3, "\(describe(map))")
+    #expect(map.character.pace > 0.5, "\(describe(map))")
+    // At a swell's top and the trough after it.
+    #expect(
+        map.frame(at: 150).intensity - map.frame(at: 180).intensity > 0.5,
+        "\(map.frame(at: 150).intensity) \(map.frame(at: 180).intensity)")
+}
+
+/// A flat pad with no beat is calm and slow.
+@Test func aFlatPadIsCalmAndSlow() {
+    var audio = SongAudio(seconds: 120)
+    audio.swell(from: 0, to: 120, startGain: 0.3, endGain: 0.3)
+    let map = audio.map
+    #expect(map.character.calm > 0.8, "\(describe(map))")
+    #expect(map.character.pace < 0.1, "\(describe(map))")
 }

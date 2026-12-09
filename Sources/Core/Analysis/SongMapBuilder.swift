@@ -10,6 +10,9 @@ final class SongMapBuilder {
     /// an ambient track are dense but soft, and nearly none this hard, where hard techno has 4
     /// a second. Low onsets don't count: a loud drone's beating fires hard ones.
     static let hitFlux: Float = 0.5
+    /// The pulse under which an onset is a new one: as the director counts them, at 120
+    /// frames a second, where a pulse must rise by a half.
+    static let newOnsetBelow: Float = 0.5
     /// A track at least this calm has no drops: its rises are swells.
     static let calmWithoutDrops: Float = 0.6
     /// The share of the heard frames whose mix is the bottom of the intensity's range.
@@ -26,8 +29,11 @@ final class SongMapBuilder {
     private var lowSums: [Float] = []
     private var bandSums: [Float] = []
     private var hopCounts: [Int] = []
+    /// The onsets the live intensity counts: an onset whose group's pulse was under
+    /// `newOnsetBelow` the hop before, so a retrigger while it still rings isn't another.
     private var onsetCounts: [Int] = []
     private var hitCounts: [Int] = []
+    private var lastPulses = SIMD3<Float>.zero
     /// The low bands' flux of each hop, which the beat is found in.
     private var lowFlux: [Float] = []
 
@@ -80,9 +86,10 @@ final class SongMapBuilder {
         hopCounts[frame] += 1
         // An onset sets its pulse to exactly 1, which only decays after.
         for group in 0..<3 where features.onsets[group] == 1 {
-            onsetCounts[frame] += 1
+            if lastPulses[group] < Self.newOnsetBelow { onsetCounts[frame] += 1 }
             if group > 0, analyzer.flux[group] >= Self.hitFlux { hitCounts[frame] += 1 }
         }
+        lastPulses = features.onsets
     }
 
     /// The seconds into the track at which the analysis window of the `hop`th hop (counting
@@ -150,7 +157,7 @@ final class SongMapBuilder {
             lowFlux: lowFlux,
             firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
             hopSeconds: hopSeconds)
-        let calm = SongCharacter.calm(level: level, low: low, hitRate: hitRate, beats: beats)
+        let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
         let sections = SectionFinder.sections(
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
             hitRate: hitRate, frameSeconds: SongMap.frameSeconds,
@@ -159,8 +166,8 @@ final class SongMapBuilder {
             mergeShorterThan: calm < Self.calmWithoutDrops
                 ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds)
         let character = SongCharacter(
-            level: level, low: low, hitRate: hitRate, intensity: intensity, beats: beats,
-            sections: sections, calm: calm)
+            level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
+            intensity: intensity, beats: beats, sections: sections, calm: calm)
         let frames = (0..<count).map {
             SongMap.Frame(
                 intensity: intensity[$0], level: level[$0], low: low[$0], onsetRate: onsetRate[$0])

@@ -37,6 +37,9 @@ enum SectionFinder {
     /// An arrival rises as a drop does into a part this far above the track's median intensity,
     /// with no need of hits or a jump: a swell of a calm track.
     static let arrivalAboveMedian: Float = 0.2
+    /// The most an arrival needs, so a track that is loud most of the time still has its
+    /// peaks: "Breathe" spends half its length above 0.68 (ADR 0248).
+    static let arrivalCeiling: Float = 0.7
     /// A drop has this many hits a second: a swell of an ambient texture is no drop.
     static let dropHits: Float = 0.5
     /// A build rises this far from its start to its end.
@@ -139,7 +142,8 @@ enum SectionFinder {
         let median = intensity.sorted()[count / 2]
         let arrivals = sections.indices.filter {
             sections[$0].kind != .drop && sections[$0].rise >= dropRise
-                && sections[$0].intensity >= max(dropIntensity, median + arrivalAboveMedian)
+                && sections[$0].intensity
+                    >= max(dropIntensity, min(median + arrivalAboveMedian, arrivalCeiling))
         }.sorted { sections[$0].rise > sections[$1].rise }
         for (rank, index) in arrivals.enumerated() { sections[index].arrivalRank = rank + 1 }
         let trim = Int(profileTrimSeconds / frameSeconds)

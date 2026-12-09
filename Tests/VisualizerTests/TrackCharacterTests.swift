@@ -56,6 +56,26 @@ import Testing
         #expect(character.traits.hardness > 0.6, "\(character.traits)")
     }
 
+    /// An ambient track's louder minutes stay slow; a track that isn't calm runs at full pace
+    /// in the same loud passage (ADR 0248).
+    @Test func aCalmTracksLouderMinutesStaySlow() {
+        func paceScale(calm: Float) -> Float {
+            var character = TrackCharacter()
+            character.start(nil)
+            let mapped = TrackCharacter.Traits(hardness: 0.3, pace: 0.1, drops: 0, calm: calm)
+            let heard = TrackCharacter.Heard(
+                onsetRate: 2, isLocked: false, bpm: 120, level: 0.9, low: 0.75, span: 0.3,
+                drops: 0)
+            for _ in 0..<600 {
+                character.advance(
+                    heard, fast: 0.65, slowing: 0.6, beatSeconds: 0.5, mapped: mapped, dt: 0.1)
+            }
+            return character.paceScale
+        }
+        #expect(paceScale(calm: 0.87) < 0.5)
+        #expect(paceScale(calm: 0.05) > 0.99)
+    }
+
     /// A calm word before a dance genre makes it calmer than the genre alone.
     @Test func dubTechnoIsCalmerThanTechno() {
         func calm(_ genre: String) -> Float {

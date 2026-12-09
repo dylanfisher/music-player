@@ -257,3 +257,43 @@ has them set, besides copying, pasting and presets. This replaces ADR 0245's
   | M3 Max, M4 Max | 3,000,000 |
   | M5 Max | 4,000,000 |
   | M5 Ultra | 5,000,000 |
+
+## Breathe's pace (99i2)
+
+After 99i the map read Vapourspace's "Breathe" calm 0.78 and it moved at a sixth of its 99h2
+pace: the map's calm counted a missing beat grid as no beat (its tempo drifts, so it has none)
+and counted only hard hits, of which it has few. Two causes, both in the map:
+
+- **The map counted onsets the live intensity doesn't.** It counted every hop whose pulse was
+  set, so a ringing texture's retriggers gave 11 to 23 onsets a second on every track and the
+  rate said nothing. It now counts an onset only when its group's pulse was under a half the
+  hop before, as the director counts them at 120 frames a second: "Breathe" 6.9 a second,
+  Powder Fog 1.9, the untitled track 3.0, the Liebing remix 12.8, matching the live rates. The
+  map's intensity mix uses that rate too, so the live intensity, scaled on the map's range, is
+  scaled on the same mix; before, the map's mix sat higher and the live intensity read low.
+- **Calm and pace no longer need a grid.** The map's calm is the live measure's over the whole
+  track: 0.8 × (1 − busy, from 2.5 to 5.5 onsets a second) + 0.1 × quiet level + 0.1 × little
+  bass. Its pace is the live one's too: the tempo when a grid holds, by its confidence, and the
+  onset rate, scaled by how busy. The constants are shared with `TrackCharacter`.
+
+Tried and dropped: a windowed low-band periodicity, a beat without one tempo. "Breathe" scored
+0.18, below Powder Fog's 0.47 and the untitled track's 1.0, which pulses slowly; and the
+intensity's range, which was 0.89 for "Breathe" and 0.88 for Powder Fog.
+
+The director keeps "how calm" and "how fast now" apart: the calm slows the motion, and the
+fast intensity wakes it, but the calmer the track the higher it must come (the waking range
+moves up by 0.4 × the calm's slowing), so an ambient track's louder minutes stay slow while a
+track that only leans calm still surges. An arrival needs at most 0.7 intensity, not always
+0.2 over the median, since "Breathe" spends half its length over 0.68.
+
+| Track | calm (map) | top speed p50 / p95 | bursts, swells, comets |
+|---|---|---|---|
+| Breathe, 99h2 | – | 0.63 / – | 4 bursts |
+| Breathe, 99i | 0.78 | 0.11 / 0.51 | 0, swells 202 s and 329 s, 0 |
+| Breathe, now | 0.05 | 0.49 / 0.89 | 0, swells 202 s and 329 s, 5 |
+| Powder Fog, 99i / now | 0.85 / 0.87 | 0.06 / 0.09, 0.08 / 0.09 | none / none |
+| Untitled, 99i / now | 0.62 / 0.74 | 0.12 / 0.15, 0.08 / 0.12 | swell 32:55, 0, 0 / none |
+| Liebing, 99i / now | 0.10 / 0.00 | 0.87 / 1.07, 0.92 / 1.12 | bursts 16.8 s, 308.3 s; 12 / 8 comets |
+
+"Breathe"'s quiet passage, 174 to 202 s, moves at 0.17 to 0.20 against 0.45 to 0.75 around it.
+It stays drop-less: it has 0.28 hard hits a second, under a drop's 0.5.

@@ -4,10 +4,10 @@ import StrictKeys
 /// What kind of music a whole track is, each measure 0 to 1, from its map (ADR 0249): known
 /// from the first second of playing, where the live measures take tens of seconds.
 package struct SongCharacter: Sendable, Equatable, Codable {
-    /// Few hits, no steady beat, a low level and little bass, as the visualizer's `Calm` scores
-    /// a moment; here over the whole track, counting only hard onsets, since an ambient texture
-    /// flickers with soft ones, and leaning on them and the beat more than on the level, since
-    /// a loud drone is still calm.
+    /// Few onsets, a low level and little bass, as the visualizer's `TrackCharacter` scores
+    /// what it hears; here over the whole track. The onsets are those the director would count
+    /// as new, not every retrigger of a ringing texture, and nothing here needs a steady beat:
+    /// a track whose tempo drifts gets no grid but still has its hits (ADR 0248).
     package var calm: Float
     /// Heavy low bands and dense hits in its intense parts, on a steady beat.
     package var hardness: Float
@@ -16,9 +16,11 @@ package struct SongCharacter: Sendable, Equatable, Codable {
     /// How fast it goes: the tempo, and the hits a second.
     package var pace: Float
 
-    /// The hits a second at which the music isn't calm at all, and `Calm`'s level and low bands
-    /// that go from calm to not (ADR 0247).
-    static let busyHits: Float = 3
+    /// The new onsets a second between which the music goes from calm to busy, and the level
+    /// and low bands that go from calm to not (ADR 0247, 0248). On the owner's tracks the
+    /// onset rate is what tells ambient from the rest: the ambient tracks are mastered as
+    /// loud, with as much bass, as the swelling one.
+    package static let busyOnsets: ClosedRange<Float> = 2.5...5.5
     package static let quietLevel: ClosedRange<Float> = 0.55...0.8
     package static let quietLow: ClosedRange<Float> = 0.35...0.7
     /// The low bands and hits a second of the intense parts that go from soft to hard.
@@ -26,9 +28,9 @@ package struct SongCharacter: Sendable, Equatable, Codable {
     static let hardHits: ClosedRange<Float> = 1...4
     /// The largest drop's rise that goes from none to one that matters most.
     static let dropRise: ClosedRange<Float> = 0.15...0.5
-    /// The tempos and hits a second that go from slow to fast.
-    static let paceBPM: ClosedRange<Float> = 70...180
-    static let paceHits: ClosedRange<Float> = 0.25...5
+    /// The tempos and new onsets a second that go from slow to fast.
+    package static let paceBPM: ClosedRange<Float> = 80...160
+    package static let paceOnsets: ClosedRange<Float> = 0.5...8
     /// The intensity over which a frame is one of the intense parts.
     static let intenseFrom: Float = 0.5
 
@@ -58,8 +60,8 @@ package struct SongCharacter: Sendable, Equatable, Codable {
     /// intensity, its beat, its sections and its `calm`. Silent frames say nothing and are left
     /// out.
     init(
-        level: [Float], low: [Float], hitRate: [Float], intensity: [Float], beats: BeatGrid?,
-        sections: [SongSection], calm: Float
+        level: [Float], low: [Float], hitRate: [Float], onsetRate: [Float],
+        intensity: [Float], beats: BeatGrid?, sections: [SongSection], calm: Float
     ) {
         let heard = Self.heard(level)
         let locked: Float = beats.map { $0.confidence } ?? 0
@@ -72,19 +74,20 @@ package struct SongCharacter: Sendable, Equatable, Codable {
         drops = Self.smooth(
             sections.filter { $0.kind == .drop }.map(\.rise).max() ?? 0, Self.dropRise)
         let tempo = beats.map { Self.smooth(Float($0.bpm), Self.paceBPM) } ?? 0
-        let rate = Self.mean(hitRate, heard)
-        pace = 0.5 * locked * tempo + (1 - 0.5 * locked) * Self.smooth(rate, Self.paceHits)
+        let rate = Self.mean(onsetRate, heard)
+        let onsets = Self.smooth(rate, Self.paceOnsets)
+        pace =
+            (locked * (0.6 * tempo + 0.4 * onsets) + (1 - locked) * onsets)
+            * (0.3 + 0.7 * Self.smooth(rate, Self.busyOnsets))
     }
 
-    /// The `calm` of a track from its frames' level, low bands' mean and hits a second, and its
-    /// beat, which the sections need before the rest of the character.
-    static func calm(level: [Float], low: [Float], hitRate: [Float], beats: BeatGrid?) -> Float {
+    /// The `calm` of a track from its frames' level, low bands' mean and new onsets a second,
+    /// which the sections need before the rest of the character.
+    static func calm(level: [Float], low: [Float], onsetRate: [Float]) -> Float {
         let heard = heard(level)
-        let locked: Float = beats.map { $0.confidence } ?? 0
-        let sparse = 1 - min(mean(hitRate, heard) / busyHits, 1)
-        return 0.4 * sparse + 0.35 * (1 - locked)
-            + 0.1 * (1 - smooth(mean(level, heard), quietLevel))
-            + 0.15 * (1 - smooth(mean(low, heard), quietLow))
+        let busy = smooth(mean(onsetRate, heard), busyOnsets)
+        return 0.8 * (1 - busy) + 0.1 * (1 - smooth(mean(level, heard), quietLevel))
+            + 0.1 * (1 - smooth(mean(low, heard), quietLow))
     }
 
     private static func heard(_ level: [Float]) -> [Int] {

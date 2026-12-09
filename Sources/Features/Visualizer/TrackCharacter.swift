@@ -108,7 +108,7 @@ struct TrackCharacter {
     /// 0.76), but give 1.7 and 2.4 onsets a second against its 6.7 and hard techno's 12.8.
     /// Busy music is what can be hard or fast at all; a locked tempo says nothing of calm,
     /// since a slow drone's pulse locks it too.
-    static let busyOnsets: ClosedRange<Float> = 2.5...5.5
+    static let busyOnsets = SongCharacter.busyOnsets
     /// Between these the level and the low bands go from calm to not.
     static let quietLevel = SongCharacter.quietLevel
     static let quietLow = SongCharacter.quietLow
@@ -119,15 +119,18 @@ struct TrackCharacter {
     static let hardOnsets: ClosedRange<Float> = 4...12
     static let hardBPM: ClosedRange<Float> = 115...140
     /// Between these a locked tempo and the onset rate go from slow to fast.
-    static let paceBPM: ClosedRange<Float> = 80...160
-    static let paceOnsets: ClosedRange<Float> = 0.5...8
+    static let paceBPM = SongCharacter.paceBPM
+    static let paceOnsets = SongCharacter.paceOnsets
     /// Between these the intensity's span, and up to `dropsHeard` drops, make drops matter.
     static let dropSpan: ClosedRange<Float> = 0.1...0.35
     static let dropsHeard: Float = 3
     /// The calm from which the motion starts to slow, and where it is fully slowed.
     static let slowing: ClosedRange<Float> = 0.45...0.75
     /// The fast intensity over which the calm stops slowing the motion: the music came back.
+    /// The calmer the track, the higher it must come, so an ambient track's louder minutes
+    /// stay slow while a track that only leans calm still surges with its swells (ADR 0248).
     static let waking: ClosedRange<Float> = 0.5...0.8
+    static let calmWaking: Float = 0.4
 
     /// What the tags said, nil for nothing known, and the families they named.
     private(set) var prior: Traits?
@@ -202,7 +205,11 @@ struct TrackCharacter {
             traits.drops += (sound.drops - traits.drops) * SongCues.share(dt, seconds)
             traits.calm += (sound.calm - traits.calm) * share
         }
-        let awake = 1 - Self.smooth(fast, Self.waking)
+        let raised = Self.calmWaking * Self.smooth(traits.calm, Self.slowing)
+        let awake =
+            1
+            - Self.smooth(
+                fast, (Self.waking.lowerBound + raised)...(Self.waking.upperBound + raised))
         let target = 1 - slowing * Self.smooth(traits.calm, Self.slowing) * awake
         let seconds = target > paceScale ? Self.returnBeats * beatSeconds : Self.slowSeconds
         paceScale += (target - paceScale) * SongCues.share(dt, seconds)

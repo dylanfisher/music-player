@@ -70,6 +70,18 @@ struct SongAudio {
         for hz in [220.0, 277.2, 329.6] { tone(hz, from: start, to: end, gain: gain / 3) }
     }
 
+    /// A pad with a low tone under it whose gain goes from `startGain` to `endGain`, with no
+    /// onset: an ambient swell, which gives the analysis a level and low bands but no hits.
+    mutating func swell(from start: Double, to end: Double, startGain: Double, endGain: Double) {
+        for hz in [55.0, 220.0, 277.2, 329.6] {
+            add(at: start, length: end - start) { t in
+                let fade = min(1, t / 0.01, (end - start - t) / 0.01)
+                let gain = startGain + (endGain - startGain) * t / (end - start)
+                return gain / 4 * fade * sin(2 * .pi * hz * t)
+            }
+        }
+    }
+
     /// White noise whose gain goes from `startGain` to `endGain`.
     mutating func noise(from start: Double, to end: Double, startGain: Double, endGain: Double) {
         var random = random
