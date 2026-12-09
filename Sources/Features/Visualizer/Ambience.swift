@@ -79,8 +79,9 @@ struct Ambience {
     static let widest: Float = 0.45
     static let formationGive: Float = 0.75
     static let closer: Float = 0.8
-    /// The stops of light a fully sparse calm frame gains, and how fast it follows.
-    static let sparseLight: Float = 1
+    /// The stops of light a calm frame gains, fully sparse or fully pushed wide, since the push
+    /// spreads the same light over about three times the room; and how fast it follows.
+    static let sparseLight: Float = 1.5
     static let sparseSeconds: Float = 4
     /// Trails come in over `trailRise` seconds once the flock is slow enough, and go over
     /// `trailFall`. A trail's light against its particle's.
@@ -175,7 +176,7 @@ struct Ambience {
         frame.distance = 1 - Self.closer * gate * frame.fill
         frame.formationPull =
             (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull))
-        frame.light = exp2(Self.sparseLight * gate * frame.sparse)
+        frame.light = exp2(Self.sparseLight * gate * max(frame.sparse, frame.fill))
 
         // Slow trails come in while the flock is slower than the speed they end at.
         let slow =

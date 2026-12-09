@@ -122,7 +122,7 @@ import simd
             #expect(abs(frame.fill - last.fill) < 0.001 && abs(frame.light - last.light) < 0.01)
             last = frame
         }
-        #expect(last.fill > 0.9 && last.reach > 1.25 && last.light > 1.5)
+        #expect(last.fill > 0.9 && last.reach > 1.4 && last.light > 2.5)
         #expect(last.formationPull < 0.4)
         for _ in 0..<(300 * 2) {
             last = ambience.step(dt: 0.5, calm: 0.9, topSpeed: 0.08, lit: 0.98, base: base)
