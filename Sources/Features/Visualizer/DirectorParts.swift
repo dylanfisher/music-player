@@ -1,4 +1,40 @@
 extension Director {
+    /// A return (ADR 0248): the lull, what `lullHeld` of the last `lullBeats` beats' fast
+    /// intensity stayed under, at least `lullDepth` under it now, and `returnJump` risen over
+    /// the last `returnBeats`, not in a track's first `lullSeconds`, while its range is still
+    /// being found. On the owner's tracks
+    /// this is the hard reference track's kick back after its breakdown and the swelling one's returns from
+    /// its valleys, and not a slow swell or a dip of a few seconds.
+    static let lullBeats = 32
+    static let lullHeld = 24
+    static let lullDepth: Float = 0.2
+    static let returnBeats = 4
+    static let returnJump: Float = 0.2
+    static let lullSeconds: Float = 30
+    /// With the song's map (ADR 0249): a planned drop's burst where the genre is known for
+    /// its drops is this much larger and cuts to its new look in a beat; the kick before the
+    /// section the strongest material is held for is this share of its weight; a long
+    /// section changes look on a phrase's downbeat after between `slowestLook` and
+    /// `fastestLook` seconds, by the pace, and a calm track's never does.
+    static let dropLedBurst: Float = 1.4
+    static let heldKick: Float = 0.8
+    static let slowestLook: Float = 120
+    static let fastestLook: Float = 30
+    /// A swell rises over `swellRiseSeconds` and fades over `swellSeconds`; at its full size
+    /// it widens the spread by `swellSpread` and raises the light and top speed by the stops.
+    static let swellRiseSeconds: Float = 1
+    static let swellSeconds: Float = 6
+    static let swellSpread: Float = 0.3
+    static let swellLight: Float = 0.8
+    static let swellSpeed: Float = 0.5
+    /// Over a faded ending the top speed falls by up to this share, the light by up to this
+    /// many stops, and the spread widens by up to this much.
+    static let windDownSpeed: Float = 0.5
+    static let windDownLight: Float = 1
+    static let windDownSpread: Float = 0.3
+}
+
+extension Director {
     /// The value of `rank`, counted from 0 at the lowest, in `values`. By counting, since
     /// sorting a copy would allocate on the draw path.
     static func ranked(_ rank: Int, in values: [Float]) -> Float {
