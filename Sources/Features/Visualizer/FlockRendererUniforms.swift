@@ -298,8 +298,13 @@ extension FlockRenderer {
     ) -> SIMD3<Float> {
         let clip = viewProjection * SIMD4(center.x, center.y, center.z, 1)
         guard clip.w > nearPlane else { return .zero }
+        // Row 1 of viewProjection is `(1 / tan(fovY / 2)) * cameraUp`; its length is the
+        // vertical projection scale at every orientation, including overhead and inverted.
+        let yScale = simd_length(
+            SIMD3(
+                viewProjection.columns.0.y, viewProjection.columns.1.y, viewProjection.columns.2.y))
         return SIMD3(
             (clip.x / clip.w * 0.5 + 0.5) * width, (0.5 - clip.y / clip.w * 0.5) * height,
-            center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
+            center.w * yScale * 0.5 * height / clip.w)
     }
 }
