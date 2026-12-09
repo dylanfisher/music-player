@@ -178,3 +178,25 @@ Still reading wrong: the remix locks only once its kick enters at 0:17, and its 
 read as columns under the kick. "Breathe"'s burst at 2:08 sits on a slow build, not a plain
 change. A director held to rings around a ring of orbs still dips under the clump line about
 three times in two and a half minutes of hard techno, so that test allows three.
+
+## After the 99h2 review (99i)
+
+- A new track starts the beat clock over (its lock, onsets, votes and time), and the lull
+  samples, the burst spacing and the comeback with it.
+- Locked, the clock lets the lock go after 64 beats with no low onset: a breakdown of 32 still
+  keeps the count for its drop, a passage with no beat no longer runs the old tempo on.
+- Votes on the tempo run at most every 0.15 s; each tries every beat length against every
+  pair of onsets, and dense hats had asked for one every few frames.
+- The lull is sampled a beat apart at any frame rate: the remainder past each beat carries.
+- The character follows the sound over half as long as it has been heard, up to two minutes,
+  so an hour-long mix still moves.
+- A calm word before a dance genre ("Dub Techno", "Ambient House") adds its family, so the
+  prior is calmer than the genre's alone; "Drone Metal" is still metal.
+- A review read the votes as locking a 70 to 90 BPM kick at its double. Run, they don't: four
+  agreeing intervals lock the slow tempo first, and the tempo test now covers 75 and 85 BPM.
+- Held to rings, hard techno still dips under the clump line about three times in 150 s, at
+  the limit of that test. Loud music tightens the spread to none, so the unclump's spread
+  can't act and only a passing comet answers; the dips follow the rings formation over
+  several orb arrangements (ring, line, a solid of five), not one. Keeping ring and line from
+  the rings formation, changing the arrangement on a clump, and holding the loosening's
+  spread over the loud tightening each left three or more, so none was kept.
