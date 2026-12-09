@@ -8,13 +8,13 @@ package struct SongCharacter: Sendable, Equatable, Codable {
     /// a moment; here over the whole track, counting only hard onsets, since an ambient texture
     /// flickers with soft ones, and leaning on them and the beat more than on the level, since
     /// a loud drone is still calm.
-    var calm: Float
+    package var calm: Float
     /// Heavy low bands and dense hits in its intense parts, on a steady beat.
-    var hardness: Float
+    package var hardness: Float
     /// How large its largest drop is.
-    var drops: Float
+    package var drops: Float
     /// How fast it goes: the tempo, and the hits a second.
-    var pace: Float
+    package var pace: Float
 
     /// The hits a second at which the music isn't calm at all, and `Calm`'s level and low bands
     /// that go from calm to not (ADR 0247).
@@ -36,7 +36,7 @@ package struct SongCharacter: Sendable, Equatable, Codable {
         case calm, hardness, drops, pace
     }
 
-    init(calm: Float, hardness: Float, drops: Float, pace: Float) {
+    package init(calm: Float, hardness: Float, drops: Float, pace: Float) {
         self.calm = calm
         self.hardness = hardness
         self.drops = drops

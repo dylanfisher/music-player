@@ -4,7 +4,7 @@ import StrictKeys
 /// One part of a song as its map sees it (ADR 0249): where it starts and ends, what kind of
 /// part it is, how intense it is, and whether it brings back an earlier part.
 public struct SongSection: Sendable, Equatable, Codable {
-    enum Kind: String, Sendable, Codable, CaseIterable {
+    package enum Kind: String, Sendable, Codable, CaseIterable {
         /// The first part, quieter than what follows.
         case intro
         /// Rising across itself into a more intense part.
@@ -19,28 +19,28 @@ public struct SongSection: Sendable, Equatable, Codable {
         case outro
     }
 
-    var startSeconds: Double
-    var endSeconds: Double
-    var kind: Kind
+    package var startSeconds: Double
+    package var endSeconds: Double
+    package var kind: Kind
     /// The section's mean intensity, 0 to 1.
-    var intensity: Float
+    package var intensity: Float
     /// How far the intensity rises into it: its first seconds over the quietest point since the
     /// music was last nearly as intense as this part; 0 when it was just before.
-    var rise: Float
+    package var rise: Float
     /// For a drop, its place among the track's drops by `rise`, 1 for the largest.
-    var dropRank: Int?
+    package var dropRank: Int?
     /// For a section that isn't a drop but rises into a part well above the track's median
     /// intensity, as a swell of a calm track does, its place among those by `rise`, 1 for the
     /// largest. A drop is the same rise with hits and a jump, so it has no arrival rank.
-    var arrivalRank: Int?
+    package var arrivalRank: Int?
     /// The earlier section whose band profile this one repeats, by its index.
-    var returnOf: Int?
+    package var returnOf: Int?
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case startSeconds, endSeconds, kind, intensity, rise, dropRank, arrivalRank, returnOf
     }
 
-    init(
+    package init(
         startSeconds: Double, endSeconds: Double, kind: Kind, intensity: Float, rise: Float,
         dropRank: Int? = nil, arrivalRank: Int? = nil, returnOf: Int? = nil
     ) {

@@ -45,18 +45,18 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     static let peakOverMean: Float = 2
     static let meanSeconds = 4.0
 
-    var firstSeconds: Double
-    var beatSeconds: Double
-    var count: Int
+    package var firstSeconds: Double
+    package var beatSeconds: Double
+    package var count: Int
     /// From 0 for onsets that land on the grid no more often than by chance to 1 for all of them.
-    var confidence: Float
+    package var confidence: Float
 
-    var bpm: Double { 60 / beatSeconds }
+    package var bpm: Double { 60 / beatSeconds }
 
-    func seconds(ofBeat index: Int) -> Double { firstSeconds + Double(index) * beatSeconds }
+    package func seconds(ofBeat index: Int) -> Double { firstSeconds + Double(index) * beatSeconds }
 
     /// The beat nearest `seconds`, within the grid.
-    func nearestBeat(to seconds: Double) -> Int {
+    package func nearestBeat(to seconds: Double) -> Int {
         min(max(Int(((seconds - firstSeconds) / beatSeconds).rounded()), 0), count - 1)
     }
 
@@ -64,7 +64,7 @@ package struct BeatGrid: Sendable, Equatable, Codable {
         case firstSeconds, beatSeconds, count, confidence
     }
 
-    init(firstSeconds: Double, beatSeconds: Double, count: Int, confidence: Float) {
+    package init(firstSeconds: Double, beatSeconds: Double, count: Int, confidence: Float) {
         self.firstSeconds = firstSeconds
         self.beatSeconds = beatSeconds
         self.count = count

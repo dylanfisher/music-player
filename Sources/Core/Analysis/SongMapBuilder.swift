@@ -123,22 +123,15 @@ final class SongMapBuilder {
             onsets[frame] = Float(onsetCounts[frame])
             hits[frame] = Float(hitCounts[frame])
         }
-        let radius = Int(Double(IntensityMix.smoothingSeconds) * SongMap.framesPerSecond / 2)
+        let radius = Self.smoothingRadius
         let onsetRate = centeredMean(onsets, radius: radius).map {
             $0 * Float(SongMap.framesPerSecond)
         }
         let hitRate = centeredMean(hits, radius: radius).map { $0 * Float(SongMap.framesPerSecond) }
         let smoothLevel = centeredMean(level, radius: radius)
         let smoothLow = centeredMean(low, radius: radius)
-        let mix = (0..<count).map {
-            IntensityMix.mix(level: smoothLevel[$0], low: smoothLow[$0], onsetRate: onsetRate[$0])
-        }
-        let heard = (0..<count).filter { level[$0] >= IntensityMix.silentLevel }
-        // The quietest twentieth of what's heard reads as the bottom, so a fade in or out isn't
-        // the range, which would leave the whole song at the top of it.
-        let sorted = heard.map { mix[$0] }.sorted()
-        let lowest = sorted.isEmpty ? 0 : sorted[Int(Self.bottomShare * Double(sorted.count - 1))]
-        let highest = sorted.last ?? 0
+        let mix = Self.mixes(smoothLevel: smoothLevel, smoothLow: smoothLow, onsetRate: onsetRate)
+        let (lowest, highest) = Self.mixRange(mix, level: level)
         let intensity = (0..<count).map { frame in
             level[frame] < IntensityMix.silentLevel
                 ? 0 : IntensityMix.scaled(mix[frame], lowest: lowest, highest: highest)
@@ -175,6 +168,30 @@ final class SongMapBuilder {
         return SongMap(
             durationSeconds: durationSeconds, frames: frames, beats: beats, sections: sections,
             character: character)
+    }
+}
+
+extension SongMapBuilder {
+    /// The radius, in frames, of the 3 s the level and low bands are averaged over.
+    static var smoothingRadius: Int {
+        Int(Double(IntensityMix.smoothingSeconds) * SongMap.framesPerSecond / 2)
+    }
+
+    /// The intensity's mix of each frame from its averaged level and low bands and onset rate.
+    static func mixes(smoothLevel: [Float], smoothLow: [Float], onsetRate: [Float]) -> [Float] {
+        smoothLevel.indices.map {
+            IntensityMix.mix(level: smoothLevel[$0], low: smoothLow[$0], onsetRate: onsetRate[$0])
+        }
+    }
+
+    /// The bottom and top of the mix over the frames `level` hears. The quietest twentieth of
+    /// what's heard reads as the bottom, so a fade in or out isn't the range, which would leave
+    /// the whole song at the top of it.
+    static func mixRange(_ mix: [Float], level: [Float]) -> (lowest: Float, highest: Float) {
+        let sorted = mix.indices.filter { level[$0] >= IntensityMix.silentLevel }.map { mix[$0] }
+            .sorted()
+        let lowest = sorted.isEmpty ? 0 : sorted[Int(bottomShare * Double(sorted.count - 1))]
+        return (lowest, sorted.last ?? 0)
     }
 }
 

@@ -210,3 +210,22 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     #expect(map.frame(at: -.infinity) == map.frame(0))
     #expect(map.frame(at: 1e300) == map.frame(map.frameCount - 1))
 }
+
+/// The range a map gives a live measure scales its own frames' mix to the intensity it holds.
+@Test func theMixRangeScalesTheFramesToTheirIntensity() {
+    let map = sectionsTrack().map
+    let range = map.mixRange
+    let radius = SongMapBuilder.smoothingRadius
+    let frames = (0..<map.frameCount).map(map.frame)
+    let mix = SongMapBuilder.mixes(
+        smoothLevel: centeredMean(frames.map(\.level), radius: radius),
+        smoothLow: centeredMean(frames.map(\.low), radius: radius),
+        onsetRate: frames.map(\.onsetRate))
+    #expect(range.highest > range.lowest)
+    for index in stride(from: 0, to: frames.count, by: 50)
+    where frames[index].level >= IntensityMix.silentLevel {
+        let scaled = IntensityMix.scaled(
+            mix[index], lowest: range.lowest, highest: range.highest)
+        #expect(abs(scaled - frames[index].intensity) < 0.03, "frame \(index)")
+    }
+}

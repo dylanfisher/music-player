@@ -15,21 +15,21 @@ public struct SongMap: Sendable, Equatable, Codable {
     static let onsetRateStep: Float = 0.1
 
     /// The values of one frame, the level, low bands and intensity from 0 to 1.
-    struct Frame: Equatable {
-        var intensity: Float
-        var level: Float
-        var low: Float
-        var onsetRate: Float
+    package struct Frame: Equatable {
+        package var intensity: Float
+        package var level: Float
+        package var low: Float
+        package var onsetRate: Float
     }
 
-    var durationSeconds: Double
+    package var durationSeconds: Double
     private var intensityCodes: [UInt8]
     private var levelCodes: [UInt8]
     private var lowCodes: [UInt8]
     private var onsetRateCodes: [UInt8]
-    var beats: BeatGrid?
+    package var beats: BeatGrid?
     public internal(set) var sections: [SongSection]
-    var character: SongCharacter
+    package var character: SongCharacter
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
@@ -66,14 +66,27 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     /// The frame `seconds` into the track falls in, the first or last outside it. A time that
     /// isn't a number gives the first frame: this is read on the draw path, which can't fail.
-    func frame(at seconds: Double) -> Frame {
+    package func frame(at seconds: Double) -> Frame {
         guard !seconds.isNaN else { return frame(0) }
         return frame(Int(min(max(seconds * Self.framesPerSecond, 0), Double(frameCount - 1))))
     }
 
     /// The section `seconds` into the track falls in, by its index.
-    func section(at seconds: Double) -> Int {
+    package func section(at seconds: Double) -> Int {
         sections.lastIndex { $0.startSeconds <= seconds } ?? 0
+    }
+
+    /// The bottom and top of the intensity's mix over the whole track, between which its
+    /// intensity is scaled, so a live measure can be scaled the same way from its first second.
+    package var mixRange: (lowest: Float, highest: Float) {
+        let frames = (0..<frameCount).map(frame)
+        let level = frames.map(\.level)
+        let radius = SongMapBuilder.smoothingRadius
+        let mix = SongMapBuilder.mixes(
+            smoothLevel: centeredMean(level, radius: radius),
+            smoothLow: centeredMean(frames.map(\.low), radius: radius),
+            onsetRate: frames.map(\.onsetRate))
+        return SongMapBuilder.mixRange(mix, level: level)
     }
 
     private static func code(_ value: Float) -> UInt8 {
