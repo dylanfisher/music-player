@@ -149,6 +149,11 @@ struct Director {
     private(set) var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
     private(set) var ambience = Ambience(seed: 1)
+    /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
+    private var cuts = CameraCuts(seed: 1)
+    private(set) var melody = Melody()
+    /// The palette the melody's took over from, to go back to.
+    private var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
     private(set) var plan: SongPlan?
     /// Whether the last step planned from the map, for the log.
@@ -247,6 +252,7 @@ struct Director {
     init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
         random = SeededRandom(seed: seed)
         ambience = Ambience(seed: seed)
+        cuts = CameraCuts(seed: seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
@@ -263,6 +269,7 @@ struct Director {
         if let seed {
             random = SeededRandom(seed: seed)
             ambience.reseed(seed)
+            cuts = CameraCuts(seed: seed)
         }
         intensity.startTrack()
         cues = SongCues()
@@ -883,6 +890,17 @@ struct Director {
             selfStir: base.float(.selfStir) * exp2(depth * 1.2 * w2(13)),
             strobe: 1 + base.float(.strobe) * shownCut, orbsAtOnce: orbsAtOnce)
         orbsAtOnce = false
+        direction.camera = cuts.step(
+            dt: dt,
+            moment: CameraCuts.Moment(
+                downbeat: began && clock.beats % phraseBeats == 0 || planned.entered != nil,
+                sectionStart: planned.entered != nil,
+                burst: direction.burst > 0 || direction.comet > 0,
+                beatsSinceBurst: sinceBurst / beat, preparation: build.value,
+                hardness: shown.hardness, calm: shown.calm), rate: base.float(.cameraCuts))
+        if direction.camera.cut { note("camera cut") }
+        followMelody(features, dt: dt, base: base)
+        direction.melodyHue = melody.hue
         direction.spin = spin.value
         direction.flow = flow.value
         return direction
@@ -899,6 +917,26 @@ struct Director {
         lookBeat = clock.beats
         sinceLook = 0
         note("look: \(looks.look.description), \(reason.rawValue)")
+    }
+
+    /// Hears the melody, and brings its palette in or takes it out as `Melody` asks, unless
+    /// the panel fixes the palette.
+    private mutating func followMelody(_ features: LiveFeatures, dt: Float, base: TuningValues) {
+        let inUse = looks.look.palette == .melody
+        let change = melody.step(
+            features, dt: dt, order: base.choice(.melodyOrder, as: Melody.Order.self),
+            inUse: inUse, perHour: base.float(.melodyColor))
+        guard let change, LookFrame.fixedLook(base).palette == .director else { return }
+        if change == .enter {
+            beforeMelody = looks.look.palette
+            looks.usePalette(.melody, over: Self.melodyFade)
+        } else {
+            looks.usePalette(beforeMelody, over: Self.melodyFade)
+        }
+        note(
+            String(
+                format: "melody palette %@, confidence %.2f", change == .enter ? "in" : "out",
+                melody.confidence))
     }
 
     /// N in the window: the next look, every axis the director picks, over a beat.

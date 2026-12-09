@@ -303,7 +303,8 @@ enum FlockShaders {
 
         // A particle's color in palette `index` (`Palette`'s order past the director): the
         // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
-        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads.
+        // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads; mono
+        // with the melody's hue.
         // `rate` is its speed over the top speed, unclamped, since the soft limits and the
         // hits let most of the flock past the top.
         static float3 paletteColor(uint index, float3 orbHue, float rate, float crowd,
@@ -328,6 +329,9 @@ enum FlockShaders {
                 float3 ramp = saturate(float3(0.35 + t, t - 1.0, t - 2.0));
                 return ramp * ramp;
             }
+            case 6:
+                // Mono's, the few in the melody's hue.
+                return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
             case 5: {
                 float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
                     + 0.15 * velocity.y / (length(velocity) + 1e-4);

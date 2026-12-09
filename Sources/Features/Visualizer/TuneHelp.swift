@@ -237,6 +237,23 @@ extension Tune {
         case .ambientHold:
             "The longest a calm track keeps one look before the director changes part of it. "
                 + "The hold itself wanders around this."
+        case .hazeBanks:
+            "How hard a calm track's haze gathers into banks: a few large dense places that "
+                + "slide and change over minutes, with thin veils between. 0 leaves it even."
+        case .cameraCuts:
+            "How often hard music's camera cuts, in one frame, to another side, height or "
+                + "distance on a phrase's downbeat: the chance a section's start cuts, half that "
+                + "a phrase's. Between cuts it pushes in slowly; music that doesn't cut swings in "
+                + "and out. 0 holds the camera to the drift alone."
+        case .melodyColor:
+            "The most times an hour the melody palette comes in: black and white with the "
+                + "few saturated streaks in the hue of the note the melody holds, once the note "
+                + "has stood out for a few seconds, and out when it no longer does. 0 never, the default: "
+                + "it follows a held tone, a drone or a bass note, more than a tune."
+        case .melodyOrder:
+            "How the melody's notes go around the hue wheel: by semitones, so a note that "
+                + "wavers a semitone keeps its hue's family, or by fifths, so notes that sound "
+                + "close are close in hue."
         case .ambientFade:
             "How long a calm track's change of look takes to fade in."
         case .slowDrift:

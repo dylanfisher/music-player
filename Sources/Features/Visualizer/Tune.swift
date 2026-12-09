@@ -30,8 +30,9 @@ enum Tune: String, CaseIterable {
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
     case burstIntensity, entranceRise, cometIntensity
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
-    case litShare, ambientWind, hazeLayers, ambientHold, ambientFade, slowDrift, calmLightCeiling
-    case planFromMap, planLead, arrivalSwell, mapLead
+    case litShare, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade, slowDrift,
+        calmLightCeiling
+    case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor, melodyOrder
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
@@ -292,11 +293,15 @@ enum Tune: String, CaseIterable {
         case .litShare: Self.number("Calm keeps the frame lit", .director, 0...0.95, 0.8)
         case .ambientWind: Self.number("Calm haze drift", .director, 0...4, 1.2, "1/s")
         case .hazeLayers: Self.number("Haze layers", .director, 1...6, 3)
-        case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 75, "s")
-        case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 20, "s")
+        case .hazeBanks: Self.number("Haze banks", .director, 0...3, 1.5)
+        case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 210, "s")
+        case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 30, "s")
         case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)
+        case .cameraCuts: Self.number("Camera cuts", .director, 0...1, 0.5)
+        case .melodyColor: Self.number("Melody color", .director, 0...30, 0, "/h")
+        case .melodyOrder: Self.choice("Melody hue order", .director, Melody.Order.chromatic)
         case .calmLightCeiling:
-            Self.number("Calm light ceiling", .director, 0...4, 2, "stops")
+            Self.number("Calm light ceiling", .director, 0...6, 4, "stops")
         // What the director plans from the song's map (ADR 0249).
         case .planFromMap: Self.toggle("Plan from the song's map", .director)
         case .planLead: Self.number("Build before a drop", .director, 2...32, 8, "beats")

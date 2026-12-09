@@ -88,6 +88,16 @@ struct LookDirector {
         paletteSeconds = seconds
     }
 
+    /// Takes `palette` over `seconds`, alone of the axes; after the palette's change still
+    /// easing, if one is.
+    mutating func usePalette(_ palette: Palette, over seconds: Float) {
+        if paletteProgress >= 1 {
+            changePalette(to: palette, over: seconds)
+        } else {
+            heldPalette = palette == look.palette ? nil : palette
+        }
+    }
+
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
     /// `fixed` holds, and returns it. `takeover` true makes a burst's look a takeover, false
     /// keeps every pick from one, as the plan holds it back for the song's largest moment
@@ -250,6 +260,8 @@ struct LookDirector {
         case .duotone: 0.6 + 0.6 * t.calm
         case .ember: 0.4 + 0.6 * t.hardness + 0.4 * t.drops
         case .heading: 0.6 + 0.4 * t.pace
+        // Only the melody brings it in (`Melody`).
+        case .melody: 0
         }
     }
 
@@ -266,7 +278,8 @@ struct LookDirector {
             switch law {
             case .director: 0
             case .even: 0.5 + t.calm
-            case .power: 0.4 + t.hardness
+            // Most particles faint: a calm haze would read black.
+            case .power: t.calm > Self.calmLooks ? 0 : 0.4 + t.hardness
             // The owner: mostly lean towards brightness.
             case .bright: 1.5
             }

@@ -38,6 +38,9 @@ struct Direction: Equatable {
     var look = LookFrame()
     /// The slow forces, trails and tracers (ADR 0248, 99i3).
     var ambience = Ambience.Frame()
+    /// The camera's cut and push, and the melody palette's hue, 0 to 1 (ADR 0250).
+    var camera = CameraCuts.Frame()
+    var melodyHue: Float = 0
     /// What the particles' brightness is multiplied by.
     var light: Float = 1
     /// How far toward white every particle goes, crowded or not.

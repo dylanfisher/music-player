@@ -31,6 +31,9 @@ enum Palette: String, TuneChoice {
     case ember
     /// A hue by the direction of travel.
     case heading
+    /// Black and white, as mono, with the few saturated in the melody's note's hue (ADR 0250);
+    /// only the melody brings it in.
+    case melody
 
     var label: String { axisLabel(rawValue) }
     static let picks = allCases.filter { $0 != .director }

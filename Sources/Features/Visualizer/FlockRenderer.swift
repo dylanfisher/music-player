@@ -183,8 +183,10 @@ final class FlockRenderer {
     private var streakSeconds: Float = 1.0 / 60
     private var huePhase: Float = 0
     private var cameraAngle: Float = 0
-    /// The slow forces and trails with the director off: none, unless a test sets them.
+    /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
+    /// test sets them.
     var ambience = Ambience.Frame()
+    var cut = CameraCuts.Frame()
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
     var eyeDistance: Float?
@@ -800,11 +802,16 @@ final class FlockRenderer {
         let lookDistance =
             t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * takeover)
             * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push)
-        let distance = eyeDistance ?? lookDistance
+        // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
+        // last camera, start over.
+        let cut = direction?.camera ?? self.cut
+        if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
+        let distance = eyeDistance ?? lookDistance * cut.distance
         let viewProjection = Self.camera(
-            angle: cameraAngle, distance: distance,
+            angle: cameraAngle + cut.angle, distance: distance,
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-            aspect: Float(width) / Float(max(height, 1)), above: shape.above)
+            aspect: Float(width) / Float(max(height, 1)),
+            above: shape.above + (1 - shape.above) * cut.above)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Spread loosens the flock into a field; a burst's scatter spreads it as far while
@@ -864,8 +871,8 @@ final class FlockRenderer {
                     * (direction?.light ?? 1) * occupancyLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, lookDistance - Self.sphereRadius,
-                lookDistance + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, lookDistance * cut.distance - Self.sphereRadius,
+                lookDistance * cut.distance + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
@@ -921,13 +928,19 @@ final class FlockRenderer {
                 Self.sphereRadius * ambience.reach, ambience.cloudSeconds, ambience.tracerLength,
                 ambience.tracerReach),
             trail: SIMD4(ambience.trail, t.float(.trailSpeed), ambience.trailSpread, 0),
-            tracer: SIMD4(Self.tracerShare(look), 0, 0, 0))
+            tracer: SIMD4(
+                Self.tracerShare(look), ambience.white, Ambience.colored,
+                direction?.melodyHue ?? 0),
+            bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
+            bankPhase: ambience.bankPhase)
     }
 
     /// How much of the picture's palette is mono or tracer, whose saturated streaks are the
     /// tracers a longer streak is drawn for.
     static func tracerShare(_ look: LookFrame) -> Float {
-        func traces(_ palette: Palette) -> Float { palette == .mono || palette == .tracer ? 1 : 0 }
+        func traces(_ palette: Palette) -> Float {
+            [.mono, .tracer, .melody].contains(palette) ? 1 : 0
+        }
         return traces(look.fromPalette) * (1 - look.paletteShare)
             + traces(look.palette) * look.paletteShare
     }

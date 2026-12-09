@@ -16,8 +16,8 @@ import Testing
 /// writes a timeline, a summary and a chart of the intensity, the character, the tempo, the
 /// directed values and every event against the track's time, under
 /// `.build/visualizer-track/<file name>/`. `VISUALIZER_RENDER` steps the flock on the GPU too,
-/// at 300k particles, so the director hears the occupancy and the lit share as in the app, and
-/// the lit share goes in the timeline and the chart. `VISUALIZER_STILLS`, which renders, draws
+/// at 300k particles or `VISUALIZER_PARTICLES`, so the director hears the occupancy and the lit share as in the app, and
+/// the lit share and the contrast go in the timeline and the chart. `VISUALIZER_STILLS`, which renders, draws
 /// stills: `looks` for one a few seconds after each change of look, or seconds,
 /// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
 /// file is mapped first, as the app maps it, and the director plans from the map with the
@@ -29,7 +29,7 @@ import Testing
 struct FlockTrackTests {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = environment["VISUALIZER_FPS"].flatMap(Double.init) ?? 120
-    static let stillParticles = 300_000
+    static let stillParticles = environment["VISUALIZER_PARTICLES"].flatMap(Int.init) ?? 300_000
     /// A still after a change of look waits this long, so the change has eased.
     static let stillDelay = 4.0
     /// When the map is handed over, nil for never.
@@ -127,11 +127,20 @@ struct FlockTrackTests {
         var kick: Float
         /// How far the flock is prepared for a planned event.
         var preparation: Float
-        /// The share of the frame lit, from the GPU's last count, in a rendered run.
+        /// The share of the frame lit, and the contrast of its cells, from the GPU's last count,
+        /// in a rendered run.
         var lit: Float?
+        var contrast: Float?
         /// The slow trails' light and the share of particles that leave one.
         var trail: Float
         var trailShare: Float
+        /// The melody's note, its confidence, whether its palette is the look's, and whether
+        /// the camera cut (ADR 0250).
+        var note: Int?
+        var confidence: Float
+        var hue: Float
+        var melody: Bool
+        var cut: Bool
         /// A low onset from the analysis, and one in what the flock follows.
         var lowOnset: Bool
         var kicked: Bool
@@ -184,9 +193,10 @@ struct FlockTrackTests {
 
     @Test func runTheDirectorOverATrack() throws {
         let started = Date()
+        // Before the run, which writes its stills there.
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let run = try Self.direct(Self.url)
         let elapsed = Date().timeIntervalSince(started)
-        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let summary = Self.summary(run) + String(format: "run took %.1f s\n", elapsed)
         print(summary)
         try summary.write(
@@ -204,6 +214,15 @@ struct FlockTrackTests {
                 $0.element.swell, $0.element.value, $0.element.beatBegan ? 1 : 0)
         }.joined(separator: "\n").write(
             to: Self.folder.appendingPathComponent("intensity.txt"), atomically: true,
+            encoding: .utf8)
+        // The melody's note, confidence and hue at 10 a second, to judge the hue by the tune.
+        try run.samples.enumerated().filter { $0.offset % 12 == 0 }.map {
+            String(
+                format: "%.1f %@ %.2f %.3f %@", $0.element.time,
+                $0.element.note.map { Self.noteNames[$0] } ?? "- ", $0.element.confidence,
+                $0.element.hue, $0.element.melody ? "M" : "-")
+        }.joined(separator: "\n").write(
+            to: Self.folder.appendingPathComponent("melody.txt"), atomically: true,
             encoding: .utf8)
         // The low onsets' times, to judge the tempo by.
         try run.samples.filter(\.lowOnset).map { String(format: "%.3f", $0.time) }
@@ -286,7 +305,11 @@ struct FlockTrackTests {
                     isBreakdown: director.cues.isBreakdown, topSpeed: direction.topSpeed,
                     spread: direction.spread, light: direction.light, kick: direction.kick,
                     preparation: director.preparation, lit: renderer?.litShare,
+                    contrast: renderer?.contrast,
                     trail: direction.ambience.trail, trailShare: direction.ambience.trailShare,
+                    note: director.melody.note, confidence: director.melody.confidence,
+                    hue: director.melody.hue,
+                    melody: director.looks.look.palette == .melody, cut: direction.camera.cut,
                     lowOnset: lowOnset, kicked: kicked,
                     beatBegan: director.clock.beats != beats))
             if direction.burst > 0 {
@@ -439,6 +462,12 @@ struct FlockTrackTests {
                 lits[lits.count / 20], lits[lits.count / 2], lits[lits.count * 19 / 20],
                 under(0.4) * 100, under(0.5) * 100, under(0.6) * 100)
         }
+        let contrasts = settled.compactMap(\.contrast).sorted()
+        if !contrasts.isEmpty {
+            text += String(
+                format: "contrast: p5 %.2f p50 %.2f p95 %.2f\n", contrasts[contrasts.count / 20],
+                contrasts[contrasts.count / 2], contrasts[contrasts.count * 19 / 20])
+        }
         let trailing = settled.filter { $0.trail > 0.05 }
         text += String(
             format:
@@ -446,6 +475,21 @@ struct FlockTrackTests {
             Float(trailing.count) / Float(max(settled.count, 1)) * 100,
             trailing.map(\.trail).sorted().dropFirst(trailing.count / 2).first ?? 0,
             trailing.map { $0.trailShare }.sorted().dropFirst(trailing.count / 2).first ?? 0)
+        let entries = zip(samples, samples.dropFirst()).filter { !$0.melody && $1.melody }.count
+        text += String(
+            format:
+                "melody palette in use %.1f%% of the time, %d times; confidence p50 %.2f p95 %.2f, over %.1f for %.0f%%\n",
+            Float(settled.filter(\.melody).count) / Float(max(settled.count, 1)) * 100, entries,
+            settled.map(\.confidence).sorted().dropFirst(settled.count / 2).first ?? 0,
+            settled.map(\.confidence).sorted().dropFirst(settled.count * 19 / 20).first ?? 0,
+            Melody.clear,
+            Float(settled.filter { $0.confidence >= Melody.clear }.count)
+                / Float(max(settled.count, 1)) * 100)
+        let cuts = samples.filter(\.cut).map(\.time)
+        text +=
+            "camera cuts \(cuts.count): "
+            + cuts.prefix(40).map { Self.clock($0) }.joined(
+                separator: ", ") + (cuts.count > 40 ? ", ..." : "") + "\n"
         let changes = run.looks.map(\.time) + [end]
         let longest = zip(changes, changes.dropFirst()).map { $1 - $0 }.max() ?? end
         text += String(
@@ -456,6 +500,8 @@ struct FlockTrackTests {
         return text
     }
 
+    static let noteNames = ["C ", "C#", "D ", "D#", "E ", "F ", "F#", "G ", "G#", "A ", "A#", "B "]
+
     static func clock(_ seconds: Float) -> String {
         String(format: "%d:%04.1f", Int(seconds / 60), seconds.truncatingRemainder(dividingBy: 60))
     }
@@ -463,18 +509,21 @@ struct FlockTrackTests {
     /// Every second's values, then the director's log.
     static func timeline(_ run: Run) -> String {
         var text =
-            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   trail share\n"
+            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  trail share note conf mel\n"
         for sample in run.samples where Int(sample.time * Float(fps)) % Int(fps) == 0 {
             text += String(
                 format:
-                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %.2f  %.2f\n",
+                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %.2f  %.2f  %@  %.2f %@\n",
                 clock(sample.time).padding(toLength: 7, withPad: " ", startingAt: 0),
                 sample.value, sample.swell, sample.fast, sample.drive, sample.level, sample.low,
                 sample.traits.hardness, sample.traits.pace, sample.traits.drops,
                 sample.traits.calm, sample.paceScale, sample.bpm, sample.isLocked ? "L" : "-",
                 sample.isBreakdown ? "B" : "-", sample.topSpeed, log2(sample.light),
                 sample.spread, sample.kick, sample.lit.map { String(format: "%.2f", $0) } ?? "-",
-                sample.trail, sample.trailShare)
+                sample.contrast.map { String(format: "%.2f", $0) } ?? "-",
+                sample.trail, sample.trailShare,
+                sample.note.map { Self.noteNames[$0] } ?? "-", sample.confidence,
+                sample.melody ? "M" : "-")
         }
         text += "\nlog:\n" + run.log.joined(separator: "\n") + "\n"
         return text
@@ -635,6 +684,7 @@ struct FlockTrackTests {
         plot(3, red, width: 1) { $0.kick }
         plot(3, magenta, width: 1.5) { $0.preparation }
         plot(3, cyan, width: 1.5) { $0.lit }
+        plot(3, white, width: 1) { $0.contrast.map { $0 / 3 } }
         plot(3, orange, width: 1.5) {
             $0.trail * $0.trailShare / Float(Tune.slowTrails.range.upperBound)
         }
@@ -643,6 +693,7 @@ struct FlockTrackTests {
             [
                 ("top speed", green), ("light stops -2..2", yellow), ("spread", blue),
                 ("kick weight", red), ("preparation", magenta), ("lit share", cyan),
+                ("contrast / 3", white),
                 ("trailing share", orange),
             ])
         // The map's sections along the bottom of the intensity lane, and its planned events.

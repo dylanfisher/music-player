@@ -89,6 +89,13 @@ struct FlockUniforms {
     /// the trail to the picture.
     var trail: SIMD4<Float>
     /// x: the mono and tracer palettes' share of the picture, which the tracers' length
-    /// follows; y, z, w unused.
+    /// follows; y: how far a calm haze's particles go toward white, z: the share of them, by
+    /// their own number, that keep their color; w: the melody palette's hue (ADR 0250).
     var tracer: SIMD4<Float>
+    /// The haze's banks (ADR 0248, 99j): x how fast a particle steers into them, against the
+    /// wind's speed, 0 for none; y their waves' wavenumber, in 1/u; z the field's value from
+    /// which a place is in a bank, -1 to 1; w the share of particles that keep out, the veils.
+    var bank: SIMD4<Float>
+    /// Where the banks' four waves have slid to, in radians.
+    var bankPhase: SIMD4<Float>
 }
