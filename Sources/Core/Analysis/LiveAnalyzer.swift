@@ -76,6 +76,8 @@ final class LiveAnalyzer {
     private var meanFlux = SIMD3<Float>.zero
     private var quietHops = SIMD3<Int32>.zero
     private(set) var features = LiveFeatures.untapped
+    /// Each group's spectral flux in the last hop, which says how hard an onset hit.
+    private(set) var flux = SIMD3<Float>.zero
 
     /// Adds `samples` at `sampleRateHz`. A new rate starts over.
     func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
@@ -175,6 +177,7 @@ final class LiveAnalyzer {
         for (group, bands) in Self.groups.enumerated() {
             var flux: Float = 0
             for band in bands { flux += rise[band] }
+            self.flux[group] = flux
             let threshold = max(Self.minimumFlux, meanFlux[group] * Self.thresholdRatio)
             if flux > threshold && quietHops[group] == 0 {
                 features.onsets[group] = 1
