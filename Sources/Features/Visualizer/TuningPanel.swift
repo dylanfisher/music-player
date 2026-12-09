@@ -8,7 +8,9 @@ import WindowPlacement
 @MainActor
 final class TuningPanel: NSWindowController, NSWindowDelegate {
     static let title = "Tuning"
-    static let size = NSSize(width: 440, height: 780)
+    static let size = NSSize(width: 500, height: 780)
+    /// The director's log, a fixed height inside the scrolling sections.
+    static let logHeight: CGFloat = 150
     /// The sections open when the panel is made: the jerk's suspects.
     static let openGroups: Set<Tune.Group> = [.diagnostics, .audio, .particles]
 
@@ -25,6 +27,10 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     private let presetName = NSTextField()
     private let target = PanelTarget()
     private var rows: [Tune: TuningRow] = [:]
+    private let logView = NSTextView()
+    private let logScroll = NSScrollView()
+    /// The log lines last shown, by `DirectorLog.written`.
+    private var shownLog = -1
     /// Called once the panel has closed.
     var closed: () -> Void = {}
 
@@ -118,6 +124,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         sections.orientation = .vertical
         sections.alignment = .leading
         sections.spacing = 4
+        addLog(to: sections)
         for section in TuningPanelModel.sections {
             let body = NSStackView()
             body.orientation = .vertical
@@ -174,6 +181,42 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         return content
     }
 
+    /// The Director Log section: what the director did, newest last, following the end unless
+    /// the owner scrolled up, and Copy Log.
+    private func addLog(to sections: NSStackView) {
+        logView.isEditable = false
+        logView.isRichText = false
+        logView.font = .monospacedDigitSystemFont(
+            ofSize: NSFont.smallSystemFontSize, weight: .regular)
+        logView.autoresizingMask = [.width]
+        logView.textContainer?.widthTracksTextView = true
+        logScroll.documentView = logView
+        logScroll.hasVerticalScroller = true
+        logScroll.borderType = .bezelBorder
+        logScroll.translatesAutoresizingMaskIntoConstraints = false
+        logScroll.heightAnchor.constraint(equalToConstant: Self.logHeight).isActive = true
+        let copy = button("Copy Log") { [weak self] in
+            guard let self else { return }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(logView.string, forType: .string)
+        }
+        let title = NSTextField(labelWithString: "Director Log")
+        title.font = .boldSystemFont(ofSize: NSFont.systemFontSize)
+        sections.addArrangedSubview(NSStackView(views: [title, copy]))
+        sections.addArrangedSubview(logScroll)
+        logScroll.widthAnchor.constraint(equalTo: sections.widthAnchor).isActive = true
+    }
+
+    private func showLog(_ log: DirectorLog) {
+        guard log.written != shownLog else { return }
+        shownLog = log.written
+        let clip = logScroll.contentView
+        let atEnd = clip.bounds.maxY >= logView.frame.height - 4
+        logView.string = log.lines.joined(separator: "\n")
+        if atEnd { logView.scrollToEndOfDocument(nil) }
+    }
+
     private func button(_ title: String, _ action: @escaping () -> Void) -> NSButton {
         let made = NSButton(title: title, target: nil, action: nil)
         made.bezelStyle = .rounded
@@ -220,7 +263,12 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
 
     func showReadouts(text: Bool, chart showsChart: Bool) {
         guard let view = source() else { return }
-        if text { readout.stringValue = view.readouts().lines.joined(separator: "\n") }
+        if text {
+            readout.stringValue = view.readouts().lines.joined(separator: "\n")
+            showLog(view.directorLog)
+            let direction = view.direction
+            for (tune, row) in rows { row.showLive(TuningPanelModel.live(tune, in: direction)) }
+        }
         if showsChart {
             chart.show(
                 view.model.frames, nominal: 1 / Double(max(view.preferredFramesPerSecond, 1)))
@@ -254,14 +302,17 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
 }
 
 /// One parameter's row: its label, marked when changed; a slider and an exact field, a pop-up
-/// or a checkbox; and a reset button.
+/// or a checkbox; for a value the director moves, a marker on the slider and the live value
+/// beside the field; a reset button and a question mark that explains it.
 @MainActor
 private final class TuningRow: NSStackView {
     private let tune: Tune
     private let model: TuningPanelModel
     private let label = NSTextField(labelWithString: "")
-    private var slider: NSSlider?
+    private var slider: LiveSlider?
     private var field: NSTextField?
+    private let live = NSTextField(labelWithString: "")
+    private let helpButton = NSButton(title: "", target: nil, action: nil)
     private var popUp: NSPopUpButton?
     private var checkbox: NSButton?
     private let reset = NSButton(title: "↺", target: nil, action: nil)
@@ -276,10 +327,11 @@ private final class TuningRow: NSStackView {
         label.font = small
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
-        label.widthAnchor.constraint(equalToConstant: 170).isActive = true
+        label.widthAnchor.constraint(equalToConstant: 160).isActive = true
+        label.toolTip = tune.help
         switch tune.kind {
         case .number(let range, _, _):
-            let slider = NSSlider(
+            let slider = LiveSlider(
                 value: tune.defaultValue, minValue: range.lowerBound, maxValue: range.upperBound,
                 target: nil, action: nil)
             slider.controlSize = .small
@@ -301,7 +353,14 @@ private final class TuningRow: NSStackView {
             }
             self.slider = slider
             self.field = field
-            setViews([label, slider, field], in: .leading)
+            live.font = .monospacedDigitSystemFont(
+                ofSize: NSFont.smallSystemFontSize, weight: .regular)
+            live.textColor = .systemOrange
+            live.alignment = .right
+            live.translatesAutoresizingMaskIntoConstraints = false
+            live.widthAnchor.constraint(equalToConstant: 44).isActive = true
+            live.toolTip = "The value the director gives it now, also the slider's marker"
+            setViews([label, slider, field, live], in: .leading)
         case .choice(let options, _):
             let menu = NSPopUpButton()
             menu.controlSize = .small
@@ -328,6 +387,39 @@ private final class TuningRow: NSStackView {
         reset.toolTip = "Reset to \(TuningValues.text(tune.defaultValue, of: tune))"
         target.on(reset) { [model] in model.reset(tune) }
         addView(reset, in: .trailing)
+        helpButton.bezelStyle = .helpButton
+        helpButton.controlSize = .small
+        helpButton.toolTip = tune.help
+        target.on(helpButton) { [weak self] in self?.showHelp() }
+        addView(helpButton, in: .trailing)
+    }
+
+    private func showHelp() {
+        let text = NSTextField(wrappingLabelWithString: tune.help)
+        text.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        text.preferredMaxLayoutWidth = 260
+        let content = NSViewController()
+        let box = NSView()
+        text.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(text)
+        NSLayoutConstraint.activate([
+            text.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 10),
+            text.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -10),
+            text.topAnchor.constraint(equalTo: box.topAnchor, constant: 8),
+            text.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -8),
+            text.widthAnchor.constraint(equalToConstant: 260),
+        ])
+        content.view = box
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = content
+        popover.show(relativeTo: helpButton.bounds, of: helpButton, preferredEdge: .maxX)
+    }
+
+    /// The director's value for this row now, or nil to hide the marker and the text.
+    func showLive(_ value: TuningPanelModel.Live?) {
+        slider?.live = value?.value
+        live.stringValue = value?.text ?? ""
     }
 
     @available(*, unavailable)
@@ -342,6 +434,25 @@ private final class TuningRow: NSStackView {
         if let field, field.currentEditor() == nil { field.stringValue = row.text }
         popUp?.selectItem(at: Int(row.value))
         checkbox?.state = row.value != 0 ? .on : .off
+    }
+}
+
+/// A slider with a marker where the director has the value now, beside the knob's base.
+@MainActor
+private final class LiveSlider: NSSlider {
+    var live: Double? {
+        didSet { if live != oldValue { needsDisplay = true } }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        guard let live, maxValue > minValue else { return }
+        let share = min(max((live - minValue) / (maxValue - minValue), 0), 1)
+        let inset = knobThickness / 2
+        let x = inset + CGFloat(share) * (bounds.width - 2 * inset)
+        NSColor.systemOrange.setFill()
+        NSBezierPath(rect: NSRect(x: x - 1, y: bounds.minY, width: 2, height: bounds.height))
+            .fill()
     }
 }
 

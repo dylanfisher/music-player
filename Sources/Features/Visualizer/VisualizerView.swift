@@ -244,6 +244,12 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         }
     }
 
+    /// What the director has done, for the panel's log.
+    var directorLog: DirectorLog { renderer.director.log }
+
+    /// What the director gave the last frame, nil with it off, for the panel's live values.
+    var direction: Direction? { renderer.direction }
+
     /// What the tuning panel's top shows now.
     func readouts() -> TuningReadouts {
         let drawable = drawableSize

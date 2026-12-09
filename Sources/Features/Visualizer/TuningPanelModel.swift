@@ -81,6 +81,8 @@ final class TuningPanelModel {
         var value: Double
         var text: String
         var isChanged: Bool
+        /// What the parameter does, for the row's question mark and tooltip.
+        var help: String
     }
 
     func row(_ tune: Tune) -> Row {
@@ -88,7 +90,20 @@ final class TuningPanelModel {
         if case .number(_, _, let unit) = tune.kind, !unit.isEmpty { label += " (\(unit))" }
         return Row(
             tune: tune, label: label, value: values[tune], text: values.text(of: tune),
-            isChanged: isChanged(tune))
+            isChanged: isChanged(tune), help: tune.help)
+    }
+
+    /// What a row the director moves shows beside its base value (ADR 0247): the value the
+    /// director gives it this frame, where the slider's marker goes, and as text; nil with the
+    /// director off or for a parameter it doesn't move.
+    struct Live: Equatable {
+        var value: Double
+        var text: String
+    }
+
+    static func live(_ tune: Tune, in direction: Direction?) -> Live? {
+        guard let value = direction?.value(of: tune) else { return nil }
+        return Live(value: Double(value), text: String(format: "%.3g", value))
     }
 
     func set(_ tune: Tune, _ value: Double) {

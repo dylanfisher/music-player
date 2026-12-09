@@ -287,4 +287,27 @@ import Testing
         #expect(drop.level > TestPattern.at(33 * beat).level)
         #expect(drop.bands[0] > TestPattern.at(33 * beat).bands[0])
     }
+
+    /// Every parameter says what it does, in a sentence or two, and its row carries it.
+    @MainActor @Test func everyParameterHasHelp() {
+        let panel = TuningPanelModel(overriding: TuningValues())
+        for tune in Tune.allCases {
+            let help = panel.row(tune).help
+            #expect(help == tune.help)
+            #expect(help.count > 20 && help.hasSuffix("."), "\(tune.rawValue): \(help)")
+            let sentences = help.split(separator: ". ").count
+            #expect(sentences <= 3, "\(tune.rawValue) has \(sentences) sentences")
+        }
+    }
+
+    /// A row the director moves shows its directed value; one it doesn't, or with the
+    /// director off, shows none.
+    @MainActor @Test func aRowShowsTheDirectorsLiveValue() {
+        var direction = Direction(base: TuningValues())
+        direction.topSpeed = 0.7123
+        let live = TuningPanelModel.live(.topSpeed, in: direction)
+        #expect(live == TuningPanelModel.Live(value: Double(Float(0.7123)), text: "0.712"))
+        #expect(TuningPanelModel.live(.cohesion, in: direction) == nil)
+        #expect(TuningPanelModel.live(.topSpeed, in: nil) == nil)
+    }
 }

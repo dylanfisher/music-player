@@ -1,0 +1,292 @@
+/// What each parameter does, for the tuning panel's question marks and tooltips (ADR 0247): one
+/// or two plain sentences, what it changes and what turning it up shows.
+extension Tune {
+    var help: String {
+        switch self {
+        case .timestep:
+            "How far each frame moves the flock. Fixed to frames steps by the screen's frame "
+                + "interval, so timing jitter doesn't reach the motion; Measured and Smoothed "
+                + "follow the clock."
+        case .streaks:
+            "How each particle is drawn: a one-pixel line back along its velocity, a line back "
+                + "to where it was last frame, or a soft, wider capsule."
+        case .softLimits:
+            "On, a drag eases particles back inside the speed limits; off, every particle is "
+                + "clamped to them each frame, which looks harder and faster."
+        case .sceneCap:
+            "Draws the particles into a smaller picture on a big screen and scales it up, which "
+                + "saves GPU time. Off, every screen pixel is drawn, the crispest look."
+        case .upscale:
+            "How the capped picture is scaled up to the screen: Linear blends neighboring "
+                + "pixels, softer; Nearest repeats them, blockier but sharp."
+        case .trails:
+            "Keeps a fading copy of the frames before, so particles leave trails."
+        case .lens:
+            "Bends the picture around each orb like a lens."
+        case .orbForces:
+            "Lets the orbs push, pull and spin the flock. Off, only the flock's own rules and "
+                + "the events move it."
+        case .orbDrawing:
+            "Draws each orb's glowing core, halo and onset ring over the particles."
+        case .cameraOrbit:
+            "Circles the camera slowly around the flock."
+        case .halving:
+            "Halves the particles when frames run late for two seconds, down to 50,000."
+        case .audio:
+            "Where the music the flock follows comes from: what's playing, held still, none, "
+                + "or a 120 BPM test pattern with breakdowns and drops."
+        case .audioSmoothing:
+            "How long the level and bands take to follow the music. Higher is calmer, lower "
+                + "follows every change."
+        case .alignment:
+            "How strongly each particle turns to move with its neighbors. Higher makes long "
+                + "parallel ribbons."
+        case .cohesion:
+            "How strongly particles in a sparse area are drawn toward the crowd. Higher makes "
+                + "tighter clumps."
+        case .separation:
+            "How strongly particles in a crowded area push apart. Higher spreads crowds out."
+        case .crowdDensity:
+            "The crowding the flock settles at: below it particles gather, above it they "
+                + "spread. Higher makes denser, brighter ribbons."
+        case .flowStrength:
+            "How strongly a slowly changing current stirs the flock. Higher swirls it more."
+        case .flowSpeed:
+            "How fast the stirring current moves."
+        case .flowScale:
+            "How fine the stirring current is. Higher makes smaller swirls."
+        case .centerPull:
+            "A weak spring that keeps the flock centered. Higher gathers it into a ball."
+        case .boundPull:
+            "How hard particles that leave the sphere are pulled back in."
+        case .topSpeed:
+            "The fastest a particle moves. Higher makes the whole picture faster."
+        case .lowestSpeed:
+            "The slowest a particle moves. Higher keeps everything moving."
+        case .speedDrag:
+            "With soft limits, how quickly a particle past a limit comes back within it."
+        case .levelPace:
+            "How much the music's loudness raises the top speed."
+        case .orbAttraction:
+            "How strongly each orb pulls particles in from beyond its shell."
+        case .orbRepulsion:
+            "How strongly each orb pushes out particles inside its shell."
+        case .orbShell:
+            "Where an orb's push gives way to its pull, in orb radii; particles gather in a "
+                + "shell there. Higher makes wider shells."
+        case .orbSpin:
+            "How fast particles are swept around each orb's axis. Higher makes vortices."
+        case .orbReach:
+            "How far an orb's forces reach, in orb radii."
+        case .onsetKick:
+            "How hard an orb kicks particles outward when its onset hits."
+        case .onsetStrength:
+            "How much an onset strengthens its orb for a moment."
+        case .onsetSwell:
+            "How much an onset swells its orb for a moment."
+        case .orbAttack:
+            "How long an orb's shape and push take to follow an onset. Lower is snappier."
+        case .orbEase:
+            "How long an orb takes to follow its bands' energy."
+        case .idleStrength:
+            "How strong the orbs are with nothing playing, so the flock still moves."
+        case .bandStrength:
+            "How much an orb's bands strengthen it. Higher lets loud bands dominate."
+        case .orbRadius:
+            "An orb's size at rest, which scales its shell and reach."
+        case .bandSwell:
+            "How much an orb's bands swell it."
+        case .pathRadius:
+            "How far from the center the orbs travel."
+        case .pathSpeed:
+            "How fast the orbs travel their paths."
+        case .orbCount:
+            "How many orbs push the flock, 2 to 8; the bands and onsets are shared out among "
+                + "them. More makes a busier, more tangled flock."
+        case .spread:
+            "From 0, ribbons, to 1, a field the particles fill evenly and nearly rest in, "
+                + "where shocks cross like waves in sand."
+        case .spreadDensity:
+            "The crowding a full spread settles at. Lower spreads the field thinner."
+        case .spreadSeparation:
+            "How much a full spread multiplies separation."
+        case .spreadFlowScale:
+            "How much finer the stirring current is at full spread."
+        case .spreadFlowSpeed:
+            "How fast the stirring current moves at full spread, as a share of its speed."
+        case .shockKick:
+            "The speed a shock's ring gives what it passes. Higher throws particles farther on "
+                + "each beat."
+        case .shockSpeed:
+            "How fast a shock's ring widens."
+        case .shockWidth:
+            "How thick a shock's ring is."
+        case .shockReach:
+            "How far a full shock's ring travels before it ends."
+        case .minorShocks:
+            "How strong the shocks from mid and high onsets are, against the kick's."
+        case .hitLight:
+            "How much brighter a particle an event hits glows."
+        case .hitWhite:
+            "How far toward white a hit particle goes, so hits show even where the picture is "
+                + "already bright."
+        case .hitSpeed:
+            "How far past the top speed a hit lets a particle fly, as a multiple."
+        case .hitSeconds:
+            "How long a hit's glow and extra speed take to fade."
+        case .beatPulse:
+            "How much the whole picture brightens on a kick."
+        case .cameraPunch:
+            "How far the camera zooms in on a kick, as a share of the field of view."
+        case .kickHardness:
+            "How hard the kick hits: it scales the kick's shock, brightness pulse, camera "
+                + "punch and thump. With the director on, intense music gets nearly all of it "
+                + "and quiet music nearly none."
+        case .thump:
+            "How far a kick pushes every particle out from the center for a few frames, as "
+                + "drawn; the simulation isn't moved. Higher makes the whole field jump."
+        case .burstKick:
+            "How hard a burst throws the flock outward."
+        case .burstSeconds:
+            "How long a burst's scatter keeps the flock loose, and how long the mood change "
+                + "after it takes."
+        case .burstSpeed:
+            "How much a burst's scatter raises the top speed."
+        case .eventAim:
+            "How far from the center a burst may start and a comet may pass."
+        case .cometKick:
+            "How hard a comet throws what it hits."
+        case .cometDrag:
+            "How much of a comet's push drags particles along its path, the rest pushing them "
+                + "aside."
+        case .cometRadius:
+            "How wide a comet's channel is."
+        case .cometWake:
+            "How far behind its head a comet keeps pushing."
+        case .cometSeconds:
+            "How long a comet takes to cross. Lower is faster and more violent."
+        case .cometGlow:
+            "How bright the particles at a comet's head are."
+        case .occupiedDensity:
+            "How crowded a cell must be to count toward the occupancy, the share of the "
+                + "sphere the flock fills."
+        case .spreadLight:
+            "How much the light rises as the flock fills more of the picture, so a field is "
+                + "as bright as the ribbons."
+        case .director:
+            "Lets the director move the values around the panel's, follow the song and fire "
+                + "events. Off, the picture uses the panel's values only."
+        case .driftDepth:
+            "How far the values wander between events. Higher changes the picture more over "
+                + "time."
+        case .driftRate:
+            "How fast the values wander."
+        case .phraseLength:
+            "How many beats a phrase runs; each phrase's first beat fires an event."
+        case .directorBurst:
+            "How big the bursts on drops and entrances are. 0 turns them off."
+        case .directorComet:
+            "How big the director's comets are. 0 turns them off."
+        case .directorShift:
+            "How far a phrase's jump of hue or change of spread goes."
+        case .barAccent:
+            "How strong the shock and flash on each bar's first beat are."
+        case .clumpOccupancy:
+            "Under this occupancy for four seconds the flock counts as clumped and is "
+                + "loosened."
+        case .intensityLight:
+            "How many stops the intensity moves the light: at 1.5 the most intense part is "
+                + "about three times as bright as the middle, the quietest a third."
+        case .intensityWhite:
+            "How far intense parts go toward white."
+        case .burstIntensity:
+            "How intense the music after a drop or an entrance must be for a burst. Higher "
+                + "keeps bursts for the biggest moments."
+        case .entranceRise:
+            "How sharply the music must rise within about two beats to count as an entrance. "
+                + "Higher needs a bigger change."
+        case .cometIntensity:
+            "How intense the music must be for the director to send a comet."
+        case .dynamicSpread:
+            "How far the intensity moves the spread: quiet parts loosen into a wide, slow "
+                + "field, loud parts tighten."
+        case .dynamicSpeed:
+            "How many stops the intensity moves the top speed, slower when quiet and faster "
+                + "when loud."
+        case .dynamicDistance:
+            "How far quiet parts move the camera back; loud parts bring it close."
+        case .dynamicStreak:
+            "How many stops the intensity moves the streak length, longer when loud."
+        case .dynamicShocks:
+            "How much quiet parts weaken the onset shocks; at 1 a quiet part has none."
+        case .calmSlowing:
+            "How much a calm track slows everything: few onsets, no steady beat, quiet. At "
+                + "0.6 a fully calm track moves at 40% of the pace."
+        case .particles:
+            "How many particles there are: the device's tier, or a fixed count up to 5 "
+                + "million. More looks finer and costs more GPU time; the size stays."
+        case .streakFrames:
+            "How many frames of motion a particle's streak spans. Higher draws longer "
+                + "streaks."
+        case .longestStreak:
+            "The longest a streak may get, in frames, whatever moves it."
+        case .spriteWidth:
+            "The soft sprites' radius in pixels. Lower is crisper."
+        case .brightness:
+            "How much light each particle adds."
+        case .whiteHot:
+            "How fast, as a share of the top speed, a crowded particle must be to go toward "
+                + "white. Lower whitens more."
+        case .heat:
+            "How far fast, crowded particles go toward white."
+        case .trailSeconds:
+            "How long trails take to fade, with trails on."
+        case .coreLight:
+            "How bright an orb's core is, with the orbs drawn."
+        case .coreSize:
+            "How big an orb's core is."
+        case .coreWhite:
+            "How white an orb's core is."
+        case .haloLight:
+            "How bright an orb's halo is."
+        case .haloReach:
+            "How far an orb's halo reaches."
+        case .ringLight:
+            "How bright an orb's ring is on its onset."
+        case .ringWidth:
+            "How thick an orb's onset ring is."
+        case .ringTravel:
+            "How far an orb's onset ring travels."
+        case .ringRays:
+            "How many bright rays an orb's ring has."
+        case .lensStrength:
+            "How strongly the lens bends the picture, with the lens on."
+        case .lensReach:
+            "How far around an orb the lens bends."
+        case .lensTwist:
+            "How much the lens turns the picture around an orb."
+        case .baseHue:
+            "The hue the colors center on, around the color wheel."
+        case .hueBand:
+            "How far the base hue swings over minutes."
+        case .hueDriftSeconds:
+            "How long one swing of the hue takes."
+        case .hueStep:
+            "How far apart the orbs' hues are. Higher is more varied."
+        case .saturation:
+            "How saturated the colors are. Lower is paler."
+        case .orbitSpeed:
+            "How fast the camera circles the flock."
+        case .cameraDistance:
+            "How far the camera is from the center. Lower is closer and fills the picture."
+        case .fieldOfView:
+            "How wide the camera sees. Higher shows more, smaller."
+        case .sceneMegapixels:
+            "With the scene capped, the most pixels drawn before scaling up. Higher is "
+                + "crisper on a big screen and costs more."
+        case .knee:
+            "Where the tone curve starts to compress the brightest light, as a share of the "
+                + "screen's headroom."
+        }
+    }
+}
