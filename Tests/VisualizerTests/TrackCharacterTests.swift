@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 
 @testable import Analysis
@@ -71,6 +72,28 @@ import Testing
     func dropsHeardMakeDropsMatter(_ genre: String?) {
         let traits = Self.character(120, genre: genre, DirectorTests.pattern)
         #expect(traits.drops > 0.6, "\(traits)")
+    }
+
+    /// A dubstep track before its first drop: the sound can't yet say the drops matter, so
+    /// it doesn't contradict the tag, and the character still follows it over the tagged time.
+    @Test func dropsNotYetHeardDontContradictTheTag() throws {
+        var character = TrackCharacter()
+        character.start(VisualizedTrack(title: "Stand-in", artist: nil, genre: "Dubstep"))
+        let prior = try #require(character.prior)
+        let heard = TrackCharacter.Heard(
+            onsetRate: 6, isLocked: true, bpm: 140, level: 0.85, low: 0.75, span: nil, drops: 0)
+        var known = TrackCharacter.traits(of: heard)
+        known.drops = prior.drops
+        #expect(known.distance(to: prior) < TrackCharacter.contradiction, "\(known)")
+        let seconds: Float = 30
+        let dt: Float = 1 / 60
+        for _ in 0..<Int(seconds / dt) {
+            character.advance(heard, fast: 0.8, slowing: 0.5, beatSeconds: 0.43, dt: dt)
+        }
+        let sound = TrackCharacter.traits(of: heard)
+        let share = 1 - exp(-seconds / TrackCharacter.taggedSeconds)
+        let expected = prior.pace + (sound.pace - prior.pace) * share
+        #expect(abs(character.traits.pace - expected) < 0.02, "\(character.traits), \(expected)")
     }
 
     /// A tag sets the character from the start; the sound overrules a tag it contradicts.

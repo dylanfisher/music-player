@@ -140,9 +140,13 @@ struct TrackCharacter {
         if !isIdle {
             heardSeconds += dt
             sound = Self.traits(of: heard)
+            // The drops trait can't contradict a tag before a drop is heard: until then the
+            // sound says only the span.
+            var known = sound
+            if heard.drops == 0, let prior { known.drops = prior.drops }
             let contradicted =
                 heardSeconds >= Self.contradictionSeconds
-                && sound.distance(to: prior ?? sound) >= Self.contradiction
+                && known.distance(to: prior ?? known) >= Self.contradiction
             let seconds =
                 prior == nil || contradicted ? Self.untaggedSeconds : Self.taggedSeconds
             let share = SongCues.share(dt, seconds)
