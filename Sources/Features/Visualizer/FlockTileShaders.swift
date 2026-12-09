@@ -1,0 +1,194 @@
+/// The lines drawn in compute, tile by tile (ADR 0251), the last part of `FlockShaders.source`:
+/// each particle's line is worked out once and listed in the square tiles of the scene it
+/// crosses, and one threadgroup a tile adds its lines up in threadgroup memory and writes the
+/// tile once. The hardware's tiler costs each line a primitive, whatever its length, and that
+/// cost grows with the target's size; adding by atomics straight into the scene misses the
+/// cache once the scene outgrows it. Here a line costs its pixels, in memory on the chip.
+extension FlockShaders {
+    static let tiles = """
+        constant uint tileSide = \(LineTiles.tileSide);
+        constant uint tileThreads = \(LineTiles.tileThreads);
+
+        // A particle's line, in pixels from the scene's top left: a still particle's tail is
+        // its head, the one pixel it lights. No light for one not drawn.
+        struct TileLine {
+            float2 tail;
+            float2 head;
+            half4 color;
+        };
+
+        // The tiles a line's pixels can fall in: the first and last on each axis, first past
+        // last for a line off the scene.
+        static int4 tileSpan(TileLine line, uint2 tiles) {
+            float2 reach = float2(tiles * tileSide);
+            float2 lowest = clamp(min(line.head, line.tail), -1.0, reach);
+            float2 highest = clamp(max(line.head, line.tail), -1.0, reach);
+            int2 from = max(int2(floor(lowest / float(tileSide))), int2(0));
+            int2 to = min(int2(floor(highest / float(tileSide))), int2(tiles) - 1);
+            return int4(from, to);
+        }
+
+        static uint2 tilesOf(constant FlockUniforms &u) {
+            return (uint2(u.view.xy) + tileSide - 1u) / tileSide;
+        }
+
+        // Works out each particle's line, as `drawVertex` draws it, and counts it into every
+        // tile it can fall in.
+        kernel void tileLines(const device float4 *positions [[buffer(0)]],
+                              const device float4 *velocities [[buffer(1)]],
+                              constant FlockUniforms &u [[buffer(2)]],
+                              const device float4 *previous [[buffer(4)]],
+                              const device half4 *lights [[buffer(5)]],
+                              device TileLine *lines [[buffer(6)]],
+                              device atomic_uint *counts [[buffer(7)]],
+                              uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            Streak streak = streakOf(id, positions, velocities, previous, lights, u);
+            TileLine line;
+            line.color = half4(0.0h);
+            line.head = float2(-1.0);
+            line.tail = float2(-1.0);
+            if (streak.drawn && any(streak.color != 0.0h)) {
+                float2 size = u.view.xy;
+                line.head = float2(streak.head.x / streak.head.w * 0.5 + 0.5,
+                                   0.5 - streak.head.y / streak.head.w * 0.5) * size;
+                line.tail = streak.still ? line.head
+                    : float2(streak.tail.x / streak.tail.w * 0.5 + 0.5,
+                             0.5 - streak.tail.y / streak.tail.w * 0.5) * size;
+                line.color = half4(streak.color, 1.0h);
+                uint2 tiles = tilesOf(u);
+                int4 span = tileSpan(line, tiles);
+                for (int y = span.y; y <= span.w; y++) {
+                    for (int x = span.x; x <= span.z; x++) {
+                        atomic_fetch_add_explicit(&counts[uint(y) * tiles.x + uint(x)], 1u,
+                                                  memory_order_relaxed);
+                    }
+                }
+            }
+            lines[id] = line;
+        }
+
+        // The tiles' counts made into where each tile's list starts, by one threadgroup: each
+        // thread sums a run of tiles, the runs' sums are scanned, and each run written. The
+        // counts become each list's cursor, which `tileScatter` moves to its end; `starts`
+        // gets one more entry, the whole, which the CPU reads to size the list.
+        kernel void tileScan(device uint *counts [[buffer(7)]],
+                             device uint *starts [[buffer(10)]],
+                             constant uint &tileCount [[buffer(11)]],
+                             device uint *total [[buffer(12)]],
+                             uint lane [[thread_position_in_threadgroup]]) {
+            threadgroup uint sums[\(LineTiles.scanThreads)];
+            uint run = (tileCount + \(LineTiles.scanThreads)u - 1u) / \(LineTiles.scanThreads)u;
+            uint first = lane * run;
+            uint last = min(first + run, tileCount);
+            uint sum = 0u;
+            for (uint tile = first; tile < last; tile++) sum += counts[tile];
+            sums[lane] = sum;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for (uint reach = 1u; reach < \(LineTiles.scanThreads)u; reach <<= 1) {
+                uint add = lane >= reach ? sums[lane - reach] : 0u;
+                threadgroup_barrier(mem_flags::mem_threadgroup);
+                sums[lane] += add;
+                threadgroup_barrier(mem_flags::mem_threadgroup);
+            }
+            uint at = sums[lane] - sum;
+            for (uint tile = first; tile < last; tile++) {
+                uint count = counts[tile];
+                starts[tile] = at;
+                counts[tile] = at;
+                at += count;
+            }
+            if (lane == \(LineTiles.scanThreads)u - 1u) {
+                starts[tileCount] = sums[lane];
+                total[0] = sums[lane];
+            }
+        }
+
+        // Lists each line in every tile it can fall in, at its tile's cursor; a list too short
+        // for this frame's lines, which the CPU grows for the next, keeps the first.
+        kernel void tileScatter(constant FlockUniforms &u [[buffer(2)]],
+                                const device TileLine *lines [[buffer(6)]],
+                                device atomic_uint *cursors [[buffer(7)]],
+                                device uint *list [[buffer(8)]],
+                                constant uint &capacity [[buffer(9)]],
+                                uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            TileLine line = lines[id];
+            if (line.color.w == 0.0h) return;
+            uint2 tiles = tilesOf(u);
+            int4 span = tileSpan(line, tiles);
+            for (int y = span.y; y <= span.w; y++) {
+                for (int x = span.x; x <= span.z; x++) {
+                    uint slot = atomic_fetch_add_explicit(&cursors[uint(y) * tiles.x + uint(x)], 1u,
+                                                          memory_order_relaxed);
+                    if (slot < capacity) list[slot] = id;
+                }
+            }
+        }
+
+        // One threadgroup a tile: its lines' pixels added up as fixed-point counts in
+        // threadgroup memory, then the tile written to `scene` once, every pixel of it.
+        kernel void tileRaster(const device TileLine *lines [[buffer(6)]],
+                               const device uint *cursors [[buffer(7)]],
+                               const device uint *list [[buffer(8)]],
+                               constant uint &capacity [[buffer(9)]],
+                               const device uint *starts [[buffer(10)]],
+                               texture2d<half, access::write> scene [[texture(0)]],
+                               uint2 tile [[threadgroup_position_in_grid]],
+                               uint2 tiles [[threadgroups_per_grid]],
+                               uint lane [[thread_index_in_threadgroup]]) {
+            threadgroup atomic_uint light[3u * tileSide * tileSide];
+            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+                atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint number = tile.y * tiles.x + tile.x;
+            uint end = min(cursors[number], capacity);
+            float2 origin = float2(tile * tileSide);
+            for (uint at = starts[number] + lane; at < end; at += tileThreads) {
+                TileLine line = lines[list[at]];
+                uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
+                float2 span = line.head - line.tail;
+                // The pixels whose centers the line passes along its longer axis, as the
+                // hardware lights them, those in this tile; a still particle's one pixel.
+                bool across = abs(span.x) >= abs(span.y);
+                float from = across ? line.tail.x : line.tail.y;
+                float to = across ? line.head.x : line.head.y;
+                float start = across ? origin.x : origin.y;
+                int first = max(int(ceil(min(from, to) - 0.5)), int(start));
+                int last = min(int(ceil(max(from, to) - 0.5)) - 1, int(start) + int(tileSide) - 1);
+                if (all(span == 0.0)) {
+                    first = int(floor(from));
+                    last = first;
+                }
+                for (int step = first; step <= last; step++) {
+                    float2 at = all(span == 0.0) ? line.head
+                        : line.tail + span * ((float(step) + 0.5 - from) / (to - from));
+                    float2 local = floor(at) - origin;
+                    if (across) local.x = float(step) - origin.x;
+                    else local.y = float(step) - origin.y;
+                    if (any(local < 0.0) || any(local >= float(tileSide))) continue;
+                    uint pixel = uint(local.y) * tileSide + uint(local.x);
+                    atomic_fetch_add_explicit(&light[pixel], add.r, memory_order_relaxed);
+                    atomic_fetch_add_explicit(&light[tileSide * tileSide + pixel], add.g,
+                                              memory_order_relaxed);
+                    atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + pixel], add.b,
+                                              memory_order_relaxed);
+                }
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            uint2 size = uint2(scene.get_width(), scene.get_height());
+            for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
+                uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
+                if (any(at >= size)) continue;
+                float3 held = float3(
+                    atomic_load_explicit(&light[pixel], memory_order_relaxed),
+                    atomic_load_explicit(&light[tileSide * tileSide + pixel],
+                                         memory_order_relaxed),
+                    atomic_load_explicit(&light[2u * tileSide * tileSide + pixel],
+                                         memory_order_relaxed));
+                scene.write(half4(half3(held * (1.0 / rasterScale)), 1.0h), at);
+            }
+        }
+        """
+}

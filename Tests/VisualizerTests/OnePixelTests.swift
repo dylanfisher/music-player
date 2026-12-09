@@ -78,6 +78,41 @@ import simd
         Self.expectCrisp(lit)
     }
 
+    /// The lines drawn in tiles light the pixels, and add the light, that the hardware's lines
+    /// do, for a flock whose lines run from one pixel to tens.
+    @Test func theTiledLinesDrawWhatTheDrawnLinesDo() throws {
+        func frame(rasterizes: Bool) throws -> (lit: Int, light: Float) {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 20_000)
+            renderer.rasterizes = rasterizes
+            renderer.tuning[.director] = 0
+            renderer.tuning[.trails] = 0
+            let target = try renderer.makeTarget(width: 1280, height: 720)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<20 {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.loud, dt: 1.0 / 60, headroom: 1,
+                    on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let pixels = try renderer.pixels(of: target)
+            var lit = 0
+            var light: Float = 0
+            for pixel in 0..<1280 * 720 {
+                let sum = pixels[4 * pixel] + pixels[4 * pixel + 1] + pixels[4 * pixel + 2]
+                light += sum
+                if sum > 0 { lit += 1 }
+            }
+            return (lit, light)
+        }
+        let tiled = try frame(rasterizes: true)
+        let drawn = try frame(rasterizes: false)
+        #expect(drawn.lit > 20_000, "\(drawn)")
+        #expect(abs(Float(tiled.lit) / Float(drawn.lit) - 1) < 0.01, "\(tiled) against \(drawn)")
+        #expect(abs(tiled.light / drawn.light - 1) < 0.01, "\(tiled) against \(drawn)")
+    }
+
     static func expectCrisp(_ lit: Lit) {
         #expect(Float(lit.strays) <= 0.005 * Float(lit.lit), "\(lit)")
         #expect(Float(lit.lit) >= 0.99 * Float(lit.heads), "\(lit)")

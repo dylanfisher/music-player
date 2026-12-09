@@ -35,8 +35,8 @@ extension FlockShaders {
         constant float largestSprite = 48.0;
 
         // A particle's line over its streak, its ends in clip space and its light per pixel
-        // it covers, as `drawVertex` and `rasterParticles` draw it; `drawn` false for one
-        // with an end behind the eye, which the rasterizer skips.
+        // it covers, as `drawVertex` and `tileLines` draw it; `drawn` false for one with an
+        // end behind the eye, which the tiles skip.
         struct Streak {
             float4 head;
             float4 tail;
@@ -119,76 +119,6 @@ extension FlockShaders {
             if (add.b > 0u) {
                 atomic_fetch_add_explicit(&scene[2u * plane + pixel], add.b,
                                           memory_order_relaxed);
-            }
-        }
-
-        // The longest line, in pixels along its longer axis, the rasterizer walks; a longer
-        // one goes to the hardware.
-        constant uint rasterLongest = \(FlockRenderer.rasterLongest);
-
-        // A long line the rasterizer worked out and left to the hardware: its ends in
-        // normalized device coordinates and its light per pixel.
-        struct LongLine {
-            float2 head;
-            float2 tail;
-            half4 color;
-        };
-
-        // The long lines the rasterizer listed, drawn as `drawVertex` draws them.
-        vertex DrawPoint longLineVertex(const device LongLine *longLines [[buffer(3)]],
-                                        uint corner [[vertex_id]]) {
-            DrawPoint out;
-            LongLine line = longLines[corner >> 1];
-            out.position = float4((corner & 1u) ? line.tail : line.head, 0.0, 1.0);
-            out.color = line.color.rgb;
-            return out;
-        }
-
-        // The lines `drawVertex` draws, drawn in a compute pass instead (ADR 0251): each
-        // particle adds its light by atomics into a fixed-point accumulator the last pass
-        // reads and clears. A still particle lights its own pixel; a longer line the pixels
-        // along its longer axis, one a step, its light per pixel as the line's, so it adds
-        // what the rasterized line does. Drawing a million lines through the tiler cost more
-        // than the steering, splat and last pass together; this costs a thread a particle.
-        kernel void rasterParticles(const device float4 *positions [[buffer(0)]],
-                                    const device float4 *velocities [[buffer(1)]],
-                                    constant FlockUniforms &u [[buffer(2)]],
-                                    const device float4 *previous [[buffer(4)]],
-                                    const device half4 *lights [[buffer(5)]],
-                                    device atomic_uint *scene [[buffer(6)]],
-                                    device atomic_uint *longDraw [[buffer(7)]],
-                                    device LongLine *longLines [[buffer(8)]],
-                                    uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            Streak streak = streakOf(id, positions, velocities, previous, lights, u);
-            if (!streak.drawn || all(streak.color == 0.0h)) return;
-            float2 size = u.view.xy;
-            float2 head = float2(streak.head.x / streak.head.w * 0.5 + 0.5,
-                                 0.5 - streak.head.y / streak.head.w * 0.5) * size;
-            if (streak.still) {
-                addLight(scene, head, streak.color, size);
-                return;
-            }
-            float2 tail = float2(streak.tail.x / streak.tail.w * 0.5 + 0.5,
-                                 0.5 - streak.tail.y / streak.tail.w * 0.5) * size;
-            float2 span = head - tail;
-            // A line through the near plane can project thousands of pixels long, which the
-            // hardware clips; no more than the longest streak is walked.
-            uint steps = uint(clamp(ceil(max(abs(span.x), abs(span.y))), 1.0, largestSprite + 2.0));
-            if (steps > rasterLongest) {
-                // Long lines cost a walk of atomics each, which the hardware draws far faster:
-                // listed for `longLineVertex`, two vertices each in the indirect draw's count.
-                uint at = atomic_fetch_add_explicit(&longDraw[0], 2u, memory_order_relaxed);
-                LongLine line;
-                line.head = streak.head.xy / streak.head.w;
-                line.tail = streak.tail.xy / streak.tail.w;
-                line.color = half4(streak.color, 1.0h);
-                longLines[at >> 1] = line;
-                return;
-            }
-            for (uint step = 0; step < steps; step++) {
-                addLight(scene, tail + span * ((float(step) + 0.5) / float(steps)), streak.color,
-                         size);
             }
         }
 
@@ -364,7 +294,7 @@ extension FlockShaders {
                                      texture2d<float, access::sample> trail [[texture(1)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
-                                     device uint *raster [[buffer(2)]],
+                                     texture2d<float, access::read> tiled [[texture(2)]],
                                      device uint *trails [[buffer(3)]]) {
             float2 pixel = in.position.xy;
             float2 bend = float2(0.0);
@@ -406,15 +336,9 @@ extension FlockShaders {
             float2 size = float2(scene.get_width(), scene.get_height());
             float3 sampled = float3(0.0);
             if (u.raster.x > 0.5) {
-                // The rasterizer's lines, 1:1 with the target and never bent, since the lens
-                // is off whenever it draws; read and cleared for the next frame.
-                uint plane = uint(size.x) * uint(size.y);
-                uint index = uint(pixel.y) * uint(size.x) + uint(pixel.x);
-                sampled = float3(raster[index], raster[plane + index],
-                                 raster[2u * plane + index]) * (1.0 / rasterScale);
-                raster[index] = 0u;
-                raster[plane + index] = 0u;
-                raster[2u * plane + index] = 0u;
+                // The lines drawn in tiles, 1:1 with the target and never bent, since the lens
+                // is off whenever they are.
+                sampled = tiled.read(uint2(pixel)).rgb;
             }
             if (all(at >= 0.0) && all(at <= size)) {
                 if (u.raster.y > 0.5) {

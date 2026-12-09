@@ -99,7 +99,7 @@ struct FlockUniforms {
     /// The banks' four waves: xyz the way each runs, w where it has slid to, in radians;
     /// worked out once a frame rather than at each particle (`FlockRenderer.bankWays`).
     var bankWays: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
-    /// x: 1 when the lines were drawn by the rasterizer into its accumulator (ADR 0251), which
-    /// the last pass reads and clears; y: 1 when the scene's texture holds a picture to add.
+    /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
+    /// the scene's texture holds a picture to add.
     var raster: SIMD4<Float> = .zero
 }
