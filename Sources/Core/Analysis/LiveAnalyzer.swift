@@ -41,6 +41,8 @@ public struct LiveFeatures: Sendable, Equatable {
     var stereo: StereoFeatures = .zero
     /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
     var vocal: VocalFeatures = .zero
+    /// Live hi-hat and high-frequency percussive accent features.
+    var accents: AccentFeatures = .zero
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -107,6 +109,7 @@ final class LiveAnalyzer {
     private let fft = PowerSpectrum(points: points)
     let struckNotes = StruckNotes()
     let vocalDetector = VocalDetector()
+    let accentTracker = AccentTracker()
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -284,6 +287,7 @@ final class LiveAnalyzer {
     func reset() {
         rateHz = 0
         vocalDetector.reset()
+        accentTracker.reset()
         features = .untapped
     }
 
@@ -309,6 +313,8 @@ final class LiveAnalyzer {
         self.binHz = binHz
         struckNotes.configure(rate)
         vocalDetector.configure(
+            sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
+        accentTracker.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         // A peak needs its neighbors on both sides.
         let firstPitchBin = max(Int((Self.pitchRangeHz.lowerBound / binHz).rounded(.up)), 1)
@@ -383,8 +389,10 @@ final class LiveAnalyzer {
                 vocalDetector.update(
                     midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
             }
+            accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
         }
         features.vocal = vocalDetector.features
+        features.accents = accentTracker.features
     }
 
     /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.
