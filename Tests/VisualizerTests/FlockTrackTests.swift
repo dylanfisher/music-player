@@ -310,8 +310,12 @@ struct FlockTrackTests {
             text +=
                 "\(what): " + (found.map { String(format: "%.1f s", $0.time) } ?? "never") + "\n"
         }
-        first("hard (over 0.65) from") { $0.traits.hardness > LookDirector.hardCuts }
-        first("calm (over 0.6) from") { $0.traits.calm > LookDirector.calmLooks }
+        // Hard halfway across the cuts' range.
+        let hard = (LookDirector.hardCuts.lowerBound + LookDirector.hardCuts.upperBound) / 2
+        first(String(format: "hard (over %.2f) from", hard)) { $0.traits.hardness > hard }
+        first(String(format: "calm (over %.2f) from", LookDirector.calmLooks)) {
+            $0.traits.calm > LookDirector.calmLooks
+        }
         let settled = samples.filter { $0.time >= 20 }
         func spread(_ name: String, _ value: (Sample) -> Float) {
             let values = settled.map(value).sorted()

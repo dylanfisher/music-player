@@ -31,9 +31,9 @@ struct LookDirector {
         var spacing: Float = 0.25
     }
 
-    /// The character over which a look is hard enough to cut on phrases, and calm enough to
-    /// get no hard look.
-    static let hardCuts: Float = 0.65
+    /// The hardness across which the looks come to cut on phrases and strobe, and the calm
+    /// over which a track gets no hard look.
+    static let hardCuts: ClosedRange<Float> = 0.55...0.75
     static let calmLooks: Float = 0.6
     /// The share of a burst's new looks that are takeovers where drops matter fully.
     static let burstTakeover: Float = 0.6

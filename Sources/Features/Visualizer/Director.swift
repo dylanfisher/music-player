@@ -135,8 +135,9 @@ struct Director {
     static let zoneMargin: Float = 0.05
     /// How far a trait of the character moves before the log says so again.
     static let characterLogged: Float = 0.15
-    /// The calm the log calls calm, and how far back it must come to leave.
-    static let calmLogged: Float = 0.6
+    /// How far back from `LookDirector.calmLooks` the calm must come for the log to call it
+    /// over.
+    static let calmLeaving: Float = 0.1
     /// The wanderers' rates on the drift clock, in radians a second at rate 1, so each
     /// value turns over in about 13 to 40 seconds.
     static let slowestWander: Float = 0.15
@@ -364,7 +365,7 @@ struct Director {
         let burstAt = base.float(.burstIntensity)
         let traits = character.traits
         // Hard music cuts on phrases; a calm track gets no comets.
-        let hardCut = TrackCharacter.smooth(traits.hardness, 0.55...0.75)
+        let hardCut = TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts)
         let intense =
             !isIdle && fast >= base.float(.cometIntensity)
             && traits.calm < LookDirector.calmLooks
@@ -579,7 +580,7 @@ struct Director {
         let shownShare = SongCues.share(dt, 2)
         shown.hardness += (traits.hardness - shown.hardness) * shownShare
         shown.calm += (traits.calm - shown.calm) * shownShare
-        let shownCut = TrackCharacter.smooth(shown.hardness, 0.55...0.75)
+        let shownCut = TrackCharacter.smooth(shown.hardness, LookDirector.hardCuts)
         dropKick *= exp(-dt / beat)
         var mid: Float = 0
         for band in Orbs.groups[1] { mid += features.bands[band] }
@@ -762,7 +763,7 @@ struct Director {
             note("character from the sound: \(loggedTraits.description)")
         }
         let isCalm =
-            wasCalm ? character.calm > Self.calmLogged - 0.1 : character.calm > Self.calmLogged
+            character.calm > LookDirector.calmLooks - (wasCalm ? Self.calmLeaving : 0)
         if isCalm != wasCalm {
             wasCalm = isCalm
             note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", character.calm))
