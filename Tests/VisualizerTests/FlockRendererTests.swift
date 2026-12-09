@@ -486,4 +486,41 @@ import simd
         #expect(MemoryLayout<FlockUniforms>.size == 16 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
+
+    /// Eight orbs and two both draw a finite, lit frame, with the shaders reading that many.
+    @Test(arguments: [2, 8])
+    func anyNumberOfOrbsRenders(_ count: Int) throws {
+        var tuning = TuningValues()
+        tuning[.orbCount] = Double(count)
+        let made = try renderer(tuning)
+        let pixels = try frame(made, steps: 30, features: Self.loud, headroom: 1)
+        #expect(made.orbs.orbs.count == count)
+        #expect(pixels.allSatisfy { $0.isFinite })
+        let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
+        #expect(lit > pixels.count / 4 / 50, "only \(lit) pixels lit")
+    }
+
+    /// Up to a million every particle is splatted; past it, a stride picks at most a million.
+    @Test func theSplatSamplesPastAMillion() {
+        #expect(FlockRenderer.splatStride(4096) == 1)
+        #expect(FlockRenderer.splatted(1_000_000) == 1_000_000)
+        for count in [1_000_001, 3_000_000, 5_000_000] {
+            let stride = FlockRenderer.splatStride(count)
+            let splatted = FlockRenderer.splatted(count)
+            #expect(splatted <= FlockRenderer.largestSplat)
+            #expect((splatted - 1) * stride < count && splatted * stride >= count)
+        }
+    }
+
+    @Test func theParticleChoicesReachFiveMillion() {
+        let counts = ParticleChoice.allCases.compactMap(\.count)
+        #expect(
+            counts == [
+                50_000, 150_000, 300_000, 500_000, 1_000_000, 2_000_000, 3_000_000, 4_000_000,
+                5_000_000,
+            ])
+        var values = TuningValues()
+        values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m5)!)
+        #expect(values.particles(tier: 1) == 5_000_000)
+    }
 }

@@ -105,12 +105,15 @@ enum FlockShaders {
         };
 
         // Each particle lands on one atlas pixel: its velocity times its weight in rgb and its
-        // weight in a, summed by additive blending into the cell's density and momentum.
+        // weight in a, summed by additive blending into the cell's density and momentum. Past
+        // a million, every u.tone.w-th particle stands for that many: blended in half floats,
+        // a smaller weight would be lost against what a dense cell already holds.
         vertex SplatPoint splatVertex(const device float4 *positions [[buffer(0)]],
                                       const device float4 *velocities [[buffer(1)]],
                                       constant FlockUniforms &u [[buffer(2)]],
-                                      uint id [[vertex_id]]) {
+                                      uint sample [[vertex_id]]) {
             SplatPoint out;
+            uint id = sample * uint(u.tone.w);
             float3 cell = round(cellOf(positions[id].xyz, u));
             float atlasSize = u.grid.x * u.grid.y;
             out.pointSize = 1.0;

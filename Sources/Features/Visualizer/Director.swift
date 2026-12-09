@@ -148,8 +148,8 @@ struct Director {
         lastOnsets = onsets
         wasTapped = tapped
         var low: Float = 0
-        for band in Orbs.bands[0] { low += features.bands[band] }
-        low /= Float(Orbs.bands[0].count)
+        for band in Orbs.lowBands { low += features.bands[band] }
+        low /= Float(Orbs.lowBands.count)
         phraseBeats = base.choice(.phraseLength, as: PhraseLength.self).beats
         if dt > 0 {
             quietFor = !tapped || features.level < SongCues.silentLevel ? quietFor + dt : 0

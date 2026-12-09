@@ -28,6 +28,18 @@ final class FlockRenderer {
     /// own memory or sharing the CPU's, until the 2015 MacBook Pro is measured, 150,000.
     static let appleSiliconParticles = 1_000_000
     static let otherParticles = 150_000
+    /// The most particles splatted into the grid; past it a stride picks a sample that stands
+    /// for all (ADR 0247).
+    static let largestSplat = 1_000_000
+
+    /// Every how many particles one is splatted, for `count` drawn.
+    static func splatStride(_ count: Int) -> Int { (count + largestSplat - 1) / largestSplat }
+
+    /// How many particles the splat draws: those at whole strides under `count`.
+    static func splatted(_ count: Int) -> Int {
+        let stride = splatStride(count)
+        return (count + stride - 1) / stride
+    }
 
     /// The light per particle is set for a million on 2560 by 1440; fewer particles or more
     /// pixels make each brighter, so the light stays the same at any count.
@@ -368,7 +380,8 @@ final class FlockRenderer {
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
             encoder.setVertexBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: particleCount)
+            encoder.drawPrimitives(
+                type: .point, vertexStart: 0, vertexCount: Self.splatted(particleCount))
             encoder.endEncoding()
         }
         if let encoder = commands.makeComputeCommandEncoder() {
@@ -528,7 +541,7 @@ final class FlockRenderer {
         orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
         events.advance(dt: dt, tuning: base)
         events.follow(
-            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs.orbs, dt: dt)
+            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt)
         if let direction {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)
@@ -581,7 +594,8 @@ final class FlockRenderer {
             motion: SIMD4(
                 dt, topSpeed, min(t.float(.lowestSpeed) * loose, topSpeed), seconds + dt),
             bounds: SIMD4(
-                Self.sphereRadius, t.float(.boundPull), sphereCells / count,
+                Self.sphereRadius, t.float(.boundPull),
+                sphereCells / Float(Self.splatted(particleCount)),
                 t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
             viewProjection: viewProjection,
             look: SIMD4(
@@ -593,7 +607,7 @@ final class FlockRenderer {
                 distance + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
-                t.float(.orbShell), t.float(.orbReach), Float(Orbs.count),
+                t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
                 t.float(.centerPull) * loose),
             orbLook: SIMD4(
                 t.float(.coreLight) * drawsOrbs, t.float(.coreSize),
@@ -604,7 +618,9 @@ final class FlockRenderer {
             lens: SIMD4(
                 t.float(.lensStrength) * lens, t.float(.lensReach), t.float(.lensTwist) * lens,
                 Self.orbDrawnRadii),
-            tone: SIMD4(room, Self.knee(headroom: room, share: t.float(.knee)), scale, 0),
+            tone: SIMD4(
+                room, Self.knee(headroom: room, share: t.float(.knee)), scale,
+                Float(Self.splatStride(particleCount))),
             flock: SIMD4(
                 t.float(.separation) * toward(.spreadSeparation),
                 t.float(.flowScale) * toward(.spreadFlowScale), t.float(.whiteHot),
@@ -632,7 +648,7 @@ final class FlockRenderer {
         for index in orbs.orbs.indices {
             let place = Self.place(
                 of: orbs.orbs[index].center, viewProjection, width: width, height: height)
-            orbs.orbs[index].screen = SIMD4(place, orbs.orbs[index].screen.w)
+            orbs.setScreen(index, place)
         }
     }
 

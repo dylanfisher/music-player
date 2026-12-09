@@ -17,7 +17,7 @@ enum Tune: String, CaseIterable {
     // The orbs' forces and paths.
     case orbAttraction, orbRepulsion, orbShell, orbSpin, orbReach, onsetKick, onsetStrength
     case onsetSwell, orbAttack, orbEase, idleStrength, bandStrength, orbRadius, bandSwell
-    case pathRadius, pathSpeed
+    case pathRadius, pathSpeed, orbCount
     // Spread, and what hits the flock.
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks
@@ -193,6 +193,8 @@ enum Tune: String, CaseIterable {
         case .bandSwell: Self.number("Band swell", .orbs, 0...3, 0.6)
         case .pathRadius: Self.number("Path radius", .orbs, 0...1, 0.722, "u")
         case .pathSpeed: Self.number("Path speed", .orbs, 0...5, 1, "×")
+        case .orbCount:
+            Self.number("Orbs", .orbs, Double(Orbs.fewest)...Double(Orbs.most), 4)
 
         // From 0, the ribbons the flock and orbs make, to 1, a field the particles fill
         // evenly and nearly rest in: cohesion, alignment, the orbs' attraction and spin, the
@@ -402,6 +404,9 @@ enum ParticleChoice: String, TuneChoice {
     case k500 = "500000"
     case m1 = "1000000"
     case m2 = "2000000"
+    case m3 = "3000000"
+    case m4 = "4000000"
+    case m5 = "5000000"
 
     var label: String {
         guard let count else { return "Device tier" }

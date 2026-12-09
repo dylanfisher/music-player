@@ -132,7 +132,7 @@ struct FlockEvents {
     /// mid and high onsets' by the minor share. A step of zero only notes the onsets, so a
     /// pause doesn't keep up a backlog of beats, and so does the first step with something
     /// tapped, where a pulse still decaying from before isn't a new onset.
-    mutating func follow(onsets: SIMD3<Float>, isTapped: Bool, orbs: [Orb], dt: Float) {
+    mutating func follow(onsets: SIMD3<Float>, isTapped: Bool, orbs: Orbs, dt: Float) {
         defer {
             lastOnsets = isTapped ? onsets : .zero
             wasTapped = isTapped
@@ -143,7 +143,7 @@ struct FlockEvents {
             guard Self.isOnset(onsets[group], after: lastOnsets[group]) else { continue }
             let size = group == 0 ? rise : rise * tuning.float(.minorShocks)
             guard size > 0 else { continue }
-            for (index, orb) in orbs.enumerated() where Orbs.onsets[index] == group {
+            for (index, orb) in orbs.orbs.enumerated() where orbs.onsets[index] == group {
                 startShock(at: orb.position, size: size)
             }
         }

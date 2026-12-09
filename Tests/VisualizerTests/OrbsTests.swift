@@ -91,7 +91,7 @@ extension Orbs {
 
     @Test func eachFollowsItsBandsAndJumpsWithItsOnset() {
         var bands = SIMD16<Float>.zero
-        for band in Orbs.bands[0] { bands[band] = 0.8 }
+        for band in Orbs.lowBands { bands[band] = 0.8 }
         var orbs = Orbs()
         orbs.update(
             LiveFeatures(bands: bands, level: 0.5, onsets: .zero, isTapped: true), at: 5)
@@ -127,7 +127,7 @@ extension Orbs {
                 orbs.orbs.reduce(SIMD3<Float>.zero) {
                     $0 + SIMD3($1.center.x, $1.center.y, $1.center.z)
                 }
-                / Float(Orbs.count)
+                / Float(orbs.orbs.count)
             #expect(simd_length(middle) < 0.2)
             previous = orbs.orbs
         }
@@ -169,5 +169,36 @@ extension Orbs {
             orbs.update(kicked, seconds: 1, huePhase: 0, dt: 1.0 / 120, tuning: tuning)
         }
         #expect(abs(orbs.orbs[0].center.w - full) < 1e-4)
+    }
+
+    /// From 2 to 8 orbs, the bands are all covered once, in order, the low orbs first with the
+    /// low onset, and the corners spread evenly about the center.
+    @Test(arguments: Orbs.fewest...Orbs.most)
+    func anyCountSpreadsTheBandsAndCorners(_ count: Int) {
+        var tuning = TuningValues()
+        tuning[.orbCount] = Double(count)
+        var orbs = Orbs()
+        orbs.update(Self.quiet, seconds: 1, huePhase: 0, dt: 1, tuning: tuning)
+        #expect(orbs.orbs.count == count)
+        #expect(orbs.bands.flatMap { Array($0) } == Array(0..<16), "\(orbs.bands)")
+        #expect(orbs.onsets.first == 0 && orbs.onsets == orbs.onsets.sorted())
+        #expect(orbs.onsets.last == (count >= 3 ? 2 : 1))
+        let corners = Orbs.corners(count)
+        let middle = corners.reduce(SIMD3<Float>.zero, +) / Float(count)
+        #expect(simd_length(middle) < 0.02, "\(middle)")
+        var nearest: [Float] = []
+        for (i, a) in corners.enumerated() {
+            nearest.append(
+                corners.enumerated().filter { $0.offset != i }.map { simd_distance(a, $0.element) }
+                    .min()!)
+        }
+        // Evenly enough: no orb much closer to its nearest than another.
+        #expect(nearest.min()! > 0.75 * nearest.max()!, "\(nearest)")
+    }
+
+    @Test func fourOrbsFollowTheGroupsAsBefore() {
+        let orbs = Orbs()
+        #expect(orbs.bands == [0..<5, 5..<8, 8..<11, 11..<16])
+        #expect(orbs.onsets == [0, 1, 1, 2])
     }
 }

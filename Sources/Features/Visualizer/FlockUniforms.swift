@@ -39,7 +39,8 @@ struct FlockUniforms {
     /// radii, anything an orb draws reaches, past which the last pass skips it.
     var lens: SIMD4<Float>
     /// x: the screen's headroom, y: the knee below which light passes unchanged, z: the
-    /// scene's size over the target's.
+    /// scene's size over the target's, w: the splat's stride, every how many particles one is
+    /// splatted.
     var tone: SIMD4<Float>
     /// x: separation, y: the flow field's spatial scale, z: the share of the top speed past
     /// which a particle in a crowd goes toward white, w: how far toward white a full hit
