@@ -20,6 +20,8 @@ struct LookDirector {
         case hand
         /// A calm look held its longest: one axis, the formation most often, over a slow fade.
         case drift
+        /// A new track started: a fresh look eased smoothly over a dissolve.
+        case track
     }
 
     /// The axis the geometric formations line up on, which planes or turns a mirror folds
@@ -144,19 +146,21 @@ struct LookDirector {
                 next.arrangement = pickArrangement(traits, &random)
                 next.orbs = pickOrbs(traits, &random)
             }
-        case .section, .burst, .hand:
+        case .section, .burst, .hand, .track:
             let takeover =
                 reason == .burst && allowed != false
                 && (allowed == true || chance(Self.burstTakeover * traits.drops))
                 && look.formation != .takeover && lastFormation != .takeover
+            let trackAvoid = reason == .track ? [Formation.takeover] : []
             next.formation =
                 takeover
                 ? .takeover
                 : Self.pick(
-                    Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
+                    Formation.picks,
+                    avoiding: [look.formation, lastFormation] + avoided + trackAvoid,
                     random: &random
                 ) { Self.weight($0, traits) }
-            let all = reason == .hand
+            let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)
             }

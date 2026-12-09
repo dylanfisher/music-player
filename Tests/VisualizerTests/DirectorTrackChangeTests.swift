@@ -82,4 +82,77 @@ extension DirectorTests {
             }
         }
     }
+
+    /// Every track change transitions smoothly into a genuinely new formation instead of staying
+    /// stuck in the previous track's look or snapping abruptly.
+    @Test func aTrackChangeAlwaysTransitionsToANewLook() {
+        var director = Director(seed: 1)
+        let base = TuningValues()
+        let dt = Float(1 / Self.fps)
+        for index in 0..<Int(20 * Self.fps) {
+            _ = director.step(
+                features: Self.hard(Double(index) / Self.fps), occupancy: nil, dt: dt, base: base)
+        }
+        for seed in UInt32(10)..<30 {
+            let before = director.looks.look.formation
+            director.startTrack(
+                VisualizedTrack(title: "Track \(seed)", artist: nil, genre: nil), seed: seed)
+            _ = director.step(features: Self.hard(0), occupancy: nil, dt: dt, base: base)
+            #expect(
+                director.looks.look.formation != before,
+                "seed \(seed) kept formation \(before)")
+            #expect(director.looks.progress < 0.1, "track look snapped: \(director.looks.progress)")
+            for step in 1..<Int(8 * Self.fps) {
+                _ = director.step(
+                    features: Self.hard(Double(step) / Self.fps), occupancy: nil, dt: dt, base: base
+                )
+            }
+        }
+    }
+
+    /// Pausing a loud hard track eases gently into a slow, living breathing sleep state instead
+    /// of keeping hard motion or freezing dead, then wakes smoothly on the first note.
+    @Test func pausingEasesIntoLivingSleepAndWakesSmoothly() {
+        var director = Director(seed: 5)
+        let base = TuningValues()
+        let dt = Float(1 / Self.fps)
+        var active: Direction?
+        for index in 0..<Int(20 * Self.fps) {
+            active = director.step(
+                features: Self.hard(Double(index) / Self.fps), occupancy: nil, dt: dt, base: base)
+        }
+        let silent = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+        var sleeping: [Direction] = []
+        for index in 0..<Int(24 * Self.fps) {
+            let direction = director.step(features: silent, occupancy: nil, dt: dt, base: base)
+            if Double(index) / Self.fps >= 10 { sleeping.append(direction) }
+        }
+        let awake = active!
+        let sleepSpeeds = sleeping.map(\.topSpeed)
+        let meanSleepSpeed = sleepSpeeds.reduce(0, +) / Float(sleepSpeeds.count)
+        #expect(
+            meanSleepSpeed < 0.55 * awake.topSpeed,
+            "sleep speed \(meanSleepSpeed) did not slow below awake \(awake.topSpeed)")
+        #expect(meanSleepSpeed > 0.05, "sleep froze dead at \(meanSleepSpeed)")
+        #expect(Set(sleepSpeeds).count > 30, "sleep stopped breathing")
+        #expect(
+            sleeping.last!.ambience.steer > 0.1,
+            "paused hard track should drift in gentle haze, got \(sleeping.last!.ambience.steer)")
+        #expect(sleeping.last!.light >= 0.8, "sleeping light dimmed to \(sleeping.last!.light)")
+        #expect(sleeping.last!.kick < 0.05, "sleeping kick stayed \(sleeping.last!.kick)")
+        // Resume playback: wakes smoothly without snapping on the first frame.
+        let beforeWake = sleeping.last!
+        let firstNote = director.step(features: Self.hard(0), occupancy: nil, dt: dt, base: base)
+        #expect(
+            abs(firstNote.topSpeed - beforeWake.topSpeed) < 0.1,
+            "woke with a snap: \(beforeWake.topSpeed) -> \(firstNote.topSpeed)")
+        var resumed = firstNote
+        for index in 1..<Int(3 * Self.fps) {
+            resumed = director.step(
+                features: Self.hard(Double(index) / Self.fps), occupancy: nil, dt: dt, base: base)
+        }
+        #expect(
+            resumed.topSpeed > meanSleepSpeed * 1.8,
+            "did not wake up: \(resumed.topSpeed) vs sleep \(meanSleepSpeed)")
+    }
 }

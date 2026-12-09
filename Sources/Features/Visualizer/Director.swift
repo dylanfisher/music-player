@@ -36,6 +36,9 @@ struct Director {
     private(set) var piano = PianoKeys()
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
+    /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
+    private var sleep = IdleSleep(seed: 1)
+    private var pendingTrackLook = false
     /// The palette the melody's took over from, to go back to.
     private var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
@@ -137,6 +140,7 @@ struct Director {
         random = SeededRandom(seed: seed)
         ambience = Ambience(seed: seed)
         cuts = CameraCuts(seed: seed)
+        sleep = IdleSleep(seed: seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
@@ -168,6 +172,8 @@ struct Director {
         comebackAim = 0
         character.start(track)
         contrast.startTrack()
+        sleep.trackChanged(seed: seed, hadTrack: seconds > 0)
+        pendingTrackLook = true
         trackSeconds = 0
         restartMelody()
         peak = 0
@@ -509,6 +515,12 @@ struct Director {
 
         // Calm music eases between looks over two bars, hard music over half of one.
         let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
+        if pendingTrackLook {
+            pendingTrackLook = false
+            let trackEase = Float(Self.barBeats) * beat * (2 + traits.calm)
+            changeLook(.track, over: trackEase, base: base, takeover: false)
+            event = event ?? .look(looks.look.formation)
+        }
         // With the map a look changes where a section starts, unless the drop that opens it
         // changes it.
         if let index = planned.entered,
@@ -709,13 +721,14 @@ struct Director {
         func clamped(_ tune: Tune, _ value: Float) -> Float {
             min(max(value, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
         }
-        direction.spread = clamped(
+        let rawSpread = clamped(
             .spread,
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
                 + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
                 - Self.buildGather * build.value + Self.swellSpread * swell
-                + Self.windDownSpread * wind - DynamicContrast.surgeSpreadPull * contrastFrame.surge
-        )
+                + Self.windDownSpread * wind)
+        direction.spread = clamped(
+            .spread, rawSpread - DynamicContrast.surgeSpreadPull * contrastFrame.surge)
         direction.topSpeed = clamped(
             .topSpeed,
             base.float(.topSpeed) * shaped.pace * octaves(1, 0.5)
@@ -819,6 +832,10 @@ struct Director {
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
         direction.spin = spin.value
         direction.flow = flow.value
+        let sleepFrame = sleep.step(isIdle: isIdle, dt: dt)
+        IdleSleep.apply(
+            to: &direction, frame: sleepFrame, base: base, loosen: loosen.value,
+            surge: contrastFrame.surge)
         return direction
     }
 

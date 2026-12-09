@@ -48,7 +48,7 @@ struct DynamicContrast {
     /// How strongly a contrast surge moves the picture.
     static let surgeLightStops: Float = 1.2
     static let surgeSpeedStops: Float = 1.6
-    static let surgeSpreadPull: Float = 0.45
+    static let surgeSpreadPull: Float = 0.50
     static let surgeStreakStops: Float = 0.8
     static let surgeShockBase: Float = 0.6
     static let surgeShockScale: Float = 0.8
