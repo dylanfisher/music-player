@@ -178,6 +178,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) lazy var thumbnails = ThumbnailStore(directory: paths.thumbnailDirectory)
     /// The Spectrum window's spectrograms, kept beside the thumbnails (ADR 0115).
     lazy var spectrograms = SpectrogramStore(directory: paths.spectrogramDirectory)
+    /// The visualizer's song maps, kept beside the spectrograms (ADR 0249).
+    lazy var songMapper = SongMapper(store: SongMapStore(directory: paths.songMapDirectory))
     /// Made on first use by `measuresCache()`, `fileAnalyzer()` and `libraryPass()`.
     var measures: MeasuresCache?
     var analyzer: FileAnalyzer?

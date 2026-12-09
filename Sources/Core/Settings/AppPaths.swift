@@ -70,4 +70,6 @@ public struct AppPaths: Sendable {
     }
     /// The Spectrum window's spectrograms (phase 45).
     public var spectrogramDirectory: URL { cacheDirectory.appendingPathComponent("Spectrograms") }
+    /// The visualizer's song maps (ADR 0249).
+    public var songMapDirectory: URL { cacheDirectory.appendingPathComponent("Song Maps") }
 }

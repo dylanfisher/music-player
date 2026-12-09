@@ -16,7 +16,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
 
     init(
         playedAudio: @escaping () -> (any PlayedAudio)?, track: @escaping () -> VisualizedTrack?,
-        tuning: TuningPanelModel
+        song: SongSource? = nil, tuning: TuningPanelModel
     ) {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
@@ -31,7 +31,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
         tuning.showsDefaults = false
         super.init(window: window)
         window.delegate = self
-        window.contentView = makeContent(playedAudio, track, tuning)
+        window.contentView = makeContent(playedAudio, track, song, tuning)
         window.keepsFrame(as: Self.title)
         observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil,
@@ -45,7 +45,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     /// The flock's view, or, when the GPU can't draw it, why.
     private func makeContent(
         _ playedAudio: @escaping () -> (any PlayedAudio)?,
-        _ track: @escaping () -> VisualizedTrack?, _ tuning: TuningPanelModel
+        _ track: @escaping () -> VisualizedTrack?, _ song: SongSource?,
+        _ tuning: TuningPanelModel
     ) -> NSView {
         do {
             let device = try FlockRenderer.systemDevice()
@@ -56,7 +57,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
             renderer.tuning = tuning.effective
             let made = VisualizerView(
                 renderer: renderer, audio: FlockAudio(current: playedAudio), track: track,
-                tuning: tuning, tier: tier)
+                song: song, tuning: tuning, tier: tier)
             view = made
             return made
         } catch {

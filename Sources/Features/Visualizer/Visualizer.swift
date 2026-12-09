@@ -11,19 +11,24 @@ public final class Visualizer {
 
     private let playedAudio: () -> (any PlayedAudio)?
     private let track: () -> VisualizedTrack?
+    private let song: SongSource?
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
 
     /// `playedAudio` is the played audio of the output in use now, and `track` the track
-    /// playing, each read again each frame; `tuningFile` keeps the tuning panel's values and presets; `settings`, from
-    /// `--visualizer-settings`, replaces them for this run and is never saved.
+    /// playing, each read again each frame; `song` maps the track playing and says where it is,
+    /// for the director's plan (ADR 0249); `tuningFile` keeps the tuning panel's values and
+    /// presets; `settings`, from `--visualizer-settings`, replaces them for this run and is
+    /// never saved.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
-        track: @escaping () -> VisualizedTrack?, tuningFile: URL, settings: VisualizerSettings?
+        track: @escaping () -> VisualizedTrack?, song: SongSource? = nil, tuningFile: URL,
+        settings: VisualizerSettings?
     ) {
         self.playedAudio = playedAudio
         self.track = track
+        self.song = song
         tuning =
             settings.map { TuningPanelModel(overriding: $0.values) }
             ?? TuningPanelModel(store: TuningStore(fileURL: tuningFile))
@@ -68,7 +73,8 @@ public final class Visualizer {
             controller.showWindow(nil)
             return
         }
-        let made = VisualizerWindow(playedAudio: playedAudio, track: track, tuning: tuning)
+        let made = VisualizerWindow(
+            playedAudio: playedAudio, track: track, song: song, tuning: tuning)
         made.closed = { [weak self, weak made] in
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }

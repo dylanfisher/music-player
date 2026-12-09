@@ -30,6 +30,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     private let audio: FlockAudio
     /// The track playing, read each frame so the director hears of a new one.
     private let track: () -> VisualizedTrack?
+    /// The song's map and the played position, from the app, when it gives them.
+    private let song: SongFollower?
     private let tuning: TuningPanelModel
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
@@ -54,11 +56,15 @@ final class VisualizerView: MTKView, MTKViewDelegate {
 
     init(
         renderer: FlockRenderer, audio: FlockAudio, track: @escaping () -> VisualizedTrack?,
-        tuning: TuningPanelModel, tier: Int
+        song: SongSource? = nil, tuning: TuningPanelModel, tier: Int
     ) {
         self.renderer = renderer
         self.audio = audio
         self.track = track
+        let follower = song.map { SongFollower(source: $0, clock: CACurrentMediaTime) }
+        follower?.mapped = { [weak renderer] map in renderer?.useMap(map) }
+        follower?.failed = { [weak renderer] problem in renderer?.note(problem) }
+        self.song = follower
         self.tuning = tuning
         self.tier = tier
         builtParticles = renderer.capacity
@@ -205,6 +211,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         let live = audio.features(now: now)
         let playing = track()
         renderer.follow(track: playing, seed: Director.seed(playing, at: Date()))
+        song?.follow(path: playing?.path)
+        renderer.songPosition = song?.seconds(at: now)
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
         let dt =

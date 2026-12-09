@@ -7,12 +7,18 @@ public struct VisualizedTrack: Equatable, Sendable {
     public var artist: String?
     public var genre: String?
     public var styles: String?
+    /// The file, which the app maps for the director (ADR 0249); nil for a stream.
+    public var path: String?
 
-    public init(title: String, artist: String?, genre: String?, styles: String? = nil) {
+    public init(
+        title: String, artist: String?, genre: String?, styles: String? = nil,
+        path: String? = nil
+    ) {
         self.title = title
         self.artist = artist
         self.genre = genre
         self.styles = styles
+        self.path = path
     }
 
     /// "Artist — Title (genre; styles)", with whichever the tags have.

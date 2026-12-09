@@ -1,8 +1,14 @@
+import Analysis
 import Commands
+import Log
 import Visualizer
 
+private let logger = moduleLogger()
+
 /// Show Visualizer (ADR 0244): its window reads what the output in use plays. Visualizer
-/// Tuning (ADR 0245) shows its panel, its values kept beside the state file.
+/// Tuning (ADR 0245) shows its panel, its values kept beside the state file. While it's open
+/// it maps each track it plays and asks where playback is, for the director's plan
+/// (ADR 0249).
 extension AppDelegate {
     func registerVisualizerCommands(_ dispatcher: CommandDispatcher) {
         dispatcher.handle(.showVisualizer) { [weak self] in self?.visualizer.show() }
@@ -22,7 +28,20 @@ extension AppDelegate {
                 guard let track = self?.nowPlaying?.model.track else { return nil }
                 return VisualizedTrack(
                     title: track.title, artist: track.artist, genre: track.genre,
-                    styles: track.mood)
-            }, tuningFile: paths.visualizerTuningFile, settings: visualizerSettings)
+                    styles: track.mood, path: track.path)
+            },
+            song: SongSource(
+                map: { [songMapper] path in
+                    do {
+                        return try await songMapper.map(of: path)
+                    } catch {
+                        if !(error is CancellationError) {
+                            logger.error("couldn't map \(path) for the visualizer: \(error)")
+                        }
+                        throw error
+                    }
+                },
+                position: { [weak self] in await self?.engine?.position() }),
+            tuningFile: paths.visualizerTuningFile, settings: visualizerSettings)
     }
 }
