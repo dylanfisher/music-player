@@ -112,10 +112,10 @@ final class FlockRenderer {
     private(set) var velocities: MTLBuffer
     /// Each particle's position before the last step, which a joined streak or a sprite
     /// starts from.
-    private var previous: MTLBuffer
+    private(set) var previous: MTLBuffer
     /// Each particle's light after the last step, as half floats.
-    private var lights: MTLBuffer
-    private let queue: MTLCommandQueue
+    private(set) var lights: MTLBuffer
+    let queue: MTLCommandQueue
     private let splatPipeline: MTLRenderPipelineState
     private let gradientPipeline: MTLComputePipelineState
     private let steerPipeline: MTLComputePipelineState
@@ -851,126 +851,4 @@ final class FlockRenderer {
             center.w * viewProjection.columns.1.y * 0.5 * height / clip.w)
     }
 
-    /// A camera that circles the flock slowly, rising and falling a little, `angle` around;
-    /// `above` of the way to looking down on it from over the top.
-    static func camera(
-        angle: Float, distance: Float, fieldOfView: Float, aspect: Float, above: Float = 0
-    ) -> simd_float4x4 {
-        let around = SIMD3<Float>(sin(angle), 0.3 * sin(angle * 0.7), cos(angle))
-        // Not straight down, where the up direction would be undefined.
-        let over = SIMD3<Float>(0.15 * sin(angle), 1, 0.15 * cos(angle))
-        let eye = simd_normalize(around + (over - around) * above) * distance
-        return perspective(fovY: fieldOfView, aspect: aspect, near: nearPlane, far: 20)
-            * lookAt(eye: eye, up: SIMD3(0, 1, 0))
-    }
-
-    /// Metal's clip space: depth from 0 at `near` to 1 at `far`.
-    private static func perspective(fovY: Float, aspect: Float, near: Float, far: Float)
-        -> simd_float4x4
-    {
-        let y = 1 / tan(fovY / 2)
-        let x = y / aspect
-        let z = far / (near - far)
-        return simd_float4x4(
-            SIMD4(x, 0, 0, 0), SIMD4(0, y, 0, 0), SIMD4(0, 0, z, -1),
-            SIMD4(0, 0, z * near, 0))
-    }
-
-    /// Looking from `eye` at the center.
-    private static func lookAt(eye: SIMD3<Float>, up: SIMD3<Float>) -> simd_float4x4 {
-        let back = simd_normalize(eye)
-        let right = simd_normalize(simd_cross(up, back))
-        let top = simd_cross(back, right)
-        return simd_float4x4(
-            SIMD4(right.x, top.x, back.x, 0), SIMD4(right.y, top.y, back.y, 0),
-            SIMD4(right.z, top.z, back.z, 0),
-            SIMD4(-simd_dot(right, eye), -simd_dot(top, eye), -simd_dot(back, eye), 1))
-    }
-
-    /// The particles' positions, read back; for the tests.
-    func readPositions() throws -> [SIMD4<Float>] { try read(positions) }
-
-    /// The particles' velocities, read back; for the tests.
-    func readVelocities() throws -> [SIMD4<Float>] { try read(velocities) }
-
-    /// Where the particles were before the last step, read back; for the tests.
-    func readPreviousPositions() throws -> [SIMD4<Float>] { try read(previous) }
-
-    private func read(_ buffer: MTLBuffer) throws -> [SIMD4<Float>] {
-        let length = particleCount * MemoryLayout<SIMD4<Float>>.stride
-        guard let shared = device.makeBuffer(length: length, options: .storageModeShared),
-            let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
-        else { throw VisualizerError(description: "The GPU couldn't read the particles back.") }
-        blit.copy(from: buffer, sourceOffset: 0, to: shared, destinationOffset: 0, size: length)
-        blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        let values = shared.contents().bindMemory(to: SIMD4<Float>.self, capacity: particleCount)
-        return Array(UnsafeBufferPointer(start: values, count: particleCount))
-    }
-
-    /// An `rgba16Float` texture of this size to draw into offscreen.
-    func makeTarget(width: Int, height: Int) throws -> MTLTexture {
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
-        descriptor.storageMode = .private
-        descriptor.usage = [.renderTarget, .shaderRead]
-        guard let target = device.makeTexture(descriptor: descriptor) else {
-            throw VisualizerError(
-                description: "The GPU couldn't make a \(width) by \(height) target.")
-        }
-        return target
-    }
-
-    /// `target`'s pixels as RGBA floats, rows from the top.
-    func pixels(of target: MTLTexture) throws -> [Float] {
-        let values = target.width * target.height * 4
-        let rowBytes = target.width * 4 * MemoryLayout<UInt16>.size
-        guard let shared = device.makeBuffer(length: values * 2, options: .storageModeShared),
-            let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
-        else { throw VisualizerError(description: "The GPU couldn't read the frame back.") }
-        blit.copy(
-            from: target, sourceSlice: 0, sourceLevel: 0,
-            sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0),
-            sourceSize: MTLSize(width: target.width, height: target.height, depth: 1),
-            to: shared, destinationOffset: 0, destinationBytesPerRow: rowBytes,
-            destinationBytesPerImage: rowBytes * target.height)
-        blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        return try Self.widen(shared, count: values)
-    }
-
-    /// Each particle's light, its rgb and its hit, widened from halves; for the tests.
-    func readLights() throws -> [SIMD4<Float>] {
-        let values = particleCount * 4
-        guard let shared = device.makeBuffer(length: values * 2, options: .storageModeShared),
-            let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
-        else { throw VisualizerError(description: "The GPU couldn't read the lights back.") }
-        blit.copy(from: lights, sourceOffset: 0, to: shared, destinationOffset: 0, size: values * 2)
-        blit.endEncoding()
-        commands.commit()
-        commands.waitUntilCompleted()
-        let floats = try Self.widen(shared, count: values)
-        return (0..<particleCount).map { SIMD4(floats[4 * $0..<4 * $0 + 4]) }
-    }
-
-    /// `count` halves in `shared` as floats. Swift has no `Float16` on Intel, so they are
-    /// widened with vImage.
-    private static func widen(_ shared: MTLBuffer, count values: Int) throws -> [Float] {
-        var floats = [Float](repeating: 0, count: values)
-        let status = floats.withUnsafeMutableBytes { output in
-            var source = vImage_Buffer(
-                data: shared.contents(), height: 1, width: vImagePixelCount(values),
-                rowBytes: values * 2)
-            var destination = vImage_Buffer(
-                data: output.baseAddress, height: 1, width: vImagePixelCount(values),
-                rowBytes: values * 4)
-            return vImageConvert_Planar16FtoPlanarF(&source, &destination, 0)
-        }
-        guard status == kvImageNoError else {
-            throw VisualizerError(description: "Couldn't widen the halves: vImage \(status).")
-        }
-        return floats
-    }
 }

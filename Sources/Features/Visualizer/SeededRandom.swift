@@ -18,4 +18,19 @@ struct SeededRandom {
         x ^= x >> 16
         return Float(x) / 4_294_967_296
     }
+
+    /// A pick from `choices`, never `avoiding` or `alsoAvoiding`.
+    mutating func pick<Choice: Equatable>(
+        from choices: [Choice], avoiding: Choice?, _ alsoAvoiding: Choice? = nil
+    ) -> Choice {
+        let allowed = choices.indices.reduce(0) { count, index in
+            choices[index] == avoiding || choices[index] == alsoAvoiding ? count : count + 1
+        }
+        var left = min(Int(next() * Float(allowed)), allowed - 1)
+        for choice in choices where choice != avoiding && choice != alsoAvoiding {
+            if left == 0 { return choice }
+            left -= 1
+        }
+        preconditionFailure("nothing left to pick from \(choices.count) choices")
+    }
 }
