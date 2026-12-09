@@ -4,6 +4,7 @@ import CoreText
 import Foundation
 import HALOutput
 import Metadata
+import Metal
 import Testing
 
 @testable import Analysis
@@ -14,8 +15,10 @@ import Testing
 /// analysis and the director at 120 frames a second, as the view would, without drawing. It
 /// writes a timeline, a summary and a chart of the intensity, the character, the tempo, the
 /// directed values and every event against the track's time, under
-/// `.build/visualizer-track/<file name>/`. `VISUALIZER_STILLS` draws stills in a second run, at
-/// 300k particles: `looks` for one a few seconds after each change of look, or seconds,
+/// `.build/visualizer-track/<file name>/`. `VISUALIZER_RENDER` steps the flock on the GPU too,
+/// at 300k particles, so the director hears the occupancy and the lit share as in the app, and
+/// the lit share goes in the timeline and the chart. `VISUALIZER_STILLS`, which renders, draws
+/// stills: `looks` for one a few seconds after each change of look, or seconds,
 /// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
 /// file is mapped first, as the app maps it, and the director plans from the map with the
 /// track's time as the played position (ADR 0249), from `VISUALIZER_MAP_AT` seconds in, or
@@ -124,6 +127,11 @@ struct FlockTrackTests {
         var kick: Float
         /// How far the flock is prepared for a planned event.
         var preparation: Float
+        /// The share of the frame lit, from the GPU's last count, in a rendered run.
+        var lit: Float?
+        /// The slow trails' light and the share of particles that leave one.
+        var trail: Float
+        var trailShare: Float
         /// A low onset from the analysis, and one in what the flock follows.
         var lowOnset: Bool
         var kicked: Bool
@@ -202,13 +210,11 @@ struct FlockTrackTests {
             .joined(separator: "\n").write(
                 to: Self.folder.appendingPathComponent("low-onsets.txt"), atomically: true,
                 encoding: .utf8)
-        if let stills = Self.environment["VISUALIZER_STILLS"] {
-            try Self.drawStills(stills, run: run)
-        }
     }
 
-    /// The live analysis and the director over the file at `url`, frame by frame.
-    static func direct(_ url: URL) throws -> Run {
+    /// The live analysis and the director over the file at `url`, frame by frame, through the
+    /// renderer when the run renders.
+    static func direct(_ url: URL, rendering: Bool = true) throws -> Run {
         // A stand-in's name runs it for `standInSeconds` instead, to set beside the tracks.
         let standIn = standIns[url.lastPathComponent]
         let source = try standIn == nil ? TrackFeatures(url: url) : nil
@@ -221,6 +227,13 @@ struct FlockTrackTests {
         var director = Director(seed: seed(track))
         director.startTrack(track, seed: seed(track))
         run.map = try standIn == nil && mapAt != nil ? mapFile(at: url) : nil
+        let stills =
+            rendering ? try environment["VISUALIZER_STILLS"].map { try stillFrames($0) } : nil
+        let renders = rendering && (stills != nil || environment["VISUALIZER_RENDER"] != nil)
+        let renderer = renders ? try renderer(for: run) : nil
+        let target = try renderer?.makeTarget(
+            width: FlockClipTests.width, height: FlockClipTests.height)
+        var commands = renderer?.makeCommandBuffer()
         var shaping = AudioShaping()
         var written = director.log.written
         run.log += director.log.lines
@@ -240,9 +253,18 @@ struct FlockTrackTests {
                 live: live, mode: .live, smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
             let beats = director.clock.beats
             let look = director.looks.look
-            let direction = director.step(
-                features: features, occupancy: nil, dt: Float(1 / fps), base: base,
-                position: run.map == nil ? nil : time)
+            let direction: Direction
+            if let renderer, let target {
+                if run.map != nil { renderer.songPosition = SongPosition(seconds: time, seeks: 0) }
+                direction = try step(
+                    renderer, features: features, frame: frame, still: stills?.contains(frame),
+                    into: target, commands: &commands)
+                director = renderer.director
+            } else {
+                direction = director.step(
+                    features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                    position: run.map == nil ? nil : time)
+            }
             var low: Float = 0
             for band in Orbs.lowBands { low += features.bands[band] }
             let lowOnset = FlockEvents.isOnset(features.onsets[0], after: lastLow)
@@ -263,7 +285,9 @@ struct FlockTrackTests {
                     bpm: director.clock.bpm, isLocked: director.clock.isLocked,
                     isBreakdown: director.cues.isBreakdown, topSpeed: direction.topSpeed,
                     spread: direction.spread, light: direction.light, kick: direction.kick,
-                    preparation: director.preparation, lowOnset: lowOnset, kicked: kicked,
+                    preparation: director.preparation, lit: renderer?.litShare,
+                    trail: direction.ambience.trail, trailShare: direction.ambience.trailShare,
+                    lowOnset: lowOnset, kicked: kicked,
                     beatBegan: director.clock.beats != beats))
             if direction.burst > 0 {
                 let reason =
@@ -291,6 +315,7 @@ struct FlockTrackTests {
                 written = director.log.written
             }
         }
+        commands?.commit()
         return run
     }
 
@@ -403,6 +428,29 @@ struct FlockTrackTests {
                     Self.clock($0.time) + ($0.text.isEmpty ? "" : " \($0.text)")
                 }.joined(separator: ", ") + "\n"
         }
+        let lits = settled.compactMap(\.lit).sorted()
+        if !lits.isEmpty {
+            func under(_ line: Float) -> Float {
+                Float(lits.filter { $0 < line }.count) / Float(lits.count)
+            }
+            text += String(
+                format:
+                    "lit share: p5 %.2f p50 %.2f p95 %.2f; under 0.4 %.0f%%, 0.5 %.0f%%, 0.6 %.0f%%\n",
+                lits[lits.count / 20], lits[lits.count / 2], lits[lits.count * 19 / 20],
+                under(0.4) * 100, under(0.5) * 100, under(0.6) * 100)
+        }
+        let trailing = settled.filter { $0.trail > 0.05 }
+        text += String(
+            format:
+                "slow trails on %.0f%% of the time, light p50 %.2f, share of particles p50 %.2f\n",
+            Float(trailing.count) / Float(max(settled.count, 1)) * 100,
+            trailing.map(\.trail).sorted().dropFirst(trailing.count / 2).first ?? 0,
+            trailing.map { $0.trailShare }.sorted().dropFirst(trailing.count / 2).first ?? 0)
+        let changes = run.looks.map(\.time) + [end]
+        let longest = zip(changes, changes.dropFirst()).map { $1 - $0 }.max() ?? end
+        text += String(
+            format: "look changes %d, longest stretch without one %@\n", run.looks.count - 1,
+            Self.clock(longest))
         text += "looks:\n"
         for (time, look) in run.looks { text += "  \(Self.clock(time))  \(look.description)\n" }
         return text
@@ -415,17 +463,18 @@ struct FlockTrackTests {
     /// Every second's values, then the director's log.
     static func timeline(_ run: Run) -> String {
         var text =
-            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick\n"
+            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   trail share\n"
         for sample in run.samples where Int(sample.time * Float(fps)) % Int(fps) == 0 {
             text += String(
                 format:
-                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f\n",
+                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %.2f  %.2f\n",
                 clock(sample.time).padding(toLength: 7, withPad: " ", startingAt: 0),
                 sample.value, sample.swell, sample.fast, sample.drive, sample.level, sample.low,
                 sample.traits.hardness, sample.traits.pace, sample.traits.drops,
                 sample.traits.calm, sample.paceScale, sample.bpm, sample.isLocked ? "L" : "-",
                 sample.isBreakdown ? "B" : "-", sample.topSpeed, log2(sample.light),
-                sample.spread, sample.kick)
+                sample.spread, sample.kick, sample.lit.map { String(format: "%.2f", $0) } ?? "-",
+                sample.trail, sample.trailShare)
         }
         text += "\nlog:\n" + run.log.joined(separator: "\n") + "\n"
         return text
@@ -585,11 +634,16 @@ struct FlockTrackTests {
         plot(3, blue) { $0.spread }
         plot(3, red, width: 1) { $0.kick }
         plot(3, magenta, width: 1.5) { $0.preparation }
+        plot(3, cyan, width: 1.5) { $0.lit }
+        plot(3, orange, width: 1.5) {
+            $0.trail * $0.trailShare / Float(Tune.slowTrails.range.upperBound)
+        }
         legend(
             3,
             [
                 ("top speed", green), ("light stops -2..2", yellow), ("spread", blue),
-                ("kick weight", red), ("preparation", magenta),
+                ("kick weight", red), ("preparation", magenta), ("lit share", cyan),
+                ("trailing share", orange),
             ])
         // The map's sections along the bottom of the intensity lane, and its planned events.
         if let map = run.map {
@@ -643,59 +697,59 @@ struct FlockTrackTests {
 
     // MARK: Stills
 
-    /// A second run through the renderer at `stillParticles`, drawing at the times `spec`
-    /// names: `looks`, a few seconds after each change of look, or seconds, comma-separated.
-    static func drawStills(_ spec: String, run: Run) throws {
+    /// The frames `spec` names: `looks`, a few seconds after each change of look a run without
+    /// the renderer makes, or seconds, comma-separated.
+    static func stillFrames(_ spec: String) throws -> Set<Int> {
         let times: [Double] =
             spec == "looks"
-            ? run.looks.dropFirst().map { Double($0.time) + stillDelay }
+            ? try direct(url, rendering: false).looks.dropFirst().map {
+                Double($0.time) + stillDelay
+            }
             : try spec.split(separator: ",").map {
                 try #require(Double($0), "not a time: \($0)")
             }
-        guard let last = times.max() else { return }
-        let frames = Set(times.map { Int(($0 * fps).rounded()) })
-        let device = try FlockRenderer.systemDevice()
-        let renderer = try FlockRenderer(device: device, particleCount: stillParticles)
+        return Set(times.map { Int(($0 * fps).rounded()) })
+    }
+
+    /// The renderer a rendered run steps, at `stillParticles`, following the track as the app
+    /// would.
+    static func renderer(for run: Run) throws -> FlockRenderer {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: stillParticles)
         renderer.tuning = try settings()
         renderer.follow(track: run.track, seed: seed(run.track))
         if let map = run.map { renderer.useMap(map) }
-        let source = try TrackFeatures(url: url)
-        let target = try renderer.makeTarget(
-            width: FlockClipTests.width, height: FlockClipTests.height)
-        var shaping = AudioShaping()
-        var commands = try #require(renderer.makeCommandBuffer())
-        var frame = 0
-        while Double(frame) / fps <= last {
-            frame += 1
-            guard let live = try source.features(through: Double(frame) / fps) else { break }
-            if run.map != nil {
-                renderer.songPosition = SongPosition(seconds: Double(frame) / fps, seeks: 0)
+        return renderer
+    }
+
+    /// One frame of a rendered run: a step, or a still drawn and written when `still`.
+    static func step(
+        _ renderer: FlockRenderer, features: LiveFeatures, frame: Int, still: Bool?,
+        into target: MTLTexture, commands: inout MTLCommandBuffer?
+    ) throws -> Direction {
+        let buffer = try #require(commands)
+        let dt = Float(1 / fps)
+        guard still == true else {
+            renderer.encodeStep(features: features, dt: dt, on: buffer)
+            if frame % 30 == 0 {
+                buffer.commit()
+                // Waits now and then, so the GPU's counts the director hears stay recent.
+                if frame % 240 == 0 { buffer.waitUntilCompleted() }
+                commands = renderer.makeCommandBuffer()
             }
-            let features = shaping.features(
-                live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
-                dt: 1 / fps)
-            guard frames.contains(frame) else {
-                renderer.encodeStep(features: features, dt: Float(1 / fps), on: commands)
-                if frame % 30 == 0 {
-                    commands.commit()
-                    if frame % 240 == 0 { commands.waitUntilCompleted() }
-                    commands = try #require(renderer.makeCommandBuffer())
-                }
-                continue
-            }
-            renderer.encodeFrame(
-                into: target, features: features, dt: Float(1 / fps), headroom: 1, on: commands)
-            commands.commit()
-            commands.waitUntilCompleted()
-            let pixels = try renderer.pixels(of: target)
-            let look = renderer.director.looks.look
-            let name = String(
-                format: "still-%06.1fs-%@-%@", Double(frame) / fps, look.formation.rawValue,
-                look.palette.rawValue)
-            print("visualizer track still \(name): " + FlockClipTests.describe(pixels))
-            try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name + ".png"))
-            commands = try #require(renderer.makeCommandBuffer())
+            return try #require(renderer.direction)
         }
-        commands.commit()
+        renderer.encodeFrame(into: target, features: features, dt: dt, headroom: 1, on: buffer)
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let pixels = try renderer.pixels(of: target)
+        let look = renderer.director.looks.look
+        let name = String(
+            format: "still-%06.1fs-%@-%@", Double(frame) / fps, look.formation.rawValue,
+            look.palette.rawValue)
+        print("visualizer track still \(name): " + FlockClipTests.describe(pixels))
+        try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name + ".png"))
+        commands = renderer.makeCommandBuffer()
+        return try #require(renderer.direction)
     }
 }

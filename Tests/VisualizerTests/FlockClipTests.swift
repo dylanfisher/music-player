@@ -261,6 +261,51 @@ struct FlockClipTests {
         }
     }
 
+    /// The GPU's time a frame with the calm haze and the slow trails at their most (ADR 0248,
+    /// 99i3): the director off, so nothing else moves, and those on as the director would set
+    /// them for a calm track with four in ten particles trailing; and the same with them off.
+    @Test func measureSlowTrails() throws {
+        for count in [1_000_000, 2_000_000] {
+            for on in [false, true] {
+                let renderer = try FlockRenderer(
+                    device: FlockRenderer.systemDevice(), particleCount: count)
+                renderer.tuning[.director] = 0
+                renderer.tuning[.spread] = 1
+                renderer.tuning[.topSpeed] = 0.08
+                if on {
+                    var ambience = Ambience.Frame()
+                    ambience.steer = 1.2
+                    ambience.windSpeed = 0.08
+                    ambience.cloud = 0.5
+                    ambience.trail = 0.8
+                    ambience.trailShare = Float(Tune.slowTrails.range.upperBound) * 0.4
+                    renderer.ambience = ambience
+                }
+                let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+                var gpuSeconds: [Double] = []
+                for index in 0..<720 {
+                    let commands = try #require(renderer.makeCommandBuffer())
+                    renderer.encodeFrame(
+                        into: target, features: FlockRendererTests.quiet,
+                        dt: Float(1 / Self.fps), headroom: 1, on: commands)
+                    commands.commit()
+                    commands.waitUntilCompleted()
+                    #expect(commands.error == nil)
+                    if index >= 120 {
+                        gpuSeconds.append(commands.gpuEndTime - commands.gpuStartTime)
+                    }
+                }
+                let sorted = gpuSeconds.sorted()
+                print(
+                    String(
+                        format: "visualizer slow trails %@ at %d: GPU %.2f ms mean, %.2f ms p95",
+                        on ? "on" : "off", count,
+                        gpuSeconds.reduce(0, +) / Double(gpuSeconds.count) * 1000,
+                        sorted[sorted.count * 95 / 100] * 1000))
+            }
+        }
+    }
+
     /// The director (ADR 0246, ADR 0247) for `directorSeconds` over the test pattern, an
     /// ambient stand-in and a hard techno one: a timeline of every beat and event printed,
     /// stills after each phrase's event, the drop's burst, each mood and the lowest and
