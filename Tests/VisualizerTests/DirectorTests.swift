@@ -1030,4 +1030,44 @@ import Testing
         #expect(director.looks.look.formation != before.formation)
         #expect(director.log.lines.last?.contains("hand") == true, "\(director.log.lines)")
     }
+
+    /// The palettes and share a look's frame shows.
+    static func shownPalette(_ looks: LookDirector) -> (Palette, Palette, Float) {
+        (looks.fromPalette, looks.look.palette, looks.paletteShare)
+    }
+
+    /// A change of look while the palette eases, by N twice or a panel's fixed palette, starts
+    /// from the mix shown: the palette never snaps back.
+    @Test(arguments: ["hand", "held"])
+    func aChangeMidFadeKeepsThePaletteShown(_ how: String) {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 3)
+        let traits = GenreFamily.techno.prior
+        // N until the palette changes, then halfway through its ease.
+        while looks.look.palette == .hues {
+            looks.change(.hand, traits: traits, fixed: nil, over: 2, random: &random)
+        }
+        looks.step(dt: 1)
+        let before = Self.shownPalette(looks)
+        #expect(before.2 > 0.2 && before.2 < 0.8)
+        let fixed = Look(
+            formation: .director,
+            palette: Palette.picks.first { $0 != before.0 && $0 != before.1 }!,
+            law: .director, camera: .director, arrangement: .director, orbs: 0)
+        if how == "hand" {
+            looks.change(.hand, traits: traits, fixed: nil, over: 2, random: &random)
+        } else {
+            let changed = looks.hold(fixed, over: 2)
+            #expect(changed)
+        }
+        let after = Self.shownPalette(looks)
+        #expect(after.0 == before.0 && after.1 == before.1 && after.2 == before.2)
+        // The fade goes on to its end, and a held palette follows it.
+        for _ in 0..<240 { looks.step(dt: 1.0 / 60) }
+        if how == "held" {
+            #expect(looks.look.palette == fixed.palette && looks.paletteShare == 1)
+        } else {
+            #expect(looks.paletteShare == 1)
+        }
+    }
 }

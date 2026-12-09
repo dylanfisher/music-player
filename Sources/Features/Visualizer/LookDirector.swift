@@ -45,6 +45,12 @@ struct LookDirector {
     /// How far the change to `look` has eased, 0 to 1, and over how many seconds.
     private(set) var progress: Float = 1
     private(set) var seconds: Float = 2
+    /// The palette's change eases on its own, since two palettes are all the picture mixes: a
+    /// change while it eases doesn't start it over, and a palette the panel fixes meanwhile
+    /// waits in `heldPalette` until it's done.
+    private var paletteProgress: Float = 1
+    private var paletteSeconds: Float = 2
+    private var heldPalette: Palette?
     private(set) var geometry = Geometry()
 
     /// The shape now, partway through a change.
@@ -55,7 +61,7 @@ struct LookDirector {
 
     /// How far the palette has gone from `fromPalette` to the look's, eased.
     var paletteShare: Float {
-        let x = progress
+        let x = paletteProgress
         return x * x * (3 - 2 * x)
     }
 
@@ -63,6 +69,21 @@ struct LookDirector {
     mutating func step(dt: Float, fastest: Float? = nil) {
         let time = fastest.map { min(seconds, $0) } ?? seconds
         progress = min(progress + dt / max(time, 1e-3), 1)
+        let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
+        paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
+        if paletteProgress >= 1, let heldPalette {
+            self.heldPalette = nil
+            changePalette(to: heldPalette, over: seconds)
+        }
+    }
+
+    /// Starts the palette's change to `palette` over `seconds`, from the one it shows.
+    private mutating func changePalette(to palette: Palette, over seconds: Float) {
+        guard palette != look.palette else { return }
+        fromPalette = look.palette
+        look.palette = palette
+        paletteProgress = 0
+        paletteSeconds = seconds
     }
 
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
@@ -74,9 +95,8 @@ struct LookDirector {
     ) -> Look {
         let now = shape
         // A palette still easing keeps the one it eases to, so no color jumps.
-        let paletteDone = progress >= 1
+        let paletteDone = paletteProgress >= 1 && heldPalette == nil
         fromShape = now
-        if paletteDone { fromPalette = look.palette }
         var next = look
         func chance(_ share: Float) -> Bool { random.next() < share }
         switch reason {
@@ -116,7 +136,17 @@ struct LookDirector {
             }
         }
         if next.formation != look.formation { lastFormation = look.formation }
-        look = Self.holding(next, to: fixed)
+        next = Self.holding(next, to: fixed)
+        let palette = next.palette
+        next.palette = look.palette
+        look = next
+        if palette != look.palette {
+            if paletteDone {
+                changePalette(to: palette, over: seconds)
+            } else {
+                heldPalette = palette
+            }
+        }
         if !now.isGeometric {
             geometry = Geometry(
                 axis: Self.axis(&random), planes: 1 + min(Int(random.next() * 3), 2),
@@ -132,10 +162,20 @@ struct LookDirector {
     /// Takes the panel's fixed axes over `seconds` where they differ from the look's; true
     /// when it changed anything.
     mutating func hold(_ fixed: Look?, over seconds: Float) -> Bool {
-        let held = Self.holding(look, to: fixed)
-        guard held != look else { return false }
+        var held = Self.holding(look, to: fixed)
+        let palette = held.palette
+        held.palette = look.palette
+        var changed = false
+        if palette != (heldPalette ?? look.palette) {
+            if paletteProgress >= 1 {
+                changePalette(to: palette, over: seconds)
+            } else {
+                heldPalette = palette == look.palette ? nil : palette
+            }
+            changed = true
+        }
+        guard held != look else { return changed }
         fromShape = shape
-        if progress >= 1 { fromPalette = look.palette }
         if held.formation != look.formation { lastFormation = look.formation }
         look = held
         progress = 0
