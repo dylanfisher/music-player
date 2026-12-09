@@ -275,7 +275,7 @@ enum Tune: String, CaseIterable {
         // A drop or an entrance bursts only when the fast intensity reaches this.
         case .burstIntensity: Self.number("Bursts from intensity", .director, 0...1, 0.6)
         // How far the fast intensity's mix must rise within about two beats to be an entrance.
-        case .entranceRise: Self.number("Entrance rise", .director, 0.02...0.5, 0.15)
+        case .entranceRise: Self.number("Entrance rise", .director, 0.05...0.8, 0.2)
         case .cometIntensity: Self.number("Comets from intensity", .director, 0...1, 0.5)
         // How far the intensity moves each: quiet against loud (ADR 0247).
         case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 1)

@@ -74,6 +74,9 @@ struct Director {
     /// isn't calm. The onset itself has no size to judge: the analysis gives each one as 1.
     static let peakSeconds: Float = 16
     static let steadyKick: Float = 0.4
+    /// The beats a breakdown must hold, past the four it takes to start, for its drop to
+    /// burst: the Liebing remix's outro falls for under one before its last kick.
+    static let heldBreakdownBeats: Float = 2
     /// How long the flock must stay under the clump threshold before it's loosened, and for
     /// how long a loosening spread holds before it eases back.
     static let clumpSeconds: Float = 4
@@ -93,9 +96,16 @@ struct Director {
     /// After a comeback the dynamics read the fast intensity, handing back to the swell over
     /// this many beats.
     static let comebackBeats: Float = 4
+    static let comebackRiseSeconds: Float = 0.1
+    /// No entrance in a track's first seconds: the onsets' rate, started over with it and
+    /// weighing as much as the level, climbs for about this long.
+    static let entranceSeconds: Float = 10
     /// The drive between which the flock goes from a full field to none, so a quiet track's
     /// loudest part, which reads about 0.3, is still a wide field.
     static let fullField: ClosedRange<Float> = 0.3...0.6
+    /// How far up a fully calm track's full field reaches past it: the owner's ambient tracks
+    /// read up to 0.6 at their loudest and should stay a field that fills the frame.
+    static let calmField: Float = 0.4
     /// How far a look's tightening (its pace, attraction, spin, flow, spread and distance, not
     /// its formation's own forces) is blended toward the ribbons at full intensity.
     static let loudMoodShare: Float = 0.8
@@ -140,6 +150,18 @@ struct Director {
     static let kickHeardBeats: Float = 2
     /// How fast the pulse on the beat decays, as the analysis's onsets do.
     static let beatKickSeconds: Float = 0.15
+    /// A return (ADR 0248): the lull, what `lullHeld` of the last `lullBeats` beats' fast
+    /// intensity stayed under, at least `lullDepth` under it now, and `returnJump` risen over
+    /// the last `returnBeats`, not in a track's first `lullSeconds`, while its range is still
+    /// being found. On the owner's tracks
+    /// this is the Liebing remix's kick back after its breakdown and "Breathe"'s returns from
+    /// its valleys, and not a slow swell or a dip of a few seconds.
+    static let lullBeats = 32
+    static let lullHeld = 24
+    static let lullDepth: Float = 0.2
+    static let returnBeats = 4
+    static let returnJump: Float = 0.2
+    static let lullSeconds: Float = 30
     /// The wanderers: one for each value moved, and the last for the drift's rate.
     static let wanderers = 16
     static let phraseEvents = PhraseEvent.allCases
@@ -201,6 +223,10 @@ struct Director {
     /// The character as last logged.
     private var loggedTraits = TrackCharacter.Traits.neutral
     private var comeback: Float = 0
+    private var comebackAim: Float = 0
+    /// The fast intensity a beat apart over the last `lullBeats`, newest first, for a return.
+    private var beatFast = [Float](repeating: 1, count: Self.lullBeats)
+    private var sinceSample: Float = 0
     /// The pulse on the beat, and the seconds since the last low onset.
     private var beatKick: Float = 0
     private var sinceLow: Float = .infinity
@@ -314,7 +340,13 @@ struct Director {
             sinceDrop += dt
             loosenFor = max(loosenFor - dt, 0)
             accent *= exp(-dt / (0.25 * beat))
-            comeback *= exp(-dt / (Self.comebackBeats * beat))
+            comebackAim *= exp(-dt / (Self.comebackBeats * beat))
+            // It takes the aim within a tenth of a second, so a second comeback while one is
+            // handing back doesn't jump the values.
+            comeback =
+                comeback < comebackAim
+                ? comeback + (comebackAim - comeback) * SongCues.share(dt, Self.comebackRiseSeconds)
+                : comebackAim
         }
         noteChanges()
         // The peak is the track's own: not the last track's settling swell, nor in its first
@@ -376,14 +408,32 @@ struct Director {
         // loud. The dynamics follow it at once; it bursts when what comes is intense.
         // Not in the director's or the track's first seconds: switched on mid-song, the rise
         // from nothing to the music playing isn't one, nor is a change of track.
-        if !isIdle, seconds >= Self.easeInSeconds, trackSeconds >= Self.easeInSeconds,
+        if !isIdle, seconds >= Self.easeInSeconds, trackSeconds >= Self.entranceSeconds,
             intensity.rise > base.float(.entranceRise),
-            comeback < 0.5
+            comebackAim < 0.5
         {
-            comeback = 1
+            comebackAim = 1
             event = .entrance
             note(String(format: "entrance, fast intensity %.2f", fast))
-            if mayBurst() && fast >= burstAt { burst(.entrance) }
+        }
+        // A return bursts: the music comes back, within a few beats, from a lull that held
+        // most of the last 16 beats, into intense music. A swell's top, a short dip, or a
+        // build that rises over bars isn't one.
+        // Sampled a beat apart in time: unlocked, the clock counts onsets as beats.
+        sinceSample += dt
+        if sinceSample >= beat {
+            sinceSample = 0
+            beatFast.removeLast()
+            beatFast.insert(fast, at: 0)
+        }
+        if fast >= burstAt, mayBurst(), seconds >= Self.easeInSeconds,
+            trackSeconds >= Self.lullSeconds, character.calm < LookDirector.calmLooks,
+            fast - beatFast[Self.returnBeats] >= Self.returnJump,
+            fast - lullLevel() >= Self.lullDepth
+        {
+            comebackAim = 1
+            event = .entrance
+            burst(.entrance)
         }
 
         if let cue { note(cue.rawValue) }
@@ -391,7 +441,7 @@ struct Director {
         case .drop:
             event = event ?? .cue(.drop)
             drops += 1
-            comeback = 1
+            comebackAim = 1
             if sinceDrop >= Self.dropBeats * beat {
                 sinceDrop = 0
                 // A drop starts a phrase in nearly all dance music, so the count moves to make
@@ -399,7 +449,12 @@ struct Director {
                 if clock.align(to: phraseBeats) { began = true }
             }
             let steady = kickRate * beat >= Self.steadyKick
-            if mayBurst() && peak >= burstAt && steady && character.calm < Self.calmLogged {
+            // An outro's kick after a fall of a few beats isn't a drop: the breakdown must
+            // have held a while.
+            let held = breakdownSeconds >= Self.heldBreakdownBeats * beat
+            if mayBurst() && peak >= burstAt && steady && held
+                && character.calm < LookDirector.calmLooks
+            {
                 burst(.drop)
             } else if sinceBurst > 0 {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
@@ -555,8 +610,12 @@ struct Director {
         let shaped = lookShape.mixed(with: LookShape(), Self.loudMoodShare * max(loud, 0))
         // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
         // eases to none at its top, and a loud part's tightening goes on from there.
+        // A calm track's field holds that much further up: its loud parts stay a field, and
+        // as slow as a quieter track's.
+        let fieldDrive = max(drive - Self.calmField * shown.calm, 0)
         spreadPush.target =
-            ((1 - TrackCharacter.smooth(drive, Self.fullField)) - max(loud, 0)) * fade
+            ((1 - TrackCharacter.smooth(fieldDrive, Self.fullField)) - max(2 * fieldDrive - 1, 0))
+            * fade
         spreadPush.step(SongCues.share(dt, 2 * beat))
         // The intensity's whitening comes in with the drift.
         let whitening = intensity.value * fade
@@ -571,7 +630,8 @@ struct Director {
                 - Self.buildGather * build.value)
         direction.topSpeed = clamped(
             .topSpeed,
-            base.float(.topSpeed) * shaped.pace * octaves(1, 0.5) * exp2(dynamic(.dynamicSpeed))
+            base.float(.topSpeed) * shaped.pace * octaves(1, 0.5)
+                * exp2(base.float(.dynamicSpeed) * (2 * fieldDrive - 1) * fade)
                 * pace * (1 - Self.buildSlow * build.value))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
@@ -612,7 +672,9 @@ struct Director {
         direction.whiteness = white * 0.6 * hot * hot * (3 - 2 * hot)
         // Loud parts are brighter by the full stops; quiet ones dim by a third of them, since a
         // quiet part's wide field already carries its light.
-        let lightStops = dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare : 1)
+        // A calm track doesn't dim at all: the owner wants it to lean bright.
+        let lightStops =
+            dynamic(.intensityLight) * (loud < 0 ? Self.quietLightShare * (1 - shown.calm) : 1)
         direction.light =
             exp2(lightStops) * (1 + 0.6 * base.float(.barAccent) * accent)
             * (1 - Self.buildDim * build.value)
@@ -722,6 +784,9 @@ struct Director {
             "last " + (lastEvent?.description ?? "–"),
         ]
     }
+
+    /// The fast intensity `lullHeld` of the last `lullBeats` beats stayed under.
+    private func lullLevel() -> Float { beatFast.sorted()[Self.lullHeld - 1] }
 
     /// A seeded pick from `choices`, never `avoiding` or `alsoAvoiding`.
     private mutating func pick<Choice: Equatable>(

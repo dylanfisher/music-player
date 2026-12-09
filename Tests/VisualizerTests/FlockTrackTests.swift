@@ -1,3 +1,4 @@
+import Accelerate
 import CoreGraphics
 import CoreText
 import Foundation
@@ -15,7 +16,7 @@ import Testing
 /// directed values and every event against the track's time, under
 /// `.build/visualizer-track/<file name>/`. `VISUALIZER_STILLS` draws stills in a second run, at
 /// 300k particles: `looks` for one a few seconds after each change of look, or seconds,
-/// comma-separated. `VISUALIZER_SEED` picks another seed. The files are the owner's, read
+/// comma-separated. The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The files are the owner's, read
 /// only; nothing derived from their audio but these measures is written.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_TRACK"] != nil), .serialized)
 struct FlockTrackTests {
@@ -62,11 +63,23 @@ struct FlockTrackTests {
                     try Int(decoder.read(into: $0.baseAddress!, frames: UInt32(frames)))
                 }
                 if got == 0 { return nil }
-                let share = 1 / Float(channels)
-                for frame in 0..<got {
-                    var sum: Float = 0
-                    for channel in 0..<channels { sum += interleaved[frame * channels + channel] }
-                    mono[frame] = sum * share
+                // The channels' mean, with vDSP: a loop over samples in a debug build would
+                // take most of the run.
+                interleaved.withUnsafeBufferPointer { samples in
+                    mono.withUnsafeMutableBufferPointer { mono in
+                        let count = vDSP_Length(got)
+                        let stride = vDSP_Stride(channels)
+                        vDSP_mmov(
+                            samples.baseAddress!, mono.baseAddress!, 1, count, vDSP_Length(stride),
+                            1)
+                        for channel in 1..<max(channels, 1) {
+                            vDSP_vadd(
+                                samples.baseAddress! + channel, stride, mono.baseAddress!, 1,
+                                mono.baseAddress!, 1, count)
+                        }
+                        var share = 1 / Float(channels)
+                        vDSP_vsmul(mono.baseAddress!, 1, &share, mono.baseAddress!, 1, count)
+                    }
                 }
                 mono.withUnsafeBufferPointer {
                     analyzer.add(UnsafeBufferPointer(rebasing: $0[..<got]), sampleRateHz: rateHz)
@@ -83,9 +96,13 @@ struct FlockTrackTests {
         var time: Float
         var level: Float
         var low: Float
+        /// The onsets a second of all three groups, as the intensity counts them.
+        var onsetRate: Float
         var value: Float
         var swell: Float
         var fast: Float
+        /// The fast intensity's rise over its trough, which an entrance needs.
+        var rise: Float
         var drive: Float
         var traits: TrackCharacter.Traits
         var paceScale: Float
@@ -118,6 +135,12 @@ struct FlockTrackTests {
         var looks: [(time: Float, look: Look)] = []
     }
 
+    /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
+    static let standIns: [String: @Sendable (Double) -> LiveFeatures] = [
+        "pattern": TestPattern.at, "ambient": DirectorTests.ambient, "hard": DirectorTests.hard,
+    ]
+    static let standInSeconds = 300.0
+
     static var url: URL { URL(fileURLWithPath: environment["VISUALIZER_TRACK"]!) }
     static var folder: URL {
         URL(fileURLWithPath: #filePath)
@@ -125,7 +148,11 @@ struct FlockTrackTests {
             .appendingPathComponent(".build/visualizer-track")
             .appendingPathComponent(url.deletingPathExtension().lastPathComponent)
     }
-    static var seed: UInt32 { environment["VISUALIZER_SEED"].flatMap { UInt32($0) } ?? 1 }
+    /// The seed the app would give `track` at the epoch, so each track picks its own looks.
+    static func seed(_ track: VisualizedTrack) -> UInt32 {
+        environment["VISUALIZER_SEED"].flatMap { UInt32($0) }
+            ?? Director.seed(track, at: Date(timeIntervalSince1970: 0))
+    }
 
     /// The track as the app would hand it to the visualizer, from the app's metadata reader.
     static func track(at url: URL) throws -> VisualizedTrack {
@@ -150,6 +177,14 @@ struct FlockTrackTests {
             encoding: .utf8)
         try FlockClipTests.writePNG(
             Self.chart(run), to: Self.folder.appendingPathComponent("chart.png"))
+        // The intensities at 20 a second, to tune the rules by.
+        try run.samples.enumerated().filter { $0.offset % 6 == 0 }.map {
+            String(
+                format: "%.2f %.3f %.3f %.3f %d", $0.element.time, $0.element.fast,
+                $0.element.swell, $0.element.value, $0.element.beatBegan ? 1 : 0)
+        }.joined(separator: "\n").write(
+            to: Self.folder.appendingPathComponent("intensity.txt"), atomically: true,
+            encoding: .utf8)
         // The low onsets' times, to judge the tempo by.
         try run.samples.filter(\.lowOnset).map { String(format: "%.3f", $0.time) }
             .joined(separator: "\n").write(
@@ -162,12 +197,17 @@ struct FlockTrackTests {
 
     /// The live analysis and the director over the file at `url`, frame by frame.
     static func direct(_ url: URL) throws -> Run {
-        let source = try TrackFeatures(url: url)
-        let track = try track(at: url)
-        var run = Run(track: track, rateHz: source.rateHz)
+        // A stand-in's name runs it for `standInSeconds` instead, to set beside the tracks.
+        let standIn = standIns[url.lastPathComponent]
+        let source = try standIn == nil ? TrackFeatures(url: url) : nil
+        let track =
+            try standIn == nil
+            ? track(at: url)
+            : VisualizedTrack(title: url.lastPathComponent, artist: nil, genre: nil)
+        var run = Run(track: track, rateHz: source?.rateHz ?? fps)
         let base = try settings()
-        var director = Director(seed: seed)
-        director.startTrack(track, seed: seed)
+        var director = Director(seed: seed(track))
+        director.startTrack(track, seed: seed(track))
         var shaping = AudioShaping()
         var written = director.log.written
         run.log += director.log.lines
@@ -178,7 +218,10 @@ struct FlockTrackTests {
         while true {
             frame += 1
             let time = Double(frame) / fps
-            guard let live = try source.features(through: time) else { break }
+            let heard =
+                try standIn.map { time < standInSeconds ? $0(time) : nil }
+                ?? source?.features(through: time)
+            guard let live = heard else { break }
             let features = shaping.features(
                 live: live, mode: .live, smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
             let beats = director.clock.beats
@@ -197,8 +240,10 @@ struct FlockTrackTests {
             run.samples.append(
                 Sample(
                     time: t, level: features.level, low: low / Float(Orbs.lowBands.count),
+                    onsetRate: director.intensity.onsetRate,
                     value: director.intensity.value, swell: director.intensity.swell,
-                    fast: director.intensity.fast, drive: director.drive,
+                    fast: director.intensity.fast, rise: director.intensity.rise,
+                    drive: director.drive,
                     traits: director.character.traits, paceScale: director.character.paceScale,
                     bpm: director.clock.bpm, isLocked: director.clock.isLocked,
                     isBreakdown: director.cues.isBreakdown, topSpeed: direction.topSpeed,
@@ -244,7 +289,8 @@ struct FlockTrackTests {
         let samples = run.samples
         let end = samples.last?.time ?? 0
         var text = "track: \(run.track.description)\n"
-        text += String(format: "length %.1f s at %.0f Hz, seed %u\n", end, run.rateHz, seed)
+        text += String(
+            format: "length %.1f s at %.0f Hz, seed %u\n", end, run.rateHz, seed(run.track))
         if let lock = samples.first(where: \.isLocked) {
             let locked = samples.filter { $0.time >= lock.time }
             let share = Float(locked.filter(\.isLocked).count) / Float(max(locked.count, 1))
@@ -280,9 +326,11 @@ struct FlockTrackTests {
         spread("  intensity", \.value)
         spread("  swell", \.swell)
         spread("  fast", \.fast)
+        spread("  rise", \.rise)
         spread("  drive", \.drive)
         spread("  level", \.level)
         spread("  low", \.low)
+        spread("  onsets a second", \.onsetRate)
         spread("  top speed", \.topSpeed)
         spread("  pace scale", \.paceScale)
         spread("  light stops") { log2($0.light) }
@@ -547,7 +595,7 @@ struct FlockTrackTests {
         let device = try FlockRenderer.systemDevice()
         let renderer = try FlockRenderer(device: device, particleCount: stillParticles)
         renderer.tuning = try settings()
-        renderer.follow(track: run.track, seed: seed)
+        renderer.follow(track: run.track, seed: seed(run.track))
         let source = try TrackFeatures(url: url)
         let target = try renderer.makeTarget(
             width: FlockClipTests.width, height: FlockClipTests.height)

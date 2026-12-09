@@ -47,17 +47,43 @@ import Testing
 
     static func pattern(_ seconds: Double) -> LiveFeatures { TestPattern.at(seconds) }
 
-    /// Ambient music: no onsets, a level that swells slowly over a minute, little bass.
+    /// Ambient music as the owner's ambient tracks read (ADR 0248): as loud, with as much
+    /// bass, as anything else (the level 0.8 to 0.9, the low bands 0.5 to 0.75), swelling
+    /// slowly over a minute, but sparse, about two onsets a second at random.
     static func ambient(_ seconds: Double) -> LiveFeatures {
         let swell = Float(0.5 + 0.5 * sin(seconds * 2 * .pi / 60))
-        var bands = SIMD16<Float>(repeating: 0.4 + 0.1 * swell)
-        for band in Orbs.lowBands { bands[band] = 0.25 + 0.1 * swell }
+        var bands = SIMD16<Float>(repeating: 0.55 + 0.1 * swell)
+        for band in Orbs.lowBands { bands[band] = 0.55 + 0.15 * swell }
         return LiveFeatures(
-            bands: bands, level: 0.45 + 0.12 * swell, onsets: .zero, isTapped: true)
+            bands: bands, level: 0.8 + 0.08 * swell,
+            onsets: SIMD3(
+                randomPulse(seconds, group: 0, share: 0.04),
+                randomPulse(seconds, group: 1, share: 0.08),
+                randomPulse(seconds, group: 2, share: 0.08)),
+            isTapped: true)
     }
 
-    /// Hard techno at 138 BPM: a loud kick on every beat, claps on two and four, hats on the
-    /// sixteenths, the bass and the level high throughout.
+    /// A pulse decaying from onsets where a seeded hash of each 0.1 s slot of `seconds` falls
+    /// under `share`, for `group`: random gaps that repeat.
+    static func randomPulse(_ seconds: Double, group: Int, share: Float) -> Float {
+        let slot = Int(seconds * 10)
+        for back in 0..<6 {
+            let at = slot - back
+            var x = UInt32(truncatingIfNeeded: at &* 31 &+ group &* 7 &+ 11) &* 0x9E37_79B9
+            x ^= x >> 15
+            x &*= 0x85EB_CA6B
+            x ^= x >> 13
+            if Float(x) / 4_294_967_296 < share {
+                return Float(exp(-(seconds - Double(at) / 10) / 0.15))
+            }
+        }
+        return 0
+    }
+
+    /// Hard techno at 138 BPM as the Liebing remix reads (ADR 0248): a kick on every beat and
+    /// a rolling bass on the offbeats, both low onsets; claps on two and four, hats on the
+    /// sixteenths, about 13 onsets a second; the level near 0.95 and the low bands near 0.85,
+    /// steady under the analysis's smoothing.
     static func hard(_ seconds: Double) -> LiveFeatures {
         let beat = 60.0 / 138
         func pulse(every period: Double, offset: Double = 0) -> Float {
@@ -65,11 +91,13 @@ import Testing
             return since < 0 ? 0 : Float(exp(-since / 0.12))
         }
         let kick = pulse(every: beat)
-        var bands = SIMD16<Float>(repeating: 0.7 + 0.1 * pulse(every: beat / 4))
-        for band in Orbs.lowBands { bands[band] = min(1, 0.7 + 0.3 * kick) }
+        let bass = pulse(every: beat, offset: beat / 2)
+        var bands = SIMD16<Float>(repeating: 0.7 + 0.05 * pulse(every: beat / 4))
+        for band in Orbs.lowBands { bands[band] = min(1, 0.8 + 0.08 * max(kick, bass)) }
         return LiveFeatures(
-            bands: bands, level: min(1, 0.85 + 0.1 * kick),
-            onsets: SIMD3(kick, pulse(every: 2 * beat, offset: beat), pulse(every: beat / 4)),
+            bands: bands, level: min(1, 0.93 + 0.04 * kick),
+            onsets: SIMD3(
+                max(kick, bass), pulse(every: 2 * beat, offset: beat), pulse(every: beat / 4)),
             isTapped: true)
     }
 
@@ -339,7 +367,7 @@ import Testing
             }
             if abs(time - 136) < 0.01 { resumed = director.character.calm }
         }
-        #expect(heldAt > 0.8, "\(heldAt)")
+        #expect(heldAt > 0.75, "\(heldAt)")
         // Started over from the neutral 0.15 a second before.
         #expect(resumed < 0.25, "\(resumed)")
     }
@@ -699,11 +727,17 @@ import Testing
         base[.directorShift] = 0
         base[.barAccent] = 0
         base[.calmSlowing] = 0
+        // A build as "Breathe"'s: the level and bass rise, and the percussion comes in, from
+        // an onset a second to twelve.
         let frames = Self.run(seconds: 30, base: base) { time in
             let x = Float(time / 30)
             var bands = SIMD16<Float>(repeating: 0.4 + 0.5 * x)
             for band in Orbs.lowBands { bands[band] = 0.2 + 0.7 * x }
-            return LiveFeatures(bands: bands, level: 0.45 + 0.5 * x, onsets: .zero, isTapped: true)
+            let period = 1 / (1 + 11 * Double(x))
+            let since = time.truncatingRemainder(dividingBy: period)
+            let hit = Float(exp(-since / 0.05))
+            return LiveFeatures(
+                bands: bands, level: 0.6 + 0.35 * x, onsets: SIMD3(0, hit, 0), isTapped: true)
         }.filter { $0.time > 10 }
         for (a, b) in zip(frames, frames.dropFirst()) {
             #expect(b.direction.spread <= a.direction.spread + 1e-5, "spread at \(b.time)")
@@ -854,13 +888,13 @@ import Testing
         }
     }
 
-    /// Hard techno with a breakdown of 6 beats every 24: each drop moves the count to a
+    /// Hard techno with a breakdown of 8 beats every 24: each drop moves the count to a
     /// phrase's downbeat, jumping it forward, but bursts still come 32 real beats apart.
     @Test func burstsAre32RealBeatsApart() {
         let beat = 60.0 / 138
         func music(_ seconds: Double) -> LiveFeatures {
             let inCycle = (seconds / beat).truncatingRemainder(dividingBy: 24)
-            guard seconds > 20, inCycle >= 18 else { return Self.hard(seconds) }
+            guard seconds > 20, inCycle >= 16 else { return Self.hard(seconds) }
             var bands = SIMD16<Float>(repeating: 0.6)
             for band in Orbs.lowBands { bands[band] = 0.2 }
             return LiveFeatures(bands: bands, level: 0.7, onsets: .zero, isTapped: true)
@@ -890,6 +924,39 @@ import Testing
         #expect(
             frames.contains { [.cue(.drop), .burst(.drop)].contains($0.direction.event) },
             "no drop to judge")
+        #expect(frames.allSatisfy { $0.direction.burst == 0 })
+    }
+
+    /// Hard techno whose kick and rolling bass stop for `lull` seconds from 60 s on, the hats
+    /// and the claps going on, the low bands falling to `low` and the level a little, as the
+    /// Liebing remix's breakdown does (ADR 0248).
+    static func hardWithLull(_ seconds: Double, lull: Double, low: Float = 0.7) -> LiveFeatures {
+        guard seconds >= 60, seconds < 60 + lull else { return hard(seconds) }
+        let full = hard(seconds)
+        var bands = full.bands
+        for band in Orbs.lowBands { bands[band] = low }
+        return LiveFeatures(
+            bands: bands, level: 0.85, onsets: SIMD3(0, full.onsets[1], full.onsets[2]),
+            isTapped: true)
+    }
+
+    /// The kick back after a lull of 20 s, the bass held, so no breakdown, bursts once, as it
+    /// comes back.
+    @Test func theKickBackAfterALullBurstsOnce() {
+        let frames = Self.run(seconds: 100) { Self.hardWithLull($0, lull: 20) }
+        let bursts = frames.filter { $0.direction.burst > 0 }.map(\.time)
+        #expect(bursts.count == 1, "\(bursts)")
+        #expect(bursts.allSatisfy { $0 >= 80 && $0 < 83 }, "\(bursts)")
+    }
+
+    /// An outro's last kick after a fall of a few beats, as the Liebing remix ends: a drop,
+    /// but the breakdown didn't hold, so no burst.
+    @Test func aKickAfterAShortFallDoesntBurst() {
+        let beat = 60.0 / 138
+        let frames = Self.run(seconds: 70) {
+            Self.hardWithLull($0, lull: 5 * beat, low: 0.3)
+        }
+        #expect(frames.contains { $0.direction.event == .cue(.drop) }, "no drop to judge")
         #expect(frames.allSatisfy { $0.direction.burst == 0 })
     }
 

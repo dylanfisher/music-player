@@ -16,14 +16,16 @@ struct Intensity {
     static let fastFallSeconds: Float = 2
     /// The onsets a second, of all three groups, that count as dense.
     static let denseOnsets: Float = 8
-    static let levelShare: Float = 0.45
-    static let lowShare: Float = 0.35
-    static let onsetShare: Float = 0.2
-    /// The mix at which the absolute cap starts to lift, and where it is gone: an ambient
-    /// track with no onsets and little bass mixes about 0.3 to 0.4, the test pattern about 0.64
-    /// and hard techno about 0.9.
-    static let quietMix: Float = 0.38
-    static let loudMix: Float = 0.62
+    /// The onsets weigh as much as the level: the owner's ambient tracks are as loud as the
+    /// rest and only their onsets tell them apart.
+    static let levelShare: Float = 0.35
+    static let lowShare: Float = 0.3
+    static let onsetShare: Float = 0.35
+    /// The mix at which the absolute cap starts to lift, and where it is gone: the owner's
+    /// ambient tracks mix about 0.5 and 0.62, "Breathe" 0.47 in its quiet parts to 0.75, and
+    /// hard techno about 0.94.
+    static let quietMix: Float = 0.55
+    static let loudMix: Float = 0.75
     /// The cap on the quietest mix: there the track's loudest part reads this much.
     static let quietCeiling: Float = 0.3
     /// The span between the track's lowest and highest at which the range is trusted fully;
@@ -35,14 +37,20 @@ struct Intensity {
     static let warmupSeconds: Float = 6
     /// After a start over the shown values follow the new measure over this long, the time
     /// they take at first and shrinking to none by the end of `settleSeconds`.
-    static let settleFollowSeconds: Float = 0.5
+    static let settleFollowSeconds: Float = 0.6
     static let settleSeconds: Float = 2
+    /// The trough follows the fast mix up over this many beats: a real kick coming back
+    /// rises over a second or so, through the analysis's and the shaping's smoothing.
+    static let troughBeats: Float = 3
+    static let riseSpan: Float = 0.25
 
     private(set) var value: Float = 0.5
     private(set) var swell: Float = 0.5
     private(set) var fast: Float = 0.5
     /// `fast`'s mix, unscaled, and how far it rose over its trough, which follows it down at
-    /// once and up over a beat: a rise of the music within about two beats.
+    /// once and up over `troughBeats`: a rise of the music within a few beats, as a share of
+    /// the track's span and at least `riseSpan`, since a loud track's kick coming back moves
+    /// its mix by under 0.1, and a steady track's span is too small to divide by.
     private(set) var fastMix: Float = 0
     private(set) var rise: Float = 0
     private var trough: Float = 0
@@ -114,8 +122,10 @@ struct Intensity {
         swellMix += (now - swellMix) * SongCues.share(dt, Self.swellSeconds)
         let fastSeconds = now > fastMix ? Self.fastRiseSeconds : Self.fastFallSeconds
         fastMix += (now - fastMix) * SongCues.share(dt, fastSeconds)
-        trough = min(fastMix, trough + (fastMix - trough) * SongCues.share(dt, beatSeconds))
-        rise = fastMix - trough
+        trough = min(
+            fastMix,
+            trough + (fastMix - trough) * SongCues.share(dt, Self.troughBeats * beatSeconds))
+        rise = (fastMix - trough) / max(span ?? 0, Self.riseSpan)
         guard heard else { return }
         heardFor += dt
         if heardFor >= Self.warmupSeconds {

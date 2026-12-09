@@ -205,8 +205,9 @@ extension Tune {
             "How intense the music after a drop or an entrance must be for a burst. Higher "
                 + "keeps bursts for the biggest moments."
         case .entranceRise:
-            "How sharply the music must rise within about two beats to count as an entrance. "
-                + "Higher needs a bigger change."
+            "How sharply the music must rise within about two beats, on the track's own scale "
+                + "from its quietest to its loudest, to count as an entrance. Higher needs a "
+                + "bigger change."
         case .cometIntensity:
             "How intense the music must be for the director to send a comet."
         case .dynamicSpread:

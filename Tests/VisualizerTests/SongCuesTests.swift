@@ -233,7 +233,7 @@ import Testing
         play(3, level: 0, low: 0, both: false)
         for _ in 0..<3 {
             play(10, level: 0.6, low: 0.4, both: true)
-            play(10, level: 0.8, low: 0.7, both: true)
+            play(10, level: 1, low: 1, both: true)
         }
         #expect(abs(intensity.value - alone.value) < 0.02, "\(intensity.value), \(alone.value)")
         #expect(intensity.value > 0.5)
