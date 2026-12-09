@@ -136,8 +136,9 @@ struct Ambience {
     private var phases2: [Float] = []
     private var seconds: Float = 0
     private var trailRamp: Float = 0
-    /// The last track's wanderers, which a new one's take over from by `reseeded`, 0 to 1.
-    private var old: (rates: [Float], rates2: [Float], phases: [Float], phases2: [Float])?
+    /// The wanderers' values when the last track's seed gave way, which a new one's take over
+    /// from by `reseeded`, 0 to 1.
+    private var old: [Float]?
     private var reseeded: Float = 1
 
     init(seed: UInt32) {
@@ -161,8 +162,9 @@ struct Ambience {
 
     /// A new track's seed: its wanderers take over over `reseedSeconds`, and what the frame
     /// has eased to (the push, the trails, the layers' slide) carries on, so nothing jumps.
+    /// A reseed during another's crossfade fades from the blend shown, so nothing steps.
     mutating func reseed(_ seed: UInt32) {
-        old = (rates, rates2, phases, phases2)
+        old = Wander.allCases.map(wander)
         (rates, rates2, phases, phases2) = Self.wanderers(seed)
         reseeded = 0
     }
@@ -177,7 +179,7 @@ struct Ambience {
         let now = at(rates, rates2, phases, phases2)
         guard let old, reseeded < 1 else { return now }
         let x = reseeded * reseeded * (3 - 2 * reseeded)
-        return at(old.rates, old.rates2, old.phases, old.phases2) * (1 - x) + now * x
+        return old[index] * (1 - x) + now * x
     }
 
     /// Whether `calm` is calm enough for the slow forces and the hold, half way in.

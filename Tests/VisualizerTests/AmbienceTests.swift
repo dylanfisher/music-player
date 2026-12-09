@@ -354,6 +354,26 @@ import simd
         )
     }
 
+    /// A second track within the first's crossfade fades from what the wanderers show, so
+    /// none steps when the user skips twice.
+    @Test func aSecondReseedInTheCrossfadeStepsNoWanderer() {
+        var ambience = Ambience(seed: 1)
+        let base = TuningValues()
+        func run(_ seconds: Double) {
+            for _ in 0..<Int(seconds * DirectorTests.fps) {
+                _ = ambience.step(
+                    dt: Float(1 / DirectorTests.fps), calm: 1, topSpeed: 0.1, lit: nil, base: base)
+            }
+        }
+        run(10)
+        ambience.reseed(2)
+        run(5)
+        let before = Ambience.Wander.allCases.map(ambience.wander)
+        ambience.reseed(3)
+        let after = Ambience.Wander.allCases.map(ambience.wander)
+        for (was, now) in zip(before, after) { #expect(abs(now - was) < 1e-5, "\(was) to \(now)") }
+    }
+
     /// How far the banks' contrast keeps from the even haze's and the clumped frame's.
     static let contrastMargin: Float = 0.04
 }
