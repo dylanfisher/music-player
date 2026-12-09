@@ -24,19 +24,24 @@ only the light, by ±1 stop, and whiteness, and its 3 s smoothing made a returni
 ## Decision
 
 **A burst is earned.** Only two things fire one, and only into intense music, at most once in
-32 beats of the beat clock (a drop is moved by the clock to a phrase's downbeat, so two drops
-32 beats apart each burst):
+32 beats, counted in seconds at the beat's length, since a drop moves the clock's count to a
+phrase's downbeat and an unlocked clock counts onsets:
 
 - **A drop**, which by construction ends a breakdown, decided on the frame of its low onset,
   from what is known then: the music before the breakdown was intense (the swell's peak
-  outside a breakdown, falling over 16 s and held in one, reached Bursts from Intensity, 0.6)
-  and the onset is at least 0.5. A drop that isn't, or comes too soon, is a shock at 0.3 of a
+  outside a breakdown, falling over 16 s and held in one, reached Bursts from Intensity, 0.6),
+  on the track's own measure and not in its first 2 s; it had a steady kick, at least 0.4 low
+  onsets a beat over the 16 s before the breakdown, so the drop brings back a kick that was
+  there; and the track isn't calm (under 0.6). The onset itself has no size to judge, since
+  the analysis gives each as 1. A drop that isn't, or comes too soon, is a shock at 0.3 of a
   burst, and the log says so. A phrase's downbeat on or just after a drop's burst has it as
   its event.
 - **An entrance**: the fast intensity's mix rising over its trough by Entrance Rise (0.15)
   within about two beats (the trough follows it down at once and up over a beat), into music
-  over the same threshold: the beat coming back, a track starting loud. Not in the director's
-  first 2 s, since switched on mid-song the rise from nothing isn't one.
+  over the same threshold: the beat coming back. Not in the director's or the track's first
+  2 s, since switched on mid-song the rise from nothing isn't one, and a track is judged on its
+  own measure: its first sound is where the trough starts, so a change of track is no
+  entrance.
 
 A phrase's downbeat no longer picks a burst, and picks a comet only over Comets from Intensity
 (0.5); so does a surge. Sound after silence is logged and starts the intensity over, but fires
@@ -61,8 +66,10 @@ half a beat after the pattern's drop.
 the first sound (the followers start from it, so none climbs from 0), and never forget; a new
 track and sound after 1.5 s of silence start it over: the measuring, but not what is shown,
 which eases to the new measure over 2 s, so nothing snaps on a change of track. The sound is
-what the level reaches over 0.2 after the silence: the level the view gives is smoothed, and a
-level rising out of silence is still silence until then. While the span is under 0.08 the value
+what the level reaches over 0.2 within 0.5 s of leaving the silence: the level the view gives
+is smoothed, and a level rising out of silence is still silence until then. Quiet music that
+stays under 0.2 ends the silence after the 0.5 s with no cue and goes on being measured, so a
+crescendo out of it later doesn't start anything over. While the span is under 0.08 the value
 leans on the absolute mix. Every value is then capped by the absolute mix: 0.3 at a mix of 0.38
 and under (an ambient track with no onsets and little bass), rising to 1 at 0.62 (the test
 pattern's loud part). So the loudest part of a quiet track reads about 0.3 and its picture

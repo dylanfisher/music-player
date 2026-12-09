@@ -821,4 +821,24 @@ import Testing
             #expect(after - before >= 32 * beat - 0.05, "bursts at \(before) and \(after)")
         }
     }
+
+    /// Loud music with no steady kick, a low hit only every 8 s, whose bass falls away for a
+    /// while and comes back on a hit: a drop, but a rare low hit isn't a kick coming back, so
+    /// it doesn't burst.
+    @Test func aRareLowHitEndingABreakdownDoesntBurst() {
+        func music(_ seconds: Double) -> LiveFeatures {
+            let since = seconds.truncatingRemainder(dividingBy: 8)
+            let hit = Float(exp(-since / 0.12))
+            let away = (seconds.truncatingRemainder(dividingBy: 32)) >= 26
+            var bands = SIMD16<Float>(repeating: 0.85)
+            for band in Orbs.lowBands { bands[band] = away ? 0.2 : 0.8 }
+            return LiveFeatures(
+                bands: bands, level: 0.9, onsets: SIMD3(hit, 0, 0), isTapped: true)
+        }
+        let frames = Self.run(seconds: 100, source: music)
+        #expect(
+            frames.contains { [.cue(.drop), .burst(.drop)].contains($0.direction.event) },
+            "no drop to judge")
+        #expect(frames.allSatisfy { $0.direction.burst == 0 })
+    }
 }

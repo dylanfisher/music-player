@@ -63,12 +63,14 @@ struct Director {
     /// with no burst is a shock this share of a burst's size.
     static let dropBeats: Float = 16
     static let smallDrop: Float = 0.3
-    /// A drop bursts, decided on its own frame, when the low onset that ends the breakdown is
-    /// at least this big and the music before the breakdown was intense: its peak, which
-    /// falls over `peakSeconds` outside a breakdown and is held in one, reached the burst's
-    /// threshold.
-    static let dropOnset: Float = 0.5
+    /// A drop bursts, decided on its own frame, when the music before the breakdown was
+    /// intense, its peak, which falls over `peakSeconds` outside a breakdown and is held in
+    /// one, reaching the burst's threshold; when it had a steady kick, at least `steadyKick`
+    /// low onsets a beat over the `peakSeconds` before the breakdown, so the drop brings back
+    /// a kick that was there, not a rare low hit in music without one; and when the track
+    /// isn't calm. The onset itself has no size to judge: the analysis gives each one as 1.
     static let peakSeconds: Float = 16
+    static let steadyKick: Float = 0.4
     /// How long the flock must stay under the clump threshold before it's loosened, and for
     /// how long a loosening spread holds before it eases back.
     static let clumpSeconds: Float = 4
@@ -164,6 +166,8 @@ struct Director {
     /// The highest the swell has been lately, outside a breakdown: how intense the music
     /// before one was.
     private var peak: Float = 0
+    /// Low onsets a second outside a breakdown, over `peakSeconds`, held in one.
+    private var kickRate: Float = 0
     private var comeback: Float = 0
     private var quietFor: Float = 0
     private var idlePhrases = 0
@@ -204,6 +208,7 @@ struct Director {
         calm.startOver()
         trackSeconds = 0
         peak = 0
+        kickRate = 0
         note("track: " + (track?.description ?? "nothing playing"))
     }
 
@@ -264,6 +269,10 @@ struct Director {
         noteChanges()
         // The peak is the track's own: not the last track's settling swell, nor in its first
         // seconds, while the smoothed level still carries the last track's tail.
+        if dt > 0, !cues.isBreakdown {
+            kickRate =
+                kickRate * exp(-dt / Self.peakSeconds) + (lowRose ? 1 / Self.peakSeconds : 0)
+        }
         if dt > 0, !cues.isBreakdown, trackSeconds >= Self.easeInSeconds,
             let swell = intensity.measuredSwell
         {
@@ -329,12 +338,16 @@ struct Director {
                 // it one.
                 if clock.align(to: phraseBeats) { began = true }
             }
-            if mayBurst() && peak >= burstAt && onsets[0] >= Self.dropOnset {
+            let steady = kickRate * beat >= Self.steadyKick
+            if mayBurst() && peak >= burstAt && steady && calm.value < Self.calmLogged {
                 burst(.drop)
             } else if sinceBurst > 0 {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
                 direction.shock = base.float(.directorBurst) * Self.smallDrop
-                note(String(format: "drop with no burst, intensity before it %.2f", peak))
+                note(
+                    String(
+                        format: "drop with no burst, intensity before it %.2f, kicks a beat %.2f",
+                        peak, kickRate * beat))
             }
         case .surge:
             event = event ?? .cue(.surge)
@@ -343,6 +356,7 @@ struct Director {
             event = event ?? .cue(.soundAfterSilence)
             calm.startOver()
             peak = 0
+            kickRate = 0
         case nil: break
         }
         if let occupancy, occupancy < base.float(.clumpOccupancy), dt > 0 {
