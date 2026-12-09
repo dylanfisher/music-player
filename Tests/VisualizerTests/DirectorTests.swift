@@ -316,7 +316,8 @@ import Testing
         for index in 0..<Int(180 * Self.fps) {
             let time = Double(index) / Self.fps
             let track = tracks.last { $0.from <= time }!
-            if time == track.from, time > 0 { director.startTrack(nil) }
+            // Each track comes with its own seed, as the app gives it.
+            if time == track.from, time > 0 { director.startTrack(nil, seed: UInt32(time)) }
             let features = shaping.features(
                 live: track.music(time - track.from), mode: .live,
                 smoothingSeconds: base[.audioSmoothing], dt: 1 / Self.fps)
@@ -346,6 +347,13 @@ import Testing
             let after = frames[at].direction
             #expect(abs(log2(after.light) - log2(before.light)) < 0.1, "light at \(change)")
             #expect(abs(after.kick - before.kick) < 0.05, "kick at \(change)")
+            // Nor what the calm frame has eased to: its reach, camera, light and trails.
+            let (was, now) = (before.ambience, after.ambience)
+            #expect(abs(now.reach - was.reach) < 0.01, "reach at \(change)")
+            #expect(abs(now.distance - was.distance) < 0.01, "distance at \(change)")
+            #expect(abs(log2(now.light) - log2(was.light)) < 0.02, "calm light at \(change)")
+            #expect(abs(now.trail - was.trail) < 0.02, "trail at \(change)")
+            #expect(abs(now.formationPull - was.formationPull) < 0.02, "pull at \(change)")
         }
     }
 

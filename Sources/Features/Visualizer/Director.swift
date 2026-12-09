@@ -291,7 +291,7 @@ struct Director {
     mutating func startTrack(_ track: VisualizedTrack?, seed: UInt32? = nil) {
         if let seed {
             random = SeededRandom(seed: seed)
-            ambience = Ambience(seed: seed)
+            ambience.reseed(seed)
         }
         intensity.startTrack()
         cues = SongCues()

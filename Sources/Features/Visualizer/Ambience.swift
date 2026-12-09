@@ -83,6 +83,9 @@ struct Ambience {
     /// spreads the same light over about three times the room; and how fast it follows.
     static let sparseLight: Float = 1.5
     static let sparseSeconds: Float = 4
+    /// A new track's wanderers take over from the last one's over this many seconds, so its
+    /// seed moves no value in one frame.
+    static let reseedSeconds: Float = 20
     /// Trails come in over `trailRise` seconds once the flock is slow enough, and go over
     /// `trailFall`. A trail's light against its particle's.
     static let trailRise: Float = 20
@@ -99,25 +102,48 @@ struct Ambience {
     private var phases2: [Float] = []
     private var seconds: Float = 0
     private var trailRamp: Float = 0
+    /// The last track's wanderers, which a new one's take over from by `reseeded`, 0 to 1.
+    private var old: (rates: [Float], rates2: [Float], phases: [Float], phases2: [Float])?
+    private var reseeded: Float = 1
 
     init(seed: UInt32) {
+        (rates, rates2, phases, phases2) = Self.wanderers(seed)
+    }
+
+    /// The wanderers' rates and phases for `seed`.
+    private static func wanderers(_ seed: UInt32) -> ([Float], [Float], [Float], [Float]) {
         var random = SeededRandom(seed: seed ^ 0xA5A5_5A5A)
+        var made: ([Float], [Float], [Float], [Float]) = ([], [], [], [])
         for _ in Wander.allCases {
             let period =
-                Self.shortestPeriod * pow(Self.longestPeriod / Self.shortestPeriod, random.next())
-            rates.append(2 * .pi / period)
-            rates2.append(2 * .pi / period * (1.7 + random.next()))
-            phases.append(2 * .pi * random.next())
-            phases2.append(2 * .pi * random.next())
+                shortestPeriod * pow(longestPeriod / shortestPeriod, random.next())
+            made.0.append(2 * .pi / period)
+            made.1.append(2 * .pi / period * (1.7 + random.next()))
+            made.2.append(2 * .pi * random.next())
+            made.3.append(2 * .pi * random.next())
         }
+        return made
+    }
+
+    /// A new track's seed: its wanderers take over over `reseedSeconds`, and what the frame
+    /// has eased to (the push, the trails, the layers' slide) carries on, so nothing jumps.
+    mutating func reseed(_ seed: UInt32) {
+        old = (rates, rates2, phases, phases2)
+        (rates, rates2, phases, phases2) = Self.wanderers(seed)
+        reseeded = 0
     }
 
     /// The wanderer of `value` now, -1 to 1.
     func wander(_ value: Wander) -> Float {
         let index = value.rawValue
-        return
-            (sin(rates[index] * seconds + phases[index]) + 0.5
-            * sin(rates2[index] * seconds + phases2[index])) / 1.5
+        func at(_ r: [Float], _ r2: [Float], _ p: [Float], _ p2: [Float]) -> Float {
+            (sin(r[index] * seconds + p[index]) + 0.5 * sin(r2[index] * seconds + p2[index]))
+                / 1.5
+        }
+        let now = at(rates, rates2, phases, phases2)
+        guard let old, reseeded < 1 else { return now }
+        let x = reseeded * reseeded * (3 - 2 * reseeded)
+        return at(old.rates, old.rates2, old.phases, old.phases2) * (1 - x) + now * x
     }
 
     /// Whether `calm` is calm enough for the slow forces and the hold, half way in.
@@ -131,6 +157,7 @@ struct Ambience {
         dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues
     ) -> Frame {
         seconds += dt
+        reseeded = min(reseeded + dt / Self.reseedSeconds, 1)
         let depth = base.float(.slowDrift)
         func w(_ value: Wander) -> Float { depth * wander(value) }
         func share(_ seconds: Float) -> Float { SongCues.share(dt, seconds) }
