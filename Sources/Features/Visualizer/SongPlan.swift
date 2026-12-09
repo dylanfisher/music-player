@@ -235,6 +235,11 @@ struct SongPlan {
         return seconds - start < self.seconds(ofBeats: Double(phraseBeats))
     }
 
+    /// Whether a section starts after `seconds` and within `span` seconds of it.
+    func sectionStarts(after seconds: Double, within span: Double) -> Bool {
+        map.sections.contains { $0.startSeconds > seconds && $0.startSeconds - seconds <= span }
+    }
+
     /// Whether `seconds` is before the section the strongest material is held for.
     func holdsBack(at seconds: Double) -> Bool {
         guard let topSection else { return false }

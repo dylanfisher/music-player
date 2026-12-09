@@ -58,6 +58,36 @@ import simd
         #expect(!run.frames.contains { $0.direction.burst > 0 || $0.direction.comet > 0 })
     }
 
+    /// A calm look's drift never starts inside the last change's crossfade, however short the
+    /// hold wanders, nor where the map's next section starts within its own fade.
+    @Test func aCalmDriftWaitsForTheFadeAndTheNextSection() {
+        var base = TuningValues()
+        base[.ambientHold] = 20
+        base[.ambientFade] = 40
+        let starts = [0.0, 130, 260, 390, 520]
+        let map = SongPlanTests.map(
+            duration: 600,
+            starts.map { SongPlanTests.Part(start: $0, kind: .main, intensity: 0.2) },
+            grid: false, calm: 0.9)
+        let run = SongPlanTests.run(
+            seconds: 600, map: map, base: base, source: DirectorTests.ambient)
+        // Each change of look the log notes, with its time and whether it was a drift.
+        let changes = run.director.log.lines.filter { $0.contains("look:") }.map { line in
+            let clock = line.prefix { $0 != " " }.split(separator: ":")
+            return (
+                seconds: Double(clock[0])! * 60 + Double(clock[1])!,
+                drift: line.hasSuffix(", drift")
+            )
+        }
+        #expect(changes.filter(\.drift).count >= 4, "\(changes)")
+        for (last, change) in zip(changes, changes.dropFirst()) where change.drift {
+            let wait = change.seconds - last.seconds
+            #expect(wait >= 50 - 0.1, "a drift \(wait) s after the last change")
+            let soon = starts.contains { $0 > change.seconds && $0 - change.seconds <= 40 }
+            #expect(!soon, "a drift at \(change.seconds) s, within the next section's fade")
+        }
+    }
+
     /// Each slow value moves over half an hour and stays in its range; the same seed repeats
     /// the run, another seed doesn't.
     @Test func eachSlowValueWandersInItsRange() {

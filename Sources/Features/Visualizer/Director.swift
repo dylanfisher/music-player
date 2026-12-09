@@ -166,6 +166,8 @@ struct Director {
     static let windDownSpeed: Float = 0.5
     static let windDownLight: Float = 1
     static let windDownSpread: Float = 0.3
+    /// A calm look's drift waits this long past the last change's crossfade.
+    static let driftMargin: Float = 10
     /// The wanderers: one for each value moved, and the last for the drift's rate.
     static let wanderers = 16
     static let phraseEvents = PhraseEvent.allCases
@@ -708,9 +710,16 @@ struct Director {
                 event = event ?? .bar
             }
         }
-        // A calm look holds no longer than the hold, then part of it changes by a slow fade.
-        if Ambience.isCalm(traits.calm), sinceLook >= ambience.frame.hold {
-            changeLook(.drift, over: base.float(.ambientFade), base: base)
+        // A calm look holds no longer than the hold, then part of it changes by a slow fade:
+        // never inside the last change's fade, nor where a section's change is due within it.
+        let calmFade = base.float(.ambientFade)
+        if Ambience.isCalm(traits.calm),
+            sinceLook >= max(ambience.frame.hold, calmFade + Self.driftMargin),
+            !(planning
+                && position.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
+                    == true)
+        {
+            changeLook(.drift, over: calmFade, base: base)
             event = event ?? .look(looks.look.formation)
         }
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
