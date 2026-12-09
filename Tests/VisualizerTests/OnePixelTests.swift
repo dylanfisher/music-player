@@ -20,7 +20,8 @@ import simd
     }
 
     /// `count` particles held all but still, drawn into a `width` by `height` target with the
-    /// cap off, against where each one is; `rasterizes` false takes the drawn lines Intel GPUs
+    /// cap off, against where each one is. The frame drawn steps a hundredth of a frame, so
+    /// none moves a pixel even on a 6K screen, where the slowest the panel allows moves one; `rasterizes` false takes the drawn lines Intel GPUs
     /// get.
     static func rest(count: Int, width: Int, height: Int, rasterizes: Bool = true) throws -> Lit {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
@@ -36,7 +37,7 @@ import simd
             renderer.encodeStep(features: FlockRendererTests.quiet, dt: 1.0 / 60, on: commands)
         }
         renderer.encodeFrame(
-            into: target, features: FlockRendererTests.quiet, dt: 1.0 / 60, headroom: 1,
+            into: target, features: FlockRendererTests.quiet, dt: 1.0 / 6000, headroom: 1,
             on: commands)
         commands.commit()
         commands.waitUntilCompleted()
@@ -80,5 +81,18 @@ import simd
     static func expectCrisp(_ lit: Lit) {
         #expect(Float(lit.strays) <= 0.005 * Float(lit.lit), "\(lit)")
         #expect(Float(lit.lit) >= 0.99 * Float(lit.heads), "\(lit)")
+    }
+
+    /// The owner's counts at the scene sizes the cap off gives, each still one pixel a particle,
+    /// with the frame's mean light. Slow, so run on its own with VISUALIZER_ONE_PIXEL set.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_ONE_PIXEL"] != nil))
+    func everyCountAndSizeIsOnePixelAParticle() throws {
+        for (width, height) in [(1920, 1080), (5120, 2880), (6016, 3384)] {
+            for count in [150_000, 1_000_000, 2_000_000, 4_000_000, 5_000_000] {
+                let lit = try Self.rest(count: count, width: width, height: height)
+                Self.expectCrisp(lit)
+                print("one pixel \(count) \(width)x\(height): \(lit)")
+            }
+        }
     }
 }
