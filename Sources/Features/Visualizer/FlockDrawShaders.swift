@@ -57,10 +57,16 @@ extension FlockShaders {
             float pixels = max(length(span), 1.0);
             if (head.w > 0.0 && tail.w > 0.0 && length(span) < 1.0) {
                 // A line under a pixel long can cover no pixel's center and draw nothing: a
-                // slow particle, most of a calm flock, would vanish. It is drawn a pixel long,
-                // back along its way, so every particle lights one crisp pixel.
+                // slow particle, most of a calm flock, would vanish. Its head goes to the
+                // center of the pixel it is in and it is drawn three quarters of a pixel back
+                // along its way, so it leaves that pixel's diamond and ends inside no other's:
+                // it lights that one pixel and no second.
                 float2 way = length(span) > 1e-4 ? normalize(span) : float2(1.0, 0.0);
-                float2 back = head.xy / head.w - way / (u.view.xy * 0.5);
+                float2 half_view = u.view.xy * 0.5;
+                float2 pixel = (floor((head.xy / head.w + 1.0) * half_view) + 0.5) / half_view
+                    - 1.0;
+                float2 back = pixel - 0.75 * way / half_view;
+                head = float4(pixel * head.w, head.z, head.w);
                 tail = float4(back * head.w, head.z, head.w);
             }
             if (head.w > 0.0 && tail.w > 0.0 && pixels > largestSprite) {
