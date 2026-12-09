@@ -344,10 +344,14 @@ extension FlockShaders {
                 if (r2 > drawn * drawn) continue;
                 float strength = orb.axis.w;
                 // The lens samples from farther out, so the flock near the orb looks drawn in
-                // toward it, and turns the sample a little around it.
-                float lensReach = radius * u.lens.y;
-                float lens = strength * exp(-r2 / (lensReach * lensReach));
-                bend += (offset * u.lens.x + float2(-offset.y, offset.x) * u.lens.z) * lens;
+                // toward it, and turns the sample a little around it. Each term is skipped
+                // where it adds nothing, for the whole frame alike: at 5K the orbs' reach
+                // covers millions of pixels.
+                if (u.lens.x != 0.0 || u.lens.z != 0.0) {
+                    float lensReach = radius * u.lens.y;
+                    float lens = strength * exp(-r2 / (lensReach * lensReach));
+                    bend += (offset * u.lens.x + float2(-offset.y, offset.x) * u.lens.z) * lens;
+                }
                 float3 core = mix(orb.color.rgb, float3(1.0), u.look.w);
                 float coreRadius = radius * u.orbLook.y;
                 orbLight += core * (u.orbLook.x * strength * exp(-r2 / (coreRadius * coreRadius)));
@@ -357,6 +361,7 @@ extension FlockShaders {
                 // The burst: a ring that leaves the orb as its onset pulse decays, brightest
                 // along a few rays.
                 float pulse = orb.color.w;
+                if (pulse <= 0.0 || u.burst.x == 0.0) continue;
                 float age = 1.0 - pulse;
                 float ring = (r - radius * (u.orbLook.y + u.burst.y * age))
                     / (radius * u.burst.z * (1.0 + 2.0 * age));
