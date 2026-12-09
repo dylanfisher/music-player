@@ -140,11 +140,12 @@ extension Tune {
             "How far the camera zooms in on a kick, as a share of the field of view."
         case .kickHardness:
             "How hard the kick hits: it scales the kick's shock, brightness pulse, camera "
-                + "punch and thump. With the director on, intense music gets nearly all of it "
-                + "and quiet music nearly none."
+                + "punch and thump; the shock stops growing at 0.75 of the onset kick. With the "
+                + "director on, intense music gets nearly all of it and quiet music nearly none."
         case .thump:
             "How far a kick pushes every particle out from the center for a few frames, as "
-                + "drawn; the simulation isn't moved. Higher makes the whole field jump."
+                + "drawn; the simulation isn't moved. Higher makes the whole field jump, short of "
+                + "the camera."
         case .burstKick:
             "How hard a burst throws the flock outward."
         case .burstSeconds:

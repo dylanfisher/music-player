@@ -69,18 +69,28 @@ pattern's loud part). So the loudest part of a quiet track reads about 0.3 and i
 stays atmospheric; a quiet track's chorus still reads over its verse.
 
 **Dynamics move the motion.** With -1 at the quietest and 1 at the most intense, eased in with
-the drift: Quiet Spreads the Flock (0.5) adds spread when quiet and takes it away when loud;
-Intensity to Speed (1.2 stops) and Intensity to Streak Length (0.6 stops) scale those;
-Quiet Moves the Camera Back (0.3 u; at 0.8 the ambient stand-in was a small, dim ball in the middle of the picture); Quiet Weakens Shocks (0.8) scales the mid and high onset
-shocks to 0.2 at the quietest; Intensity to Brightness rises to 1.5 stops (range to 3). A part
-under 0.3 gets no bar shocks. The log notes the intensity going into and out of quiet (0.3)
+the drift: Quiet Spreads the Flock (1) makes a quiet part a wide, slow field that fills the
+picture, and takes spread away when loud: the full spread holds up to a drive of 0.3, where a
+quiet track's loudest part reads, and eases to none by 0.6, over two beats; Intensity to Speed
+(1.2 stops) and Intensity to Streak Length (0.6 stops) scale those; Quiet Moves the Camera Back
+(0 u: at 0.3 the ambient stand-in was a small ball in the middle of the picture; the camera is
+already at its nearest); Quiet Weakens Shocks (0.8) scales the mid and high onset shocks to
+0.2 at the quietest; Intensity to Brightness rises to 1.5 stops (range to 3) for a loud part,
+and a quiet part dims by a third of it, half a stop, since its wide field's occupancy carries
+the light. A part under 0.3 gets no bar shocks. A loud part keeps only a fifth of its mood's
+shape: at full intensity the mood is blended 0.8 of the way to the ribbons, since the vortex's
+and the shells' attraction and spin and weaker flow, with hard kicks, packed hard techno into a
+clump (occupancy near 0). The log notes the intensity going into and out of quiet (0.3)
 and loud (0.7), with a margin of 0.05.
 
 **The kick hits.** Kick Hardness (1.5) times the intensity to the power 1.5 (all of the
-hardness with the director off) scales the low onset's shocks, the beat's light pulse, the
-camera punch and a thump: every particle is drawn Kick Thump (0.05) of its distance farther
+hardness with the director off) scales the low onset's shocks, capped at 0.75, since harder shocks packed the flock
+with the moods' attraction, the beat's light pulse, the camera punch and a thump: every particle is drawn Kick Thump (0.05) of its distance farther
 from the center, on the low orb's eased onset, in both draw vertices, so it shows on the whole
-field at once, costs no steering and leaves the simulation alone.
+field at once, costs no steering and leaves the simulation alone. It is held short of the
+camera: no particle it draws, at the farthest a particle strays (1.2 radii), crosses the near
+plane (0.1 u), whatever the hardness, thump and camera distance, so at the nearest camera
+(1.5 u) a full thump is 0.17 and not 0.3.
 
 **A calm track moves slower** (`Calm`). An absolute score, not scaled to the track: the onsets
 a second against 4 (0.35), no tempo lock (0.2), the level under 0.55 to 0.8 (0.2) and the low
@@ -161,6 +171,12 @@ more than by the count: the default joined lines are one scene pixel wide, and w
 at 2.3 megapixels the scene is about 2022 by 1137, scaled up about 3 times with the linear
 filter, so a line covers about three screen pixels, softly. Nearest upscaling makes it a hard
 3-pixel block; the cap off draws one screen pixel. The defaults are unchanged.
+
+On the stand-ins, over 140 s, from the 20th second, before and after the looks of 99g's
+review: the ambient flock's occupancy went from 0.37 to 0.73, and the mean brightness of its
+stills (linear light, the pictures' mean) from 0.023 to 0.067, its quiet still from a ball 35%
+of the picture wide to one 68% wide; hard techno's mean occupancy went from 0.14 to 0.15, the
+share of samples under 0.05 from 22% to 1%, and its unclump comets from 7 to 1.
 
 The thresholds were tuned on generated stand-ins only: the test pattern, an ambient one (no
 onsets, a level of 0.45 to 0.57) and a hard one (138 BPM, a level of 0.85 to 0.95). The real
