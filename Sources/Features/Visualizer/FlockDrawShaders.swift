@@ -71,7 +71,9 @@ extension FlockShaders {
         // nothing as the particle speeds up, so fast music leaves none and nothing reads as a
         // glow, and each particle's is fainter, so shorter, by its own number. A line drawn
         // across a pixel adds about the trail's share of the particle's light, whatever its
-        // speed. The particles drawn are the trailing share, picked by the draw's range.
+        // speed, so a second of trail holds the same light at any frame rate: a line under a
+        // pixel long lights its pixel about as often as it is long. The particles drawn are the
+        // trailing share, picked by the draw's range.
         vertex DrawPoint trailVertex(const device float4 *positions [[buffer(0)]],
                                      const device float4 *velocities [[buffer(1)]],
                                      constant FlockUniforms &u [[buffer(2)]],
@@ -91,11 +93,8 @@ extension FlockShaders {
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
                 return out;
             }
-            float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
-            float pixels = length(span);
             out.position = (corner & 1u) ? tail : head;
-            out.color = half3(float3(lights[id].rgb)
-                              * (u.look.x * weight * min(pixels, 1.0) / max(pixels, 1.0)));
+            out.color = half3(float3(lights[id].rgb) * (u.look.x * weight));
             return out;
         }
 

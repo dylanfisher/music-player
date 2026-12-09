@@ -183,6 +183,39 @@ import simd
         #expect(try trail(speed: 0.04, share: 0) == 0)
     }
 
+    /// A trail's light doesn't follow the frame rate: a second of trails at 120 frames a second
+    /// holds what a second at 60 does, for lines longer than a pixel a frame.
+    @Test func aTrailsLightDoesNotFollowTheFrameRate() throws {
+        func trail(fps: Float) throws -> Float {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 4096)
+            renderer.tuning[.director] = 0
+            renderer.tuning[.trailSpeed] = 1
+            renderer.tuning[.topSpeed] = 0.4
+            renderer.tuning[.lowestSpeed] = 0.35
+            var ambience = Ambience.Frame()
+            ambience.trail = 1
+            ambience.trailShare = 1
+            ambience.trailSpread = 0
+            ambience.trailSeconds = 100
+            renderer.ambience = ambience
+            let target = try renderer.makeTarget(width: 1280, height: 720)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<Int(fps) {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.quiet, dt: 1 / fps,
+                    headroom: 1, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.readSlowTrails().reduce(0, +)
+        }
+        let sixty = try trail(fps: 60)
+        let double = try trail(fps: 120)
+        #expect(sixty > 1, "the trails hold \(sixty)")
+        #expect(abs(double / sixty - 1) < 0.15, "\(double) at 120 fps, \(sixty) at 60")
+    }
+
     /// On a calm signal over minutes, held to rings, which left half of "Powder Fog"'s frame
     /// black for a quarter of an hour, the director keeps the frame lit, and the push is what
     /// keeps it: with no haze and no lit share asked for it falls short.
