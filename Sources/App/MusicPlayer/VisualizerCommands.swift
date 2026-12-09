@@ -20,7 +20,9 @@ extension AppDelegate {
             },
             track: { [weak self] in
                 guard let track = self?.nowPlaying?.model.track else { return nil }
-                return VisualizedTrack(title: track.title, artist: track.artist, genre: track.genre)
+                return VisualizedTrack(
+                    title: track.title, artist: track.artist, genre: track.genre,
+                    styles: track.mood)
             }, tuningFile: paths.visualizerTuningFile, settings: visualizerSettings)
     }
 }

@@ -294,17 +294,19 @@ import Testing
     /// music resumed after a pause on an ambient track isn't slowed for another 20 seconds.
     @Test func theCalmHoldsInSilenceAndStartsOverAfterIt() {
         var calm = TrackCharacter()
+        let ambient = TrackCharacter.Heard(
+            onsetRate: 0, isLocked: false, bpm: 120, level: 0.45, low: 0.3, span: nil, drops: 0)
         for _ in 0..<(60 * 60) {
-            calm.advance(
-                onsetRate: 0, isLocked: false, level: 0.45, low: 0.3, fast: 0,
-                slowing: 0.6, beatSeconds: 0.5, dt: 1 / 60)
+            calm.advance(ambient, fast: 0, slowing: 0.6, beatSeconds: 0.5, dt: 1 / 60)
         }
         let held = calm.calm
         #expect(held > 0.8)
+        var silence = ambient
+        silence.level = 0
+        silence.low = 0
         for _ in 0..<(60 * 60) {
             calm.advance(
-                onsetRate: 0, isLocked: false, level: 0, low: 0, fast: 0,
-                slowing: 0.6, beatSeconds: 0.5, isIdle: true, dt: 1 / 60)
+                silence, fast: 0, slowing: 0.6, beatSeconds: 0.5, isIdle: true, dt: 1 / 60)
         }
         #expect(calm.calm == held)
 
@@ -338,7 +340,8 @@ import Testing
             if abs(time - 136) < 0.01 { resumed = director.character.calm }
         }
         #expect(heldAt > 0.8, "\(heldAt)")
-        #expect(resumed < 0.2, "\(resumed)")
+        // Started over from the neutral 0.15 a second before.
+        #expect(resumed < 0.25, "\(resumed)")
     }
 
     @Test func theHueGoesAroundTheWholeWheel() {
@@ -737,7 +740,7 @@ import Testing
         #expect(lines.first!.hasPrefix("0:00.0  beat 0  track:"))
         #expect(lines.contains { $0.hasPrefix("0:16.") && $0.contains("drop") })
         director.startTrack(nil)
-        #expect(director.log.lines.last!.hasSuffix("track: nothing playing"))
+        #expect(director.log.lines.contains { $0.hasSuffix("track: nothing playing") })
         #expect(director.intensity.onsetRate == 0)
     }
 

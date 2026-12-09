@@ -135,6 +135,10 @@ struct Intensity {
         fast += (scaled(fastMix) - fast) * follow
     }
 
+    /// The span of the 3 s mix between the track's quietest and loudest so far, nil before it
+    /// has measured one.
+    var span: Float? { highest.flatMap { high in lowest.map { high - $0 } } }
+
     /// The swell on this track's own measure, not easing from the last track's, or nil before
     /// its first sound: what a drop's peak is judged on.
     var measuredSwell: Float? { heard ? scaled(swellMix) : nil }

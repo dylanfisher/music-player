@@ -107,6 +107,8 @@ struct Director {
     static let quietIntensity: Float = 0.3
     static let loudIntensity: Float = 0.7
     static let zoneMargin: Float = 0.05
+    /// How far a trait of the character moves before the log says so again.
+    static let characterLogged: Float = 0.15
     /// The calm the log calls calm, and how far back it must come to leave.
     static let calmLogged: Float = 0.6
     /// The wanderers' rates on the drift clock, in radians a second at rate 1, so each
@@ -168,6 +170,10 @@ struct Director {
     private var peak: Float = 0
     /// Low onsets a second outside a breakdown, over `peakSeconds`, held in one.
     private var kickRate: Float = 0
+    /// Drops heard on this track, for the character.
+    private var drops = 0
+    /// The character as last logged.
+    private var loggedTraits = TrackCharacter.Traits.neutral
     private var comeback: Float = 0
     private var quietFor: Float = 0
     private var idlePhrases = 0
@@ -204,11 +210,19 @@ struct Director {
     mutating func startTrack(_ track: VisualizedTrack?) {
         intensity.startTrack()
         cues = SongCues()
-        character.startOver()
+        character.start(track)
         trackSeconds = 0
         peak = 0
         kickRate = 0
+        drops = 0
         note("track: " + (track?.description ?? "nothing playing"))
+        if let prior = character.prior {
+            let names = character.families.map(\.rawValue).joined(separator: ", ")
+            note("character from the tags (\(names)): \(prior.description)")
+        } else {
+            note("character: no genre known, from the sound")
+        }
+        loggedTraits = character.traits
     }
 
     /// Writes `text` to the log at the time and beat now.
@@ -253,9 +267,12 @@ struct Director {
             level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
             dt: dt)
         character.advance(
-            onsetRate: intensity.onsetRate, isLocked: clock.isLocked,
-            level: tapped ? features.level : 0, low: tapped ? low : 0, fast: intensity.fast,
-            slowing: base.float(.calmSlowing), beatSeconds: beat, isIdle: isIdle, dt: dt)
+            TrackCharacter.Heard(
+                onsetRate: intensity.onsetRate, isLocked: clock.isLocked, bpm: clock.bpm,
+                level: tapped ? features.level : 0, low: tapped ? low : 0,
+                span: intensity.span, drops: drops),
+            fast: intensity.fast, slowing: base.float(.calmSlowing), beatSeconds: beat,
+            isIdle: isIdle, dt: dt)
         if dt > 0 {
             seconds += dt
             trackSeconds += dt
@@ -331,6 +348,7 @@ struct Director {
         switch cue {
         case .drop:
             event = event ?? .cue(.drop)
+            drops += 1
             comeback = 1
             if sinceDrop >= Self.dropBeats * beat {
                 sinceDrop = 0
@@ -411,7 +429,7 @@ struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let pace = character.pace
+        let pace = character.paceScale
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -549,6 +567,10 @@ struct Director {
             if now == -1 { note(String(format: "quiet, intensity %.2f", value)) }
             if now == 1 { note(String(format: "loud, intensity %.2f", value)) }
             zone = now
+        }
+        if character.traits.distance(to: loggedTraits) >= Self.characterLogged {
+            loggedTraits = character.traits
+            note("character from the sound: \(loggedTraits.description)")
         }
         let isCalm =
             wasCalm ? character.calm > Self.calmLogged - 0.1 : character.calm > Self.calmLogged
