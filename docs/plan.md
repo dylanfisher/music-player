@@ -1080,7 +1080,7 @@ Decided up front, each recorded in its part's ADR:
       default if 120 fps holds with it. Where everything on can't hold 8.3 ms, the costly
       features scale themselves down before a frame is dropped, and the Result says what
       each costs. The owner confirms on their screen with the panel's fps, worst and spread.
-- [ ] **99m. Light that holds: trails that fade and draw dark, no white frame, no strobe**
+- [x] **99m. Light that holds: trails that fade and draw dark, no white frame, no strobe**
       (ADR 0252). The owner, on 2026-12-09, of a solo piano track ("C U Soon") at 2 to 3
       million particles: the trails are "looking really nice in ambient music, but we end
       up where there's too much white", most of the frame clipped; "once enough trails have
@@ -1128,7 +1128,7 @@ Decided up front, each recorded in its part's ADR:
         at 1, 2 and 4 million; the fix and its test follow the cause.
       - The slow trails' encoding moves to a file of its own to keep `FlockRenderer` under its
         limit. ADR 0252.
-- [ ] **99n. The picture sways, and a piano's notes** (ADR 0253). The owner, on 2026-12-09:
+- [x] **99n. The picture sways, and a piano's notes** (ADR 0253). The owner, on 2026-12-09:
       "it would also be nice if the entire drawing could sometimes move or sway if
       possible, if that's not too resource intensive", and "if there's anything we can
       look at in that song to detect piano keys ... and do something interesting with
@@ -1143,6 +1143,21 @@ Decided up front, each recorded in its part's ADR:
         note does something the eye can tie to the key: its place across the frame by
         pitch, its light by how hard, fading as the note decays. Dropped, with the reason
         in the ADR, if the notes read wrong on the track.
+      Implementation plan:
+      - Sway: `Ambience` gives the sway's drift, turn and breath, its reach and pace by the
+        character and a wanderer that holds it still at times; the last pass reads each pixel
+        from the turned, moved and zoomed frame (`Sway.swift`), so the trails' accumulators
+        are never resampled. Sway, with row and help; `SwayTests`; the cost from
+        `FlockPerfTests`, whose calm state now sways.
+      - Piano, measured first: `StruckNotes` in the live analysis, a 4096-point spectrum every
+        512 samples, rising prominent peaks as keys, partials folded into their fundamental,
+        each note followed as it decays, and a piano confidence from the notes' rate, decay
+        and tuning. `StruckNotesTrackTests` measures the five tracks and checks "C U Soon"'s
+        notes against a 16384-point spectrum.
+      - The notes held: `LiveFeatures.notes` and `piano`; `PianoKeys` in the director gates
+        them on the confidence and places each key on the frame; the steer pass lights and
+        gently pushes the particles around each note's place. Piano Notes, with row and help;
+        the harness's timeline and chart show the notes and the confidence. ADR 0253.
 - [ ] **99o. A bust in the flock, a spike** (ADR 0254). The owner, on 2026-12-09: shapes
       that "represent e.g. faces, statue busts, etc, but in gestural ways that don't
       repeat ... classical roman statues, busts, etc. that look 3d, sometimes looking at it
@@ -1399,6 +1414,39 @@ constant through it at 60 and 120 fps. The feature scale forgets its samples acr
 and waits longer after a step back that is undone. The tiled and drawn paths are compared
 pixel by pixel on small scenes. No row of the 2 million table moved by more than 0.12 ms.
 300 `VisualizerTests` pass. Cost: Sonnet review 95k, fixer 260k tokens, 39 min.
+
+**Result (99m, not reviewed, at the owner's word):** the trails summed with nothing over
+them but a fixed fade, so at 2 million most pixels held many times white. The last pass now
+counts the share of the frame near white (0.9 of SDR white), and past White Ceiling (0.15)
+the trails' light comes down, then the picture's, holding still between 60% of the ceiling
+and the ceiling. Tails fade up to 3 stops sooner as the trails fill, and a share of the
+trailing particles (0.35, wandering) draws dark, multiplying the picture. On "C U Soon" at
+2 million and 1920×1080 the near-white share went from a median 0.79 (p95 0.95) to 0.12
+(0.15, at most 0.16); the stills' mean light from 0.78 to 0.21. Stale trails kept the calm
+track's long fade after they stopped being drawn and never reached 0: the fade now shortens
+as they stop, and a change of track fades them in 2 s (light left after 1.5 s: 55% to under
+5%). The strobe at 2 to 3 million was the density field splatted every second or fourth
+frame under load, the steering jumping at each update; it is splatted every frame from a
+thinner sample. GPU ms a frame at 2 million and 3456×2234: calm 6.82 to 7.30, hard 7.20 to
+7.32. Not known: the strobe the owner saw at lower counts (the beat's light on each onset is
+the next suspect); what the thinner sample saves; the other two ambient tracks; dark trails
+on an Intel GPU. Cost: Opus 273k tokens, 95 calls, 40 min.
+
+**Result (99n, not reviewed):** the last pass reads the finished frame turned, moved and
+zoomed about its centre, nearest pixel, so the trails move with the flock and stay crisp:
+calm music up to 2% drift, 1.5° and 3% breath over 31 to 67 s, other music 1.8 times
+faster and 0.35 as far, still at times; no measurable GPU cost. `StruckNotes` finds struck
+notes from a 4096-point spectrum every 512 samples at 0.067% of a core: 2.24 notes a second
+on "C U Soon", 26 of 29 checked against a 16384-point spectrum within 30 cents. Its piano
+confidence is over 0.5 for 88% of "C U Soon", 0% of three of the other tracks and 1 to 2%
+of the hard one (its sparse intro). While it holds for 2 s, each note brightens and parts
+the particles along the line of sight at its key's place, low left to high right, by how
+hard, fading with the note; about 0.1 ms in the steer pass, the frame 7.28 to 7.39 ms. Not
+known: how either looks in motion; notes struck while their partials ring are missed; the
+gates were tuned on these five tracks; `StruckNotes` may allocate over about 20
+candidates; one test outside main's failing list
+(`aRunMeasuresEveryFileAndARunAfterARelaunchFindsNoneLeft`) failed in the check and passed
+alone.
 
 ### 13. Release readiness
 

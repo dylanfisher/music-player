@@ -254,6 +254,15 @@ extension Tune {
             "How the melody's notes go around the hue wheel: by semitones, so a note that "
                 + "wavers a semitone keeps its hue's family, or by fifths, so notes that sound "
                 + "close are close in hue."
+        case .sway:
+            "How far the whole picture, trails and all, slowly drifts, turns and breathes: "
+                + "calm music farther and slower, hard music a little and faster; at times it "
+                + "holds still. 0 turns it off."
+        case .pianoNotes:
+            "How brightly a piano's struck notes light the flock: each note lights and gently "
+                + "pushes the particles at its own place, low keys left and high keys right, as "
+                + "bright as it was struck, fading as it decays. Only while the track sounds like "
+                + "a piano. 0 turns it off."
         case .ambientFade:
             "How long a calm track's change of look takes to fade in."
         case .slowDrift:

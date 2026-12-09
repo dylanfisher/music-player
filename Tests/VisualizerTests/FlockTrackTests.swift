@@ -50,7 +50,7 @@ struct FlockTrackTests {
         let durationSeconds: Double
         private let decoder: FileDecoder
         private let channels: Int
-        private let analyzer = LiveAnalyzer()
+        let analyzer = LiveAnalyzer()
         private var interleaved: [Float]
         private var mono: [Float]
         private var fed = 0
@@ -150,6 +150,9 @@ struct FlockTrackTests {
         var lowOnset: Bool
         var kicked: Bool
         var beatBegan: Bool
+        /// The piano confidence and the glints' summed light (ADR 0253).
+        var piano: Float = 0
+        var glint: Float = 0
     }
 
     struct Marker {
@@ -167,6 +170,8 @@ struct FlockTrackTests {
         var log: [String] = []
         var looks: [(time: Float, look: Look)] = []
         var map: SongMap?
+        /// The struck notes the analysis heard (ADR 0253).
+        var notes: [(seconds: Double, key: Int, strength: Float)] = []
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -242,6 +247,7 @@ struct FlockTrackTests {
         // A stand-in's name runs it for `standInSeconds` instead, to set beside the tracks.
         let standIn = standIns[url.lastPathComponent]
         let source = try standIn == nil ? TrackFeatures(url: url) : nil
+        source?.analyzer.struckNotes.heard = []
         let track =
             try standIn == nil
             ? track(at: url)
@@ -318,7 +324,8 @@ struct FlockTrackTests {
                     hue: director.melody.hue,
                     melody: director.looks.look.palette == .melody, cut: direction.camera.cut,
                     lowOnset: lowOnset, kicked: kicked,
-                    beatBegan: director.clock.beats != beats))
+                    beatBegan: director.clock.beats != beats, piano: features.piano,
+                    glint: (0..<4).reduce(0) { $0 + direction.glints[4 * $1 + 2] }))
             if direction.burst > 0 {
                 let reason =
                     if case .burst(let reason)? = direction.event { reason.rawValue } else { "" }
@@ -346,6 +353,7 @@ struct FlockTrackTests {
             }
         }
         commands?.commit()
+        run.notes = source?.analyzer.struckNotes.heard ?? []
         return run
     }
 
@@ -504,6 +512,16 @@ struct FlockTrackTests {
             Melody.clear,
             Float(settled.filter { $0.confidence >= Melody.clear }.count)
                 / Float(max(settled.count, 1)) * 100)
+        let pianos = settled.map(\.piano).sorted()
+        text += String(
+            format:
+                "struck notes %d (%.2f a second); piano confidence p50 %.2f p90 %.2f, over %.1f %.0f%%; glints on %.0f%% of the time\n",
+            run.notes.count, Double(run.notes.count) / Double(max(end, 1)),
+            pianos.dropFirst(pianos.count / 2).first ?? 0,
+            pianos.dropFirst(pianos.count * 9 / 10).first ?? 0, PianoKeys.sure,
+            Float(settled.filter { $0.piano >= PianoKeys.sure }.count)
+                / Float(max(settled.count, 1)) * 100,
+            Float(settled.filter { $0.glint > 0 }.count) / Float(max(settled.count, 1)) * 100)
         let cuts = samples.filter(\.cut).map(\.time)
         text +=
             "camera cuts \(cuts.count): "
@@ -528,11 +546,11 @@ struct FlockTrackTests {
     /// Every second's values, then the director's log.
     static func timeline(_ run: Run) -> String {
         var text =
-            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  white trail share note conf mel\n"
+            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  white trail share note conf mel piano glint notes\n"
         for sample in run.samples where Int(sample.time * Float(fps)) % Int(fps) == 0 {
             text += String(
                 format:
-                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %@  %.2f  %.2f  %@  %.2f %@\n",
+                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %@  %.2f  %.2f  %@  %.2f %@  %.2f  %.2f  %@\n",
                 clock(sample.time).padding(toLength: 7, withPad: " ", startingAt: 0),
                 sample.value, sample.swell, sample.fast, sample.drive, sample.level, sample.low,
                 sample.traits.hardness, sample.traits.pace, sample.traits.drops,
@@ -543,7 +561,15 @@ struct FlockTrackTests {
                 sample.white.map { String(format: "%.3f", $0) } ?? "-  ", sample.trail,
                 sample.trailShare,
                 sample.note.map { Self.noteNames[$0] } ?? "-", sample.confidence,
-                sample.melody ? "M" : "-")
+                sample.melody ? "M" : "-", sample.piano, sample.glint,
+                run.notes.filter {
+                    $0.seconds >= Double(sample.time) - 1 && $0.seconds < Double(sample.time)
+                }
+                .map {
+                    Self.noteNames[$0.key % 12].trimmingCharacters(in: .whitespaces)
+                        + "\($0.key / 12 - 1)"
+                }
+                .joined(separator: " "))
         }
         text += "\nlog:\n" + run.log.joined(separator: "\n") + "\n"
         return text
@@ -679,11 +705,13 @@ struct FlockTrackTests {
         plot(1, green) { $0.traits.pace }
         plot(1, magenta) { $0.traits.drops }
         plot(1, white, width: 1.5) { $0.paceScale }
+        plot(1, orange, width: 1.5) { $0.piano }
+        plot(1, yellow, width: 1) { min($0.glint, 1) }
         legend(
             1,
             [
                 ("hardness", red), ("calm", cyan), ("pace", green), ("drops", magenta),
-                ("pace scale", white),
+                ("pace scale", white), ("piano", orange), ("glints", yellow),
             ])
         // 2: the tempo, 60 to 190 BPM, where locked, and the level and low bands.
         plot(2, color(0.6, 0.45, 0.3), width: 1) { $0.low }
