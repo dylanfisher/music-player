@@ -26,6 +26,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
 
     private let renderer: FlockRenderer
     private let audio: FlockAudio
+    /// The track playing, read each frame so the director hears of a new one.
+    private let track: () -> VisualizedTrack?
     private let tuning: TuningPanelModel
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
@@ -48,9 +50,13 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// The frame the snapshot shows, over the Metal layer a window snapshot can't read.
     private var still: NSImageView?
 
-    init(renderer: FlockRenderer, audio: FlockAudio, tuning: TuningPanelModel, tier: Int) {
+    init(
+        renderer: FlockRenderer, audio: FlockAudio, track: @escaping () -> VisualizedTrack?,
+        tuning: TuningPanelModel, tier: Int
+    ) {
         self.renderer = renderer
         self.audio = audio
+        self.track = track
         self.tuning = tuning
         self.tier = tier
         builtParticles = renderer.capacity
@@ -110,9 +116,9 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case .defaults:
             tuning.showsDefaults = true
             tuning.changed()
-        case .shock: renderer.events.startShock(at: renderer.orbs.orbs[0].position, size: 1)
-        case .burst: renderer.events.startBurst(size: 1)
-        case .comet: renderer.events.startComet(size: 1)
+        case .shock: renderer.fire(.shock)
+        case .burst: renderer.fire(.burst)
+        case .comet: renderer.fire(.comet)
         }
     }
 
@@ -194,6 +200,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         // The analysis reads what has played each frame, paused or not, so it doesn't fall
         // behind.
         let live = audio.features(now: now)
+        renderer.follow(track: track())
         // Paused with no step asked for, the frame is drawn again with a step of zero, so the
         // panel's changes and a resize still show.
         let dt =

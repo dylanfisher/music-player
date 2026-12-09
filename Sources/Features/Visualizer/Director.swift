@@ -1,33 +1,42 @@
 import Analysis
 import Foundation
 
-/// Keeps the picture from staying put (ADR 0246). Each frame it reads the features, the
-/// occupancy and the step, and gives the values the renderer should use, moved around the
+/// Keeps the picture from staying put (ADR 0246, ADR 0247). Each frame it reads the features,
+/// the occupancy and the step, and gives the values the renderer should use, moved around the
 /// panel's, and the events to start. Values in, values out: no AppKit or Metal, no clock of its
 /// own, and its only randomness comes from a seeded hash, so the same inputs give the same run.
 ///
 /// Under it, a `BeatClock` counts beats, bars of 4, phrases and sections of 64; `SongCues`
 /// finds breakdowns, drops, surges and sound after silence; `Intensity` says how intense this
-/// part of the song is. On it: every phrase's downbeat fires something, never what the last
-/// one did; a section's downbeat changes the mood, eased over a bar; a bar's downbeat gets a
-/// small accent; between them the values wander on a clock whose own rate wanders, faster
-/// when the music is intense and slow in a breakdown; intensity raises the light and the
-/// white; and a flock clumped for four seconds is broken up on the next beat. With nothing
-/// tapped, or silence for a couple of seconds, it is calm: the tempo lock is released, the
-/// drift goes on, and only gentle phrase events fire, half as often.
+/// part of the song is, slowly and fast; `Calm` says how calm the whole track is. On it: a
+/// burst only for a drop or an entrance into intense music, at most once in 32 beats, which
+/// leaves the picture in another mood; every phrase's downbeat fires something else, never
+/// what the last one did; a section's downbeat changes the mood; a bar's downbeat gets a small
+/// accent; the intensity moves the spread, the speed, the camera, the streaks, the shocks and
+/// the light, and the values wander on a clock whose own rate wanders; a calm track moves
+/// slower; and a flock clumped for four seconds is loosened. With nothing tapped, or silence
+/// for a couple of seconds, it is idle: the tempo lock is released, the drift goes on, and only
+/// gentle phrase events fire, half as often. What it does goes in `log`.
 struct Director {
     /// What a phrase's downbeat can do.
     enum PhraseEvent: String, CaseIterable {
-        case comet, burst
+        case comet
         case hueJump = "hue jump"
         case spinFlip = "spin flip"
         case flowFlip = "flow flip"
         case spread
     }
 
+    /// What a burst was for.
+    enum BurstReason: String {
+        case drop, entrance
+    }
+
     enum Event: Equatable, CustomStringConvertible {
         case phrase(PhraseEvent)
         case cue(SongCues.Cue)
+        case entrance
+        case burst(BurstReason)
         case unclump(PhraseEvent)
         case mood(Mood)
         case bar
@@ -36,6 +45,8 @@ struct Director {
             switch self {
             case .phrase(let event): "phrase: \(event.rawValue)"
             case .cue(let cue): cue.rawValue
+            case .entrance: "entrance"
+            case .burst(let reason): "burst: \(reason.rawValue)"
             case .unclump(let event): "unclump: \(event.rawValue)"
             case .mood(let mood): "mood: \(mood.rawValue)"
             case .bar: "bar"
@@ -45,22 +56,43 @@ struct Director {
 
     static let barBeats = 4
     static let sectionBeats = 64
-    /// A drop's burst and the move of the count happen at most once in this many beats; a
-    /// drop sooner is a shock this share of a burst's size.
+    /// At most one burst in this many beats.
+    static let burstBeats: Float = 32
+    /// A drop moves the count to a phrase's downbeat at most once in this many beats; a drop
+    /// with no burst is a shock this share of a burst's size.
     static let dropBeats: Float = 16
     static let smallDrop: Float = 0.3
-    /// How long the flock must stay under the clump threshold before an event breaks it up.
+    /// How long after a drop, in beats, the fast intensity may still reach the burst's
+    /// threshold for the drop to burst.
+    static let dropWindowBeats: Float = 1
+    /// How long the flock must stay under the clump threshold before it's loosened, and for
+    /// how long a loosening spread holds before it eases back.
     static let clumpSeconds: Float = 4
-    /// Silence this long, in seconds, is as calm as nothing tapped.
-    static let calmSeconds: Float = 2
-    /// What a calm phrase's downbeat can do: nothing that bursts or crosses the flock.
-    static let calmEvents: [PhraseEvent] = [.hueJump, .flowFlip, .spread]
-    /// The drift's depth and the intensity's whitening come in over this many seconds from the
-    /// director's start, so switching it on moves nothing in one frame.
+    static let loosenSeconds: Float = 6
+    static let loosenSpread: Float = 0.6
+    /// Silence this long, in seconds, is as idle as nothing tapped.
+    static let idleSeconds: Float = 2
+    /// What an idle phrase's downbeat can do: nothing that crosses the flock.
+    static let idleEvents: [PhraseEvent] = [.hueJump, .flowFlip, .spread]
+    /// What a phrase's downbeat can do when the music isn't intense enough for a comet.
+    static let gentleEvents: [PhraseEvent] = [.hueJump, .spinFlip, .flowFlip, .spread]
+    /// The drift's depth, the dynamics and the intensity's whitening come in over this many
+    /// seconds from the director's start, so switching it on moves nothing in one frame.
     static let easeInSeconds: Float = 2
-    /// A phrase's downbeat this soon after a drop's burst, in beats, takes that burst as its
-    /// event.
+    /// A phrase's downbeat this soon after a burst, in beats, takes it as its event.
     static let mergeBeats: Float = 0.5
+    /// After a comeback the dynamics read the fast intensity, handing back to the swell over
+    /// this many beats.
+    static let comebackBeats: Float = 4
+    /// A section's downbeat this soon after a burst's change of mood, in beats, keeps it.
+    static let moodHoldBeats = sectionBeats / 2
+    /// The intensity under which a part is quiet and over which it is loud, for the log and
+    /// the bar shocks, and how far back it must come to leave.
+    static let quietIntensity: Float = 0.3
+    static let loudIntensity: Float = 0.7
+    static let zoneMargin: Float = 0.05
+    /// The calm the log calls calm, and how far back it must come to leave.
+    static let calmLogged: Float = 0.6
     /// The wanderers' rates on the drift clock, in radians a second at rate 1, so each
     /// value turns over in about 13 to 40 seconds.
     static let slowestWander: Float = 0.15
@@ -77,6 +109,8 @@ struct Director {
     private(set) var clock = BeatClock()
     private(set) var cues = SongCues()
     private(set) var intensity = Intensity()
+    private(set) var calm = Calm()
+    private(set) var log: DirectorLog
     private(set) var mood = Mood.ribbons
     /// The mood before this one, which the next change avoids too, so three changes go
     /// through all four.
@@ -84,30 +118,46 @@ struct Director {
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts.
     private(set) var phraseBeats = PhraseLength.beats16.beats
+    /// What the dynamics read, the swell or after a comeback the fast intensity.
+    private(set) var drive: Float = 0.5
     private var fromShape = MoodShape.of(.ribbons)
-    /// How far the change to `mood` has eased, 0 to 1.
+    /// How far the change to `mood` has eased, 0 to 1, and over how many seconds.
     private var moodProgress: Float = 1
+    private var moodSeconds: Float = 2
+    /// The beat of the last change of mood.
+    private var moodBeat = Int.min / 2
     private var lastPhrase: PhraseEvent?
-    private var unclumpsWithComet = false
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
     private var seconds: Float = 0
+    /// Seconds into the track, for the log.
+    private var trackSeconds: Float = 0
     private var hueTurns: Float = 0
-    /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, and
-    /// the spread a phrase added.
+    /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
+    /// spread a phrase added, and a clump's loosening.
     private var hueJump = Eased(0)
     private var spin = Eased(1)
     private var flow = Eased(1)
     private var spreadShift = Eased(0)
+    private var loosen = Eased(0)
+    private var loosenFor: Float = 0
     private var accent: Float = 0
     private var clumpedFor: Float = 0
     private var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
+    /// Seconds left in which a drop may still burst.
+    private var dropWindow: Float = 0
+    private var comeback: Float = 0
     private var quietFor: Float = 0
-    private var calmPhrases = 0
-    private(set) var isCalm = true
+    private var idlePhrases = 0
+    private(set) var isIdle = true
     private var lastOnsets = SIMD3<Float>.zero
     private var wasTapped = false
+    private var wasLocked = false
+    private var wasBreakdown = false
+    /// -1 quiet, 0 between, 1 loud, as last logged.
+    private var zone = 0
+    private var wasCalm = false
     private var drawn: UInt32 = 0
     private let seed: UInt32
     /// Each wanderer's two rates and phases.
@@ -116,8 +166,10 @@ struct Director {
     private var phases = SIMD16<Float>.zero
     private var phases2 = SIMD16<Float>.zero
 
-    init(seed: UInt32 = 1) {
+    /// `log` carries over from a director this one replaces.
+    init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
         self.seed = seed
+        self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
                 Self.slowestWander + (Self.fastestWander - Self.slowestWander) * random01()
@@ -125,6 +177,20 @@ struct Director {
             phases[index] = 2 * .pi * random01()
             phases2[index] = 2 * .pi * random01()
         }
+    }
+
+    /// A new track: the intensity's range, the cues and the calm start over.
+    mutating func startTrack(_ track: VisualizedTrack?) {
+        intensity.startTrack()
+        cues = SongCues()
+        calm = Calm()
+        trackSeconds = 0
+        note("track: " + (track?.description ?? "nothing playing"))
+    }
+
+    /// Writes `text` to the log at the time and beat now.
+    mutating func note(_ text: String) {
+        log.add(text, seconds: trackSeconds, beat: clock.beats)
     }
 
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy` counted, and
@@ -154,26 +220,37 @@ struct Director {
         if dt > 0 {
             quietFor = !tapped || features.level < SongCues.silentLevel ? quietFor + dt : 0
         }
-        isCalm = !tapped || quietFor >= Self.calmSeconds
-        var began = clock.advance(lowOnset: onsets[0], isTapped: tapped && !isCalm, dt: dt)
+        isIdle = !tapped || quietFor >= Self.idleSeconds
+        var began = clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
+        let beat = clock.beatSeconds
         let cue = cues.advance(
             low: low, level: features.level, lowOnset: lowRose, isTapped: tapped,
-            beatSeconds: clock.beatSeconds, dt: dt)
-        intensity.advance(level: features.level, low: low, onsets: rises, isTapped: tapped, dt: dt)
-        let beat = clock.beatSeconds
+            beatSeconds: beat, dt: dt)
+        intensity.advance(
+            level: features.level, low: low, onsets: rises, isTapped: tapped, beatSeconds: beat,
+            dt: dt)
+        calm.advance(
+            onsetRate: intensity.onsetRate, isLocked: clock.isLocked,
+            level: tapped ? features.level : 0, low: tapped ? low : 0, fast: intensity.fast,
+            slowing: base.float(.calmSlowing), beatSeconds: beat, dt: dt)
         if dt > 0 {
             seconds += dt
+            trackSeconds += dt
             sinceBurst += dt
             sinceDrop += dt
+            dropWindow = max(dropWindow - dt, 0)
+            loosenFor = max(loosenFor - dt, 0)
             accent *= exp(-dt / (0.25 * beat))
+            comeback *= exp(-dt / (Self.comebackBeats * beat))
         }
+        noteChanges()
+        let fast = intensity.fast
+        let burstAt = base.float(.burstIntensity)
+        let intense = !isIdle && fast >= base.float(.cometIntensity)
 
         var event: Event?
-        func fire(_ kind: PhraseEvent) {
+        func fire(_ kind: PhraseEvent, why: String) {
             switch kind {
-            case .burst:
-                direction.burst = base.float(.directorBurst)
-                sinceBurst = 0
             case .comet: direction.comet = base.float(.directorComet)
             case .hueJump: hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
             case .spinFlip: spin.target = -spin.target
@@ -183,28 +260,73 @@ struct Director {
                     spreadShift.target > 0
                     ? 0 : base.float(.directorShift) * (0.55 + 0.3 * random01())
             }
+            note("\(why): \(kind.rawValue)")
+        }
+        func burst(_ reason: BurstReason) {
+            direction.burst = base.float(.directorBurst)
+            sinceBurst = 0
+            dropWindow = 0
+            event = .burst(reason)
+            note(String(format: "burst: %@, fast intensity %.2f", reason.rawValue, fast))
+            // The picture after a burst is another one: a new mood over the scatter, a jump
+            // of hue, and it stands for the next section's change. A section's downbeat that
+            // just changed the mood has done it.
+            if clock.beats - moodBeat >= Self.barBeats {
+                changeMood(over: base.float(.burstSeconds), why: "after the burst")
+            } else {
+                moodSeconds = max(moodSeconds, base.float(.burstSeconds))
+            }
+            hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random01())
+        }
+        // A beat short, since a drop's burst may come up to a beat after it, so drops 32 beats
+        // apart each get theirs.
+        func mayBurst() -> Bool { !isIdle && sinceBurst >= (Self.burstBeats - 1) * beat }
+
+        // A rise of the music within about two beats: the beat coming back, a track starting
+        // loud. The dynamics follow it at once; it bursts when what comes is intense.
+        // Not in the director's first seconds: switched on mid-song, the rise from nothing to
+        // the music playing isn't one.
+        if !isIdle, seconds >= Self.easeInSeconds, intensity.rise > base.float(.entranceRise),
+            comeback < 0.5
+        {
+            comeback = 1
+            event = .entrance
+            note(String(format: "entrance, fast intensity %.2f", fast))
+            if mayBurst() && fast >= burstAt { burst(.entrance) }
         }
 
+        if let cue { note(cue.rawValue) }
         switch cue {
         case .drop:
-            event = .cue(.drop)
+            event = event ?? .cue(.drop)
+            comeback = 1
             if sinceDrop >= Self.dropBeats * beat {
                 sinceDrop = 0
-                fire(.burst)
                 // A drop starts a phrase in nearly all dance music, so the count moves to make
                 // it one.
                 if clock.align(to: phraseBeats) { began = true }
-            } else {
+            }
+            if mayBurst() {
+                dropWindow = Self.dropWindowBeats * beat
+            } else if sinceBurst > 0 {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
-                direction.shock = max(direction.shock, base.float(.directorBurst) * Self.smallDrop)
+                direction.shock = base.float(.directorBurst) * Self.smallDrop
             }
         case .surge:
-            fire(.comet)
-            event = .cue(.surge)
+            event = event ?? .cue(.surge)
+            if intense { fire(.comet, why: "surge") }
         case .soundAfterSilence:
-            fire(.burst)
-            event = .cue(.soundAfterSilence)
+            event = event ?? .cue(.soundAfterSilence)
         case nil: break
+        }
+        if dropWindow > 0 {
+            if fast >= burstAt && mayBurst() {
+                burst(.drop)
+            } else if dropWindow <= dt {
+                // The music after the drop wasn't intense enough to burst: only a shock.
+                direction.shock = base.float(.directorBurst) * Self.smallDrop
+                note(String(format: "drop not intense enough to burst, fast %.2f", fast))
+            }
         }
 
         if let occupancy, occupancy < base.float(.clumpOccupancy), dt > 0 {
@@ -215,51 +337,58 @@ struct Director {
 
         if began {
             let count = clock.beats
-            if count % Self.sectionBeats == 0 {
-                fromShape = shape
-                let next = pick(from: Self.moods, avoiding: mood, lastMood)
-                lastMood = mood
-                mood = next
-                moodProgress = 0
+            if count % Self.sectionBeats == 0 && count - moodBeat >= Self.moodHoldBeats {
+                changeMood(over: Float(Self.barBeats) * beat, why: "section")
                 event = event ?? .mood(mood)
             }
             if count % phraseBeats == 0 {
-                calmPhrases += 1
-                // Calm, every other phrase does nothing.
-                if !isCalm || calmPhrases % 2 == 1 {
-                    let kind: PhraseEvent
-                    if !isCalm && sinceBurst < Self.mergeBeats * beat {
-                        kind = .burst
+                idlePhrases += 1
+                // Idle, every other phrase does nothing.
+                if !isIdle || idlePhrases % 2 == 1 {
+                    if !isIdle && (dropWindow > 0 || sinceBurst < Self.mergeBeats * beat) {
+                        // The drop, and the burst it may give within a beat, are this
+                        // downbeat's event.
+                        event = event ?? .cue(.drop)
                     } else {
-                        kind = pick(
-                            from: isCalm ? Self.calmEvents : Self.phraseEvents,
-                            avoiding: lastPhrase)
-                        fire(kind)
+                        let choices =
+                            isIdle
+                            ? Self.idleEvents : intense ? Self.phraseEvents : Self.gentleEvents
+                        let kind = pick(from: choices, avoiding: lastPhrase)
+                        fire(kind, why: "phrase")
+                        lastPhrase = kind
+                        if event == nil || event == .mood(mood) { event = .phrase(kind) }
                     }
-                    lastPhrase = kind
-                    if event == nil || event == .mood(mood) { event = .phrase(kind) }
                 }
-            } else if count % Self.barBeats == 0 && !isCalm {
+            } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity {
                 direction.shock = base.float(.barAccent)
                 accent = 1
                 event = event ?? .bar
             }
         }
-        if clumpedFor >= Self.clumpSeconds, began || isCalm {
-            let kind: PhraseEvent = unclumpsWithComet ? .comet : .burst
-            unclumpsWithComet.toggle()
-            fire(kind)
+        if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
-            event = .unclump(kind)
+            if intense {
+                fire(.comet, why: "unclump")
+                event = .unclump(.comet)
+            } else {
+                loosenFor = Self.loosenSeconds
+                note("unclump: spread")
+                event = .unclump(.spread)
+            }
         }
+        loosen.target = loosenFor > 0 ? Self.loosenSpread : 0
         if let event, event != .bar { lastEvent = event }
         direction.event = event
+
+        // What the dynamics read: the swell, or after a comeback the fast intensity.
+        drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
+        let pace = calm.pace
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
         let wander = exp2(0.7 * sin(0.07 * seconds + phases[15]))
         let rateTarget =
-            base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander
+            base.float(.driftRate) * (0.4 + 1.2 * intensity.value) * quiet * wander * pace
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate
         hueTurns += dt * driftRate / Self.hueTurnSeconds
@@ -269,7 +398,10 @@ struct Director {
         spin.step(ease)
         flow.step(ease)
         spreadShift.step(SongCues.share(dt, beat))
-        moodProgress = min(moodProgress + dt / (Float(Self.barBeats) * beat), 1)
+        loosen.step(SongCues.share(dt, 1))
+        // Coming back from a quiet part, a mood's ease runs in a beat.
+        let moodTime = comeback > 0.5 ? min(moodSeconds, beat) : moodSeconds
+        moodProgress = min(moodProgress + dt / max(moodTime, 1e-3), 1)
 
         let fade = min(seconds / Self.easeInSeconds, 1)
         let depth = base.float(.driftDepth) * fade
@@ -278,33 +410,45 @@ struct Director {
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5
         }
         func octaves(_ index: Int, _ reach: Float) -> Float { exp2(depth * reach * w(index)) }
+        // -1 at the quietest, 1 at the most intense, eased in from the start.
+        let loud = (2 * drive - 1) * fade
+        func dynamic(_ tune: Tune) -> Float { base.float(tune) * loud }
         let shaped = shape
-        let heat = intensity.value
         // The intensity's whitening comes in with the drift.
-        let whitening = heat * fade
+        let whitening = intensity.value * fade
         let white = base.float(.intensityWhite)
         func clamped(_ tune: Tune, _ value: Float) -> Float {
             min(max(value, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
         }
         direction.spread = clamped(
-            .spread, base.float(.spread) + shaped.spread + spreadShift.value + depth * 0.2 * w(0))
+            .spread,
+            base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
+                + depth * 0.2 * w(0) - dynamic(.dynamicSpread))
         direction.topSpeed = clamped(
-            .topSpeed, base.float(.topSpeed) * shaped.pace * octaves(1, 0.5) * (0.8 + 0.4 * heat))
+            .topSpeed,
+            base.float(.topSpeed) * shaped.pace * octaves(1, 0.5) * exp2(dynamic(.dynamicSpeed))
+                * pace)
+        direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
+        direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
-            .pathSpeed, base.float(.pathSpeed) * shaped.pace * octaves(2, 0.7))
+            .pathSpeed, base.float(.pathSpeed) * shaped.pace * octaves(2, 0.7) * pace)
         direction.orbAttraction = clamped(
             .orbAttraction, base.float(.orbAttraction) * shaped.attraction * octaves(3, 0.8))
-        direction.orbSpin = clamped(.orbSpin, base.float(.orbSpin) * shaped.spin * octaves(4, 0.8))
+        direction.orbSpin = clamped(
+            .orbSpin, base.float(.orbSpin) * shaped.spin * octaves(4, 0.8) * pace)
         direction.flowStrength = clamped(
             .flowStrength, base.float(.flowStrength) * shaped.flow * octaves(5, 0.6))
         direction.flowScale = clamped(.flowScale, base.float(.flowScale) * octaves(6, 0.6))
         direction.streakFrames = clamped(
-            .streakFrames, base.float(.streakFrames) * octaves(7, 0.7))
+            .streakFrames,
+            base.float(.streakFrames) * octaves(7, 0.7) * exp2(dynamic(.dynamicStreak)))
         direction.cameraDistance = clamped(
             .cameraDistance,
-            base.float(.cameraDistance) + shaped.distance + depth * (0.5 + 0.5 * w(8)))
+            base.float(.cameraDistance) + shaped.distance + depth * (0.5 + 0.5 * w(8))
+                + base.float(.dynamicDistance) * (1 - drive) * fade)
         direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * octaves(9, 0.3))
-        direction.orbitSpeed = clamped(.orbitSpeed, base.float(.orbitSpeed) * octaves(10, 1.2))
+        direction.orbitSpeed = clamped(
+            .orbitSpeed, base.float(.orbitSpeed) * octaves(10, 1.2) * pace)
         let hue = base.float(.baseHue) + hueTurns + depth * 0.3 * w(11) + hueJump.value
         direction.baseHue = hue - hue.rounded(.down)
         direction.hueBand = clamped(.hueBand, base.float(.hueBand) * octaves(12, 1))
@@ -318,16 +462,65 @@ struct Director {
         let hot = min(max((whitening - 0.4) / 0.6, 0), 1)
         direction.whiteness = white * 0.6 * hot * hot * (3 - 2 * hot)
         direction.light =
-            exp2(base.float(.intensityLight) * (2 * heat - 1))
-            * (1 + 0.6 * base.float(.barAccent) * accent)
+            exp2(dynamic(.intensityLight)) * (1 + 0.6 * base.float(.barAccent) * accent)
+        // A quiet part's shocks are weak, and its kick barely shows.
+        direction.shockScale = 1 - base.float(.dynamicShocks) * (1 - drive)
+        direction.shock *= direction.shockScale
+        direction.kick = drive * drive.squareRoot()
         direction.spin = spin.value
         direction.flow = flow.value
         return direction
     }
 
-    /// The tempo, the beat, bar and phrase, then the mood, the intensity and the last event, as
-    /// two lines for the panel's readouts: with the longest event on one line the panel would
-    /// have to widen.
+    /// Changes the mood, never to this one or the last, eased over `seconds`.
+    private mutating func changeMood(over seconds: Float, why: String) {
+        fromShape = shape
+        let next = pick(from: Self.moods, avoiding: mood, lastMood)
+        lastMood = mood
+        mood = next
+        moodProgress = 0
+        moodSeconds = seconds
+        moodBeat = clock.beats
+        note("mood: \(mood.rawValue), \(why)")
+    }
+
+    /// Logs what changed since the last step: the tempo lock, a breakdown, the intensity
+    /// crossing into or out of quiet and loud, and the calm.
+    private mutating func noteChanges() {
+        if clock.isLocked != wasLocked {
+            wasLocked = clock.isLocked
+            note(
+                wasLocked ? String(format: "tempo locked at %.1f BPM", clock.bpm) : "tempo unlocked"
+            )
+        }
+        if cues.isBreakdown != wasBreakdown {
+            wasBreakdown = cues.isBreakdown
+            note(wasBreakdown ? "breakdown starts" : "breakdown ends")
+        }
+        let value = drive
+        let now =
+            switch zone {
+            case -1: value > Self.quietIntensity + Self.zoneMargin ? 0 : -1
+            case 1: value < Self.loudIntensity - Self.zoneMargin ? 0 : 1
+            default: value < Self.quietIntensity ? -1 : value > Self.loudIntensity ? 1 : 0
+            }
+        if now != zone {
+            if zone == -1 { note("out of quiet") }
+            if zone == 1 { note("out of loud") }
+            if now == -1 { note(String(format: "quiet, intensity %.2f", value)) }
+            if now == 1 { note(String(format: "loud, intensity %.2f", value)) }
+            zone = now
+        }
+        let isCalm = wasCalm ? calm.value > Self.calmLogged - 0.1 : calm.value > Self.calmLogged
+        if isCalm != wasCalm {
+            wasCalm = isCalm
+            note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", calm.value))
+        }
+    }
+
+    /// The tempo, the beat, bar and phrase; the mood, the intensities and the calm; and the
+    /// last event, as three lines for the panel's readouts, so the longest event keeps the
+    /// panel at the width its other lines set.
     var readout: [String] {
         let beats = clock.beats
         return [
@@ -336,8 +529,9 @@ struct Director {
                 clock.isLocked ? " locked" : "", beats % Self.barBeats + 1,
                 beats / Self.barBeats + 1, beats / phraseBeats + 1),
             String(
-                format: "%@  intensity %.2f%@", mood.rawValue, intensity.value,
-                lastEvent.map { "  last \($0)" } ?? ""),
+                format: "%@  intensity %.2f fast %.2f  calm %.2f", mood.rawValue, intensity.value,
+                intensity.fast, calm.value),
+            "last " + (lastEvent?.description ?? "–"),
         ]
     }
 

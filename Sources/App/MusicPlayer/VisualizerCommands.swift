@@ -17,6 +17,10 @@ extension AppDelegate {
                 // then.
                 if let rendererOutput { return rendererOutput.playedAudio }
                 return output?.playedAudio
+            },
+            track: { [weak self] in
+                guard let track = self?.nowPlaying?.model.track else { return nil }
+                return VisualizedTrack(title: track.title, artist: track.artist, genre: track.genre)
             }, tuningFile: paths.visualizerTuningFile, settings: visualizerSettings)
     }
 }

@@ -128,11 +128,14 @@ struct FlockEvents {
         }
     }
 
-    /// Starts a shock at each orb whose onset rose since the last call, sized by the rise,
-    /// mid and high onsets' by the minor share. A step of zero only notes the onsets, so a
+    /// Starts a shock at each orb whose onset rose since the last call, sized by the rise
+    /// times its group's share of `scales`, mid and high onsets' by the minor share too. A step of zero only notes the onsets, so a
     /// pause doesn't keep up a backlog of beats, and so does the first step with something
     /// tapped, where a pulse still decaying from before isn't a new onset.
-    mutating func follow(onsets: SIMD3<Float>, isTapped: Bool, orbs: Orbs, dt: Float) {
+    mutating func follow(
+        onsets: SIMD3<Float>, isTapped: Bool, orbs: Orbs, dt: Float,
+        scales: SIMD3<Float> = SIMD3(repeating: 1)
+    ) {
         defer {
             lastOnsets = isTapped ? onsets : .zero
             wasTapped = isTapped
@@ -141,7 +144,7 @@ struct FlockEvents {
         for group in 0..<3 {
             let rise = onsets[group] - lastOnsets[group]
             guard Self.isOnset(onsets[group], after: lastOnsets[group]) else { continue }
-            let size = group == 0 ? rise : rise * tuning.float(.minorShocks)
+            let size = (group == 0 ? rise : rise * tuning.float(.minorShocks)) * scales[group]
             guard size > 0 else { continue }
             for (index, orb) in orbs.orbs.enumerated() where orbs.onsets[index] == group {
                 startShock(at: orb.position, size: size)

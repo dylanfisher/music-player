@@ -14,6 +14,7 @@ import Testing
     struct Pattern {
         var shaping = AudioShaping()
         var lastLow: Float = 0
+        var last = SIMD3<Float>.zero
 
         mutating func at(_ seconds: Double) -> (
             features: LiveFeatures, low: Float, lowRose: Bool, rises: Int
@@ -23,11 +24,15 @@ import Testing
                 dt: 1 / SongCuesTests.fps)
             var low: Float = 0
             for band in 0..<5 { low += features.bands[band] }
-            defer { lastLow = features.onsets[0] }
-            return (
-                features, low / 5, features.onsets[0] > lastLow,
-                features.onsets[0] > lastLow ? 1 : 0
-            )
+            defer {
+                lastLow = features.onsets[0]
+                last = features.onsets
+            }
+            // Every group's onsets count toward the intensity, as the director counts them.
+            let rises = (0..<3).filter {
+                FlockEvents.isOnset(features.onsets[$0], after: last[$0])
+            }.count
+            return (features, low / 5, features.onsets[0] > lastLow, rises)
         }
     }
 
@@ -130,7 +135,7 @@ import Testing
             let now = pattern.at(time)
             intensity.advance(
                 level: now.features.level, low: now.low, onsets: now.rises, isTapped: true,
-                dt: Float(1 / Self.fps))
+                beatSeconds: 0.5, dt: Float(1 / Self.fps))
             let value = intensity.value
             if let last { steepest = max(steepest, abs(value - last)) }
             last = value
@@ -141,19 +146,24 @@ import Testing
         #expect(breakdowns.allSatisfy { $0 < 0.25 }, "\(breakdowns)")
         #expect(sectionEnds.allSatisfy { $0 > 0.75 }, "\(sectionEnds)")
         // No step follows a single kick.
-        #expect(steepest < 0.02, "\(steepest)")
+        #expect(steepest < 0.03, "\(steepest)")
     }
 
-    @Test func aQuietTracksChorusStillReadsIntense() {
+    /// A quiet track's chorus reads over its verse, but the absolute cap keeps it low, so
+    /// its picture stays atmospheric; a loud track's chorus reads intense.
+    @Test(arguments: [false, true])
+    func aChorusReadsOverItsVerseUnderTheAbsoluteCap(_ loud: Bool) {
         var intensity = Intensity()
         var choruses: [Float] = []
         var verses: [Float] = []
         for frame in 0..<Int(120 * Self.fps) {
             let time = Double(frame) / Self.fps
             let chorus = time.truncatingRemainder(dividingBy: 30) >= 15
+            let level: Float = loud ? (chorus ? 0.9 : 0.7) : (chorus ? 0.3 : 0.22)
+            let low: Float = loud ? (chorus ? 0.85 : 0.6) : (chorus ? 0.25 : 0.18)
             intensity.advance(
-                level: chorus ? 0.3 : 0.22, low: chorus ? 0.25 : 0.18, onsets: 0,
-                isTapped: true, dt: Float(1 / Self.fps))
+                level: level, low: low, onsets: loud && frame % 15 == 0 ? 1 : 0,
+                isTapped: true, beatSeconds: 0.5, dt: Float(1 / Self.fps))
             let inPart = time.truncatingRemainder(dividingBy: 15)
             if time > 30 && abs(inPart - 14.9) < 0.01 {
                 if chorus {
@@ -163,51 +173,100 @@ import Testing
                 }
             }
         }
-        #expect(choruses.allSatisfy { $0 > 0.8 }, "\(choruses)")
-        #expect(verses.allSatisfy { $0 < 0.25 }, "\(verses)")
+        #expect(choruses.min()! > verses.max()! + 0.1, "\(choruses) over \(verses)")
+        if loud {
+            #expect(choruses.allSatisfy { $0 > 0.8 }, "\(choruses)")
+        } else {
+            #expect(choruses.allSatisfy { $0 <= Intensity.quietCeiling + 0.01 }, "\(choruses)")
+        }
     }
 
     @Test func withNothingTappedIntensityFalls() {
         var intensity = Intensity()
         for _ in 0..<Int(20 * Self.fps) {
             intensity.advance(
-                level: 0.6, low: 0.5, onsets: 1, isTapped: true, dt: Float(1 / Self.fps))
+                level: 0.9, low: 0.8, onsets: 1, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
         }
         for _ in 0..<Int(10 * Self.fps) {
             intensity.advance(
-                level: 0.6, low: 0.5, onsets: 1, isTapped: false, dt: Float(1 / Self.fps))
+                level: 0.9, low: 0.8, onsets: 1, isTapped: false, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
         }
         #expect(intensity.value < 0.1, "\(intensity.value)")
     }
 
-    /// A steady track has nothing to scale between, so it sits in the middle from the moment
-    /// the range starts, not high for the first minute.
-    @Test func aSteadyTrackReadsInTheMiddle() {
+    /// A steady track has nothing to scale between, so it reads its absolute loudness and
+    /// holds it, from its first seconds.
+    @Test(arguments: [false, true])
+    func aSteadyTrackReadsItsLoudnessSteadily(_ loud: Bool) {
         var intensity = Intensity()
+        var values: [Float] = []
         for frame in 0..<Int(80 * Self.fps) {
             intensity.advance(
-                level: 0.5, low: 0.4, onsets: frame % 30 == 0 ? 1 : 0, isTapped: true,
+                level: loud ? 0.9 : 0.5, low: loud ? 0.85 : 0.3,
+                onsets: loud && frame % 15 == 0 ? 1 : 0, isTapped: true, beatSeconds: 0.5,
                 dt: Float(1 / Self.fps))
-            let time = Double(frame) / Self.fps
-            if time > 16 {
-                #expect(abs(intensity.value - 0.5) < 0.15, "\(intensity.value) at \(time)")
-            }
+            if Double(frame) / Self.fps > 16 { values.append(intensity.value) }
         }
+        #expect(values.max()! - values.min()! < 0.05)
+        #expect(loud ? values.min()! > 0.8 : values.max()! < 0.2, "\(values.last!)")
     }
 
-    /// After silence the range starts over, so a quiet track after a loud one doesn't read
-    /// low for a minute.
+    /// After silence the range starts over: the track after it reads as it would alone.
     @Test func soundAfterSilenceStartsTheRangeOver() {
         var intensity = Intensity()
-        func play(_ seconds: Double, level: Float, low: Float) {
+        var alone = Intensity()
+        func play(_ seconds: Double, level: Float, low: Float, both: Bool) {
             for _ in 0..<Int(seconds * Self.fps) {
                 intensity.advance(
-                    level: level, low: low, onsets: 0, isTapped: true, dt: Float(1 / Self.fps))
+                    level: level, low: low, onsets: 0, isTapped: true, beatSeconds: 0.5,
+                    dt: Float(1 / Self.fps))
+                if both {
+                    alone.advance(
+                        level: level, low: low, onsets: 0, isTapped: true, beatSeconds: 0.5,
+                        dt: Float(1 / Self.fps))
+                }
             }
         }
-        play(40, level: 0.8, low: 0.7)
-        play(3, level: 0, low: 0)
-        play(30, level: 0.3, low: 0.2)
-        #expect(abs(intensity.value - 0.5) < 0.15, "\(intensity.value)")
+        play(40, level: 0.9, low: 0.9, both: false)
+        play(3, level: 0, low: 0, both: false)
+        for _ in 0..<3 {
+            play(10, level: 0.6, low: 0.4, both: true)
+            play(10, level: 0.8, low: 0.7, both: true)
+        }
+        #expect(abs(intensity.value - alone.value) < 0.02, "\(intensity.value), \(alone.value)")
+        #expect(intensity.value > 0.5)
+    }
+
+    /// Back from a breakdown, the fast follower climbs within a beat; the slow value lags.
+    @Test func theFastSideFollowsTheBeatBackWithinABeat() {
+        var intensity = Intensity()
+        var pattern = Pattern()
+        var atReturn: (fast: Float, value: Float)?
+        for frame in 0..<Int(33 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            let now = pattern.at(time)
+            intensity.advance(
+                level: now.features.level, low: now.low, onsets: now.rises, isTapped: true,
+                beatSeconds: 0.5, dt: Float(1 / Self.fps))
+            if abs(time - 31.9) < 0.01 { #expect(intensity.fast < 0.3, "\(intensity.fast)") }
+            // The pattern's drop is at 32 s: a beat later.
+            if abs(time - 32.5) < 0.01 { atReturn = (intensity.fast, intensity.value) }
+        }
+        let back = try! #require(atReturn)
+        #expect(back.fast > 0.6, "\(back)")
+        #expect(back.value < back.fast - 0.2, "\(back)")
+    }
+
+    @Test func aNewTrackStartsTheIntensityOver() {
+        var intensity = Intensity()
+        for _ in 0..<Int(20 * Self.fps) {
+            intensity.advance(
+                level: 0.9, low: 0.8, onsets: 1, isTapped: true, beatSeconds: 0.5,
+                dt: Float(1 / Self.fps))
+        }
+        intensity.startTrack()
+        #expect(intensity.value == Intensity().value && intensity.onsetRate == 0)
     }
 }

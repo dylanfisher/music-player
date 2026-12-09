@@ -413,7 +413,10 @@ enum FlockShaders {
             uint id = corner >> 1;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u);
+            // The kick's thump pushes the whole drawn flock out from the center and back.
+            float thump = 1.0 + u.draw.w;
+            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u) * thump;
+            stored.xyz *= thump;
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
@@ -453,8 +456,9 @@ enum FlockShaders {
                                         uint id [[vertex_id]]) {
             SpritePoint out;
             float4 stored = positions[id];
-            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u);
-            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+            float thump = 1.0 + u.draw.w;
+            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u) * thump;
+            float4 head = u.viewProjection * float4(stored.xyz * thump, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             out.pointSize = 0.0;
             out.center = float2(0.0);

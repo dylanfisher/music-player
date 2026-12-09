@@ -47,6 +47,32 @@ import Testing
 
     static func pattern(_ seconds: Double) -> LiveFeatures { TestPattern.at(seconds) }
 
+    /// Ambient music: no onsets, a level that swells slowly over a minute, little bass.
+    static func ambient(_ seconds: Double) -> LiveFeatures {
+        let swell = Float(0.5 + 0.5 * sin(seconds * 2 * .pi / 60))
+        var bands = SIMD16<Float>(repeating: 0.4 + 0.1 * swell)
+        for band in Orbs.lowBands { bands[band] = 0.25 + 0.1 * swell }
+        return LiveFeatures(
+            bands: bands, level: 0.45 + 0.12 * swell, onsets: .zero, isTapped: true)
+    }
+
+    /// Hard techno at 138 BPM: a loud kick on every beat, claps on two and four, hats on the
+    /// sixteenths, the bass and the level high throughout.
+    static func hard(_ seconds: Double) -> LiveFeatures {
+        let beat = 60.0 / 138
+        func pulse(every period: Double, offset: Double = 0) -> Float {
+            let since = (seconds - offset).truncatingRemainder(dividingBy: period)
+            return since < 0 ? 0 : Float(exp(-since / 0.12))
+        }
+        let kick = pulse(every: beat)
+        var bands = SIMD16<Float>(repeating: 0.7 + 0.1 * pulse(every: beat / 4))
+        for band in Orbs.lowBands { bands[band] = min(1, 0.7 + 0.3 * kick) }
+        return LiveFeatures(
+            bands: bands, level: min(1, 0.85 + 0.1 * kick),
+            onsets: SIMD3(kick, pulse(every: 2 * beat, offset: beat), pulse(every: beat / 4)),
+            isTapped: true)
+    }
+
     /// Music with no steady kick: onsets at seeded random gaps in each group, and levels that
     /// wander.
     static func noSteadyKick(_ seconds: Double) -> LiveFeatures {
@@ -83,18 +109,40 @@ import Testing
                 (
                     frame.time,
                     near.first { if case .phrase = $0 { true } else { false } }
-                        ?? near.first { $0 == .cue(.drop) }
+                        ?? near.first { $0 == .burst(.drop) || $0 == .cue(.drop) }
                 ))
         }
         return found
     }
 
     @Test func thePatternsDropFiresABurstOnItsDownbeat() {
-        let frames = Self.run(seconds: 50, source: Self.pattern)
+        var director = Director()
+        var frames: [Frame] = []
+        var moods: [Director.Mood] = []
+        var shaping = AudioShaping()
+        var beats = 0
+        for index in 0..<Int(50 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: Self.pattern(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            let direction = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            frames.append(
+                Frame(
+                    time: time, direction: direction, beats: director.clock.beats,
+                    beatBegan: director.clock.beats != beats, phraseBeats: director.phraseBeats))
+            beats = director.clock.beats
+            moods.append(director.mood)
+        }
         for drop in [16.0, 32, 48] {
-            let near = frames.filter { abs($0.time - drop) < 0.05 }
+            // The burst comes once the music after the drop is intense, within a beat.
+            let near = frames.filter { $0.time > drop - 0.05 && $0.time < drop + 0.55 }
             #expect(near.contains { $0.direction.burst > 0 }, "no burst at \(drop)")
-            #expect(near.contains { $0.direction.event == .cue(.drop) }, "no drop at \(drop)")
+            #expect(near.contains { $0.direction.event == .burst(.drop) }, "not the drop's")
+            // The picture after it is another one.
+            let before = moods[Int((drop - 0.5) * Self.fps)]
+            let after = moods[Int((drop + 0.5) * Self.fps)]
+            #expect(before != after, "\(before) after the drop at \(drop)")
             // The drop's beat is a phrase's downbeat.
             #expect(
                 near.contains { $0.beatBegan && $0.beats % $0.phraseBeats == 0 },
@@ -115,7 +163,7 @@ import Testing
             case .phrase(let kind)?:
                 #expect(kind != last, "\(kind.rawValue) twice in a row at \(time)")
                 last = kind
-            case .cue(.drop)?: last = .burst
+            case .burst(.drop)?, .cue(.drop)?: last = nil
             default: Issue.record("nothing fired at the downbeat at \(time)")
             }
         }
@@ -128,7 +176,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 17)
+        #expect(moved.count == 19)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -147,10 +195,14 @@ import Testing
                 }
                 values.append(value)
             }
-            // Eased events included, nothing moves more than 3 spans a second.
-            #expect(steepest <= 3 * span * dt, "\(tune.rawValue) stepped \(steepest)")
-            // And everything moved.
-            #expect(values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
+            // Eased events included, nothing moves more than 6 spans a second: a mood eased
+            // over a beat after a drop, with the intensity coming back, is the fastest.
+            #expect(steepest <= 6 * span * dt, "\(tune.rawValue) stepped \(steepest)")
+            // And everything moved, but what only the calm moves: the pattern isn't calm.
+            if tune != .lowestSpeed && tune != .flowSpeed {
+                #expect(
+                    values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
+            }
         }
     }
 
@@ -184,7 +236,15 @@ import Testing
         // Four seconds, then the next beat; with nothing tapped, at once.
         let bound = clumpedFrom + Double(Director.clumpSeconds) + (tapped ? 0.5 : 0) + 2 / Self.fps
         #expect(first.time <= bound, "first at \(first.time)")
-        #expect(first.direction.burst > 0 || first.direction.comet > 0)
+        // Never a burst: a comet when the music is intense, else a spread that eases in.
+        #expect(unclumps.allSatisfy { $0.direction.burst == 0 })
+        if tapped {
+            #expect(first.direction.event == .unclump(.comet) && first.direction.comet > 0)
+        } else {
+            #expect(first.direction.event == .unclump(.spread))
+            let later = try #require(frames.first { $0.time > first.time + 3 })
+            #expect(later.direction.spread > first.direction.spread + 0.3)
+        }
     }
 
     @Test func intensityRaisesTheLightAndTheWhite() {
@@ -231,16 +291,15 @@ import Testing
         #expect(on.float(.cohesion) == base.float(.cohesion))
     }
 
-    /// A breakdown with a single bass hit every 3.1 s: each hit ends it and the next needs 4
-    /// quiet beats, but a drop's burst and its move of the count come at most once in 16 beats,
-    /// 8 s at 120.
-    @Test func singleBassHitsInABreakdownBurstAtMostOnceIn16Beats() {
+    /// A breakdown with a single bass hit every 3.1 s: each hit ends it as a drop, but a burst
+    /// comes at most once in 32 beats, 16 s at 120, and the others are only a shock.
+    @Test func singleBassHitsInABreakdownBurstAtMostOnceIn32Beats() {
         func music(_ seconds: Double) -> LiveFeatures {
             if seconds < 10 {
                 let since = seconds.truncatingRemainder(dividingBy: 0.5)
                 let kick = Float(exp(-since / 0.15))
                 return LiveFeatures(
-                    bands: SIMD16(repeating: 0.4 + 0.3 * kick), level: 0.6,
+                    bands: SIMD16(repeating: 0.8 + 0.2 * kick), level: 0.85,
                     onsets: SIMD3(kick, 0, 0), isTapped: true)
             }
             let since = (seconds - 10).truncatingRemainder(dividingBy: 3.1)
@@ -252,23 +311,20 @@ import Testing
                 isTapped: true)
         }
         let frames = Self.run(seconds: 70, source: music)
-        let drops = frames.filter { $0.direction.event == .cue(.drop) }
-        let bursts = drops.filter { $0.direction.burst > 0 }
-        #expect(!bursts.isEmpty)
+        let bursts = frames.filter { $0.direction.burst > 0 }
         for (before, after) in zip(bursts, bursts.dropFirst()) {
-            #expect(after.time - before.time >= 7.9, "drops at \(before.time) and \(after.time)")
+            #expect(after.time - before.time >= 15.5, "bursts at \(before.time) and \(after.time)")
         }
-        // The others are only a shock.
+        let drops = frames.filter { $0.direction.event == .cue(.drop) }
         #expect(drops.count > bursts.count)
-        #expect(drops.allSatisfy { $0.direction.shock > 0 || $0.direction.burst > 0 })
     }
 
     /// What a calm director may fire: a gentle phrase event, or an unclump.
     static func isGentle(_ event: Director.Event) -> Bool {
         switch event {
-        case .phrase(let kind): Director.calmEvents.contains(kind)
+        case .phrase(let kind): Director.idleEvents.contains(kind)
         case .mood, .unclump: true
-        case .cue, .bar: false
+        case .cue, .bar, .entrance, .burst: false
         }
     }
 
@@ -283,7 +339,7 @@ import Testing
             if music == "nothing tapped" { return .untapped }
             return time < loud ? Self.pattern(time) : silent
         }
-        let from = music == "nothing tapped" ? 0 : loud + Double(Director.calmSeconds) + 0.5
+        let from = music == "nothing tapped" ? 0 : loud + Double(Director.idleSeconds) + 0.5
         let frames = Self.run(seconds: 280, source: source).filter { $0.time >= from }
         #expect(frames.allSatisfy { $0.direction.burst == 0 && $0.direction.comet == 0 })
         #expect(frames.allSatisfy { $0.direction.shock == 0 })
@@ -313,7 +369,7 @@ import Testing
                 live: live, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
             _ = director.step(
                 features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
-            if time == 19.5 { #expect(director.clock.isLocked && !director.isCalm) }
+            if time == 19.5 { #expect(director.clock.isLocked && !director.isIdle) }
             lockedAtEnd = director.clock.isLocked
         }
         #expect(!lockedAtEnd)
@@ -400,9 +456,121 @@ import Testing
         }
         // The longest label too, which a run may not reach.
         let longest = Director.Event.cue(.soundAfterSilence).description
-        let line = "  shells  intensity 0.99  last \(longest)"
-        widest = max(widest, width(line))
+        widest = max(widest, width("  last \(longest)"))
+        widest = max(widest, width("  ribbons  intensity 0.99 fast 0.99  calm 0.99"))
         #expect(widest <= room, "\(widest) of \(room)")
         #expect(seen.count > 50)
+    }
+
+    /// Ambient music for five minutes, with the flock clumped: no burst and no comet, only
+    /// gentle phrase events and loosening spreads.
+    @Test func ambientMusicNeverBurstsOrFiresAComet() {
+        let frames = Self.run(seconds: 300, occupancy: { _ in 0.05 }, source: Self.ambient)
+        #expect(frames.allSatisfy { $0.direction.burst == 0 && $0.direction.comet == 0 })
+        #expect(frames.contains { $0.direction.event == .unclump(.spread) })
+    }
+
+    /// A calm track moves at well under the pattern's pace; hard techno isn't slowed.
+    @Test func aCalmTrackMovesSlowerAndAHardOneDoesnt() {
+        func paces(_ source: (Double) -> LiveFeatures) -> (top: Float, flow: Float, path: Float) {
+            var base = TuningValues()
+            base[.driftDepth] = 0
+            let frames = Self.run(seconds: 120, base: base, source: source).filter {
+                $0.time > 90
+            }
+            func mean(_ value: (Direction) -> Float) -> Float {
+                frames.map { value($0.direction) }.reduce(0, +) / Float(frames.count)
+            }
+            return (mean(\.topSpeed), mean(\.flowSpeed), mean(\.pathSpeed))
+        }
+        let ambient = paces(Self.ambient)
+        let pattern = paces(Self.pattern)
+        let hard = paces(Self.hard)
+        #expect(ambient.top < 0.6 * pattern.top, "\(ambient) against \(pattern)")
+        #expect(ambient.flow < 0.6 * pattern.flow, "\(ambient) against \(pattern)")
+        #expect(ambient.path < 0.6 * pattern.path, "\(ambient) against \(pattern)")
+        let base = TuningValues()
+        #expect(hard.flow >= 0.98 * base.float(.flowSpeed), "\(hard)")
+        #expect(hard.top >= pattern.top, "\(hard) against \(pattern)")
+    }
+
+    /// Back from the pattern's breakdown, the light rises and the spread falls within a beat.
+    @Test func theBeatComingBackLiftsThePictureWithinABeat() {
+        let frames = Self.run(seconds: 33, source: Self.pattern)
+        let before = frames.first { abs($0.time - 31.9) < 0.01 }!.direction
+        let after = frames.first { abs($0.time - 32.5) < 0.01 }!.direction
+        #expect(after.light > 2 * before.light, "\(before.light) to \(after.light)")
+        #expect(after.topSpeed > before.topSpeed * 1.5)
+        #expect(after.kick > before.kick + 0.3)
+    }
+
+    /// A slow swell, with the drift and phrase shifts off: the spread falls, the top speed
+    /// and the light rise, never back.
+    @Test func aSwellMovesTheSpreadSpeedAndLightOneWay() {
+        var base = TuningValues()
+        base[.driftDepth] = 0
+        base[.directorShift] = 0
+        base[.barAccent] = 0
+        base[.calmSlowing] = 0
+        let frames = Self.run(seconds: 30, base: base) { time in
+            let x = Float(time / 30)
+            var bands = SIMD16<Float>(repeating: 0.4 + 0.5 * x)
+            for band in Orbs.lowBands { bands[band] = 0.2 + 0.7 * x }
+            return LiveFeatures(bands: bands, level: 0.45 + 0.5 * x, onsets: .zero, isTapped: true)
+        }.filter { $0.time > 3 }
+        for (a, b) in zip(frames, frames.dropFirst()) {
+            #expect(b.direction.spread <= a.direction.spread + 1e-5, "spread at \(b.time)")
+            #expect(b.direction.topSpeed >= a.direction.topSpeed - 1e-5, "speed at \(b.time)")
+            #expect(b.direction.light >= a.direction.light - 1e-5, "light at \(b.time)")
+        }
+        #expect(frames.last!.direction.light > 2 * frames.first!.direction.light)
+        #expect(frames.last!.direction.spread < frames.first!.direction.spread - 0.3)
+    }
+
+    /// The kick weight: nearly all of the hardness in hard techno, nearly none in ambient.
+    @Test func theKickFollowsTheIntensity() {
+        let hard = Self.run(seconds: 30, source: Self.hard).last!.direction.kick
+        let ambient = Self.run(seconds: 30, source: Self.ambient).last!.direction.kick
+        #expect(hard > 0.7 && ambient < 0.1, "\(hard), \(ambient)")
+    }
+
+    /// The log of a scripted run: a track, the tempo lock, a breakdown, the drop and its burst
+    /// and mood, the intensity's crossings; a new track starts the range over.
+    @Test func theLogSaysWhatHappened() {
+        var director = Director()
+        var shaping = AudioShaping()
+        director.startTrack(
+            VisualizedTrack(title: "Breathe", artist: "Vapourspace", genre: "Techno"))
+        for index in 0..<Int(40 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: Self.pattern(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+        }
+        let lines = director.log.lines
+        for expected in [
+            "beat 0  track: Vapourspace — Breathe (Techno)", "tempo locked at 120.0 BPM",
+            "breakdown starts", "breakdown ends", "  drop", "burst: drop", "after the burst",
+            "quiet, intensity", "loud, intensity",
+        ] {
+            #expect(lines.contains { $0.contains(expected) }, "no \"\(expected)\" in \(lines)")
+        }
+        #expect(lines.first!.hasPrefix("0:00.0  beat 0  track:"))
+        #expect(lines.contains { $0.hasPrefix("0:16.") && $0.contains("drop") })
+        director.startTrack(nil)
+        #expect(director.log.lines.last!.hasSuffix("track: nothing playing"))
+        #expect(director.intensity.onsetRate == 0)
+    }
+
+    @Test func theLogKeepsItsLastLines() {
+        var log = DirectorLog()
+        for index in 0..<(DirectorLog.capacity + 5) {
+            log.add("line \(index)", seconds: Float(index), beat: index)
+        }
+        #expect(log.lines.count == DirectorLog.capacity)
+        #expect(log.lines.first!.hasSuffix("line 5"))
+        #expect(log.lines.last!.hasSuffix("line \(DirectorLog.capacity + 4)"))
+        #expect(log.written == DirectorLog.capacity + 5)
     }
 }

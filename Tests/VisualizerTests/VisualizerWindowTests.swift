@@ -14,7 +14,8 @@ func temporaryTuningFile() -> URL {
     @Test func theWindowTapsWhileOpenAndReleasesEverythingOnClose() throws {
         let output = StandInAudio()
         let visualizer = Visualizer(
-            playedAudio: { output }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { output }, track: { nil }, tuningFile: temporaryTuningFile(),
+            settings: nil)
         weak var view: VisualizerView?
         // The pool lets go of what the window's getters handed back autoreleased.
         try autoreleasepool {
@@ -35,7 +36,7 @@ func temporaryTuningFile() -> URL {
 
     @Test func aNewWindowStartsUnpausedAndShowingTheTunedValues() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
         visualizer.show()
         visualizer.tuning.isPaused = true
         visualizer.tuning.showsDefaults = true
@@ -62,7 +63,7 @@ func temporaryTuningFile() -> URL {
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
         visualizer.show()
         defer { visualizer.window?.close() }
         let window = try #require(visualizer.window)
@@ -82,7 +83,7 @@ func temporaryTuningFile() -> URL {
 
     @Test func showingItAgainKeepsOneWindow() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
         visualizer.show()
         let first = try #require(visualizer.window)
         visualizer.show()
@@ -93,7 +94,7 @@ func temporaryTuningFile() -> URL {
     /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
     @Test func theTuningPanelTogglesAndFits() throws {
         let visualizer = Visualizer(
-            playedAudio: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
+            playedAudio: { nil }, track: { nil }, tuningFile: temporaryTuningFile(), settings: nil)
         visualizer.toggleTuning()
         let panel = try #require(visualizer.tuningWindow)
         #expect(visualizer.window != nil)

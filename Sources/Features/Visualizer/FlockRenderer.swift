@@ -92,7 +92,7 @@ final class FlockRenderer {
     /// When the GPU last counted the occupancy, in `seconds`.
     private var countedAt = -Float.infinity
     /// The uniforms of the last step, which `readOccupancy` counts with.
-    private var lastStep: FlockUniforms?
+    private(set) var lastStep: FlockUniforms?
     private let atlas: MTLTexture
     /// The density gradient at each cell, laid out like `atlas`.
     private let field: MTLTexture
@@ -108,6 +108,8 @@ final class FlockRenderer {
     /// (ADR 0246).
     private(set) var director = Director()
     private var wasDirected = false
+    /// The track the director last heard of.
+    private var track: VisualizedTrack?
     /// What the director gave the last frame, nil with it off.
     private(set) var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
@@ -296,6 +298,28 @@ final class FlockRenderer {
     func reduce(to count: Int) {
         precondition(count > 0 && count <= capacity, "\(count) particles of \(capacity)")
         particleCount = count
+        director.note("particles cut to \(count.formatted()) for late frames")
+    }
+
+    /// An event fired from the window's keys, noted in the director's log.
+    enum HandEvent: String {
+        case shock, burst, comet
+    }
+
+    func fire(_ event: HandEvent) {
+        switch event {
+        case .shock: events.startShock(at: orbs.orbs[0].position, size: 1)
+        case .burst: events.startBurst(size: 1)
+        case .comet: events.startComet(size: 1)
+        }
+        director.note("by hand: \(event.rawValue)")
+    }
+
+    /// Tells the director about the track playing, when it changes.
+    func follow(track: VisualizedTrack?) {
+        guard track != self.track else { return }
+        self.track = track
+        director.startTrack(track)
     }
 
     /// Steps the flock by `dt` seconds, already clamped by the caller, and draws it into
@@ -507,7 +531,7 @@ final class FlockRenderer {
         if base.isOn(.director) {
             // Switched on, it starts over: what it kept from before would resume a stale clock,
             // cues and onsets, and its values would jump.
-            if !wasDirected { director = Director() }
+            if !wasDirected { director = Director(log: director.log) }
             direction = director.step(
                 features: features, occupancy: occupancy, dt: dt, base: base)
         } else {
@@ -540,8 +564,12 @@ final class FlockRenderer {
         if base.isOn(.cameraOrbit) { cameraAngle += dt * t.float(.orbitSpeed) }
         orbs.update(features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t)
         events.advance(dt: dt, tuning: base)
+        // The kick's hardness, from the panel and, with the director on, the intensity.
+        let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
+        let minor = direction?.shockScale ?? 1
         events.follow(
-            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt)
+            onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
+            scales: SIMD3(kick, minor, minor))
         if let direction {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)
@@ -552,7 +580,7 @@ final class FlockRenderer {
         let beat = orbs.orbs[0].screen.w
         let viewProjection = Self.camera(
             angle: cameraAngle, distance: eyeDistance ?? t.float(.cameraDistance),
-            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * beat),
+            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
@@ -563,16 +591,16 @@ final class FlockRenderer {
         let spread = max(t.float(.spread), scatter)
         let loose = 1 - spread
         func toward(_ full: Tune) -> Float { 1 + (t.float(full) - 1) * spread }
-        // Light per particle for the same total light at any count and size; fewer particles
-        // each draw a longer streak, so the picture stays as full.
+        // Light per particle for the same total light at any count and size. Only the light
+        // follows the count: a particle's drawn size comes from the panel's size values alone,
+        // so a different count doesn't make the particles look bigger or softer (ADR 0247).
         let scale = sceneScale(width: width, height: height)
         let sceneWidth = Float(width) * scale
         let sceneHeight = Float(height) * scale
         let share =
             sceneWidth * sceneHeight / Self.referencePixels * Float(Self.appleSiliconParticles)
             / count
-        let frames = t.float(.streakFrames)
-        let streak = min(max(frames * share.squareRoot(), frames), t.float(.longestStreak))
+        let streak = min(t.float(.streakFrames), t.float(.longestStreak))
         let topSpeed =
             t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
             * (1 + (t.float(.burstSpeed) - 1) * scatter)
@@ -599,7 +627,7 @@ final class FlockRenderer {
                 t.float(.flowSpeed) * toward(.spreadFlowSpeed) * (direction?.flow ?? 1)),
             viewProjection: viewProjection,
             look: SIMD4(
-                t.float(.brightness) * share * (1 + t.float(.beatPulse) * beat)
+                t.float(.brightness) * share * (1 + t.float(.beatPulse) * kick * beat)
                     * (direction?.light ?? 1) * occupancyLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
@@ -627,7 +655,8 @@ final class FlockRenderer {
                 t.float(.hitWhite)),
             draw: SIMD4(
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
+                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
+                t.float(.thump) * kick * beat),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? 0),

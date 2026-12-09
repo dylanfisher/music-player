@@ -523,4 +523,48 @@ import simd
         values[.particles] = Double(ParticleChoice.allCases.firstIndex(of: .m5)!)
         #expect(values.particles(tier: 1) == 5_000_000)
     }
+
+    /// The kick's thump at draw time follows the hardness, with the director off giving all
+    /// of it: none at 0, twice as far at twice the hardness.
+    @Test func theThumpFollowsTheHardness() throws {
+        func thump(_ hardness: Double) throws -> Float {
+            var tuning = TuningValues()
+            tuning[.kickHardness] = hardness
+            let made = try renderer(tuning)
+            let commands = try #require(made.makeCommandBuffer())
+            for index in 0..<4 {
+                let kick = LiveFeatures(
+                    bands: SIMD16(repeating: 0.8), level: 0.8,
+                    onsets: SIMD3(index == 3 ? 1 : 0, 0, 0), isTapped: true)
+                made.encodeStep(features: kick, dt: 1.0 / 60, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try #require(made.lastStep).draw.w
+        }
+        #expect(try thump(0) == 0)
+        let one = try thump(1)
+        #expect(one > 0)
+        #expect(abs(try thump(2) - 2 * one) < 1e-5)
+    }
+
+    /// A different particle count changes only the light each particle adds, never how big it
+    /// is drawn: the streak length and sprite radius stay, the light scales with the count.
+    @Test func theCountChangesTheLightButNotTheSize() throws {
+        func uniforms(_ count: Int) throws -> FlockUniforms {
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+            made.tuning[.director] = 0
+            let target = try made.makeTarget(width: 64, height: 48)
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeFrame(
+                into: target, features: Self.quiet, dt: 1.0 / 60, headroom: 1, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try #require(made.lastStep)
+        }
+        let few = try uniforms(Self.particles)
+        let more = try uniforms(4 * Self.particles)
+        #expect(few.look.y == more.look.y && few.draw.y == more.draw.y)
+        #expect(abs(few.look.x / more.look.x - 4) < 1e-3)
+    }
 }

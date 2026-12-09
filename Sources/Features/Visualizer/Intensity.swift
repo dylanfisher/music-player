@@ -1,75 +1,128 @@
 import Foundation
 
-/// How intense this part of the song is, 0 to 1 (ADR 0246): a mix of the level, the low bands
-/// and how dense the onsets are, each smoothed over a few seconds so it follows sections and
-/// not beats, then scaled between the lowest and highest the mix reached in about the last
-/// minute, so a quiet track's chorus still reads as intense, and started over by sound after
-/// silence. Values in, values out.
+/// How intense this part of the song is, 0 to 1 (ADR 0246, ADR 0247): a mix of the level, the low
+/// bands and how dense the onsets are, scaled between the lowest and highest the track has held
+/// so far, so a quiet track's chorus still reads as intense, and capped by how loud the mix is
+/// absolutely, so the loudest part of a quiet ambient track stays low and its picture stays
+/// atmospheric. Three followers of the mix: `value` over 3 s follows sections, `swell` over 1 s
+/// follows a build, and `fast` rises in about a sixth of a second and falls over 2 s, so the picture
+/// can follow a beat coming back at once. A new track and sound after silence start it over.
+/// Values in, values out.
 struct Intensity {
     static let smoothingSeconds: Float = 3
-    /// Five time constants, so the smoothed mix has settled to under 1% of where it is going
-    /// before the range starts from it.
-    static let warmupSeconds: Float = 5 * smoothingSeconds
-    /// How long the low and high take to forget a value they reached.
-    static let memorySeconds: Float = 60
-    /// Below this span between the low and the high, the mix is scaled as if it were this
-    /// wide about their middle, so a steady track doesn't swing on noise.
-    static let narrowest: Float = 0.08
+    static let swellSeconds: Float = 1
+    static let fastRiseSeconds: Float = 0.15
+    static let fastFallSeconds: Float = 2
     /// The onsets a second, of all three groups, that count as dense.
     static let denseOnsets: Float = 8
     static let levelShare: Float = 0.45
     static let lowShare: Float = 0.35
     static let onsetShare: Float = 0.2
+    /// The mix at which the absolute cap starts to lift, and where it is gone: an ambient
+    /// track with no onsets and little bass mixes about 0.3 to 0.4, the test pattern about 0.64
+    /// and hard techno about 0.9.
+    static let quietMix: Float = 0.38
+    static let loudMix: Float = 0.62
+    /// The cap on the quietest mix: there the track's loudest part reads this much.
+    static let quietCeiling: Float = 0.3
+    /// The span between the track's lowest and highest at which the range is trusted fully;
+    /// below it the value leans on the absolute mix, as it does when a track starts.
+    static let trustedSpan: Float = 0.08
+    /// The range follows the 3 s mix, from this long after the first sound: by then the level
+    /// and bands, started from the first sound, have settled, and the onset rate mostly has.
+    /// The fast mix would put a single kick at the top of the track.
+    static let warmupSeconds: Float = 6
 
     private(set) var value: Float = 0.5
-    /// Smoothed from 0; the low and high start once they've had `warmupSeconds` to settle,
-    /// so neither holds the first frames.
+    private(set) var swell: Float = 0.5
+    private(set) var fast: Float = 0.5
+    /// `fast`'s mix, unscaled, and how far it rose over its trough, which follows it down at
+    /// once and up over a beat: a rise of the music within about two beats.
+    private(set) var fastMix: Float = 0
+    private(set) var rise: Float = 0
+    private var trough: Float = 0
     private var level: Float = 0
     private var low: Float = 0
+    private var mix: Float = 0
+    private var swellMix: Float = 0
     /// Onsets a second: a leaky count, and that smoothed again, since each onset steps the
     /// count.
     private var onsetCount: Float = 0
-    private var onsetRate: Float = 0
-    private var seconds: Float = 0
+    private(set) var onsetRate: Float = 0
     private var silentFor: Float = 0
+    /// Seconds since the first sound.
+    private var heardFor: Float = 0
+    /// Whether sound has been heard since the start, which the followers start from.
+    private var heard = false
     private var lowest: Float?
     private var highest: Float?
 
-    /// Steps `dt` with the level, the low bands' mean and how many onsets rose in it.
-    mutating func advance(level: Float, low: Float, onsets: Int, isTapped: Bool, dt: Float) {
+    /// Starts over, for a new track: the old range is no guide.
+    mutating func startTrack() {
+        self = Intensity()
+    }
+
+    /// Steps `dt` with the level, the low bands' mean and how many onsets rose in it, at a
+    /// beat `beatSeconds` long.
+    mutating func advance(
+        level: Float, low: Float, onsets: Int, isTapped: Bool, beatSeconds: Float, dt: Float
+    ) {
         guard dt > 0 else { return }
-        let share = SongCues.share(dt, Self.smoothingSeconds)
         let level = isTapped ? level : 0
         let low = isTapped ? low : 0
-        // Sound after silence is a new part of a new track, and the old range is no guide.
         if level < SongCues.silentLevel {
             silentFor += dt
         } else {
             let wasSilent = silentFor >= SongCues.silentSeconds
             silentFor = 0
-            if wasSilent, level > SongCues.soundLevel { self = Intensity() }
+            if wasSilent, level > SongCues.soundLevel { startTrack() }
+            if !heard {
+                // The followers start from the first sound, so none is still climbing from 0.
+                heard = true
+                self.level = level
+                self.low = low
+                let first = Self.levelShare * level + Self.lowShare * low
+                mix = first
+                swellMix = first
+                fastMix = first
+                trough = 0
+            }
         }
+        let share = SongCues.share(dt, Self.smoothingSeconds)
         self.level += (level - self.level) * share
         self.low += (low - self.low) * share
         onsetCount =
             onsetCount * exp(-dt / Self.smoothingSeconds)
             + Float(isTapped ? onsets : 0) / Self.smoothingSeconds
         onsetRate += (onsetCount - onsetRate) * share
-        seconds += dt
-        guard seconds >= Self.warmupSeconds else { return }
-        let mix =
-            Self.levelShare * self.level + Self.lowShare * self.low
-            + Self.onsetShare * min(onsetRate / Self.denseOnsets, 1)
-        let forget = SongCues.share(dt, Self.memorySeconds)
-        let top = highest ?? mix
-        let bottom = lowest ?? mix
-        highest = max(mix, top + (mix - top) * forget)
-        lowest = min(mix, bottom + (mix - bottom) * forget)
-        let span = highest! - lowest!
-        value =
-            span >= Self.narrowest
-            ? (mix - lowest!) / span
-            : 0.5 + (mix - (highest! + lowest!) / 2) / Self.narrowest
-        value = min(max(value, 0), 1)
+        let dense = Self.onsetShare * min(onsetRate / Self.denseOnsets, 1)
+        let now = Self.levelShare * level + Self.lowShare * low + dense
+        mix = Self.levelShare * self.level + Self.lowShare * self.low + dense
+        swellMix += (now - swellMix) * SongCues.share(dt, Self.swellSeconds)
+        let fastSeconds = now > fastMix ? Self.fastRiseSeconds : Self.fastFallSeconds
+        fastMix += (now - fastMix) * SongCues.share(dt, fastSeconds)
+        trough = min(fastMix, trough + (fastMix - trough) * SongCues.share(dt, beatSeconds))
+        rise = fastMix - trough
+        guard heard else { return }
+        heardFor += dt
+        if heardFor >= Self.warmupSeconds {
+            highest = max(highest ?? mix, mix)
+            lowest = min(lowest ?? mix, mix)
+        }
+        value = scaled(mix)
+        swell = scaled(swellMix)
+        fast = scaled(fastMix)
+    }
+
+    /// `mix` between the track's lowest and highest, leaning on the absolute mix while the
+    /// range is narrow, then capped by the absolute mix.
+    private func scaled(_ mix: Float) -> Float {
+        let absolute = min(max((mix - Self.quietMix) / (Self.loudMix - Self.quietMix), 0), 1)
+        let ceiling = Self.quietCeiling + (1 - Self.quietCeiling) * absolute
+        guard let lowest, let highest else { return absolute * ceiling }
+        let span = highest - lowest
+        let relative = span > 1e-6 ? min(max((mix - lowest) / span, 0), 1) : absolute
+        let trust = min(span / Self.trustedSpan, 1)
+        return (relative * trust + absolute * (1 - trust)) * ceiling
     }
 }

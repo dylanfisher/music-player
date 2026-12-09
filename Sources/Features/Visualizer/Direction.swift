@@ -13,6 +13,8 @@ extension TuningValues: TuningReading {}
 struct Direction: Equatable {
     var spread: Float
     var topSpeed: Float
+    var lowestSpeed: Float
+    var flowSpeed: Float
     var pathSpeed: Float
     var orbAttraction: Float
     var orbSpin: Float
@@ -42,6 +44,11 @@ struct Direction: Equatable {
     var burst: Float = 0
     var comet: Float = 0
     var shock: Float = 0
+    /// What the onset shocks of the mids and highs are multiplied by: weak in a quiet part.
+    var shockScale: Float = 1
+    /// How much of the Kick Hardness the low onset gets, from the intensity: about 1 at the
+    /// most intense, nearly nothing in a quiet part.
+    var kick: Float = 1
     /// What fired this frame, for the readouts and the clip's timeline.
     var event: Director.Event?
 
@@ -49,6 +56,8 @@ struct Direction: Equatable {
     init(base: TuningValues) {
         spread = base.float(.spread)
         topSpeed = base.float(.topSpeed)
+        lowestSpeed = base.float(.lowestSpeed)
+        flowSpeed = base.float(.flowSpeed)
         pathSpeed = base.float(.pathSpeed)
         orbAttraction = base.float(.orbAttraction)
         orbSpin = base.float(.orbSpin)
@@ -71,6 +80,8 @@ struct Direction: Equatable {
         switch tune {
         case .spread: spread
         case .topSpeed: topSpeed
+        case .lowestSpeed: lowestSpeed
+        case .flowSpeed: flowSpeed
         case .pathSpeed: pathSpeed
         case .orbAttraction: orbAttraction
         case .orbSpin: orbSpin

@@ -21,13 +21,15 @@ enum Tune: String, CaseIterable {
     // Spread, and what hits the flock.
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks
-    case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch
+    case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
     case spreadLight
     // The director.
     case director, driftDepth, driftRate, phraseLength, directorBurst, directorComet
     case directorShift, barAccent, clumpOccupancy, intensityLight, intensityWhite
+    case burstIntensity, entranceRise, cometIntensity
+    case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds
@@ -221,6 +223,10 @@ enum Tune: String, CaseIterable {
         case .beatPulse: Self.number("Beat brightness pulse", .events, 0...1, 0.3, "×")
         // The field of view narrows by this share on a low onset.
         case .cameraPunch: Self.number("Beat camera punch", .events, 0...0.2, 0.04, "×")
+        case .kickHardness: Self.number("Kick hardness", .events, 0...4, 1.5, "×")
+        // How far out from the center a full kick pushes every particle drawn, for a few
+        // frames, as a share of its distance.
+        case .thump: Self.number("Kick thump", .events, 0...0.3, 0.05, "×")
         case .burstKick: Self.number("Burst kick", .events, 0...8, 0.8, "u/s")
         case .burstSeconds: Self.number("Burst scatter time", .events, 0.5...10, 3, "s")
         case .burstSpeed: Self.number("Top speed in a scatter", .events, 1...20, 2.5, "×")
@@ -259,12 +265,25 @@ enum Tune: String, CaseIterable {
         // In stops: at 1 the most intense part of a song is twice as bright as its middle
         // and the least half.
         case .intensityLight:
-            Self.number("Intensity to brightness", .director, 0...2, 1, "stops")
+            Self.number("Intensity to brightness", .director, 0...3, 1.5, "stops")
         case .intensityWhite: Self.number("Intensity to whiteness", .director, 0...1, 0.6)
+        // A drop or an entrance bursts only when the fast intensity reaches this.
+        case .burstIntensity: Self.number("Bursts from intensity", .director, 0...1, 0.6)
+        // How far the fast intensity's mix must rise within about two beats to be an entrance.
+        case .entranceRise: Self.number("Entrance rise", .director, 0.02...0.5, 0.15)
+        case .cometIntensity: Self.number("Comets from intensity", .director, 0...1, 0.5)
+        // How far the intensity moves each: quiet against loud (ADR 0247).
+        case .dynamicSpread: Self.number("Quiet spreads the flock", .director, 0...1, 0.5)
+        case .dynamicSpeed: Self.number("Intensity to speed", .director, 0...3, 1.2, "stops")
+        case .dynamicDistance:
+            Self.number("Quiet moves the camera back", .director, 0...3, 0.8, "u")
+        case .dynamicStreak:
+            Self.number("Intensity to streak length", .director, 0...2, 0.6, "stops")
+        case .dynamicShocks: Self.number("Quiet weakens shocks", .director, 0...1, 0.8)
+        case .calmSlowing: Self.number("Calm slows the motion", .director, 0...0.9, 0.6)
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
-        // The frames of motion a streak spans, more where fewer particles fill the picture,
-        // up to the longest.
+        // The frames of motion a streak spans, up to the longest.
         case .streakFrames:
             Self.number("Streak length", .particles, 0.25...4, 2.47, Self.framesUnit)
         case .longestStreak:

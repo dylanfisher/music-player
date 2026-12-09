@@ -47,7 +47,8 @@ struct FlockUniforms {
     /// takes a particle.
     var flock: SIMD4<Float>
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
-    /// with the nearest pixel, 0 to filter it.
+    /// with the nearest pixel, 0 to filter it, w: the kick's thump, the share of its distance
+    /// every particle is drawn farther from the center.
     var draw: SIMD4<Float>
     /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
     /// z: the seconds a velocity streak spans, w: how far toward white every particle goes.
