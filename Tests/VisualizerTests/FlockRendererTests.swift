@@ -583,6 +583,18 @@ import simd
         #expect(share(0.1) == 0)
     }
 
+    /// In Sprites mode the takeover's larger sprites are drawn too, eased in by its weight.
+    @Test func theTakeoverDrawsItsSpritesInSpritesMode() {
+        func radius(_ takeover: Float, sprites: Bool) -> Float {
+            FlockRenderer.spriteRadius(
+                width: 1, takeoverWidth: 3, takeover: takeover, sprites: sprites)
+        }
+        #expect(radius(0, sprites: true) == 1)
+        #expect(radius(0.5, sprites: true) == 2)
+        #expect(radius(1, sprites: true) == 3)
+        #expect(radius(0.5, sprites: false) == 3)
+    }
+
     /// The formations' axis reaches the shader at unit length, and one with no direction
     /// becomes straight up, not NaN.
     @Test func theFormationsAxisIsAlwaysAUnitVector() {

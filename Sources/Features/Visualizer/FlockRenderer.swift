@@ -65,6 +65,14 @@ final class FlockRenderer {
         return min(kick, shockKickMost * hardness / Float(Tune.kickHardness.defaultValue))
     }
 
+    /// The sprites' radius: in Sprites mode they ease from `width` to the takeover's
+    /// `takeoverWidth` by `takeover`, as the lines hand over to its sprites in the others.
+    static func spriteRadius(
+        width: Float, takeoverWidth: Float, takeover: Float, sprites: Bool
+    ) -> Float {
+        sprites ? width + (takeoverWidth - width) * takeover : takeoverWidth
+    }
+
     /// The formations' axis for the shader, which takes it as unit length: `axis` normalized,
     /// or straight up for one too short to have a direction, which would make them NaN.
     static func formationAxis(_ axis: SIMD3<Float>) -> SIMD3<Float> {
@@ -413,10 +421,10 @@ final class FlockRenderer {
             let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
             if sprites || takeover > 0 {
                 var spriteUniforms = uniforms
-                if !sprites {
-                    spriteUniforms.look.x *= takeover
-                    spriteUniforms.draw.y = tuning.float(.takeoverSprites)
-                }
+                if !sprites { spriteUniforms.look.x *= takeover }
+                spriteUniforms.draw.y = Self.spriteRadius(
+                    width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
+                    takeover: takeover, sprites: sprites)
                 encoder.setRenderPipelineState(spritePipeline)
                 encoder.setVertexBytes(
                     &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
