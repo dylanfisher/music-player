@@ -728,7 +728,7 @@ Decided up front, each recorded in its part's ADR:
         the drop's burst, each mood, low and high intensity, and a strip of one frame a beat.
       - Tests as listed, plus the cues, the intensity, music with no steady kick, nothing
         playing, the director off giving the panel's values, and the occupancy's light.
-- [ ] **99g. Explosions that mean it, the song's dynamics, and a panel that says what is
+- [x] **99g. Explosions that mean it, the song's dynamics, and a panel that says what is
       happening** (ADR 0247). The owner, on 2026-12-08, playing real music (Vapourspace's
       "Breathe", which builds and swells over a wide range; a hard Chris Liebing techno remix;
       TMA3's ambient "Incandescent Powder Fog"): the swells should show far more; bursts come
@@ -885,6 +885,10 @@ Decided up front, each recorded in its part's ADR:
         inside, a slow push, from above); the number of orbs and how they're arranged (the
         paths of now; a ring; a line; the corners of a solid). The formations are forces
         in the steer pass behind weights, so two can mix while one eases into the next.
+      - **Orbs come and go without a jolt** (the owner, 2026-12-08): the director changes
+        the count with the look, and so can the panel. An orb leaving shrinks and loses its
+        pull and light over a few beats before it is dropped, a new one grows from nothing,
+        and the bands they follow cross-fade; only a burst may change the count at once.
       - **Emergence:** the flock stirs itself, the curl of its own velocity grid fed back as
         a force behind a weight the director drifts, so vortices form where it is dense and
         fast; orbs that pair up, circle each other and part; a comet's wake that stays as a
@@ -1006,6 +1010,27 @@ may look too pastel (`intensityWhite`); a burst may pile up briefly at the grid'
 `--snapshot-of tuning` hangs after writing its image, as it did before this work. Cost: Opus
 99e 306k tokens, 138 calls, 48 min; 99f 302k, 157, 48 min; Sonnet reviews 87k and 83k; fixer
 209k, 103 calls, 38 min.
+
+**Result, 99g (2026-12-08, on the branch):** a burst now comes only from a drop (decided on
+the kick, from the swell before its breakdown) or an entrance, once in 32 beats, never while
+quiet, and changes the mood; a clumped flock is loosened by a spread, or a comet when loud.
+Intensity has a fast side and a swell, is scaled to the track and capped by the absolute level
+(a quiet track tops out near 0.3), and moves the spread, speed, streaks, shocks and light; a
+calm track moves at 40% of the pace. Kick Hardness scales the shock, light pulse, camera punch
+and a draw-time thump. The app hands over the track; the panel has a `?` on every row, live
+markers and values, and the Director Log. Particles to 5 million, orbs 2 to 8, and the count
+no longer changes a particle's size. GPU ms a frame at 1920×1080 on the M1 Max, mean and 95th
+percentile: 1M 5.40 and 7.12, 2M 9.59 and 13.60, 3M 13.89 and 20.19, 5M 22.48 and 33.23. 172
+`VisualizerTests` pass; `./scripts/check --changed` fails only `theGlassHeadersAreFrosted`,
+as main does. Review found no severe defect; fixed: one-frame jumps at a track change, a
+thump that could pass the camera, calm rising in silence, a burst spacing of 31, the log
+losing a scrolled-up view, a loosened smoothness limit, and from the stills an ambient picture
+that was a dim ball (occupancy 0.37 to 0.73, now a field) and hard techno collapsing (samples
+under 5% occupancy 22% to 1%, unclump comets 7 to 1). Left: a drop into music that stays quiet
+still bursts until 99i's map; the shock's kick is capped at 0.75 however hard the kick is
+set; every threshold was tuned on generated stand-ins, not the owner's music; at 6016×3384
+the scene cap makes a particle a soft 3 pixels (99l). Cost: Opus 351k tokens, 127 calls,
+37 min; Sonnet review 116k; fixer 279k, 126 calls, 61 min.
 
 ### 13. Release readiness
 
