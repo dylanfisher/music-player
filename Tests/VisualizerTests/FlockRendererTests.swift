@@ -517,17 +517,17 @@ import simd
     @Test(
         arguments: [
             (nil, nil, 150_000),  // an Intel Mac's GPU, as the 2015 MacBook Pro's
-            (7, 8, 150_000),  // M1
-            (7, 16, 500_000),  // M1 Pro
-            (7, 32, 1_000_000),  // M1 Max
-            (7, 64, 2_000_000),  // M1 Ultra
-            (8, 38, 1_000_000),  // M2 Max
-            (9, 10, 300_000),  // M4
-            (9, 40, 1_000_000),  // M4 Max
-            (10, 10, 500_000),  // M5
-            (10, 40, 2_000_000),  // M5 Max
-            (10, 80, 5_000_000),  // M5 Ultra, at the panel's most
-            (7, nil, 150_000),  // an Apple GPU that doesn't say its cores
+            (7, 8, 500_000),  // M1
+            (7, 16, 1_000_000),  // M1 Pro
+            (7, 32, 2_000_000),  // M1 Max
+            (7, 64, 4_000_000),  // M1 Ultra
+            (8, 38, 2_000_000),  // M2 Max
+            (9, 10, 500_000),  // M4
+            (9, 40, 3_000_000),  // M4 Max
+            (10, 10, 1_000_000),  // M5
+            (10, 40, 4_000_000),  // M5 Max, at the tier's most
+            (10, 80, 4_000_000),  // M5 Ultra
+            (7, nil, 500_000),  // an Apple GPU that doesn't say its cores
         ] as [(Int?, Int?, Int)])
     func theTierScalesWithTheGPU(generation: Int?, cores: Int?, count: Int) {
         #expect(ParticleTier.count(generation: generation, cores: cores) == count)
