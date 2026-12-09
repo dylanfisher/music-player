@@ -69,7 +69,7 @@ extension FlockRenderer {
         let ambience = direction?.ambience ?? self.ambience
         if base.isOn(.cameraOrbit) {
             cameraAngle += dt * t.float(.orbitSpeed)
-            cameraElevation += dt * ambience.elevationSpeed
+            cameraElevation = CameraCuts.wrapAngle(cameraElevation + dt * ambience.elevationSpeed)
         }
         let look = direction?.look ?? LookFrame.undirected(base)
         orbs.update(
@@ -106,7 +106,8 @@ extension FlockRenderer {
         let cut = direction?.camera ?? self.cut
         if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
         let baseElevation = 0.29 * sin(cameraAngle * 0.7) + cameraElevation
-        let lookElevation = baseElevation + (Float.pi / 2 - baseElevation) * shape.above
+        let lookElevation =
+            baseElevation + CameraCuts.wrapAngle(Float.pi / 2 - baseElevation) * shape.above
         let azimuth = cameraAngle + cut.angle
         let elevation = lookElevation + cut.elevation
         let rawCamera = FlockCamera(

@@ -22,6 +22,9 @@ struct CameraFraming: Equatable {
     /// Gentle bias ceilings so the camera still orbits freely while favoring the preferred view.
     static let axisBiasStrength: Float = 0.65
     static let elevationBiasStrength: Float = 0.55
+    /// Band over which axis framing tapers smoothly to zero near `dot == 0` (down-axis) and
+    /// `|perp| == 0` (side-on) so crossing either singularity never snaps the camera.
+    static let singularityBand: Float = 0.2
 
     /// This framing `share` of the way to `other`.
     func mixed(with other: CameraFraming, _ share: Float) -> CameraFraming {
@@ -40,7 +43,8 @@ struct CameraFraming: Equatable {
     ) -> FlockCamera {
         let biasedElevation =
             elevationWeight > 0
-            ? elevation + (self.elevation - elevation)
+            ? elevation
+                + CameraCuts.wrapAngle(self.elevation - elevation)
                 * (elevationWeight * Self.elevationBiasStrength)
             : elevation
         var orientation = FlockCamera.orientation(azimuth: azimuth, elevation: biasedElevation)
@@ -48,25 +52,34 @@ struct CameraFraming: Equatable {
             let unitAxis = FlockRenderer.formationAxis(axis)
             let back = orientation.act(SIMD3(0, 0, 1))
             let dot = simd_dot(back, unitAxis)
-            let targetBack: SIMD3<Float>
+            func taper(_ value: Float) -> Float {
+                let x = min(max(value / Self.singularityBand, 0), 1)
+                return x * x * (3 - 2 * x)
+            }
+            let targetBack: SIMD3<Float>?
+            let fade: Float
             if axisAlignment > 0 {
-                // Down the axis: pick the nearer pole so the camera never flips 180°.
+                // Down the axis: pick the nearer pole and taper weight to 0 across dot == 0.
                 targetBack = dot >= 0 ? unitAxis : -unitAxis
+                fade = taper(abs(dot))
             } else {
-                // Side-on: project onto the plane perpendicular to the formation's axis.
+                // Side-on: project perpendicular to the axis and taper weight to 0 across poles.
                 let perp = back - dot * unitAxis
-                if simd_length(perp) > 1e-4 {
-                    targetBack = simd_normalize(perp)
+                let perpLength = simd_length(perp)
+                if perpLength > 1e-4 {
+                    targetBack = perp / perpLength
+                    fade = taper(perpLength)
                 } else {
-                    let fallback =
-                        abs(unitAxis.x) < 0.9 ? SIMD3<Float>(1, 0, 0) : SIMD3<Float>(0, 1, 0)
-                    targetBack = simd_normalize(simd_cross(unitAxis, fallback))
+                    targetBack = nil
+                    fade = 0
                 }
             }
-            let delta = simd_quatf(from: back, to: targetBack)
-            let weight = min(abs(axisAlignment) * Self.axisBiasStrength, 1)
-            let step = simd_slerp(simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), delta, weight)
-            orientation = simd_normalize(step * orientation)
+            let weight = min(abs(axisAlignment) * Self.axisBiasStrength, 1) * fade
+            if let targetBack, weight > 1e-5 {
+                let delta = simd_quatf(from: back, to: targetBack)
+                let step = simd_slerp(simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), delta, weight)
+                orientation = simd_normalize(step * orientation)
+            }
         }
         return FlockCamera(orientation: orientation, distance: camera.distance * distanceScale)
     }

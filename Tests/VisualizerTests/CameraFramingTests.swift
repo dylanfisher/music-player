@@ -85,4 +85,75 @@ import simd
         #expect(dots.first! > 0.85, "start dot \(dots.first!)")
         #expect(dots.last! < 0.35, "end dot \(dots.last!)")
     }
+
+    /// Sweeping across `dot == 0` for `rings` (down-axis) and across `back == axis` for `sheets`
+    /// (side-on) tapers axis framing smoothly to zero at both singularities without snapping.
+    @Test func axisFramingNeverSnapsAcrossSingularities() {
+        let axis = SIMD3<Float>(0, 1, 0)
+        // Rings crossing the equator (`dot == 0`).
+        var previous: FlockCamera?
+        for step in 0...80 {
+            let elevation = -0.4 + 0.8 * Float(step) / 80
+            let raw = FlockCamera(azimuth: 0.5, elevation: elevation, distance: 3)
+            let framed = Formation.rings.cameraFraming.apply(
+                to: raw, azimuth: 0.5, elevation: elevation, axis: axis)
+            if let previous {
+                let backDot = simd_dot(previous.back, framed.back)
+                let upDot = simd_dot(previous.up, framed.up)
+                #expect(
+                    backDot > 0.98, "rings snapped at elevation \(elevation): backDot \(backDot)")
+                #expect(upDot > 0.98, "rings up snapped at elevation \(elevation): upDot \(upDot)")
+            }
+            previous = framed
+        }
+
+        // Sheets crossing the north pole (`back == axis`, `perp == 0`).
+        previous = nil
+        for step in 0...80 {
+            let elevation = Float.pi / 2 - 0.4 + 0.8 * Float(step) / 80
+            let raw = FlockCamera(azimuth: 0.5, elevation: elevation, distance: 3)
+            let framed = Formation.sheets.cameraFraming.apply(
+                to: raw, azimuth: 0.5, elevation: elevation, axis: axis)
+            if let previous {
+                let backDot = simd_dot(previous.back, framed.back)
+                let upDot = simd_dot(previous.up, framed.up)
+                #expect(
+                    backDot > 0.98, "sheets snapped at elevation \(elevation): backDot \(backDot)")
+                #expect(upDot > 0.98, "sheets up snapped at elevation \(elevation): upDot \(upDot)")
+            }
+            previous = framed
+        }
+    }
+
+    /// Shortest-arc elevation wrapping keeps framing continuous across `±π` and identical after a
+    /// full `2π` elevation loop.
+    @Test func elevationBiasWrapsSmoothlyAcrossPiAndFullLoops() {
+        let axis = SIMD3<Float>(0, 1, 0)
+        let framing = Formation.field.cameraFraming
+        var previous: FlockCamera?
+        for step in 0...40 {
+            let unwrapped = Float.pi - 0.2 + 0.4 * Float(step) / 40
+            let wrapped = CameraCuts.wrapAngle(unwrapped)
+            let raw = FlockCamera(azimuth: 0.4, elevation: wrapped, distance: 3)
+            let framed = framing.apply(to: raw, azimuth: 0.4, elevation: wrapped, axis: axis)
+            if let previous {
+                #expect(
+                    simd_dot(previous.back, framed.back) > 0.98,
+                    "elevation wrap snapped at \(wrapped)")
+                #expect(
+                    simd_dot(previous.up, framed.up) > 0.98,
+                    "elevation wrap up snapped at \(wrapped)")
+            }
+            previous = framed
+        }
+
+        let base = framing.apply(
+            to: FlockCamera(azimuth: 0.4, elevation: 0.3, distance: 3), azimuth: 0.4,
+            elevation: 0.3, axis: axis)
+        let looped = framing.apply(
+            to: FlockCamera(azimuth: 0.4, elevation: 0.3 + 2 * .pi, distance: 3), azimuth: 0.4,
+            elevation: 0.3 + 2 * .pi, axis: axis)
+        #expect(simd_dot(base.back, looped.back) > 0.9999)
+        #expect(simd_dot(base.up, looped.up) > 0.9999)
+    }
 }

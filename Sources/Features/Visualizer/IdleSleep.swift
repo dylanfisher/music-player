@@ -145,6 +145,7 @@ struct IdleSleep {
         direction.flowSpeed = clamped(.flowSpeed, direction.flowSpeed * frame.speedScale)
         direction.pathSpeed = clamped(.pathSpeed, direction.pathSpeed * frame.speedScale)
         direction.orbitSpeed = clamped(.orbitSpeed, direction.orbitSpeed * frame.speedScale)
+        direction.ambience.elevationSpeed *= frame.speedScale
         direction.orbSpin = clamped(.orbSpin, direction.orbSpin * frame.speedScale)
         let baseSpread = max(direction.spread - loosen, 0)
         let sleepSpread = min(max(frame.restingSpread + 0.06 * frame.breath, 0), 1)
