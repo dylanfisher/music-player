@@ -173,6 +173,7 @@ import simd
             last = frame
         }
         #expect(last.fill > 0.9 && last.reach > 1.4 && last.light > 2.5)
+        #expect(last.mirror < 0.01, "a frame far short of its share lets the mirror go")
         #expect(last.formationPull < 0.4)
         for _ in 0..<(300 * 2) {
             last = ambience.step(dt: 0.5, calm: 0.9, topSpeed: 0.08, lit: 0.98, base: base)
@@ -182,6 +183,15 @@ import simd
         var hard = Ambience(seed: 5)
         let loud = hard.step(dt: 0.5, calm: 0, topSpeed: 0.9, lit: 0.1, base: base)
         #expect(loud.steer == 0 && loud.fill == 0 && loud.light == 1 && loud.reach == 1)
+        #expect(loud.mirror == 1)
+    }
+
+    /// A frame a little short of its lit share keeps a third of its banks; one far short, as
+    /// a gathering look leaves it, lets them all go; one at its share keeps them whole.
+    @Test func aFarSparseFrameLetsItsBanksGo() {
+        #expect(Ambience.loosened(sparse: 0) == 1)
+        #expect(abs(Ambience.loosened(sparse: Ambience.bankSparse) - 0.35) < 1e-4)
+        #expect(Ambience.loosened(sparse: Ambience.bankEmpty) == 0)
     }
 
     /// Hard music leaves no trail and gets no haze; calm music's trails come in slowly.

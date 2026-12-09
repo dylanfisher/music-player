@@ -194,7 +194,8 @@ extension FlockRenderer {
                 t.float(.occupiedDensity)),
             form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
             fold: SIMD4(
-                shape.mirror, Float(geometry.planes), Float(geometry.turns), geometry.spacing),
+                shape.mirror * ambience.mirror, Float(geometry.planes), Float(geometry.turns),
+                geometry.spacing),
             axis: SIMD4(Self.formationAxis(geometry.axis), takeover),
             stir: SIMD4(
                 look.selfStir,

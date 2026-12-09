@@ -47,6 +47,9 @@ struct Ambience {
         /// multiplied by.
         var reach: Float = 1
         var formationPull: Float = 1
+        /// What the mirror's share of folded particles is multiplied by: a calm frame far
+        /// short of its lit share lets the mirror go with its banks.
+        var mirror: Float = 1
         /// What the camera's distance past the panel's is multiplied by: a calm frame under
         /// its lit share draws the camera in.
         var distance: Float = 1
@@ -106,9 +109,12 @@ struct Ambience {
     static let bankSlide: Float = 0.5
     static let bankRates = SIMD4<Float>(1, -0.73, 0.61, -1.17)
     /// How much of the banks give, all of it once the frame is `bankSparse` short of its lit
-    /// share, as a share of it.
+    /// share, as a share of it; the rest gives on to `bankEmpty` short, and the mirror's fold
+    /// with it, where a look that gathers the flock, as the mirror does, still left half the
+    /// frame black.
     static let bankGive: Float = 0.65
     static let bankSparse: Float = 0.15
+    static let bankEmpty: Float = 0.3
     /// At full banks, what the flock's settling density is multiplied by, and how much of its
     /// separation gives.
     static let bankSettle: Float = 2.5
@@ -182,6 +188,12 @@ struct Ambience {
         return old[index] * (1 - x) + now * x
     }
 
+    /// What the banks are multiplied by for a frame `sparse` short of its lit share.
+    static func loosened(sparse: Float) -> Float {
+        let rest = TrackCharacter.smooth(sparse, bankSparse...bankEmpty)
+        return (1 - bankGive * min(sparse / bankSparse, 1)) * (1 - rest)
+    }
+
     /// Whether `calm` is calm enough for the slow forces and the hold, half way in.
     static func isCalm(_ calm: Float) -> Bool {
         TrackCharacter.smooth(calm, calmRange) >= 0.5
@@ -238,7 +250,9 @@ struct Ambience {
         // The banks: a few cells across the sphere, sliding at a share of the calm top speed,
         // each wave its own way, so fronts form and dissolve.
         // A frame short of its lit share loosens its banks, which leave black between them.
-        let loosened = 1 - Self.bankGive * min(frame.sparse / Self.bankSparse, 1)
+        let loosened = Self.loosened(sparse: frame.sparse)
+        frame.mirror =
+            1 - gate * TrackCharacter.smooth(frame.sparse, Self.bankSparse...Self.bankEmpty)
         frame.bank = base.float(.hazeBanks) * exp2(0.5 * w(.bank)) * loosened
         frame.bankScale = Self.bankWaves * exp2(0.4 * w(.bankScale))
         frame.bankLevel = 0.15 * w(.bankLevel)
