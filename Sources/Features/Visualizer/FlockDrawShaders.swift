@@ -34,6 +34,9 @@ extension FlockShaders {
         // that fast across the screen at the top speed.
         constant float largestSprite = 48.0;
 
+        // The nearest depth, clip w, a streak is drawn to.
+        constant float nearW = 0.05;
+
         // The speed, in pixels a second, under which a streak is one pixel (ADR 0251).
         constant float stillSpeed = \(FlockRenderer.stillSpeed);
 
@@ -86,8 +89,8 @@ extension FlockShaders {
         }
 
         // A particle's line over its streak, its ends in clip space and its light per pixel
-        // it covers, as `drawVertex` and `tileLines` draw it; `drawn` false for one with an
-        // end behind the eye, which the tiles skip.
+        // it covers, as `drawVertex` and `tileLines` draw it; `drawn` false for one wholly
+        // behind the eye.
         struct Streak {
             float4 head;
             float4 tail;
@@ -109,9 +112,21 @@ extension FlockShaders {
             stored.xyz *= thump;
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
-            float2 span = (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5;
+            // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
+            // lines agree. Clip coordinates are linear in the world's, so the same fraction
+            // clips either.
+            out.drawn = head.w > nearW || tail.w > nearW;
+            if (out.drawn && head.w <= nearW) {
+                stored.xyz = mix(stored.xyz, back, (nearW - head.w) / (tail.w - head.w));
+                head = u.viewProjection * float4(stored.xyz, 1.0);
+            }
+            if (out.drawn && tail.w <= nearW) {
+                back = mix(back, stored.xyz, (nearW - tail.w) / (head.w - tail.w));
+                tail = u.viewProjection * float4(back, 1.0);
+            }
+            float2 span = out.drawn
+                ? (head.xy / head.w - tail.xy / tail.w) * u.view.xy * 0.5 : float2(0.0);
             float pixels = length(span);
-            out.drawn = head.w > 0.0 && tail.w > 0.0;
             // Eased to one pixel under a pixel and a half a frame at 60 fps, a speed, so the
             // frame rate moves nothing: a line under a pixel long can cover no pixel's center
             // and draw nothing, and a slow particle, most of a calm flock, would vanish.

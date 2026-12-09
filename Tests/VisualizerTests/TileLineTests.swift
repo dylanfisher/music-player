@@ -38,4 +38,29 @@ import simd
             }
         }
     }
+
+    /// A view whose clip w is the depth, so a point behind the eye has a negative w.
+    static let perspective = simd_float4x4(
+        columns: (
+            SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0), SIMD4(0, 0, 1, 1), SIMD4(0, 0, 0, 0)
+        ))
+
+    /// A streak with one end behind the eye is drawn to where it leaves the view, in the tiles
+    /// and as lines alike, not skipped by one of them.
+    @Test func aStreakWithOneEndBehindTheEyeIsDrawnByBothPaths() throws {
+        let harness = try TileHarness(width: 256, height: 64)
+        let streak = [(from: SIMD4<Float>(0.3, 0.1, -2, 0.5), to: SIMD4<Float>(0.3, 0.1, 2, 0.5))]
+        let tiled = try harness.run(
+            .particles, world: streak, dt: 1.0 / 60, viewProjection: Self.perspective)
+        let drawn = try harness.drawn(
+            world: streak, dt: 1.0 / 60, viewProjection: Self.perspective)
+        func lit(_ pixels: [Float]) -> Int {
+            (0..<256 * 64).filter { pixels[4 * $0] > 0 }.count
+        }
+        #expect(lit(drawn.pixels) > 0, "the hardware drew nothing")
+        #expect(lit(tiled.pixels) > 0, "the tiles drew nothing")
+        #expect(
+            abs(tiled.total - drawn.total) < 0.1 * drawn.total,
+            "\(tiled.total) against \(drawn.total)")
+    }
 }

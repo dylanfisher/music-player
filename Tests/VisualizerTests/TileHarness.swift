@@ -29,10 +29,12 @@ struct TileHarness {
         SIMD4(pixel.x / Float(width) * 2 - 1, 1 - pixel.y / Float(height) * 2, 0, 0.5)
     }
 
-    func uniforms(dt: Float, particles: Int) -> FlockUniforms {
+    func uniforms(
+        dt: Float, particles: Int, viewProjection: simd_float4x4 = simd_float4x4(1)
+    ) -> FlockUniforms {
         var uniforms = renderer.makeUniforms(
             FlockRendererTests.quiet, dt: dt, headroom: 1, width: width, height: height)
-        uniforms.viewProjection = simd_float4x4(1)
+        uniforms.viewProjection = viewProjection
         uniforms.draw = SIMD4(1, 0, 0, 0)
         uniforms.look = SIMD4(1, 1, 0, 0)
         uniforms.reach.z = 0
@@ -58,9 +60,19 @@ struct TileHarness {
     func drawn(lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float) throws -> (
         pixels: [Float], total: Float
     ) {
-        var uniforms = uniforms(dt: dt, particles: lines.count)
-        let positions = try buffer(lines.map { world($0.to) })
-        let previous = try buffer(lines.map { world($0.from) })
+        try drawn(
+            world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
+            viewProjection: simd_float4x4(1))
+    }
+
+    /// As above for lines between world positions, seen through `viewProjection`.
+    func drawn(
+        world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
+        viewProjection: simd_float4x4
+    ) throws -> (pixels: [Float], total: Float) {
+        var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
+        let positions = try buffer(lines.map { $0.to })
+        let previous = try buffer(lines.map { $0.from })
         let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
@@ -105,12 +117,22 @@ struct TileHarness {
         _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
         entries: Int = 4096
     ) throws -> (pixels: [Float], total: Float) {
+        try run(
+            kind, world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
+            viewProjection: simd_float4x4(1), entries: entries)
+    }
+
+    /// As above for lines between world positions, seen through `viewProjection`.
+    func run(
+        _ kind: LineTiles.Kind, world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
+        viewProjection: simd_float4x4, entries: Int = 4096
+    ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
             device: device, library: library, particles: lines.count, kind: kind)
         try tiles.resizeList(entries: entries)
-        var uniforms = uniforms(dt: dt, particles: lines.count)
-        let positions = try buffer(lines.map { world($0.to) })
-        let previous = try buffer(lines.map { world($0.from) })
+        var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
+        let positions = try buffer(lines.map { $0.to })
+        let previous = try buffer(lines.map { $0.from })
         let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
