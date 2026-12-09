@@ -281,23 +281,29 @@ enum FlockShaders {
         // A particle's color in palette `index` (`Palette`'s order past the director): the
         // orbs' hues; black and white with a few in one saturated hue; tracer fire, dark with
         // the fast hot; two hues by crowding; embers by speed; a hue by the way it heads.
-        static float3 paletteColor(uint index, float3 orbHue, float speed, float crowd,
+        // `rate` is its speed over the top speed, unclamped, since the soft limits and the
+        // hits let most of the flock past the top.
+        static float3 paletteColor(uint index, float3 orbHue, float rate, float crowd,
                                    float3 velocity, float accent, constant FlockUniforms &u) {
             float hue = u.stir.z;
             float saturation = u.stir.w;
             switch (index) {
             case 1:
-                return accent < u.stir.y ? hueColor(hue, 1.0) * 3.0 : float3(0.7);
-            case 2:
-                return mix(float3(0.05), hueColor(hue, 1.0) * 2.5, smoothstep(0.3, 1.0, speed))
-                    * (0.15 + 2.5 * speed * speed * speed);
+                // The few in the hue bright enough to show as streaks against the gray.
+                return accent < u.stir.y ? hueColor(hue, 1.0) * 12.0 : float3(0.4);
+            case 2: {
+                // Dark, and only the fastest hot.
+                float hot = smoothstep(1.5, 2.1, rate);
+                return mix(float3(0.03), hueColor(hue, 1.0) * 2.0, hot * hot);
+            }
             case 3:
                 return mix(hueColor(hue, saturation), hueColor(hue + 0.5, saturation),
                            smoothstep(0.0, 1.0, crowd));
             case 4: {
-                float t = saturate(speed * 1.2) * 3.0;
-                float3 ramp = saturate(float3(t, t - 1.0, t - 2.0));
-                return ramp * ramp * 1.5;
+                float t = saturate((rate - 0.9) / 1.1);
+                t = t * t * 3.0;
+                float3 ramp = saturate(float3(0.35 + t, t - 1.0, t - 2.0));
+                return ramp * ramp;
             }
             case 5: {
                 float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
@@ -328,9 +334,10 @@ enum FlockShaders {
             float accent = fract(stored.w * 7919.0);
             uint from = uint(u.palette.x);
             uint to = uint(u.palette.y);
-            float3 color = paletteColor(to, hue, speed, crowd, velocity.xyz, accent, u);
+            float rate = length(velocity.xyz) / u.motion.y;
+            float3 color = paletteColor(to, hue, rate, crowd, velocity.xyz, accent, u);
             if (u.palette.z < 1.0 && from != to) {
-                color = mix(paletteColor(from, hue, speed, crowd, velocity.xyz, accent, u), color,
+                color = mix(paletteColor(from, hue, rate, crowd, velocity.xyz, accent, u), color,
                             u.palette.z);
             }
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
@@ -384,18 +391,21 @@ enum FlockShaders {
             return pull.x * a + pull.y * b + pull.z * c;
         }
 
-        // Where `p` folds to in the mirror's symmetry (ADR 0248): across up to three planes
-        // through the axis's frame, or into one sector of a turn about the axis; `turn` takes
-        // what was worked out there back.
+        // Where `p` folds to in the mirror's symmetry (ADR 0248), in the camera's frame so the
+        // symmetry faces the screen: across the plane that splits it left from right, then
+        // top from bottom, then near from far, or into one sector of a turn about the line
+        // of sight, a kaleidoscope; `back` takes what was worked out there back.
         struct Fold {
             float3 p;
             float3x3 back;
         };
 
         static Fold foldOf(float3 p, constant FlockUniforms &u) {
-            float3 a = u.axis.xyz;
-            float3 b = sideOf(a);
-            float3 c = cross(a, b);
+            // The view-projection's first two rows are the camera's right and up, scaled.
+            float4x4 m = u.viewProjection;
+            float3 b = normalize(float3(m[0][0], m[1][0], m[2][0]));
+            float3 c = normalize(float3(m[0][1], m[1][1], m[2][1]));
+            float3 a = cross(b, c);
             float3x3 frame = float3x3(b, c, a);
             float3 local = transpose(frame) * p;
             float3x3 undo = float3x3(1.0);

@@ -120,6 +120,77 @@ struct FlockClipTests {
         try still("spread-1", spread: 1, seconds: 10)
     }
 
+    /// A still of each formation and each palette over the pattern, the director off and
+    /// the look held from the panel, with the GPU time a frame at the full count and at 2M
+    /// (ADR 0248). The formation's stills use the start look's palette, the palettes' the
+    /// ribbons.
+    @Test func writeLookStills() throws {
+        func still(_ name: String, count: Int?, _ set: (inout TuningValues) -> Void) throws {
+            let full = try fullRenderer()
+            let renderer =
+                try count.map { try FlockRenderer(device: full.device, particleCount: $0) } ?? full
+            renderer.tuning = full.tuning
+            renderer.tuning[.director] = 0
+            set(&renderer.tuning)
+            let target = try renderer.makeTarget(width: Self.width, height: Self.height)
+            var shaping = AudioShaping()
+            var gpuSeconds: [Double] = []
+            for index in 0..<Int(12 * Self.fps) {
+                let time = Double(index) / Self.fps
+                let features = shaping.features(
+                    live: TestPattern.at(time), mode: .live,
+                    smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1 / Self.fps)
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / Self.fps), headroom: 1,
+                    on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                if index > Int(2 * Self.fps) {
+                    gpuSeconds.append(commands.gpuEndTime - commands.gpuStartTime)
+                }
+            }
+            print(
+                String(
+                    format: "visualizer look %@ at %d: GPU %.2f ms mean", name,
+                    renderer.particleCount,
+                    gpuSeconds.reduce(0, +) / Double(gpuSeconds.count) * 1000))
+            if count == nil {
+                try writePNG(
+                    renderer.pixels(of: target),
+                    to: Self.folder.appendingPathComponent("look-\(name).png"))
+            }
+        }
+        // VISUALIZER_LOOKS names the stills to write again, comma-separated, without timing
+        // 2M.
+        let only = ProcessInfo.processInfo.environment["VISUALIZER_LOOKS"].map {
+            Set($0.split(separator: ",").map(String.init))
+        }
+        func wanted(_ name: String) -> Bool { only?.contains(name) ?? true }
+        for formation in Formation.picks where wanted(formation.rawValue) {
+            for count in only == nil ? [nil, 2_000_000] : [nil] {
+                try still(formation.rawValue, count: count) {
+                    $0[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+                }
+            }
+        }
+        for palette in Palette.picks where wanted("palette-\(palette.rawValue)") {
+            try still("palette-\(palette.rawValue)", count: nil) {
+                $0[.palette] = Double(Palette.allCases.firstIndex(of: palette)!)
+            }
+        }
+        for law in BrightnessLaw.picks where wanted("law-\(law.rawValue)") {
+            try still("law-\(law.rawValue)", count: nil) {
+                $0[.brightnessLaw] = Double(BrightnessLaw.allCases.firstIndex(of: law)!)
+            }
+        }
+        for camera in CameraMove.picks where wanted("camera-\(camera.rawValue)") {
+            try still("camera-\(camera.rawValue)", count: nil) {
+                $0[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: camera)!)
+            }
+        }
+    }
+
     @Test func writeAClip() throws {
         let renderer = try fullRenderer()
         let folder = Self.folder

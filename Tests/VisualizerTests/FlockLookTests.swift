@@ -53,13 +53,13 @@ import simd
         #expect(sheets < 0.25 * LookDirector.Geometry().spacing / 2)
     }
 
-    /// How far the particles' spread differs from its mirror image across the undirected
-    /// look's plane, as a share: the counts in a coarse grid against the counts in the
-    /// mirrored cells.
-    static func asymmetry(_ positions: [SIMD4<Float>]) -> Float {
-        let geometry = LookDirector.Geometry()
-        let a = geometry.axis
-        let normal = simd_normalize(simd_cross(a, abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+    /// How far the particles' spread differs from its mirror image across the plane that
+    /// splits the camera's view left from right, as a share: the counts in a coarse grid
+    /// against the counts in the mirrored cells.
+    static func asymmetry(_ renderer: FlockRenderer) throws -> Float {
+        let positions = try renderer.readPositions()
+        let view = try #require(renderer.lastStep).viewProjection
+        let normal = simd_normalize(SIMD3(view.columns.0.x, view.columns.1.x, view.columns.2.x))
         let cells = 6
         var counts = [Float](repeating: 0, count: cells * cells * cells)
         func cell(_ p: SIMD3<Float>) -> Int? {
@@ -86,8 +86,8 @@ import simd
     }
 
     @Test func theMirrorMakesTheFlockItsOwnImage() throws {
-        let ribbons = Self.asymmetry(try Self.run(.ribbons).readPositions())
-        let mirror = Self.asymmetry(try Self.run(.mirror).readPositions())
+        let ribbons = try Self.asymmetry(try Self.run(.ribbons))
+        let mirror = try Self.asymmetry(try Self.run(.mirror))
         #expect(mirror < 0.5 * ribbons, "\(mirror) against \(ribbons)")
     }
 

@@ -301,7 +301,7 @@ enum Tune: String, CaseIterable {
         case .selfStir: Self.number("Self-stirring", .look, 0...0.3, 0.04)
         case .orbPairing: Self.number("Orb pairing", .look, 0...1, 0.6)
         case .orbFade: Self.number("Orb fade time", .look, 0.1...8, 2, "s")
-        case .monoAccents: Self.number("Mono accent share", .look, 0...0.2, 0.04)
+        case .monoAccents: Self.number("Mono accent share", .look, 0...0.2, 0.02)
         case .strobe: Self.number("Hard music strobes the beat", .look, 0...4, 2, "×")
         case .takeoverZoom: Self.number("Takeover camera distance", .look, 0.2...1, 0.35, "×")
         case .takeoverSprites: Self.number("Takeover sprite radius", .look, 1...4, 2.2, "px")

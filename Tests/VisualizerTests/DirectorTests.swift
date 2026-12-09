@@ -910,4 +910,15 @@ import Testing
         let first = Director.seed(nil, at: Date(timeIntervalSince1970: 1))
         #expect(first != Director.seed(nil, at: Date(timeIntervalSince1970: 2)))
     }
+
+    /// N in the window: the next look, at once, never the formation it had, and the log says
+    /// so.
+    @MainActor @Test func nGoesToTheNextLook() {
+        #expect(VisualizerView.key(characters: "n", flags: []) == .look)
+        var director = Director()
+        let before = director.looks.look
+        director.nextLook(base: TuningValues())
+        #expect(director.looks.look.formation != before.formation)
+        #expect(director.log.lines.last?.contains("hand") == true, "\(director.log.lines)")
+    }
 }

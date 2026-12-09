@@ -8,7 +8,8 @@ import QuartzCore
 /// It draws only while the model says so, with the tuning panel's values (ADR 0245). Keys: I
 /// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
-/// and a comet (ADR 0246). A paused view still draws, with no step, so the panel's changes and
+/// and a comet (ADR 0246); N goes to the director's next look (ADR 0248). A paused view still
+/// draws, with no step, so the panel's changes and
 /// a resize show.
 @MainActor
 final class VisualizerView: MTKView, MTKViewDelegate {
