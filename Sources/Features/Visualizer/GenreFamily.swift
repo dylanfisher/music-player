@@ -33,7 +33,10 @@ enum GenreFamily: String, CaseIterable {
         case .drumAndBass:
             ["drum and bass", "dnb", "jungle", "breakcore", "breakbeat", "breaks", "neurofunk"]
         case .dubstep:
-            ["dubstep", "bass music", "bass", "trap", "riddim", "brostep", "grime", "future bass"]
+            [
+                "dubstep", "bass music", "uk bass", "trap", "riddim", "brostep", "grime",
+                "future bass",
+            ]
         case .rock: ["rock", "punk", "grunge", "indie", "shoegaze", "post rock"]
         case .metal: ["metal", "black metal", "death metal", "doom", "thrash", "metalcore"]
         case .pop: ["pop", "synth pop", "synthpop", "r and b", "rnb", "hip hop", "rap", "soul"]
