@@ -1,6 +1,7 @@
 import Analysis
 import Fixtures
 import Foundation
+import HALOutput
 import Library
 import Settings
 
@@ -80,6 +81,51 @@ func waited<T: Sendable>(_ body: @escaping @Sendable () async throws -> T) throw
     return try result!.get()
 }
 
+/// The length of the files the song map rows read: a long track.
+private let songMapSeconds = 600
+
+/// One map of a fresh fixture of `fixture` at `songMapSeconds`, with no map kept, and the
+/// footprint it added at its peak.
+private struct SongMapRun {
+    var seconds: Double
+    var addedMB: Double
+    var mapBytes: Int
+}
+
+private func songMapRun(_ fixture: AnalysisFixture, latency: FileLatency? = nil) throws
+    -> SongMapRun
+{
+    let url = try analysisFixture(
+        fixture, seconds: songMapSeconds, in: try defaultPlaybackFixturesDirectory())
+    // A first read, so the file is in the page cache, as a second look at a local file is.
+    _ = try Data(contentsOf: url)
+    return try withScratchDirectory("song-map") { directory in
+        let store = SongMapStore(directory: directory)
+        let mapper = SongMapper(store: store, latency: latency)
+        let before = try footprintMB()
+        let peak = PeakFootprint()
+        var map: SongMap?
+        let elapsed = try seconds { map = try waited { try await mapper.map(of: url.path) } }
+        let added = try peak.stop() - before
+        let encoded = try PropertyListEncoder().encode(map)
+        guard map?.sections.isEmpty == false else {
+            throw BenchError.expected("a map with sections")
+        }
+        return SongMapRun(seconds: elapsed, addedMB: added, mapBytes: encoded.count)
+    }
+}
+
+private let songMap44 = Result { try songMapRun(.fullBand) }
+private let songMap96 = Result { try songMapRun(.hiRes) }
+
+private func songMapNotes(_ run: SongMapRun) -> [String] {
+    [
+        String(
+            format: "%.0fx real time, %.0f MB added at the peak, %.0f kB a map",
+            Double(songMapSeconds) / run.seconds, run.addedMB, Double(run.mapBytes) / 1000)
+    ]
+}
+
 let analysisBenchmarks = [
     Benchmark(
         name: "analysis: a 5-minute 24/96 FLAC, local",
@@ -144,5 +190,26 @@ let analysisBenchmarks = [
                     format: "footprint %.0f MB before, %.0f MB at the peak",
                     analysis.footprintBeforeMB, analysis.footprintPeakMB)
             ])
+    },
+    Benchmark(
+        name: "analysis: the song's map of a 10-minute 16/44.1 FLAC, local",
+        budget: Budget(appleSilicon: 2, oldMac: 12, unit: .seconds)
+    ) {
+        let run = try songMap44.get()
+        return Measured(value: run.seconds, notes: songMapNotes(run))
+    },
+    Benchmark(
+        name: "analysis: the song's map of a 10-minute 24/96 FLAC, local",
+        budget: Budget(appleSilicon: 5, oldMac: 30, unit: .seconds)
+    ) {
+        let run = try songMap96.get()
+        return Measured(value: run.seconds, notes: songMapNotes(run))
+    },
+    Benchmark(
+        name: "analysis: the song's map of the 24/96 FLAC on the slow simulated NAS",
+        budget: Budget(appleSilicon: 12, oldMac: 45, unit: .seconds)
+    ) {
+        let run = try songMapRun(.hiRes, latency: nasFileLatency)
+        return Measured(value: run.seconds, notes: songMapNotes(run))
     },
 ]
