@@ -1189,7 +1189,7 @@ Decided up front, each recorded in its part's ADR:
       - Checked at 1 and 2 million particles, in mono and in the hues, with and without
         trails: stills from the front, the side and the back, a recording, and the GPU's
         time against the field without the bust (budget: under 0.5 ms more at 2 million).
-- [ ] **99p. Baseline fixes: frame-rate drop, timing, SDR, classical and idle** (ADR 0255).
+- [x] **99p. Baseline fixes: frame-rate drop, timing, SDR, classical and idle** (ADR 0255).
       Fixes and foundational adjustments from the owner's 2026-12-09 listening notes before
       adding larger features:
       - **Frame-rate drop on heavy hits**: reproduce the FPS drop between big explosions,
@@ -1616,6 +1616,25 @@ gates were tuned on these five tracks; `StruckNotes` may allocate over about 20
 candidates; one test outside main's failing list
 (`aRunMeasuresEveryFileAndARunAfterARelaunchFindsNoneLeft`) failed in the check and passed
 alone.
+
+**Result (99p, reviewed):** replaced square point sprites with instanced oriented capsule quads,
+partitioned lines vs. sprites during takeover morphs (no 4M double-draw) and shortened streaks in
+NDC clip space: `morph-5K-2M-60` GPU time dropped from 33.47 ms mean / 43.48 ms worst to 4.82 /
+5.61 ms (7.8× faster), `takeover-5K-2M-120` from 11.42 / 13.89 ms to 7.96 / 8.31 ms (under 8.33
+ms), `lines-5K-2M-120` 4.21 ms with zero tile-list overflows. Fixed early transitions by aligning
+`SongPlan` events and section starts to `beatOnOrAfter` and applying `gridNudge` to both
+`SongPlan` and `BeatClock`. Added `DynamicContrast` for quiet acoustic visibility and proportional
+fortissimo surges (surviving brief rests), an SDR headroom contrast curve below headroom 1.5,
+forced track-change look transitions, track-seeded resting spread (clumps vs. wide sand/haze) and
+`IdleSleep` for paused/idle states. All static checks and 326/326 `VisualizerTests` pass. ADR 0255.
+
+**Result (99w Part 1, reviewed):** added opt-in control-thread stereo tapping to `PlayedAudio`,
+`LiveTap`, `TapRing` and `TapDecimator` (zero touches to `HALRender`), plus `StereoFeatures`
+(per-group pan, stereo width, L/R onset bias) and live `VocalDetector` (300 Hz–4 kHz center vs.
+side dominance, 5–7 Hz vibrato, 4–8 Hz syllables) with zero per-hop allocations. On 48 kHz
+fixtures, vocal stand-ins scored 0.85–0.997 confidence vs. 0.000 on panned synths, wide pads,
+drums, noise and steady center instruments. All static checks, 167/167 `HALOutputTests`, 147/147
+`PlaybackTests` and all new `AnalysisTests` pass. Part 2 (`Visualizer` wiring) follows. ADR 0262.
 
 ### 13. Release readiness
 
