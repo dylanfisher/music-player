@@ -728,6 +728,135 @@ Decided up front, each recorded in its part's ADR:
         the drop's burst, each mood, low and high intensity, and a strip of one frame a beat.
       - Tests as listed, plus the cues, the intensity, music with no steady kick, nothing
         playing, the director off giving the panel's values, and the occupancy's light.
+- [ ] **99g. Explosions that mean it, the song's dynamics, and a panel that says what is
+      happening** (ADR 0247). The owner, on 2026-12-08, playing real music (Vapourspace's
+      "Breathe", which builds and swells over a wide range; a hard Chris Liebing techno remix;
+      TMA3's ambient "Incandescent Powder Fog"): the swells should show far more; bursts come
+      at moments that make no sense, in quiet and ambient parts too; a burst should be kept
+      for a plain change in the song, a drop, and leave the picture in another clear mode; when
+      the beat comes back after a quiet part the picture must follow at once; hard techno's
+      kick doesn't hit hard enough; the panel should log what the director does, explain each
+      parameter, and show the values the director is moving; more particles, up to 5 million;
+      and no limit of four orbs.
+      - **Bursts are earned.** Read from the code, a burst fires from four places: one phrase
+        downbeat in six by chance, a drop, sound after silence, and every 4 s the occupancy
+        stays under 10%, which is what bursts an ambient track over and over. Now only a
+        drop or an entrance fires one, and only when the music after it is intense: a drop
+        needs its breakdown before it and the intensity's fast follower over a threshold
+        within a beat of it; an entrance is the fast follower rising by a wide margin within
+        two beats (the beat coming back, a track starting loud). At most one in 32 beats. A
+        phrase's downbeat no longer picks a burst, and a comet only above a middling
+        intensity. A clumped flock is loosened by a spread that eases in and out, or when
+        the music is intense a comet, never a burst. Every burst names its reason in the log.
+      - **After a burst the picture is another one:** it changes the mood, never to the one
+        before, with a hue jump, eased over the scatter and not a bar, and counts as the
+        section's change, so the next section's downbeat doesn't change it again at once.
+      - **Intensity has a fast side.** Beside the 3-second value, a follower that rises in
+        about a quarter second and falls over seconds. Coming back from a quiet part, the
+        picture takes the fast one: the light, the pace and the spread return within a beat,
+        and a mood's ease runs in a beat instead of a bar. The range is the track's so far
+        (it starts over on a new track, see below, as well as after silence) and is mixed
+        with the absolute level, so the loudest part of a quiet ambient track doesn't read as
+        1 and its picture stays atmospheric.
+      - **Dynamics move the motion, not only the light.** The intensity, with a swell
+        follower of about a second between the two, moves the spread (quiet is a wide slow
+        field, loud is tight and fast), the top speed over a wider range, the camera's
+        distance, the streak length, the shocks' kick and the light over more stops, each
+        with its own parameter for how far. A quiet part shows no bar shocks and weak onset
+        shocks; a swell reads as the whole picture gathering and brightening.
+      - **The kick hits.** One Kick Hardness parameter scales, with the low onset's size and
+        the intensity: the shock's kick, the beat's light pulse, the camera punch, and a new
+        thump at draw time, every particle drawn pushed out from the center for a few
+        frames and back, which shows on the whole field at once and costs no steering.
+        Defaults at which a four-on-the-floor kick at high intensity is unmistakable in the
+        clip's strip, and a quiet track shows nearly none.
+      - **A new track** reaches the visualizer from the app (title, artist, genre; 99h reads
+        the genre): the intensity's range and the cues start over and the log says so.
+      - **The log.** A `DirectorLog`, a ring of the last few hundred lines with the track
+        time and the beat: the track, tempo lock and unlock, breakdown start and end, drop,
+        entrance, surge, burst with its reason, comet, mood, phrase event, unclump, the
+        intensity crossing into and out of quiet and loud, a particle halving, and events
+        fired by hand. The panel shows it in a scrolling text view that follows the end
+        unless the owner scrolled up, with Copy Log; bar accents and onset shocks stay out.
+      - **A question mark on each row,** at the far right: `Tune.help`, one or two plain
+        sentences for every parameter, saying what it does and what turning it up shows,
+        in a popover, and as the row's tooltip. A test fails for a parameter with none.
+      - **Live values.** The panel's sliders show the base, as now, since the director moves
+        around it; each row the director moves gains a marker on its slider and the live
+        value beside the field, refreshed with the readouts, so the owner sees what the
+        director is doing to it. With Director off the markers go.
+      - **Particles:** choices of 3, 4 and 5 million beside the rest; buffers are made for
+        the count asked, and a count the device can't allocate is reported and the last one
+        kept. GPU ms a frame at 1, 2, 3 and 5 million in the Result; the tier stays.
+      - **Orbs:** the shaders' and `Orbs`' arrays hold up to 8, with an Orbs parameter (2 to
+        8, default 4) that spreads the bands and the three onsets over that many; the
+        corners and paths come from the count, not a table of four. 99h's looks move it.
+      - Tests: an ambient stand-in (no onsets, a slow swell, low level) over 5 minutes fires
+        no burst and no comet, with occupancy low; the pattern's drop still bursts on its
+        downbeat and the mood differs after it; a breakdown then the kick back raises the
+        fast intensity and the directed light and spread within a beat; a swell moves the
+        spread, speed and light monotonically; the kick's thump follows the hardness and
+        the intensity; the log's lines for a scripted run; help for every parameter; the
+        live values of a row; 8 orbs render and 2 do; the particle choices' counts. The clip
+        gains an ambient run and a hard run, each with its timeline and a strip.
+- [ ] **99h. The track's character, more looks, and color** (ADR 0248). The owner: hard
+      techno and ambient should look plainly unlike each other; use the track's tags, techno
+      or drone or dubstep (known for its drops, so accent them); more modes and more
+      emergence so it doesn't get old; whole-field takeovers that feel zoomed in, then back
+      to a shape that fills the frame; geometric, parallel and symmetric arrangements at
+      times; color such as mostly black and white with small saturated streaks, or tracer
+      fire; particles of unlike brightness, some faint, some very bright, leaning bright.
+      - **`TrackCharacter`**: hardness, pace, how much drops matter and how calm, each 0 to
+        1, from two sources mixed. The tags: the genre (and the styles, where the index
+        holds them) matched by words against one table of families (ambient, drone, new
+        age, downtempo; house; techno, hard techno, hardcore, gabber, industrial; drum and
+        bass, jungle; dubstep, bass, trap; rock, metal; jazz, classical, and so on), an
+        unknown genre giving no prior. The sound, since tags are messy or missing: the onset
+        rate, whether the tempo locks and where, the low bands' share, the range between
+        quiet and loud, measured over the track so far and taking over from the tag's prior
+        as it's heard. The log says what was read and what it became.
+      - **The character shapes everything above it:** which looks and palettes are likely,
+        the kick hardness, the event rates, how far the dynamics move, the pace of the
+        drift. Ambient: no shocks to speak of, slow fields and veils, long eases, dim to
+        mid light, no bursts. Hard techno: tight geometric looks, the hardest kick, strobing
+        light on the beat, fast cuts on phrases. Dubstep and its kin: a build gathers and
+        dims the flock and the drop gets the largest burst there is, with the thump.
+      - **A look is a combination, not one of four moods**, each axis picked on its own so
+        the combinations multiply: the formation (ribbons, field, vortex, shells, and new
+        ones: sheets, parallel planes the particles settle on; lattice, lines of a grid;
+        mirror, the flow and the orbs folded across one to three planes or turned n-fold
+        about an axis, so the picture is symmetric; rings; columns; takeover, the camera
+        inside a full field with larger sprites, which ends by gathering to a shape that
+        fills the frame on a downbeat); the palette (the three hues of now; mono, black and
+        white with a few percent of particles in one saturated hue as streaks; tracer, dark
+        with the fast particles hot and saturated and long; duotone; ember; a hue by the
+        direction of travel); the brightness law (even; a power law by particle, most faint
+        and a few very bright; bright leaning, the default weight); the camera (orbit,
+        inside, a slow push, from above); the number of orbs and how they're arranged (the
+        paths of now; a ring; a line; the corners of a solid). The formations are forces
+        in the steer pass behind weights, so two can mix while one eases into the next.
+      - **Emergence:** the flock stirs itself, the curl of its own velocity grid fed back as
+        a force behind a weight the director drifts, so vortices form where it is dense and
+        fast; orbs that pair up, circle each other and part; a comet's wake that stays as a
+        spinning channel for some seconds; the mids and highs steering the flow's scale and
+        the streaks. The seed comes from the track and the time, so no two plays match.
+      - The panel gets Look choices (each axis: Director, or one fixed), the character's
+        readout, and N to go to the next look by hand. Tests: the tag table's families, a
+        character from each of an ambient, a hard and a drop-heavy stand-in with and without
+        tags; each formation holds its shape on the GPU (sheets: the particles' distance to
+        the nearest plane falls; mirror: the density is symmetric); each palette's stills
+        differ as stated (mono: the share of saturated pixels is small and not zero); the
+        power law's brightness spread; looks never repeat in a row and ambient picks no
+        hard look. The clip writes a still of every formation and palette.
+- [ ] **99i. Looking ahead** (ADR 0249). The tap holds what is queued for the device and not
+      yet played, so the director can hear the next seconds: a second analysis at the write
+      end gives the intensity and the cues ahead of the picture. Measure first how much lead
+      each format and device gives, and say so; with under a second it is off. With it: a
+      drop is known before it lands, so the flock gathers, dims and slows over the last bar
+      (the build) and the burst is on the kick, sized by how far the intensity will rise; a
+      burst is called off when what follows isn't intense; an entrance is prepared the same
+      way; a track's quiet ending eases out. The log says what it saw coming. Tests on a
+      stand-in tap with a known lead, and that with no lead the director is 99g's.
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at
