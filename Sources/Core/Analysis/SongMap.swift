@@ -43,7 +43,8 @@ public struct SongMap: Sendable, Equatable, Codable {
         levelCodes = frames.map { Self.code($0.level) }
         lowCodes = frames.map { Self.code($0.low) }
         onsetRateCodes = frames.map {
-            UInt8(min(255, max(0, ($0.onsetRate / Self.onsetRateStep).rounded())))
+            precondition($0.onsetRate.isFinite, "a frame's onset rate is a number")
+            return UInt8(min(255, max(0, ($0.onsetRate / Self.onsetRateStep).rounded())))
         }
         self.beats = beats
         self.sections = sections
@@ -63,9 +64,11 @@ public struct SongMap: Sendable, Equatable, Codable {
             onsetRate: Float(onsetRateCodes[index]) * Self.onsetRateStep)
     }
 
-    /// The frame `seconds` into the track falls in, the first or last outside it.
+    /// The frame `seconds` into the track falls in, the first or last outside it. A time that
+    /// isn't a number gives the first frame: this is read on the draw path, which can't fail.
     func frame(at seconds: Double) -> Frame {
-        frame(min(max(Int(seconds * Self.framesPerSecond), 0), frameCount - 1))
+        guard !seconds.isNaN else { return frame(0) }
+        return frame(Int(min(max(seconds * Self.framesPerSecond, 0), Double(frameCount - 1))))
     }
 
     /// The section `seconds` into the track falls in, by its index.
@@ -74,7 +77,8 @@ public struct SongMap: Sendable, Equatable, Codable {
     }
 
     private static func code(_ value: Float) -> UInt8 {
-        UInt8(min(255, max(0, (value * 255).rounded())))
+        precondition(value.isFinite, "a frame's value is a number")
+        return UInt8(min(255, max(0, (value * 255).rounded())))
     }
 
     private static func value(_ code: UInt8) -> Float { Float(code) / 255 }

@@ -200,3 +200,13 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
         #expect([index, index + 1].contains(frame), "burst at \(burst) raised frame \(frame)")
     }
 }
+
+/// A time that isn't a number, or is far outside the track, reads a frame instead of
+/// trapping.
+@Test func aFrameAtAnUnusualTimeIsReadSafely() {
+    let map = sectionsTrack().map
+    #expect(map.frame(at: .nan) == map.frame(0))
+    #expect(map.frame(at: .infinity) == map.frame(map.frameCount - 1))
+    #expect(map.frame(at: -.infinity) == map.frame(0))
+    #expect(map.frame(at: 1e300) == map.frame(map.frameCount - 1))
+}
