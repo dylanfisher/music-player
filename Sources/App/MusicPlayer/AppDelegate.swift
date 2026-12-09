@@ -190,8 +190,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Analyze Library reads the whole library again (ADR 0119).
     var libraryAnalysisEveryFileTried = false
     private(set) lazy var spectrumWindows = makeSpectrumWindows()
-    /// The visualizer window (ADR 0244).
-    private(set) lazy var visualizer = makeVisualizer()
+    /// The visualizer window (ADR 0244), made when first asked for; quitting before then has
+    /// no tuning to save.
+    var visualizer: Visualizer {
+        if let madeVisualizer { return madeVisualizer }
+        let made = makeVisualizer()
+        madeVisualizer = made
+        return made
+    }
+    private var madeVisualizer: Visualizer?
     private let stalls = StallDetector { NSApp.currentEvent.map { eventName($0.type) } }
 
     /// `measuring` runs `WindowMeasurement` once the table first draws rows, then quits.
@@ -544,7 +551,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloadsStarting?.cancel()
         downloads.stop()
         window?.saveToolbarVisibility()
-        visualizer.saveTuning()
+        madeVisualizer?.saveTuning()
         saver?.flush()
         thumbnails.finishStores()
         watcher?.stop()
