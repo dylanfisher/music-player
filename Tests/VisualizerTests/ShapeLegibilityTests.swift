@@ -1,0 +1,326 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import Choreography
+@testable import Visualizer
+@testable import VisualizerCorpus
+
+/// Rule 16 on the GPU (99u's Legibility, ADR 0260): each shape as the viewer sees it, from its
+/// framing camera, against the silhouette its formula draws. These measure what the shape test
+/// can't: that a frame shows the outline, its holes dark, a cue for depth, and a crossfade that
+/// reads as one shape or the other rather than a blob.
+@Suite(.serialized) struct ShapeLegibilityTests {
+    static let width = 320
+    static let height = 180
+    /// A pixel this bright or brighter counts as lit.
+    static let lit: Float = 0.05
+    /// `VISUALIZER_LEGIBILITY_STILLS` names a folder each measured frame is written to, its
+    /// silhouette's pixels tinted red and its holes blue, to look at.
+    static let stills = ProcessInfo.processInfo.environment["VISUALIZER_LEGIBILITY_STILLS"].map {
+        URL(fileURLWithPath: $0)
+    }
+
+    /// What one frame shows of a shape.
+    struct Seen: CustomStringConvertible {
+        /// The share of the frame's light inside the shape's silhouette.
+        var inside: Float
+        /// The share of the on-shape particles' own light inside it.
+        var placed: Float
+        /// The share of the silhouette's pixels that are lit.
+        var filled: Float
+        /// The on-shape particles' light per pixel in the silhouette's holes against per pixel
+        /// on it; nil for a view with no holes.
+        var holes: Float?
+        /// The on-shape particles' mean light on the half nearer the camera than the shape's
+        /// center against the farther half.
+        var depth: Float
+        /// The share of the frame near white, and the stops the ceiling took the picture down.
+        var white: Float
+        var stops: Float
+
+        var description: String {
+            String(
+                format:
+                    "inside %.2f placed %.2f filled %.2f holes %@ depth %.2f white %.3f stops %.2f",
+                inside, placed, filled, holes.map { String(format: "%.2f", $0) } ?? "-", depth,
+                white,
+                stops)
+        }
+    }
+
+    /// A renderer with the director off, no swarm, the camera's orbit stopped and `formation`
+    /// fixed, drawn `frames` frames into a target as the app draws them.
+    static func shown(
+        _ formation: Formation, particles: Int = FlockLookTests.particles, frames: Int = 600,
+        width: Int = width, height: Int = height, configure: (FlockRenderer) -> Void = { _ in }
+    ) throws -> (renderer: FlockRenderer, target: MTLTexture) {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
+        made.tuning[.cameraOrbit] = 0
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        configure(made)
+        let target = try made.makeTarget(width: width, height: height)
+        for _ in 0..<frames {
+            try autoreleasepool {
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeFrame(
+                    into: target, features: .untapped, dt: 1.0 / 60, headroom: 1, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+        }
+        return (made, target)
+    }
+
+    /// Where `point` lands in a `width` by `height` frame, rows from the top; nil behind the
+    /// camera or off the frame.
+    static func pixel(
+        _ point: SIMD3<Float>, _ viewProjection: simd_float4x4, width: Int, height: Int
+    ) -> Int? {
+        let clip = viewProjection * SIMD4(point, 1)
+        guard clip.w > 1e-4 else { return nil }
+        let x = Int(((clip.x / clip.w) * 0.5 + 0.5) * Float(width))
+        let y = Int((0.5 - (clip.y / clip.w) * 0.5) * Float(height))
+        guard x >= 0, x < width, y >= 0, y < height else { return nil }
+        return y * width + x
+    }
+
+    /// The frame of the formations' axis, as the shader builds it.
+    static func frame(_ step: FlockUniforms) -> (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>) {
+        let a = SIMD3(step.axis.x, step.axis.y, step.axis.z)
+        let b = simd_normalize(simd_cross(a, abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+        return (a, b, simd_cross(a, b))
+    }
+
+    /// Particle `id`'s place on `kind` in world space, the tunnel's from where it is.
+    static func place(
+        _ kind: ShapeKind, variant: Float, id: Int, at position: SIMD4<Float>,
+        step: FlockUniforms
+    ) -> SIMD3<Float> {
+        let (a, b, c) = frame(step)
+        let point = SIMD3(position.x, position.y, position.z)
+        let local = SIMD3(simd_dot(point, a), simd_dot(point, b), simd_dot(point, c))
+        let wanted = FlockShapeTests.target(
+            kind, variant: variant, id: UInt32(id), local: local, r: step.shapeWeights.z,
+            params: step.shapeParams, spacing: step.fold.w)
+        return wanted.x * a + wanted.y * b + wanted.z * c
+    }
+
+    /// A mask of the pixels `points` fall in, grown by `grow` pixels each way.
+    static func mask(
+        _ points: [SIMD3<Float>], _ viewProjection: simd_float4x4, grow: Int, width: Int,
+        height: Int
+    ) -> [Bool] {
+        var hit = [Bool](repeating: false, count: width * height)
+        for point in points {
+            if let index = pixel(point, viewProjection, width: width, height: height) {
+                hit[index] = true
+            }
+        }
+        guard grow > 0 else { return hit }
+        var grown = hit
+        for y in 0..<height {
+            for x in 0..<width where hit[y * width + x] {
+                for dy in -grow...grow {
+                    for dx in -grow...grow {
+                        let (gx, gy) = (x + dx, y + dy)
+                        if gx >= 0, gx < width, gy >= 0, gy < height {
+                            grown[gy * width + gx] = true
+                        }
+                    }
+                }
+            }
+        }
+        return grown
+    }
+
+    /// The pixels off `shape`, by more than its growth, that lie between its pixels both across
+    /// and down: the torus's center, the tunnel's bore, the gaps between a knot's strands.
+    static func holes(of shape: [Bool], width: Int, height: Int) -> [Bool] {
+        var rows = [(Int, Int)](repeating: (width, -1), count: height)
+        var columns = [(Int, Int)](repeating: (height, -1), count: width)
+        for y in 0..<height {
+            for x in 0..<width where shape[y * width + x] {
+                rows[y] = (min(rows[y].0, x), max(rows[y].1, x))
+                columns[x] = (min(columns[x].0, y), max(columns[x].1, y))
+            }
+        }
+        var inside = [Bool](repeating: false, count: width * height)
+        for y in 0..<height {
+            for x in 0..<width where !shape[y * width + x] {
+                inside[y * width + x] =
+                    x > rows[y].0 && x < rows[y].1 && y > columns[x].0 && y < columns[x].1
+            }
+        }
+        return inside
+    }
+
+    /// The on-shape particles: those `onShape` lets through, all of them by default.
+    static func measure(
+        _ renderer: FlockRenderer, _ target: MTLTexture, name: String,
+        onShape: (Int) -> Bool = { _ in true }
+    ) throws -> Seen {
+        let step = try #require(renderer.lastStep)
+        let (width, height) = (target.width, target.height)
+        let kind = try #require(ShapeKind(rawValue: Int(step.shapeKinds.x + 0.5)))
+        let positions = try renderer.readPositions()
+        let lights = try renderer.readLights()
+        let frame = try renderer.pixels(of: target)
+        let vp = step.viewProjection
+        let ids = positions.indices.filter(onShape)
+        let places = ids.map {
+            place(kind, variant: step.shapeKinds.y, id: $0, at: positions[$0], step: step)
+        }
+        let shape = mask(places, vp, grow: 1, width: width, height: height)
+        let wide = mask(places, vp, grow: 3, width: width, height: height)
+        let gaps = holes(of: wide, width: width, height: height)
+        var (total, inside, shapePixels, filled) = (Float(0), Float(0), 0, 0)
+        for index in 0..<(width * height) {
+            let light = max(frame[4 * index], frame[4 * index + 1], frame[4 * index + 2])
+            total += light
+            if shape[index] {
+                inside += light
+                shapePixels += 1
+                if light >= lit { filled += 1 }
+            }
+        }
+        // The on-shape particles' own light, splatted on the CPU, for the holes and the depth.
+        var splat = [Float](repeating: 0, count: width * height)
+        let center = (vp * SIMD4(0, 0, 0, 1)).w
+        var near = SIMD2<Float>.zero
+        var far = SIMD2<Float>.zero
+        for id in ids {
+            let p = SIMD3(positions[id].x, positions[id].y, positions[id].z)
+            let light = max(lights[id].x, lights[id].y, lights[id].z)
+            if let index = pixel(p, vp, width: width, height: height) { splat[index] += light }
+            if (vp * SIMD4(p, 1)).w < center {
+                near += SIMD2(light, 1)
+            } else {
+                far += SIMD2(light, 1)
+            }
+        }
+        var onShape = SIMD2<Float>.zero
+        var inHoles = SIMD2<Float>.zero
+        var splatted: Float = 0
+        for index in 0..<(width * height) {
+            splatted += splat[index]
+            if shape[index] { onShape += SIMD2(splat[index], 1) }
+            if gaps[index] { inHoles += SIMD2(splat[index], 1) }
+        }
+        if let stills {
+            var tinted = frame
+            for index in 0..<(width * height) {
+                if shape[index] { tinted[4 * index] += 0.25 }
+                if gaps[index] { tinted[4 * index + 2] += 0.25 }
+            }
+            try FileManager.default.createDirectory(at: stills, withIntermediateDirectories: true)
+            try StillImage.writePNG(
+                StillImage.image(tinted, width: width, height: height),
+                to: stills.appendingPathComponent(name + ".png"))
+        }
+        let holes: Float? =
+            inHoles.y >= 30 && onShape.x > 0
+            ? (inHoles.x / inHoles.y) / (onShape.x / onShape.y) : nil
+        return Seen(
+            inside: inside / max(total, 1e-6), placed: onShape.x / max(splatted, 1e-6),
+            filled: Float(filled) / Float(max(shapePixels, 1)),
+            holes: holes, depth: (near.x / max(near.y, 1)) / max(far.x / max(far.y, 1), 1e-6),
+            white: FlockTrackTests.whiteShare(frame), stops: renderer.lightCeiling.stops)
+    }
+
+    /// Each shape from its framing camera at 65,536 particles, its figures printed for the
+    /// fixes to be measured by: the frame's light on its silhouette, its holes, its depth. A
+    /// soak test: seven shapes of 600 drawn frames.
+    @Test(.soak, arguments: FlockShapeTests.shapes)
+    func eachShapeReadsFromItsFramingCamera(_ formation: Formation) throws {
+        let (renderer, target) = try Self.shown(formation)
+        let seen = try Self.measure(renderer, target, name: "seen-\(formation)")
+        print("SEEN \(formation) \(seen)")
+        #expect(seen.filled > 0.3 && seen.placed > 0.05, "\(formation): \(seen)")
+    }
+
+    /// The sphere from its framing camera, small and short enough for the normal pass: most
+    /// of the frame's light lies on its silhouette, which it fills.
+    @Test func theSphereReadsFromItsFramingCamera() throws {
+        let (renderer, target) = try Self.shown(.sphere, particles: 16384, frames: 240)
+        let seen = try Self.measure(renderer, target, name: "seen-sphere-small")
+        #expect(seen.inside > 0.5 && seen.filled > 0.9, "\(seen)")
+    }
+
+    /// The share of the frame's light in the cells that one of `a` or `b` covers and the blob
+    /// of their mean places doesn't, and in the cells the blob covers and neither shape does,
+    /// with `a` and `b` held at half weight each.
+    static func crossfade(
+        _ a: Formation, _ b: Formation, particles: Int = FlockLookTests.particles,
+        frames: Int = 600
+    ) throws -> (shapes: Float, blob: Float) {
+        let pull = Float(Tune.formationPull.defaultValue)
+        let (renderer, target) = try shown(a, particles: particles, frames: frames) {
+            $0.steerUniforms = { u in
+                u.shapeKinds = SIMD4(
+                    Float(a.shapeKind.rawValue), a.defaultVariant, Float(b.shapeKind.rawValue),
+                    b.defaultVariant)
+                u.shapeWeights.x = 0.5 * pull
+                u.shapeWeights.y = 0.5 * pull
+            }
+        }
+        let step = try #require(renderer.lastStep)
+        let positions = try renderer.readPositions()
+        let frame = try renderer.pixels(of: target)
+        let (width, height) = (target.width, target.height)
+        let cell = 8
+        let (columns, rows) = (width / cell, height / cell)
+        var one = [Bool](repeating: false, count: columns * rows)
+        var blob = one
+        func cellOf(_ point: SIMD3<Float>) -> Int? {
+            guard
+                let index = pixel(point, step.viewProjection, width: columns, height: rows)
+            else { return nil }
+            return index
+        }
+        for (id, position) in positions.enumerated() {
+            let first = place(
+                a.shapeKind, variant: a.defaultVariant, id: id, at: position, step: step)
+            let second = place(
+                b.shapeKind, variant: b.defaultVariant, id: id, at: position, step: step)
+            if let index = cellOf(first) { one[index] = true }
+            if let index = cellOf(second) { one[index] = true }
+            if let index = cellOf(0.5 * (first + second)) { blob[index] = true }
+        }
+        var (total, shapes, blobs) = (Float(0), Float(0), Float(0))
+        for y in 0..<(rows * cell) {
+            for x in 0..<(columns * cell) {
+                let index = y * width + x
+                let light = max(frame[4 * index], frame[4 * index + 1], frame[4 * index + 2])
+                let at = (y / cell) * columns + x / cell
+                total += light
+                if one[at] && !blob[at] { shapes += light }
+                if blob[at] && !one[at] { blobs += light }
+            }
+        }
+        return (shapes / max(total, 1e-6), blobs / max(total, 1e-6))
+    }
+
+    /// Halfway through a crossfade from a helix to a torus, the frame's light: on one shape or
+    /// the other, against on the blob of the particles' mean places.
+    @Test func aCrossfadeReadsAsOneShapeOrTheOther() throws {
+        let (shapes, blob) = try Self.crossfade(.helix, .torus)
+        print(String(format: "CROSSFADE helix-torus shapes %.3f blob %.3f", shapes, blob))
+        #expect(shapes + blob > 0.2, "\(shapes) on the shapes, \(blob) on the blob")
+    }
+
+    /// Each shape at full weight and 2 million particles, at 1920 by 1080: the share of the
+    /// frame near white and the exposure. A soak test.
+    @Test(.soak, arguments: FlockShapeTests.shapes)
+    func eachShapeAtTwoMillionStaysUnderTheCeiling(_ formation: Formation) throws {
+        let (renderer, target) = try Self.shown(
+            formation, particles: 2_000_000, frames: 480, width: 1920, height: 1080)
+        let seen = try Self.measure(renderer, target, name: "white-\(formation)")
+        print("WHITE \(formation) \(seen)")
+        #expect(seen.white <= Float(Tune.whiteCeiling.defaultValue), "\(formation): \(seen)")
+        #expect(seen.stops < 0.05, "\(formation): \(seen)")
+    }
+}
