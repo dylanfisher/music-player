@@ -54,6 +54,9 @@ struct FlockEvents {
         var size: Float
         /// A burst's shock reaches across the whole grid from wherever it starts.
         var isBurst: Bool
+        /// A parting shock of a field takeover's kick (ADR 0257), which may only take a free
+        /// slot or another parting shock's.
+        var isParting = false
     }
 
     private struct RunningComet {
@@ -67,7 +70,7 @@ struct FlockEvents {
 
     private var shocks = [RunningShock?](repeating: nil, count: shockCount)
     private var comets = [RunningComet?](repeating: nil, count: cometCount)
-    private var burst: (age: Float, size: Float)?
+    private var burst: (age: Float, size: Float, isShake: Bool)?
     /// Each event started counts, and seeds the next one's random place, so a run repeats.
     private var started: UInt32 = 0
     private var lastOnsets = SIMD3<Float>.zero
@@ -88,17 +91,35 @@ struct FlockEvents {
         guard size > 0 else { return }
         let center = randomInBall() * tuning.float(.eventAim)
         place(RunningShock(center: center, age: 0, size: size, isBurst: true))
-        burst = (0, size)
+        burst = (0, size, false)
+    }
+
+    /// Starts the burst of a field takeover's bar (ADR 0257), which shakes the flock but never
+    /// replaces a burst the director or a drop has running, nor one starting this step: it
+    /// is skipped then. A running shake of its own is restarted.
+    mutating func startShake(size: Float) {
+        guard size > 0 else { return }
+        if let burst, !burst.isShake { return }
+        let center = randomInBall() * tuning.float(.eventAim)
+        place(RunningShock(center: center, age: 0, size: size, isBurst: true))
+        burst = (0, size, true)
     }
 
     /// Starts a shock at a random place near the center, which parts the particles there:
     /// what a kick does inside a field takeover (ADR 0257). `size` as for `startShock`.
+    /// It takes a free slot or a parting shock's, never a shock of the director's or a drop's.
     mutating func startPart(size: Float) {
         guard size > 0 else { return }
-        place(
-            RunningShock(
-                center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
-                isBurst: false))
+        let shock = RunningShock(
+            center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
+            isBurst: false, isParting: true)
+        let slot =
+            shocks.firstIndex { $0 == nil }
+            ?? shocks.indices.filter { shocks[$0]!.isParting }.min {
+                left(shocks[$0]!) < left(shocks[$1]!)
+            }
+        guard let slot else { return }
+        shocks[slot] = shock
     }
 
     /// Starts a comet across the volume through a point near the center, in a random
@@ -138,7 +159,7 @@ struct FlockEvents {
         }
         if let running = burst {
             let age = running.age + dt
-            burst = age < tuning.float(.burstSeconds) ? (age, running.size) : nil
+            burst = age < tuning.float(.burstSeconds) ? (age, running.size, running.isShake) : nil
         }
     }
 

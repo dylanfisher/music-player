@@ -62,8 +62,13 @@ Inside it the beat excites the field, scaled by Field Excitement and the kind's 
 - each beat pulses the orbs' core light (`FlockRenderer.pulsed`, up to 3 times at the top),
 - each beat starts a parting shock at a random place near the center, which pushes the
   particles outward through `FlockEvents.startPart`, the same shock the kicks start at an orb,
-- each bar's downbeat starts a burst, `FlockEvents.startBurst`, which also loosens (shakes) the
-  flock for `burstSeconds`; the takeover's first beat opens with a larger one.
+- each bar's downbeat starts a burst, `FlockEvents.startShake`, which also loosens (shakes) the
+  flock for `burstSeconds`; the takeover's first beat opens with a larger one. A shake is
+  skipped while a director or drop burst runs or starts that step, so it never shrinks or
+  restarts one (both land on phrase downbeats); only another shake is replaced.
+
+A parting shock takes only a free shock slot or another parting shock's, never a director or
+drop shock's.
 
 These ride on `Direction.field` (`part`, `shake`, `pulse`), not on `Direction.burst`, so the
 director's burst timing, which the plan and its tests count, doesn't change. New tuning values:

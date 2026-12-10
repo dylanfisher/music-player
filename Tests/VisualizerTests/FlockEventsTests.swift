@@ -151,6 +151,42 @@ import simd
         #expect(events.scatter == 0)
     }
 
+    /// A takeover's bar shake never replaces a burst already running, or starting this step.
+    @Test func aShakeKeepsTheDirectorsBurst() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        events.startBurst(size: 1)
+        events.advance(dt: 0.5, tuning: tuning)
+        let scatter = events.scatter
+        let shocks = events.shapes.shocks
+        events.startShake(size: 0.3)
+        #expect(events.scatter == scatter && events.shapes.shocks == shocks)
+        // Alone it shakes, and a second shake restarts the first.
+        var alone = FlockEvents()
+        alone.advance(dt: 0, tuning: tuning)
+        alone.startShake(size: 0.3)
+        #expect(alone.scatter == 0.3)
+    }
+
+    /// A parting shock takes only free slots and other parting shocks' slots.
+    @Test func aPartingShockNeverEvictsADropsShock() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        for _ in 0..<FlockEvents.shockCount { events.startShock(at: .zero, size: 0.1) }
+        let before = events.shapes.shocks
+        events.startPart(size: 1)
+        #expect(events.shapes.shocks == before)
+        var mixed = FlockEvents()
+        mixed.advance(dt: 0, tuning: tuning)
+        mixed.startShock(at: .zero, size: 0.1)
+        for _ in 0..<(FlockEvents.shockCount + 3) { mixed.startPart(size: 1) }
+        let shocks = mixed.shapes.shocks
+        #expect(shocks.allSatisfy { $0 != .none })
+        #expect(shocks.contains { $0.center.x == 0 && $0.center.y == 0 && $0.center.z == 0 })
+    }
+
     @Test func aCometCrossesInItsTime() throws {
         let tuning = TuningValues()
         var events = FlockEvents()

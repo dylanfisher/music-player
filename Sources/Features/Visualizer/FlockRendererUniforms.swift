@@ -97,7 +97,7 @@ extension FlockRenderer {
             events.startComet(size: direction.comet)
             events.startShock(at: orbs.orbs[0].position, size: direction.shock)
             events.startPart(size: direction.field.part)
-            events.startBurst(size: direction.field.shake)
+            events.startShake(size: direction.field.shake)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
