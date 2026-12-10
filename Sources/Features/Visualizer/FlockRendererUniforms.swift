@@ -1,5 +1,6 @@
 import Analysis
 import Choreography
+import Metal
 import simd
 
 /// The uniforms of a frame: the director's step, the orbs, the events and the camera, turned
@@ -355,5 +356,50 @@ extension FlockRenderer {
         return SIMD3(
             (clip.x / clip.w * 0.5 + 0.5) * width, (0.5 - clip.y / clip.w * 0.5) * height,
             center.w * yScale * 0.5 * height / clip.w)
+    }
+
+    /// The most light the last pass leaves out of a pixel past the orbs' reach: under half the
+    /// first step of an 8-bit sRGB code over black.
+    static let orbFloor: Float = 1.0 / 8192
+
+    /// How far `orb`, one of `count`, draws in the last pass with `u`, in its radii: where its
+    /// core, halo and burst have each fallen under their share of `orbFloor`, never past
+    /// `orbDrawnRadii`; with the lens on, all of it. An orb not drawn reaches nowhere.
+    static func orbReach(_ orb: Orb, of count: Int, _ u: FlockUniforms) -> Float {
+        if u.lens.x != 0 || u.lens.z != 0 { return u.lens.w }
+        let least = orbFloor / (3 * Float(max(count, 1)))
+        let color = SIMD3(orb.color.x, orb.color.y, orb.color.z)
+        let core = simd_mix(color, SIMD3(repeating: 1), SIMD3(repeating: u.look.w))
+        let strength = abs(orb.axis.w)
+        // The log of how far over the floor a term starts, 0 for one that starts under it.
+        func spread(_ top: Float) -> Float { top > least ? log(top / least) : 0 }
+        var reach = max(
+            u.orbLook.y * spread(core.max() * strength * u.orbLook.x).squareRoot(),
+            u.orbLook.w * spread(color.max() * strength * u.orbLook.z))
+        let pulse = orb.color.w
+        if pulse > 0 && u.burst.x != 0 {
+            let age = 1 - pulse
+            let ring = spread(core.max() * strength * u.burst.x * pulse * pulse * pulse)
+            if ring > 0 {
+                reach = max(
+                    reach,
+                    u.orbLook.y + u.burst.y * age + u.burst.z * (1 + 2 * age) * ring.squareRoot())
+            }
+        }
+        return min(reach, u.lens.w)
+    }
+
+    /// Sets each orb's `orbReach` at `index` of `encoder`'s fragment stage, from the stack.
+    func setOrbReaches(_ encoder: MTLRenderCommandEncoder, _ u: FlockUniforms, index: Int) {
+        let count = orbs.orbs.count
+        withUnsafeTemporaryAllocation(of: Float.self, capacity: max(count, 1)) { reaches in
+            reaches.initialize(repeating: 0)
+            for (at, orb) in orbs.orbs.enumerated() {
+                reaches[at] = Self.orbReach(orb, of: count, u)
+            }
+            encoder.setFragmentBytes(
+                reaches.baseAddress!, length: reaches.count * MemoryLayout<Float>.size,
+                index: index)
+        }
     }
 }

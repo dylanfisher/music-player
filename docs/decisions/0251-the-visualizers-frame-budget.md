@@ -704,6 +704,48 @@ an Intel GPU too, unmeasured there.
 A first build that read the splat and the trails' tiles through `slots` gave the steer pass's
 gain back: random reads made the splat 1.3 ms slower and the trails 3 ms slower in calm.
 
+**Kept: each orb drawn only as far as its light reaches.** The last pass drew every orb's
+lens, core, halo and burst over 16 radii. An orb that isn't drawn (Draw the Orbs is off by
+default) still cost every pixel in that reach three exps. Now the CPU works out, once a frame,
+how far each orb's terms stay above their share of `orbFloor` (1/8192, under half the first
+8-bit sRGB step over black), split over the three terms and every orb:
+- the core's Gaussian out to `coreSize · √ln(top/floor)` radii;
+- the halo's exponential out to `haloReach · ln(top/floor)`;
+- the burst's ring out to its radius plus `ringWidth · √ln(top/floor)`.
+
+The pass reads these reaches from a fragment buffer. With the lens on, an orb still draws all
+16 radii, since a bend is a shift, not a light. An orb not drawn reaches nowhere, so its pixels
+skip it.
+
+Its picture, over 120 frames at 1280×720, 200k particles, bursts every 30 frames, against the
+sort's commit:
+- With the orbs undrawn, the same to the bit.
+- Drawn, at SDR: at most 4.9e-4 off in linear light, one 8-bit sRGB code in 0.016% of the
+  values.
+- Drawn, at headroom 4: at most 2.0e-3 off in linear light, one code in 0.027% of the values.
+
+The light left out goes into the white count, and the ceiling it sets spreads the change over
+more of the frame.
+
+A first try worked the reach out per pixel in the shader: no faster, since three logs per orb
+cost as much as the exps they skipped.
+
+On mbp2021, 2M, three runs a side, against the sorted build: the last pass 0.26 to 0.35 ms
+less at 3456×2234 and 0.41 to 0.69 at 5120×2880. The frame (3456×2234, 5120×2880):
+- hard -0.13, -0.65;
+- calm +0.01, -0.04, where the slow trails, which the change doesn't touch, ran slow;
+- burst -0.32, -0.47;
+- takeover -0.09, -0.39;
+- lightning -0.31, -0.67;
+- macro -0.29, -0.58.
+
+The runs spread wider than usual: hard 8.13 to 8.80, calm 9.16 to 10.32 at 5K. Every other
+pass ran 0.02 to 0.15 ms slower in them, so the frame's gain is less than the last pass's.
+VisualizerTests and the soaks passed on mbp2021, the helper at most 2.1 GB resident. A per-tile
+list of the orbs reaching each tile wasn't built. In hard the pass is now 0.65 ms at 3456×2234
+and 1.20 at 5K, about 0.2 ms over its time with no orbs' loop at all (0.47 and 0.98), so a list
+has little left to take.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

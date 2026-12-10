@@ -370,7 +370,8 @@ extension FlockShaders {
                                      constant Orb *orbs [[buffer(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
                                      const device uint *trails [[buffer(3)]],
-                                     device atomic_uint *whites [[buffer(4)]]) {
+                                     device atomic_uint *whites [[buffer(4)]],
+                                     constant float *reaches [[buffer(5)]]) {
             // The sway moves the composed frame as a whole, so the trails and the flock move
             // together and nothing is resampled into the trails' accumulators. The nearest
             // pixel is read, so a line stays one pixel wide.
@@ -391,7 +392,7 @@ extension FlockShaders {
                 float2 offset = pixel - orb.screen.xy;
                 float r2 = dot(offset, offset);
                 float radius = max(orb.screen.z, 1.0);
-                float drawn = radius * u.lens.w;
+                float drawn = radius * reaches[index];
                 if (r2 > drawn * drawn) continue;
                 float strength = orb.axis.w;
                 // The lens samples from farther out, so the flock near the orb looks drawn in

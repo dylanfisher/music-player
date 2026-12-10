@@ -655,6 +655,7 @@ final class FlockRenderer {
             encoder.setFragmentBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             setOrbs(encoder.setFragmentBytes, index: 1)
+            setOrbReaches(encoder, uniforms, index: 5)
             // Unread unless the lines were drawn in tiles.
             encoder.setFragmentTexture(tiled ?? scene, index: 2)
             encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
@@ -677,6 +678,7 @@ final class FlockRenderer {
                 encoder.setFragmentBytes(
                     &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
                 setOrbs(encoder.setFragmentBytes, index: 1)
+                setOrbReaches(encoder, uniforms, index: 5)
                 encoder.setFragmentTexture(tiled ?? scene, index: 2)
                 encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
                 encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)

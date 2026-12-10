@@ -1,14 +1,14 @@
 # The performance lane's ratchet (ADR 0251): each row's mean GPU frame time in ms, by Mac model.
 # Written by `scripts/perf-lane record`; FlockPerfRatchet reads it. model, state, count, size, ms.
-MacBookPro18,2	hard	2000000	3456x2234	8.52
-MacBookPro18,2	hard	2000000	5120x2880	9.65
-MacBookPro18,2	calm	2000000	3456x2234	7.93
-MacBookPro18,2	calm	2000000	5120x2880	9.59
-MacBookPro18,2	burst	2000000	3456x2234	7.92
-MacBookPro18,2	burst	2000000	5120x2880	9.61
-MacBookPro18,2	takeover	2000000	3456x2234	7.09
-MacBookPro18,2	takeover	2000000	5120x2880	8.32
-MacBookPro18,2	lightning	2000000	3456x2234	8.59
-MacBookPro18,2	lightning	2000000	5120x2880	9.60
-MacBookPro18,2	macro	2000000	3456x2234	7.08
-MacBookPro18,2	macro	2000000	5120x2880	7.66
+MacBookPro18,2	hard	2000000	3456x2234	8.39
+MacBookPro18,2	hard	2000000	5120x2880	9.00
+MacBookPro18,2	calm	2000000	3456x2234	7.94
+MacBookPro18,2	calm	2000000	5120x2880	9.56
+MacBookPro18,2	burst	2000000	3456x2234	7.60
+MacBookPro18,2	burst	2000000	5120x2880	9.14
+MacBookPro18,2	takeover	2000000	3456x2234	7.00
+MacBookPro18,2	takeover	2000000	5120x2880	7.93
+MacBookPro18,2	lightning	2000000	3456x2234	8.27
+MacBookPro18,2	lightning	2000000	5120x2880	8.93
+MacBookPro18,2	macro	2000000	3456x2234	6.78
+MacBookPro18,2	macro	2000000	5120x2880	7.07
