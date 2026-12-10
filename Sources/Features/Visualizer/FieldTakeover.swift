@@ -115,9 +115,16 @@ struct FieldTakeover {
         random = SeededRandom(seed: seed ^ 0x0257_F1E1)
     }
 
-    /// Ends it and starts a new seed's run.
+    /// Ends it and starts a new seed's run. A field that's in doesn't vanish with the track: it
+    /// goes out over its usual beats, by time while the new track has no beat yet, and the new
+    /// run rests the usual phrases before it may start another.
     mutating func reseed(_ seed: UInt32) {
-        self = FieldTakeover(seed: seed)
+        var next = FieldTakeover(seed: seed)
+        next.frame = frame
+        next.frame.part = 0
+        next.frame.shake = 0
+        if frame.weight > 0 { next.resting = Self.rest }
+        self = next
     }
 
     var isActive: Bool { active }

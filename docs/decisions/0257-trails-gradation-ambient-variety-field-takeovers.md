@@ -54,7 +54,8 @@ takeover for a tight one.
 On a phrase's downbeat, medium and fast music (not calm, drive over 0.25, not idle) may start a
 sand, cloud, fog or haze, with odds of 10 to 30% by drive times the panel's Field Takeovers.
 It lasts one to three phrases, ends on a downbeat, and rests two phrases. Its weight eases in
-over two beats and out over four. `Ambience.step` takes the frame and lets the weight stand
+over two beats and out over four, and a change of track eases it out the same way instead of
+cutting it. `Ambience.step` takes the frame and lets the weight stand
 in for the calm's gate for the haze's push, banks, settling and whitening, and the kind sets
 the cloud's share, the banks' strength and scale, the layers and the whiteness: sand holds
 the banks tightly, cloud curls, fog whitens, haze balances.

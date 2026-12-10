@@ -55,6 +55,28 @@ import simd
         }
     }
 
+    /// A change of track eases a field that's in out over its beats, not in one step.
+    @Test func aChangeOfTrackEasesAFieldOut() {
+        var takeover = FieldTakeover(seed: 5)
+        var phrases = 0
+        while takeover.frame.weight < 0.95 && phrases < 200 {
+            _ = Self.run(&takeover, beats: 16, chance: 1)
+            phrases += 1
+        }
+        #expect(takeover.frame.weight > 0.9, "never came in")
+        takeover.reseed(9)
+        let moment = FieldTakeover.Moment(
+            beatBegan: false, beats: 1, phraseBeats: 16, beatSeconds: Self.beat, calm: 0.05,
+            drive: 0.8, hardness: 0.7, isIdle: false, dt: Self.dt)
+        let first = takeover.step(moment, chance: 1, excitement: 1).frame
+        #expect(first.weight > 0.8, "the field was cut to \(first.weight)")
+        var frame = first
+        for _ in 0..<Int(6 * Self.beat / Self.dt) {
+            frame = takeover.step(moment, chance: 1, excitement: 1).frame
+        }
+        #expect(frame.weight < 0.3 && frame.part == 0)
+    }
+
     /// Calm music, a quiet part and a panel at zero get no takeover; the same seed repeats.
     @Test func calmQuietOrSwitchedOffMusicGetsNone() {
         func peak(calm: Float, drive: Float, chance: Float) -> Float {
