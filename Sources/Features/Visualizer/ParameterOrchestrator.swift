@@ -68,6 +68,12 @@ struct ParameterOrchestrator {
         var trailCooling: Float = 0
         var depthHue: Float = 0
         var densityRamp: Float = 0
+        // Event odds and the cells' speeds (ADR 0267, 0266).
+        var burstIntensity: Float = 0
+        var cometIntensity: Float = 0
+        var macroEvents: Float = 0
+        var fieldTakeovers: Float = 0
+        var speedSpread: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -126,7 +132,12 @@ struct ParameterOrchestrator {
                 case .trailCooling: trailCooling
                 case .depthHue: depthHue
                 case .densityRamp: densityRamp
-                default: 0
+                case .burstIntensity: burstIntensity
+                case .cometIntensity: cometIntensity
+                case .macroEvents: macroEvents
+                case .fieldTakeovers: fieldTakeovers
+                case .speedSpread: speedSpread
+                default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
             set {
@@ -185,7 +196,12 @@ struct ParameterOrchestrator {
                 case .trailCooling: trailCooling = newValue
                 case .depthHue: depthHue = newValue
                 case .densityRamp: densityRamp = newValue
-                default: break
+                case .burstIntensity: burstIntensity = newValue
+                case .cometIntensity: cometIntensity = newValue
+                case .macroEvents: macroEvents = newValue
+                case .fieldTakeovers: fieldTakeovers = newValue
+                case .speedSpread: speedSpread = newValue
+                default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
         }
@@ -211,6 +227,14 @@ struct ParameterOrchestrator {
         var wanderSeconds: Float
         var morphSeconds: Float = 260
         var easeSeconds: Float = 6
+
+        /// The range music neither calm nor hard wanders in: about the panel's value, from up
+        /// to 15% under it to 20% over, within the calm's and the hard's ranges together.
+        var neutralFactor: ClosedRange<Float> {
+            let low = max(min(calmFactor.lowerBound, hardFactor.lowerBound), 0.85)
+            let high = min(max(calmFactor.upperBound, hardFactor.upperBound), 1.2)
+            return low...max(high, low)
+        }
     }
 
     /// Inputs from the director for one frame.
@@ -452,6 +476,23 @@ struct ParameterOrchestrator {
             tune: .densityRamp, calmFactor: 0.7...1.2,
             hardFactor: 0.9...1.6, buildLift: 0.15, dropLift: 0.3, breakLift: -0.1,
             wanderSeconds: 140),
+        // Event odds: the intensity a live burst and a comet need, lower in hard music and in
+        // a drop, and the chances of a macro-event and a field takeover.
+        Spec(
+            tune: .burstIntensity, calmFactor: 1...1.08, hardFactor: 0.94...1.04,
+            dropLift: -0.03, wanderSeconds: 190),
+        Spec(
+            tune: .cometIntensity, calmFactor: 1...1.1, hardFactor: 0.9...1.05,
+            dropLift: -0.05, breakLift: 0.05, wanderSeconds: 170),
+        Spec(
+            tune: .macroEvents, calmFactor: 0.6...1, hardFactor: 0.7...1.3, wanderSeconds: 230),
+        Spec(
+            tune: .fieldTakeovers, calmFactor: 0.7...1.2, hardFactor: 0.8...1.3,
+            breakLift: 0.1, wanderSeconds: 210),
+        // The cells' spread of speeds, which the director widens further on calm music.
+        Spec(
+            tune: .speedSpread, calmFactor: 0.85...1.25, hardFactor: 0.8...1.2,
+            buildLift: -0.1, dropLift: 0.1, breakLift: 0.1, wanderSeconds: 120),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
@@ -508,8 +549,14 @@ struct ParameterOrchestrator {
         }
         let blend = reseedFade * reseedFade * (3 - 2 * reseedFade)
         let activeScale = moment.fade * min(max(moment.depth, 0), 1)
-        let hardMix = moment.hardness
-        let calmMix = moment.calm * (1 - 0.5 * hardMix)
+        // The character's weights, at most 1 together; music neither calm nor hard wanders
+        // within each value's neutral range.
+        let rawHard = moment.hardness
+        let rawCalm = moment.calm * (1 - 0.5 * rawHard)
+        let whole = max(rawCalm + rawHard, 1)
+        let hardMix = rawHard / whole
+        let calmMix = rawCalm / whole
+        let neutralMix = 1 - calmMix - hardMix
         let buildWeight =
             max(moment.build, moment.sectionKind == .build ? 1 : 0)
         let dropWeight =
@@ -539,12 +586,13 @@ struct ParameterOrchestrator {
                 let macroMorph = sin(elapsed * 2 * .pi / spec.morphSeconds + morphPhases[index])
                 let u = min(max(0.5 + 0.5 * (0.75 * wander + 0.25 * macroMorph), 0), 1)
 
+                let neutral = spec.neutralFactor
                 let lowFactor =
                     spec.calmFactor.lowerBound * calmMix + spec.hardFactor.lowerBound * hardMix
-                    + 1 * max(1 - calmMix - hardMix, 0)
+                    + neutral.lowerBound * neutralMix
                 let highFactor =
                     spec.calmFactor.upperBound * calmMix + spec.hardFactor.upperBound * hardMix
-                    + 1 * max(1 - calmMix - hardMix, 0)
+                    + neutral.upperBound * neutralMix
                 let rawFactor = lowFactor + (highFactor - lowFactor) * u
                 let sectionLift =
                     spec.buildLift * buildWeight + spec.dropLift * dropWeight

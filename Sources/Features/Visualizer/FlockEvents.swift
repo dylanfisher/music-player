@@ -60,6 +60,25 @@ struct FlockEvents {
         /// The shock of a field takeover's bar shake, which may only take what a parting shock
         /// may.
         var isShake = false
+        /// What it started with, kept while it runs (rule 3): its speed, its shell's width,
+        /// its kick and its life, the seconds until it has gone its reach.
+        var speed: Float = 0
+        var width: Float = 0
+        var kick: Float = 0
+        var life: Float = 0
+    }
+
+    /// What a comet started with, kept while it runs (rule 3).
+    private struct CometValues {
+        var radius: Float
+        var drag: Float
+        var aim: Float
+        var wake: Float
+        var glow: Float
+        var flight: Float
+        var spin: Float
+        var spinSeconds: Float
+        var kick: Float
     }
 
     private struct RunningComet {
@@ -69,11 +88,12 @@ struct FlockEvents {
         var direction: SIMD3<Float>
         var age: Float
         var size: Float
+        var values: CometValues
     }
 
     private var shocks = [RunningShock?](repeating: nil, count: shockCount)
     private var comets = [RunningComet?](repeating: nil, count: cometCount)
-    private var burst: (age: Float, size: Float, isShake: Bool)?
+    private var burst: (age: Float, size: Float, isShake: Bool, seconds: Float)?
     /// Each event started counts, and seeds the next one's random place, so a run repeats.
     private var started: UInt32 = 0
     private var lastOnsets = SIMD3<Float>.zero
@@ -85,7 +105,7 @@ struct FlockEvents {
     /// up to 1, its light. With every slot taken it replaces the one with least left.
     mutating func startShock(at center: SIMD3<Float>, size: Float) {
         guard size > 0 else { return }
-        place(RunningShock(center: center, age: 0, size: size, isBurst: false))
+        place(started(RunningShock(center: center, age: 0, size: size, isBurst: false)))
     }
 
     /// Starts a burst: a shock from a point near the center that reaches the whole flock, and
@@ -93,8 +113,8 @@ struct FlockEvents {
     mutating func startBurst(size: Float) {
         guard size > 0 else { return }
         let center = randomInBall() * tuning.float(.eventAim)
-        place(RunningShock(center: center, age: 0, size: size, isBurst: true))
-        burst = (0, size, false)
+        place(started(RunningShock(center: center, age: 0, size: size, isBurst: true)))
+        burst = (0, size, false, tuning.float(.burstSeconds))
     }
 
     /// Starts the burst of a field takeover's bar (ADR 0257), which shakes the flock but never
@@ -105,11 +125,11 @@ struct FlockEvents {
     mutating func startShake(size: Float) {
         guard size > 0 else { return }
         if let burst, !burst.isShake { return }
-        burst = (0, size, true)
+        burst = (0, size, true, tuning.float(.burstSeconds))
         let center = randomInBall() * tuning.float(.eventAim)
         guard let slot = takeoverSlot() else { return }
-        shocks[slot] = RunningShock(
-            center: center, age: 0, size: size, isBurst: true, isShake: true)
+        shocks[slot] = started(
+            RunningShock(center: center, age: 0, size: size, isBurst: true, isShake: true))
     }
 
     /// Starts a shock at a random place near the center, which parts the particles there:
@@ -118,9 +138,10 @@ struct FlockEvents {
     mutating func startPart(size: Float) {
         guard size > 0 else { return }
         guard let slot = takeoverSlot() else { return }
-        shocks[slot] = RunningShock(
-            center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
-            isBurst: false, isParting: true)
+        shocks[slot] = started(
+            RunningShock(
+                center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
+                isBurst: false, isParting: true))
     }
 
     /// A free slot, or else the field takeover's own shock with least left, nil if every slot
@@ -141,8 +162,15 @@ struct FlockEvents {
     /// direction; `size` scales its kick and, up to 1, its light.
     mutating func startComet(size: Float) {
         guard size > 0 else { return }
+        let values = CometValues(
+            radius: tuning.float(.cometRadius), drag: tuning.float(.cometDrag),
+            aim: tuning.float(.eventAim), wake: tuning.float(.cometWake),
+            glow: tuning.float(.cometGlow), flight: tuning.float(.cometSeconds),
+            spin: tuning.float(.cometSpin), spinSeconds: tuning.float(.cometSpinSeconds),
+            kick: tuning.float(.cometKick))
         let comet = RunningComet(
-            aim: randomInBall(), direction: randomDirection(), age: 0, size: size)
+            aim: randomInBall(), direction: randomDirection(), age: 0, size: size,
+            values: values)
         let slot =
             comets.firstIndex { $0 == nil }
             ?? comets.indices.max { comets[$0]!.age < comets[$1]!.age }!
@@ -153,7 +181,7 @@ struct FlockEvents {
     /// at its end, easing out at both.
     var scatter: Float {
         guard let burst else { return 0 }
-        let x = min(burst.age / tuning.float(.burstSeconds), 1)
+        let x = min(burst.age / burst.seconds, 1)
         return min(burst.size, 1) * (1 - x * x * (3 - 2 * x))
     }
 
@@ -168,18 +196,18 @@ struct FlockEvents {
         for index in shocks.indices {
             guard var shock = shocks[index] else { continue }
             shock.age += dt
-            shocks[index] = shock.age < life(of: shock) ? shock : nil
+            shocks[index] = shock.age < shock.life ? shock : nil
         }
-        // A comet's swirl outlasts its flight.
-        let cometSeconds = tuning.float(.cometSeconds) + tuning.float(.cometSpinSeconds)
         for index in comets.indices {
             guard var comet = comets[index] else { continue }
             comet.age += dt
-            comets[index] = comet.age < cometSeconds ? comet : nil
+            // A comet's swirl outlasts its flight.
+            let seconds = comet.values.flight + comet.values.spinSeconds
+            comets[index] = comet.age < seconds ? comet : nil
         }
-        if let running = burst {
-            let age = running.age + dt
-            burst = age < tuning.float(.burstSeconds) ? (age, running.size, running.isShake) : nil
+        if var running = burst {
+            running.age += dt
+            burst = running.age < running.seconds ? running : nil
         }
     }
 
@@ -212,44 +240,38 @@ struct FlockEvents {
     /// nothing.
     func write(shocks: inout [Shock], comets: inout [Comet]) {
         precondition(shocks.count == Self.shockCount && comets.count == Self.cometCount)
-        let speed = tuning.float(.shockSpeed)
-        let width = tuning.float(.shockWidth)
         for index in self.shocks.indices {
             guard let shock = self.shocks[index] else {
                 shocks[index] = .none
                 continue
             }
-            let fade = 1 - shock.age / life(of: shock)
-            let kick = tuning.float(shock.isBurst ? .burstKick : .shockKick) * shock.size
+            let fade = 1 - shock.age / shock.life
+            let kick = shock.kick * shock.size
             // An acceleration that, over the time the shell takes to pass, adds `kick`.
-            let acceleration = kick * speed / (width * Float.pi.squareRoot()) * fade
+            let acceleration = kick * shock.speed / (shock.width * Float.pi.squareRoot()) * fade
             shocks[index] = Shock(
-                center: SIMD4(shock.center, speed * shock.age),
-                shape: SIMD4(acceleration, width, min(shock.size, 1) * fade, 0))
+                center: SIMD4(shock.center, shock.speed * shock.age),
+                shape: SIMD4(acceleration, shock.width, min(shock.size, 1) * fade, 0))
         }
-        let radius = tuning.float(.cometRadius)
-        let drag = tuning.float(.cometDrag)
-        let aim = tuning.float(.eventAim)
-        let wake = tuning.float(.cometWake)
-        let glow = tuning.float(.cometGlow)
         // From outside the grid on one side to outside it on the other.
         let half = FlockRenderer.gridHalfWidth
-        let flight = tuning.float(.cometSeconds)
-        let cometSpeed = 2 * half / flight
-        let spin = tuning.float(.cometSpin)
-        let spinSeconds = tuning.float(.cometSpinSeconds)
         for index in self.comets.indices {
             guard let comet = self.comets[index] else {
                 comets[index] = .none
                 continue
             }
+            let values = comet.values
+            let (radius, drag, aim, wake, glow) =
+                (values.radius, values.drag, values.aim, values.wake, values.glow)
+            let (flight, spin, spinSeconds) = (values.flight, values.spin, values.spinSeconds)
+            let cometSpeed = 2 * half / flight
             // Past its flight only its swirl is left, fading, the head stopped outside the
             // grid.
             let flying: Float = comet.age < flight ? 1 : 0
             let flown = cometSpeed * min(comet.age, flight)
             let head = comet.aim * aim + comet.direction * (flown - half)
             let acceleration =
-                tuning.float(.cometKick) * comet.size * cometSpeed
+                values.kick * comet.size * cometSpeed
                 / (radius * Float.pi.squareRoot()) * flying
             let after = max(comet.age - flight, 0) / max(spinSeconds, 1e-3)
             comets[index] = Comet(
@@ -262,20 +284,28 @@ struct FlockEvents {
         }
     }
 
+    typealias Shapes = (shocks: [Shock], comets: [Comet])
+
     /// The shocks and comets as the shaders read them, for the tests.
-    var shapes: (shocks: [Shock], comets: [Comet]) {
+    var shapes: Shapes {
         var shocks = [Shock](repeating: .none, count: Self.shockCount)
         var comets = [Comet](repeating: .none, count: Self.cometCount)
         write(shocks: &shocks, comets: &comets)
         return (shocks, comets)
     }
 
-    /// The seconds a shock lasts: until it has gone its reach.
-    private func life(of shock: RunningShock) -> Float {
+    /// `shock` with the values it starts with, the last step's: its speed, width and kick,
+    /// and its life, the seconds until it has gone its reach.
+    private func started(_ shock: RunningShock) -> RunningShock {
+        var shock = shock
+        shock.speed = tuning.float(.shockSpeed)
+        shock.width = tuning.float(.shockWidth)
+        shock.kick = tuning.float(shock.isBurst ? .burstKick : .shockKick)
         let reach =
             shock.isBurst
             ? 2 * FlockRenderer.gridHalfWidth : tuning.float(.shockReach) * shock.size
-        return reach / tuning.float(.shockSpeed)
+        shock.life = reach / shock.speed
+        return shock
     }
 
     private mutating func place(_ shock: RunningShock) {
@@ -287,7 +317,7 @@ struct FlockEvents {
 
     /// What's left of a shock: its size times the share of its life to come.
     private func left(_ shock: RunningShock) -> Float {
-        shock.size * (1 - shock.age / life(of: shock))
+        shock.size * (1 - shock.age / shock.life)
     }
 
     private mutating func random01() -> Float {

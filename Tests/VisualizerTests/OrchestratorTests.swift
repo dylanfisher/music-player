@@ -76,6 +76,53 @@ import Testing
 
     /// The color values the panel adds (ADR 0258) are the director's to move: more heat and
     /// overlap turned to color in hard music, more depth hue and trail cooling in calm.
+    /// Steps an orchestrator over `seconds` of music of `calm` and `hardness`, no section and
+    /// moderate drive, and gives each value's least and most over its panel value.
+    static func factors(
+        calm: Float, hardness: Float, seconds: Float = 900
+    ) -> [Tune: (Float, Float)] {
+        var orchestrator = ParameterOrchestrator(seed: 5)
+        let base = TuningValues()
+        var low: [Tune: Float] = [:]
+        var high: [Tune: Float] = [:]
+        let dt: Float = 1 / 30
+        for _ in 0..<Int(seconds / dt) {
+            let values = orchestrator.step(
+                base: base,
+                moment: ParameterOrchestrator.Moment(
+                    dt: dt, driftRate: 1, fade: 1, depth: 1, calm: calm, hardness: hardness,
+                    drive: 0.5, isBreakdown: false, build: 0, sectionKind: nil))
+            for spec in ParameterOrchestrator.specs where base.float(spec.tune) > 0 {
+                let factor = values[spec.tune] / base.float(spec.tune)
+                low[spec.tune] = min(low[spec.tune] ?? factor, factor)
+                high[spec.tune] = max(high[spec.tune] ?? factor, factor)
+            }
+        }
+        return Dictionary(uniqueKeysWithValues: low.map { ($0.key, ($0.value, high[$0.key]!)) })
+    }
+
+    /// Music neither calm nor hard still wanders each value past the morph's ±8%, and
+    /// calm and hard music together never push a value past either's range.
+    @Test func mediumMusicWandersAndCharacterWeightsNeverInflate() {
+        let base = TuningValues()
+        for (tune, (low, high)) in Self.factors(calm: 0, hardness: 0) {
+            let spec = ParameterOrchestrator.specs.first { $0.tune == tune }!
+            let room = Float(tune.range.upperBound) / base.float(tune)
+            // A spec's span shift adds to the factor; the range's top can cut it short.
+            guard spec.spanShift == 0, room > 1.25 else { continue }
+            // The morph alone moved it 0.16; the neutral range adds most of its width.
+            let neutral = spec.neutralFactor.upperBound - spec.neutralFactor.lowerBound
+            #expect(
+                high - low > 0.16 + 0.5 * neutral, "\(tune.rawValue) wandered \(low)...\(high)")
+        }
+        for (tune, (_, high)) in Self.factors(calm: 1, hardness: 1) {
+            let spec = ParameterOrchestrator.specs.first { $0.tune == tune }!
+            guard spec.spanShift == 0 else { continue }
+            let most = max(spec.calmFactor.upperBound, spec.hardFactor.upperBound) + 0.08
+            #expect(high <= most + 1e-3, "\(tune.rawValue) reached \(high) against \(most)")
+        }
+    }
+
     @Test func theColorValuesAreOrchestrated() throws {
         let moved: [Tune] = [.heatColor, .trailCooling, .depthHue, .densityRamp]
         let direction = Direction(base: TuningValues())

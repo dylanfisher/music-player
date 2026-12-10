@@ -77,3 +77,22 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 - `OrchestratorTests` + `DirectorTests` verified over 10-minute (36,000-frame) synthetic calm and hard runs: every orchestrated value starts at the panel default (`< 0.02` span delta on frame 0), moves continuously (`<= 0.22` spans/s, no frame-to-frame jumps across track or section changes), stays strictly inside `tune.range`, moves `> 0.02` spans over the track, diverges between calm and hard music, and preserves zero overrides set on the panel.
 - Real-library `FlockTrackTests` ("Breathe" / techno tracks) could not run in this environment because `/Volumes/music` is inaccessible (`Operation not permitted`), so 10-minute verification rests on synthetic calm and hard stand-in tracks.
 - `Director.swift` gained ~13 lines (keeping it under the 1,000-line ceiling); `ParameterOrchestrator.swift` keeps the table and stepping logic isolated and zero-allocating.
+
+## Fix pass (2026-12-10)
+
+- A spec's neutral factor, for music that's neither calm nor hard, is its ranges' middle
+  ground (`Spec.neutralFactor`: at least the lowest low or 0.85, at most the highest high or
+  1.2), not 1, so medium music wanders too. The calm and hard weights are normalized so their
+  sum is at most 1 and the neutral share is what's left: a track both calm and hard no longer
+  doubles a range.
+- The event odds are orchestrated: Burst Intensity (calm 1 to 1.08, hard 0.94 to 1.04, a drop
+  0.03 lower), Comet Intensity (calm 1 to 1.1, hard 0.9 to 1.05, a drop 0.05 lower, a breakdown
+  0.05 higher), Macro Events (calm 0.6 to 1, hard 0.7 to 1.3) and Field Takeovers (calm 0.7 to
+  1.2, hard 0.8 to 1.3, a breakdown 0.1 higher), and the Speed Spread (ADR 0266). The director
+  reads each from the orchestrator; the small drop's shock reads Director Burst.
+- Excitation Waves now moves with the music (`SwarmPhysics.wave`): it's no longer held still.
+- A running shock, comet or burst keeps the values it started with (speed, width, kick, life;
+  seconds), so a value that wanders on doesn't reshape an event mid-flight.
+- Asking `Values` for a tune it doesn't hold stops the app (`preconditionFailure`), instead of
+  answering the panel's value.
+- Key, timbre and element color stay fixed here: they belong to part 99u2.

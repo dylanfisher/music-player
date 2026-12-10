@@ -152,6 +152,40 @@ import simd
         #expect(events.scatter == 0)
     }
 
+    /// A running event keeps the values it started with (rule 3): the director moving its
+    /// values while a burst, a shock and a comet run changes none of them.
+    @Test func aRunningEventKeepsTheValuesItStartedWith() {
+        let start = TuningValues()
+        var moved = start
+        moved[.burstSeconds] = start[.burstSeconds] / 3
+        moved[.shockSpeed] = start[.shockSpeed] * 2
+        moved[.shockWidth] = start[.shockWidth] * 2
+        moved[.shockReach] = start[.shockReach] / 2
+        moved[.shockKick] = start[.shockKick] * 2
+        moved[.cometSeconds] = start[.cometSeconds] / 2
+        moved[.cometRadius] = start[.cometRadius] * 2
+        func run(_ later: TuningValues) -> [(Float, FlockEvents.Shapes)] {
+            var events = FlockEvents()
+            events.advance(dt: 0, tuning: start)
+            events.startBurst(size: 1)
+            events.startShock(at: SIMD3(0.2, 0, 0), size: 1)
+            events.startComet(size: 1)
+            var out: [(Float, FlockEvents.Shapes)] = []
+            for _ in 0..<90 {
+                events.advance(dt: Self.step, tuning: later)
+                out.append((events.scatter, events.shapes))
+            }
+            return out
+        }
+        let kept = run(start)
+        let changed = run(moved)
+        for (index, (a, b)) in zip(kept, changed).enumerated() {
+            #expect(a.0 == b.0, "scatter at frame \(index): \(a.0) against \(b.0)")
+            #expect(a.1.shocks == b.1.shocks, "shocks at frame \(index)")
+            #expect(a.1.comets == b.1.comets, "comets at frame \(index)")
+        }
+    }
+
     /// A takeover's bar shake never replaces a burst already running, or starting this step.
     @Test func aShakeKeepsTheDirectorsBurst() {
         let tuning = TuningValues()
