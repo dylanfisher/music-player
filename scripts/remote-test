@@ -10,7 +10,7 @@ cd "$(dirname "$0")/.."
 root=$(mktemp -d)
 copy=$root/$(basename "$(pwd)")
 planted=remote-test-planted.flac
-trap 'rm -rf "$root" .build/remote/localhost "$planted"' EXIT
+trap 'rm -rf "$root" .build/remote/localhost "$planted" .build/remote-test-send' EXIT
 problems=0
 
 fail() {
@@ -48,6 +48,18 @@ out=$(./scripts/remote --back out/said.txt localhost \
 status=$?
 [ "$status" = 3 ] || fail "a command's status 3 came back as $status"
 
+mkdir -p .build/remote-test-send/lane
+echo features >.build/remote-test-send/lane/t.features
+./scripts/remote --send remote-test-send/lane localhost true >/dev/null 2>&1 ||
+  fail "a run with --send failed"
+[ "$(cat "$copy/.build/remote-test-send/lane/t.features" 2>/dev/null)" = features ] ||
+  fail "the --send folder didn't reach the copy's .build"
+touch .build/remote-test-send/lane/song.flac
+if ./scripts/remote --send remote-test-send/lane localhost true >/dev/null 2>&1; then
+  fail "a music file in a --send folder was sent"
+fi
+[ ! -e "$copy/.build/remote-test-send/lane/song.flac" ] || fail "a sent music file reached the host"
+
 touch "$planted"
 if out=$(./scripts/remote localhost true 2>&1); then
   fail "a music file was sent"
@@ -57,4 +69,4 @@ fi
 [ ! -e "$copy/$planted" ] || fail "the music file reached the host"
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
-echo "remote: syncs, runs under the lock, copies back, refuses music"
+echo "remote: syncs, sends, runs under the lock, copies back, refuses music"

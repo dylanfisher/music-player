@@ -14,6 +14,8 @@ import Testing
 ///   the baseline in `scorecard.txt`, the times in `timing.txt`.
 /// - `baseline`: the timeline twice and with a second seed, recording the figures and the
 ///   noise floor in `Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json`.
+/// - `lane`: each track's cached features, map and identity, and the next track's, in
+///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
 ///
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated, for some tracks only;
 /// `VISUALIZER_CORPUS_FOLDER` another corpus folder. A missing track fails the run.
@@ -40,8 +42,30 @@ struct CorpusRunTests {
         case "copy": try copyList(manifest, tracks)
         case "timeline": try timeline(tracks)
         case "baseline": try baseline(tracks)
-        default: Issue.record("VISUALIZER_CORPUS is check, copy, timeline or baseline, not \(mode)")
+        case "lane": try lane(manifest, tracks)
+        default:
+            Issue.record(
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline or lane, not \(mode)")
         }
+    }
+
+    /// The render lane of `tracks` and of the track after each, a full run's null, in
+    /// `lane/` under the results.
+    func lane(_ manifest: CorpusManifest, _ tracks: [CorpusManifest.Track]) throws {
+        let hash = try FeatureCache.sourceHash()
+        let lane = Self.results.appendingPathComponent("lane", isDirectory: true)
+        var ids: [String] = []
+        for track in tracks {
+            let index = manifest.tracks.firstIndex(of: track)!
+            for id in [track.id, manifest.tracks[(index + 1) % manifest.tracks.count].id]
+            where !ids.contains(id) {
+                ids.append(id)
+            }
+        }
+        for track in try manifest.tracks(ids) {
+            try RenderLane.export(track, folder: Self.folder, hash: hash, into: lane)
+        }
+        print("visualizer corpus: \(ids.count) tracks' features in \(lane.path)")
     }
 
     func check() throws {

@@ -1,8 +1,7 @@
-# 0273. The visualizer's corpus, its cached features, the timeline run and the scorecard
+# 0273. The visualizer's corpus, its cached features, the timeline run, the renders and the scorecard
 
 - **Date:** 2026-12-10
-- **Status:** accepted (the first half: no GPU; the sheets, strips, clips and the picture's
-  figures follow in the second)
+- **Status:** accepted
 
 ## Context
 
@@ -126,6 +125,137 @@ figures, and the noise floor beside each: the spread with the same build run twi
 second seed. `./scripts/visualizer-corpus baseline` records it in one command, so a change to
 the director re-records it. A timeline run prints each figure outside its band, and each that
 moved by more than its noise, appeared or vanished.
+
+### The renders
+
+Three depths, each through `FlockRenderer` at 1920×1080 and 60 frames a second, fed the cached
+features the app would hear (the 120-a-second frames, every other one), with the director the
+renderer makes itself, so the causes are the render's own and not the timeline run's:
+
+- **Sheets** steps the flock over the whole track at 500k particles and draws only around the
+  timeline's flagged moments: a contact sheet of 5 columns, a full still, a critic's still
+  (long edge 1,456 px, what a model judge is shown), and a motion strip a moment, 8 frames
+  1/8 s apart then 8 consecutive, with a small chart of the motion curve around it. Moments
+  that land on the same frame are drawn once with their labels joined. A look's still is 3 s
+  after its start, a burst's 0.3 s, a window's 4 s, so the still shows what formed.
+- **Full** draws every frame at 2 million and reads the light grid back, writing
+  `flashes.tsv`, `motion.tsv` and `picture.txt`. The GPU's time is each command buffer's,
+  after the first second.
+- **Clips** draw a list of windows (`id start seconds name note`) with 2 s of lead, at 2
+  million, in both formats with the window's audio.
+
+One renderer runs at a time, one track after another, never side by side. Each frame is
+encoded in its own autorelease pool: its command buffers and encoders are autoreleased, and
+without the pool a run kept every frame's until the test ended, about 22 MB a second of track
+in a sheets run. A sheets baseline over the corpus grew that way to 46.7 GB on the 48 GB Mac
+and the kernel panicked. `MemoryGuard` samples the process's resident memory every 2 s, logs
+it to `memory.tsv` beside each track's results, and stops the run with an error past **8 GB**;
+with the pools a sheets run holds about 360 MB, a full run about 105 MB and a clip about 145 MB.
+
+Readback never reads a whole frame: `FrameGrid` reduces each frame on the GPU to a 64×36 grid
+of mean relative luminance, lit share and near-white share, and every 2 s to a 480×270 image for
+the descriptors. Three frames are in flight. The flock is stepped in batches of 30 frames when
+drawn and 240 when not.
+
+### The picture's figures
+
+On the picture's side of the scorecard, merged into the director's row; the sheets' own carry
+the prefix `sheets `. One line each:
+
+- **lit:** the mean share of grid cells brighter than 0.02 relative luminance.
+- **white:** the mean share of pixels with a channel at 0.9 or more, the clipped look.
+- **focus:** the share of the frame's light in its brightest tenth of cells; low is a haze.
+- **uncaused flashes a minute** and **uncaused flash runs:** below.
+- **The motion curve** m(t) is the mean absolute change of the grid's cells from one frame to
+  the next, scaled to 60 frames a second.
+- **stuck share:** the share of time in stretches of 3 s or more where m stays under 1e-4, the
+  picture frozen.
+- **jumps a minute:** frames whose motion is over 8 times the median and over 0.004, with no
+  cause's edge within 0.1 s: a pop nothing asked for.
+- **flicker share:** the frame's mean light's power from 3 to 30 Hz over all its power above
+  the lowest bin (Welch, 2 s Hann windows); high is a flicker, not a swell.
+- **follows lag and margin:** the music's onset curve (the positive rises of the three onset
+  groups, summed) against the motion curve, Pearson correlation over lags of ±250 ms; the lag
+  is the peak's, the margin its r less the same against the next track's onsets, the null. Also
+  printed: the share of onsets with a motion peak within 50 ms, and of motion peaks (a local
+  maximum over ±50 ms above 1.2 times the mean of the 0.5 s around it) on an onset.
+- **gpu ms mean** and **worst:** above; the band is the 120 Hz frame, 8.33 ms.
+- **The descriptors**, on the reduced frame: colorfulness (Hasler and Süsstrunk, on 0–255
+  sRGB-curve values), the entropy of L*'s 256-bin histogram, the edge share (a central
+  difference of L* of 0.05 or more), RMS contrast (L*'s standard deviation), the dark share
+  (L* under 0.1), the mirror r (the frame against itself flipped left to right) and the light's
+  offset (the luminance centroid's distance from the center, in frame heights). A track's
+  vector is the mean of its frames'; the distance between two tracks is Euclidean over the
+  descriptors scaled by their spread across tracks, and the report names each track's nearest
+  and the least pair, since a corpus whose tracks all look alike fails the rounds' aim.
+- **seconds to form** stays a gap for 99u's Legibility: it needs to know what shape was meant.
+
+The bands guard against collapse (a black, white or frozen picture, a haze, a strobe) and are
+first guesses for the rounds; the descriptors are banded only that loosely.
+
+### Flashes and their causes
+
+The owner: "i don't care about WCAG flash safety… what i want to avoid is unintentional strobing
+and flickering. if a flash is intentional that is OK". So a flash is found as WCAG counts one,
+per grid cell a pair of opposing changes of 0.10 or more in relative luminance with the darker
+side under 0.8 within 0.5 s, and a frame with 3% of cells or more flashing within one frame of
+it (bright and dark counted apart) is one flash with its box, swing and share, but it fails
+only if nothing meant it.
+
+A flash is matched to a cause that is **near in time and plausibly of its size**. Near alone
+won't do: the shock fires about 8.5 times a second on a hard track, and the strobe is asked
+for about 99.8% of a hard track's time, so either would excuse every flash. The rules:
+
+| Cause | Window around the flash's peak | Size |
+|---|---|---|
+| camera cut, burst, comet, planned event, phrase | from a frame before its start to 0.25, 1.5, 1.5, 1.0, 0.5 s after | any |
+| light state | its span, 0.125 s before to 0.15 s after | any |
+| macro-event or takeover | 0.25 s before to 1 s after its arrival or its leaving, not its span | any |
+| hit, shock, accent | a frame before to 0.15 s after | share up to 0.1 + kick weight, 0.15, 0.3; each covers one flash |
+| strobe | while on | a flash of share 0.25 or more on an unconsumed hit or accent ("strobe on hit") |
+
+A look covers nothing: its change is a form, not a flash. A cause that covers any number is
+preferred over one that covers one. Three or more uncaused flashes within 1 s is an uncaused
+run, the strobing the owner means, and fails the track.
+
+### Clips
+
+The owner, on VideoToolbox: "yes, we want the option for hdr video, too". Every window is
+written twice from the same frame: `FlockRenderer.secondTone` re-runs the tone pass at another
+headroom into a second target, so the two formats differ only in their tone and encoding.
+
+- **SDR:** H.264, BT.709, the tone at headroom 1, P3 to 709, clipped, gamma 1/1.961, BGRA.
+- **HDR:** HEVC Main10, HLG, BT.2020, the tone at headroom 3.78, so the SDR white sits at HLG's
+  reference white (0.2647 of scene light, 203 nits on a 1,000-nit display); P3 to 2020, the HLG
+  curve, Y'CbCr 4:2:0 at video range, 10 bits.
+- Both conversions are our own shaders, writing into the pool's pixel buffers through a
+  `CVMetalTextureCache`, never `getBytes`. The audio is the window's, decoded with the app's
+  decoder, AAC at 256 kbit/s, handed to the writer whole and fed whenever it waits, since
+  AVAssetWriter holds video back for audio past it.
+
+Clips hold music, so they stay on this Mac, in
+`~/Library/Application Support/MusicPlayerDev/visualizer-clips/`, outside the repository and
+every watched folder.
+
+### The second lane and the controls
+
+`./scripts/visualizer-corpus remote <host> sheets|full <id…>` copies each track's cached
+features, map and identity (`RenderLane`; title, artist, genre and styles, which make its seed)
+to the other Mac through `scripts/remote --send`, renders there, and copies the results back.
+No music goes: the clips, which need the audio, stay here, and `scripts/remote` refuses a music
+file in what it sends.
+
+A sheets baseline also writes the judge's controls: for each critic's still, the same picture
+from the run repeated, the same moment with the second seed, and the still with a planted
+defect (a soft white blob over about a tenth of the frame), listed in `controls/pairs.tsv`. A
+round shows them to its judges among the real pairs: a judge that tells a same pair apart, or
+misses the blob, isn't read.
+
+### Before and after
+
+A round renders its before with `sheets` (or `full`) on the old build and keeps the results
+folder; its after runs on the new build with `VISUALIZER_CORPUS_MOMENTS` set to the before's
+folder, so the stills are of the same moments, and the same seed, which comes from the track.
 
 ### Results
 

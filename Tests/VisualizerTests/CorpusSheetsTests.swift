@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import Metal
 import Testing
@@ -65,5 +66,41 @@ struct CorpusSheetsTests {
         #expect(causes.contains { $0.kind == .hit })
         #expect(result.row["sheets lit share"] != nil)
         #expect(result.row["sheets colorfulness"] != nil)
+
+        // The judge's controls from these stills, standing in for a baseline's first run and
+        // its repeat; with no second seed's run, a same pair and a planted one a still.
+        let results = folder.appendingPathComponent("results", isDirectory: true)
+        for run in ["generated/sheets", "noise-sheets/again/generated/sheets"] {
+            let into = results.appendingPathComponent(run, isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: into, withIntermediateDirectories: true)
+            try FileManager.default.copyItem(
+                at: folder.appendingPathComponent("critics", isDirectory: true),
+                to: into.appendingPathComponent("critics", isDirectory: true))
+        }
+        #expect(try CorpusControls.write(results: results, ids: ["generated"]) == 4)
+        let pairs = try String(
+            contentsOf: results.appendingPathComponent("controls/pairs.tsv", isDirectory: false),
+            encoding: .utf8
+        ).split(separator: "\n").dropFirst().map { $0.split(separator: "\t").map(String.init) }
+        #expect(pairs.map(\.[0]).sorted() == ["defect", "defect", "same", "same"])
+        for pair in pairs where pair[0] == "defect" {
+            let (first, planted) = try (CorpusControls.read(pair[1]), CorpusControls.read(pair[2]))
+            #expect(Self.meanGray(planted) > Self.meanGray(first) + 2)
+        }
+    }
+
+    /// An image's mean brightness, 0–255, drawn into a gray context.
+    static func meanGray(_ image: CGImage) -> Double {
+        var bytes = [UInt8](repeating: 0, count: image.width * image.height)
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: image.width, height: image.height,
+                bitsPerComponent: 8, bytesPerRow: image.width,
+                space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: CGImageAlphaInfo.none.rawValue)
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        return Double(bytes.reduce(0) { $0 + Int($1) }) / Double(bytes.count)
     }
 }

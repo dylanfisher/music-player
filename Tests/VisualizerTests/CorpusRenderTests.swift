@@ -17,13 +17,17 @@ import Testing
 /// - `clips`: the clips `VISUALIZER_CORPUS_CLIPS` lists (`CorpusClips.parse`), SDR and HDR,
 ///   into `VISUALIZER_CORPUS_CLIP_FOLDER` (default `clips/` in the results).
 /// - `baseline`: the depth `VISUALIZER_CORPUS_DEPTH` names (`sheets`, the default, or `full`)
-///   twice and with a second seed; records its figures and noise floor in the baseline.
+///   twice and with a second seed; records its figures and noise floor in the baseline, and for
+///   the sheets, the judge's controls (`CorpusControls`).
+/// - `controls`: the judge's controls again from the last sheets baseline's stills.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
 /// corpus folder; `VISUALIZER_CORPUS_SEED=second` the second seed; `VISUALIZER_CORPUS_SECONDS`
 /// cuts a full run short; `VISUALIZER_CORPUS_MOMENTS` a results folder whose sheets' moments
-/// to draw instead of a fresh timeline's, so a before and after show the same moments.
+/// to draw instead of a fresh timeline's, so a before and after show the same moments;
+/// `VISUALIZER_CORPUS_LANE` a render lane's folder (`RenderLane`) to read the tracks from
+/// instead of the corpus, on a Mac without the music.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_RENDER"] != nil))
 struct CorpusRenderTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -34,6 +38,20 @@ struct CorpusRenderTests {
     static var results: URL {
         environment["VISUALIZER_CORPUS_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
             ?? CorpusPaths.results
+    }
+
+    /// `track` from the render lane, or else from the corpus.
+    static func load(_ track: CorpusManifest.Track, hash: String, secondSeed: Bool = false) throws
+        -> CorpusRun.Loaded
+    {
+        guard let lane = environment["VISUALIZER_CORPUS_LANE"], !lane.isEmpty else {
+            return try CorpusRun.load(track, folder: folder, hash: hash, secondSeed: secondSeed)
+        }
+        let url =
+            lane.hasPrefix("/")
+            ? URL(fileURLWithPath: lane, isDirectory: true)
+            : CorpusPaths.repository.appendingPathComponent(lane, isDirectory: true)
+        return try RenderLane.load(track, lane: url, hash: hash, secondSeed: secondSeed)
     }
 
     @Test func renderTheCorpus() throws {
@@ -53,8 +71,13 @@ struct CorpusRenderTests {
                 full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
         case "clips": try clips(manifest)
         case "baseline": try baseline(tracks, manifest)
+        case "controls":
+            let pairs = try CorpusControls.write(results: Self.results, ids: tracks.map(\.id))
+            print("visualizer corpus: \(pairs) control pairs")
         default:
-            Issue.record("VISUALIZER_CORPUS_RENDER is sheets, full, clips or baseline, not \(mode)")
+            Issue.record(
+                "VISUALIZER_CORPUS_RENDER is sheets, full, clips, baseline or controls, not \(mode)"
+            )
         }
     }
 
@@ -72,8 +95,7 @@ struct CorpusRenderTests {
     ) throws -> [Rendered] {
         let hash = try FeatureCache.sourceHash()
         return try tracks.map { track in
-            let loaded = try CorpusRun.load(
-                track, folder: Self.folder, hash: hash, secondSeed: secondSeed)
+            let loaded = try Self.load(track, hash: hash, secondSeed: secondSeed)
             let out = results.appendingPathComponent("\(track.id)/sheets", isDirectory: true)
             let moments = try moments(track, loaded: loaded)
             let result = try CorpusSheets.run(
@@ -117,12 +139,11 @@ struct CorpusRenderTests {
             Int($0 * CorpusFull.framesPerSecond)
         }
         return try tracks.map { track in
-            let loaded = try CorpusRun.load(
-                track, folder: Self.folder, hash: hash, secondSeed: secondSeed)
+            let loaded = try Self.load(track, hash: hash, secondSeed: secondSeed)
             // The null: the next track in the manifest's onsets.
             let index = manifest.tracks.firstIndex(of: track)!
             let other = manifest.tracks[(index + 1) % manifest.tracks.count]
-            let null = try CorpusRun.load(other, folder: Self.folder, hash: hash).cache
+            let null = try Self.load(other, hash: hash).cache
             let out = results.appendingPathComponent("\(track.id)/full", isDirectory: true)
             let result = try CorpusFull.run(loaded, null: null, folder: out, last: last)
             let encoder = JSONEncoder()
@@ -216,6 +237,9 @@ struct CorpusRenderTests {
             atomically: true, encoding: .utf8)
         print(text)
         try report(first, depth: depth, manifest: manifest, baseline: stored)
+        if depth != "full" {
+            _ = try CorpusControls.write(results: Self.results, ids: first.map(\.id))
+        }
     }
 
     /// The picture's figures of each track, what left its band or moved, the least distance

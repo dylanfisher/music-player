@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Run a command on another Mac, such as mbp2021, in a copy of this checkout (docs/plan.md 99t4).
-#   ./scripts/remote [--back <path>]... <host> <command...>
+#   ./scripts/remote [--send <path>]... [--back <path>]... <host> <command...>
 #
 # Syncs the checkout's tracked and untracked-but-not-ignored files, as they are now, to
 # ~/remote-worktrees/<checkout folder> on the host (REMOTE_ROOT moves it), without .build,
 # which the host keeps between runs, and without .git. Then runs the command there under the
 # host's GPU lock, the one scripts/test takes for this repo's checkout on that host (ADR 0270),
 # and copies each --back path, relative to the copy's .build, to .build/remote/<host>/<path>.
+# Each --send path, relative to .build, goes to the copy's .build first, such as a render lane's
+# cached features (ADR 0273); it holds no music file either.
 # The command's own status is the script's.
 #
 # The copy has no .git, so a command that reads git (scripts/check, scripts/test without
@@ -18,14 +20,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 backs=()
+sends=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --back) backs+=("$2"); shift 2 ;;
+    --send) sends+=("$2"); shift 2 ;;
     *) break ;;
   esac
 done
 if [ $# -lt 2 ]; then
-  echo "usage: ./scripts/remote [--back <path>]... <host> <command...>" >&2
+  echo "usage: ./scripts/remote [--send <path>]... [--back <path>]... <host> <command...>" >&2
   exit 2
 fi
 host=$1; shift
@@ -39,6 +43,9 @@ trap 'rm -f "$list"' EXIT
 git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' f; do
   if [ -e "$f" ]; then printf '/%s\n' "$f"; fi
 done >"$list"
+for send in ${sends[@]+"${sends[@]}"}; do
+  find ".build/$send" -type f | sed 's|^|/|' >>"$list"
+done
 music=$(grep -iE '\.(flac|mp3|m4a|mp4|aac|alac|wav|aiff?|ogg|oga|opus|wv|ape|dsf|dff|wma)$' "$list" || true)
 if [ -n "$music" ]; then
   printf 'remote: not sending music files to %s:\n%s\n' "$host" "$music" >&2
@@ -50,6 +57,11 @@ $ssh "$host" "mkdir -p $(printf %q "$folder")"
 rsync -a --delete --delete-excluded --prune-empty-dirs -e "$ssh" \
   --filter='P /.build/' --exclude=/.build/ --exclude=/.git --include='*/' --include-from="$list" --exclude='*' \
   ./ "$host:$folder/"
+
+for send in ${sends[@]+"${sends[@]}"}; do
+  $ssh "$host" "mkdir -p $(printf %q "$folder/.build/$(dirname "$send")")"
+  rsync -a --delete -e "$ssh" ".build/$send" "$host:$folder/.build/$(dirname "$send")/"
+done
 
 # The host's lock: scripts/test keys it on the git folder of the host's own checkout.
 if [ -n "${REMOTE_GPU_LOCK:-}" ]; then

@@ -79,7 +79,8 @@ enum CorpusSheets {
         }
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
-            width: width, height: height)
+            width: width, height: height,
+            memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         var grids: [Int: LightGrid] = [:]
         var thumbs: [Int: CGImage] = [:]
         var stills: [Int: CGImage] = [:]

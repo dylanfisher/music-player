@@ -98,9 +98,10 @@ Needs the Xcode version in `.xcode-version`, selected with `sudo xcode-select -s
 | Build the release `.app` and replace the copy in `/Applications`, quitting it first | `./scripts/install` |
 | Check a release bundle's signature and entitlements, and that it launches hardened (not in `check`) | `./scripts/check-signature "<Music Player.app>" [--launch]` |
 | Update a second Mac's clone, then run the app | `./scripts/pull` |
-| Run a command on another Mac in a copy of this checkout, under its GPU lock | `./scripts/remote [--back <path>] <host> <command…>` |
+| Run a command on another Mac in a copy of this checkout, under its GPU lock | `./scripts/remote [--send <path>] [--back <path>] <host> <command…>` |
 | Measure the visualizer's lane matrix on mbp2021, or check or record its ratchet (not in `check`) | `./scripts/perf-lane run <label> \| ratchet \| record` |
 | Copy the visualizer's corpus, read only, or run the director over it, or record its scorecard's baseline (not in `check`) | `./scripts/visualizer-corpus check \| copy \| timeline [id…] \| baseline [id…]` |
+| Render the visualizer's corpus: contact sheets and strips, whole tracks at 2 million, clips in SDR and HDR, the picture's baseline, or a render on another Mac from features only (not in `check`) | `./scripts/visualizer-corpus sheets [id…] \| full [id…] \| clips <list> [folder] \| picture-baseline sheets\|full [id…] \| remote <host> sheets\|full <id…>` |
 | Build the fixture library (43k tagged files) | `./scripts/fixtures [--count N]` |
 | Survey the tag corpus, or edit and undo every file on clones of it (not in `check`) | `./scripts/tag-corpus [<folder> \| --round-trip]` |
 | Run the benchmarks against their budgets | `./scripts/bench [--soak <seconds>] [name]` |

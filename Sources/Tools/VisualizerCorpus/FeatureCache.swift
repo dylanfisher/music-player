@@ -65,6 +65,14 @@ struct FeatureCache {
         "\(id)-\(stamp.sizeBytes)-\(Int64(stamp.modifiedSeconds))-\(hash)"
     }
 
+    /// The features' and the map's files of the cache named `base` in `folder`.
+    static func urls(_ base: String, in folder: URL) -> (features: URL, map: URL) {
+        (
+            folder.appendingPathComponent(base + ".features", isDirectory: false),
+            folder.appendingPathComponent(base + ".map.json", isDirectory: false)
+        )
+    }
+
     /// The cache of the corpus file `file`, as `id`, in `folder`: the one kept there for its
     /// stamp and `hash`, or else made from the file at `framesPerSecond` and written, deleting
     /// any other of `id`'s. `made` says which.
@@ -72,8 +80,7 @@ struct FeatureCache {
         of file: URL, id: String, in folder: URL, hash: String, framesPerSecond: Double
     ) throws -> (cache: FeatureCache, made: Bool) {
         let base = baseName(id, stamp: try fileStamp(file.path), hash: hash)
-        let featuresURL = folder.appendingPathComponent(base + ".features", isDirectory: false)
-        let mapURL = folder.appendingPathComponent(base + ".map.json", isDirectory: false)
+        let (featuresURL, mapURL) = urls(base, in: folder)
         let manager = FileManager.default
         if manager.fileExists(atPath: featuresURL.path), manager.fileExists(atPath: mapURL.path) {
             let kept = try read(features: featuresURL, map: mapURL, hash: hash)

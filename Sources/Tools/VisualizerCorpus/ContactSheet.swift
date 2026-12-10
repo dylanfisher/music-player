@@ -99,11 +99,16 @@ enum ContactSheet {
                     "\(still.moment.look)  ·  \(still.moment.section)",
                     still.moment.leads,
                 ]
+                // Clipped to the column, so a long label doesn't run under the next one's.
+                context.saveGState()
+                context.clip(
+                    to: CGRect(x: x, y: y - labelHeight, width: thumbWidth, height: labelHeight))
                 for (line, text) in lines.enumerated() {
                     StillImage.label(
                         text, in: context, x: CGFloat(x + 2), y: CGFloat(y - 16 - 17 * line),
                         size: 12, gray: line == 0 ? 0.95 : 0.7)
                 }
+                context.restoreGState()
             }
             guard let image = context.makeImage() else {
                 throw CorpusError.badImage("a sheet page")

@@ -24,7 +24,16 @@
 #                                                into folder (default .build/visualizer-corpus/clips)
 #   ./scripts/visualizer-corpus picture-baseline sheets|full [id...]
 #                                                the depth twice and with a second seed; records
-#                                                its figures and noise floor in the baseline
+#                                                its figures and noise floor in the baseline;
+#                                                for the sheets, the judge's control pairs too
+#   ./scripts/visualizer-corpus controls [id...] the control pairs again from the last sheets
+#                                                baseline, in .build/visualizer-corpus/controls/
+#   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
+#                                                the next track's, in .build/visualizer-corpus/lane/
+#   ./scripts/visualizer-corpus remote <host> sheets|full <id...>
+#                                                the lane, then that depth on another Mac through
+#                                                scripts/remote, its results back under
+#                                                .build/remote/<host>/visualizer-corpus/; never music
 # The GPU runs take the GPU lock. VISUALIZER_CORPUS_OUT, VISUALIZER_CORPUS_SEED=second,
 # VISUALIZER_CORPUS_MOMENTS and VISUALIZER_CORPUS_SECONDS pass through: a before and after pair
 # is `sheets` into one folder, then, after the change, `sheets` with VISUALIZER_CORPUS_OUT another
@@ -36,7 +45,8 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
-    "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" >&2
+    "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
+    "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
 }
 
@@ -72,12 +82,12 @@ case "${1-}" in
       chmod a-w "$copy"
     done <.build/visualizer-corpus/copy-list.tsv
     ;;
-  timeline | baseline)
+  timeline | baseline | lane)
     mode=$1
     shift
     corpus "$mode" "$@"
     ;;
-  sheets | full)
+  sheets | full | controls)
     mode=$1
     shift
     render "$mode" "$@"
@@ -86,6 +96,17 @@ case "${1-}" in
     [ $# -ge 2 ] || usage
     VISUALIZER_CORPUS_CLIPS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2") \
       VISUALIZER_CORPUS_CLIP_FOLDER=${3:-} render clips
+    ;;
+  remote)
+    [ $# -ge 4 ] || usage
+    host=$2 mode=$3
+    shift 3
+    corpus lane "$@"
+    backs=(--back "visualizer-corpus/picture-$mode.txt")
+    for id in "$@"; do backs+=(--back "visualizer-corpus/$id/$mode"); done
+    ./scripts/remote --send visualizer-corpus/lane "${backs[@]}" "$host" \
+      VISUALIZER_CORPUS_RENDER="$mode" VISUALIZER_CORPUS_TRACKS="$(IFS=, && echo "$*")" \
+      VISUALIZER_CORPUS_LANE=.build/visualizer-corpus/lane ./scripts/test --filter CorpusRenderTests
     ;;
   picture-baseline)
     [ $# -ge 2 ] || usage
