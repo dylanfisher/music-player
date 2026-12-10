@@ -697,23 +697,29 @@ import simd
         var orders: [Float] = []
         let fps = 60.0
         // Past two sections of 64 beats at 138 BPM, so each mood is seen.
+        // Each batch's Metal objects are freed in its own pool: kept to the end, the readbacks'
+        // and command buffers' grew the test past 8 GB.
         for batch in 0..<Int(150 * fps / 30) {
-            let commands = try #require(made.makeCommandBuffer())
-            for step in 0..<30 {
-                let time = Double(batch * 30 + step) / fps
-                let features = shaping.features(
-                    live: DirectorTests.hard(time), mode: .live,
-                    smoothingSeconds: made.tuning[.audioSmoothing], dt: 1 / fps)
-                made.encodeStep(features: features, dt: Float(1 / fps), on: commands)
-            }
-            commands.commit()
-            commands.waitUntilCompleted()
-            if Double(batch * 30) / fps > 20 {
-                let occupancy = try made.readOccupancy()
-                samples.append(occupancy)
-                if made.director.looks.shape.takeover == 0 {
-                    framed.append(occupancy)
-                    if batch % 4 == 0 { orders.append(try SwarmRendererTests.polarisation(made)) }
+            try autoreleasepool {
+                let commands = try #require(made.makeCommandBuffer())
+                for step in 0..<30 {
+                    let time = Double(batch * 30 + step) / fps
+                    let features = shaping.features(
+                        live: DirectorTests.hard(time), mode: .live,
+                        smoothingSeconds: made.tuning[.audioSmoothing], dt: 1 / fps)
+                    made.encodeStep(features: features, dt: Float(1 / fps), on: commands)
+                }
+                commands.commit()
+                commands.waitUntilCompleted()
+                if Double(batch * 30) / fps > 20 {
+                    let occupancy = try made.readOccupancy()
+                    samples.append(occupancy)
+                    if made.director.looks.shape.takeover == 0 {
+                        framed.append(occupancy)
+                        if batch % 4 == 0 {
+                            orders.append(try SwarmRendererTests.polarisation(made))
+                        }
+                    }
                 }
             }
         }
