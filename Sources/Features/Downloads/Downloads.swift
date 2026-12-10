@@ -239,7 +239,8 @@ package final class Downloads {
     var idlePass: AutoUpgrades.IdlePass?
     /// The releases whose snapshot couldn't be built, left until the session stops.
     var unqueueable: Set<Int> = []
-    /// The clock the misses are dated by; tests stand in for it.
+    /// The clock the misses, and the rows of a session started after it's set, are dated by;
+    /// tests stand in for it.
     var now: () -> Date = Date.init
     /// The albums the upgrader may queue, read from the index off the main thread; tests
     /// stand in for it.
@@ -277,7 +278,7 @@ package final class Downloads {
     /// Starts polling with `setup`, in place of any session before it.
     package func start(_ setup: Setup) {
         stop()
-        let model = DownloadsModel(service: setup.service, machine: setup.machine)
+        let model = DownloadsModel(service: setup.service, machine: setup.machine, now: now)
         let session = Session(setup, model: model)
         self.session = session
         model.changed = { [weak self] in self?.refresh() }

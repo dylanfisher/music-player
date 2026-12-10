@@ -46,8 +46,11 @@ func job(
 
 /// A clock whose sleeps wait until a test moves it on.
 final class FakeClock: @unchecked Sendable {
+    /// Where every clock starts: hours after the base job's last change.
+    static let start: TimeInterval = 1_794_100_000
+
     private let lock = NSLock()
-    private var time: TimeInterval = 1_794_100_000
+    private var time = FakeClock.start
     private var sleepers:
         [Int: (deadline: TimeInterval, wake: CheckedContinuation<Void, any Error>)] =
             [:]

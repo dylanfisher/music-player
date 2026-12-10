@@ -13,7 +13,8 @@ import Testing
 private struct NoFolder: Error {}
 
 /// Downloads started on `service`, with its first poll taken, a staging folder that is there
-/// only if `places` says so, and an index `prepare` has written to before the start.
+/// only if `places` says so, and an index `prepare` has written to before the start. Its clock
+/// is pinned to `FakeClock.start`, so an imported job stays listed whatever today's date is.
 @MainActor
 func started(
     _ service: DownloadsService, statusBarShown: Bool = false, share: String? = nil,
@@ -26,6 +27,7 @@ func started(
     let database = folder.appendingPathComponent("library.sqlite", isDirectory: false)
     try prepare(LibraryIndex(at: database))
     let downloads = Downloads()
+    downloads.now = { Date(timeIntervalSince1970: FakeClock.start) }
     downloads.setStatusBarShown(statusBarShown)
     downloads.start(
         Downloads.Setup(
