@@ -42,9 +42,9 @@ public struct LiveFeatures: Sendable, Equatable {
     /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
     var vocal: VocalFeatures = .zero
     /// Live hi-hat and high-frequency percussive accent features.
-    var accents: AccentFeatures = .zero
+    public var accents: AccentFeatures = .zero
     /// Live acid filter-sweep and persistent synth motif features.
-    var synth: SynthFeatures = .zero
+    public var synth: SynthFeatures = .zero
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,

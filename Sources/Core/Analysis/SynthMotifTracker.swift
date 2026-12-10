@@ -2,15 +2,15 @@ import Accelerate
 import Foundation
 
 /// Live acid filter-sweep and persistent repeating synth motif features for one frame (ADR 0261).
-struct SynthFeatures: Sendable, Equatable {
+public struct SynthFeatures: Sendable, Equatable {
     /// Log-scaled frequency (0 to 1 over 200 Hz–4.5 kHz) of the sharpest resonant filter peak.
     var acidFrequency: Float
     /// Peak-to-local-floor sharpness (0 to 1) of the resonant filter peak.
-    var acidResonance: Float
+    public var acidResonance: Float
     /// Signed rate of resonant frequency change (-1 to +1; positive = sweeping up).
     var acidSweepVelocity: Float
     /// Confidence (0 to 1) that a persistent narrowband synth motif is present.
-    var motifConfidence: Float
+    public var motifConfidence: Float
     /// Log-scaled frequency (0 to 1 over 150 Hz–5 kHz) of the persistent synth motif.
     var motifFrequency: Float
     /// Tonal prominence / sharpness (0 to 1) of the persistent synth motif.
@@ -18,7 +18,7 @@ struct SynthFeatures: Sendable, Equatable {
     /// Pulse (0 to 1) firing when the persistent synth shifts cleanly to a new note/frequency.
     var motifChanged: Float
 
-    static let zero = SynthFeatures(
+    public static let zero = SynthFeatures(
         acidFrequency: 0, acidResonance: 0, acidSweepVelocity: 0,
         motifConfidence: 0, motifFrequency: 0, motifResonance: 0, motifChanged: 0)
 }

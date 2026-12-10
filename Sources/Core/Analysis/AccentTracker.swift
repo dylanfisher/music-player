@@ -2,15 +2,15 @@ import Accelerate
 import Foundation
 
 /// Live hi-hat and high-frequency percussive accent features for one frame (ADR 0261).
-struct AccentFeatures: Sendable, Equatable {
+public struct AccentFeatures: Sendable, Equatable {
     /// Sharp pulse (0 to 1) firing on high-frequency percussive transients (5–14 kHz).
-    var hiHatPulse: Float
+    public var hiHatPulse: Float
     /// Recent high-frequency percussive hit rate in hits per second.
-    var hiHatRate: Float
+    public var hiHatRate: Float
     /// How much the latest hit stood out above recent high-band hits (0 to 1), decaying after.
-    var accentStrength: Float
+    public var accentStrength: Float
 
-    static let zero = AccentFeatures(hiHatPulse: 0, hiHatRate: 0, accentStrength: 0)
+    public static let zero = AccentFeatures(hiHatPulse: 0, hiHatRate: 0, accentStrength: 0)
 }
 
 /// Tracks sharp high-frequency percussive transients (5–14 kHz) and periodic accent strength
