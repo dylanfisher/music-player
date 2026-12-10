@@ -47,9 +47,8 @@ enum CorpusFull {
                 }
                 if let image = grid.image {
                     picture.add(
-                        PictureDescriptors(
-                            pixels: image, width: PictureDescriptors.width,
-                            height: PictureDescriptors.height))
+                        pixels: image, width: PictureDescriptors.width,
+                        height: PictureDescriptors.height)
                 }
             })
         let onsets = PictureFollowsMusic.onsets(Array(heard.prefix(last ?? .max)))

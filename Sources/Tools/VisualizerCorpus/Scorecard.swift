@@ -33,6 +33,7 @@ enum Scorecard {
         case lit = "lit share"
         case white = "white share"
         case focus = "focus share"
+        case fog
         case flashes = "flashes a minute"
         case uncausedFlashes = "uncaused flashes a minute"
         case uncausedRuns = "uncaused flash runs"

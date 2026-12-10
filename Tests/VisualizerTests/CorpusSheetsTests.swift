@@ -70,6 +70,12 @@ struct CorpusSheetsTests {
         #expect(causes.contains { $0.kind == .hit })
         #expect(result.row["sheets lit share"] != nil)
         #expect(result.row["sheets colorfulness"] != nil)
+        #expect(result.row["sheets fog"] != nil)
+        // Each still's fog, in its last column.
+        #expect(
+            index.split(separator: "\n").dropFirst().allSatisfy {
+                Double($0.split(separator: "\t").last!) != nil
+            })
 
         // The judge's controls from these stills, standing in for a baseline's first run and
         // its repeat; with no second seed's run, a same pair and a planted one a still.

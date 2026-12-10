@@ -189,6 +189,20 @@ the prefix `sheets `. One line each:
 - **lit:** the mean share of grid cells brighter than 0.02 relative luminance.
 - **white:** the mean share of pixels with a channel at 0.9 or more, the clipped look.
 - **focus:** the share of the frame's light in its brightest tenth of cells; low is a haze.
+- **fog** (quality round 1): on the reduced frame, (1 − the coefficient of variation of L*'s
+  means over a 16×9 grid, floored at 0) × (1 − the share of pixels truly black, relative
+  luminance under 0.0028, the clip rubric's floor of 24 in video range's 16–235). It names the
+  critics' top round-0 finding, grain or haze from edge to edge with no form, focal point or
+  black, which white share and focus only came near. Read on each still (`stills.tsv`'s `fog`)
+  and on the full run's frame every 2 s. Proved on round 0's critics' stills: it ranks 129 of
+  the 133 stills they named fog (97%) above all 15 named good; the good reach 0.18 (15 at 14 s,
+  a receding point grid) and the band is **0–0.2**. It misses dim fog that is mostly black
+  (19 at 71.8 s, 0.007; 16 at 129 s, 0.13) and fog with a faint structure (17 at 261 s, 04 at
+  1804 s, 0.16–0.17); and a lattice of points evenly over black scores near the band's top
+  (03 at 1186 and 1229 s, 0.09). Its noise, on the round-0 sheets' track means: rerun at most
+  0.044 (03, a drone); second seed at most 0.155, median 0.073. The dark share (L* under 0.1)
+  in place of true black missed dim felt (18 at 77.5 s) and ranked 95%; black share under 5%
+  alone, the rubric's own fog test, ranks 50%.
 - **uncaused flashes a minute** and **uncaused flash runs:** below.
 - **The motion curve** m(t) is the mean absolute change of the grid's cells from one frame to
   the next, scaled to 60 frames a second.

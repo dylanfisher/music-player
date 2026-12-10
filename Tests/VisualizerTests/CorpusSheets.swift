@@ -125,6 +125,7 @@ enum CorpusSheets {
         var thumbs: [Int: CGImage] = [:]
         var stills: [Int: CGImage] = [:]
         var descriptors: [Int: PictureDescriptors] = [:]
+        var fog: [Int: Double] = [:]
         var drawnLooks: [Int: String] = [:]
         // The render's own looks still short of their stills, by the frame each started on,
         // and those that held to theirs.
@@ -146,8 +147,12 @@ enum CorpusSheets {
                     drawnLooks[frame] = TimelineRecorder.label(
                         render.renderer.director.trace(direction))
                 }
+                let reduced = try render.reducedImage()
                 descriptors[frame] = PictureDescriptors(
-                    pixels: try render.reducedImage(), width: PictureDescriptors.width,
+                    pixels: reduced, width: PictureDescriptors.width,
+                    height: PictureDescriptors.height)
+                fog[frame] = Fog.of(
+                    pixels: reduced, width: PictureDescriptors.width,
                     height: PictureDescriptors.height)
             },
             onStep: { frame, look in
@@ -190,7 +195,7 @@ enum CorpusSheets {
         }
         let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
         var sheet: [ContactSheet.Still] = []
-        var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\n"
+        var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\tfog\n"
         for (number, still) in planned.enumerated() {
             guard let image = stills[still.still] else {
                 throw CorpusError.badRender("no still at \(still.seconds) s")
@@ -218,6 +223,7 @@ enum CorpusSheets {
                 + [
                     still.moment.kind.rawValue, label, drawnLooks[still.still] ?? "-",
                     still.moment.look, still.moment.section, still.moment.leads,
+                    fog[still.still].map { String(format: "%.3f", $0) } ?? "-",
                 ].joined(separator: "\t") + "\n"
             try writeStrip(
                 still, name: name, thumbs: thumbs, grids: grids, title: title,
@@ -244,6 +250,11 @@ enum CorpusSheets {
             Scorecard.sheetsPrefix + Scorecard.Figure.focus.rawValue:
                 atStills.reduce(0) { $0 + Double($1.focus) } / n,
         ]
+        let fogs = planned.compactMap { fog[$0.still] }
+        if !fogs.isEmpty {
+            row[Scorecard.sheetsPrefix + Scorecard.Figure.fog.rawValue] =
+                fogs.reduce(0, +) / Double(fogs.count)
+        }
         let mean = PictureDescriptors.mean(planned.compactMap { descriptors[$0.still] })
         if let mean { row.merge(Scorecard.row(mean, prefix: Scorecard.sheetsPrefix)) { $1 } }
         return Result(

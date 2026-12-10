@@ -5,6 +5,9 @@ import Foundation
 /// guesses against collapse, to be read against the noise floor and moved by the rounds.
 extension Scorecard {
     static let sheetsPrefix = "sheets "
+    /// The fog figure's band: the round-0 critics' good stills all fall in it (the highest,
+    /// 0.18, a receding point grid), and 129 of their 133 fog stills above it.
+    static let fogBand = 0.0...0.2
 
     /// The picture's figures, the full run's then the sheets'.
     static let picture =
@@ -15,6 +18,7 @@ extension Scorecard {
         Definition(figure: .lit, side: .picture, band: always(0.02...0.8)),
         Definition(figure: .white, side: .picture, band: calm(0...0.01, else: 0...0.05)),
         Definition(figure: .focus, side: .picture, band: always(0.2...0.95)),
+        Definition(figure: .fog, side: .picture, band: always(fogBand)),
         Definition(figure: .flashes, side: .picture, band: always(nil)),
         Definition(figure: .uncausedFlashes, side: .picture, band: always(0...1)),
         Definition(figure: .uncausedRuns, side: .picture, band: always(0...0)),
@@ -56,6 +60,7 @@ extension Scorecard {
                 figure: .white, side: .picture, band: calm(0...0.01, else: 0...0.05), prefix: prefix
             ),
             Definition(figure: .focus, side: .picture, band: always(0.2...0.95), prefix: prefix),
+            Definition(figure: .fog, side: .picture, band: always(fogBand), prefix: prefix),
         ]
     }
 

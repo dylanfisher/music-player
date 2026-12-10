@@ -2,13 +2,14 @@ import Analysis
 import Foundation
 
 /// What a full render keeps of each frame for the picture's figures (ADR 0273): the flashes,
-/// the motion curve, the lit, white and focus shares, the descriptors of a frame now and then,
+/// the motion curve, the lit, white and focus shares, the descriptors and fog of a frame now and then,
 /// and the GPU's time. It holds a few numbers a frame, so a track of any length fits.
 struct PictureRun {
     let framesPerSecond: Double
     private(set) var flashes: FlashFinder
     private(set) var curve: MotionCurve
     private(set) var descriptors: [PictureDescriptors] = []
+    private(set) var fog: [Double] = []
     private(set) var gpuMilliseconds: [Double] = []
     private var lit = 0.0
     private var white = 0.0
@@ -30,7 +31,11 @@ struct PictureRun {
         frames += 1
     }
 
-    mutating func add(_ frame: PictureDescriptors) { descriptors.append(frame) }
+    /// A reduced frame, RGBA `pixels` `width` by `height`: its descriptors and its fog.
+    mutating func add(pixels: [Float], width: Int, height: Int) {
+        descriptors.append(PictureDescriptors(pixels: pixels, width: width, height: height))
+        fog.append(Fog.of(pixels: pixels, width: width, height: height))
+    }
     mutating func add(gpuMilliseconds ms: Double) { gpuMilliseconds.append(ms) }
 
     /// What a finished run gives besides its row: the flicker test and the picture following the
@@ -76,6 +81,7 @@ struct PictureRun {
             figures[.followsMargin] = follows.peak - nullFollows.peak
             figures[.onsetsMovedMargin] = follows.onsetsMoved - nullFollows.onsetsMoved
         }
+        if !fog.isEmpty { figures[.fog] = fog.reduce(0, +) / Double(fog.count) }
         if !gpuMilliseconds.isEmpty {
             figures[.gpuMean] = gpuMilliseconds.reduce(0, +) / Double(gpuMilliseconds.count)
             figures[.gpuWorst] = gpuMilliseconds.max()

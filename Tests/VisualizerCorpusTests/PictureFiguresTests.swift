@@ -119,6 +119,27 @@ struct PictureFiguresTests {
         #expect(spot.offset > 0.3)
     }
 
+    /// Haze from edge to edge is fog, dim or bright; a form on black, a lattice of points on
+    /// black and a black frame are not, and grain with black between its strokes is less.
+    @Test func fogIsEvenLightWithNoBlack() {
+        func fog(_ at: (Int, Int) -> SIMD3<Float>) -> Double {
+            Fog.of(pixels: Self.pixels(160, 90, at), width: 160, height: 90)
+        }
+        let haze = fog { x, y in SIMD3(repeating: 0.15 + 0.05 * Float((x * 7 + y * 13) % 3)) }
+        #expect(haze > 0.8)
+        #expect(fog { _, _ in SIMD3(0.012, 0.004, 0.002) } > 0.8)  // dim brown felt
+        #expect(fog { _, _ in .zero } == 0)
+        let disc = fog { x, y in
+            let (dx, dy) = (Float(x - 80), Float(y - 45))
+            return dx * dx + dy * dy < 900 ? SIMD3(repeating: 0.5) : .zero
+        }
+        #expect(Scorecard.fogBand.contains(disc))
+        let lattice = fog { x, y in x % 10 == 0 && y % 10 == 0 ? SIMD3(repeating: 0.8) : .zero }
+        #expect(Scorecard.fogBand.contains(lattice))
+        let grain = fog { x, y in (x + y) % 2 == 0 ? SIMD3(repeating: 0.2) : .zero }
+        #expect(grain > Scorecard.fogBand.upperBound && grain < haze)
+    }
+
     @Test func theNearestDistanceFindsTheTwoTracksThatLookAlike() {
         let a = PictureDescriptors(values: [10, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
         let b = PictureDescriptors(values: [10.5, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
