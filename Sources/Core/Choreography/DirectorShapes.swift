@@ -3,6 +3,18 @@ import Foundation
 /// The shape library's drive for `Director` (ADR 0260), apart so the director's step stays
 /// short.
 extension Director {
+    /// The beats a shape holds once its look starts, so its showing lasts the 8 beats it needs
+    /// to count as shown, and a beat for its look's ease (99u's Time on shape).
+    static let shapeFloorBeats: Float = 9
+
+    /// Whether a shape's showing is younger than `shapeFloorBeats`: live bursts, comets,
+    /// macro-events, takeovers, camera cuts and changes of look wait for it or pick another
+    /// moment. A planned drop, a hand's pick and a new track still come at once (rule 3).
+    var holdsShape: Bool {
+        looks.look.formation.shapeKind != .none
+            && sinceLook < Self.shapeFloorBeats * clock.beatSeconds
+    }
+
     /// Steps `shapes` a frame on what the director heard and planned, writes the shapes'
     /// phase, twist, pump and spin to `direction`, and `look` with the variants it drew.
     mutating func driveShapes(

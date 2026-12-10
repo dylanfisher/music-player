@@ -107,7 +107,7 @@ extension Director {
             FieldTakeover.Moment(
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
-                isIdle: isIdle, blocked: holdsCadence(direction), dt: dt),
+                isIdle: isIdle, blocked: holdsCadence(direction) || holdsShape, dt: dt),
             chance: macro.isActive ? 0 : orchestrator.current(base: base).fieldTakeovers,
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }

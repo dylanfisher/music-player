@@ -68,7 +68,7 @@ package struct Director {
     package var shapes = ShapeDrive()
     package var cameraAlong: Float = 1
     /// Seconds since the last change of look.
-    private var sinceLook: Float = 0
+    private(set) var sinceLook: Float = 0
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts.
     private(set) var phraseBeats = PhraseLength.beats16.beats
@@ -425,7 +425,8 @@ package struct Director {
         let vouched =
             !planning || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
         func mayBurst() -> Bool {
-            guard !isIdle, !macro.isActive, sinceBurst >= Float(Self.burstBeats) * beat else {
+            guard !isIdle, !macro.isActive, !holdsShape, sinceBurst >= Float(Self.burstBeats) * beat
+            else {
                 return false
             }
             guard vouched else {
@@ -503,7 +504,7 @@ package struct Director {
             }
         case .surge:
             event = event ?? .cue(.surge)
-            if intense && !macro.isActive { fire(.comet, why: "surge") }
+            if intense && !macro.isActive && !holdsShape { fire(.comet, why: "surge") }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
             character.startOver()
@@ -544,7 +545,8 @@ package struct Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
                 fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
-            chance: shown.calm >= LookDirector.calmLooks ? 0 : orchestratedNow.macroEvents)
+            chance: shown.calm >= LookDirector.calmLooks || holdsShape
+                ? 0 : orchestratedNow.macroEvents)
         if let text = gathered.note { note(text) }
         direction.macro = gathered.frame
         if gathered.frame.release > 0, direction.burst == 0 { burst(.macro) }
@@ -571,7 +573,7 @@ package struct Director {
         // changes it.
         if let index = planned.entered,
             plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
-            sinceLook >= Float(Self.barBeats) * beat
+            sinceLook >= Float(Self.barBeats) * beat, !holdsShape
         {
             changeLook(.section, over: lookEase, base: base)
             event = event ?? .look(looks.look.formation)
@@ -590,6 +592,9 @@ package struct Director {
                 let calm = traits.calm > LookDirector.calmLooks
                 changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
+            } else if holdsShape || macro.isActive {
+                // A shape that hasn't shown long enough to count keeps its look, and none
+                // starts under a macro-event, which would break its showing at once.
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's
                 // rate: hard music one axis, the rest its formation.
@@ -625,7 +630,8 @@ package struct Director {
                         let choices =
                             isIdle
                             ? Self.idleEvents
-                            : intense && !planning ? Self.phraseEvents : Self.gentleEvents
+                            : intense && !planning && !holdsShape
+                                ? Self.phraseEvents : Self.gentleEvents
                         let kind = Self.held(
                             planning && intense && opens && lastPhrase != .comet
                                 ? .comet : random.pick(from: choices, avoiding: lastPhrase),
@@ -648,7 +654,7 @@ package struct Director {
         // A calm look holds no longer than the hold, then part of it changes by a slow fade:
         // never inside the last change's fade, nor where a section's change is due within it.
         let calmFade = base.float(.ambientFade)
-        if Ambience.isCalm(traits.calm),
+        if Ambience.isCalm(traits.calm), !holdsShape,
             sinceLook >= max(ambience.frame.hold, calmFade + Self.driftMargin),
             !(planning
                 && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
@@ -659,7 +665,7 @@ package struct Director {
         }
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
-            if intense {
+            if intense && !holdsShape {
                 fire(.comet, why: "unclump")
                 event = .unclump(.comet)
             } else {
@@ -919,7 +925,8 @@ package struct Director {
                 sectionStart: planned.entered != nil,
                 burst: direction.burst > 0 || direction.comet > 0,
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-                hardness: shown.hardness, calm: shown.calm), rate: base.float(.cameraCuts))
+                holding: holdsShape, hardness: shown.hardness, calm: shown.calm),
+            rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue

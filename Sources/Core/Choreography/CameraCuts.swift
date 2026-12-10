@@ -39,6 +39,8 @@ package struct CameraCuts {
         package var burst = false
         var beatsSinceBurst = Float.infinity
         var preparation: Float = 0
+        /// A shape's showing is younger than it needs to count (99u's Time on shape).
+        var holding = false
         /// The track's hardness and calm, as shown.
         package var hardness: Float = 0
         package var calm: Float = 0
@@ -167,7 +169,7 @@ package struct CameraCuts {
         cutting += ((isHard ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
         let blocked =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
-            || moment.preparation >= Self.preparing
+            || moment.preparation >= Self.preparing || moment.holding
 
         if blocked || !isHard { endSequence() }
 
