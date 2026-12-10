@@ -121,27 +121,34 @@ struct TileHarness {
     }
 
     /// The scene `kind`'s lines make, one per `(from, to)` pair in pixels, over `dt` seconds:
-    /// the rgb light of every pixel, rows from the top, and the total of it.
+    /// the rgb light of every pixel, rows from the top, and the total of it. With `share`, the
+    /// trails' first identity and count, each line's identity is its index and only the share
+    /// trails; without, every line trails.
     func run(
         _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
-        entries: Int = 4096
+        entries: Int = 4096, share: SIMD2<UInt32>? = nil
     ) throws -> (pixels: [Float], total: Float) {
         try run(
             kind, world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
-            viewProjection: simd_float4x4(1), entries: entries)
+            viewProjection: simd_float4x4(1), entries: entries, share: share)
     }
 
     /// As above for lines between world positions, seen through `viewProjection`.
     func run(
         _ kind: LineTiles.Kind, world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
-        viewProjection: simd_float4x4, entries: Int = 4096
+        viewProjection: simd_float4x4, entries: Int = 4096, share: SIMD2<UInt32>? = nil
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
             device: device, library: library, particles: lines.count, kind: kind)
         try tiles.resizeList(entries: entries)
         var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
         let positions = try buffer(lines.map { $0.to })
-        let previous = try buffer(lines.map { $0.from })
+        let previous = try buffer(
+            lines.enumerated().map { index, line in
+                var from = line.from
+                if share != nil { from.w = Float(index) }
+                return from
+            })
         let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
@@ -155,7 +162,7 @@ struct TileHarness {
             particles: (positions, velocities, previous, lights),
             slots: try identities(lines.count), count: lines.count,
             width: width, height: height,
-            range: kind == .trails ? SIMD2(0, UInt32(lines.count)) : .zero,
+            range: kind == .trails ? share ?? SIMD2(0, UInt32(lines.count)) : .zero,
             trails: kind == .trails ? trails : nil)
         commands.commit()
         commands.waitUntilCompleted()

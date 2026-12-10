@@ -108,47 +108,55 @@ extension FlockShaders {
                                const device half4 *lights [[buffer(5)]],
                                device TileLine *lines [[buffer(6)]],
                                device atomic_uint *counts [[buffer(7)]],
+                               constant uint &tileCount [[buffer(11)]],
                                constant uint &lineCount [[buffer(13)]],
                                uint index [[thread_position_in_grid]]) {
-            if (index >= lineCount) return;
             uint id = index;
             uint drawn = uint(u.grid.w);
-            if ((uint(previous[id].w) + drawn - range.x) % drawn >= range.y) {
-                lines[index].color = half4(0.0h);
-                return;
-            }
-            float4 stored = positions[id];
-            float speed = length(velocities[id].xyz);
-            float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
-                * exp2(-u.trail.z * fract(stored.w * 6151.0));
-            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
-            float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
             TileLine line;
             line.color = half4(0.0h);
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
-            if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
-                float pixels = length(scenePixel(head, u) - scenePixel(tail, u));
-                // A segment longer than a streak is a jump, a respawn or a takeover, not a
-                // trail: it draws nothing, as in `trailVertex`.
-                if (pixels <= largestSprite) {
-                    float along = easeLine(head, tail, u.motion.x * stillSpeed, u);
-                    line.head = scenePixel(head, u);
-                    line.tail = scenePixel(tail, u);
-                    int2 passed = centersPassed(line);
-                    int steps = passed.y - passed.x + 1;
-                    if (steps <= 0 || along == 0.0) {
-                        line.tail = line.head;
-                        steps = 1;
+            if (index < lineCount && (uint(previous[id].w) + drawn - range.x) % drawn < range.y) {
+                float4 stored = positions[id];
+                float speed = length(velocities[id].xyz);
+                float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
+                    * exp2(-u.trail.z * fract(stored.w * 6151.0));
+                float4 head = u.viewProjection * float4(stored.xyz, 1.0);
+                float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
+                if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {
+                    float pixels = length(scenePixel(head, u) - scenePixel(tail, u));
+                    // A segment longer than a streak is a jump, a respawn or a takeover, not a
+                    // trail: it draws nothing, as in `trailVertex`.
+                    if (pixels <= largestSprite) {
+                        float along = easeLine(head, tail, u.motion.x * stillSpeed, u);
+                        line.head = scenePixel(head, u);
+                        line.tail = scenePixel(tail, u);
+                        int2 passed = centersPassed(line);
+                        int steps = passed.y - passed.x + 1;
+                        if (steps <= 0 || along == 0.0) {
+                            line.tail = line.head;
+                            steps = 1;
+                        }
+                        float laid = weight * trailLight(pixels, u) / float(steps);
+                        line.color = drawsDark(stored.w, u)
+                            ? half4(0.0h, 0.0h, 0.0h, half(-darkLight * laid))
+                            : half4(half3(float3(lights[id].rgb) * (u.look.x * laid)), 1.0h);
+                        if (line.color.w != 0.0h) countLine(line, counts, u);
                     }
-                    float laid = weight * trailLight(pixels, u) / float(steps);
-                    line.color = drawsDark(stored.w, u)
-                        ? half4(0.0h, 0.0h, 0.0h, half(-darkLight * laid))
-                        : half4(half3(float3(lights[id].rgb) * (u.look.x * laid)), 1.0h);
-                    if (line.color.w != 0.0h) countLine(line, counts, u);
                 }
             }
-            lines[index] = line;
+            // Only the lines that light anything are kept, packed, one atomic a SIMD group, at
+            // the count past the tiles', which the list's dispatch reads.
+            uint kept = line.color.w != 0.0h ? 1u : 0u;
+            uint before = simd_prefix_exclusive_sum(kept);
+            uint group = simd_sum(kept);
+            uint base = 0u;
+            if (group > 0u && simd_is_first()) {
+                base = atomic_fetch_add_explicit(&counts[tileCount], group, memory_order_relaxed);
+            }
+            base = simd_broadcast_first(base);
+            if (kept != 0u) lines[base + before] = line;
         }
 
         // The tiles' counts made into where each tile's list starts, by one threadgroup: each
@@ -163,7 +171,14 @@ extension FlockShaders {
                              device uint *starts [[buffer(10)]],
                              constant uint &tileCount [[buffer(11)]],
                              device uint *total [[buffer(12)]],
+                             device uint *packed [[buffer(16)]],
                              uint lane [[thread_position_in_threadgroup]]) {
+            if (lane == 0u) {
+                // The trails' list's threadgroups, for the lines their bin packed.
+                packed[0] = (counts[tileCount] + tileThreads - 1u) / tileThreads;
+                packed[1] = 1u;
+                packed[2] = 1u;
+            }
             threadgroup uint sums[\(LineTiles.scanThreads)];
             uint run = (tileCount + \(LineTiles.scanThreads)u - 1u) / \(LineTiles.scanThreads)u;
             uint first = lane * run;

@@ -805,6 +805,16 @@ two runs of atomics fell on one cache line. The fixture was recorded with the pl
 thread a sample reading the sorted buffers at random in place of writing at random, made moot
 by the compute splat before it was measured.
 
+**Kept: the trails' lines packed.** Since the sort, the slow trails' bin looks at every
+particle for the trailing share, wrote a dark line for each of the rest, and the list read all
+2M lines back. Now the bin keeps only the lines that light anything, packed by one atomic a
+SIMD group at a count past the tiles' counts; the scan sizes the list's dispatch from that
+count, an indirect dispatch, so the list reads the packed lines alone. The tiles add whole
+numbers, so the trails are the same to the bit: `theTrailingShareLaysDownWhatItsLinesDoAlone`
+lays a share that wraps past the last identity down beside its lines alone. Calm, the one state
+with trails, against the baseline, three runs: 7.91 to 7.66 ms and 9.26 to 9.02 (the trails'
+bin 0.63 to 0.48, their list 0.19 to 0.14); the others within 0.03.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

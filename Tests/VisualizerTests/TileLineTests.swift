@@ -154,6 +154,25 @@ import simd
         }
     }
 
+    /// The trailing share, a run of identities from a start that wraps past the last, lays
+    /// down to the bit what its lines lay down alone: the trails' bin packs the share's lines
+    /// and the list takes only those, runs of them in one tile among lines that don't trail.
+    @Test func theTrailingShareLaysDownWhatItsLinesDoAlone() throws {
+        let harness = try TileHarness(width: 100, height: 70)
+        let lines = (0..<600).map { index -> (SIMD2<Float>, SIMD2<Float>) in
+            let at = SIMD2<Float>(
+                5 + Float(index / 40 * 6 % 90) + Float(index % 7) * 0.4,
+                5 + Float(index / 40 * 4 % 60) + Float(index % 5) * 0.3)
+            return (at, at + SIMD2(1.5, 0.5))
+        }
+        let share = try harness.run(.trails, lines: lines, dt: 1.0 / 60, share: SIMD2(450, 300))
+        let trailing = lines.enumerated().filter { $0.offset >= 450 || $0.offset < 150 }
+        let alone = try harness.run(.trails, lines: trailing.map(\.element), dt: 1.0 / 60)
+        #expect(alone.total > 0)
+        let differ = zip(share.pixels, alone.pixels).filter { $0.bitPattern != $1.bitPattern }
+        #expect(differ.isEmpty, "\(differ.count) values differ")
+    }
+
     /// A faint trail count fades as an exponential, not a count a frame: 40 counts, faded by
     /// 0.98 a frame for 100 frames, hold about 40 * 0.98^100 = 5.3, where truncating leaves none.
     @Test func aFaintTrailFadesExponentially() throws {

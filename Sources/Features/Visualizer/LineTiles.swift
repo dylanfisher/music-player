@@ -46,6 +46,8 @@ final class LineTiles {
     /// The lines wanted in the lists at the last frame the GPU finished, which the list is
     /// grown to hold.
     private let total: MTLBuffer
+    /// The trails' list's threadgroups, which the scan writes for the lines the bin packed.
+    private let packed: MTLBuffer
     /// Set while the list couldn't be grown or the tiles couldn't be made, so the caller draws
     /// the lines as lines; for the status line.
     private(set) var problem: String?
@@ -97,6 +99,10 @@ final class LineTiles {
         }
         total.contents().storeBytes(of: 0, as: UInt32.self)
         self.total = total
+        guard let packed = device.makeBuffer(length: 12, options: .storageModePrivate) else {
+            throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
+        }
+        self.packed = packed
         self.particles = particles
         (lines, list) = try Self.buffers(device, particles, entriesALine: Self.entriesALine(kind))
     }
@@ -226,12 +232,13 @@ final class LineTiles {
             encoder.setBuffer(total, offset: 0, index: 12)
             encoder.setBytes(&lineCount, length: 4, index: 13)
             encoder.setBuffer(trails, offset: 0, index: 14)
+            encoder.setBuffer(packed, offset: 0, index: 16)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setTexture(scene, index: 0)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
             guard let blit = commands.makeBlitCommandEncoder() else { return false }
-            blit.fill(buffer: counts, range: 0..<Int(tileCount) * 4, value: 0)
+            blit.fill(buffer: counts, range: 0..<(Int(tileCount) + 1) * 4, value: 0)
             blit.endEncoding()
             return true
         }
@@ -248,6 +255,15 @@ final class LineTiles {
             guard kernel.groups.width > 0 else { return }
             encoder.setComputePipelineState(kernel.pipeline)
             let threads = kernel.name == "scan" ? Self.scanThreads : Self.tileThreads
+            if kind == .trails && kernel.name == "list" {
+                // Only the lines the bin packed, as many as it counted past the tiles'.
+                encoder.setBuffer(counts, offset: Int(tileCount) * 4, index: 13)
+                encoder.dispatchThreadgroups(
+                    indirectBuffer: packed, indirectBufferOffset: 0,
+                    threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+                encoder.setBytes(&lineCount, length: 4, index: 13)
+                return
+            }
             encoder.dispatchThreadgroups(
                 kernel.groups, threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
         }
@@ -283,7 +299,7 @@ final class LineTiles {
         if size == (width, height) { return true }
         let side = Self.tileSide
         let tiles = ((width + side - 1) / side) * ((height + side - 1) / side)
-        counts = device.makeBuffer(length: tiles * 4, options: .storageModePrivate)
+        counts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         starts = device.makeBuffer(length: (tiles + 1) * 4, options: .storageModePrivate)
         if kind == .particles {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
