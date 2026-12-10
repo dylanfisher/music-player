@@ -5,10 +5,10 @@ import Testing
 
 /// The manifest, the corpus folder's proof and a missing track (ADR 0273).
 struct CorpusManifestTests {
-    @Test func theManifestLists21TracksWithWindows() throws {
+    @Test func theManifestLists28TracksWithWindows() throws {
         let manifest = try CorpusManifest.load()
-        #expect(manifest.tracks.count == 21)
-        #expect(Set(manifest.tracks.map(\.fileName)).count == 21)
+        #expect(manifest.tracks.count == 28)
+        #expect(Set(manifest.tracks.map(\.fileName)).count == 28)
         for track in manifest.tracks {
             #expect(!track.why.isEmpty, "\(track.id)")
             #expect(!track.windows.isEmpty, "\(track.id)")

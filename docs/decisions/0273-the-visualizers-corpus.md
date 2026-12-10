@@ -34,6 +34,21 @@ volume, since a share can be mounted elsewhere. The config also holds the two se
 nothing else of it is kept, and a parse error names the file, not its text. On 2026-12-10 every
 watched folder and the sync folder were on shares, and the folder is on the local disk.
 
+**Amended 2026-12-10: seven more tracks, 28 in all.** Of the 21 only Caspa's "Louder" and
+Goldie's "Inner City Life" were breaks and bass music, so the deep map's pulsing, joins and
+reverb (plan step 99v0c) would have shipped unmeasured on real music. The owner confirmed
+these on 2026-12-10, ids 22 to 28: Burial's "Archangel" (2-step, vinyl crackle, a large
+reverb), Ed Rush & Optical's "Mystery Machine" (a Reese bass), Daft Punk's "One More Time"
+(sidechain pumping), Kaito's "Release Your Body" (trance; whether it has a gated pad is
+unverified), Basic Channel's "Quadrant Dub I" (dub techno, a long reverb tail, 15.6 min), and
+"Chubrub" and "Full Force", two consecutive tracks of Ed Rush & Optical's mixed CD Fabriclive
+82, kept as a pair: the first's `runsInto` names the second, as Floyd's pair does, so the join
+of a DJ mix can be tested. Their windows were picked from the cached maps, not by listening.
+Their features took 1,136 s of cores, 5.3 min side by side; their baseline was recorded with
+`baseline` over those ids only, which leaves the other tracks' figures as they were.
+An eighth, Excision's one-file 92-minute Shambhala 2009 mix, was copied but held out of the
+manifest by the orchestrator; its copy stays in the folder, unread by any run.
+
 **A missing track fails the run** with its id and path. Nothing is skipped with a note.
 
 AGENTS.md's boundary names the copy: it reads the library, as the Discogs survey's runs do, and

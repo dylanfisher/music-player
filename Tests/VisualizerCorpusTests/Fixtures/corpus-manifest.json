@@ -379,6 +379,168 @@
           "why": "the guitar solo"
         }
       ]
+    },
+    {
+      "id": "22-burial-archangel",
+      "source": "Burial/Untrue/02 Archangel.flac",
+      "why": "Burial's \"Archangel\": 2-step drums over vinyl crackle and a large reverb; the map finds no beat grid in its swing.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 20.0,
+          "seconds": 8.0,
+          "why": "crackle and the voice before the beat"
+        },
+        {
+          "startSeconds": 112.0,
+          "seconds": 8.0,
+          "why": "the beat back after the build"
+        },
+        {
+          "startSeconds": 230.0,
+          "seconds": 8.0,
+          "why": "the reverb tail into silence"
+        }
+      ]
+    },
+    {
+      "id": "23-edrush-mystery-machine",
+      "source": "Ed Rush & Optical/Wormhole/1-01 Mystery Machine.flac",
+      "why": "Ed Rush & Optical's \"Mystery Machine\": techstep at 170 BPM on a Reese bass.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 46.0,
+          "seconds": 8.0,
+          "why": "the drop, the Reese in"
+        },
+        {
+          "startSeconds": 295.0,
+          "seconds": 8.0,
+          "why": "the breakdown"
+        },
+        {
+          "startSeconds": 317.0,
+          "seconds": 8.0,
+          "why": "the second drop"
+        }
+      ]
+    },
+    {
+      "id": "24-daft-punk-one-more-time",
+      "source": "daft punk/Discovery/01 One More Time.mp3",
+      "why": "Daft Punk's \"One More Time\": house whose pads and voice duck under each kick, the sidechain pumping.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 70.0,
+          "seconds": 8.0,
+          "why": "the pumping groove at full"
+        },
+        {
+          "startSeconds": 145.0,
+          "seconds": 8.0,
+          "why": "the beatless breakdown"
+        },
+        {
+          "startSeconds": 260.0,
+          "seconds": 8.0,
+          "why": "the groove back"
+        }
+      ]
+    },
+    {
+      "id": "25-kaito-release-your-body",
+      "source": "Kaito/Special Life/01 Release Your Body.flac",
+      "why": "Kaito's \"Release Your Body\": trance at 127 BPM with a long breakdown; whether it has a gated pad is unverified.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the main groove"
+        },
+        {
+          "startSeconds": 265.0,
+          "seconds": 8.0,
+          "why": "the breakdown at its quietest, the pad alone"
+        },
+        {
+          "startSeconds": 295.0,
+          "seconds": 8.0,
+          "why": "the drop"
+        }
+      ]
+    },
+    {
+      "id": "26-basic-channel-quadrant-dub",
+      "source": "Basic Channel/Quadrant Dub/01 Quadrant Dub I.flac",
+      "why": "Basic Channel's \"Quadrant Dub I\": dub techno, chords in a long reverb tail over a steady kick for 15.6 minutes.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 24.0,
+          "seconds": 8.0,
+          "why": "the chords come in"
+        },
+        {
+          "startSeconds": 400.0,
+          "seconds": 8.0,
+          "why": "deep in the groove"
+        },
+        {
+          "startSeconds": 905.0,
+          "seconds": 8.0,
+          "why": "the outro, the tail alone"
+        }
+      ]
+    },
+    {
+      "id": "27-edrush-chubrub",
+      "source": "Ed Rush & Optical/Fabriclive 82/02 Chubrub.mp3",
+      "why": "\"Chubrub\" from Ed Rush & Optical's mixed CD Fabriclive 82: drum and bass mixed into the next track with no gap, a DJ mix's join.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 27.0,
+          "seconds": 8.0,
+          "why": "the first arrival"
+        },
+        {
+          "startSeconds": 67.0,
+          "seconds": 8.0,
+          "why": "the drop"
+        },
+        {
+          "startSeconds": 129.0,
+          "seconds": 8.0,
+          "why": "the mix into the next track"
+        }
+      ],
+      "runsInto": "28-edrush-full-force"
+    },
+    {
+      "id": "28-edrush-full-force",
+      "source": "Ed Rush & Optical/Fabriclive 82/03 Full Force.mp3",
+      "why": "\"Full Force\", the track the last one is mixed into on Fabriclive 82.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the join from the last track"
+        },
+        {
+          "startSeconds": 55.0,
+          "seconds": 8.0,
+          "why": "the rise after the build"
+        },
+        {
+          "startSeconds": 89.0,
+          "seconds": 8.0,
+          "why": "at full"
+        }
+      ]
     }
   ]
 }
