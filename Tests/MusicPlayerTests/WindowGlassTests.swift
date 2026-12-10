@@ -250,21 +250,29 @@ func theGlassHeadersAreFrosted(_ appearance: NSAppearance.Name) throws {
     window.displayIfNeeded()
     RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.5))
     #expect(added.headerCell is ClearHeaderCell)
-    let image = try onScreen(window)
-    let under = try pixel(at: NSPoint(x: 300, y: 100), in: red, of: image)
-    try #require(
-        under.alphaComponent > 0,
-        "the window's image is blank: grant the app running the tests screen recording")
-    // Over each column, away from its title.
-    for x in [4, shown.headerRect(ofColumn: 1).minX + 4] {
-        let color = try pixel(at: NSPoint(x: x, y: 3), in: shown, of: image)
-        // Not clear: the material changes the red. Not opaque: the red comes through the
-        // material's gray.
-        let change =
-            abs(color.redComponent - under.redComponent)
-            + abs(color.greenComponent - under.greenComponent)
-        #expect(change > 0.2, "\(x): \(color) over \(under)")
-        #expect(color.redComponent - color.greenComponent > 0.05, "\(x): \(color)")
+    // Without the screen recording permission the image is blank on some runs and the pixels
+    // can't be read: a known issue then, printed with the run, so the rest of the test counts.
+    try withKnownIssue(
+        "the app running the tests has no screen recording permission", isIntermittent: true
+    ) {
+        let image = try onScreen(window)
+        let under = try pixel(at: NSPoint(x: 300, y: 100), in: red, of: image)
+        try #require(
+            under.alphaComponent > 0,
+            "the window's image is blank: grant the app running the tests screen recording")
+        // Over each column, away from its title.
+        for x in [4, shown.headerRect(ofColumn: 1).minX + 4] {
+            let color = try pixel(at: NSPoint(x: x, y: 3), in: shown, of: image)
+            // Not clear: the material changes the red. Not opaque: the red comes through the
+            // material's gray.
+            let change =
+                abs(color.redComponent - under.redComponent)
+                + abs(color.greenComponent - under.greenComponent)
+            #expect(change > 0.2, "\(x): \(color) over \(under)")
+            #expect(color.redComponent - color.greenComponent > 0.05, "\(x): \(color)")
+        }
+    } when: {
+        !CGPreflightScreenCaptureAccess()
     }
 
     let menu = NSMenu(title: "Other Columns")

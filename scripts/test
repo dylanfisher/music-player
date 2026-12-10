@@ -27,6 +27,9 @@
 # 2 s, and checks no budget.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# The most memory a test process may take, in MB, before it's killed: a quarter of this Mac's,
+# several times what the largest target takes (ADR 0213).
+memory=${TEST_TARGET_MB:-$(($(sysctl -n hw.memsize) / 4194304))}
 
 stamp=.build/test-pass
 logs=.build/test-logs
@@ -50,7 +53,7 @@ gpu_targets() {
 # `<seconds> <target>/<test>` line each; a parameterized test's are its cases' together, and a
 # skipped test has none.
 test_times() {
-  sed -nE '/^[✔✘] Test run with /d; s/ with [0-9]+ test cases? (passed|failed) after / \1 after /
+  sed -nE '/^[✔✘━] Test run with /d; s/ with [0-9]+ test cases? (passed|failed) after / \1 after /
     s/^[✔✘] Test (.+) (passed|failed) after ([0-9.]+) seconds.*/\3 \1/p' "$2" |
     awk -v target="$1" '{ seconds = $1; sub(/^[^ ]+ /, ""); print seconds, target "/" $0 }'
 }
@@ -118,13 +121,32 @@ while [ $# -gt 0 ]; do
 done
 
 # swift_test <args> — swift test, failing also when a test process started a run and never
-# printed its summary: one that exits 0 partway through otherwise passes (ADR 0127).
+# printed its summary: one that exits 0 partway through otherwise passes (ADR 0127), and ending
+# one that takes more than TEST_TARGET_MB of memory.
 swift_test() {
   local log status=0 started ended
   log=$(mktemp)
+  # `swift test` has no watcher of its own, so one here ends a test process of this checkout
+  # that grows past the memory limit, every 5 s.
+  (
+    trap 'kill $! 2>/dev/null; exit 0' TERM
+    while true; do
+      sleep 5 &
+      wait $!
+      ps -axo pid=,rss=,command= | while read -r pid rss command; do
+        if [[ "$command" == *swiftpm-testing-helper*"$PWD/.build/"* ]] && [ "$((rss / 1024))" -gt "$memory" ]; then
+          kill -KILL "$pid" 2>/dev/null &&
+            echo "✘ killed test process $pid over $memory MB of memory (TEST_TARGET_MB)" >&2
+        fi
+      done
+    done
+  ) &
+  local watch=$!
   swift test "$@" 2>&1 | tee "$log" || status=$?
+  kill "$watch" 2>/dev/null || true
+  wait "$watch" 2>/dev/null || true
   started=$(grep -c '^◇ Test run started\.$' "$log" || true)
-  ended=$(grep -cE '^[✔✘] Test run with ' "$log" || true)
+  ended=$(grep -cE '^[✔✘━] Test run with ' "$log" || true)
   rm -f "$log"
   if [ "$started" != "$ended" ]; then
     echo "$((started - ended)) of $started test runs ended without a summary: a test process exited partway through" >&2
@@ -147,10 +169,11 @@ test_target() {
 # run_target <test target> — runs the target's bundle with the helper `swift test` uses, its
 # output in its log, and prints one line saying how it went. It fails when the process does, or
 # when the process started a run and never printed its summary (ADR 0127), or when it runs past
-# TEST_TARGET_SECONDS, when it's killed and the tests it never finished are named (ADR 0213).
+# TEST_TARGET_SECONDS or grows past TEST_TARGET_MB of memory, when it's killed and the tests it
+# never finished are named (ADR 0213).
 # Run by xargs, so it reads its settings from exported variables.
 run_target() {
-  local target=$1 start=$SECONDS status=0 executable log started ended summary pid watch alone=()
+  local target=$1 start=$SECONDS status=0 executable log started ended summary pid watch peak alone=()
   executable=$bin/$target.xctest/Contents/MacOS/$target
   if [ -n "${TEST_GPU_ALONE:-}" ] && [[ " $gpu_targets " == *" $target "* ]]; then alone=(--no-parallel); fi
   log=$logs/$target.log
@@ -163,13 +186,29 @@ run_target() {
     ${alone[@]+"${alone[@]}"} >"$log" 2>&1 &
   pid=$!
   (
-    sleep "$limit" &
     trap 'kill $! 2>/dev/null; exit 0' TERM
-    wait $!
+    local waited=0 mb peak=0 why=timedout
+    # Its memory every 5 s: a test that leaks Metal objects a frame grows by gigabytes a
+    # minute, and one that reached the machine's memory once took the Mac down (ADR 0213).
+    while [ "$waited" -lt "$limit" ]; do
+      sleep 5 &
+      wait $!
+      waited=$((waited + 5))
+      mb=$(($(ps -o rss= -p "$pid" 2>/dev/null || echo 0) / 1024))
+      if [ "$mb" -gt "$peak" ]; then peak=$mb && echo "$peak" >"$logs/$target.peak"; fi
+      if [ "$mb" -gt "$memory" ]; then why=overmemory && break; fi
+    done
     # Its stacks first, which say what it waits on when its log, which a kill can leave with
-    # some of its output unwritten, doesn't name the test.
-    sample "$pid" 1 -file "$log.sample" >/dev/null 2>&1 || true
-    kill -KILL "$pid" 2>/dev/null && touch "$logs/$target.timedout"
+    # some of its output unwritten, doesn't name the test. `sample` gets 15 s: on a process
+    # stuck in the GPU's driver it can wait forever itself.
+    sample "$pid" 1 -file "$log.sample" >/dev/null 2>&1 &
+    local sampler=$! tick
+    for tick in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+      kill -0 "$sampler" 2>/dev/null || break
+      sleep 1
+    done
+    kill -KILL "$sampler" 2>/dev/null
+    kill -KILL "$pid" 2>/dev/null && touch "$logs/$target.$why"
   ) &
   watch=$!
   # The braces keep bash's "Killed: 9" job notice out of the output.
@@ -178,8 +217,12 @@ run_target() {
   wait "$watch" 2>/dev/null || true
   echo "$((SECONDS - start)) $target" >>"$logs/durations"
   if [[ " $gpu_targets " == *" $target "* ]]; then test_times "$target" "$log" >>"$logs/test-durations"; fi
-  if [ -e "$logs/$target.timedout" ]; then
-    echo "✘ $target: killed after $limit s (TEST_TARGET_SECONDS), still running:"
+  if [ -e "$logs/$target.timedout" ] || [ -e "$logs/$target.overmemory" ]; then
+    if [ -e "$logs/$target.overmemory" ]; then
+      echo "✘ $target: killed over $memory MB of memory (TEST_TARGET_MB), still running:"
+    else
+      echo "✘ $target: killed after $limit s (TEST_TARGET_SECONDS), still running:"
+    fi
     # Each test that started and never passed or failed.
     sed -nE 's/^◇ Test (.*\)) started\.$/\1/p' "$log" | sort >"$log.started"
     sed -nE 's/^[✔✘] Test (.*\)) (passed|failed) after .*/\1/p' "$log" | sort -u >"$log.ended"
@@ -190,9 +233,12 @@ run_target() {
     return 0
   fi
   started=$(grep -c '^◇ Test run started\.$' "$log" || true)
-  ended=$(grep -cE '^[✔✘] Test run with ' "$log" || true)
-  summary=$(grep -E '^[✔✘] Test run with ' "$log" | sed -E 's/^[✔✘] Test run with //' || true)
+  ended=$(grep -cE '^[✔✘━] Test run with ' "$log" || true)
+  summary=$(grep -E '^[✔✘━] Test run with ' "$log" | sed -E 's/^[✔✘━] Test run with //' || true)
   if [ "$status" = 0 ] && [ "$started" = 1 ] && [ "$ended" = 1 ]; then
+    # Its peak memory when it's past 2 GB, which is where a leak starts to show.
+    peak=$(cat "$logs/$target.peak" 2>/dev/null || echo 0)
+    if [ "$peak" -gt 2048 ]; then summary="$summary, $peak MB at its peak"; fi
     echo "✔ $target: $summary"
     return 0
   fi
@@ -228,7 +274,7 @@ test_targets() {
   # One lock for every worktree of this repo.
   gpu_lock=/tmp/music-player-gpu-$(git rev-parse --path-format=absolute --git-common-dir | shasum | cut -c1-12).lock
   gpu_targets=$(gpu_targets | tr '\n' ' ')
-  export bin helper platform clear logs limit gpu_lock gpu_targets skip_soak
+  export bin helper platform clear logs limit memory gpu_lock gpu_targets skip_soak
   export -f acquire_gpu_lock test_target run_target test_times
   rm -rf "$logs"
   mkdir -p "$logs"

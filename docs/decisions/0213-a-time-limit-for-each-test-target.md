@@ -23,6 +23,14 @@ finished, and the sample's path. A kill can leave some of the process's output u
 the list can be short or empty; the sample still shows the test function and line each thread
 was in.
 
+**Amended 2026-12-10: it is also killed past `TEST_TARGET_MB` of memory,** a quarter of the
+Mac's by default (12 GB of 48). A corpus render that kept every frame's Metal objects grew to
+46.7 GB and took the Mac down. The watcher reads the process's resident size every 5 s, and a
+target that passes prints its peak when that is over 2 GB; VisualizerTests with its soak tests
+peaks at 8.3 GB. The `swift test` form (`--filter`) has a watcher too, which ends any test
+process of the checkout past the limit. `sample` gets 15 s, since on a process stuck in the
+GPU's driver it can wait forever itself.
+
 The watcher is a background subshell, not a wrapper such as perl's `alarm`, because
 `/usr/bin/perl` is protected by SIP, which would drop the `DYLD_` variables the bundle needs, as
 `/usr/bin/xargs` does.
