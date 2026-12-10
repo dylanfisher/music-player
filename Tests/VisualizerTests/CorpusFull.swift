@@ -32,7 +32,8 @@ enum CorpusFull {
         let started = Date()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let render = try CorpusRender(
-            particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map)
+            particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
+            memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         var picture = PictureRun(framesPerSecond: framesPerSecond)
         let every = Int(descriptorSeconds * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)

@@ -41,7 +41,8 @@ enum CorpusClips {
     ) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let render = try CorpusRender(
-            particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map)
+            particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
+            memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
         guard let hdrTarget = render.hdrTarget else { throw CorpusError.badRender("no HDR target") }
         let windows = requests.map { request in
             (

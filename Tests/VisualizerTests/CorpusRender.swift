@@ -52,6 +52,8 @@ final class CorpusRender {
 
     let renderer: FlockRenderer
     let frameGrid: FrameGrid
+    /// Stops a run whose memory grows past the bound; its samples go to the run's log.
+    let memory: MemoryGuard
     let target: MTLTexture
     /// The HDR picture of a frame `hdr` names, drawn by the same tone pass at HLG's headroom.
     private(set) lazy var hdrTarget: MTLTexture? = try? renderer.makeTarget(  // nil: no HDR clip
@@ -61,8 +63,9 @@ final class CorpusRender {
 
     init(
         particles: Int, track: VisualizedTrack, seed: UInt32, map: SongMap?,
-        width: Int = CorpusRender.width, height: Int = CorpusRender.height
+        width: Int = CorpusRender.width, height: Int = CorpusRender.height, memoryLog: URL? = nil
     ) throws {
+        memory = try MemoryGuard(log: memoryLog)
         let device = try FlockRenderer.systemDevice()
         renderer = try FlockRenderer(device: device, particleCount: particles)
         renderer.tuning = TuningValues()
@@ -126,67 +129,76 @@ final class CorpusRender {
                     gpuMilliseconds: (done.draw.gpuEndTime - done.draw.gpuStartTime) * 1000,
                     image: done.image.map { frameGrid.pixels($0) }))
         }
+        // Each frame in its own pool: its command buffers and encoders are autoreleased, and a
+        // whole track's of them kept to the end of the run is tens of gigabytes.
         for frame in 1...max(frames, 1) where frames > 0 {
-            seconds = Double(frame) / framesPerSecond
-            let live = features[frame - 1]
-            let heard = shaping.features(
-                live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
-                dt: dt)
-            renderer.songPosition = SongPosition(seconds: seconds, seeks: 0)
-            if draws(frame) {
-                if let steps, stepped > 0 {
-                    steps.commit()
-                    stepped = 0
-                }
-                let slot = drawnCount % (Self.depth + 1)
-                drawnCount += 1
-                guard let draw = renderer.makeCommandBuffer(),
-                    let read = renderer.makeCommandBuffer()
-                else { throw CorpusError.badRender("no command buffer") }
-                renderer.secondTone =
-                    hdr(frame) ? hdrTarget.map { ($0, ClipShaders.hlgHeadroom) } : nil
-                renderer.encodeFrame(
-                    into: target, features: heard, dt: Float(dt), headroom: 1, on: draw)
-                renderer.secondTone = nil
-                draw.commit()
-                frameGrid.encodeGrid(of: target, into: gridBuffers[slot], on: read)
-                let image = imageEvery.map { drawnCount % $0 == 1 || $0 == 1 } == true
-                if image { frameGrid.encodeImage(of: target, into: imageBuffers[slot], on: read) }
-                read.commit()
-                pending.append(
-                    Pending(
-                        frame: frame, seconds: seconds, draw: draw, read: read,
-                        grid: gridBuffers[slot], image: image ? imageBuffers[slot] : nil))
-                if holds(frame) {
-                    for done in pending { try finish(done) }
-                    pending.removeAll()
-                    try onHeld(frame, seconds)
-                } else if pending.count > Self.depth {
-                    try finish(pending.removeFirst())
-                }
-                steps = renderer.makeCommandBuffer()
-            } else {
-                guard let buffer = steps else { throw CorpusError.badRender("no command buffer") }
-                renderer.encodeStep(features: heard, dt: Float(dt), on: buffer)
-                stepped += 1
-                if frame % Self.stepsPerCommit == 0 {
-                    buffer.commit()
-                    if frame % Self.stepsPerWait == 0 { buffer.waitUntilCompleted() }
+            try autoreleasepool {
+                try memory.check("frame \(frame)")
+                seconds = Double(frame) / framesPerSecond
+                let live = features[frame - 1]
+                let heard = shaping.features(
+                    live: live, mode: .live, smoothingSeconds: renderer.tuning[.audioSmoothing],
+                    dt: dt)
+                renderer.songPosition = SongPosition(seconds: seconds, seeks: 0)
+                if draws(frame) {
+                    if let steps, stepped > 0 {
+                        steps.commit()
+                        stepped = 0
+                    }
+                    let slot = drawnCount % (Self.depth + 1)
+                    drawnCount += 1
+                    guard let draw = renderer.makeCommandBuffer(),
+                        let read = renderer.makeCommandBuffer()
+                    else { throw CorpusError.badRender("no command buffer") }
+                    renderer.secondTone =
+                        hdr(frame) ? hdrTarget.map { ($0, ClipShaders.hlgHeadroom) } : nil
+                    renderer.encodeFrame(
+                        into: target, features: heard, dt: Float(dt), headroom: 1, on: draw)
+                    renderer.secondTone = nil
+                    draw.commit()
+                    frameGrid.encodeGrid(of: target, into: gridBuffers[slot], on: read)
+                    let image = imageEvery.map { drawnCount % $0 == 1 || $0 == 1 } == true
+                    if image {
+                        frameGrid.encodeImage(of: target, into: imageBuffers[slot], on: read)
+                    }
+                    read.commit()
+                    pending.append(
+                        Pending(
+                            frame: frame, seconds: seconds, draw: draw, read: read,
+                            grid: gridBuffers[slot], image: image ? imageBuffers[slot] : nil))
+                    if holds(frame) {
+                        for done in pending { try finish(done) }
+                        pending.removeAll()
+                        try onHeld(frame, seconds)
+                    } else if pending.count > Self.depth {
+                        try finish(pending.removeFirst())
+                    }
                     steps = renderer.makeCommandBuffer()
-                    stepped = 0
+                } else {
+                    guard let buffer = steps else {
+                        throw CorpusError.badRender("no command buffer")
+                    }
+                    renderer.encodeStep(features: heard, dt: Float(dt), on: buffer)
+                    stepped += 1
+                    if frame % Self.stepsPerCommit == 0 {
+                        buffer.commit()
+                        if frame % Self.stepsPerWait == 0 { buffer.waitUntilCompleted() }
+                        steps = renderer.makeCommandBuffer()
+                        stepped = 0
+                    }
                 }
-            }
-            guard let direction = renderer.direction else {
-                throw CorpusError.badRender("the director is off")
-            }
-            let trace = renderer.director.trace(direction)
-            let started = recorder.record(seconds: seconds, direction: direction, trace: trace)
-            causes.record(
-                seconds: seconds, features: heard, direction: direction, trace: trace,
-                lookStarted: started)
-            if renderer.director.log.written != written {
-                log += renderer.director.log.lines(after: written) ?? ["(log lines lost)"]
-                written = renderer.director.log.written
+                guard let direction = renderer.direction else {
+                    throw CorpusError.badRender("the director is off")
+                }
+                let trace = renderer.director.trace(direction)
+                let started = recorder.record(seconds: seconds, direction: direction, trace: trace)
+                causes.record(
+                    seconds: seconds, features: heard, direction: direction, trace: trace,
+                    lookStarted: started)
+                if renderer.director.log.written != written {
+                    log += renderer.director.log.lines(after: written) ?? ["(log lines lost)"]
+                    written = renderer.director.log.written
+                }
             }
         }
         steps?.commit()
@@ -194,6 +206,8 @@ final class CorpusRender {
         steps?.waitUntilCompleted()
         causes.finish(at: seconds)
         recorder.finish(at: seconds)
+        try memory.check("the end", force: true)
+        print("visualizer corpus memory: peak \(memory.peak >> 20) MB")
         return Result(seconds: seconds, causes: causes.causes, recorder: recorder, log: log)
     }
 
