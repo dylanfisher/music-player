@@ -349,6 +349,161 @@ a run at 1M at 3456×2234:
 7. **The CPU's encoding, 0.14 to 0.39 ms**, with the director's frames up to 3.1 ms at worst in
    a debug build: far from the GPU's time, but a worst frame to watch.
 
+### The lane's first round: the steer pass (2026-12-10)
+
+After the shape library and three fix passes the baseline was recorded again at 596842f2, the
+means of three runs (at most 0.11 ms apart): hard 9.01 and 10.31 ms at 3456×2234 and
+5120×2880, calm 11.15 and 12.91, burst 8.85 and 10.15, takeover 10.48 and 11.66, lightning
+9.46 and 10.79, macro 7.84 and 8.81. The steer pass was 3.4 to 4.8 ms in all but macro.
+
+**What each feature costs the steer pass.** `VISUALIZER_PERF_STEER_OFF` switches one feature
+off at a time through the steer pass's uniforms alone, 120 frames from the same particles (their
+buffers are copied before and put back after), at 3456×2234. Ms saved, against the mean of a
+run with nothing off before and after them; – where the feature was already off:
+
+| Feature off | hard | calm | burst | takeover | lightning | macro |
+|---|---|---|---|---|---|---|
+| steer, nothing off | 3.41 | 4.42 | 4.03 | 4.71 | 3.86 | 2.67 |
+| (the two runs apart) | 0.09 | 0.01 | 0.17 | 0.06 | 0.02 | 0.02 |
+| alignment | +0.08 | – | -0.04 | +0.01 | +0.06 | 0.00 |
+| cohesion and separation | +0.10 | 0.00 | +0.07 | 0.00 | +0.11 | +0.28 |
+| flow | -0.05 | 0.00 | -0.06 | -0.04 | -0.19 | -0.04 |
+| noise | -0.44 | 0.00 | 0.00 | +0.29 | -0.53 | 0.00 |
+| waves | +0.32 | +0.65 | +0.59 | +0.76 | +0.10 | +0.38 |
+| lightning | – | – | – | – | +0.40 | – |
+| slime | +0.39 | +0.40 | +0.42 | +0.45 | +0.40 | +0.10 |
+| cells | +0.07 | +0.05 | +0.06 | -0.01 | +0.11 | -0.09 |
+| species | – | +0.46 | – | +0.55 | – | +0.11 |
+| orbs | +0.27 | +0.36 | +0.35 | +0.26 | +0.14 | +0.22 |
+| planets | +0.08 | +0.11 | +0.01 | +0.08 | +0.06 | +0.03 |
+| self-stir | +0.05 | +0.09 | +0.06 | +0.12 | +0.14 | -0.07 |
+| macro pull | -0.08 | 0.00 | -0.04 | +0.01 | -0.08 | -0.94 |
+| haze (the takeover's field) | – | +0.11 | – | +0.13 | – | – |
+| banks | – | +0.03 | -0.06 | +0.08 | – | – |
+| layers' color | 0.00 | – | +0.18 | – | -0.01 | – |
+| formations, shapes, mirror, notes | – | – | – | – | – | – |
+| all of them | +1.71 | +2.50 | +2.07 | +2.64 | +2.15 | +1.52 |
+| the particles sorted by cell | +0.73 | +2.56 | +0.83 | +1.68 | +0.90 | +0.95 |
+
+A feature switched off moves the flock for those 120 frames too, so a negative cost (noise in
+hard and lightning, the macro pull) is the flock spreading over more cells, not the feature
+being free. The features that cost most are the ones that read a grid: the waves, the slime,
+the species and a strike each take 0.3 to 0.8 ms, about what one more texture costs; the orbs'
+loop 0.14 to 0.36. With all of them off the pass still takes 1.2 to 2.0 ms: the atlas and the
+gradient, the light and the particles' own reads and writes. Laid out in the order of their
+cells, the same particles steer in 0.7 to 2.6 ms less.
+
+Every feature at weight 0 is behind a branch on its uniform, so the formations, the shapes, the
+mirror and the notes cost nothing here. Three paths aren't skipped at weight 0: the flow field's
+sines when Flow Strength is 0, the gradient's read when cohesion, separation and bursting cells
+are all 0, and the orbs' forces when all four of their weights are 0, though the loop still runs
+for the planets and their light. In the lane's states those weights aren't 0, and branching
+on them measured slower (below).
+
+**Why the takeover's steering rose.** A particle's grid reads are scattered: particles sit in
+the buffers in no spatial order, so the 32 threads of a SIMD group read 32 unrelated cells of
+each grid, and how often those reads miss the texture cache follows how many cells the flock
+covers. The fix pass's noise spreads the takeover's flock over more of the grid:
+
+- With the noise kept off from the warm-up on (`VISUALIZER_PERF_WARM_OFF=noise`) the takeover's
+  flock fills 3% of the grid's cells, and its steer pass takes 2.49 ms; with the noise, 53%
+  and 3.17 ms (after the changes below; the same kernel and uniforms but for the noise).
+- Switching the noise off for 120 frames from the spread flock saves 0.25 to 0.29 ms, its own
+  arithmetic and the first second of the flock gathering; the rest is where the flock is.
+- Sorting the spread flock's particles by cell takes 1.68 ms off the takeover (before the
+  changes below), 0.7 off the ordered hard state: the same reads, in cache order.
+- The takeover reads 12 grid samples a particle (the atlas, the gradient, the curl, the slime,
+  the waves and the species, two slices each), 14 before the first change below; the grids'
+  layout, not the count, moved it most.
+
+**The experiments**, each against the one before it, three runs a side, all of VisualizerTests
+passing on mbp2021 for each kept one:
+
+1. Kept, 9785de3a: the bolt in the slime slope's w and the excitation in the wave slope's w,
+   which the swarm kernel writes beside its own state, so the steer pass samples two of the
+   swarm's textures where it sampled three. The picture to the bit. 0.21 to 0.49 ms off every
+   row (hard 9.01 to 8.60, takeover 10.48 to 10.01, macro 7.84 to 7.60 at 3456×2234).
+2. Dropped: the grids as 3D textures sampled once, with the hardware's trilinear filter. 0.35
+   to 1.10 ms off, but the filter's weights are 8 bits (257 levels, measured), so the steering
+   moved by up to 1/256 of a slice's difference, and `denseCellsEscapeAndBurstBackIntoTheField`
+   failed (occupancy 0.609 against 0.610 wanted). It was also slower than the next one.
+3. Kept, 4c2289f6: the grids as 3D textures, read in the same two slices at their centers and
+   mixed as before. A cell's slices were a 64-pixel tile apart in the atlas, and the texture
+   cache missed each separately; in a 3D texture they're close. 0.25 to 1.17 ms off every row
+   (hard 8.60 to 8.20, calm 10.73 to 9.72, takeover 10.01 to 8.89 at 3456×2234); the steer
+   pass 2.95 to 2.53 in hard, 4.00 to 3.01 in calm, 4.31 to 3.22 in takeover.
+4. Kept, 64e60344: the species splatted by the flock's own splat into a second target, in place
+   of a second draw of the same million points. The same sums in the same order. Calm 9.72 to
+   8.69, takeover 8.89 to 8.12, macro 7.36 to 6.96 at 3456×2234 (0.4 to 1.0 ms at both sizes);
+   the species pass 1.2 to 1.8 ms to 0.06, the splat 0.05 longer. The other states don't run
+   the species.
+5. Dropped: the tiles' scene in `rg11b10Float`, half the bytes the raster writes and the last
+   pass reads. Nothing measurable (the raster 1.13 to 1.11 ms, the last pass the same), for 6
+   and 5 bits of mantissa.
+6. Dropped: skipping the three weight-0 paths above and the kick's exp between onsets, and
+   giving the light the new position and velocity in place of reading them back. The picture to
+   the bit, but 0.06 to 0.11 ms slower in hard, calm, burst and takeover, 0.03 slower and 0.08
+   faster in lightning, 0.10 to 0.13 faster in macro: the branches cost about what they save
+   where the weights are on.
+7. Dropped: the steer pass in groups of 64 threads in place of 256. Within 0.05 ms everywhere.
+8. Dropped: the grids sampled as halves. 0.01 to 0.11 ms slower, and a filtered value rounded
+   to a half.
+
+The steer kernel's pipeline holds at most 640 threads a group on the M1 Max (1024 on the M5
+Max): its registers limit it. Cutting the cells, the species, the orbs, the macro pull, the
+haze and the events all at once only raises it to 896, so no one feature holds the registers.
+
+The baseline after them, at 64e60344, the means of three runs (at most 0.04 ms apart), ms:
+
+| State | Size | GPU mean before | after | Steer before | after | Species before | after |
+|---|---|---|---|---|---|---|---|
+| hard | 3456×2234 | 9.01 | 8.20 | 3.39 | 2.54 | – | – |
+| hard | 5120×2880 | 10.31 | 9.51 | 3.26 | 2.48 | – | – |
+| calm | 3456×2234 | 11.15 | 8.69 | 4.39 | 2.99 | 1.35 | 0.06 |
+| calm | 5120×2880 | 12.91 | 10.30 | 4.46 | 3.00 | 1.32 | 0.06 |
+| burst | 3456×2234 | 8.85 | 7.57 | 4.06 | 2.78 | – | – |
+| burst | 5120×2880 | 10.15 | 8.85 | 4.08 | 2.82 | – | – |
+| takeover | 3456×2234 | 10.48 | 8.12 | 4.77 | 3.17 | 1.41 | 0.06 |
+| takeover | 5120×2880 | 11.66 | 9.27 | 4.78 | 3.18 | 1.42 | 0.06 |
+| lightning | 3456×2234 | 9.46 | 8.50 | 3.82 | 2.82 | – | – |
+| lightning | 5120×2880 | 10.79 | 9.74 | 3.88 | 2.85 | – | – |
+| macro | 3456×2234 | 7.84 | 6.96 | 2.66 | 2.23 | 1.81 | 0.06 |
+| macro | 5120×2880 | 8.81 | 7.67 | 2.71 | 2.26 | 1.68 | 0.06 |
+
+On the primary Mac (M5 Max) at 5120×2880 and 2M, one run each of 92a0179c and 64e60344: hard
+5.39 to 5.20 ms, calm 7.22 to 6.20, takeover 6.41 to 5.70 (its steer pass 3.45 to 3.14, the
+species 0.83 to 0.02). Its caches are larger and the steer kernel's registers don't limit it
+(1024 threads a group); the gains there are smaller.
+
+At 3456×2234 burst, takeover and macro now hold 8.33 ms on mbp2021, and hard, calm and
+lightning are 0.2 to 0.4 ms over. Two runs during this round had one row 0.9 ms slow while
+something else ran on mbp2021; a row whose three runs disagree by more than the noise floor is
+run again.
+
+The same switches at 64e60344, ms saved, the rows that changed most:
+
+| Feature off | hard | calm | burst | takeover | lightning | macro |
+|---|---|---|---|---|---|---|
+| steer, nothing off | 2.64 | 3.00 | 2.91 | 3.16 | 2.93 | 2.24 |
+| (the two runs apart) | 0.14 | 0.01 | 0.20 | 0.03 | 0.14 | 0.01 |
+| waves | +0.04 | +0.27 | +0.14 | +0.31 | +0.06 | +0.12 |
+| lightning | – | – | – | – | +0.19 | – |
+| slime | +0.11 | +0.26 | +0.13 | +0.31 | -0.04 | +0.12 |
+| species | – | +0.24 | – | +0.30 | – | +0.12 |
+| orbs | +0.38 | +0.34 | +0.41 | -0.04 | +0.17 | +0.34 |
+| self-stir | +0.04 | +0.21 | +0.10 | +0.26 | +0.06 | 0.00 |
+| all of them | +1.42 | +1.69 | +1.67 | +1.85 | +1.72 | +1.13 |
+| the particles sorted by cell | +0.32 | +1.21 | +0.27 | +0.75 | +0.38 | +0.51 |
+
+A grid's read now costs 0.1 to 0.3 ms where it cost 0.3 to 0.8, and sorting the particles
+would still take 1.2 ms off calm and 0.75 off the takeover.
+
+Not done in this round, for later: sorting the particles by cell every few frames (the largest
+gain measured here, but each particle would need an identity of its own, since its noise, its
+place on a shape, the sprites' share and the trailing share are chosen by its index), the
+on-screen experiments (direct to display, pacing, the HUD's log), and per-pass times from
+`MTLCounterSampleBuffer`.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
