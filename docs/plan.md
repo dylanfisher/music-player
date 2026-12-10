@@ -1413,6 +1413,46 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
                 sliding 808 each named; each pattern found, with and without swing; and a
                 chopped break whose kicks fall off the beat, to check how far `BeatGrid`'s
                 confidence drops, since it fits the low onsets to one steady tempo.
+            - **Amended 2026-12-10, from the owner: pulsing, joins, space, and tracks to
+              test them on.**
+              - **Corpus tracks for what the corpus lacks.** Of the 21 tracks only Caspa's
+                "Louder" and Goldie's "Inner City Life" are breaks and bass music, so the
+                items above, and these, would ship unmeasured on real music. The owner picks 5
+                or 6 more, `scripts/visualizer-corpus copy` copies them and the manifest says
+                why each is in. Candidates from the index's styles, none listened to yet:
+                Burial's "Archangel" (2-step, vinyl crackle, a large reverb), an Ed Rush &
+                Optical track (a Reese bass), a Daft Punk or Justice track (sidechain
+                pumping), a trance track with a gated pad, a dub techno track (a long reverb
+                tail), and a DJ mix stored as one file. The library has no reggaeton and
+                almost no trap, so dembow and the 808 are tested on generated audio only
+                unless the owner adds a track.
+              - **Volume pulsing in time with the beat**, one measure for a family: each
+                band's level folded over the beat, giving the depth, the rate in beats and
+                which bands duck. Sidechain pumping (the pads and bass ducking under each
+                kick), a trance gate (a pad chopped on the 16ths), a tremolo (one band's
+                steady wobble) and the wobble above are each a reading of it. 99w's voice
+                detector reads it too, since a tremolo passes its cues.
+              - **Joins and mixes.** Rule 4 resets every per-track state on a track change.
+                Where the music runs on across the change (a segue, as Floyd's "The Happiest
+                Days of Our Lives" runs into "Another Brick in the Wall, Part 2", or a
+                gapless album), the director keeps the look, the flock and the beat clock and
+                treats the join as a section boundary. A join is told from the last second
+                of one track and the first of the next: no silence, the level and the bands
+                close, the tempo the same. The map ahead (99v0b) can read it before the
+                change. A DJ mix stored as one file is the opposite: many tempos and songs in
+                one track, so the tempo curve marks each change and the sections follow it.
+                99v0d gains a way of reading a mix.
+              - **Texture and space.** Reverb, read as how slowly hits decay against the
+                track's own dry hits, so a dry mix and a cavernous one differ in haze, spread
+                and the camera's distance. Lo-fi grain, read as a steady noise floor with
+                clicks between the notes (vinyl crackle, tape hiss). Dissonance, read as the
+                roughness of close partials, a tension cue beside the riser and the roll.
+              - **Tested** on generated audio: a pad ducked under a kick, a gated pad and a
+                tremolo tone each named with their rate; two generated tracks that run into
+                each other kept as one look, and the same pair with a gap reset; a one-file
+                mix with two tempos marked at the change; a click ordered dry and through a
+                long reverb told apart; crackle added under a clean track found; and a
+                consonant and a dissonant chord ordered.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
