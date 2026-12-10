@@ -74,14 +74,13 @@ that phase's Result line, and delete its line here.
 
 ### Phase 99 (the visualizer), open as of 2026-12-10
 
-- **Screen recording for the tests.** `WindowGlassTests.theGlassHeadersAreFrosted` captures its
-  own window, and since macOS 26.7.3 a capture is blank unless the app running the tests has
-  Screen & System Audio Recording (System Settings, Privacy & Security). Grant it to the
-  terminal that runs `./scripts/check` and restart it; until then the full gate fails on this
-  one test.
-- **Clips to mark**, once 99t5's second half has written them:
-  `~/Library/Application Support/MusicPlayerDev/visualizer-clips/round-0/`, keep, kill or more
-  for each.
+- **Screen recording for the tests** (optional). `WindowGlassTests.theGlassHeadersAreFrosted`
+  captures its own window, and since macOS 26.7.3 a capture is blank unless the app running the
+  tests has Screen & System Audio Recording (System Settings, Privacy & Security). Until it is
+  granted the test records a known issue for its pixel checks and passes.
+- **The round-0 clips** in
+  `~/Library/Application Support/MusicPlayerDev/visualizer-clips/round-0/` are marked by the
+  critics in the owner's place (the owner, on 2026-12-10); the owner may still mark any.
 
 ### Hardware checkpoints
 
@@ -519,18 +518,42 @@ another and the findings sent back.
   tests take no GPU lock, and `./scripts/check --changed` for a shader change fell from 76 s to
   36 s. For a director change it is 70 s, set by the director's own long tests, which no budget
   covers yet.
-- **99t5** has its first half (ADR 0273): the 21 tracks the owner confirmed, cached features,
-  the timeline run (75 s for the corpus) and the director's side of the scorecard. Its second
-  half (sheets, strips, clips, the picture's figures) is being built. The first baseline has 18
-  figures out of band on 13 tracks, kept as found for the first quality round: no track's hue
-  is ever led by melody or key, the strobe is asked for through all of both hard tracks, camera
-  cuts happen only on the hard tracks and break most shape showings there, calm ambient tracks
-  go minutes without a change of look, and four tracks show 12 formations.
+- **99t5** is built (ADR 0273): the 21 tracks the owner confirmed, cached features, the
+  timeline run (75 s for the corpus), the scorecard, and the renders: sheets, stills, strips
+  and critics' stills at each track's flagged moments (17.6 minutes for the corpus at 500k),
+  full-length runs at 2 million (0.36 of real time) with flashes and their causes, clips in
+  SDR and HDR, the picture's figures with their noise floor, and 922 control pairs for the
+  judge. A corpus render with no autorelease pool around a frame grew to 46.7 GB and
+  panicked the Mac; each frame now has one, a corpus run stops past 8 GB, and `scripts/test`
+  ends any test process past a quarter of the Mac's memory (ADR 0213). The first baseline has
+  18 director figures out of band on 13 tracks, kept as found for the first quality round.
+- **Quality round 1** has its critics' and refuters' findings (7 critics, 3 refuters, none
+  refuted outright): fog on about half of the stills on every track; the named shapes drawing
+  as a ball; white clipping; near-black empty frames, some at drops; color that doesn't
+  follow the look; flicker with no cause in the music on 7 of 8 full-run tracks; and the
+  stills' labels disagreeing with what was drawn. Its fixes follow Legibility, which answers
+  the second, and are judged before and after in both orders.
+- **99u's Legibility on Wave 1** is built (e4cba8cf to 99d116a9) and in review. Seen from the
+  framing camera, six of the seven shapes are placed above 0.85 and filled above 0.9 (before:
+  placed 0.30 to 0.72); the Möbius strip is short on depth (1.30 against 1.6) and the tunnel,
+  seen from inside, fails. The 0.15 R bound is restored (shapes sit 0.03 to 0.05 R off), spin
+  is capped at 0.8 rad/s, a crossfade is a wipe (0.945 of held light nearer one shape, from
+  0.017), and the white share at 2 million fell from 0.03 to 0.004 to 0.018. The share of
+  showings that count rose on 20 of 21 tracks; two hard tracks stay under 0.6, their older
+  formations broken by 18 and 29 camera cuts a minute, since the hold covers only the shape
+  library.
 - **The performance lane** runs on `mbp2021` (ADR 0251's lane section): the baseline matrix,
-  the ratchet, and a first round of experiments on the steer pass, three kept (two swarm
-  textures read for three, the grids as 3D textures, the species splat in the main splat).
-  At 2 million and 3456 by 2234 on the M1 Max: hard 8.76 ms, calm 8.76, burst 8.44, takeover
-  8.25, lightning 9.00, macro 6.97. The tiles, the splat and the tone pass are next.
+  the ratchet, and three rounds. Round 1, on the steer pass, kept three (two swarm textures
+  read for three, the grids as 3D textures, the species splat in the main splat). Round 2, on
+  the tiles, the splat and the tone pass, kept none of 8. Round 3 sorts the particles by cell
+  every 16 steps (08e6b7a3) and bounds each orb's halo (f027dc64). At 2 million and 3456 by
+  2234 on the M1 Max, round 1 to round 3: hard 8.76 to 8.39 ms, calm 8.76 to 7.94, burst 8.44
+  to 7.60, takeover 8.25 to 7.00, lightning 9.00 to 8.27, macro 6.97 to 6.78. Round 4 starts
+  from a new baseline with Legibility in.
+- **A retrospective** after 99t5 counted 221 check runs across the agents, 37 failed, 26 of
+  them on the glass test alone, now a known issue. Open: three tests that flake under load
+  (`UPnPOutputTests`, a Metal victim fault, the analysis relaunch test), and no lint for a
+  render loop without an autorelease pool.
 - **Three tests outside the visualizer failed on main** and two are fixed here: the Downloads
   window's rows were dated by the real clock against a fixture of 2026-11-07, and an AAC
   decode's rounding differs between passes on this Mac. The third is in Waiting on the owner.
