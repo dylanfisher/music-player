@@ -2,12 +2,14 @@ import Analysis
 import Foundation
 
 /// What a full render keeps of each frame for the picture's figures (ADR 0273): the flashes,
-/// the motion curve, the lit, white and focus shares, the descriptors and fog of a frame now and then,
-/// and the GPU's time. It holds a few numbers a frame, so a track of any length fits.
+/// the motion curve, the lit, white and focus shares, the empty frames, the descriptors and fog
+/// of a frame now and then, and the GPU's time. It holds a few numbers a frame, so a track of
+/// any length fits.
 struct PictureRun {
     let framesPerSecond: Double
     private(set) var flashes: FlashFinder
     private(set) var curve: MotionCurve
+    private(set) var empty: EmptyFrames
     private(set) var descriptors: [PictureDescriptors] = []
     private(set) var fog: [Double] = []
     private(set) var gpuMilliseconds: [Double] = []
@@ -16,15 +18,18 @@ struct PictureRun {
     private var focus = 0.0
     private var frames = 0
 
-    init(framesPerSecond: Double) {
+    /// A run of a track mapped by `map`, whose sections' starts the empty frames count after.
+    init(framesPerSecond: Double, map: SongMap? = nil) {
         self.framesPerSecond = framesPerSecond
         flashes = FlashFinder(framesPerSecond: framesPerSecond)
         curve = MotionCurve(framesPerSecond: framesPerSecond)
+        empty = EmptyFrames(map: map)
     }
 
     mutating func add(_ grid: LightGrid, seconds: Double) {
         flashes.add(grid, seconds: seconds)
         curve.add(grid)
+        empty.add(lit: grid.lit, seconds: seconds)
         lit += Double(grid.lit)
         white += Double(grid.white)
         focus += Double(grid.focus)
@@ -82,6 +87,7 @@ struct PictureRun {
             figures[.onsetsMovedMargin] = follows.onsetsMoved - nullFollows.onsetsMoved
         }
         if !fog.isEmpty { figures[.fog] = fog.reduce(0, +) / Double(fog.count) }
+        figures.merge(empty.figures) { $1 }
         if !gpuMilliseconds.isEmpty {
             figures[.gpuMean] = gpuMilliseconds.reduce(0, +) / Double(gpuMilliseconds.count)
             figures[.gpuWorst] = gpuMilliseconds.max()

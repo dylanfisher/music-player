@@ -203,6 +203,16 @@ the prefix `sheets `. One line each:
   0.044 (03, a drone); second seed at most 0.155, median 0.073. The dark share (L* under 0.1)
   in place of true black missed dim felt (18 at 77.5 s) and ranked 95%; black share under 5%
   alone, the rubric's own fog test, ranks 50%.
+- **empty share** and **empty after a start share** (quality round 1): the share of sampled
+  frames (every frame of a full run, each still of the sheets) whose lit share is under
+  **0.015**, over the track and over the frames within 2 s after a section starts (a drop is a
+  section; the track's own start isn't counted). The floor sits above the critics' near-black
+  stills: 06 at 195 s 0.000, 01 at 175 s 0.004, 16 at 34 s 0.005, 15 at 471 s 0.013. Their
+  fifth, 19 at 71.8 s, is a dim brown haze lit at 0.064, which a floor that high would share
+  with good sparse frames (01 at 69 s, two crescents on black, 0.068), so it is left to fog.
+  One good still falls under the floor: 17 at 495 s, a sparse dot lattice at 0.013, on the
+  quietest moment, not after a start. Bands: the track under 1%, after a start none. The
+  rubric's "over 85% black" would call good frames empty (01 at 69 s is 91% black).
 - **uncaused flashes a minute** and **uncaused flash runs:** below.
 - **The motion curve** m(t) is the mean absolute change of the grid's cells from one frame to
   the next, scaled to 60 frames a second.

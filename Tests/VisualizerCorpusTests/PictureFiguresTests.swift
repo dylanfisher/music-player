@@ -140,6 +140,37 @@ struct PictureFiguresTests {
         #expect(grain > Scorecard.fogBand.upperBound && grain < haze)
     }
 
+    /// A frame under the lit floor is empty; those within 2 s after a section starts are
+    /// counted apart, and the track's own start isn't a section's.
+    @Test func emptyFramesAreCountedAndApartAfterASectionStarts() {
+        let seconds = 40.0
+        let map = SongMap(
+            durationSeconds: seconds,
+            frames: Array(
+                repeating: SongMap.Frame(intensity: 0.9, level: 0.9, low: 0.8, onsetRate: 10),
+                count: SongMap.frameCount(durationSeconds: seconds)),
+            beats: nil,
+            sections: [
+                SongSection(
+                    startSeconds: 0, endSeconds: 20, kind: .intro, intensity: 0.3, rise: 0.5,
+                    dropRank: nil, arrivalRank: nil),
+                SongSection(
+                    startSeconds: 20, endSeconds: seconds, kind: .drop, intensity: 0.9, rise: 0.5,
+                    dropRank: 1, arrivalRank: nil),
+            ],
+            character: SongCharacter(calm: 0, hardness: 1, drops: 1, pace: 0.7))
+        var empty = EmptyFrames(map: map)
+        // A second black at the track's start, one just after the drop, one later.
+        for frame in 0..<Int(seconds * Self.fps) {
+            let at = Double(frame) / Self.fps
+            let black = at < 1 || (at >= 20.5 && at < 21) || (at >= 30 && at < 31)
+            empty.add(lit: black ? EmptyFrames.floor / 2 : 0.3, seconds: at)
+        }
+        #expect(abs(empty.figures[.empty]! - 2.5 / seconds) < 1e-9)
+        #expect(abs(empty.figures[.emptyAfterStart]! - 0.25) < 1e-9)
+        #expect(EmptyFrames(map: nil).figures.isEmpty)
+    }
+
     @Test func theNearestDistanceFindsTheTwoTracksThatLookAlike() {
         let a = PictureDescriptors(values: [10, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
         let b = PictureDescriptors(values: [10.5, 5, 0.1, 0.2, 0.5, 0.6, 0.1])

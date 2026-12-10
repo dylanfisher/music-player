@@ -34,7 +34,7 @@ enum CorpusFull {
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
             memoryLog: folder.appendingPathComponent("memory.tsv", isDirectory: false))
-        var picture = PictureRun(framesPerSecond: framesPerSecond)
+        var picture = PictureRun(framesPerSecond: framesPerSecond, map: loaded.cache.map)
         let every = Int(descriptorSeconds * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
         let result = try render.run(

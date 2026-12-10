@@ -250,6 +250,13 @@ enum CorpusSheets {
             Scorecard.sheetsPrefix + Scorecard.Figure.focus.rawValue:
                 atStills.reduce(0) { $0 + Double($1.focus) } / n,
         ]
+        var empty = EmptyFrames(map: loaded.cache.map)
+        for still in planned {
+            if let grid = grids[still.still] { empty.add(lit: grid.lit, seconds: still.seconds) }
+        }
+        for (figure, value) in empty.figures {
+            row[Scorecard.sheetsPrefix + figure.rawValue] = value
+        }
         let fogs = planned.compactMap { fog[$0.still] }
         if !fogs.isEmpty {
             row[Scorecard.sheetsPrefix + Scorecard.Figure.fog.rawValue] =

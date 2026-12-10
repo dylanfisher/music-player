@@ -71,6 +71,7 @@ struct CorpusSheetsTests {
         #expect(result.row["sheets lit share"] != nil)
         #expect(result.row["sheets colorfulness"] != nil)
         #expect(result.row["sheets fog"] != nil)
+        #expect(result.row["sheets empty share"] != nil)
         // Each still's fog, in its last column.
         #expect(
             index.split(separator: "\n").dropFirst().allSatisfy {

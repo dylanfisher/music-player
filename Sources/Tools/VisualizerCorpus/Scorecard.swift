@@ -34,6 +34,8 @@ enum Scorecard {
         case white = "white share"
         case focus = "focus share"
         case fog
+        case empty = "empty share"
+        case emptyAfterStart = "empty after a start share"
         case flashes = "flashes a minute"
         case uncausedFlashes = "uncaused flashes a minute"
         case uncausedRuns = "uncaused flash runs"
