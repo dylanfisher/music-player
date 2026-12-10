@@ -161,6 +161,8 @@ enum FlockPerfLane {
         }
         try blit(buffers, copies)
         var costs: [(name: String, ms: Double)] = []
+        // What `VISUALIZER_PERF_WARM_OFF` keeps off, under each feature switched off here.
+        let kept = renderer.steerUniforms
         for name in ["none"] + names + ["none"] {
             let off = try #require(steerOff(name), "no steer feature \(name)")
             if name == "sorted" {
@@ -168,7 +170,10 @@ enum FlockPerfLane {
                     copies, count: renderer.particleCount, capacity: renderer.capacity,
                     into: buffers)
             }
-            renderer.steerUniforms = off
+            renderer.steerUniforms = { u in
+                kept?(&u)
+                off(&u)
+            }
             renderer.passTimes = PassTimes()
             for index in 0..<steerFrames {
                 if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
@@ -186,7 +191,7 @@ enum FlockPerfLane {
             }
             let steer = renderer.passTimes?.drain()["steer"] ?? []
             renderer.passTimes = nil
-            renderer.steerUniforms = nil
+            renderer.steerUniforms = kept
             costs.append((name, steer.reduce(0, +) / Double(max(steer.count, 1)) * 1000))
             try blit(copies, buffers)
         }

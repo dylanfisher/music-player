@@ -16,7 +16,9 @@ import Testing
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
 /// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro) narrow either,
 /// comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
-/// panel's formation.
+/// panel's formation. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`,
+/// `sorted`) times the steer pass at the first size with each named feature off in turn, and
+/// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -75,6 +77,11 @@ struct FlockPerfTests {
         FlockRenderer, (Double) -> LiveFeatures
     ) {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+        // Features kept off in the steer pass from the warm-up on, for a start state without them.
+        let warmOff = try list("VISUALIZER_PERF_WARM_OFF", []).map {
+            try #require(FlockPerfLane.steerOff($0), "no steer feature \($0)")
+        }
+        if !warmOff.isEmpty { renderer.steerUniforms = { u in for off in warmOff { off(&u) } } }
         let source: (Double) -> LiveFeatures
         if state == "calm" {
             // As `measureSlowTrails` sets the haze, the director off so it holds.
@@ -249,11 +256,13 @@ struct FlockPerfTests {
                     let off = Self.list("VISUALIZER_PERF_STEER_OFF", [])
                     guard !off.isEmpty, size == matrix.sizes[0] else { continue }
                     let active = renderer.lastStep.map(FlockPerfLane.steerActive) ?? []
+                    let counts = try renderer.readCounts()
                     let costs = try FlockPerfLane.steerCosts(
                         off, renderer: renderer, state: state, source: source, into: target,
                         headroom: matrix.headroom, time: &time, shaping: &shaping)
                     let steer =
                         "steer \(state) on: \(active.joined(separator: ",")) | "
+                        + String(format: "occupancy %.3f lit %.3f | ", counts.occupancy, counts.lit)
                         + costs.map { String(format: "%@ %.3f", $0.name, $0.ms) }
                         .joined(separator: " | ")
                     print("visualizer perf " + steer)
