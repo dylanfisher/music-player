@@ -414,11 +414,14 @@ package struct Director {
                     .burst, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base,
                     takeover: planned.size >= 1 ? true : nil)
                 orbsAtOnce = true
-            } else if reason != .macro, clock.beats - lookBeat >= Self.barBeats {
-                // A macro-event's release keeps the look: one starting under the event's fade
-                // would be broken as it starts.
-                changeLook(.burst, over: orchestratedNow.burstSeconds, base: base)
-                orbsAtOnce = true
+            } else if clock.beats - lookBeat >= Self.barBeats {
+                // A macro-event's release keeps a shape from starting under its fade.
+                if changeLook(
+                    .burst, over: orchestratedNow.burstSeconds, base: base,
+                    hidden: reason == .macro)
+                {
+                    orbsAtOnce = true
+                }
             }
             hueJump.target += orchestratedNow.directorShift * (0.25 + 0.2 * random.next())
         }
@@ -572,13 +575,13 @@ package struct Director {
             event = event ?? .look(looks.look.formation)
         }
         // With the map a look changes where a section starts, unless the drop that opens it
-        // changes it, or a field takeover, which would break a shape's showing at once, holds
-        // the picture; then a phrase within the section changes it.
+        // changes it, or a shape would start under a takeover; then a phrase within the
+        // section changes it.
         if let index = planned.entered,
             plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
-            sinceLook >= Float(Self.barBeats) * beat, !holdsShape, !takenOver
+            sinceLook >= Float(Self.barBeats) * beat, !holdsShape,
+            changeLook(.section, over: lookEase, base: base, hidden: takenOver)
         {
-            changeLook(.section, over: lookEase, base: base)
             event = event ?? .look(looks.look.formation)
         }
         let withinSection =
@@ -595,27 +598,32 @@ package struct Director {
                 let calm = traits.calm > LookDirector.calmLooks
                 changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
-            } else if holdsShape || takenOver {
-                // A shape that hasn't shown long enough to count keeps its look, and none
-                // starts under a macro-event or a field takeover, which would break its
+            } else if holdsShape {
+                // A shape that hasn't shown long enough to count keeps its look; and below,
+                // none starts under a macro-event or a field takeover, which would break its
                 // showing at once.
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's
                 // rate: hard music one axis, the rest its formation.
-                if count % phraseBeats == 0, sinceLook >= withinSection {
-                    changeLook(hardCut > 0.5 ? .cut : .section, over: lookEase, base: base)
+                if count % phraseBeats == 0, sinceLook >= withinSection,
+                    changeLook(
+                        hardCut > 0.5 ? .cut : .section, over: lookEase, base: base,
+                        hidden: takenOver)
+                {
                     event = event ?? .look(looks.look.formation)
                 }
             } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
-                changeLook(.section, over: lookEase, base: base)
-                event = event ?? .look(looks.look.formation)
+                if changeLook(.section, over: lookEase, base: base, hidden: takenOver) {
+                    event = event ?? .look(looks.look.formation)
+                }
             } else if hardCut > 0.5, count % phraseBeats == 0, count - lookBeat >= phraseBeats {
                 // Hard music cuts on phrases: a new formation every other one, one other axis
                 // on the rest.
                 let reason: LookDirector.Reason =
                     (count / phraseBeats) % 2 == 0 ? .section : .cut
-                changeLook(reason, over: beat, base: base)
-                event = event ?? .look(looks.look.formation)
+                if changeLook(reason, over: beat, base: base, hidden: takenOver) {
+                    event = event ?? .look(looks.look.formation)
+                }
             }
             if count % phraseBeats == 0 {
                 idlePhrases += 1
@@ -950,18 +958,26 @@ package struct Director {
         return direction
     }
 
-    /// Changes the look for `reason`, eased over `seconds`.
-    private mutating func changeLook(
+    /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
+    /// `hidden`, while a macro-event or a field takeover holds the picture, a look that is one
+    /// of the shape library's shapes would be broken as it starts: it waits, and nothing
+    /// changes, nor the draws. Any other look changes as it would.
+    @discardableResult private mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
-        takeover: Bool? = nil
-    ) {
-        looks.ambient = ambience.variety
-        looks.change(
+        takeover: Bool? = nil, hidden: Bool = false
+    ) -> Bool {
+        var next = looks
+        var draws = random
+        next.ambient = ambience.variety
+        next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            takeover: takeover ?? (heldBack ? false : nil), random: &random)
+            takeover: takeover ?? (heldBack ? false : nil), random: &draws)
+        if hidden && next.look.formation.shapeKind != .none { return false }
+        (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0
         note("look: \(looks.look.description), \(reason.rawValue)")
+        return true
     }
 
     /// N in the window: the next look, every axis the director picks, over a beat.

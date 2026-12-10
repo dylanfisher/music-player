@@ -98,4 +98,48 @@ import Testing
                 "\(showing.formation) held \(showing.held) s, \(showing.beatSeconds) s a beat")
         }
     }
+
+    /// The changes of look over 120 s of hard music, with a map of hard sections and without,
+    /// on two seeds, with the panel's formation fixed to `formation`, that came while a
+    /// macro-event or a field takeover held the picture (`Director.takenOver`).
+    static func changesUnderCover(_ formation: Formation) -> Int {
+        let parts = stride(from: 0.0, to: 300, by: 28).enumerated().map {
+            SongPlanTests.Part(
+                start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
+        }
+        let map = SongPlanTests.map(duration: 300, parts)
+        var base = TuningValues()
+        base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        var changes = 0
+        for mapped in [false, true] {
+            for seed in UInt32(1)...2 {
+                var director = Director(seed: seed)
+                if mapped { director.useMap(map) }
+                var shaping = AudioShaping()
+                var covered = false
+                var lastSinceLook = Float.infinity
+                for index in 0..<Int(120 * fps) {
+                    let time = Double(index) / fps
+                    let features = shaping.features(
+                        live: DirectorTests.hard(time), mode: .live,
+                        smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
+                    _ = director.step(
+                        features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                        position: mapped ? time : nil)
+                    if director.sinceLook < lastSinceLook && covered { changes += 1 }
+                    (lastSinceLook, covered) = (director.sinceLook, director.takenOver)
+                }
+            }
+        }
+        return changes
+    }
+
+    /// No shape starts while a macro-event or a field takeover holds the picture, which would
+    /// break it as it starts; a look with no shape still changes then, as it did before the
+    /// shapes held their looks, so a track that shows no shape keeps its draws and pacing.
+    @Test func onlyAShapeWaitsOutATakeover() {
+        #expect(Self.changesUnderCover(.torus) == 0)
+        let older = Self.changesUnderCover(.ribbons)
+        #expect(older > 0, "no look with no shape changed under a takeover")
+    }
 }

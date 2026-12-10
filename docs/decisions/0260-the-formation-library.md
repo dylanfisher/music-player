@@ -245,9 +245,11 @@ blur of the two (1.7% of the light nearer one shape than between them).
   library shape's look (`Director.shapeFloorBeats`), live bursts, comets, macro-events,
   takeovers, camera cuts, look changes and the map's section comet wait for it or pick a
   gentle event. A planned drop, a hand's pick and a new track still come at once (rule 3).
-  No look starts while a macro-event or field takeover holds the picture
+  No shape's look starts while a macro-event or field takeover holds the picture
   (`Director.takenOver`, past `hidingWeight` 0.5, which the timeline recorder reads too), or
-  on a macro-event's release. The timeline counts a shape formed at weight 0.9. The track
+  on a macro-event's release: the director draws the next look and drops the draw if it is
+  a shape. Any other look changes as before, so a track that shows no shape keeps its draws
+  and pacing to the frame (`ShapeHoldTests.onlyAShapeWaitsOutATakeover`). The timeline counts a shape formed at weight 0.9. The track
   harness counts it formed when every sixteenth held particle sits, on the GPU, within the
   mean 0.15 R, and reports each showing's seconds to form, seconds formed and median
   distance.
@@ -293,6 +295,16 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - Across the corpus timeline, the share of showings that count rose on every track but one
   (Black Dog, 0.80 → 0.78). The 2D-3D remix went 0.31 → 0.58 and Higher State 0.24 → 0.33.
   Both fall short of the 0.6 band, from older formations broken by their 18 and 29 cuts a
-  minute. The median showing forms in 0 to 3 s and holds formed 4.7 to 160 s. Holding the
-  older formations too would lift these, but it moves the drift test's steepest step past
-  its bound (Rotation 3.15 spans a second against 3), so it is left open.
+  minute. The median showing forms in 0 to 3 s and holds formed 4.7 to 160 s.
+- The 9-beat hold stays on the shape library's shapes. Held on every look, it fails
+  `DirectorTests.driftedValuesStayInTheirRangesAndNeverJump`: Rotation steps 3.15 spans a
+  second, and the base hue 3.01, against 3. Neither is a jump at a look change or a cut.
+  The rotation's step is at 4:12, 12 s into a vortex look, its ease long done: the drift,
+  at that test's Drift depth 1 and Drift rate 4 (both their tops, a drift rate of 10 a
+  second there), carries Rotation from 5.4 to 15 in 0.33 s, steep because the vortex's
+  spin multiplies it by 2.2. With the narrow hold the burst at 4:00 drew a mirror look,
+  whose same drift stepped 1.54. The hue's is a phrase's hue jump at 1:12 whose first frame
+  lands on the drift moving the same way. The wider hold only moves which look and event
+  the draws give; on other seeds the narrow hold fails the bound too (seed 5's hue steps
+  3.14). The test passes on its seed by its draws, so the hold stays narrow rather than the
+  bound loosened, and tracks 01 and 17's older formations stay broken by cuts.
