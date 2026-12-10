@@ -1459,6 +1459,16 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
                 mix with two tempos marked at the change; a click ordered dry and through a
                 long reverb told apart; crackle added under a clean track found; and a
                 consonant and a dissonant chord ordered.
+              - **Where the new tracks start, 2026-12-10.** `BeatGrid` reads both "Fabriclive
+                82" tracks at 87.5 BPM, half their tempo. 175 is inside its 70 to 180 range,
+                but it fits only the low onsets, and a drum and bass kick falls on 1 and the
+                "and" of 2, so nothing on the low band says the beat is twice as fast; the
+                snare on 2 and 4 is in the mids, which it doesn't read. "Archangel" gets no
+                grid (2-step swing), and "One More Time" reads 122.9 BPM at a confidence of
+                0.34. So bars and form need the snare's onsets beside the kick's to settle
+                half and double time, and the map keeps both: the tempo, and a half-time
+                feel against it, which 99v0d's breaks and bass reading uses. Each of these
+                three is a corpus check for the items above.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
