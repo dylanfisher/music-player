@@ -62,7 +62,7 @@ struct Director {
     private var swell: Float = 0
     private var swellAim: Float = 0
     /// What the music does to the shape library's formations (ADR 0260).
-    private var shapes = ShapeDrive()
+    var shapes = ShapeDrive()
     /// Seconds since the last change of look.
     private var sinceLook: Float = 0
     private(set) var lastEvent: Event?
@@ -79,12 +79,12 @@ struct Director {
     /// The kick a drop gives where drops matter, decaying over a beat.
     private var dropKick: Float = 0
     /// The mids and highs, eased.
-    private var mids = Eased(0)
+    private(set) var mids = Eased(0)
     private var highs = Eased(0)
     /// The character as it shapes the kick, the shocks and the strobe, eased, so a new track's
     /// character doesn't jump them; and a build, eased back after its drop.
-    private var shown = TrackCharacter.Traits.neutral
-    private var build = Eased(0)
+    private(set) var shown = TrackCharacter.Traits.neutral
+    private(set) var build = Eased(0)
     private var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
@@ -104,7 +104,7 @@ struct Director {
     private var loosenFor: Float = 0
     private var accent: Float = 0
     private var clumpedFor: Float = 0
-    private var sinceBurst: Float = .infinity
+    private(set) var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
     /// The highest the swell has been lately, outside a breakdown: how intense the music
     /// before one was.
@@ -914,17 +914,9 @@ struct Director {
                 * (heldBack ? Self.heldKick : 1), dropKick, 0.5 * contrastFrame.surge)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
-        let driven = shapes.advance(
-            ShapeDrive.Moment(
-                dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
-                phraseDownbeat: began && clock.beats % phraseBeats == 0,
-                lowOnset: direction.lowOnset ?? onsets[0], mids: mids.target, drive: drive,
-                build: build.value, calm: shown.calm, formation: looks.look.formation,
-                busy: direction.burst > 0 || direction.comet > 0 || macro.isActive
-                    || build.value >= CameraCuts.preparing
-                    || sinceBurst < CameraCuts.afterBurstBeats * beat),
-            look: lookShape.shapes)
-        (direction.shapeParams, lookShape.shapes) = (driven.params, driven.mix)
+        driveShapes(
+            &direction, &lookShape.shapes, dt: dt, beat: beat, began: began,
+            lowOnset: direction.lowOnset ?? onsets[0])
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
             palette: looks.look.palette, paletteShare: looks.paletteShare,
