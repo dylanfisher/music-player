@@ -13,6 +13,9 @@ struct Orb: Equatable {
     /// fills in from the camera; w: the onset pulse eased in over the attack, which the forces
     /// read, so the shape and the kick don't jump in one frame while the burst still does.
     var screen: SIMD4<Float>
+    /// x: the seconds since its onset last rose, y: how far it rose, which the kick's ripple
+    /// is delayed by distance from (ADR 0259); zw: unused.
+    var ripple = SIMD4<Float>.zero
 
     /// Its center in world units.
     var position: SIMD3<Float> { SIMD3(center.x, center.y, center.z) }
@@ -38,6 +41,8 @@ struct Orbs {
     static let pathSwing: Float = 0.3
     /// How fast the orbs' corners turn, about an axis that drifts.
     static let turnRadiansPerSecond: Float = 0.09
+    /// The longest an onset's age is kept, in seconds: past it no ripple is still on its way.
+    static let longestRipple: Float = 30
     /// How fast paired orbs circle each other, and how far together they come.
     static let pairRadiansPerSecond: Float = 0.8
     static let pairCloser: Float = 0.7
@@ -141,6 +146,10 @@ struct Orbs {
     /// Each slot's band energy and onset pulse, eased toward the features' (ADR 0245).
     private var energies: [Float]
     private var pulses: [Float]
+    /// Each slot's raw onset pulse at the last step, and the seconds since it rose and how far.
+    private var rawPulses: [Float]
+    private var onsetAges: [Float]
+    private var onsetSizes: [Float]
     private var turnAngle: Float = 0
     private var pairAngle: Float = 0
     private var updated = false
@@ -153,6 +162,9 @@ struct Orbs {
         presence = (0..<Self.most).map { $0 < count ? 1 : 0 }
         energies = Array(repeating: 0, count: Self.most)
         pulses = Array(repeating: 0, count: Self.most)
+        rawPulses = Array(repeating: 0, count: Self.most)
+        onsetAges = Array(repeating: Self.longestRipple, count: Self.most)
+        onsetSizes = Array(repeating: 0, count: Self.most)
         orbs = []
         bands = []
         onsets = []
@@ -285,6 +297,18 @@ struct Orbs {
                 Self.linearColor(hue: hue + hueStep * Float(index), saturation: saturation),
                 features.isTapped ? pulse(layout.onsets[index]) : 0)
             orbs[index].screen.w = kick
+            // When its onset rose, for the kick's ripple (ADR 0259).
+            let raw = features.isTapped ? pulse(layout.onsets[index]) : 0
+            if dt > 0 {
+                if FlockEvents.isOnset(raw, after: rawPulses[index]) {
+                    onsetAges[index] = 0
+                    onsetSizes[index] = raw - rawPulses[index]
+                } else {
+                    onsetAges[index] = min(onsetAges[index] + dt, Self.longestRipple)
+                }
+                rawPulses[index] = raw
+            }
+            orbs[index].ripple = SIMD4(onsetAges[index], onsetSizes[index], 0, 0)
         }
         // Pairs come together and circle each other, then part as the pairing falls.
         if pairing > 0 {

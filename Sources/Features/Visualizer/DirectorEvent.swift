@@ -12,7 +12,7 @@ extension Director {
 
     /// What a burst was for.
     enum BurstReason: String {
-        case drop, entrance
+        case drop, entrance, macro
     }
 
     enum Event: Equatable, CustomStringConvertible {

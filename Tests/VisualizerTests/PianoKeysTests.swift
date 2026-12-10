@@ -65,6 +65,7 @@ import simd
         func frame(amount: Double) throws -> [Float] {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
+            renderer.tuning.silenceSwarm()
             renderer.tuning[.pianoNotes] = amount
             renderer.tuning[.spread] = 1
             renderer.follow(

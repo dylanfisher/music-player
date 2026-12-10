@@ -17,6 +17,7 @@ import simd
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
         configure(made)
         let commands = try #require(made.makeCommandBuffer())
         for _ in 0..<frames {
@@ -266,6 +267,7 @@ import simd
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 4096)
             renderer.tuning[.director] = 0
+            renderer.tuning.silenceSwarm()
             renderer.tuning[.chainLightning] = weight
             var features = LiveFeatures(
                 bands: SIMD16(repeating: 0.3), level: 0.5, onsets: .zero, isTapped: true)

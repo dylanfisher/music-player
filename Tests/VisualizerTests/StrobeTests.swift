@@ -16,6 +16,7 @@ import Testing
     static func clump(count: Int) throws -> FlockRenderer {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.topSpeed] = 0.06
         renderer.tuning[.lowestSpeed] = 0.04
         renderer.tuning[.whiteCeiling] = 1

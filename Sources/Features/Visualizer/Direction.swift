@@ -44,6 +44,9 @@ struct Direction: Equatable {
     var ambience = Ambience.Frame()
     /// The field takeover's weight, kind and beat-locked excitement (ADR 0257).
     var field = FieldTakeover.Frame()
+    /// The swarm's physics by the kind of part, and a macro-event's shape (ADR 0259).
+    var swarm = SwarmPhysics.Frame.neutral
+    var macro = MacroEvents.Frame.none
     /// The camera's cut and push, and the melody palette's hue, 0 to 1 (ADR 0250).
     var camera = CameraCuts.Frame()
     var melodyHue: Float = 0

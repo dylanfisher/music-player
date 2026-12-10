@@ -76,11 +76,11 @@ import Testing
     /// `position` of each time.
     static func run(
         seconds: Double, map: SongMap?, mapAt: Double = 0, base: TuningValues = TuningValues(),
-        track: VisualizedTrack? = nil, position: (Double) -> Double = { $0 },
+        track: VisualizedTrack? = nil, seed: UInt32 = 1, position: (Double) -> Double = { $0 },
         source: (Double) -> LiveFeatures
     ) -> Run {
         var director = Director()
-        director.startTrack(track, seed: 1)
+        director.startTrack(track, seed: seed)
         var shaping = AudioShaping()
         var run = Run(director: director)
         var beats = director.clock.beats

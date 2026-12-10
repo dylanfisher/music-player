@@ -257,6 +257,7 @@ import simd
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 4096)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.topSpeed] = Double(speed * 1.2)
         renderer.tuning[.lowestSpeed] = Double(speed)
         var ambience = Ambience.Frame()
@@ -294,6 +295,7 @@ import simd
     @Test func aRebuildLeavesNoOldTrail() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.topSpeed] = 0.05
         renderer.tuning[.lowestSpeed] = 0.04
         var ambience = Ambience.Frame()
@@ -326,6 +328,7 @@ import simd
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         renderer.rasterizes = renderer.rasterizes && rasterizes
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.trailSpeed] = 1
         renderer.tuning[.topSpeed] = Double(speed)
         renderer.tuning[.lowestSpeed] = Double(speed * 0.9)
@@ -375,6 +378,8 @@ import simd
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 300_000)
             renderer.tuning = base
+            // The planets' pull gathers the haze onto the orbs, which this test is not about.
+            renderer.tuning.silenceSwarm()
             renderer.follow(
                 track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
             var shaping = AudioShaping()

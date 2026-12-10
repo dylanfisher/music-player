@@ -48,6 +48,15 @@ enum FlockShaders {
             float4 layerShare;
             float4 layerHue;
             float4 bolt;
+            float4 order;
+            float4 wave;
+            float4 waveGrid;
+            float4 cells;
+            float4 orbit;
+            float4 species;
+            float4 speciesBand;
+            float4 macro;
+            float4 macroAt;
         };
 
         struct Orb {
@@ -55,6 +64,7 @@ enum FlockShaders {
             float4 axis;
             float4 color;
             float4 screen;
+            float4 ripple;
         };
 
         struct Shock {
@@ -274,7 +284,7 @@ enum FlockShaders {
             return (v + 0.15 * w.zxy) * (1.0 / 2.3);
         }
 
-        // What an orb does to a particle at p: pushed out inside its shell and pulled in
+        \(SwarmShaders.direction)// What an orb does to a particle at p: pushed out inside its shell and pulled in
         // beyond it, both fading with distance, so particles gather around it rather than on
         // it; pushed around its axis; and kicked outward on its onset. `Orbs.acceleration`
         // states the same in Swift for the tests.
@@ -288,10 +298,10 @@ enum FlockShaders {
             float spread = x / u.orbShape.y;
             float falloff = exp(-spread * spread);
             float strength = orb.axis.w;
-            float kickSpread = x / (2.0 * shell);
+            float kickSpread = x / (2.0 * shell * (1.0 + 0.5 * u.order.z));
             float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
                                        - u.orbForce.x * max(x - shell, 0.0)) * falloff
-                + u.orbForce.w * orb.screen.w * exp(-kickSpread * kickSpread);
+                + u.orbForce.w * kickAt(distance, orb, u) * exp(-kickSpread * kickSpread);
             float around = strength * u.orbForce.z * min(x / shell, 1.0) * falloff;
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
@@ -572,7 +582,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        // Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(SwarmShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -590,6 +600,10 @@ enum FlockShaders {
                                    texture2d<float, access::sample> atlas [[texture(0)]],
                                    texture2d<float, access::sample> field [[texture(1)]],
                                    texture2d<float, access::sample> curl [[texture(2)]],
+                                   texture2d<float, access::sample> swarm [[texture(3)]],
+                                   texture2d<float, access::sample> slimeSlope [[texture(4)]],
+                                   texture2d<float, access::sample> waveSlope [[texture(5)]],
+                                   texture2d<float, access::sample> speciesForces [[texture(6)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
@@ -621,16 +635,65 @@ enum FlockShaders {
             // Cohesion where the flock is sparser than it settles at, separation where denser.
             float pull = crowding > 0.0 ? u.steer.y : u.flock.x;
 
-            float3 steered = u.steer.x * (mean - w);
+            float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
+            if (u.order.x > 0.0) steered += jitterOf(id, u);
+            // What the swarm's own physics lights, which joins the hit below.
+            float glowed = 0.0;
+            if (u.wave.x > 0.0) {
+                // A front pushes along its way, a little aside, and lights what it passes.
+                float excite = gridAt(q, swarm, u).x;
+                float3 slope = gridAt(q, waveSlope, u).rgb;
+                float3 ahead = -slope / (length(slope) + 1e-3);
+                steered += u.wave.x * excite * u.motion.y * 5.0
+                    * (ahead + 0.5 * cross(ahead, float3(0.2, 1.0, 0.1)));
+                glowed = max(glowed, u.wave.x * excite);
+            }
+            if (u.wave.z > 0.0) {
+                // Particles follow the slime up its slope, toward the veins.
+                float3 slope = gridAt(q, slimeSlope, u).rgb;
+                steered += u.wave.z * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
+            }
+            if ((u.cells.x > 0.0 || u.cells.z > 0.0) && density > settle * u.cells.w) {
+                // A cell far past the settling density swims off along its mean velocity, bent
+                // outward, half of it by the particle's own number turned aside to branch; one
+                // past twice that bursts, scattering what made it dense.
+                float excess = saturate(1.0 - settle * u.cells.w / density);
+                float3 heading = mean / max(length(mean), 1e-3);
+                float3 swim = normalize(heading + 0.6 * q / max(length(q), 1e-3) + 1e-3);
+                float side = fract(stored.w * 6007.0) < 0.5 ? -1.0 : 1.0;
+                float3 aside = normalize(cross(swim, float3(0.31, 0.9, 0.3)));
+                swim = normalize(swim + u.cells.y * side * aside);
+                steered += u.cells.x * excess * u.motion.y * 3.0 * swim;
+                if (u.cells.z > 0.0 && density > 2.0 * settle * u.cells.w) {
+                    float blast = saturate(density / (2.0 * settle * u.cells.w) - 1.0);
+                    uint tick = uint(u.motion.w * 60.0);
+                    steered += u.cells.z * blast * u.motion.y * 12.0
+                        * randomDirection(hash(id) + tick * 2654435761u);
+                    glowed = max(glowed, u.cells.z * blast);
+                }
+            }
+            if (u.species.x > 0.0) {
+                uint kind = speciesOf(stored.w, u);
+                steered += u.species.x * u.speciesBand[kind]
+                    * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
+            }
             steered += pull * crowding * gradient / (density + 1.0);
             steered += u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
                 steered += orbAcceleration(q, orbs[orb], u);
+                if (u.orbit.x > 0.0) steered += gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered;
             acceleration += formationPull(p, pick, u);
+            // A macro-event takes over: the other steering gives way to a spring to the
+            // particle's place in the shape, damped, so the flock settles into it.
+            if (u.macro.x > 0.0) {
+                acceleration *= 1.0 - 0.85 * saturate(u.macro.x);
+                acceleration += u.macro.x * (macroStiffness * (macroTarget(stored.w, u) - p)
+                                             - macroDamping * v);
+            }
             acceleration -= u.orbShape.w * p;
             float r = length(p);
             if (r > u.reach.x) acceleration -= u.bounds.y * (r - u.reach.x) * p / r;
@@ -653,7 +716,7 @@ enum FlockShaders {
             // A shock kicks outward what its shell passes; a comet pushes out from its path
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
-            float hit = 0.0;
+            float hit = glowed;
             float glow = 0.0;
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
@@ -709,6 +772,7 @@ enum FlockShaders {
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
             float top = u.motion.y * (1.0 + u.hits.y * struck);
+            if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x;
 
             float speed = length(v);
             bool soft = u.limits.y > 0.5;

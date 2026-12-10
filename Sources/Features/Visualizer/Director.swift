@@ -31,6 +31,10 @@ struct Director {
     private(set) var ambience = Ambience(seed: 1)
     /// The sand, cloud, fog or haze a medium or fast track sometimes takes over with (ADR 0257).
     private(set) var field = FieldTakeover(seed: 1)
+    /// The rare macro-events, where the flock gathers into one shape and lets go, and the
+    /// swarm's physics by the kind of part (ADR 0259).
+    private(set) var macro = MacroEvents(seed: 1)
+    private var swarm = SwarmPhysics()
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private var cuts = CameraCuts(seed: 1)
     private(set) var melody = Melody()
@@ -144,6 +148,7 @@ struct Director {
         random = SeededRandom(seed: seed)
         ambience = Ambience(seed: seed)
         field = FieldTakeover(seed: seed)
+        macro = MacroEvents(seed: seed)
         cuts = CameraCuts(seed: seed)
         sleep = IdleSleep(seed: seed)
         self.log = log
@@ -165,6 +170,8 @@ struct Director {
             field.reseed(seed)
             cuts.reseed(seed)
         }
+        macro.startTrack(seed: seed)
+        swarm.reset()
         intensity.startTrack()
         cues = SongCues()
         plan = nil
@@ -403,7 +410,9 @@ struct Director {
         let vouched =
             !planning || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
         func mayBurst() -> Bool {
-            guard !isIdle, sinceBurst >= Float(Self.burstBeats) * beat else { return false }
+            guard !isIdle, !macro.isActive, sinceBurst >= Float(Self.burstBeats) * beat else {
+                return false
+            }
             guard vouched else {
                 if sinceHeldBurst >= Float(Self.burstBeats) * beat {
                     sinceHeldBurst = 0
@@ -796,9 +805,31 @@ struct Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
                 isIdle: isIdle, dt: dt),
-            chance: base.float(.fieldTakeovers), excitement: base.float(.fieldExcitement))
+            chance: macro.isActive ? 0 : base.float(.fieldTakeovers),
+            excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame
+        // A macro-event's release is the only live burst while it runs, and a drop it ends on
+        // brings its own (ADR 0259).
+        let outlook =
+            planning ? mappedPosition.map { plan!.macroOutlook(at: $0, beatSeconds: beat) } : nil
+        let gathered = macro.step(
+            MacroEvents.Moment(
+                beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
+                trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
+                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
+            chance: base.float(.macroEvents))
+        if let text = gathered.note { note(text) }
+        direction.macro = gathered.frame
+        if gathered.frame.release > 0, direction.burst == 0 {
+            burst(.macro)
+            direction.event = event
+            lastEvent = event
+        }
+        direction.swarm = swarm.step(
+            SwarmPhysics.Moment(
+                kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
+                calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt))
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
             field: excited.frame)

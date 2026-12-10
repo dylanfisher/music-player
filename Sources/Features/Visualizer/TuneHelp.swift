@@ -342,6 +342,46 @@ extension Tune {
         case .fieldExcitement:
             "How hard the beat excites a field takeover: the cores pulse, kicks part the "
                 + "particles and bars shake them. 0 leaves the field still."
+        case .macroEvents:
+            "How likely a rare macro-event is: in an intro or just before the largest drop, the "
+                + "whole flock gathers into a sphere, a block, daughter spheres or a lattice, "
+                + "then bursts back into the swarm. 0 turns them off."
+        case .swarmJitter:
+            "Noise in the flock's steering against its alignment, held at the point where it "
+                + "just flips between order and chaos: a breakdown goes toward chaos and a "
+                + "build toward order, so the drop snaps. Needs the director for the parts; "
+                + "0 adds none."
+        case .slimeTrails:
+            "A fading trail the particles leave in the grid and follow, so they gather into "
+                + "veins. It lasts long in calm parts and short in drops. 0 leaves none."
+        case .cellEscape:
+            "Dense clumps swim off together and outward from the middle. 0 leaves them where "
+                + "they gather."
+        case .cellBranch:
+            "How far an escaping clump splits into two branches that swim apart."
+        case .cellExplode:
+            "A clump that grows far denser still bursts, and its particles scatter back into "
+                + "the field, lit."
+        case .speciesLife:
+            "Splits the flock into three species that chase and flee each other, each its "
+                + "own force in the grid. Costs a second splat of the particles; 0, the "
+                + "default, builds and runs none of it."
+        case .speciesBands:
+            "How far each species' force follows its own band, the lows, the mids or the "
+                + "highs."
+        case .planetGravity:
+            "Orbs pull the flock into orbit about their axes, flattened into a disk, in "
+                + "concentric rings: strongest in a breakdown or a calm part, none in a build "
+                + "or a drop. 0 turns it off."
+        case .kickRipples:
+            "A kick reaches particles after the time a ripple takes to cross the distance from "
+                + "the orb, so it spreads as a ring. 0 kicks every particle at once."
+        case .rippleSpeed:
+            "How fast a kick's ripple, and the excitation wave, travel."
+        case .excitationWaves:
+            "A kick excites the cells around its orb and the excitement spreads through the "
+                + "dense parts as a lit front that stops at a gap, then rests before it can "
+                + "pass again. 0 draws none."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

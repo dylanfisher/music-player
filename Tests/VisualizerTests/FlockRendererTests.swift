@@ -37,6 +37,7 @@ import simd
         made.tuning = tuning
         // What these tests check is the panel's values at work, with nothing moving them.
         made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
         return made
     }
 
@@ -155,6 +156,8 @@ import simd
         func meanSpeed(soft: Bool) throws -> Float {
             var tuning = TuningValues()
             tuning[.softLimits] = soft ? 1 : 0
+            // A cell that bursts is a hit, which raises the top speed past the clamp.
+            tuning[.cellExplode] = 0
             let renderer = try renderer(tuning)
             let commands = try #require(renderer.makeCommandBuffer())
             for _ in 0..<120 {
@@ -550,7 +553,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 45 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 54 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 
@@ -752,6 +755,7 @@ import simd
         func uniforms(_ count: Int) throws -> FlockUniforms {
             let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
             made.tuning[.director] = 0
+            made.tuning.silenceSwarm()
             let target = try made.makeTarget(width: 64, height: 48)
             let commands = try #require(made.makeCommandBuffer())
             made.encodeFrame(

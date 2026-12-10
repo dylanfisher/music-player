@@ -29,6 +29,7 @@ import simd
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.rasterizes = renderer.rasterizes && rasterizes
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.sceneCap] = 0
         renderer.tuning[.trails] = 0
         renderer.tuning[.topSpeed] = 0.02
@@ -88,6 +89,7 @@ import simd
                 device: FlockRenderer.systemDevice(), particleCount: 20_000)
             renderer.rasterizes = rasterizes
             renderer.tuning[.director] = 0
+            renderer.tuning.silenceSwarm()
             renderer.tuning[.trails] = 0
             let target = try renderer.makeTarget(width: 1280, height: 720)
             let commands = try #require(renderer.makeCommandBuffer())

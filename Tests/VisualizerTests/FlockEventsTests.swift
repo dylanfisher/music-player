@@ -24,6 +24,7 @@ import simd
         made.tuning = tuning
         // What these tests check is the panel's values at work, with nothing moving them.
         made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
         return made
     }
 

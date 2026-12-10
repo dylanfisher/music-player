@@ -18,6 +18,7 @@ import simd
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: particles)
         made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.palette] = Double(Palette.allCases.firstIndex(of: palette)!)
         made.tuning[.brightnessLaw] = Double(BrightnessLaw.allCases.firstIndex(of: law)!)
@@ -133,6 +134,7 @@ import simd
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .hues)!)
         renderer.ambience.white = Ambience.calmWhite
         let commands = try #require(renderer.makeCommandBuffer())

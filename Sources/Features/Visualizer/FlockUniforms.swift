@@ -130,4 +130,31 @@ struct FlockUniforms {
     var layerHue = SIMD4<Float>.zero
     /// Chain lightning: x the arcs showing, 0 for none, which the last pass tests.
     var bolt = SIMD4<Float>.zero
+    /// The swarm's physics (ADR 0259), each effect 0 at weight 0 and then skipped. The noise
+    /// against the alignment: x the steering's noise as a share of the top speed, y the extra
+    /// alignment as a share of it, z the kick ripples' weight, w their speed in u/s.
+    var order = SIMD4<Float>.zero
+    /// The excitation waves and the slime: x the waves' weight, y how fast a front crosses
+    /// cells, in cells a second, z the slime's weight, w what it keeps this step.
+    var wave = SIMD4<Float>.zero
+    /// x: the seconds a cell rests after a front, y: 1 when the waves' and slime's grids
+    /// start clear, z: what a cell adds to the slime a second, w: 1 when the species' forces
+    /// are in the grid.
+    var waveGrid = SIMD4<Float>.zero
+    /// The dense cells: x how hard one swims off, y how far it branches, z how hard it
+    /// bursts, w the density it escapes at, in the settling density.
+    var cells = SIMD4<Float>.zero
+    /// Planetary gravity: x its weight, y the rings' spacing in orb radii, z how hard the disk
+    /// flattens, w how hard the rings pull.
+    var orbit = SIMD4<Float>.zero
+    /// The species: x the weight, y how many, z how hard one chases the next, w how hard it
+    /// holds to its own.
+    var species = SIMD4<Float>.zero
+    /// What each species' force is multiplied by, from its band.
+    var speciesBand = SIMD4<Float>.zero
+    /// A macro-event's pull: x its weight, y its shape (`MacroEvents.Kind`), z how far its
+    /// daughters have moved apart, w its radius in world units.
+    var macro = SIMD4<Float>.zero
+    /// x: its daughters, yzw unused.
+    var macroAt = SIMD4<Float>.zero
 }

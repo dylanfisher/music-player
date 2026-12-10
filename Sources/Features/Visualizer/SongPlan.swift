@@ -192,7 +192,7 @@ struct SongPlan {
         seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1))
     }
 
-    private func sectionIndex(at seconds: Double) -> Int {
+    func sectionIndex(at seconds: Double) -> Int {
         sectionStarts.lastIndex { $0 <= seconds } ?? 0
     }
 

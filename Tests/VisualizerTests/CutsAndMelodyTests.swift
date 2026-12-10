@@ -164,6 +164,7 @@ import Testing
     @Test func aCutChangesNoParticlesDrawnSize() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         let target = try renderer.makeTarget(width: 64, height: 48)
         func uniforms() throws -> FlockUniforms {
             let commands = try #require(renderer.makeCommandBuffer())

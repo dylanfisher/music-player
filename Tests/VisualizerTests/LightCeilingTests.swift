@@ -14,6 +14,7 @@ import Testing
     static func trailing(count: Int = 4096, speed: Float = 0.05) throws -> FlockRenderer {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.topSpeed] = Double(speed)
         renderer.tuning[.lowestSpeed] = Double(speed * 0.8)
         // Spread over the frame, so the trails can fill it.

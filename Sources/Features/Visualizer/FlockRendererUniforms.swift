@@ -255,6 +255,7 @@ extension FlockRenderer {
             bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
+        encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
         return uniforms

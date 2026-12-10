@@ -79,6 +79,7 @@ struct FlockClipTests {
             let renderer = try fullRenderer()
             renderer.tuning[.spread] = spread
             renderer.tuning[.director] = 0
+            renderer.tuning.silenceSwarm()
             let target = try renderer.makeTarget(width: Self.width, height: Self.height)
             // Committed in batches, as frames would be, so the occupancy counts arrive.
             func steps(_ count: Int) throws {
@@ -131,6 +132,7 @@ struct FlockClipTests {
                 try count.map { try FlockRenderer(device: full.device, particleCount: $0) } ?? full
             renderer.tuning = full.tuning
             renderer.tuning[.director] = 0
+            renderer.tuning.silenceSwarm()
             set(&renderer.tuning)
             let target = try renderer.makeTarget(width: Self.width, height: Self.height)
             var shaping = AudioShaping()
@@ -270,6 +272,7 @@ struct FlockClipTests {
                 let renderer = try FlockRenderer(
                     device: FlockRenderer.systemDevice(), particleCount: count)
                 renderer.tuning[.director] = 0
+                renderer.tuning.silenceSwarm()
                 renderer.tuning[.spread] = 1
                 renderer.tuning[.topSpeed] = 0.08
                 if on {

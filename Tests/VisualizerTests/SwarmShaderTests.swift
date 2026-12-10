@@ -1,0 +1,539 @@
+import Metal
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The swarm's kernels and functions (ADR 0259), run on their own: the shaders' source with
+/// small probe kernels that call one function each, and the per-cell kernels over textures
+/// the test fills and reads.
+struct SwarmHarness {
+    let device: MTLDevice
+    let library: MTLLibrary
+    let queue: MTLCommandQueue
+    let renderer: FlockRenderer
+
+    static let probes = """
+
+        kernel void probeKick(constant FlockUniforms &u [[buffer(0)]],
+                              constant Orb *orbs [[buffer(1)]],
+                              constant float *distances [[buffer(2)]],
+                              device float *out [[buffer(3)]],
+                              uint id [[thread_position_in_grid]]) {
+            out[id] = kickAt(distances[id], orbs[0], u);
+        }
+
+        kernel void probeGravity(constant FlockUniforms &u [[buffer(0)]],
+                                 constant Orb *orbs [[buffer(1)]],
+                                 constant float4 *points [[buffer(2)]],
+                                 constant float4 *velocities [[buffer(3)]],
+                                 device float4 *out [[buffer(4)]],
+                                 uint id [[thread_position_in_grid]]) {
+            out[id] = float4(gravityAt(points[id].xyz, velocities[id].xyz, orbs[0], u), 0.0);
+        }
+
+        kernel void probeMacro(constant FlockUniforms &u [[buffer(0)]],
+                               device float4 *out [[buffer(1)]],
+                               uint id [[thread_position_in_grid]]) {
+            out[id] = float4(macroTarget(random01(id * 7919u + 13u), u), 0.0);
+        }
+
+        kernel void probeSpecies(constant FlockUniforms &u [[buffer(0)]],
+                                 device uint *out [[buffer(1)]],
+                                 uint id [[thread_position_in_grid]]) {
+            out[id] = speciesOf(random01(id * 7919u + 13u), u);
+        }
+        """
+
+    init() throws {
+        device = try FlockRenderer.systemDevice()
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        let source = FlockShaders.source + Self.probes
+        library = try device.makeLibrary(source: source, options: options)
+        queue = try #require(device.makeCommandQueue())
+        renderer = try FlockRenderer(device: device, particleCount: 64)
+    }
+
+    /// The uniforms of a quiet step of `dt`, which the tests then set the swarm's values on.
+    func uniforms(dt: Float = 1 / 60) -> FlockUniforms {
+        var uniforms = renderer.makeUniforms(
+            FlockRendererTests.quiet, dt: dt, headroom: 1, width: 64, height: 64)
+        uniforms.order = .zero
+        uniforms.wave = .zero
+        uniforms.cells = .zero
+        uniforms.orbit = .zero
+        uniforms.species = .zero
+        uniforms.macro = .zero
+        uniforms.motion.x = dt
+        return uniforms
+    }
+
+    func buffer<T>(_ values: [T]) throws -> MTLBuffer {
+        try #require(
+            values.withUnsafeBytes {
+                device.makeBuffer(
+                    bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+            })
+    }
+
+    /// Runs `kernel` over `count` threads with `bind` setting its arguments.
+    func run(_ kernel: String, count: Int, bind: (MTLComputeCommandEncoder) -> Void) throws {
+        let pipeline = try device.makeComputePipelineState(
+            function: FlockRenderer.function(kernel, in: library))
+        let commands = try #require(queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        bind(encoder)
+        encoder.dispatchThreads(
+            MTLSize(width: count, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil, "\(String(describing: commands.error))")
+    }
+
+    func floats(_ count: Int, kernel: String, bind: (MTLComputeCommandEncoder, MTLBuffer) -> Void)
+        throws -> [Float]
+    {
+        let out = try buffer([Float](repeating: 0, count: count))
+        try run(kernel, count: count) { bind($0, out) }
+        let pointer = out.contents().bindMemory(to: Float.self, capacity: count)
+        return Array(UnsafeBufferPointer(start: pointer, count: count))
+    }
+
+    func vectors(_ count: Int, kernel: String, bind: (MTLComputeCommandEncoder, MTLBuffer) -> Void)
+        throws -> [SIMD4<Float>]
+    {
+        let out = try buffer([SIMD4<Float>](repeating: .zero, count: count))
+        try run(kernel, count: count) { bind($0, out) }
+        let pointer = out.contents().bindMemory(to: SIMD4<Float>.self, capacity: count)
+        return Array(UnsafeBufferPointer(start: pointer, count: count))
+    }
+
+    /// An orb at `center` with radius 0.07, strength 1 and spin about +z.
+    static func orb(at center: SIMD3<Float> = .zero, ripple: SIMD4<Float> = .zero, kick: Float = 0)
+        -> Orb
+    {
+        Orb(
+            center: SIMD4(center, 0.07), axis: SIMD4(0, 0, 1, 1), color: .zero,
+            screen: SIMD4(0, 0, 0, kick), ripple: ripple)
+    }
+
+    // MARK: Atlas textures
+
+    static let cells = FlockRenderer.gridCells
+    static let columns = FlockRenderer.atlasColumns
+
+    /// A float texture the size of the atlas, `rows` atlases tall.
+    func atlas(rows: Int = 1) throws -> MTLTexture {
+        let side = Self.cells * Self.columns
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float, width: side, height: side * rows, mipmapped: false)
+        descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        return try #require(device.makeTexture(descriptor: descriptor))
+    }
+
+    static func pixel(_ x: Int, _ y: Int, _ z: Int) -> (x: Int, y: Int) {
+        (z % columns * cells + x, z / columns * cells + y)
+    }
+
+    /// Fills `texture` with `value(x, y, z)` for every cell.
+    func fill(_ texture: MTLTexture, _ value: (Int, Int, Int) -> SIMD4<Float>) {
+        let side = Self.cells * Self.columns
+        var data = [SIMD4<Float>](repeating: .zero, count: side * side)
+        for z in 0..<Self.cells {
+            for y in 0..<Self.cells {
+                for x in 0..<Self.cells {
+                    let at = Self.pixel(x, y, z)
+                    data[at.y * side + at.x] = value(x, y, z)
+                }
+            }
+        }
+        data.withUnsafeBytes {
+            texture.replace(
+                region: MTLRegionMake2D(0, 0, side, side), mipmapLevel: 0,
+                withBytes: $0.baseAddress!, bytesPerRow: side * 16)
+        }
+    }
+
+    /// What `texture` holds, one value a cell, read by `value`.
+    func read(_ texture: MTLTexture) throws -> (_ x: Int, _ y: Int, _ z: Int) -> SIMD4<Float> {
+        if texture.storageMode == .managed {
+            let commands = try #require(queue.makeCommandBuffer())
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            blit.synchronize(resource: texture)
+            blit.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let width = texture.width
+        var data = [SIMD4<Float>](repeating: .zero, count: width * texture.height)
+        data.withUnsafeMutableBytes {
+            texture.getBytes(
+                $0.baseAddress!, bytesPerRow: width * 16,
+                from: MTLRegionMake2D(0, 0, width, texture.height), mipmapLevel: 0)
+        }
+        return { x, y, z in
+            let at = Self.pixel(x, y, z)
+            return data[at.y * width + at.x]
+        }
+    }
+
+    /// The world position of cell `(x, y, z)`'s center.
+    static func world(_ x: Int, _ y: Int, _ z: Int) -> SIMD3<Float> {
+        ((SIMD3(Float(x), Float(y), Float(z)) + 0.5) / Float(cells) * 2 - 1)
+            * FlockRenderer.gridHalfWidth
+    }
+}
+
+@Suite struct SwarmShaderTests {
+    static func rounded(_ vector: SIMD3<Float>) -> SIMD3<Float> {
+        SIMD3(vector.x.rounded(), vector.y.rounded(), vector.z.rounded())
+    }
+
+    @Test func aKickReachesAParticleAfterItsDistanceOverTheRippleSpeed() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        // An onset 0.1 s ago, a ripple at 2 u/s: it has reached 0.2 u and not 0.3 u.
+        let orbs = try harness.buffer([SwarmHarness.orb(ripple: SIMD4(0.1, 1, 0, 0), kick: 0.5)])
+        let distances = try harness.buffer([0.05, 0.1, 0.3, 0.5] as [Float])
+        func kicks(ripples: Float) throws -> [Float] {
+            uniforms.order = SIMD4(0, 0, ripples, 2)
+            return try harness.floats(4, kernel: "probeKick") { encoder, out in
+                encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(orbs, offset: 0, index: 1)
+                encoder.setBuffer(distances, offset: 0, index: 2)
+                encoder.setBuffer(out, offset: 0, index: 3)
+            }
+        }
+        // With no ripples every particle takes the pulse as it is.
+        #expect(try kicks(ripples: 0) == [0.5, 0.5, 0.5, 0.5])
+        let rippled = try kicks(ripples: 1)
+        #expect(rippled[0] > 0.5 && rippled[1] > 0.5, "\(rippled)")
+        #expect(rippled[0] < rippled[1], "the nearer one's has fallen further")
+        #expect(rippled[2] == 0 && rippled[3] == 0, "it hasn't reached them: \(rippled)")
+    }
+
+    @Test func gravityPullsInHoldsACircleFlattensAndDrawsToRings() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.orbit = SIMD4(
+            1, FlockRenderer.ringSpacing, FlockRenderer.planetFlatten, FlockRenderer.ringPull)
+        let orbs = try harness.buffer([SwarmHarness.orb()])
+        func accelerations(_ cases: [(SIMD3<Float>, SIMD3<Float>)]) throws -> [SIMD3<Float>] {
+            let points = try harness.buffer(cases.map { SIMD4($0.0, 0) })
+            let velocities = try harness.buffer(cases.map { SIMD4($0.1, 0) })
+            return try harness.vectors(cases.count, kernel: "probeGravity") { encoder, out in
+                encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(orbs, offset: 0, index: 1)
+                encoder.setBuffer(points, offset: 0, index: 2)
+                encoder.setBuffer(velocities, offset: 0, index: 3)
+                encoder.setBuffer(out, offset: 0, index: 4)
+            }.map { SIMD3($0.x, $0.y, $0.z) }
+        }
+        let radius: Float = 0.07
+        // Between the first rings, at rest: pulled toward the orb's center, and in the ring's
+        // direction, which is where the nearest ring is.
+        let rings = (0...3).map { 3 + FlockRenderer.ringSpacing * Float($0) }
+        let atRing = SIMD3<Float>(rings[1] * radius, 0, 0)
+        let rest = try accelerations([
+            (atRing, .zero),
+            // Outward at 1 u/s: slowed down.
+            (atRing, SIMD3(1, 0, 0)),
+            // Around at the circular speed, nothing to turn.
+            (atRing, SIMD3(0, 0.3, 0)),
+            (atRing, SIMD3(0, -0.3, 0)),
+            // Off the equator: pushed back toward it.
+            (atRing + SIMD3(0, 0, 0.05), .zero),
+            // Half a spacing past a ring: drawn back to it.
+            (SIMD3((rings[1] + 0.5 * FlockRenderer.ringSpacing * 0.6) * radius, 0, 0), .zero),
+            // Far from the orb, nothing.
+            (SIMD3(50 * radius, 0, 0), .zero),
+        ])
+        #expect(rest[0].x < 0, "pulled in: \(rest[0])")
+        #expect(rest[1].x < rest[0].x, "outward speed is damped: \(rest[1])")
+        // Around the axis (+y at +x for a spin about +z) at about the circular speed, nothing
+        // turns it; the other way round it is turned back with a hard pull.
+        #expect(abs(rest[2].y) < 0.2 && rest[3].y > 0.5, "\(rest[2]) \(rest[3])")
+        #expect(rest[4].z < 0, "flattened: \(rest[4])")
+        #expect(abs(rest[6].x) < 1e-3 * abs(rest[0].x), "gives out with distance: \(rest[6])")
+        // Rings: the same point, with the ring pull off, is pulled less inward when the ring
+        // is inside it.
+        uniforms.orbit.w = 0
+        let without = try accelerations([
+            (SIMD3((rings[1] + 0.5 * FlockRenderer.ringSpacing * 0.6) * radius, 0, 0), .zero)
+        ])
+        #expect(rest[5].x < without[0].x, "the ring beneath draws it in: \(rest[5]) \(without)")
+    }
+
+    @Test(arguments: MacroEvents.Kind.allCases)
+    func eachMacroShapeHoldsEveryParticleInsideItsExtent(_ kind: MacroEvents.Kind) throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        let radius: Float = kind == .grid ? 0.8 : 0.3
+        uniforms.macro = SIMD4(1, Float(kind.rawValue), kind == .split ? 1 : 0, radius)
+        uniforms.macroAt = SIMD4(3, 0, 0, 0)
+        let count = 4000
+        let targets = try harness.vectors(count, kernel: "probeMacro") { encoder, out in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(out, offset: 0, index: 1)
+        }.map { SIMD3($0.x, $0.y, $0.z) }
+        let reach = targets.map(simd_length).max()!
+        switch kind {
+        case .sphere:
+            #expect(reach <= radius + 1e-4, "\(reach)")
+        case .block:
+            #expect(targets.allSatisfy { $0.max() <= radius && $0.min() >= -radius })
+            #expect(reach > radius, "the corners are past the radius: \(reach)")
+        case .split:
+            // Fully parted, three daughters, each its own cluster away from the center.
+            let near = targets.filter { simd_length($0) < 0.1 }.count
+            #expect(near < count / 20, "\(near) at the middle")
+            var centers: [Int: Int] = [:]
+            for target in targets {
+                let way = target.x > 0.05 ? 1 : (target.x < -0.05 ? 2 : 0)
+                centers[way, default: 0] += 1
+            }
+            #expect(centers.count >= 2)
+        case .grid:
+            // 27 small spheres: the cells at the lattice's points hold the particles.
+            let spacing = 0.5 * radius
+            let held = targets.filter { target in
+                let nearest = Self.rounded(target / spacing) * spacing
+                return simd_length(target - nearest) <= 0.3 * spacing + 1e-4
+            }.count
+            #expect(held == count, "\(held) of \(count) on a lattice point")
+            let occupied = Set(
+                targets.map { target in
+                    let index = Self.rounded(target / spacing)
+                    return "\(Int(index.x)),\(Int(index.y)),\(Int(index.z))"
+                })
+            #expect(occupied.count == 27, "\(occupied.count) lattice points")
+        }
+    }
+
+    @Test func aSplitMovesItsDaughtersApartAsItDivides() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        func spread(divide: Float) throws -> Float {
+            uniforms.macro = SIMD4(1, Float(MacroEvents.Kind.split.rawValue), divide, 0.2)
+            uniforms.macroAt = SIMD4(4, 0, 0, 0)
+            let targets = try harness.vectors(2000, kernel: "probeMacro") { encoder, out in
+                encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(out, offset: 0, index: 1)
+            }
+            return targets.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.reduce(0, +)
+                / Float(targets.count)
+        }
+        let before = try spread(divide: 0)
+        let after = try spread(divide: 1)
+        #expect(after > before + 0.1, "\(before) to \(after)")
+    }
+
+    @Test func theSpeciesAreTheirNumbersThirds() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.species = SIMD4(1, 3, 1, 0.6)
+        let out = try harness.buffer([UInt32](repeating: 0, count: 6000))
+        try harness.run("probeSpecies", count: 6000) { encoder in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(out, offset: 0, index: 1)
+        }
+        let bound = out.contents().bindMemory(to: UInt32.self, capacity: 6000)
+        let species = Array(UnsafeBufferPointer(start: bound, count: 6000))
+        for kind in 0..<3 {
+            let share = Float(species.filter { $0 == UInt32(kind) }.count) / 6000
+            #expect(abs(share - 1.0 / 3) < 0.04, "species \(kind): \(share)")
+        }
+    }
+
+    // MARK: The per-cell kernels
+
+    /// Steps `swarmField` `steps` times from clear over `density(x, y, z)`, with the orbs as
+    /// given (an orb's ripple age is advanced by a step each time), and gives each step's
+    /// states and the last slopes.
+    func stepWaves(
+        _ harness: SwarmHarness, uniforms base: FlockUniforms, steps: Int,
+        density: (Int, Int, Int) -> Float, orb: Orb,
+        each: (Int, (Int, Int, Int) -> SIMD4<Float>) throws -> Void
+    ) throws -> (slime: (Int, Int, Int) -> SIMD4<Float>, wave: (Int, Int, Int) -> SIMD4<Float>) {
+        let atlas = try harness.atlas()
+        harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
+        var states = [try harness.atlas(), try harness.atlas()]
+        let slime = try harness.atlas()
+        let wave = try harness.atlas()
+        let pipeline = try harness.device.makeComputePipelineState(
+            function: FlockRenderer.function("swarmField", in: harness.library))
+        var orb = orb
+        var uniforms = base
+        for step in 0..<steps {
+            uniforms.waveGrid.y = step == 0 ? 1 : 0
+            let orbs = try harness.buffer([orb])
+            let commands = try #require(harness.queue.makeCommandBuffer())
+            let encoder = try #require(commands.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(pipeline)
+            encoder.setTexture(atlas, index: 0)
+            encoder.setTexture(states[0], index: 1)
+            encoder.setTexture(states[1], index: 2)
+            encoder.setTexture(slime, index: 3)
+            encoder.setTexture(wave, index: 4)
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(orbs, offset: 0, index: 1)
+            encoder.dispatchThreads(
+                MTLSize(width: atlas.width, height: atlas.height, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+            encoder.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+            states.swapAt(0, 1)
+            orb.ripple.x += uniforms.motion.x
+            try each(step, try harness.read(states[0]))
+        }
+        return (try harness.read(slime), try harness.read(wave))
+    }
+
+    /// A kick's excitation crosses a line of dense cells as a front, and stops at a gap, and a
+    /// cell it has crossed rests behind it.
+    @Test func aFrontCrossesDenseCellsAndStopsAtAGap() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        // A cell a step at 60 a second; occupied from a density of 1.
+        uniforms.wave = SIMD4(1, 60, 0, 1)
+        uniforms.waveGrid = SIMD4(FlockRenderer.restSeconds, 0, 0, 0)
+        uniforms.hits.w = 1
+        uniforms.orbShape.z = 1
+        // A line of dense cells along x from 5 to 30 and from 45 to 60, a gap between.
+        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            y == 32 && z == 32 && ((5...30).contains(x) || (45...60).contains(x)) ? 3 : 0
+        }
+        let orb = SwarmHarness.orb(at: SwarmHarness.world(6, 32, 32), ripple: SIMD4(0, 1, 0, 0))
+        var farthest = 0
+        var beyond: Float = 0
+        var passed: Float = 0
+        _ = try stepWaves(
+            harness, uniforms: uniforms, steps: 60, density: density, orb: orb
+        ) { step, state in
+            for x in 5...60 where state(x, 32, 32).x > 0.3 { farthest = max(farthest, x) }
+            for x in 45...60 { beyond = max(beyond, state(x, 32, 32).x) }
+            if step == 40 { passed = state(12, 32, 32).y }
+        }
+        #expect(farthest >= 29, "the front reached cell \(farthest)")
+        #expect(beyond == 0, "nothing crossed the gap: \(beyond)")
+        #expect(passed > 0.4, "a cell the front crossed rests: \(passed)")
+    }
+
+    @Test func aFrontDoesNotRunBackOverCellsThatRest() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.wave = SIMD4(1, 60, 0, 1)
+        uniforms.waveGrid = SIMD4(FlockRenderer.restSeconds, 0, 0, 0)
+        uniforms.hits.w = 1
+        uniforms.orbShape.z = 1
+        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            y == 32 && z == 32 && (5...50).contains(x) ? 3 : 0
+        }
+        let orb = SwarmHarness.orb(at: SwarmHarness.world(25, 32, 32), ripple: SIMD4(0, 1, 0, 0))
+        var lit: [Int] = []
+        _ = try stepWaves(
+            harness, uniforms: uniforms, steps: 100, density: density, orb: orb
+        ) { step, state in
+            // After the front has gone out each way, no cell in the middle is lit again.
+            if step == 70 { lit = (5...50).filter { state($0, 32, 32).x > 0.3 } }
+        }
+        #expect(lit.isEmpty, "still lit after the front passed: \(lit)")
+    }
+
+    @Test func theSlimeRisesWithTheDensityAndFadesAfterItWithTheSlopeTowardIt() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        let seconds: Float = 1
+        uniforms.wave = SIMD4(0, 0, 1, exp(-uniforms.motion.x / seconds))
+        uniforms.waveGrid = SIMD4(1, 0, 1 / seconds, 0)
+        uniforms.steer.z = 2
+        uniforms.orbShape.z = 0
+        func box(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            (20...40).contains(x) && (20...40).contains(y) && (20...40).contains(z) ? 2 : 0
+        }
+        var grown: Float = 0
+        let result = try stepWaves(
+            harness, uniforms: uniforms, steps: 240, density: box, orb: SwarmHarness.orb()
+        ) { step, state in
+            if step == 239 { grown = state(30, 30, 30).z }
+        }
+        // Density over the settling density, one: the slime settles near it.
+        #expect(abs(grown - 1) < 0.1, "\(grown)")
+        // Outside the box on its low side the slope points in, along +x.
+        #expect(result.slime(18, 30, 30).x > 0.05, "\(result.slime(18, 30, 30))")
+        #expect(result.slime(42, 30, 30).x < -0.05)
+        // With the particles gone it fades over its seconds.
+        var faded: Float = 0
+        let observe: (Int, (Int, Int, Int) -> SIMD4<Float>) -> Void = { step, state in
+            if step == 239 { faded = state(30, 30, 30).z }
+        }
+        _ = try stepWaves(
+            harness, uniforms: uniforms, steps: 240,
+            density: { _, _, _ in 0 },
+            orb: SwarmHarness.orb(), each: observe)
+        #expect(faded < 1e-3, "\(faded)")
+    }
+
+    @Test func aSpeciesChasesTheOneAheadAndFleesTheOneBehind() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.species = SIMD4(1, 3, 1, 0.6)
+        let atlas = try harness.atlas()
+        // Species 0 in a block at x 20 to 24, species 1 at 40 to 44, each its own channel.
+        harness.fill(atlas) { x, y, z in
+            guard (28...36).contains(y), (28...36).contains(z) else { return .zero }
+            return SIMD4(
+                (20...24).contains(x) ? 4 : 0, (40...44).contains(x) ? 4 : 0, 0, 0)
+        }
+        let forces = try harness.atlas(rows: 3)
+        let pipeline = try harness.device.makeComputePipelineState(
+            function: FlockRenderer.function("speciesField", in: harness.library))
+        let commands = try #require(harness.queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(atlas, index: 0)
+        encoder.setTexture(forces, index: 1)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+        encoder.dispatchThreads(
+            MTLSize(width: atlas.width, height: atlas.height, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        // Each species' forces are in its own band of rows.
+        func force(_ species: Int, _ x: Int) throws -> SIMD4<Float> {
+            let side = SwarmHarness.cells * SwarmHarness.columns
+            let at = SwarmHarness.pixel(x, 32, 32)
+            var value = SIMD4<Float>.zero
+            let managed = forces.storageMode == .managed
+            if managed {
+                let sync = try #require(harness.queue.makeCommandBuffer())
+                let blit = try #require(sync.makeBlitCommandEncoder())
+                blit.synchronize(resource: forces)
+                blit.endEncoding()
+                sync.commit()
+                sync.waitUntilCompleted()
+            }
+            forces.getBytes(
+                &value, bytesPerRow: 16,
+                from: MTLRegionMake2D(at.x, at.y + species * side, 1, 1), mipmapLevel: 0)
+            return value
+        }
+        // Species 0 beside species 1's block, species 1 beside species 0's, species 2 too.
+        let chases = try force(0, 38)
+        let flees = try force(1, 26)
+        let toward = try force(2, 26)
+        #expect(chases.x > 0.5, "0 chases 1: \(chases)")
+        #expect(flees.x > 0.5, "1 flees 0 (+x, away): \(flees)")
+        #expect(toward.x < -0.5, "2 chases 0 (-x, toward): \(toward)")
+        // Far from any block, a species feels nothing.
+        #expect(abs(try force(0, 4).x) < 1e-3)
+    }
+}

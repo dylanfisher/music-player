@@ -20,6 +20,9 @@ struct VisualizerError: Error, CustomStringConvertible {
 /// target's size changes.
 final class FlockRenderer {
     /// The grid: 64 cells a side, as 64 slices of 64 by 64 in an 8 by 8 atlas.
+    /// The splat fragment function, which the species splat shares.
+    static let splatFragmentName = "splatFragment"
+
     static let gridCells = 64
     static let atlasColumns = 8
     /// The grid spans this far from the center each way; the sphere the flock is pulled back
@@ -159,7 +162,9 @@ final class FlockRenderer {
     private var countedAt = -Float.infinity
     /// The uniforms of the last step, which `readOccupancy` counts with.
     private(set) var lastStep: FlockUniforms?
-    private let atlas: MTLTexture
+    let atlas: MTLTexture
+    /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
+    let swarmGrid: SwarmGrid
     /// The density gradient at each cell, laid out like `atlas`.
     private let field: MTLTexture
     /// The curl of the flock's mean velocity, laid out like the grid, for its self-stir.
@@ -234,6 +239,10 @@ final class FlockRenderer {
     /// The key, timbre and layers' color with the director off (ADR 0258): none, unless a test
     /// sets it.
     var colors = Colorist.Frame.neutral
+    /// The swarm's physics by the part's kind and a macro-event's shape with the director off
+    /// (ADR 0259): the transition's, and none, unless a test sets them.
+    var swarm = SwarmPhysics.Frame.neutral
+    var macroFrame = MacroEvents.Frame.none
     var cut = CameraCuts.Frame()
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
@@ -317,7 +326,7 @@ final class FlockRenderer {
         }
         self.queue = queue
         (positions, velocities, previous, lights) = try Self.particleBuffers(device, particleCount)
-        splatPipeline = try pipeline("splatVertex", "splatFragment", blend: .one)
+        splatPipeline = try pipeline("splatVertex", Self.splatFragmentName, blend: .one)
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
         spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
@@ -346,6 +355,7 @@ final class FlockRenderer {
         }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
+        swarmGrid = try SwarmGrid(device: device, library: library)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
@@ -718,6 +728,7 @@ final class FlockRenderer {
             dispatchOverAtlas(encoder)
             encoder.endEncoding()
         }
+        encodeSwarmGrids(&uniforms, on: commands)
     }
 
     private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
@@ -743,6 +754,7 @@ final class FlockRenderer {
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
             encoder.setBuffer(lights, offset: 0, index: 5)
+            swarmGrid.bind(to: encoder, fallback: atlas)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, steerPipeline)
@@ -776,7 +788,7 @@ final class FlockRenderer {
     }
 
     /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.
-    private func dispatchOverAtlas(_ encoder: MTLComputeCommandEncoder) {
+    func dispatchOverAtlas(_ encoder: MTLComputeCommandEncoder) {
         let group = MTLSize(width: 16, height: 16, depth: 1)
         encoder.dispatchThreadgroups(
             MTLSize(
@@ -833,7 +845,7 @@ final class FlockRenderer {
         return (share, lit)
     }
 
-    private func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {
+    func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {
         orbs.orbs.withUnsafeBytes { set($0.baseAddress!, $0.count, index) }
     }
 

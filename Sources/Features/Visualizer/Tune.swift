@@ -14,6 +14,9 @@ enum Tune: String, CaseIterable {
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
     case centerPull, boundPull, topSpeed, lowestSpeed, speedDrag, levelPace
+    // The swarm's own physics (ADR 0259).
+    case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
+    case planetGravity
     // The orbs' forces and paths.
     case orbAttraction, orbRepulsion, orbShell, orbSpin, orbReach, onsetKick, onsetStrength
     case onsetSwell, orbAttack, orbEase, idleStrength, bandStrength, orbRadius, bandSwell
@@ -21,6 +24,7 @@ enum Tune: String, CaseIterable {
     // Spread, and what hits the flock.
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
+    case kickRipples, rippleSpeed, excitationWaves
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -34,7 +38,7 @@ enum Tune: String, CaseIterable {
         calmLightCeiling
     case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor, melodyOrder
     case sway, pianoNotes
-    case ambientVariety, fieldTakeovers, fieldExcitement
+    case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
@@ -186,6 +190,18 @@ enum Tune: String, CaseIterable {
         // How fast the soft limits pull a particle's speed back within them.
         case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 7.83, "1/s")
         case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.4, "×")
+        // The swarm's own physics (ADR 0259), each 0 for none and then free: noise against the
+        // alignment around the flocking phase transition, the slime trail particles follow,
+        // dense cells that swim off, branch and burst, species that chase each other, and
+        // planets' gravity around the orbs.
+        case .swarmJitter: Self.number("Order and disorder", .flock, 0...2, 0.5)
+        case .slimeTrails: Self.number("Slime trails", .flock, 0...1, 0.3)
+        case .cellEscape: Self.number("Escaping cells", .flock, 0...1, 0.3)
+        case .cellBranch: Self.number("Cell branching", .flock, 0...1, 0.5)
+        case .cellExplode: Self.number("Cell explosions", .flock, 0...1, 0.4)
+        case .speciesLife: Self.number("Species life", .flock, 0...1, 0)
+        case .speciesBands: Self.number("Species follow bands", .flock, 0...2, 0.5)
+        case .planetGravity: Self.number("Planetary gravity", .flock, 0...1, 0.3)
 
         // Forces in world units per second squared at full strength, shapes in orb radii.
         case .orbAttraction: Self.number("Attraction", .orbs, 0...5, 0.5)
@@ -229,6 +245,12 @@ enum Tune: String, CaseIterable {
         // How often and how bright an arc jumps between the orbs on a big accent or a drop
         // (ADR 0258); 0 draws none and costs nothing.
         case .chainLightning: Self.number("Chain lightning", .events, 0...1, 0.5)
+        // A kick reaches a particle after its distance over the ripple's speed, and a kick's
+        // excitation travels through the dense parts as a front that stops at a gap
+        // (ADR 0259).
+        case .kickRipples: Self.number("Kick ripples", .events, 0...1, 0.5)
+        case .rippleSpeed: Self.number("Ripple speed", .events, 0.5...8, 2.5, "u/s")
+        case .excitationWaves: Self.number("Excitation waves", .events, 0...1, 0.4)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
@@ -306,6 +328,9 @@ enum Tune: String, CaseIterable {
         case .ambientVariety: Self.number("Calm variety", .director, 0...1, 1)
         case .fieldTakeovers: Self.number("Field takeovers", .director, 0...2, 1)
         case .fieldExcitement: Self.number("Field excitement", .director, 0...2, 1)
+        // How likely the rare macro-events are: the flock gathering into one shape and letting go
+        // in an intro or before the largest drop (ADR 0259).
+        case .macroEvents: Self.number("Macro-events", .director, 0...1, 0.5)
         case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 210, "s")
         case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 30, "s")
         case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)

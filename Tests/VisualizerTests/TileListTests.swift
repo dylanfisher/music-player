@@ -22,6 +22,7 @@ import simd
                 device: FlockRenderer.systemDevice(), particleCount: 20_000)
         if let entries { try renderer.limitTileList(entries: entries) }
         renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
         renderer.tuning[.trails] = 0
         let target = try renderer.makeTarget(width: width, height: height)
         let commands = try #require(renderer.makeCommandBuffer())
