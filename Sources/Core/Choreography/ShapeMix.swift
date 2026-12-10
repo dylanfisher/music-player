@@ -100,7 +100,7 @@ package struct ShapeMix: Equatable {
 
 extension Formation {
     /// The shape this formation pulls to through `ShapeMix`, none for the older ones.
-    var shapeKind: ShapeKind {
+    package var shapeKind: ShapeKind {
         switch self {
         case .helix: .helix
         case .torusKnot: .torusKnot

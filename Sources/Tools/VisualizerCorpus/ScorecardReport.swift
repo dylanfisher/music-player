@@ -89,7 +89,9 @@ enum ScorecardReport {
             "strobe " + value(.strobe, "%.0f%%", 100),
             "cuts/min " + value(.cuts, "%.1f"),
             "shape " + value(.onShape, "%.0f%%", 100) + " in " + value(.showings, "%.0f")
-                + " (" + value(.countedShowings, "%.0f%%", 100) + " count)",
+                + " (" + value(.countedShowings, "%.0f%%", 100) + " count, form "
+                + value(.weightToForm, "%.1f s") + ", formed " + value(.weightFormed, "%.1f s")
+                + ")",
             "hue m/k/l " + value(.hueMelody, "%.0f", 100) + "/"
                 + value(.hueKey, "%.0f", 100) + "/" + value(.hueLook, "%.0f", 100),
             "r13 " + value(.spinFollowsMids, "%.2f"),

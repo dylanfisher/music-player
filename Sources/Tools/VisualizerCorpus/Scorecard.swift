@@ -17,6 +17,8 @@ enum Scorecard {
         case onShape = "on shape share"
         case showings
         case countedShowings = "showings counted share"
+        case weightToForm = "seconds to form by weight"
+        case weightFormed = "seconds formed by weight"
         case hueMelody = "hue melody share"
         case hueKey = "hue key share"
         case hueLook = "hue look share"
@@ -104,6 +106,10 @@ enum Scorecard {
         Definition(figure: .onShape, side: .director, band: always(0.15...0.9)),
         Definition(figure: .showings, side: .director, band: always(nil)),
         Definition(figure: .countedShowings, side: .director, band: always(0.6...1)),
+        // The median showing's seconds to form and formed, by the shape's weight: the timeline
+        // runs no particles (the picture's own seconds to form waits on a render's measure).
+        Definition(figure: .weightToForm, side: .director, band: always(nil)),
+        Definition(figure: .weightFormed, side: .director, band: always(nil)),
         Definition(figure: .hueMelody, side: .director, band: always(nil)),
         Definition(figure: .hueKey, side: .director, band: always(nil)),
         Definition(figure: .hueLook, side: .director, band: always(nil)),
@@ -144,6 +150,14 @@ enum Scorecard {
         if !recorder.showings.isEmpty {
             figures[.countedShowings] =
                 Double(recorder.showings.filter(\.counted).count) / Double(recorder.showings.count)
+        }
+        // Only the shape library's shapes have a weight to form by.
+        let library = recorder.showings.filter { $0.formation.shapeKind != .none }
+        let forming = library.compactMap(\.toForm).sorted()
+        if !forming.isEmpty {
+            figures[.weightToForm] = forming[forming.count / 2]
+            let formed = library.map(\.formed).sorted()
+            figures[.weightFormed] = formed[formed.count / 2]
         }
         let hueFigures: [TimelineRecorder.HueLead: Figure] = [
             .melody: .hueMelody, .key: .hueKey, .look: .hueLook,

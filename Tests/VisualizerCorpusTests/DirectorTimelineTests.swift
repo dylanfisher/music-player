@@ -50,6 +50,36 @@ struct DirectorTimelineTests {
         #expect(showings.filter { !$0.counted }.isEmpty)
     }
 
+    /// A showing is formed once its shape's weight reaches the formed weight, or when the
+    /// GPU says its particles sit on it, and holds formed the rest of the time it is held.
+    @Test func aShowingFormsOnceItsShapeIsUp() {
+        func showing(gpu: Bool) -> TimelineRecorder.Showing? {
+            var recorder = TimelineRecorder(framesPerSecond: Self.framesPerSecond)
+            for frame in 1...100 {
+                let seconds = Double(frame) / Self.framesPerSecond
+                var direction = Direction(base: TuningValues())
+                // The torus rises over 2 s.
+                let weight = min(Float(seconds) / 2, 1)
+                direction.look.shape.shapes = ShapeMix(
+                    strongestOf: [ShapeMix.Entry(kind: .torus, variant: 0, weight: weight)])
+                let trace = DirectorTrace(
+                    formation: .torus, palette: .hues, lookProgress: weight, intensity: 0.5,
+                    fast: 0, traits: .neutral, isBreakdown: false, bpm: 0, isLocked: false,
+                    mids: 0, spinRate: 0, keyPull: 0)
+                _ = recorder.record(
+                    seconds: seconds, direction: direction, trace: trace,
+                    formed: gpu ? seconds >= 3 : nil)
+            }
+            recorder.finish(at: 10)
+            return recorder.showings.first
+        }
+        let byWeight = showing(gpu: false)
+        #expect(abs((byWeight?.toForm ?? 0) - 1.7) < 0.01, "\(String(describing: byWeight))")
+        #expect(abs((byWeight?.formed ?? 0) - 8.2) < 0.01)
+        let measured = showing(gpu: true)
+        #expect(abs((measured?.toForm ?? 0) - 2.9) < 0.01, "\(String(describing: measured))")
+    }
+
     @Test func theMomentsHaveEachLookShapeAndBurst() throws {
         let (recorder, _) = Self.recorded()
         let window = CorpusManifest.Window(startSeconds: 20, seconds: 8, why: "the rings")

@@ -14,7 +14,7 @@ import Testing
         var beatSeconds: Float
     }
 
-    /// The showings of shapes over `seconds` of `source` with the director seeded `seed`: each
+    /// The showings of the shape library's shapes over `seconds` of `source` with the director seeded `seed`: each
     /// from its look's start until a burst, a comet, a camera cut, a macro-event or takeover
     /// past half weight, or the next look. The last, still open, is left out.
     static func showings(
@@ -44,7 +44,14 @@ import Testing
                 showings.append(showing)
                 open = nil
             }
-            if started, formation.shapeKind != .none, !broke {
+            // A showing that starts broken holds nothing.
+            if started, formation.shapeKind != .none, broke {
+                showings.append(
+                    Showing(
+                        formation: formation, held: 0, beatSeconds: director.clock.beatSeconds))
+                continue
+            }
+            if started, formation.shapeKind != .none {
                 open = Showing(formation: formation, held: 0, beatSeconds: 0)
             }
             open?.held += Float(1 / fps)

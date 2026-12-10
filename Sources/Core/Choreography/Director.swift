@@ -414,7 +414,9 @@ package struct Director {
                     .burst, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base,
                     takeover: planned.size >= 1 ? true : nil)
                 orbsAtOnce = true
-            } else if clock.beats - lookBeat >= Self.barBeats {
+            } else if reason != .macro, clock.beats - lookBeat >= Self.barBeats {
+                // A macro-event's release keeps the look: one starting under the event's fade
+                // would be broken as it starts.
                 changeLook(.burst, over: orchestratedNow.burstSeconds, base: base)
                 orbsAtOnce = true
             }
@@ -592,9 +594,10 @@ package struct Director {
                 let calm = traits.calm > LookDirector.calmLooks
                 changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
-            } else if holdsShape || macro.isActive {
+            } else if holdsShape || macro.isActive || field.isActive {
                 // A shape that hasn't shown long enough to count keeps its look, and none
-                // starts under a macro-event, which would break its showing at once.
+                // starts under a macro-event or a field takeover, which would break its
+                // showing at once.
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's
                 // rate: hard music one axis, the rest its formation.

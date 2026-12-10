@@ -15,18 +15,24 @@ struct TimelineRecorder {
     static let restingBeatSeconds: Float = 0.5
     /// What breaks a showing: a macro-event or takeover past this weight.
     static let breakingWeight: Float = 0.5
+    /// A shape counts as formed, with no measure of its particles, once its weight is this.
+    static let formedWeight: Float = 0.9
     static let seriesPerSecond = 10.0
     static let rowsPerSecond = 2.0
 
     /// One showing of a shape: from its look's start to the next, held until a burst, a comet,
-    /// a cut, a macro-event or a takeover broke it.
+    /// a cut, a macro-event or a takeover broke it; formed `toForm` seconds after its start,
+    /// nil if it never was.
     struct Showing: Equatable {
         var formation: Formation
         var start: Double
         var end: Double
         var held: Double
         var beatSeconds: Float
+        var toForm: Double?
         var counted: Bool { Float(held) >= TimelineRecorder.countedBeats * beatSeconds }
+        /// The seconds it held formed (99u's Time on shape).
+        var formed: Double { toForm.map { max(held - $0, 0) } ?? 0 }
     }
 
     /// The hue's drivers: the melody's palette, the key's pull, or the look's own palette.
@@ -79,8 +85,12 @@ struct TimelineRecorder {
             || trace.lookProgress < last.lookProgress
     }
 
-    /// The frame at `seconds`; returns the look's label when one started.
-    mutating func record(seconds: Double, direction: Direction, trace: DirectorTrace) -> String? {
+    /// The frame at `seconds`; returns the look's label when one started. `formed` says
+    /// whether the shape's particles sit on it, measured on the GPU; without it a shape is
+    /// formed once its weight reaches `formedWeight`.
+    mutating func record(
+        seconds: Double, direction: Direction, trace: DirectorTrace, formed: Bool? = nil
+    ) -> String? {
         frame += 1
         let dt = 1 / framesPerSecond
         let started = Self.startsLook(trace, after: last) ? Self.label(trace) : nil
@@ -92,7 +102,7 @@ struct TimelineRecorder {
             if !Self.unshaped.contains(trace.formation) {
                 open = Showing(
                     formation: trace.formation, start: seconds, end: seconds, held: 0,
-                    beatSeconds: beat)
+                    beatSeconds: beat, toForm: nil)
                 broken = false
             }
         }
@@ -110,6 +120,10 @@ struct TimelineRecorder {
             } else {
                 showing.held = seconds - showing.start
                 showing.beatSeconds = beat
+                let weight = direction.look.shape.shapes.weights.sum()
+                if showing.toForm == nil, formed ?? (weight >= Self.formedWeight) {
+                    showing.toForm = showing.held
+                }
                 open = showing
             }
         }

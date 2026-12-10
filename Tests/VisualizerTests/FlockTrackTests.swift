@@ -122,6 +122,8 @@ struct FlockTrackTests {
         /// A rendered run's particle speeds every 2 s: the spread from the 10th to the 90th
         /// percentile over the median (ADR 0266).
         var speedSpreads: [Float] = []
+        /// The showings of shapes, with their seconds to form and formed (99u).
+        var showings = TimelineRecorder(framesPerSecond: FlockTrackTests.fps)
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -151,7 +153,9 @@ struct FlockTrackTests {
         try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
         let run = try Self.direct(Self.url)
         let elapsed = Date().timeIntervalSince(started)
-        let summary = Self.summary(run) + String(format: "run took %.1f s\n", elapsed)
+        let summary =
+            Self.summary(run) + Self.showingsSummary(run.showings)
+            + String(format: "run took %.1f s\n", elapsed)
         print(summary)
         try summary.write(
             to: Self.folder.appendingPathComponent("summary.txt"), atomically: true,
@@ -215,6 +219,7 @@ struct FlockTrackTests {
         var lastLow: Float = 0
         var lastKick: Float = 0
         var white: Float?
+        var formed: Bool?
         var frame = 0
         run.looks.append((0, director.looks.look))
         while true {
@@ -250,6 +255,10 @@ struct FlockTrackTests {
                     features: features, occupancy: nil, dt: Float(1 / fps), base: base,
                     position: run.map == nil ? nil : time)
             }
+            if let renderer, frame % Self.formedEvery == 0 { formed = try Self.formed(renderer) }
+            _ = run.showings.record(
+                seconds: time, direction: direction, trace: director.trace(direction),
+                formed: formed)
             var low: Float = 0
             for band in Orbs.lowBands { low += features.bands[band] }
             let lowOnset = FlockEvents.isOnset(features.onsets[0], after: lastLow)
@@ -313,6 +322,7 @@ struct FlockTrackTests {
             }
         }
         commands?.commit()
+        run.showings.finish(at: Double(frame) / fps)
         run.notes = source?.analyzer.struckNotes.heard ?? []
         return run
     }
