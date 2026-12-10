@@ -768,7 +768,7 @@ enum FlockShaders {
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
-            float3 acceleration = back * steered;
+            float3 acceleration = back * steered * (1.0 - shapeGive * hold.bound * u.shapeLook.x);
             acceleration += formationPull(p, pick, u);
             acceleration += hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the

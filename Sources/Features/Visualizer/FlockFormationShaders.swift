@@ -142,6 +142,9 @@ enum FlockFormationShaders {
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
+        // How much of its other steering a particle held to a shape gives up as the shape comes
+        // in: the jitter, the kicks and the flow would shake it off its place.
+        constant float shapeGive = 0.85;
 
         // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
         // Shape Share of the identities take a place: the R2 sequence's places of any first run

@@ -351,7 +351,7 @@ extension ShapeLegibilityTests {
         return FlockShapeTests.offShape(try renderer.readPositions(), step) / step.shapeWeights.z
     }
 
-    /// A shape spinning at the fastest the loudest mids turn it, 1.3 radians a second, still
+    /// A shape spinning at the fastest the loudest mids turn it, `ShapeDrive.fastestSpin`, still
     /// holds its particles within the shape test's 0.15 R, so its spin reads as a turning
     /// shape rather than smearing it; the Möbius strip keeps a quarter of the spin. A soak
     /// test: four shapes of 600 frames.
@@ -361,5 +361,17 @@ extension ShapeLegibilityTests {
         let off = try Self.offShape(formation, spinning: fastest)
         print("SPIN \(formation) \(off) R at \(fastest) rad/s")
         #expect(off < 0.15, "\(formation): \(off) R at \(fastest) rad/s")
+    }
+
+    /// The particles a torus holds give up most of the swarm's jitter, which would shake them
+    /// off their places: with the jitter at its default they sit within 0.1 R (0.07; 0.14 when
+    /// they kept it whole, 0.05 with no jitter). 16384 particles, 240 frames.
+    @Test func theJitterDoesntShakeAHeldShape() throws {
+        let renderer = try FlockShapeTests.live(.torus, frames: 240, particles: 16384) {
+            $0.tuning[.swarmJitter] = TuningValues()[.swarmJitter]
+        }
+        let step = try #require(renderer.lastStep)
+        let off = FlockShapeTests.offShape(try renderer.readPositions(), step) / step.shapeWeights.z
+        #expect(off < 0.1, "\(off) R")
     }
 }
