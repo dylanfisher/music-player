@@ -278,6 +278,30 @@ On 2026-12-10, on a Mac17,6, in a debug build:
 - **The first baseline** has 18 figures out of band on 13 tracks, kept as found: they are the
   first round's material, not this part's to fix.
 
+The renders, on the same Mac, after the perf lane's 3D grids and species target landed:
+
+- **Sheets:** the 21 tracks, 3 h 1 min of music, in 17.6 min (about a tenth of real time;
+  the 48-minute track takes 187 s), 351 stills. A sheets baseline is three of these, 85 min.
+  Resident memory peaks at 720 MB.
+- **Full:** 8 tracks, 72 min of music, in 26 min (about 0.36 of real time, 0.27–0.58 by the
+  track). Memory peaks at 355 MB. GPU time per frame at 2 million averages 4.6–9.2 ms; the
+  worst frames, 15–52 ms, came while another agent's GPU tests ran beside the renders, so read
+  the worst with care.
+- **Clips:** 11 windows of 12–24 s in both formats, 2.6 GB, in 22 min, mostly spent stepping
+  up to each window (8.6 min to reach 46 min into the longest track).
+- **The noise floor, sheets:** unlike the timeline, a render isn't deterministic: the splat's
+  atomics and the director hearing the GPU's counts make the same build differ a little run to
+  run (largest: colorfulness 0.78, entropy 0.49 bits, lit share 0.037, white share 0.008).
+  With a second seed the largest spreads are colorfulness 15, entropy 1.7 bits, lit share 0.20,
+  dark share 0.26, mirror r 0.41, focus 0.20; the medians are about a third of those.
+- **The noise floor, full,** on two tracks (05 and 06, 20 min for the three runs): the same
+  build moves little (uncaused flashes 0.43 a minute, flashes 1.5 a minute, GPU mean 0.26 ms,
+  worst 3.4 ms); a second seed moves flashes by 19 a minute, uncaused flashes by 3.3 a minute
+  and one uncaused run, follows r by 0.08, lit share by 0.13, mirror r by 0.43.
+- **The first picture baseline** has white share out of band on 15 of 21 tracks at the
+  sheets' depth (a near-white sparkle in the haze looks) and edge share on the drone and
+  ambient tracks. In the full runs every track but the drone one has uncaused flash runs.
+
 ## Alternatives considered
 
 - **The manifest beside the copies**, as the plan said. A file outside the repository has no
