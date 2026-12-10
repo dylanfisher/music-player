@@ -173,18 +173,25 @@ enum FlockShaders {
 
         fragment float4 splatFragment(SplatPoint in [[stage_in]]) { return in.sum; }
 
-        constexpr sampler gridSampler(coord::pixel, filter::linear, address::clamp_to_edge);
+        constexpr sampler gridSampler(filter::linear, address::clamp_to_edge);
 
-        // The grid at a point, trilinear: bilinear in two slices, each kept inside its own
-        // tile so a slice never blends with its neighbor in the atlas, then mixed.
-        static float4 gridAt(float3 p, texture2d<float, access::sample> atlas,
-                             constant FlockUniforms &u) {
-            float3 cell = clamp(cellOf(p, u), 0.0, u.grid.x - 1.0);
+        // The grid at a point, trilinear: bilinear in two slices of the 3D grid, read at their
+        // centers, then mixed, since the hardware's filter weights are 8-bit and a third
+        // linear axis would move the steering by up to 1/256 of a slice's difference.
+        static float4 gridSlices(float3 cell, float band, texture3d<float, access::sample> grid,
+                                 constant FlockUniforms &u) {
             float lower = floor(cell.z);
             float upper = min(lower + 1.0, u.grid.x - 1.0);
-            float4 a = atlas.sample(gridSampler, atlasPixel(cell.xy, lower, u));
-            float4 b = atlas.sample(gridSampler, atlasPixel(cell.xy, upper, u));
+            float2 across = (cell.xy + 0.5) / u.grid.x;
+            float depth = float(grid.get_depth());
+            float4 a = grid.sample(gridSampler, float3(across, (band + lower + 0.5) / depth));
+            float4 b = grid.sample(gridSampler, float3(across, (band + upper + 0.5) / depth));
             return mix(a, b, cell.z - lower);
+        }
+
+        static float4 gridAt(float3 p, texture3d<float, access::sample> grid,
+                             constant FlockUniforms &u) {
+            return gridSlices(clamp(cellOf(p, u), 0.0, u.grid.x - 1.0), 0.0, grid, u);
         }
 
         // The density in a cell, clamped to the grid.
@@ -208,16 +215,19 @@ enum FlockShaders {
         }
 
         // The density gradient at each cell, and while the flock stirs itself the curl of its
-        // mean velocity, from the cells beside it, into atlases laid out like the first.
+        // mean velocity, from the cells beside it, into 3D grids, and the atlas's cell into a
+        // 3D copy, which the steer pass reads with its slices close in memory.
         kernel void gradientField(texture2d<float, access::read> atlas [[texture(0)]],
-                                  texture2d<float, access::write> field [[texture(1)]],
-                                  texture2d<float, access::write> curl [[texture(2)]],
+                                  texture3d<float, access::write> field [[texture(1)]],
+                                  texture3d<float, access::write> curl [[texture(2)]],
+                                  texture3d<float, access::write> grid [[texture(3)]],
                                   constant FlockUniforms &u [[buffer(0)]],
                                   uint2 pixel [[thread_position_in_grid]]) {
             int cells = int(u.grid.x);
             int columns = int(u.grid.y);
             int3 cell = int3(int(pixel.x) % cells, int(pixel.y) % cells,
                              int(pixel.y) / cells * columns + int(pixel.x) / cells);
+            grid.write(atlas.read(pixel), uint3(cell));
             int3 dx = int3(2, 0, 0);
             int3 dy = int3(0, 2, 0);
             int3 dz = int3(0, 0, 2);
@@ -227,7 +237,7 @@ enum FlockShaders {
                 densityIn(cell + dy, atlas, cells, columns) - densityIn(cell - dy, atlas, cells, columns),
                 densityIn(cell + dz, atlas, cells, columns) - densityIn(cell - dz, atlas, cells, columns))
                 / (2.0 * h);
-            field.write(float4(gradient, 0.0), pixel);
+            field.write(float4(gradient, 0.0), uint3(cell));
             if (u.stir.x <= 0.0) return;
             int3 ex = int3(1, 0, 0);
             int3 ey = int3(0, 1, 0);
@@ -239,7 +249,8 @@ enum FlockShaders {
             float3 vz = velocityIn(cell + ez, atlas, cells, columns)
                 - velocityIn(cell - ez, atlas, cells, columns);
             float across = 4.0 * u.grid.z / u.grid.x;
-            curl.write(float4(float3(vy.z - vz.y, vz.x - vx.z, vx.y - vy.x) / across, 0.0), pixel);
+            curl.write(float4(float3(vy.z - vz.y, vz.x - vx.z, vx.y - vy.x) / across, 0.0),
+                       uint3(cell));
         }
 
         // Counts the cells inside the sphere whose density is at least u.hits.w, for the
@@ -618,12 +629,12 @@ enum FlockShaders {
                                    device half4 *lights [[buffer(5)]],
                                    constant Shock *shocks [[buffer(6)]],
                                    constant Comet *comets [[buffer(7)]],
-                                   texture2d<float, access::sample> atlas [[texture(0)]],
-                                   texture2d<float, access::sample> field [[texture(1)]],
-                                   texture2d<float, access::sample> curl [[texture(2)]],
-                                   texture2d<float, access::sample> slimeSlope [[texture(4)]],
-                                   texture2d<float, access::sample> waveSlope [[texture(5)]],
-                                   texture2d<float, access::sample> speciesForces [[texture(6)]],
+                                   texture3d<float, access::sample> atlas [[texture(0)]],
+                                   texture3d<float, access::sample> field [[texture(1)]],
+                                   texture3d<float, access::sample> curl [[texture(2)]],
+                                   texture3d<float, access::sample> slimeSlope [[texture(4)]],
+                                   texture3d<float, access::sample> waveSlope [[texture(5)]],
+                                   texture3d<float, access::sample> speciesForces [[texture(6)]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];

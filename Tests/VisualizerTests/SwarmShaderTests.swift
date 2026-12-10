@@ -150,14 +150,49 @@ struct SwarmHarness {
     static let cells = FlockRenderer.gridCells
     static let columns = FlockRenderer.atlasColumns
 
-    /// A float texture the size of the atlas, `rows` atlases tall.
-    func atlas(rows: Int = 1) throws -> MTLTexture {
+    /// A float texture the size of the atlas.
+    func atlas() throws -> MTLTexture {
         let side = Self.cells * Self.columns
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .rgba32Float, width: side, height: side * rows, mipmapped: false)
+            pixelFormat: .rgba32Float, width: side, height: side, mipmapped: false)
         descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
         descriptor.usage = [.shaderRead, .shaderWrite]
         return try #require(device.makeTexture(descriptor: descriptor))
+    }
+
+    /// A float 3D texture of the grid's cells, `bands` grids deep, as the steer pass reads.
+    func grid(bands: Int = 1) throws -> MTLTexture {
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = .type3D
+        descriptor.pixelFormat = .rgba32Float
+        descriptor.width = Self.cells
+        descriptor.height = Self.cells
+        descriptor.depth = Self.cells * bands
+        descriptor.storageMode = device.hasUnifiedMemory ? .shared : .managed
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        return try #require(device.makeTexture(descriptor: descriptor))
+    }
+
+    /// What the 3D `texture` holds, one value a cell, read by `value`; z runs on through the
+    /// bands.
+    func readGrid(_ texture: MTLTexture) throws -> (_ x: Int, _ y: Int, _ z: Int) -> SIMD4<Float> {
+        if texture.storageMode == .managed {
+            let commands = try #require(queue.makeCommandBuffer())
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            blit.synchronize(resource: texture)
+            blit.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let side = Self.cells
+        var data = [SIMD4<Float>](repeating: .zero, count: side * side * texture.depth)
+        data.withUnsafeMutableBytes {
+            texture.getBytes(
+                $0.baseAddress!, bytesPerRow: side * 16, bytesPerImage: side * side * 16,
+                from: MTLRegionMake3D(0, 0, 0, side, side, texture.depth), mipmapLevel: 0,
+                slice: 0)
+        }
+        return { x, y, z in data[(z * side + y) * side + x] }
     }
 
     static func pixel(_ x: Int, _ y: Int, _ z: Int) -> (x: Int, y: Int) {
@@ -428,8 +463,8 @@ struct SwarmHarness {
         let atlas = try harness.atlas()
         harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
         var states = [try harness.atlas(), try harness.atlas()]
-        let slime = try harness.atlas()
-        let wave = try harness.atlas()
+        let slime = try harness.grid()
+        let wave = try harness.grid()
         let pipeline = try harness.device.makeComputePipelineState(
             function: FlockRenderer.function("swarmField", in: harness.library))
         var orb = orb
@@ -459,7 +494,7 @@ struct SwarmHarness {
             orb.ripple.x += uniforms.motion.x
             try each(step, try harness.read(states[0]))
         }
-        return (try harness.read(slime), try harness.read(wave))
+        return (try harness.readGrid(slime), try harness.readGrid(wave))
     }
 
     /// A kick's excitation crosses a line of dense cells as a front, and stops at a gap, and a
@@ -666,7 +701,7 @@ struct SwarmHarness {
             return SIMD4(
                 (20...24).contains(x) ? 4 : 0, (40...44).contains(x) ? 4 : 0, 0, 0)
         }
-        let forces = try harness.atlas(rows: 3)
+        let forces = try harness.grid(bands: 3)
         let pipeline = try harness.device.makeComputePipelineState(
             function: FlockRenderer.function("speciesField", in: harness.library))
         let commands = try #require(harness.queue.makeCommandBuffer())
@@ -681,34 +716,20 @@ struct SwarmHarness {
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
-        // Each species' forces are in its own band of rows.
-        func force(_ species: Int, _ x: Int) throws -> SIMD4<Float> {
-            let side = SwarmHarness.cells * SwarmHarness.columns
-            let at = SwarmHarness.pixel(x, 32, 32)
-            var value = SIMD4<Float>.zero
-            let managed = forces.storageMode == .managed
-            if managed {
-                let sync = try #require(harness.queue.makeCommandBuffer())
-                let blit = try #require(sync.makeBlitCommandEncoder())
-                blit.synchronize(resource: forces)
-                blit.endEncoding()
-                sync.commit()
-                sync.waitUntilCompleted()
-            }
-            forces.getBytes(
-                &value, bytesPerRow: 16,
-                from: MTLRegionMake2D(at.x, at.y + species * side, 1, 1), mipmapLevel: 0)
-            return value
+        // Each species' forces are in its own band of slices.
+        let grid = try harness.readGrid(forces)
+        func force(_ species: Int, _ x: Int) -> SIMD4<Float> {
+            grid(x, 32, 32 + species * SwarmHarness.cells)
         }
         // Species 0 beside species 1's block, species 1 beside species 0's, species 2 too.
-        let chases = try force(0, 38)
-        let flees = try force(1, 26)
-        let toward = try force(2, 26)
+        let chases = force(0, 38)
+        let flees = force(1, 26)
+        let toward = force(2, 26)
         #expect(chases.x > 0.5, "0 chases 1: \(chases)")
         #expect(flees.x > 0.5, "1 flees 0 (+x, away): \(flees)")
         #expect(toward.x < -0.5, "2 chases 0 (-x, toward): \(toward)")
         // Far from any block, a species feels nothing.
-        #expect(abs(try force(0, 4).x) < 1e-3)
+        #expect(abs(force(0, 4).x) < 1e-3)
     }
 
     /// Steps `swarmField` `steps` times from clear with a strike from `origin` looking `reach`
@@ -725,8 +746,8 @@ struct SwarmHarness {
         let atlas = try harness.atlas()
         harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
         var states = [try harness.atlas(), try harness.atlas()]
-        let slime = try harness.atlas()
-        let wave = try harness.atlas()
+        let slime = try harness.grid()
+        let wave = try harness.grid()
         let densest = try harness.buffer([UInt32(0)])
         let pipeline = try harness.device.makeComputePipelineState(
             function: FlockRenderer.function("swarmField", in: harness.library))

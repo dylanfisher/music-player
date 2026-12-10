@@ -154,9 +154,12 @@ final class FlockRenderer {
     let atlas: MTLTexture
     /// The swarm's waves, slime and species (ADR 0259), made when first wanted.
     let swarmGrid: SwarmGrid
-    /// The density gradient at each cell, laid out like `atlas`.
+    /// `atlas` as a 3D texture, which the steer pass reads with a cell's slices close in
+    /// memory, where the atlas lays them a tile apart.
+    private let grid: MTLTexture
+    /// The density gradient at each cell, a 3D texture as `grid` is.
     private let field: MTLTexture
-    /// The curl of the flock's mean velocity, laid out like the grid, for its self-stir.
+    /// The curl of the flock's mean velocity, a 3D texture as `grid` is, for its self-stir.
     private let curl: MTLTexture
     private(set) var scene: MTLTexture?
     /// The last target drawn into, whose shape a step that draws nothing keeps.
@@ -314,14 +317,13 @@ final class FlockRenderer {
         guard let atlas = device.makeTexture(descriptor: atlasDescriptor) else {
             throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
         }
-        atlasDescriptor.usage = [.shaderWrite, .shaderRead]
-        guard let field = device.makeTexture(descriptor: atlasDescriptor) else {
-            throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
-        }
-        guard let curl = device.makeTexture(descriptor: atlasDescriptor) else {
+        guard let grid = Self.gridTexture(device), let field = Self.gridTexture(device),
+            let curl = Self.gridTexture(device)
+        else {
             throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
         }
         self.atlas = atlas
+        self.grid = grid
         self.field = field
         self.curl = curl
         for pass in [atlasPass, scenePass] {
@@ -696,6 +698,7 @@ final class FlockRenderer {
             encoder.setTexture(atlas, index: 0)
             encoder.setTexture(field, index: 1)
             encoder.setTexture(curl, index: 2)
+            encoder.setTexture(grid, index: 3)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             dispatchOverAtlas(encoder)
             encoder.endEncoding()
@@ -728,10 +731,10 @@ final class FlockRenderer {
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
             encoder.setBuffer(lights, offset: 0, index: 5)
-            encoder.setTexture(atlas, index: 0)
+            encoder.setTexture(grid, index: 0)
             encoder.setTexture(field, index: 1)
             encoder.setTexture(curl, index: 2)
-            swarmGrid.bind(to: encoder, fallback: atlas)
+            swarmGrid.bind(to: encoder, fallback: grid)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, steerPipeline)
@@ -773,6 +776,20 @@ final class FlockRenderer {
     func tileStages(_ name: String, _ commands: MTLCommandBuffer) -> LineTiles.Stage? {
         guard passTimes != nil else { return nil }
         return { stage, body in self.pass("\(name) \(stage)", commands, body) }
+    }
+
+    /// A 3D texture of the grid's cells, `bands` grids deep, rounded up to a power of two so
+    /// a slice's center is an exact coordinate, which the steer pass samples.
+    static func gridTexture(_ device: MTLDevice, bands: Int = 1) -> MTLTexture? {
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = .type3D
+        descriptor.pixelFormat = pixelFormat
+        descriptor.width = gridCells
+        descriptor.height = gridCells
+        descriptor.depth = gridCells << (Int.bitWidth - (bands - 1).leadingZeroBitCount)
+        descriptor.storageMode = .private
+        descriptor.usage = [.shaderRead, .shaderWrite]
+        return device.makeTexture(descriptor: descriptor)
     }
 
     /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.

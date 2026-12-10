@@ -66,22 +66,24 @@ final class SwarmGrid {
     var holdsSpecies: Bool { speciesForces != nil }
 
     private func texture(
-        _ side: Int, rows: Int = 1, usage: MTLTextureUsage
+        _ side: Int, usage: MTLTextureUsage
     ) -> MTLTexture? {
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: FlockRenderer.pixelFormat, width: side, height: side * rows,
+            pixelFormat: FlockRenderer.pixelFormat, width: side, height: side,
             mipmapped: false)
         descriptor.storageMode = .private
         descriptor.usage = usage
         return device.makeTexture(descriptor: descriptor)
     }
 
-    /// Makes the textures of the waves and slime: 4 atlases of half floats.
+    /// Makes the textures of the waves and slime: 2 atlases of half floats for their state,
+    /// and their slopes as 3D grids.
     func makeWaves(side: Int) -> Bool {
         guard !holdsWaves else { return true }
         let usage: MTLTextureUsage = [.shaderRead, .shaderWrite]
         guard let first = texture(side, usage: usage), let second = texture(side, usage: usage),
-            let slime = texture(side, usage: usage), let wave = texture(side, usage: usage)
+            let slime = FlockRenderer.gridTexture(device),
+            let wave = FlockRenderer.gridTexture(device)
         else { return false }
         states = [first, second]
         slimeSlope = slime
@@ -90,11 +92,11 @@ final class SwarmGrid {
         return true
     }
 
-    /// Makes the species' atlas and their forces' three stacked ones.
+    /// Makes the species' atlas and their forces' grid, a band of slices for each.
     func makeSpecies(side: Int) -> Bool {
         guard !holdsSpecies else { return true }
         guard let atlas = texture(side, usage: [.renderTarget, .shaderRead]),
-            let forces = texture(side, rows: 3, usage: [.shaderRead, .shaderWrite])
+            let forces = FlockRenderer.gridTexture(device, bands: Int(FlockRenderer.speciesCount))
         else { return false }
         speciesAtlas = atlas
         speciesForces = forces

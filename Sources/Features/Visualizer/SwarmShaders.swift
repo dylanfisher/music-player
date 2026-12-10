@@ -156,17 +156,12 @@ enum SwarmShaders {
             return radius * inBall(a, b, c);
         }
 
-        // The species' force at a point: the grid's, in the species' own band of rows.
+        // The species' force at a point: the grid's, in the species' own band of slices.
         static float3 speciesPull(float3 p, uint species,
-                                  texture2d<float, access::sample> forces,
+                                  texture3d<float, access::sample> forces,
                                   constant FlockUniforms &u) {
             float3 cell = clamp(cellOf(p, u), 0.0, u.grid.x - 1.0);
-            float lower = floor(cell.z);
-            float upper = min(lower + 1.0, u.grid.x - 1.0);
-            float2 rows = float2(0.0, float(species) * u.grid.x * u.grid.y);
-            float4 a = forces.sample(gridSampler, atlasPixel(cell.xy, lower, u) + rows);
-            float4 b = forces.sample(gridSampler, atlasPixel(cell.xy, upper, u) + rows);
-            return mix(a, b, cell.z - lower).rgb;
+            return gridSlices(cell, float(species) * u.grid.x, forces, u).rgb;
         }
 
         // Each particle lands on the atlas pixel of its cell as its species' one-hot weight.
@@ -205,9 +200,9 @@ enum SwarmShaders {
         }
 
         // Each species' force in a cell, the gradients of the three densities weighted by
-        // the taste, into a second atlas below the first for each species past the first.
+        // the taste, into a 3D grid, a band of slices for each species.
         kernel void speciesField(texture2d<float, access::read> atlas [[texture(0)]],
-                                 texture2d<float, access::write> forces [[texture(1)]],
+                                 texture3d<float, access::write> forces [[texture(1)]],
                                  constant FlockUniforms &u [[buffer(0)]],
                                  uint2 pixel [[thread_position_in_grid]]) {
             int cells = int(u.grid.x);
@@ -226,13 +221,12 @@ enum SwarmShaders {
                         - speciesIn(cell - int3(0, 0, 2), s, atlas, cells, columns)) / (2.0 * h);
             }
             uint n = uint(u.species.y);
-            uint rows = uint(u.grid.x * u.grid.y);
             for (uint s = 0; s < n; s++) {
                 float3 force = u.species.w * slope[s];
                 for (uint t = 0; t < n; t++) {
                     if (t != s) force += taste(s, t, n, u.species.z) * slope[t];
                 }
-                forces.write(float4(force, 0.0), pixel + uint2(0, s * rows));
+                forces.write(float4(force, 0.0), uint3(cell) + uint3(0, 0, s * uint(cells)));
             }
         }
 
@@ -268,8 +262,8 @@ enum SwarmShaders {
         kernel void swarmField(texture2d<float, access::read> atlas [[texture(0)]],
                                texture2d<float, access::read> before [[texture(1)]],
                                texture2d<float, access::write> after [[texture(2)]],
-                               texture2d<float, access::write> slimeSlope [[texture(3)]],
-                               texture2d<float, access::write> waveSlope [[texture(4)]],
+                               texture3d<float, access::write> slimeSlope [[texture(3)]],
+                               texture3d<float, access::write> waveSlope [[texture(4)]],
                                constant FlockUniforms &u [[buffer(0)]],
                                constant Orb *orbs [[buffer(1)]],
                                device atomic_uint *densest [[buffer(2)]],
@@ -371,7 +365,7 @@ enum SwarmShaders {
             // Each slope carries what the steer pass reads beside it, the bolt and the
             // excitation, so it samples two textures where it would sample three.
             slimeSlope.write(float4(float3(east.z - west.z, up.z - down.z, near.z - far.z) / across,
-                                    bolt), pixel);
+                                    bolt), uint3(cell));
             // The way a front goes: from the neighbors it reached before this cell toward it,
             // which points on, out from the orb, behind the front and at its edge alike.
             // The neighbors' last values are faded by a step, to compare them with this one's.
@@ -380,7 +374,7 @@ enum SwarmShaders {
                 behind(wave, west.x * faded) - behind(wave, east.x * faded),
                 behind(wave, down.x * faded) - behind(wave, up.x * faded),
                 behind(wave, far.x * faded) - behind(wave, near.x * faded));
-            waveSlope.write(float4(onward, wave), pixel);
+            waveSlope.write(float4(onward, wave), uint3(cell));
         }
 
         """
