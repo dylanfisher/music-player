@@ -7,14 +7,20 @@ import simd
 enum Formation: String, TuneChoice {
     case director, ribbons, field, vortex, shells, sheets, lattice, mirror, rings, columns
     case takeover
+    /// The shape library's geometric formations (ADR 0260), each through `ShapeMix`.
+    case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
 
-    var label: String { axisLabel(rawValue) }
+    var label: String { self == .torusKnot ? "Torus knot" : axisLabel(rawValue) }
 
     /// The ones the director picks from, and that fill the frame, for the end of a takeover.
     static let picks = allCases.filter { $0 != .director }
-    static let framing: [Formation] = [.field, .sheets, .lattice, .mirror, .rings, .shells]
+    static let framing: [Formation] = [
+        .field, .sheets, .lattice, .mirror, .rings, .shells, .sphere, .galaxy, .torus,
+    ]
     /// The tight, geometric ones a calm track never gets.
-    static let hard: Set<Formation> = [.lattice, .columns]
+    static let hard: Set<Formation> = [.lattice, .columns, .torusKnot, .tunnel]
+    /// The slow ones a hard track never gets.
+    static let calm: Set<Formation> = [.mobius]
 }
 
 /// How the particles are colored (ADR 0248).
@@ -143,6 +149,8 @@ struct LookShape: Equatable {
     var columns: Float = 0
     var mirror: Float = 0
     var takeover: Float = 0
+    /// The shapes the generic path pulls to (ADR 0260).
+    var shapes = ShapeMix()
     var exponent: Float = BrightnessLaw.bright.exponent
     var inside: Float = 0
     var push: Float = 0
@@ -192,7 +200,36 @@ struct LookShape: Equatable {
             shape.takeover = 1
             shape.spread = 1
             shape.pace = 0.8
+        case .helix:
+            shape.spread = 0.4
+            shape.flow = 0.6
+        case .torusKnot:
+            shape.spread = 0.3
+            shape.spin = 0.5
+            shape.flow = 0.5
+        case .galaxy:
+            shape.spread = 0.6
+            shape.pace = 0.9
+            shape.flow = 0.6
+        case .sphere:
+            shape.spread = 0.2
+            shape.flow = 0.6
+        case .torus:
+            shape.spread = 0.4
+            shape.spin = 0.6
+            shape.flow = 0.6
+        case .mobius:
+            shape.spread = 0.5
+            shape.pace = 0.8
+            shape.spin = 0.4
+            shape.flow = 0.5
+        case .tunnel:
+            shape.spread = 0.5
+            shape.flow = 0.5
+            // Flown through, so paired with the inside camera.
+            shape.inside = 1
         }
+        shape.shapes = ShapeMix(look.formation.shapeKind, variant: look.formation.defaultVariant)
         shape.framing = look.formation.cameraFraming
         shape.exponent = look.law.exponent
         switch look.camera {
@@ -214,13 +251,16 @@ struct LookShape: Equatable {
             sheets: mix(sheets, other.sheets), lattice: mix(lattice, other.lattice),
             rings: mix(rings, other.rings), columns: mix(columns, other.columns),
             mirror: mix(mirror, other.mirror), takeover: mix(takeover, other.takeover),
+            shapes: shapes.mixed(with: other.shapes, share),
             exponent: mix(exponent, other.exponent), inside: mix(inside, other.inside),
             push: mix(push, other.push), above: mix(above, other.above),
             framing: framing.mixed(with: other.framing, share))
     }
 
     /// Whether any formation that needs the geometry's axis is in it.
-    var isGeometric: Bool { sheets + lattice + rings + columns + mirror > 0 }
+    var isGeometric: Bool {
+        sheets + lattice + rings + columns + mirror + shapes.weights.x + shapes.weights.y > 0
+    }
 }
 
 /// What the renderer takes from the look each frame (ADR 0248): the director's, or with it off

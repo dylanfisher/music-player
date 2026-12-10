@@ -160,4 +160,12 @@ struct FlockUniforms {
     var macro = SIMD4<Float>.zero
     /// x: its daughters, yzw unused.
     var macroAt = SIMD4<Float>.zero
+    /// The shape library (ADR 0260): x the first shape's kind (`ShapeKind`), y its variant, z
+    /// the second's kind, w its variant.
+    var shapeKinds = SIMD4<Float>.zero
+    /// x, y: the two shapes' weights times the formations' pull, z: the shapes' radius in world
+    /// units, w: unused.
+    var shapeWeights = SIMD4<Float>.zero
+    /// x: the shapes' phase in radians, y: the twist, z: the pump, 0 to 1, w: the spin in radians.
+    var shapeParams = SIMD4<Float>.zero
 }

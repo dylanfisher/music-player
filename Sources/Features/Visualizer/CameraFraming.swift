@@ -106,6 +106,22 @@ extension Formation {
             CameraFraming(elevation: 0.25, elevationWeight: 0.3, distanceScale: 0.85)
         case .shells:
             CameraFraming(elevation: 0.15, elevationWeight: 0.25, distanceScale: 0.88)
+        case .helix:
+            // Side-on, to see the strands.
+            CameraFraming(axisAlignment: -0.6)
+        case .torusKnot:
+            CameraFraming(axisAlignment: 0.5, distanceScale: 1.05)
+        case .galaxy:
+            CameraFraming(
+                axisAlignment: 0.8, elevation: 0.6, elevationWeight: 0.4)
+        case .sphere:
+            CameraFraming(distanceScale: 1.05)
+        case .torus:
+            CameraFraming(axisAlignment: 0.8)
+        case .mobius:
+            CameraFraming(axisAlignment: -0.4, elevation: 0.4, elevationWeight: 0.4)
+        case .tunnel:
+            CameraFraming(axisAlignment: 1.0, distanceScale: 0.7)
         }
     }
 }

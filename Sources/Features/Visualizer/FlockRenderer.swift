@@ -185,6 +185,8 @@ final class FlockRenderer {
     /// Moves the values around the panel's and starts events while `.director` is on
     /// (ADR 0246).
     var director = Director()
+    /// The shape library's turning for the panel's fixed formation, with the director off.
+    var restingShapes = ShapeDrive()
     var wasDirected = false
     /// The track the director last heard of, and the seed it came with, nil before one.
     var track: VisualizedTrack?
@@ -197,6 +199,8 @@ final class FlockRenderer {
     var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
+    /// What the shape library's pull is multiplied by near the clump line, eased (ADR 0260).
+    var shapeGive: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
     private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
@@ -477,6 +481,7 @@ final class FlockRenderer {
         self.track = track
         let seed = seed()
         trackSeed = seed
+        restingShapes.startTrack(seed: seed)
         songMap = nil
         trailFlush = Self.flushSeconds
         lightning = ChainLightning()
@@ -650,7 +655,7 @@ final class FlockRenderer {
 
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
     /// them and the orbs.
-    private func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+    func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
     }

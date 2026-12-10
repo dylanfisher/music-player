@@ -62,6 +62,8 @@ struct Direction: Equatable {
     /// The camera's cut and push, and the melody palette's hue, 0 to 1 (ADR 0250).
     var camera = CameraCuts.Frame()
     var melodyHue: Float = 0
+    /// The shape library's phase, twist, pump and spin (ADR 0260).
+    var shapeParams = SIMD4<Float>.zero
     /// The key, timbre and layers' color (ADR 0258).
     var color = Colorist.Frame.neutral
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up

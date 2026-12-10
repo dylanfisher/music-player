@@ -39,6 +39,8 @@ struct LookDirector {
     /// over which a track gets no hard look.
     static let hardCuts: ClosedRange<Float> = 0.55...0.75
     static let calmLooks: Float = 0.6
+    /// The hardness over which a track gets no calm look (`Formation.calm`).
+    static let hardLooks: Float = 0.6
     /// The share of a burst's new looks that are takeovers where drops matter fully.
     static let burstTakeover: Float = 0.6
 
@@ -241,6 +243,7 @@ struct LookDirector {
     /// veils and rings and never a hard look, and drops to takeovers, vortices and mirrors.
     static func weight(_ formation: Formation, _ t: TrackCharacter.Traits) -> Float {
         if t.calm > calmLooks && Formation.hard.contains(formation) { return 0 }
+        if t.hardness > hardLooks && Formation.calm.contains(formation) { return 0 }
         return switch formation {
         case .director: 0
         // Hard music leans away from the loose ones.
@@ -254,6 +257,13 @@ struct LookDirector {
         case .rings: 0.5 + 0.8 * t.calm + 0.4 * t.drops
         case .columns: 1.4 * t.hardness
         case .takeover: 0.4 + 0.8 * t.drops
+        case .helix: 0.4 + 0.5 * t.hardness + 0.3 * t.calm
+        case .torusKnot: 0.3 + 0.9 * t.hardness
+        case .galaxy: 0.4 + 0.5 * t.drops + 0.3 * t.calm
+        case .sphere: 0.3 + 0.8 * t.hardness
+        case .torus: 0.4 + 0.4 * t.calm + 0.3 * t.hardness
+        case .mobius: 0.2 + 1.0 * t.calm
+        case .tunnel: 0.2 + 0.9 * t.hardness * t.pace
         }
     }
 

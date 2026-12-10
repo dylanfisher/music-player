@@ -214,6 +214,11 @@ struct IdleSleep {
             direction.look.shape.lattice *= 1 - 0.5 * d
             direction.look.shape.rings *= 1 - 0.5 * d
             direction.look.shape.columns *= 1 - 0.5 * d
+            // The shape library's curves and shells are far thinner than the grid's planes and
+            // lines, and with the clumps' own pull they packed into knots: they ease out as in
+            // the other rests.
+            direction.look.shape.shapes = direction.look.shape.shapes.mixed(
+                with: ShapeMix(), clear)
             direction.swarm.wave *= 1 - 0.5 * d
             (targetSlime, targetCells, targetGravity, targetNoise) = (0.25, 0.4, 0.3, 0.5)
         } else {

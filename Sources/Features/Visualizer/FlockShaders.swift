@@ -58,6 +58,9 @@ enum FlockShaders {
             float4 speciesBand;
             float4 macro;
             float4 macroAt;
+            float4 shapeKinds;
+            float4 shapeWeights;
+            float4 shapeParams;
         };
 
         struct Orb {
@@ -591,7 +594,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(SwarmShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -716,6 +719,7 @@ enum FlockShaders {
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered;
             acceleration += formationPull(p, pick, u);
+            acceleration += shapePull(p, stored.w, u);
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it.
             if (u.macro.x > 0.0) {

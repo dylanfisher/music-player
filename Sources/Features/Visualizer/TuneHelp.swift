@@ -454,8 +454,9 @@ extension Tune {
             "How wide the camera sees. Higher shows more, smaller."
         case .formation:
             "The shape the flock takes: Director picks one for the music, or fix ribbons, a "
-                + "field, a vortex, shells, sheets, a lattice, a mirror, rings, columns or a "
-                + "takeover from inside a full field."
+                + "field, a vortex, shells, sheets, a lattice, a mirror, rings, columns, a "
+                + "takeover from inside a full field, a helix, a torus knot, a galaxy, a "
+                + "pulsing sphere, a torus, a Möbius strip or a tunnel to fly through."
         case .palette:
             "How the particles are colored: Director picks, or fix the orbs' hues, black and "
                 + "white with a few saturated streaks, tracer fire, two hues, embers or a hue "

@@ -77,7 +77,13 @@ extension FlockRenderer {
             cameraAngle += dt * t.float(.orbitSpeed)
             cameraElevation = CameraCuts.wrapAngle(cameraElevation + dt * ambience.elevationSpeed)
         }
-        let look = direction?.look ?? LookFrame.undirected(base)
+        var look = direction?.look ?? LookFrame.undirected(base)
+        var shapeParams = direction?.shapeParams ?? .zero
+        if direction == nil {
+            // With the director off, the panel's shape still turns, slowly.
+            let resting = restingShapes.rest(base: base, dt: dt)
+            (look.shape.shapes, shapeParams) = (resting.mix, resting.params)
+        }
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
@@ -256,6 +262,20 @@ extension FlockRenderer {
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
+        uniforms.shapeKinds = look.shape.shapes.kinds
+        // The shapes' curves are as thin as the rings, so their pull gives near the clump line
+        // the same way, eased, since the count that moves it comes twice a second.
+        if dt > 0 {
+            let give = Self.ringsGive(
+                occupancy: occupancy, clumped: base.float(.clumpOccupancy),
+                rings: look.shape.shapes.weights.sum())
+            shapeGive += (give - shapeGive) * (1 - exp(-dt / Self.occupancySeconds))
+        }
+        let shapeWeights =
+            look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull * shapeGive
+        uniforms.shapeWeights = SIMD4(
+            shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, 0)
+        uniforms.shapeParams = shapeParams
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
         return uniforms
@@ -290,7 +310,8 @@ extension FlockRenderer {
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to
-    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape.
+    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape, or for
+    /// the shape library's pull the shapes' weight (ADR 0260).
     static func ringsGive(occupancy: Float?, clumped: Float, rings: Float) -> Float {
         guard let occupancy, clumped > 0 else { return 1 }
         let room = min(max((occupancy - clumped) / (Self.ringsRoom * clumped), 0), 1)

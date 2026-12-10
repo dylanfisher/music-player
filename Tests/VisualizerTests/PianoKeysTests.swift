@@ -68,6 +68,9 @@ import simd
             renderer.tuning.silenceSwarm()
             renderer.tuning[.pianoNotes] = amount
             renderer.tuning[.spread] = 1
+            // A field fills the frame, so the key's place has particles to light whatever
+            // look the seed would pick.
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .field)!)
             renderer.follow(
                 track: VisualizedTrack(title: "piano", artist: nil, genre: nil), seed: 1)
             let target = try renderer.makeTarget(width: width, height: height)

@@ -1,0 +1,155 @@
+# 0260. The formation library
+
+- **Date:** 2026-12-10
+- **Status:** accepted (wave 1 of 99u; wave 2 adds its seven audio-reactive shapes here)
+
+## Context
+
+The four spring formations (sheets, lattice, rings, columns) are weights in `FlockUniforms.form`,
+one branch each in `formationPull`. Fourteen more formations that way would add fourteen uniform
+weights and fourteen branches to the steer pass. 99u adds them through one generic path instead,
+in two waves: wave 1 builds the path and seven geometric shapes, wave 2 the audio-reactive ones.
+
+## Decision
+
+### The generic path
+
+- `Formation` gains `helix`, `torusKnot`, `galaxy`, `sphere`, `torus`, `mobius` and `tunnel`,
+  appended after `takeover` so the panel's stored indices keep their meaning. `torusKnot`'s label
+  is "Torus knot".
+- `ShapeKind` (`ShapeMix.swift`) is the shader's code for a shape: 0 none, then 1 to 7 in the
+  order above. `Formation.shapeKind` maps a formation to one (none for the older eleven), and
+  `Formation.defaultVariant` is the variant a look carries before `ShapeDrive` draws one.
+- `ShapeMix` holds up to two entries of kind, variant and weight. `LookShape.shapes` carries it
+  and `LookShape.mixed` mixes it with the look's ease: entries are scaled, the same kind and
+  variant merge, entries of no kind or no weight drop, and the two strongest stay, strongest
+  first (`ShapeMix(strongestOf:)`). `isGeometric` is true while a shape has weight, so a change
+  between two geometric looks keeps the axis and spacing.
+- Three uniforms at the end of `FlockUniforms` and its Metal twin, in the same order:
+  `shapeKinds` (x, y the first entry's kind and variant, z, w the second's), `shapeWeights`
+  (x, y the two weights times Formation Pull, the ambience's formation pull and the shapes'
+  give, below; z the shapes' radius R, `0.6 * sphereRadius`; w unused) and `shapeParams`
+  (x phase, y twist, z pump, w spin).
+- The shapes' give: `form`'s factor has the rings' give, which weakens their pull to 0.3 as the
+  occupancy falls toward the clump line, so the flock spreads back before the director
+  unclumps it. The shapes' curves are as thin as the rings, and held under hard techno five of
+  them set off the director's unclump comet 3 to 7 times in 150 s
+  (`hardTechnoStaysTightWithoutCollapsing`, 2 at most), so their pull gives the same way
+  (`FlockRenderer.ringsGive` with the shapes' total weight for the rings' share). The count
+  that moves it comes twice a second, so the renderer eases it (`shapeGive`, over
+  `occupancySeconds`); unsmoothed, its steps moved the particles' mean speed by 0.02 in a frame.
+- `shapePull(p, number, u)` (`FlockFormationShaders.swift`, interpolated into `FlockShaders`
+  beside the swarm's source) returns at once when both weights are 0, so no shape costs
+  anything while none is up (rule 2). Otherwise each slot with weight is a spring from the
+  particle to its own place on the shape, `weight * (target - p)`, worked out by `shapeDelta`
+  in the frame of the formations' axis from the four hashes of the particle's number that
+  `macroTarget` uses. The steer kernel adds it right after `formationPull` and before a
+  macro-event scales the steering down, so a macro-event still wins (rule 3).
+- The shapes, R the radius: a helix of 2 or 3 strands of radius 0.32 R along 2.2 R of the axis,
+  turned by the twist along its length; a torus knot, (p, q) from the table (2,3), (3,2), (2,5),
+  (3,4), (3,5), on a tube of 0.22 R about a core of 0.5 R; a spiral galaxy of 2 to 4 arms out to
+  R, wound by the twist; a sphere of radius `(0.55 + 0.3 pump) R` with 0, 2, 3 or 4 lobes; a
+  torus of 0.55 R and 0.2 R; a Möbius strip 0.4 R wide about 0.55 R; and a tunnel, a radial
+  spring to 0.45 R at the particle's own angle about the axis (so no particle swaps sides) and
+  along the axis to the nearest of rings the look's spacing apart, which the phase scrolls. A
+  2π wrap of the phase moves the rings exactly one spacing, so the scroll is continuous. Nothing
+  pushes a particle along the tunnel; the moving rings carry it.
+
+### ShapeDrive
+
+`ShapeDrive` (`ShapeDrive.swift`) is what the music does to the shapes. The director owns one
+and steps it once a frame; with the director off the renderer's `restingShapes` steps one with
+no music, so the panel's fixed shape still turns slowly (phase at the unlocked rate, pump 0).
+
+Its rates are fixed constants the music moves, not panel values (rule 7). Each shows one cue,
+the tempo, the build, the kick or the mids, and a wander on top would blur which; the shapes'
+strength is Formation Pull, which the director already moves.
+
+- Phase: locked, `2π * bpm / 60 / 16` rad/s, one turn per 16-beat phrase; unlocked 0.15 rad/s;
+  in a tunnel `2π (0.3 + 1.5 drive)` rad/s, so the flight's speed follows the drive. It wraps
+  at 2π.
+- Twist: a helix turns `1 + 0.5 drive` times along its length; a galaxy winds `0.6 + 1.6 build`
+  (the director's build, the gather toward a planned event), so its arms tighten in a build.
+  One value serves both; it eases over two beats (2 s unlocked).
+- Pump: the low onset's pulse at once (the director's on-beat kick while the tempo is locked),
+  falling with a 150 ms time constant, the same as the onset pulse's. A calm track keeps
+  `1 - 0.7 calm` of it, so its sphere barely breathes.
+- Spin: `0.1 + 1.2 mids` rad/s, mids the mean of bands 5 to 10, which the live analysis already
+  gives on its 0 to 1 dB scale; a Möbius strip keeps a quarter. It wraps at 4π, not 2π: the
+  strip turns by half the spin, so at 2π every particle's place would jump across the strip.
+- Phase and spin rates ease over a second; phase and spin accumulate and never reset in a track.
+- Variants come from the track's seed (`SeededRandom`, the seed xor `0x0260_5EED`), drawn when a
+  look of a new formation starts: strands, knot, arms or lobes. Until then an entry keeps its
+  look's default variant.
+- Retying: on a phrase's downbeat while a torus knot or a sphere is up, a variant other than the
+  current one crossfades in over two beats (1 s unlocked). The entry for that kind is split in
+  two whose weights trade over a smoothstep, under 0.05 a frame at 60 fps. A phrase is skipped
+  (rule 8) on the look's first frame, while a burst or comet starts, within
+  `CameraCuts.afterBurstBeats` of a burst, during a macro-event, while the director's build is
+  at `CameraCuts.preparing` or over, or while the look still eases in from another shape, since
+  the shader has two slots. Helix strands and galaxy arms are drawn once per look, never retied.
+- A change of look during a retie lets it finish instead of snapping the new variant's share
+  back; a new look of the same kind during one keeps the variant it ends on.
+- `startTrack` resets all of it. A seek resets nothing: it moves the song's position, not the
+  picture, and the phase and spin have no relation to the position.
+- A pause's rest (`IdleSleep.apply`) eases the shapes out as it deepens, as it eases the whole
+  look out in every rest but the clumps. The clumps rest keeps half the grid formations' pull,
+  but the shapes are far thinner than the grid's planes and lines, and held under the clumps'
+  own pull a torus packed into a ring of knots (frame contrast 3.3 and 2.0 on two of the 20
+  seeds of `pausesAcrossSeedsDoNotCollapseIntoClumps`, 6 of 20 over its line before, 7 with the
+  shapes held), so there they ease out fully too.
+
+### Who picks them
+
+- `Formation.hard` gains `torusKnot` and `tunnel`, which a calm track (calm over
+  `LookDirector.calmLooks`) never gets. New `Formation.calm` is `mobius`, which a hard track
+  (hardness over the new `LookDirector.hardLooks`, 0.6) never gets.
+- Weights in `LookDirector.weight`, as the spec gave them: helix `0.4 + 0.5 hardness + 0.3 calm`,
+  torus knot `0.3 + 0.9 hardness`, galaxy `0.4 + 0.5 drops + 0.3 calm`, sphere
+  `0.3 + 0.8 hardness`, torus `0.4 + 0.4 calm + 0.3 hardness`, Möbius `0.2 + calm`, tunnel
+  `0.2 + 0.9 hardness * pace`. Over 200 seeds of a calm and a hard character, helix, galaxy,
+  sphere and torus are picked in both, knot and tunnel only in the hard one, Möbius only in the
+  calm one.
+- Sphere, galaxy and torus fill the frame, so a takeover can end in them (`Formation.framing`).
+- Framing (`Formation.cameraFraming`): the helix side-on (axis alignment −0.6), the knot 0.5 and
+  a little farther, the galaxy 0.8 from above, the sphere a little farther, the torus 0.8, the
+  Möbius strip −0.4 from above, the tunnel down the axis (1.0) and close (0.7); the tunnel's look
+  sets `inside`, the inside camera.
+
+## Consequences
+
+- At weight 0 nothing changes: two ribbons renderers, one with real shape kinds and parameters in
+  its uniforms at weight 0, give the same positions to the bit. New looks change which looks the
+  director picks for a seed, so a test that leaned on seed 1's look at 4 s (`PianoKeysTests`'
+  struck note, which a thin helix left with no particles at the key's place) now fixes a field.
+- Each shape takes the flock to a mean of 0.11 to 0.19 R from the particles' own places, against
+  1.25 to 1.32 R for the ribbons (the tunnel's radial measure: 0.11 R against 0.48 R), measured
+  at 65,536 particles after 10 s with the director off. The spec
+  asked for 0.15 R. The helix, knot, galaxy and Möbius strip miss it because the flock's
+  separation holds each cell near its settling density, which a thin curve can't hold, so it
+  pushes particles off their places against the spring: with Separation at 0 the helix sits
+  0.047 R off and the galaxy 0.051 R. The test's bound is 0.2 R. Raising Formation Pull to 120
+  only brings the helix to 0.12 R.
+- A variant crossfade on the GPU moves the particles' mean speed by at most 0.0022 a frame,
+  against 0.012 for the same change made at once.
+- A change of look during a retie, possible only on a burst or a hand-picked look in those two
+  beats, can leave three entries for two slots; the weakest drops, a step of at most its weight.
+- GPU time, 1920x1080, the hard state, director on, mean (p95) of 240 frames:
+
+  | | 1M | 2M |
+  |---|---|---|
+  | HEAD before wave 1 | 2.93 (3.22) ms | 4.94 (5.25) ms |
+  | wave 1, no formation fixed | 3.17 (3.34) ms | 4.88 (5.18) ms |
+  | torus knot fixed | 2.60 (2.81) ms | 3.93 (4.18) ms |
+  | galaxy fixed | 2.51 (2.71) ms | 3.91 (4.29) ms |
+
+  The difference without a fixed formation is the looks the seed now picks, not the shapes'
+  path: the steer pass at 2M is 2.58 ms against 2.81 before. A held shape costs less than the
+  free flock, its particles crowding fewer cells. All stay under 8.33 ms.
+- On real tracks (`FlockTrackTests`), the Liebing remix of "Where 2D Meets 3D" (hard 0.90) got a
+  sphere at 4:53 among 14 looks, mostly mirror; Vapourspace's "Breathe" (calm 0.17, hard 0.23)
+  got a torus knot at 0:00, helices at 2:14 and 4:11, a Möbius strip at 4:25 and a galaxy at
+  5:28.
+- Wave 2 adds `ShapeKind` cases after `tunnel`, a branch each to `shapeDelta`, a row each to
+  `ShapeDrive.variants(of:)` if it has variants, and drives through `shapeWeights.w`, the one
+  unused slot.

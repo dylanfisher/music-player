@@ -12,7 +12,8 @@ import Testing
 /// only when `VISUALIZER_PERF` is set, alone on the Mac, and writes its table to
 /// `.build/visualizer-perf/<VISUALIZER_PERF>.txt` too. `VISUALIZER_PERF_COUNTS`,
 /// `VISUALIZER_PERF_SIZES` (as 1920x1080) and `VISUALIZER_PERF_STATES` (hard, calm, burst)
-/// narrow it, comma-separated.
+/// narrow it, comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`)
+/// fixes the panel's formation.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -84,6 +85,10 @@ struct FlockPerfTests {
         }
         if let species = environment["VISUALIZER_PERF_SPECIES"].flatMap(Double.init) {
             renderer.tuning[.speciesLife] = species
+        }
+        if let raw = environment["VISUALIZER_PERF_FORMATION"] {
+            let formation = try #require(Formation(rawValue: raw))
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         }
         var shaping = AudioShaping()
         var commands = try #require(renderer.makeCommandBuffer())

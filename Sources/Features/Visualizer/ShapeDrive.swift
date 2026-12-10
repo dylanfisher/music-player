@@ -1,0 +1,214 @@
+import Foundation
+import simd
+
+/// What the music does to the shape library's formations (ADR 0260), through four numbers the
+/// shader reads: a phase that turns once a phrase, a twist, the kick's pump and a spin. Their
+/// rates are fixed constants the music moves, not panel values: each shows one cue (the tempo,
+/// the build, the kick, the mids), which a wander would blur, and the shapes' strength is
+/// Formation Pull, which the director already moves. Phase and spin accumulate and never reset in a track;
+/// every rate eases. `startTrack` resets all of it; a seek resets nothing, as a seek moves the
+/// song's position and not the picture.
+///
+/// It also draws each shape's variant from the track's seed when a look starts, retying a torus
+/// knot's (p, q) or a sphere's lobes on a phrase downbeat as a crossfade of two weights.
+struct ShapeDrive {
+    /// What it hears and is told in a frame.
+    struct Moment {
+        var dt: Float
+        var bpm: Float = 0
+        var isLocked = false
+        var beatSeconds: Float = 0.5
+        /// The first beat of a phrase.
+        var phraseDownbeat = false
+        /// The low onset's pulse, 0 to 1.
+        var lowOnset: Float = 0
+        /// The mean of the mid bands, 0 to 1.
+        var mids: Float = 0
+        var drive: Float = 0
+        var build: Float = 0
+        var calm: Float = 0
+        /// The formation of the look now.
+        var formation = Formation.ribbons
+        /// A burst or comet runs or has just, or the flock gathers for a planned event.
+        var busy = false
+    }
+
+    struct Frame: Equatable {
+        var params = SIMD4<Float>.zero
+        var mix = ShapeMix()
+    }
+
+    /// A phrase's beats, over which the phase turns once.
+    static let phraseBeats: Float = 16
+    /// The phase's rate with no tempo locked, in radians a second.
+    static let restingRate: Float = 0.15
+    /// How long the pump takes to fall to 1/e, and the share of it a fully calm track keeps.
+    static let pumpSeconds: Float = 0.15
+    static let calmPump: Float = 0.3
+    /// How long the rates take to ease, in seconds, and the twist's in beats.
+    static let rateSeconds: Float = 1
+    static let twistBeats: Float = 2
+    /// A variant crossfade's beats, and its seconds with no tempo locked.
+    static let fadeBeats: Float = 2
+    static let fadeSeconds: Float = 1
+    /// The spin's rate at rest and the mids' addition, in radians a second, and the share of it
+    /// a Möbius strip keeps.
+    static let restingSpin: Float = 0.1
+    static let spinPerMid: Float = 1.2
+    static let mobiusSpin: Float = 0.25
+    /// The tunnel's scroll in radians a second at rest and the drive's addition.
+    static let tunnelRate: Float = 0.3
+    static let tunnelPerDrive: Float = 1.5
+
+    private struct Fade {
+        var kind: ShapeKind
+        var from: Float
+        var to: Float
+        var progress: Float = 0
+        var seconds: Float
+    }
+
+    private(set) var phase = 0.0
+    private(set) var spin = 0.0
+    private(set) var twist: Float = 1
+    private(set) var pump: Float = 0
+    private(set) var phaseRate = ShapeDrive.restingRate
+    private(set) var spinRate = ShapeDrive.restingSpin
+    private var random: SeededRandom
+    /// Each shape's variant once drawn; one not drawn yet keeps the look's own.
+    private var variants: [ShapeKind: Float] = [:]
+    private var fade: Fade?
+    private var formation: Formation?
+
+    init(seed: UInt32 = 1) {
+        random = SeededRandom(seed: seed ^ 0x0260_5EED)
+    }
+
+    /// A new track: everything starts over, the draws from `seed`, or with none where they
+    /// were, as the director's other picks do.
+    mutating func startTrack(seed: UInt32?) {
+        let random = self.random
+        self = ShapeDrive(seed: seed ?? 1)
+        if seed == nil { self.random = random }
+    }
+
+    /// The variant drawn for `kind`, nil before one is.
+    func variant(of kind: ShapeKind) -> Float? { variants[kind] }
+
+    /// Whether a variant crossfade is under way.
+    var isRetying: Bool { fade != nil }
+
+    /// The numbers for the shader and `look` with each variant this has drawn, after a frame of
+    /// `moment`.
+    mutating func advance(_ moment: Moment, look: ShapeMix) -> Frame {
+        let dt = moment.dt
+        let beat = moment.isLocked ? moment.beatSeconds : 1
+        let tunnel = moment.formation == .tunnel
+        let phaseAim =
+            tunnel
+            ? 2 * .pi * (Self.tunnelRate + Self.tunnelPerDrive * moment.drive)
+            : (moment.isLocked
+                ? 2 * .pi * moment.bpm / 60 / Self.phraseBeats : Self.restingRate)
+        let spinAim =
+            (Self.restingSpin + Self.spinPerMid * moment.mids)
+            * (moment.formation == .mobius ? Self.mobiusSpin : 1)
+        let twistAim =
+            moment.formation == .galaxy ? 0.6 + 1.6 * moment.build : 1 + 0.5 * moment.drive
+        if dt > 0 {
+            let rate = SongCues.share(dt, Self.rateSeconds)
+            phaseRate += (phaseAim - phaseRate) * rate
+            spinRate += (spinAim - spinRate) * rate
+            twist += (twistAim - twist) * SongCues.share(dt, Self.twistBeats * beat)
+            phase += Double(phaseRate * dt)
+            spin += Double(spinRate * dt)
+            let kick = moment.lowOnset * (1 - (1 - Self.calmPump) * moment.calm)
+            pump = max(pump * exp(-dt / Self.pumpSeconds), kick)
+        }
+        // A change of look lets a running retie finish: cutting it short would snap the new
+        // variant's share back to the old one.
+        let started = moment.formation != formation
+        if started {
+            formation = moment.formation
+            drawVariant(for: moment.formation.shapeKind)
+        }
+        retie(moment, started: started, look: look)
+        if var running = fade {
+            running.progress = min(running.progress + dt / running.seconds, 1)
+            if running.progress >= 1 {
+                variants[running.kind] = running.to
+                fade = nil
+            } else {
+                fade = running
+            }
+        }
+        var entries: [ShapeMix.Entry] = []
+        for entry in [look.first, look.second] where entry.kind != .none {
+            if let fade, fade.kind == entry.kind {
+                let x = fade.progress * fade.progress * (3 - 2 * fade.progress)
+                entries.append(
+                    ShapeMix.Entry(
+                        kind: entry.kind, variant: fade.from, weight: entry.weight * (1 - x)))
+                entries.append(
+                    ShapeMix.Entry(kind: entry.kind, variant: fade.to, weight: entry.weight * x))
+            } else {
+                entries.append(
+                    ShapeMix.Entry(
+                        kind: entry.kind, variant: variants[entry.kind] ?? entry.variant,
+                        weight: entry.weight))
+            }
+        }
+        // The Möbius strip turns by half the spin, so the spin wraps at two turns, where every
+        // shape is where it started.
+        return Frame(
+            params: SIMD4(
+                Float(phase.truncatingRemainder(dividingBy: 2 * .pi)), twist, pump,
+                Float(spin.truncatingRemainder(dividingBy: 4 * .pi))),
+            mix: ShapeMix(strongestOf: entries))
+    }
+
+    /// The variants each shape draws from: a helix's two or three strands, the knots of the
+    /// shader's table, a galaxy's two to four arms, a sphere's lobes.
+    static func variants(of kind: ShapeKind) -> [Float] {
+        switch kind {
+        case .helix: [2, 3]
+        case .torusKnot: [0, 1, 2, 3, 4]
+        case .galaxy: [2, 3, 4]
+        case .sphere: [0, 2, 3, 4]
+        case .none, .torus, .mobius, .tunnel: []
+        }
+    }
+
+    /// Draws `kind`'s variant for a look that starts, unless a retie of it is still running,
+    /// which ends on its own variant.
+    private mutating func drawVariant(for kind: ShapeKind) {
+        let choices = Self.variants(of: kind)
+        guard !choices.isEmpty, fade?.kind != kind else { return }
+        variants[kind] = random.pick(from: choices, avoiding: nil)
+    }
+
+    /// On a phrase's downbeat while a torus knot or a sphere is up, starts a crossfade to another
+    /// of its variants; not on the look's first frame, while the look still eases in from
+    /// another shape (the shader has two slots), with a fade already running, or while a
+    /// burst, a comet or a gather is (rule 8: that phrase is skipped).
+    private mutating func retie(_ moment: Moment, started: Bool, look: ShapeMix) {
+        let kind = moment.formation.shapeKind
+        guard moment.phraseDownbeat, !started, !moment.busy, fade == nil, look.second.weight == 0,
+            kind == .torusKnot || kind == .sphere
+        else { return }
+        let current = variants[kind] ?? 0
+        let next = random.pick(from: Self.variants(of: kind), avoiding: current)
+        fade = Fade(
+            kind: kind, from: current, to: next,
+            seconds: moment.isLocked ? Self.fadeBeats * moment.beatSeconds : Self.fadeSeconds)
+    }
+}
+
+extension ShapeDrive {
+    /// A frame with no music, for the director off: the panel's fixed formation, its phase and
+    /// spin turning slowly, its variants drawn once.
+    mutating func rest(base: TuningValues, dt: Float) -> Frame {
+        let look = LookDirector.holding(.start, to: LookFrame.fixedLook(base))
+        return advance(
+            Moment(dt: dt, formation: look.formation), look: LookShape.of(look).shapes)
+    }
+}

@@ -61,6 +61,8 @@ struct Director {
     /// A planned swell, and the size it fades from.
     private var swell: Float = 0
     private var swellAim: Float = 0
+    /// What the music does to the shape library's formations (ADR 0260).
+    private var shapes = ShapeDrive()
     /// Seconds since the last change of look.
     private var sinceLook: Float = 0
     private(set) var lastEvent: Event?
@@ -176,6 +178,7 @@ struct Director {
             orchestrator.startTrack(seed: seed)
         }
         macro.startTrack(seed: seed)
+        shapes.startTrack(seed: seed)
         swarm.reset()
         intensity.startTrack()
         cues = SongCues()
@@ -730,7 +733,7 @@ struct Director {
         // A loud part keeps only a fifth of its look's tightening: the vortex's and the
         // shells' attraction and spin and weak flow packed hard techno into a clump. The
         // formations' own forces stay whole.
-        let lookShape = looks.shape
+        var lookShape = looks.shape
         let shaped = lookShape.mixed(with: LookShape(), Self.loudMoodShare * max(loud, 0))
         // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
         // eases to none at its top, and a loud part's tightening goes on from there.
@@ -910,6 +913,17 @@ struct Director {
                 * (heldBack ? Self.heldKick : 1), dropKick, 0.5 * contrastFrame.surge)
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
+        let driven = shapes.advance(
+            ShapeDrive.Moment(
+                dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
+                phraseDownbeat: began && clock.beats % phraseBeats == 0,
+                lowOnset: direction.lowOnset ?? onsets[0], mids: mids.target, drive: drive,
+                build: build.value, calm: shown.calm, formation: looks.look.formation,
+                busy: direction.burst > 0 || direction.comet > 0 || macro.isActive
+                    || build.value >= CameraCuts.preparing
+                    || sinceBurst < CameraCuts.afterBurstBeats * beat),
+            look: lookShape.shapes)
+        (direction.shapeParams, lookShape.shapes) = (driven.params, driven.mix)
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
             palette: looks.look.palette, paletteShare: looks.paletteShare,
