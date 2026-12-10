@@ -14,11 +14,13 @@ import Testing
         var beatSeconds: Float
     }
 
-    /// The showings of the shape library's shapes over `seconds` of `source` with the director seeded `seed`: each
-    /// from its look's start until a burst, a comet, a camera cut, a macro-event or takeover
-    /// past half weight, or the next look. The last, still open, is left out.
+    /// The showings of the shape library's shapes, or with `every` of every look, over
+    /// `seconds` of `source` with the director seeded `seed`: each from its look's start until
+    /// a burst, a comet, a camera cut, a macro-event or takeover past half weight, or the next
+    /// look. The last, still open, is left out.
     static func showings(
-        seconds: Double, seed: UInt32, map: SongMap? = nil, source: (Double) -> LiveFeatures
+        seconds: Double, seed: UInt32, map: SongMap? = nil, every: Bool = false,
+        source: (Double) -> LiveFeatures
     ) -> [Showing] {
         var director = Director(seed: seed)
         let base = TuningValues()
@@ -46,14 +48,15 @@ import Testing
                 showings.append(showing)
                 open = nil
             }
+            let shown = every || formation.shapeKind != .none
             // A showing that starts broken holds nothing.
-            if started, formation.shapeKind != .none, broke {
+            if started, shown, broke {
                 showings.append(
                     Showing(
                         formation: formation, held: 0, beatSeconds: director.clock.beatSeconds))
                 continue
             }
-            if started, formation.shapeKind != .none {
+            if started, shown {
                 open = Showing(formation: formation, held: 0, beatSeconds: 0)
             }
             open?.held += Float(1 / fps)
@@ -72,6 +75,30 @@ import Testing
                 source: calm ? DirectorTests.ambient : DirectorTests.hard)
         }
         #expect(!all.isEmpty, "no shape was shown")
+        for showing in all {
+            #expect(
+                showing.held >= 8 * showing.beatSeconds,
+                "\(showing.formation) held \(showing.held) s, \(showing.beatSeconds) s a beat")
+        }
+    }
+
+    /// So does every look's showing, an older formation's as well as a shape's: on hard
+    /// techno camera cuts had broken them, and on ambient music with a map of sections 3 s
+    /// apart, under the 8 beats a showing needs, the next section's look.
+    @Test(arguments: [false, true])
+    func everyLookShowsLongEnoughToCount(_ calm: Bool) {
+        let parts = stride(from: 0.0, to: 200, by: 3).enumerated().map {
+            SongPlanTests.Part(
+                start: $0.element, kind: $0.offset % 2 == 0 ? .main : .breakdown, intensity: 0.3)
+        }
+        let map = SongPlanTests.map(duration: 200, parts, calm: 0.9)
+        var all: [Showing] = []
+        for seed in UInt32(1)...4 {
+            all += Self.showings(
+                seconds: 200, seed: seed, map: calm ? map : nil, every: true,
+                source: calm ? DirectorTests.ambient : DirectorTests.hard)
+        }
+        #expect(all.contains { $0.formation.shapeKind == .none }, "no older formation was shown")
         for showing in all {
             #expect(
                 showing.held >= 8 * showing.beatSeconds,

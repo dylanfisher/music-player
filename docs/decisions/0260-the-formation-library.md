@@ -241,18 +241,19 @@ blur of the two (1.7% of the light nearer one shape than between them).
 - **Spin cap:** `ShapeDrive.spinPerMid` 1.2 → 0.7, so the fastest spin is 0.8 rad/s. At
   1.3 rad/s the knot sat 0.20 R off, the torus 0.24 and the galaxy 0.38. At 0.8 they sit
   within 0.045 R (the Möbius strip keeps a quarter).
-- **Time on shape:** a showing of a shape counts once it has held 8 beats. For 9 beats from a
-  library shape's look (`Director.shapeFloorBeats`), live bursts, comets, macro-events,
-  takeovers, camera cuts, look changes and the map's section comet wait for it or pick a
-  gentle event. A planned drop, a hand's pick and a new track still come at once (rule 3).
-  No shape's look starts while a macro-event or field takeover holds the picture
-  (`Director.takenOver`, past `hidingWeight` 0.5, which the timeline recorder reads too), or
-  on a macro-event's release: the director draws the next look and drops the draw if it is
-  a shape. Any other look changes as before, so a track that shows no shape keeps its draws
-  and pacing to the frame (`ShapeHoldTests.onlyAShapeWaitsOutATakeover`). The timeline counts a shape formed at weight 0.9. The track
-  harness counts it formed when every sixteenth held particle sits, on the GPU, within the
-  mean 0.15 R, and reports each showing's seconds to form, seconds formed and median
-  distance.
+- **Time on shape:** a showing counts once it has held 8 beats. For 9 beats from any look's
+  start, a shape's or an older formation's (`Director.shapeFloorBeats`, `holdsLook`), live
+  entrance bursts, comets, macro-events, takeovers, look changes and the map's section comet
+  wait for it or pick a gentle event. A planned drop, a live drop's burst, a hand's pick and
+  a new track still come at once (rule 3). A camera cut waits too: a downbeat that draws a
+  jump sequence while a look holds starts it on the first bar line after the hold, and a
+  running sequence ends at a new look. No look starts while a macro-event or field takeover
+  holds the picture (`Director.takenOver`, past `hidingWeight` 0.5, which the timeline
+  recorder reads too), or on a macro-event's release: the change waits, and its draws with
+  it (`ShapeHoldTests.noLookStartsUnderATakeover`). The timeline counts a shape formed at
+  weight 0.9. The track harness counts it formed when every sixteenth held particle sits, on
+  the GPU, within the mean 0.15 R, and reports each showing's seconds to form, seconds
+  formed and median distance.
 
 Figures, 65,536 particles, 320x180, the framing camera, 0.35 elevation (placed: the held
 particles' light inside the silhouette; filled: the silhouette lit; depth: near half over far):
@@ -296,21 +297,42 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   (Black Dog, 0.80 → 0.78). The 2D-3D remix went 0.31 → 0.58 and Higher State 0.24 → 0.33.
   Both fall short of the 0.6 band, from older formations broken by their 18 and 29 cuts a
   minute. The median showing forms in 0 to 3 s and holds formed 4.7 to 160 s.
-- The 9-beat hold stays on the shape library's shapes. Held on every look, it fails
-  `DirectorTests.driftedValuesStayInTheirRangesAndNeverJump`: Rotation steps 3.15 spans a
-  second, and the base hue 3.01, against 3. Neither is a jump at a look change or a cut.
-  The rotation's step is at 4:12, 12 s into a vortex look, its ease long done: the drift,
-  at that test's Drift depth 1 and Drift rate 4 (both their tops, a drift rate of 10 a
-  second there), carries Rotation from 5.4 to 15 in 0.33 s, steep because the vortex's
-  spin multiplies it by 2.2. With the narrow hold the burst at 4:00 drew a mirror look,
-  whose same drift stepped 1.54. The hue's is a phrase's hue jump at 1:12 whose first frame
-  lands on the drift moving the same way. The wider hold only moves which look and event
-  the draws give; on other seeds the narrow hold fails the bound too (seed 5's hue steps
-  3.14). The test passes on its seed by its draws, so the hold stays narrow rather than the
-  bound loosened, and tracks 01 and 17's older formations stay broken by cuts.
-- With only a shape's look held out of a takeover, the older formations' looks change under
-  takeovers again, as before 99u, and their showings break there: across the corpus
-  timeline the 2D-3D remix's counted share is 0.385 (0.583 with every look held out),
-  Higher State's 0.312 (0.333), and Caspa's "Louder" 0.556 (in its band before), all
-  under the 0.6 band. A showing of an older formation counts in that share, but no shape's
-  breaks this way.
+- The hold was first kept to the shape library's shapes, because held on every look it
+  failed `DirectorTests.driftedValuesStayInTheirRangesAndNeverJump`: Rotation stepped 3.15
+  spans a second 12 s into a vortex look, the drift at its deepest and fastest multiplied by
+  the vortex's spin of 2.2, and the base hue 3.01 where a phrase's hue jump landed on the
+  drift. That test passed on its seed by its draws. Over seeds 1 to 8, with a map and
+  without, 8 of 16 runs stepped past the bound with the narrow hold, up to 4.5 (the hue, seed
+  1 with a map; seed 5 with a map 3.69; streak frames 3.2 to 3.8 on seeds 2, 4 and 8). The
+  director now paces its fifteen drifted values as it hands them out (`Director.Paced`): a
+  step up to three quarters of the pace is taken whole, and past that it bends toward the
+  pace, a twentieth under `fastestSpans` (3 spans a second, 6 for top speed and spread in
+  the 2 s after a comeback), without reaching it. The worst step over the 16 runs is 2.85,
+  and the test runs all 16.
+- With the drift paced, the hold covers every look. Across the corpus timeline (28 tracks),
+  the share of showings that count, with the narrow hold (as at 7a4c7627), every look held
+  but only a shape kept out of takeovers (A), and every look held and kept out (B, chosen):
+
+  | track | narrow | A | B |
+  |---|---|---|---|
+  | 01 2D-3D remix | 0.385 | 0.69 | 0.92 |
+  | 06 Louder | 0.556 | 0.50 | 0.62 |
+  | 17 Higher State | 0.312 | 0.67 | 0.85 |
+
+  A lowered Louder, "So What" and "Koko". B lowers no track, and three more reach the band
+  besides 01 and 17: Louder, "One More Time" (0.56 to 1.0) and Chubrub (0.33 to 0.67). No
+  figure leaves its band; 15 tracks keep another figure out of one (17 before), the strobe
+  and rule 13 among them.
+- Cuts a minute on the hard tracks, narrow → B: 2D-3D 18.7 → 24.3, Higher State 29.0 → 16.4,
+  Mystery Machine 44.1 → 43.4, Release Your Body 33.5 → 40.7, Chubrub 8.8 → 10.9, Full Force
+  6.8 → 20.5. Higher State loses cuts because a sequence still ends at a new look, and hard
+  music changes look on its phrases; its looks fell from 2.2 to 1.7 a minute. Letting a
+  sequence run on through the hold with its jumps waiting took Full Force to 31 to 36 cuts a
+  minute and Release Your Body's time on shape to 0.14, both out of band, so it ends.
+  Release Your Body and Mystery Machine were over the 30-a-minute band before this change.
+- A live drop's burst comes through the hold. Held, hard music whose drops land 8 beats
+  after a phrase's change of look lost every burst (`DirectorTests.burstsAre32RealBeatsApart`).
+  An entrance's burst still waits.
+- `ShapeHoldTests.everyLookShowsLongEnoughToCount` holds every look's showing 8 beats on hard
+  techno (camera cuts had broken them) and on ambient music with a map of sections 3 s apart
+  (the next section's look had), over four seeds.
