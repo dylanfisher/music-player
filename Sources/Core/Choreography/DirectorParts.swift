@@ -42,6 +42,13 @@ extension Director {
     package static func held(_ kind: PhraseEvent, spin: Float) -> PhraseEvent {
         kind == .spinFlip && spin > spinHeld ? .flowFlip : kind
     }
+
+    /// The spin a phrase's event is held against: the shape's, partway through a change, or
+    /// the look's it changes to, whichever is larger, so a vortex that comes in on the
+    /// phrase's own downbeat is already held.
+    static func phraseSpin(_ looks: LookDirector) -> Float {
+        max(looks.shape.spin, LookShape.of(looks.look).spin)
+    }
 }
 
 extension Director {

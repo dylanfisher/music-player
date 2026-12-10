@@ -107,6 +107,36 @@ import simd
         #expect(after.last!.frame.weight < 0.3 && after.first!.frame.weight > 0.8)
     }
 
+    /// A takeover a phrase's roll won while the cadence held it: the first seed whose roll at
+    /// beat 0 wins while blocked, and the run as it stands then.
+    static func heldAtTheDownbeat() -> FieldTakeover? {
+        for seed in UInt32(0)..<200 {
+            var takeover = FieldTakeover(seed: seed)
+            _ = run(&takeover, beats: 1, blocked: { _ in true })
+            var free = takeover
+            let after = run(&free, beats: 15, from: 1)
+            if after.contains(where: { $0.note?.hasPrefix("field takeover:") == true }) {
+                return takeover
+            }
+        }
+        return nil
+    }
+
+    /// A seek drops a takeover the cadence held: the music it was won for has gone.
+    @Test func aSeekDropsAHeldTakeover() throws {
+        var takeover = try #require(Self.heldAtTheDownbeat(), "no seed held one")
+        takeover.sought()
+        let after = Self.run(&takeover, beats: 15, from: 1)
+        #expect(after.allSatisfy { $0.note == nil && $0.frame.weight == 0 })
+    }
+
+    /// A held takeover doesn't start once the music has turned calm before its bar comes.
+    @Test func aHeldTakeoverWaitsForMusicThatIsntCalm() throws {
+        var takeover = try #require(Self.heldAtTheDownbeat(), "no seed held one")
+        let calm = Self.run(&takeover, beats: 15, calm: 0.9, from: 1)
+        #expect(calm.allSatisfy { $0.note == nil && $0.frame.weight == 0 })
+    }
+
     /// Rule 8: no takeover starts while the director's burst, comet or a gathering blocks it,
     /// and a takeover in progress parts the field on kicks but doesn't shake it on its bars.
     @Test func aBlockedStepStartsNoTakeoverAndNoShake() {

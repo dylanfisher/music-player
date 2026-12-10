@@ -629,7 +629,7 @@ package struct Director {
                         let kind = Self.held(
                             planning && intense && opens && lastPhrase != .comet
                                 ? .comet : random.pick(from: choices, avoiding: lastPhrase),
-                            spin: looks.shape.spin)
+                            spin: Self.phraseSpin(looks))
                         fire(kind, why: "phrase")
                         lastPhrase = kind
                         if event == nil || event == .look(looks.look.formation) {
@@ -924,7 +924,7 @@ package struct Director {
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue
         direction.color = colorist.step(
-            features, dt: dt, keyColor: base.float(.keyColor),
+            features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
         direction.baseHue = direction.color.pulled(direction.baseHue)
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))

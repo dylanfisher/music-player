@@ -127,7 +127,7 @@ import simd
         let frame = colorist.step(
             Self.features(
                 bands: SIMD16(repeating: 0.5), classes: Self.classes(tonic: 0, minor: false)),
-            dt: Self.step, keyColor: 1, timbreColor: 1, elementColor: 1)
+            dt: Self.step, calm: 0, keyColor: 1, timbreColor: 1, elementColor: 1)
         #expect(abs(KeyHue.wrapped(frame.pulled(0.4) - 0.4)) < 0.005)
     }
 
@@ -143,7 +143,7 @@ import simd
                 bands: SIMD16(repeating: 0.5), classes: Self.classes(tonic: tonic, minor: minor))
             for _ in 0..<Int(30 / Self.step) {
                 let warmth = colorist.step(
-                    features, dt: Self.step, keyColor: 1, timbreColor: 1, elementColor: 1
+                    features, dt: Self.step, calm: 0, keyColor: 1, timbreColor: 1, elementColor: 1
                 ).warmth
                 if let last { steepest = max(steepest, abs(warmth - last)) }
                 last = warmth
@@ -171,12 +171,14 @@ import simd
     /// one frame: the key, warmth, richness and accents cross over from where they were.
     @Test func aSeekOrATrackChangeMovesNoColorInAFrame() {
         let beat: Float = 60.0 / 128
+        // The hats strike sixteenths, which the onsets hear, so the track reads busy, not calm.
         func features(_ time: Float) -> LiveFeatures {
             let since = time.truncatingRemainder(dividingBy: beat)
+            let hat = time.truncatingRemainder(dividingBy: beat / 4)
             var bands = SIMD16<Float>(repeating: 0.4)
             for index in 0..<5 { bands[index] = max(0.7, 0.9 * exp(-since * 8)) }
             return Self.features(
-                bands: bands, onsets: SIMD3(exp(-since / 0.12), 0, 0),
+                bands: bands, onsets: SIMD3(exp(-since / 0.12), 0, exp(-hat / 0.03)),
                 classes: Self.classes(tonic: 9, minor: true), hats: 6, synth: 0.9)
         }
         var director = Director()
@@ -227,7 +229,7 @@ import simd
             for index in 0..<5 { bands[index] = max(low, kick ? 0.8 * exp(-beat * 8) : 0) }
             frame = colorist.step(
                 Self.features(bands: bands, onsets: onsets, hats: hats, synth: synth),
-                dt: Self.step, keyColor: 0, timbreColor: 0, elementColor: elementColor)
+                dt: Self.step, calm: 0, keyColor: 0, timbreColor: 0, elementColor: elementColor)
             time += Self.step
         }
         return frame
@@ -263,6 +265,44 @@ import simd
             time += 1.0 / 120
         }
         #expect(layers.presence.x > 0.9 && layers.presence.y > 0.9, "\(layers.presence)")
+    }
+
+    /// Orchestral music as the low onsets hear it: its timpani and basses at random gaps,
+    /// about two a second, enough to count as a kick, and nothing else striking, so the
+    /// track reads calm.
+    static func timpani(_ seconds: Double) -> LiveFeatures {
+        var features = DirectorTests.ambient(seconds)
+        features.onsets = SIMD3(DirectorTests.randomPulse(seconds, group: 0, share: 0.2), 0, 0)
+        return features
+    }
+
+    /// Calm music's low onsets can read as a kick, but its color isn't layered: the bare
+    /// kick's single hue would take over an orchestra (ADR 0258). Hard music keeps its layers.
+    @Test func calmMusicIsNotLayeredOnItsLowOnsets() {
+        func run(_ source: (Double) -> LiveFeatures) -> (Director, [Colorist.Frame]) {
+            var director = Director()
+            var shaping = AudioShaping()
+            var frames: [Colorist.Frame] = []
+            for index in 0..<(60 * 60) {
+                let time = Double(index) / 60
+                let features = shaping.features(
+                    live: source(time), mode: .live, smoothingSeconds: 0.1, dt: 1.0 / 60)
+                let color = director.step(
+                    features: features, occupancy: nil, dt: 1.0 / 60, base: TuningValues()
+                ).color
+                if time >= 30 { frames.append(color) }
+            }
+            return (director, frames)
+        }
+        let (calm, calmFrames) = run(Self.timpani)
+        #expect(calm.character.traits.calm > 0.7, "\(calm.character.traits)")
+        #expect(calm.colorist.layers.presence.x > 0.5, "the low onsets never read as a kick")
+        #expect(calm.colorist.kick < 0.05, "\(calm.colorist.kick)")
+        #expect(
+            calmFrames.allSatisfy { $0.richness > 0.99 && simd_reduce_max($0.accents) < 0.01 },
+            "\(calmFrames.last!)")
+        let (hard, _) = run(DirectorTests.hard)
+        #expect(hard.colorist.kick > 0.9, "\(hard.colorist.kick)")
     }
 
     @Test func musicWithoutAKickKeepsItsColorAndZeroLeavesItAlone() {
@@ -365,6 +405,27 @@ import simd
             let reach = orbs.isEmpty ? ChainLightning.anywhere : ChainLightning.nearReach
             #expect(stages == [reach, -1], "\(stages)")
         }
+    }
+
+    /// A strike keeps the weight it struck with: the director's wander of the weight under it
+    /// doesn't brighten or dim a flash already on its way.
+    @Test func aStrikeKeepsTheWeightItStruckWith() {
+        var held = ChainLightning(seed: 1)
+        var moved = ChainLightning(seed: 1)
+        var strengths: [(Float, Float)] = []
+        for frame in 0..<60 {
+            let burst: Float = frame == 10 ? 2 : 0
+            let struck = held.isActive
+            held.step(
+                dt: 1.0 / 60, weight: 1, burst: burst, accent: 0, pulse: 0, orbs: Self.orbs(),
+                accentsAllowed: true)
+            moved.step(
+                dt: 1.0 / 60, weight: struck ? 0.4 : 1, burst: burst, accent: 0, pulse: 0,
+                orbs: Self.orbs(), accentsAllowed: true)
+            if held.isActive { strengths.append((held.strength, moved.strength)) }
+        }
+        #expect(strengths.count > 10, "no strike")
+        #expect(strengths.allSatisfy { $0.0 == $0.1 }, "\(strengths)")
     }
 
     @Test func lightningAtWeightZeroDrawsAndKeepsNothing() {

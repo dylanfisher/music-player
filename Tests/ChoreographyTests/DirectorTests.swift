@@ -944,6 +944,27 @@ import Testing
         }
     }
 
+    /// A vortex the look changes to on the phrase's own downbeat holds its spin from that
+    /// downbeat, though the shape shown hasn't begun to fade to it.
+    @Test func aVortexThatComesInOnThePhraseHoldsItsSpinAtOnce() {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 1)
+        let vortex = Look(
+            formation: .vortex, palette: .director, law: .director, camera: .director,
+            arrangement: .director, orbs: 0)
+        looks.change(
+            .section, traits: GenreFamily.techno.prior, fixed: vortex, over: 2, random: &random)
+        #expect(looks.look.formation == .vortex)
+        #expect(Director.held(.spinFlip, spin: looks.shape.spin) == .spinFlip, "not yet faded")
+        #expect(Director.held(.spinFlip, spin: Director.phraseSpin(looks)) == .flowFlip)
+        // Once the vortex has gone, a spin flip is a spin flip again.
+        looks.change(
+            .section, traits: GenreFamily.techno.prior, fixed: Self.look(.ribbons), over: 2,
+            random: &random)
+        looks.step(dt: 2)
+        #expect(Director.held(.spinFlip, spin: Director.phraseSpin(looks)) == .spinFlip)
+    }
+
     static func look(_ formation: Formation) -> Look {
         var look = Look.start
         look.formation = formation

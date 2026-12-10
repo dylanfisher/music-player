@@ -51,6 +51,9 @@ package struct ChainLightning {
     private var age: Float?
     private var sinceStrike = Float.infinity
     private var isDrop = false
+    /// The weight the strike struck with, which its flash keeps while the director moves the
+    /// weight under it.
+    private var struck: Float = 0
     private var wasSharp = false
 
     /// A strike's chance, length and place come from the track's `seed` (rule 5).
@@ -93,6 +96,7 @@ package struct ChainLightning {
                 sinceStrike = 0
                 seedPulse = 1
                 branchSeed = random.next()
+                struck = weight
                 duration =
                     Self.minDuration
                     + (Self.maxDuration - Self.minDuration) * (0.35 + 0.65 * random.next())
@@ -109,7 +113,7 @@ package struct ChainLightning {
         isActive = true
         let fade = 1 - currentAge / duration
         let tail = min((duration - currentAge) / Self.tailSeconds, 1)
-        strength = weight * (isDrop ? 1.0 : 0.75) * (0.35 + 0.65 * fade) * tail
+        strength = struck * (isDrop ? 1.0 : 0.75) * (0.35 + 0.65 * fade) * tail
     }
 
     /// Where a strike starts and how far from there it looks for its densest cell: by an orb's

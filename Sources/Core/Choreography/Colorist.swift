@@ -70,6 +70,8 @@ package struct Colorist {
 
     package private(set) var key = KeyHue()
     package private(set) var layers = ElementLayers()
+    /// The kick layer the color follows: the layers' kick, gated by the track's calm.
+    package private(set) var kick: Float = 0
     /// 0 (cool) to 1 (warm), eased.
     package private(set) var warmth: Float = 0.5
     /// Seconds of sound heard, from which the pulls come in over `rampSeconds`, so a track
@@ -124,10 +126,10 @@ package struct Colorist {
                         / (centroids.upperBound - centroids.lowerBound), 0), 1)
     }
 
-    /// Hears a frame of `dt` with `features` and gives the color's frame, `keyColor`,
-    /// `timbreColor` and `elementColor` being the panel's values.
+    /// Hears a frame of `dt` with `features` of a track of `calm` and gives the color's frame,
+    /// `keyColor`, `timbreColor` and `elementColor` being the panel's values.
     package mutating func step(
-        _ features: LiveFeatures, dt: Float, keyColor: Float, timbreColor: Float,
+        _ features: LiveFeatures, dt: Float, calm: Float, keyColor: Float, timbreColor: Float,
         elementColor: Float
     ) -> Frame {
         key.step(features, dt: dt)
@@ -146,8 +148,9 @@ package struct Colorist {
         let mode: Float = key.tonic == nil ? 0 : 1 - 2 * key.minorness
         frame.warmth = min(max(warmth + Self.modeWarmth * mode * key.confidence, 0), 1)
         frame.warmthPull = Self.warmthReach * timbreColor * ramp
-        // Only a track with a kick is layered: music without one keeps its own color.
-        let kick = layers.presence.x
+        // Only a track with a kick is layered: music without one keeps its own color, and so
+        // does calm music, whose timpani and basses the low onsets also count as a kick.
+        kick = layers.presence.x * (1 - TrackCharacter.smooth(calm, Ambience.calmRange))
         let others = min(layers.presence.y + layers.presence.z + layers.presence.w, 1)
         frame.richness = 1 - Self.bareKickMono * elementColor * kick * (1 - others)
         frame.accents =

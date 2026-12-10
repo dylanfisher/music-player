@@ -156,10 +156,11 @@ struct FlockTrackTests {
         var glint: Float = 0
         /// The directed values of `watched`, in its order.
         var directed: [Float] = []
-        /// The color (ADR 0258): the layers' presence (kick, hats, bass, synths), the frame
-        /// `Colorist` gave, the key's tonic, mode and confidence, the hats' rate, and whether
-        /// chain lightning struck this frame.
+        /// The color (ADR 0258): the layers' presence (kick, hats, bass, synths), the kick the
+        /// color follows, gated by the calm, the frame `Colorist` gave, the key's tonic, mode
+        /// and confidence, the hats' rate, and whether chain lightning struck this frame.
         var layers = SIMD4<Float>.zero
+        var colorKick: Float = 0
         var color = Colorist.Frame.neutral
         var tonic: Int?
         var isMinor = false
@@ -340,7 +341,8 @@ struct FlockTrackTests {
                     beatBegan: director.clock.beats != beats, piano: features.piano,
                     glint: (0..<4).reduce(0) { $0 + direction.glints[4 * $1 + 2] },
                     directed: Self.watched.map { direction.value(of: $0) ?? .nan },
-                    layers: director.colorist.layers.presence, color: direction.color,
+                    layers: director.colorist.layers.presence,
+                    colorKick: director.colorist.kick, color: direction.color,
                     tonic: director.colorist.key.tonic, isMinor: director.colorist.key.isMinor,
                     keyConfidence: director.colorist.key.confidence,
                     hatRate: features.accents.hiHatRate,
@@ -579,6 +581,10 @@ struct FlockTrackTests {
                 format: "layer %@: in from %@, in %.0f%% of the time\n", name,
                 entry.map { clock($0.time) } ?? "never", share / Float(max(settled.count, 1)) * 100)
         }
+        text += String(
+            format: "kick the color follows, gated by the calm: in %.0f%% of the time\n",
+            Float(settled.filter { $0.colorKick > 0.5 }.count) / Float(max(settled.count, 1))
+                * 100)
         let rates = settled.map(\.hatRate).filter { $0 > 0 }.sorted()
         text += String(
             format:

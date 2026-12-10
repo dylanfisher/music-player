@@ -86,13 +86,18 @@ seconds after a takeover ended. The takeover wasn't the cause: each came on a ph
 flip, which a takeover's end often meets. The vortex is held together by the orbs' spin (2.2
 times the panel's); turning it around stalls the orbit for a second, and the flock falls into
 the orbs, to 1% occupancy. A look whose spin is past `Director.spinHeld`, 1.8, flips its flow
-instead (`Director.held`); the soak's vortex now fires it once. A kick inside a takeover
+instead (`Director.held`); the soak's vortex now fires it once. The spin it's held against is
+the larger of the shape's and the look's it changes to (`Director.phraseSpin`): a look change
+on the phrase's own downbeat had left the shape still the old look's, so a vortex coming in
+there could still get a spin flip. A kick inside a takeover
 still parts the field, as the spec asks. A shake whose shock finds no slot still loosens the
 flock with its scatter.
 
 A seek ends a takeover: the field goes out over its four beats and the run rests two phrases,
 since the music it came in for is gone. A seek back with the map, which puts the beat count
-before the takeover's start, ends it the same way.
+before the takeover's start, ends it the same way. A seek also drops a takeover the cadence
+held, and a held takeover starts on its bar only if the music is still one a takeover is for
+(not calm, the same gate as the roll's), so music that turned calm meanwhile gets none.
 
 These ride on `Direction.field` (`part`, `shake`, `pulse`), not on `Direction.burst`, so the
 director's burst timing, which the plan and its tests count, doesn't change. New tuning values:

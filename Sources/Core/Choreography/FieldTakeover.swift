@@ -138,8 +138,9 @@ package struct FieldTakeover {
     package var isActive: Bool { active }
 
     /// A seek: the music under a takeover has gone, so the field goes out over its usual
-    /// beats and the run rests the usual phrases.
+    /// beats and the run rests the usual phrases, and one the cadence held is dropped.
     package mutating func sought() {
+        held = nil
         guard active else { return }
         active = false
         resting = Self.rest
@@ -188,10 +189,11 @@ package struct FieldTakeover {
             }
         }
         // Rule 8: a phrase's takeover held by the director's burst, comet or gathering starts
-        // on the first bar downbeat after, inside the phrase, so the takeovers keep their rate.
+        // on the first bar downbeat after, inside the phrase, so the takeovers keep their rate,
+        // if the music is still one a takeover is for.
         let bar = moment.beatBegan && moment.beats % Director.barBeats == 0 && moment.dt > 0
         if let won = held, bar, !moment.blocked, !moment.isIdle,
-            moment.drive >= Self.leastDrive
+            moment.drive >= Self.leastDrive, eligible >= 0.5
         {
             held = nil
             active = true

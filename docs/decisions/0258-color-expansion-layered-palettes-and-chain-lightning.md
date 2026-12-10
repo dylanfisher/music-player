@@ -148,4 +148,19 @@ New tuning values, saved with the others: `heatColor`, `trailCooling`, `depthHue
   key and its flips, the warmth and the strikes. The key there read D minor or D major on
   "Delay Offset" and F major, the movement's key, most on the Dvořák, with the mode flipping
   about 7 times a minute on both.
+- **Calm music isn't layered.** The color follows the kick layer times one less the track's
+  calm through `Ambience.calmRange` (`Colorist.kick`), since an orchestra's timpani and basses
+  read as a kick to the low onsets, and its synth accents then recolored it. Gates on the
+  kick's phase against the beat and on its regularity, tried on the same three tracks, didn't
+  separate them (the Dvořák's clock locks 42% of the time). Kick the color follows,
+  before and after, with `FlockTrackTests` (the calm the director shows there):
+
+  | Track | Calm | Before | After | Accents p50, before and after |
+  |---|---|---|---|---|
+  | Dvořák 5, finale | 0.69 | 91% | 0% | 0.07, 0 |
+  | PCB, "Delay Offset" | 0.08 | 94% | 94% | 0.14, 0.14 |
+  | Liebing remix | 0.03 | 98% | 98% | 0.14, 0.14 |
+
+  An eased factor of the beat clock's lock wasn't added: the calm alone takes the Dvořák to
+  none.
 
