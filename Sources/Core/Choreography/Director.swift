@@ -416,7 +416,7 @@ package struct Director {
                     takeover: planned.size >= 1 ? true : nil)
                 orbsAtOnce = true
             } else if clock.beats - lookBeat >= Self.barBeats {
-                // A macro-event's release keeps a shape from starting under its fade.
+                // A macro-event's release keeps a look from starting under its fade.
                 if changeLook(
                     .burst, over: orchestratedNow.burstSeconds, base: base,
                     hidden: reason == .macro)
@@ -430,8 +430,10 @@ package struct Director {
         // it holds back is logged, at most once a burst's spacing, so the owner can see it.
         let vouched =
             !planning || mappedPosition.map { plan!.allowsLiveBurst(at: $0, fast: fast) } == true
-        func mayBurst() -> Bool {
-            guard !isIdle, !macro.isActive, !holdsShape, sinceBurst >= Float(Self.burstBeats) * beat
+        // A drop's burst comes through a look's hold (rule 3); an entrance's waits for it.
+        func mayBurst(drop: Bool = false) -> Bool {
+            guard !isIdle, !macro.isActive, drop || !holdsLook,
+                sinceBurst >= Float(Self.burstBeats) * beat
             else {
                 return false
             }
@@ -497,7 +499,7 @@ package struct Director {
             // have held a while.
             let held = breakdownSeconds >= Self.heldBreakdownBeats * beat
             if peak >= burstAt && steady && held && character.calm < LookDirector.calmLooks
-                && mayBurst()
+                && mayBurst(drop: true)
             {
                 burst(.drop)
             } else if sinceBurst > 0 && !macro.isActive {
@@ -510,7 +512,7 @@ package struct Director {
             }
         case .surge:
             event = event ?? .cue(.surge)
-            if intense && !macro.isActive && !holdsShape { fire(.comet, why: "surge") }
+            if intense && !macro.isActive && !holdsLook { fire(.comet, why: "surge") }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
             character.startOver()
@@ -551,7 +553,7 @@ package struct Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
                 fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
-            chance: shown.calm >= LookDirector.calmLooks || holdsShape
+            chance: shown.calm >= LookDirector.calmLooks || holdsLook
                 ? 0 : orchestratedNow.macroEvents)
         if let text = gathered.note { note(text) }
         direction.macro = gathered.frame
@@ -576,11 +578,11 @@ package struct Director {
             event = event ?? .look(looks.look.formation)
         }
         // With the map a look changes where a section starts, unless the drop that opens it
-        // changes it, or a shape would start under a takeover; then a phrase within the
-        // section changes it.
+        // changes it, or a takeover holds the picture; then a phrase within the section
+        // changes it.
         if let index = planned.entered,
             plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
-            sinceLook >= Float(Self.barBeats) * beat, !holdsShape,
+            sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
             changeLook(.section, over: lookEase, base: base, hidden: takenOver)
         {
             event = event ?? .look(looks.look.formation)
@@ -599,9 +601,9 @@ package struct Director {
                 let calm = traits.calm > LookDirector.calmLooks
                 changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
-            } else if holdsShape {
-                // A shape that hasn't shown long enough to count keeps its look; and below,
-                // none starts under a macro-event or a field takeover, which would break its
+            } else if holdsLook {
+                // A look that hasn't shown long enough to count is kept; and below, none
+                // starts under a macro-event or a field takeover, which would break its
                 // showing at once.
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's
@@ -637,17 +639,17 @@ package struct Director {
                     } else {
                         // With the map, a comet lands on the first phrase of an intense
                         // section, and only there: a hard track's every phrase had been
-                        // a chance of one, a dozen in a track. A shape that hasn't shown
+                        // a chance of one, a dozen in a track. A look that hasn't shown
                         // long enough to count gets a gentle event instead.
                         let opens =
                             planning && mappedPosition.map { plan!.opensSection(at: $0) } == true
                         let choices =
                             isIdle
                             ? Self.idleEvents
-                            : intense && !planning && !holdsShape
+                            : intense && !planning && !holdsLook
                                 ? Self.phraseEvents : Self.gentleEvents
                         let kind = Self.held(
-                            planning && intense && opens && lastPhrase != .comet && !holdsShape
+                            planning && intense && opens && lastPhrase != .comet && !holdsLook
                                 ? .comet : random.pick(from: choices, avoiding: lastPhrase),
                             spin: Self.phraseSpin(looks))
                         fire(kind, why: "phrase")
@@ -668,7 +670,7 @@ package struct Director {
         // A calm look holds no longer than the hold, then part of it changes by a slow fade:
         // never inside the last change's fade, nor where a section's change is due within it.
         let calmFade = base.float(.ambientFade)
-        if Ambience.isCalm(traits.calm), !holdsShape,
+        if Ambience.isCalm(traits.calm), !holdsLook,
             sinceLook >= max(ambience.frame.hold, calmFade + Self.driftMargin),
             !(planning
                 && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
@@ -679,7 +681,7 @@ package struct Director {
         }
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
-            if intense && !holdsShape {
+            if intense && !holdsLook {
                 fire(.comet, why: "unclump")
                 event = .unclump(.comet)
             } else {
@@ -939,7 +941,7 @@ package struct Director {
                 sectionStart: planned.entered != nil,
                 burst: direction.burst > 0 || direction.comet > 0,
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-                holding: holdsShape, hardness: shown.hardness, calm: shown.calm),
+                holding: holdsLook, hardness: shown.hardness, calm: shown.calm),
             rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
@@ -961,9 +963,8 @@ package struct Director {
     }
 
     /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
-    /// `hidden`, while a macro-event or a field takeover holds the picture, a look that is one
-    /// of the shape library's shapes would be broken as it starts: it waits, and nothing
-    /// changes, nor the draws. Any other look changes as it would.
+    /// `hidden`, while a macro-event or a field takeover holds the picture, the look would be
+    /// broken as it starts: it waits, and nothing changes, nor the draws.
     @discardableResult private mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false
@@ -974,7 +975,7 @@ package struct Director {
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), random: &draws)
-        if hidden && next.look.formation.shapeKind != .none { return false }
+        if hidden { return false }
         (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0

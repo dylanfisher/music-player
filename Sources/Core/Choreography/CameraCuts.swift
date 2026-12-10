@@ -7,7 +7,9 @@ import Foundation
 /// music, and returning to baseline—ease smoothly over 0.35–0.75 s without clearing trails;
 /// on a calm track a section change eases over up to ten times as long and turns less.
 /// A jump never lands with a burst or comet, within `afterBurstBeats` of a burst, or while
-/// the flock gathers for a planned event. Values in, values out; seeded by the track.
+/// the flock gathers for a planned event; while a look's showing is younger than it needs to
+/// count, a sequence ends and one due to start waits for it. Values in, values out; seeded by
+/// the track.
 package struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
     /// what the camera's distance is multiplied by, and whether an instant rhythmic jump fired
@@ -39,7 +41,7 @@ package struct CameraCuts {
         package var burst = false
         var beatsSinceBurst = Float.infinity
         var preparation: Float = 0
-        /// A shape's showing is younger than it needs to count (99u's Time on shape).
+        /// A look's showing is younger than it needs to count (99u's Time on shape).
         var holding = false
         /// The track's hardness and calm, as shown.
         package var hardness: Float = 0
@@ -114,6 +116,9 @@ package struct CameraCuts {
     /// How far the camera follows the cuts' push rather than the slow swing, eased over
     /// `cuttingSeconds` as the character changes.
     private var cutting: Float = 0
+    /// Beats since a downbeat drew a sequence while a showing held, which starts on a later
+    /// bar line once it counts; nil when none waits.
+    private var waitingBeats: Int?
     static let cuttingSeconds: Float = 10
 
     init(seed: UInt32) {
@@ -128,6 +133,7 @@ package struct CameraCuts {
     /// eases back, so the camera doesn't hold the old track's view or jump in one frame.
     mutating func reseed(_ seed: UInt32) {
         random = Self.random(seed)
+        waitingBeats = nil
         endSequence()
     }
 
@@ -162,16 +168,20 @@ package struct CameraCuts {
             frame = Frame()
             cutDistance = 1
             activeSequence = nil
+            waitingBeats = nil
             tween = nil
             return frame
         }
         let isHard = Self.cuts(hardness: moment.hardness, calm: moment.calm)
         cutting += ((isHard ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
-        let blocked =
+        let cadence =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
-            || moment.preparation >= Self.preparing || moment.holding
+            || moment.preparation >= Self.preparing
+        let blocked = cadence || moment.holding
 
         if blocked || !isHard { endSequence() }
+        if !isHard || cadence { waitingBeats = nil }
+        if moment.beatBegan, let beats = waitingBeats { waitingBeats = beats + 1 }
 
         if !isHard {
             if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
@@ -181,8 +191,22 @@ package struct CameraCuts {
                 cutDistance += (1 - cutDistance) * share
                 frame.elevation -= frame.elevation * share
             }
+        } else if moment.holding {
+            if moment.downbeat, !cadence, waitingBeats == nil,
+                random.next() < (moment.sectionStart ? rate : 0.5 * rate)
+            {
+                waitingBeats = 0
+            }
         } else if !blocked {
-            if var sequence = activeSequence {
+            if let beats = waitingBeats {
+                if moment.beatBegan, beats % 4 == 0 {
+                    waitingBeats = nil
+                    let sequence = makeSequence()
+                    applySequenceBeat(sequence)
+                    activeSequence = sequence
+                    tween = nil
+                }
+            } else if var sequence = activeSequence {
                 if moment.beatBegan {
                     sequence.beatIndex += 1
                     if sequence.beatIndex >= sequence.totalBeats {

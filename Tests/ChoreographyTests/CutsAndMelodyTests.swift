@@ -151,10 +151,12 @@ import Testing
             #expect(cut.beatBegan, "a cut off the beat at \(cut.time) s")
         }
         // A sequence starts on a phrase's downbeat: the first cut after a gap of 8 beats or
-        // more, longer than any gap within a sequence, falls on one.
+        // more, longer than any gap within a sequence, falls on one, or, drawn on a downbeat
+        // that started a look, on the first bar line after the look's hold.
+        let waited = Int((Director.shapeFloorBeats / 4).rounded(.up)) * 4
         for (before, cut) in zip(cuts, cuts.dropFirst()) where cut.beats - before.beats >= 8 {
             #expect(
-                cut.beats % cut.phraseBeats == 0,
+                [0, waited].contains(cut.beats % cut.phraseBeats),
                 "a sequence started off the phrase at beat \(cut.beats), \(cut.time) s")
         }
         let calm = DirectorTests.run(seconds: 300, source: DirectorTests.ambient)

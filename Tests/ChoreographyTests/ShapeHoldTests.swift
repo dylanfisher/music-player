@@ -134,12 +134,10 @@ import Testing
         return changes
     }
 
-    /// No shape starts while a macro-event or a field takeover holds the picture, which would
-    /// break it as it starts; a look with no shape still changes then, as it did before the
-    /// shapes held their looks, so a track that shows no shape keeps its draws and pacing.
-    @Test func onlyAShapeWaitsOutATakeover() {
+    /// No look starts while a macro-event or a field takeover holds the picture, which would
+    /// break its showing as it starts: a shape's, or an older formation's.
+    @Test func noLookStartsUnderATakeover() {
         #expect(Self.changesUnderCover(.torus) == 0)
-        let older = Self.changesUnderCover(.ribbons)
-        #expect(older > 0, "no look with no shape changed under a takeover")
+        #expect(Self.changesUnderCover(.ribbons) == 0)
     }
 }

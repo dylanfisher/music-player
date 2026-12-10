@@ -3,20 +3,20 @@ import Foundation
 /// The shape library's drive for `Director` (ADR 0260), apart so the director's step stays
 /// short.
 extension Director {
-    /// The beats a shape holds once its look starts, so its showing lasts the 8 beats it needs
-    /// to count as shown, and a beat for its look's ease (99u's Time on shape).
+    /// The beats a look holds once it starts, so its showing lasts the 8 beats it needs to
+    /// count as shown, and a beat for its ease (99u's Time on shape).
     static let shapeFloorBeats: Float = 9
 
-    /// Whether a shape's showing is younger than `shapeFloorBeats`: live bursts, comets,
-    /// macro-events, takeovers, camera cuts and changes of look wait for it or pick another
-    /// moment. A planned drop, a hand's pick and a new track still come at once (rule 3).
-    var holdsShape: Bool {
-        looks.look.formation.shapeKind != .none
-            && sinceLook < Self.shapeFloorBeats * clock.beatSeconds
+    /// Whether a look's showing, a shape's or an older formation's, is younger than
+    /// `shapeFloorBeats`: live bursts, comets, macro-events, takeovers, camera cuts and changes
+    /// of look wait for it or pick another moment. A planned drop, a hand's pick and a new
+    /// track still come at once (rule 3).
+    var holdsLook: Bool {
+        sinceLook < Self.shapeFloorBeats * clock.beatSeconds
     }
 
     /// The weight past which a macro-event or a field takeover hides the picture, and so
-    /// breaks a showing of a shape.
+    /// breaks a look's showing.
     package static let hidingWeight: Float = 0.5
 
     /// Whether a macro-event or a field takeover holds the picture, in or fading out past
