@@ -1,0 +1,106 @@
+# 0258. Color expansion, element-layered palettes and chain lightning
+
+- **Date:** 2026-12-09
+- **Status:** accepted
+
+## Context
+
+Phase 99s. The picture washed to white where it should have gone to color: the heat of a
+crowded fast particle and a hit mixed straight to white, aging slow trails faded all three
+channels alike into gray, and stacked bright pixels summed to white. The hues came from the
+orbs alone, with no relation to the music's key or timbre, and every track with a kick had the
+same color whether the kick played alone or with a full arrangement. Nothing marked a drop but
+the burst.
+
+## Decision
+
+### Heat to color, depth hue and the density ramp
+
+Three panel values read in the shaders (`FlockUniforms.tint`):
+
+- Heat to Color (0.6): the share of the heat's wash, and of a hit's, that turns to the hue
+  with its lowest channel taken out and the light raised by that share, where it was washed to
+  white. The director's whiteness and the calm haze's white stay white. At 0 the shaders give
+  what they did.
+- Depth Hue Shift (0.3): along the existing depth fade, near particles take up to 45% more red
+  and less blue, far ones the reverse.
+- Density Color Ramp (0.3): in the tone pass, a pixel past the knee loses its lowest channel
+  by up to 85% and is blended, by up to 40%, toward a ramp from violet to orange by how far
+  past the knee it is (a smoothstep over one unit of light). The ceiling's white count reads
+  the picture after it.
+
+### Color-shifting trail fades (`TrailCooling`)
+
+The light's three channels each fade on their own clock, `exp(-dt / (fade * scale))`, so a
+second of trail fades the same at any frame rate; the dark trails' plane keeps the fade
+itself. The scales run from embers (red 1.8, blue 0.25 at full amount) for warm music to
+violet (blue 1.8, green 0.3, red 0.5) for cool, by `Colorist.Frame.warmth`; Trails Cool in
+Color (0.5) is the amount. `FlockUniforms.fadeKeep` replaces `raster.z` in the trails' tile
+kernel, and the texture path sets the blend color per channel. The trails stop being lit
+after ten fade times of the slowest channel.
+
+### Palettes, key and chord hue, timbre (`KeyHue`, `Colorist`)
+
+`Palette` gains complement, triad and shadows (cool blue for the slow and uncrowded, warm
+orange for the fast and crowded) at the end of its order, so the indices the shader reads for
+the others stay. `LookDirector` gives them occasional picks.
+
+`KeyHue` averages the analysis's 12 pitch classes over 12 seconds, takes the best of the 24
+Krumhansl-Kessler major and minor profiles by correlation, and gives its tonic's hue on the
+circle of fifths; a minor key takes its relative major's hue, so relative keys share one. A
+1.2-second average matched against the 24 triads gives the chord, whose root's hue bends the
+palettes' hue by up to a quarter of its distance from the key's. Timbre warmth is the bands'
+energy centroid, smoothed over 3 seconds, mapped from fully warm at a quarter of the bands to
+fully cool at 65%, plus or minus 0.15 for the key's mode. `Colorist.Frame.pulled` moves the
+director's base hue toward the key's (Key and Chord Hue, up to 50%) and toward the warm or
+cool hue (Timbre Warmth, up to 35%) by the sine of the gap, so a hue crossing the far side
+of the wheel never jumps. The pulls come in over the first 8 seconds heard, so a track starts
+from the panel's hue. Nothing in `Analysis` was added for them; they read `pitchClasses` and
+`bands`.
+
+### Element layers (`ElementLayers`)
+
+Four layers, each in once heard for 1.5 seconds and out once gone for 4, their presence eased:
+the kick (three low onsets in 2.5 seconds), hats (the hi-hat tracker's rate from 2 hits a
+second), the bass (the low bands' mean from 0.5 with the floor it keeps between kicks from
+0.4), and synths and mids (the synth tracker's motif or acid confidence, or a held melodic
+note, from 0.5). `AccentFeatures` and `SynthFeatures`, and the fields read, are public for it.
+Layered Color (0.6) scales two effects, both only where a kick is present, so music without
+one keeps its color: a kick on its own loses up to 85% of its saturation and keeps one hue,
+and each other element recolors up to 12% of the particles, by their own number, in its hue
+(hats the complement, bass 0.12 of the wheel back, synths a third on). The track change and
+a seek start it over.
+
+### Chain lightning (`ChainLightning`)
+
+On a director burst of 1.3 or more (a drop's), or an accent of 0.85 or more with a hi-hat
+pulse of 0.6, by the panel's Chain Lightning as a chance drawn once as the accent begins, up
+to three arcs strike 0.12 seconds later, from the largest orb to the nearest unstruck one, and
+on. Each is a polyline of 8 segments, a line halved three times with a seeded sideways offset,
+that takes a new shape every 0.06 seconds for a third of a second, its light falling off
+quadratically. A drop's strike then rests 3 seconds and an accent's 6, so it is never drawn on
+top of every burst. The tone pass draws them as the distance of each pixel to the segments of
+an arc whose padded box it is in, from a 32-vector buffer passed by `setFragmentBytes`; the
+shader tests `FlockUniforms.bolt.x`, so at weight 0 or between strikes it costs one branch.
+
+New tuning values, saved with the others: `heatColor`, `trailCooling`, `depthHue`,
+`densityRamp`, `keyColor`, `timbreColor`, `elementColor`, `chainLightning`.
+
+## Consequences
+
+- At 1920 by 1080, 2M particles, mean GPU ms before and after: hard 3.63 / 3.65, calm 4.09 /
+  4.02, burst 3.28 / 3.31; at 1M: 2.25 / 2.28, 2.58 / 2.54, 2.03 / 2.08 (noise is about
+  0.1 ms). A frame at 2M with a strike showing measured 3.39 ms against 3.51 without. CPU in
+  `encodeFrame` rose about 0.05 ms for the `Colorist`.
+- `Director.swift` is 965 lines; `FlockRenderer.swift` 905.
+- The pitch classes cover 200 Hz to 2 kHz, so a bass line's notes are not in the key estimate.
+- The layers' thresholds are set from the analysis's scales and synthetic signals, and are not
+  yet tuned on real tracks.
+- The panel's defaults change the picture on its first run: heat shows color, the density ramp
+  and trails cool by default. No existing test needed more than the uniforms' new size.
+- Tests: `ColorExpansionTests` (key, chord and relative keys, warmth, the pull's continuity,
+  the layers' arrivals and departures, trail scales and frame-rate independence, the tile
+  kernel's per-channel fade, the lightning's timing, rest, weight 0 and chance) and
+  `ColorShaderTests` (two and three hue clusters, shadows by speed, heat to color, depth,
+  the density ramp, the layers' richness and accents, the trails cooling on the tile and
+  texture paths, the lightning drawn).
