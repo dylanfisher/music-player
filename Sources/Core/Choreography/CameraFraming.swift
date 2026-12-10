@@ -11,6 +11,10 @@ package struct CameraFraming: Equatable {
     /// Positive biases the camera toward looking along the formation's axis (`rings`, `columns`);
     /// negative biases toward side-on (`sheets`); 0 leaves axis alignment unbiased.
     var axisAlignment: Float = 0
+    /// With a positive alignment, how far off the axis the camera is biased toward, in radians:
+    /// 0 looks straight down it. A torus or a knot seen down its axis turns in the plane of
+    /// the screen and shows no depth, so the shapes aim 30° to 45° off it (99u's Legibility).
+    var axisAngle: Float = 0
     /// Preferred elevation angle in radians.
     package var elevation: Float = 0
     /// How strongly `elevation` pulls the camera's elevation, 0 to 1.
@@ -31,6 +35,7 @@ package struct CameraFraming: Equatable {
         func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * share }
         return CameraFraming(
             axisAlignment: mix(axisAlignment, other.axisAlignment),
+            axisAngle: mix(axisAngle, other.axisAngle),
             elevation: mix(elevation, other.elevation),
             elevationWeight: mix(elevationWeight, other.elevationWeight),
             distanceScale: mix(distanceScale, other.distanceScale))
@@ -62,14 +67,24 @@ package struct CameraFraming: Equatable {
             }
             let targetBack: SIMD3<Float>?
             let fade: Float
+            let perp = back - dot * unitAxis
+            let perpLength = simd_length(perp)
             if axisAlignment > 0 {
-                // Down the axis: pick the nearer pole and taper weight to 0 across dot == 0.
-                targetBack = dot >= 0 ? unitAxis : -unitAxis
-                fade = taper(abs(dot))
+                // Down the axis, or `axisAngle` off it toward where the camera is: pick the
+                // nearer pole and taper weight to 0 across dot == 0, and for an angle off the
+                // axis across the pole too, where the way off it is undefined.
+                let pole = dot >= 0 ? unitAxis : -unitAxis
+                if axisAngle > 0 {
+                    targetBack =
+                        perpLength > 1e-4
+                        ? cos(axisAngle) * pole + sin(axisAngle) * perp / perpLength : nil
+                    fade = taper(abs(dot)) * taper(perpLength)
+                } else {
+                    targetBack = pole
+                    fade = taper(abs(dot))
+                }
             } else {
                 // Side-on: project perpendicular to the axis and taper weight to 0 across poles.
-                let perp = back - dot * unitAxis
-                let perpLength = simd_length(perp)
                 if perpLength > 1e-4 {
                     targetBack = perp / perpLength
                     fade = taper(perpLength)
@@ -114,18 +129,84 @@ extension Formation {
             // Side-on, to see the strands.
             CameraFraming(axisAlignment: -0.6)
         case .torusKnot:
-            CameraFraming(axisAlignment: 0.5, distanceScale: 1.05)
+            CameraFraming(axisAlignment: 0.8, axisAngle: 0.65, distanceScale: 1.05)
         case .galaxy:
             CameraFraming(
-                axisAlignment: 0.8, elevation: 0.6, elevationWeight: 0.4)
+                axisAlignment: 0.8, axisAngle: 0.55, elevation: 0.6, elevationWeight: 0.4)
         case .sphere:
             CameraFraming(distanceScale: 1.05)
         case .torus:
-            CameraFraming(axisAlignment: 0.8)
+            CameraFraming(axisAlignment: 0.8, axisAngle: 0.65)
         case .mobius:
-            CameraFraming(axisAlignment: -0.4, elevation: 0.4, elevationWeight: 0.4)
+            CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
         case .tunnel:
             CameraFraming(axisAlignment: 1.0, distanceScale: 0.7)
+        }
+    }
+}
+
+/// A view a shape reads from (99u's Legibility), for the camera's jumps to pick among (99v2).
+struct ShapeView: Equatable {
+    /// How far off the shape's axis the camera looks from, in radians.
+    var offAxis: Float
+    /// How far around the axis from where the camera is, in radians.
+    var side: Float = 0
+    /// What the camera's distance is multiplied by.
+    var distance: Float = 1
+    /// Whether the view reads only with the camera orbiting slowly: views 30° to 45° off the
+    /// axis show the shape's depth as it turns, and others need the camera's own motion.
+    var orbits = false
+
+    /// The range off the axis a view reads from without an orbit.
+    static let reading: ClosedRange<Float> = (Float.pi / 6)...(Float.pi / 4)
+}
+
+extension Formation {
+    /// The views a shape reads from, its framing's first; none for the formations with no
+    /// shape of their own.
+    var views: [ShapeView] {
+        switch self {
+        case .helix:
+            // Side-on shows the strands, which the twist turns, so it needs the orbit.
+            [
+                ShapeView(offAxis: .pi / 2, orbits: true), ShapeView(offAxis: 0.75, distance: 1.1),
+                ShapeView(offAxis: 0.7, side: .pi, distance: 1.2),
+            ]
+        case .torusKnot:
+            [
+                ShapeView(offAxis: 0.65, distance: 1.05),
+                ShapeView(offAxis: 0.55, side: .pi / 2),
+                ShapeView(offAxis: 0.75, side: .pi, distance: 1.15),
+            ]
+        case .galaxy:
+            [
+                ShapeView(offAxis: 0.55), ShapeView(offAxis: 0.7, side: .pi / 2, distance: 0.9),
+                ShapeView(offAxis: 0.6, side: .pi, distance: 1.1),
+            ]
+        case .sphere:
+            [
+                ShapeView(offAxis: 0.6, distance: 1.05),
+                ShapeView(offAxis: 0.75, side: .pi / 2),
+                ShapeView(offAxis: 0.55, side: .pi, distance: 1.15),
+            ]
+        case .torus:
+            [
+                ShapeView(offAxis: 0.65), ShapeView(offAxis: 0.55, side: .pi / 2, distance: 0.9),
+                ShapeView(offAxis: 0.75, side: .pi, distance: 1.1),
+            ]
+        case .mobius:
+            [
+                ShapeView(offAxis: 0.7), ShapeView(offAxis: 0.6, side: .pi / 2, distance: 0.95),
+                ShapeView(offAxis: 0.75, side: .pi, distance: 1.1),
+            ]
+        case .tunnel:
+            // Inside, down the axis: the rings flying past are its motion.
+            [
+                ShapeView(offAxis: 0, distance: 0.7, orbits: true),
+                ShapeView(offAxis: 0.6, distance: 1.2),
+            ]
+        default:
+            []
         }
     }
 }

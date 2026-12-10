@@ -41,6 +41,39 @@ import simd
         #expect(abs(simd_dot(framed.up, framed.back)) < 1e-5)
     }
 
+    /// Each shape's views read (99u's Legibility): 30° to 45° off its axis, or with the camera
+    /// orbiting, and the first is the one its framing aims for.
+    @Test func eachShapesViewsReadAndTheFramingsComeFirst() {
+        for formation in Formation.allCases where formation.shapeKind != .none {
+            let views = formation.views
+            let framing = formation.cameraFraming
+            let aim: Float = framing.axisAlignment < 0 ? .pi / 2 : framing.axisAngle
+            #expect(views.count >= 2, "\(formation)")
+            #expect(views.first?.distance == framing.distanceScale, "\(formation)")
+            if framing.axisAlignment != 0 { #expect(views.first?.offAxis == aim, "\(formation)") }
+            for view in views {
+                #expect(view.orbits || ShapeView.reading.contains(view.offAxis), "\(formation)")
+            }
+        }
+    }
+
+    /// A torus's framing turns a camera looking down its axis or across it toward 37° off
+    /// it, where its turn shows depth, rather than down the axis.
+    @Test(arguments: [Float(0.25), 0.6, 1.2])
+    func aTorusIsFramedOffItsAxis(_ elevation: Float) {
+        let axis = SIMD3<Float>(0, 1, 0)
+        let raw = FlockCamera(azimuth: 0.3, elevation: elevation, distance: 3)
+        let framed = Formation.torus.cameraFraming.apply(
+            to: raw, azimuth: 0.3, elevation: elevation, axis: axis)
+        func offAxis(_ camera: FlockCamera) -> Float { acos(abs(simd_dot(camera.back, axis))) }
+        let aim = Formation.torus.cameraFraming.axisAngle
+        #expect(
+            abs(offAxis(framed) - aim) < abs(offAxis(raw) - aim) - 0.05,
+            "\(offAxis(raw)) to \(offAxis(framed)), aiming for \(aim)")
+        #expect(offAxis(framed) > 0.3, "\(offAxis(framed))")
+        #expect(abs(simd_length(framed.up) - 1) < 1e-5)
+    }
+
     /// `vortex` and `shells` pull the camera closer; neutral formations leave it unchanged.
     @Test func immersiveFormationsPullCloserAndNeutralLeavesUnchanged() {
         let raw = FlockCamera(azimuth: 0.5, elevation: 0.1, distance: 3)
