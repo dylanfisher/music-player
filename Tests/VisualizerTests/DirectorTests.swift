@@ -210,6 +210,9 @@ import Testing
     static let comebackSmoothest: Float = 6
     static let comebackWindow = 2.0
     static let comebackValues: Set<Tune> = [.topSpeed, .spread]
+    static let trailRows: Set<Tune> = [
+        .slowTrails, .slowTrailSeconds, .trailSpeed, .tailFade, .darkTrails,
+    ]
 
     /// The steepest step of `tune` over `frames`, in spans a frame, outside the comeback's
     /// window and within it.
@@ -244,7 +247,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 19)
+        #expect(moved.count == 24)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -554,6 +557,14 @@ import Testing
             guard let start = plain.value(of: tune), let first = frames[0].direction.value(of: tune)
             else { continue }
             let span = Float(tune.range.upperBound - tune.range.lowerBound)
+            // The trail rows start at the track's grade (ADR 0257), not at the panel's value: the
+            // share and the length are the panel's most, the rest scale either way.
+            if Self.trailRows.contains(tune) {
+                if tune == .slowTrails || tune == .slowTrailSeconds {
+                    #expect(first <= start + 1e-4, "\(tune.rawValue) started over its panel value")
+                }
+                continue
+            }
             // The hue turns, and the camera's drift is the largest: under 2% of a range.
             var change = abs(first - start)
             if tune == .baseHue { change = min(change, 1 - change) }

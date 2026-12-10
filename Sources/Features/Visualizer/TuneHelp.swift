@@ -331,7 +331,7 @@ extension Tune {
                 + "one sometimes thin trails; 0 is the old split."
         case .trailBias:
             "Moves every track's trail level, down at -1 so more tracks have none and up at 1 so "
-                + "more have full trails, on top of the calm's lean and the track's own appetite."
+                + "more have full trails, on top of the calm's lean and the track's own appetite. It does nothing at Trail Variety 0, the old split."
         case .ambientVariety:
             "How far calm tracks differ from each other in how hard the haze pushes and the "
                 + "formations pull, their spread, pace and how loose their shapes are. 0 gives "

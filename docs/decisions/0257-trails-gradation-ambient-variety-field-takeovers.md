@@ -88,6 +88,10 @@ director's burst timing, which the plan and its tests count, doesn't change. New
   and none on calm), and a GPU readback that a lifted end speed lets a fast flock leave a trail.
 - The existing ambience tests that assume the old split (a hard signal has no trail, the
   slow values' ranges) set Trail Variety, Calm Variety or Field Takeovers to 0.
-- Not done: the panel's live marker follows only the values the director moves through
-  `Direction.value(of:)`. The trail values are moved through `Ambience.Frame`, so their rows
-  show no marker.
+- The panel's live markers for the trail rows follow `Direction.value(of:)`: the panel's value
+  times the track's grade and the wanderer, kept on the slider. `Direction` starts with the
+  panel's values for them, so a frame with no director shows none moved. The renderer reads the
+  panel's Trails End at Speed itself and multiplies the grade once. The start-from-the-panel
+  test sets Trail Variety to 0, since at 1 the rows start at the track's grade by design.
+- Trail Bias moves the level only through the gradation, so at Trail Variety 0 (the old split)
+  it does nothing; its help text says so.

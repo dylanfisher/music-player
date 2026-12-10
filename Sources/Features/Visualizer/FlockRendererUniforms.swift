@@ -247,7 +247,7 @@ extension FlockRenderer {
                 Self.sphereRadius * ambience.reach, ambience.cloudSeconds, ambience.tracerLength,
                 ambience.tracerReach),
             trail: SIMD4(
-                ambience.trail, t.float(.trailSpeed) * ambience.trailEndScale,
+                ambience.trail, base.float(.trailSpeed) * ambience.trailEndScale,
                 ambience.trailSpread, 0),
             tracer: SIMD4(
                 Self.tracerShare(look), ambience.white, Ambience.colored,

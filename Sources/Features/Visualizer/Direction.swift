@@ -31,6 +31,10 @@ struct Direction: Equatable {
     var saturation: Float
     var whiteHot: Float
     var heat: Float
+    /// The panel's Trails End at Speed and Tails Fade when Full, which the ambience's scales
+    /// multiply for the live markers (ADR 0257).
+    var trailSpeed: Float
+    var tailFade: Float
     /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
     /// isn't one of the values the panel's markers follow.
     var orbCount: Float
@@ -92,6 +96,11 @@ struct Direction: Equatable {
         saturation = base.float(.saturation)
         whiteHot = base.float(.whiteHot)
         heat = base.float(.heat)
+        trailSpeed = base.float(.trailSpeed)
+        tailFade = base.float(.tailFade)
+        ambience.trailShare = base.float(.slowTrails)
+        ambience.trailSeconds = base.float(.slowTrailSeconds)
+        ambience.darkShare = base.float(.darkTrails)
         orbCount = base.float(.orbCount)
     }
 
@@ -117,8 +126,19 @@ struct Direction: Equatable {
         case .saturation: saturation
         case .whiteHot: whiteHot
         case .heat: heat
+        case .slowTrails: kept(ambience.trailShare, in: tune)
+        case .slowTrailSeconds: kept(ambience.trailSeconds, in: tune)
+        case .trailSpeed: kept(trailSpeed * ambience.trailEndScale, in: tune)
+        case .tailFade: kept(tailFade * ambience.tailFadeScale, in: tune)
+        case .darkTrails: kept(ambience.darkShare, in: tune)
         default: nil
         }
+    }
+
+    /// The trail values are the panel's times the track's gradation, which can pass the row's
+    /// range, so the marker stays on its slider.
+    private func kept(_ value: Float, in tune: Tune) -> Float {
+        min(max(value, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
     }
 }
 

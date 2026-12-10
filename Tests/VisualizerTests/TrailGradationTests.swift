@@ -137,4 +137,26 @@ import Testing
         #expect(tight.weight(.field, calm: 0.9) < 0.6 && tight.weight(.rings, calm: 0.9) > 1.4)
         #expect(loose.weight(.field, calm: 0.1) == 1 && tight.weight(.rings, calm: 0.1) == 1)
     }
+
+    /// The panel's markers show the trail values the director gives: the panel's times the
+    /// track's grade, kept on the slider, and the panel's own with no director frame yet.
+    @MainActor @Test func theTrailRowsShowTheEffectiveValues() throws {
+        let base = TuningValues()
+        var direction = Direction(base: base)
+        for tune in [Tune.slowTrails, .slowTrailSeconds, .trailSpeed, .tailFade, .darkTrails] {
+            #expect(direction.value(of: tune) == base.float(tune), "\(tune.rawValue)")
+        }
+        direction.ambience.trailShare = 0.25
+        direction.ambience.trailSeconds = 2
+        direction.ambience.trailEndScale = 3
+        direction.ambience.tailFadeScale = 0.5
+        direction.ambience.darkShare = 7
+        #expect(direction.value(of: .slowTrails) == 0.25)
+        #expect(direction.value(of: .slowTrailSeconds) == 2)
+        #expect(direction.value(of: .trailSpeed) == 3 * base.float(.trailSpeed))
+        #expect(direction.value(of: .tailFade) == 0.5 * base.float(.tailFade))
+        #expect(direction.value(of: .darkTrails) == 1, "kept on its slider")
+        let live = try #require(TuningPanelModel.live(.trailSpeed, in: direction))
+        #expect(live.value == Double(3 * base.float(.trailSpeed)))
+    }
 }
