@@ -60,6 +60,11 @@ extension Director {
     /// A look's ease after a comeback runs in this many beats, no faster, so no value moves
     /// more than 3 of its spans a second.
     static let comebackLookBeats: Float = 2
+    /// The most of its span a drifted value moves in a second, and for top speed and spread
+    /// in the `comebackWindow` seconds after an entrance, a drop or a burst.
+    static let fastestSpans: Float = 3
+    static let comebackSpans: Float = 6
+    static let comebackWindow: Float = 2
     /// A section's downbeat this soon after a burst's change of look, in beats, keeps it.
     static let lookHoldBeats = sectionBeats / 2
     /// How long a takeover lasts before a phrase's downbeat gathers it, in beats, and how

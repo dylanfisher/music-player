@@ -1,3 +1,5 @@
+import Foundation
+
 extension Director {
     /// A return (ADR 0248): the lull, what `lullHeld` of the last `lullBeats` beats' fast
     /// intensity stayed under, at least `lullDepth` under it now, and `returnJump` risen over
@@ -77,6 +79,84 @@ extension Director {
         }
 
         package mutating func step(_ share: Float) { value += (target - value) * share }
+    }
+
+    /// The drifted values as shown. Each is the sum or product of the drift, a look's
+    /// multiplier, a phrase's jump and the dynamics, which together can move faster than
+    /// `fastestSpans`: at the drift's deepest and fastest, a vortex's spin of 2.2 carries
+    /// Rotation past it. A value that would move faster eases into that pace rather than
+    /// stopping at it.
+    struct Paced {
+        static let tunes: [Tune] = [
+            .spread, .topSpeed, .pathSpeed, .orbAttraction, .orbSpin, .flowStrength, .flowScale,
+            .streakFrames, .cameraDistance, .fieldOfView, .orbitSpeed, .hueBand, .hueStep,
+            .saturation, .baseHue,
+        ]
+        /// The values the comeback moves faster (ADR 0247).
+        static let comebackValues: Set<Tune> = [.topSpeed, .spread]
+
+        var shown = SIMD16<Float>()
+        var started = false
+        var sinceComeback = Float.infinity
+
+        /// Paces `direction`'s drifted values from what was shown, `dt` on.
+        mutating func pace(_ direction: inout Direction, dt: Float) {
+            switch direction.event {
+            case .entrance?, .cue(.drop)?, .burst?: sinceComeback = 0
+            default: sinceComeback += dt
+            }
+            for (index, tune) in Self.tunes.enumerated() {
+                let target = direction.value(of: tune)!
+                guard started else {
+                    shown[index] = target
+                    continue
+                }
+                let span = Float(tune.range.upperBound - tune.range.lowerBound)
+                let fast = Self.comebackValues.contains(tune) && sinceComeback < comebackWindow
+                // A twentieth under the pace, so a value held at it stays under after rounding.
+                let most = 0.95 * (fast ? comebackSpans : fastestSpans) * span * dt
+                var gap = target - shown[index]
+                // The hue goes around the wheel.
+                if tune == .baseHue { gap -= gap.rounded() }
+                var next = shown[index] + Self.eased(gap, most: most)
+                if tune == .baseHue { next -= next.rounded(.down) }
+                shown[index] = next
+                Self.set(tune, next, in: &direction)
+            }
+            started = true
+        }
+
+        private static func set(_ tune: Tune, _ value: Float, in direction: inout Direction) {
+            switch tune {
+            case .spread: direction.spread = value
+            case .topSpeed: direction.topSpeed = value
+            case .pathSpeed: direction.pathSpeed = value
+            case .orbAttraction: direction.orbAttraction = value
+            case .orbSpin: direction.orbSpin = value
+            case .flowStrength: direction.flowStrength = value
+            case .flowScale: direction.flowScale = value
+            case .streakFrames: direction.streakFrames = value
+            case .cameraDistance: direction.cameraDistance = value
+            case .fieldOfView: direction.fieldOfView = value
+            case .orbitSpeed: direction.orbitSpeed = value
+            case .hueBand: direction.hueBand = value
+            case .hueStep: direction.hueStep = value
+            case .saturation: direction.saturation = value
+            case .baseHue: direction.baseHue = value
+            default: preconditionFailure("\(tune) isn't paced")
+            }
+        }
+
+        /// A step toward `gap`: all of it up to three quarters of `most`, and past that a
+        /// share that bends smoothly toward `most` and never reaches it, so a value held back
+        /// has no corner where it is held.
+        static func eased(_ gap: Float, most: Float) -> Float {
+            let knee = 0.75 * most
+            let size = abs(gap)
+            guard size > knee else { return gap }
+            let step = knee + (most - knee) * tanh((size - knee) / (most - knee))
+            return gap < 0 ? -step : step
+        }
     }
 }
 
