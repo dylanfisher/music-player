@@ -1224,7 +1224,7 @@ Decided up front, each recorded in its part's ADR:
       - Add track-change forced look transitions, seeded resting spread (clumps vs sand/haze),
         and a dedicated `IdleSleep` helper driven by `Director` while paused/idle. Keep
         `Director.swift` and `FlockRenderer.swift` under 1,000 lines. ADR 0255.
-- [ ] **99q. Full 360° camera, rhythmic cuts, smooth tweens and shape-aware framing**
+- [x] **99q. Full 360° camera, rhythmic cuts, smooth tweens and shape-aware framing**
       (ADR 0256).
       - **Full 360° X and Y orbit**: replace the fixed-up `lookAt` camera in `FlockCamera` with
         a quaternion / carried-up frame and an independent elevation angle that drifts or is
@@ -1627,6 +1627,15 @@ ms), `lines-5K-2M-120` 4.21 ms with zero tile-list overflows. Fixed early transi
 fortissimo surges (surviving brief rests), an SDR headroom contrast curve below headroom 1.5,
 forced track-change look transitions, track-seeded resting spread (clumps vs. wide sand/haze) and
 `IdleSleep` for paused/idle states. All static checks and 326/326 `VisualizerTests` pass. ADR 0255.
+
+**Result (99q):** replaced the fixed-up `lookAt` camera with a quaternion orbit built from
+independent azimuth and elevation, so the view passes over both poles and underneath without
+flipping. `CameraCuts` now runs beat-locked jump sequences on hard music (a nudge on beats 1-3
+with an opposite-side jump on beat 4, or a jump every 4 beats across 16, 32 or 64 beats) and
+eases other view changes over 0.35-0.75 s without clearing trails. Calm-track orbit speed
+accelerates and slows smoothly while particles and trails stay put. `CameraFraming` gives each
+`Formation` a preferred elevation and distance (down the axis for rings, side-on for sheets) that
+`Look` mixes during transitions and softens in calm haze. ADR 0256.
 
 **Result (99w Part 1, reviewed):** added opt-in control-thread stereo tapping to `PlayedAudio`,
 `LiveTap`, `TapRing` and `TapDecimator` (zero touches to `HALRender`), plus `StereoFeatures`
