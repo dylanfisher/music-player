@@ -471,9 +471,17 @@ repeating-riff `RiffDriver`, ADR 0261), 99v2 (camera choreography & `CameraPlan`
 part 2 (stereo tap & visuals, vocal visuals, ADR 0262), 99x (`CursorOrb`, `PerformanceControls`, `?`
 key overlay, ADR 0263), 99y (`ClipRecorder`, `DisplayLayout`, `AirPlayRouting`, ADR 0264), then the
 final full `VisualizerTests` (including `.soak`), `./scripts/check --changed main`, and the
-Phase 99 retrospective. The owner asked, on 2026-12-09, for each part to be built by a Sonnet
-subagent (whatever the plan's step 2 says), reviewed by a Sonnet subagent, and specified in writing
-by the orchestrator before it is built, in parts small enough for one builder. Every builder and
+Phase 99 retrospective. After all of that comes a comprehensive performance pass (the owner, on
+2026-12-10: "no optimization is too small if it gets us better overall FPS"): the goal is 120 fps
+at 120 Hz, full screen, HDR, on the primary Mac's XDR display. Several agents fan out to find where
+the time goes (steer, draw, trails and tone passes, the per-frame CPU path, memory bandwidth,
+presentation and frame pacing), the orchestrator writes the plan from what they find, and it is
+then built, measured and reviewed like any other part. The owner asked, on 2026-12-09, for each
+part to be built by a Sonnet subagent, and on 2026-12-10 changed that to Opus for building and
+reviewing (whatever the plan's step 2 says), with the work the Sonnet subagents did on 2026-12-09
+(99t's fixes, 99r2, 99t2, 99t3 and 99u's Wave 1) reviewed again against what was asked. Each part
+is specified in writing by the orchestrator before it is built, in parts small enough for one
+builder. Every builder and
 reviewer reads these rules, which the code already follows but nowhere states:
 
 These are rules the code already follows but doesn't state in one place. The reviews of 99r and
