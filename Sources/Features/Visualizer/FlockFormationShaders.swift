@@ -120,27 +120,43 @@ enum FlockFormationShaders {
             float light;
         };
 
-        // The shape library's formations (ADR 0260) on particle `id` at `p`, each of the mix's
-        // two shapes a spring at its weight. Only the first Shape Share of the identities take
-        // a place: the R2 sequence's places of any first run of indices cover a shape evenly,
-        // so a share holds the shape whole, thinner, and the rest flock.
+        // How much of the fade a particle's own switch from one shape to the other takes.
+        constant float shapeWipeEdge = 0.15;
+
+        // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
+        // Shape Share of the identities take a place: the R2 sequence's places of any first run
+        // of indices cover a shape evenly, so a share holds the shape whole, thinner, and the
+        // rest flock. With two shapes up, each particle is on one of them: it switches at its
+        // own moment as the weights trade, mostly by its place along the shape's own parameter
+        // and a little by its own number, so one shape wipes away while the other wipes in,
+        // where two springs would hold it at their mean, a blob between the two.
         static ShapeHold shapeHold(float3 p, uint id, constant FlockUniforms &u) {
             ShapeHold hold = {float3(0.0), 0.0, 1.0};
-            if (u.shapeWeights.x == 0.0 && u.shapeWeights.y == 0.0) return hold;
+            float2 weights = u.shapeWeights.xy;
+            if (weights.x == 0.0 && weights.y == 0.0) return hold;
             if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
-            if (u.shapeWeights.x > 0.0) {
-                hold.pull += u.shapeWeights.x * shapeDelta(uint(u.shapeKinds.x + 0.5),
-                                                           u.shapeKinds.y, p, h, a, b, c, u);
+            float total = weights.x + weights.y;
+            // The wipe runs toward the shape of the larger code, whichever slot holds it: the
+            // stronger shape is always first, so the slots swap halfway through a fade.
+            bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
+                > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
+            float later = (secondLater ? weights.y : weights.x) / total;
+            float moment = 0.85 * h.x + 0.15 * h.w;
+            float onLater = smoothstep(0.0, 1.0,
+                                       (later * (1.0 + shapeWipeEdge) - moment) / shapeWipeEdge);
+            float second = secondLater ? onLater : 1.0 - onLater;
+            if (second < 1.0) {
+                hold.pull += total * (1.0 - second) * shapeDelta(uint(u.shapeKinds.x + 0.5),
+                                                                 u.shapeKinds.y, p, h, a, b, c, u);
             }
-            if (u.shapeWeights.y > 0.0) {
-                hold.pull += u.shapeWeights.y * shapeDelta(uint(u.shapeKinds.z + 0.5),
-                                                           u.shapeKinds.w, p, h, a, b, c, u);
+            if (second > 0.0) {
+                hold.pull += total * second * shapeDelta(uint(u.shapeKinds.z + 0.5),
+                                                         u.shapeKinds.w, p, h, a, b, c, u);
             }
-            float second = u.shapeWeights.y / (u.shapeWeights.x + u.shapeWeights.y);
             hold.bound = 1.0;
             hold.light = mix(u.shapeLook.y, u.shapeLook.z, second);
             return hold;

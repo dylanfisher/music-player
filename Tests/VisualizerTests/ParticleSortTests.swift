@@ -9,8 +9,9 @@ import Testing
 @Suite struct ParticleSortTests {
     static let particles = 65_536
 
-    /// A flock with every part that reads a particle's number on: a shape pulling, the noise,
-    /// the cells' blasts, the slow trails from a sliding start, the bursts and shocks.
+    /// A flock with every part that reads a particle's number on: a shape wiping into another
+    /// over a share of the flock, the noise, the cells' blasts, the slow trails from a sliding
+    /// start, the bursts and shocks.
     private func renderer(sortSteps: Int) throws -> FlockRenderer {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
@@ -22,6 +23,10 @@ import Testing
         ambience.trailStart = 0.3
         made.ambience = ambience
         made.sortSteps = sortSteps
+        made.steerUniforms = { u in
+            u.shapeKinds.z = Float(ShapeKind.torus.rawValue)
+            u.shapeWeights.y = 0.6 * u.shapeWeights.x
+        }
         return made
     }
 

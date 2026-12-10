@@ -297,7 +297,7 @@ import simd
     @Test func aCrossfadeReadsAsOneShapeOrTheOther() throws {
         let shapes = try Self.crossfade(.helix, .torus)
         print(String(format: "CROSSFADE helix-torus on a shape %.3f", shapes))
-        #expect(shapes > 0, "\(shapes) of the light nearer a shape than the blob")
+        #expect(shapes > 0.6, "\(shapes) of the light nearer a shape than the blob")
     }
 
     /// Each shape at full weight and 2 million particles, at 1920 by 1080: the share of the
