@@ -151,12 +151,44 @@ import Testing
         for cut in cuts {
             #expect(cut.beatBegan, "a cut off the beat at \(cut.time) s")
         }
+        // A sequence starts on a phrase's downbeat: the first cut after a gap of 8 beats or
+        // more, longer than any gap within a sequence, falls on one.
+        for (before, cut) in zip(cuts, cuts.dropFirst()) where cut.beats - before.beats >= 8 {
+            #expect(
+                cut.beats % cut.phraseBeats == 0,
+                "a sequence started off the phrase at beat \(cut.beats), \(cut.time) s")
+        }
         let calm = DirectorTests.run(seconds: 300, source: DirectorTests.ambient)
         #expect(!calm.contains { $0.direction.camera.cut })
         var off = TuningValues()
         off[.cameraCuts] = 0
         let none = DirectorTests.run(seconds: 300, base: off, source: DirectorTests.hard)
         #expect(!none.contains { $0.direction.camera.cut || $0.direction.camera.distance != 1 })
+    }
+
+    /// A seek ends a running sequence, whose beats would otherwise land off the bar, and the
+    /// camera eases back from it.
+    @Test func aSeekEndsASequence() throws {
+        var director = Director()
+        var shaping = AudioShaping()
+        let base = TuningValues()
+        func step(_ index: Int, seeks: Int) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: DirectorTests.hard(time), mode: .live,
+                smoothingSeconds: base[.audioSmoothing], dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base,
+                seeks: seeks)
+        }
+        var index = 0
+        while index < Int(300 * Self.fps), director.cuts.activeSequence == nil {
+            step(index, seeks: 0)
+            index += 1
+        }
+        try #require(director.cuts.activeSequence != nil, "no sequence in 300 s")
+        step(index, seeks: 1)
+        #expect(director.cuts.activeSequence == nil)
     }
 
     /// A cut moves the camera but changes no particle's drawn size: the line's streak and the

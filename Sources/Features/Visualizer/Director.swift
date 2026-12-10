@@ -36,7 +36,7 @@ struct Director {
     private(set) var macro = MacroEvents(seed: 1)
     private var swarm = SwarmPhysics()
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
-    private var cuts = CameraCuts(seed: 1)
+    private(set) var cuts = CameraCuts(seed: 1)
     var melody = Melody()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
@@ -238,6 +238,7 @@ struct Director {
         if jumped {
             gridNudge = 0
             restartMelody()
+            cuts.endSequence()
         }
         var features = live
         if let heard {

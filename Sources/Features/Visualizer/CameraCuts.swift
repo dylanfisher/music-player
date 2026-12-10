@@ -4,19 +4,19 @@ import Foundation
 /// beside the drift. Hard music runs beat-locked jump sequences across 16-, 32-, or 64-beat
 /// stretches (either a small step on beats 1–3 with an opposite-side jump on beat 4, or clean
 /// jumps every 4 beats). View changes outside a rhythmic sequence—section changes, non-hard
-/// music, and returning to baseline—ease smoothly over 0.35–0.75 s without clearing trails.
+/// music, and returning to baseline—ease smoothly over 0.35–0.75 s without clearing trails;
+/// on a calm track a section change eases over up to ten times as long and turns less.
 /// A jump never lands with a burst or comet, within `afterBurstBeats` of a burst, or while
 /// the flock gathers for a planned event. Values in, values out; seeded by the track.
 struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
-    /// what the camera's distance is multiplied by, whether an instant rhythmic jump fired this
-    /// frame (after which trails start over), and whether a smooth tween is in progress.
+    /// what the camera's distance is multiplied by, and whether an instant rhythmic jump fired
+    /// this frame (after which trails start over).
     struct Frame: Equatable {
         var angle: Float = 0
         var elevation: Float = 0
         var distance: Float = 1
         var cut = false
-        var tweening = false
     }
 
     /// What the director tells it about this frame.
@@ -81,6 +81,10 @@ struct CameraCuts {
     static let sequenceLengths = [16, 32, 64]
     /// Duration range for fast eased camera tweens, in seconds.
     static let tweenSeconds: ClosedRange<Float> = 0.35...0.75
+    /// At full calm a section change's tween lasts this many times as long and turns this
+    /// share of the way, so a calm track's camera never whips (about 0.5 rad/s at most).
+    static let calmTweenStretch: Float = 10
+    static let calmTurn: Float = 0.4
     /// Elevation reach for hard rhythmic jumps and for gentle eased tweens, in radians.
     static let maxElevation: Float = 0.75 * .pi
     static let gentleElevation: Float = 0.45
@@ -110,11 +114,19 @@ struct CameraCuts {
         SeededRandom(seed: seed ^ 0x5A17_C0DE)
     }
 
-    /// A new track's seed: only the cuts' randomness starts over, so the camera stays where it
-    /// is instead of jumping back to the front in one frame.
+    /// A new track's seed: the cuts' randomness starts over, and a running sequence ends and
+    /// eases back, so the camera doesn't hold the old track's view or jump in one frame.
     mutating func reseed(_ seed: UInt32) {
         random = Self.random(seed)
+        endSequence()
+    }
+
+    /// Ends a running sequence, easing back to the front view: on a new track, and on a seek,
+    /// after which the sequence's beats would land off the bar.
+    mutating func endSequence() {
+        guard activeSequence != nil else { return }
         activeSequence = nil
+        startReturnTween()
     }
 
     /// Whether music this hard and calm runs rhythmic jump sequences at all.
@@ -136,7 +148,6 @@ struct CameraCuts {
         seconds += dt
         sinceCut += dt
         frame.cut = false
-        frame.tweening = false
         guard rate > 0 else {
             frame = Frame()
             cutDistance = 1
@@ -150,14 +161,11 @@ struct CameraCuts {
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
             || moment.preparation >= Self.preparing
 
-        if blocked || !isHard, activeSequence != nil {
-            activeSequence = nil
-            startReturnTween()
-        }
+        if blocked || !isHard { endSequence() }
 
         if !isHard {
             if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
-                startGentleTween()
+                startGentleTween(calm: moment.calm)
             } else if tween == nil {
                 let share = SongCues.share(dt, Self.cuttingSeconds)
                 cutDistance += (1 - cutDistance) * share
@@ -182,7 +190,7 @@ struct CameraCuts {
                     activeSequence = sequence
                     tween = nil
                 } else if moment.sectionStart {
-                    startGentleTween()
+                    startGentleTween(calm: moment.calm)
                 }
             }
         }
@@ -249,11 +257,15 @@ struct CameraCuts {
         }
     }
 
-    private mutating func startGentleTween() {
+    private mutating func startGentleTween(calm: Float) {
+        let gate = TrackCharacter.smooth(calm, Ambience.calmRange)
         let duration =
-            Self.tweenSeconds.lowerBound
-            + (Self.tweenSeconds.upperBound - Self.tweenSeconds.lowerBound) * random.next()
-        let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
+            (Self.tweenSeconds.lowerBound
+                + (Self.tweenSeconds.upperBound - Self.tweenSeconds.lowerBound) * random.next())
+            * (1 + (Self.calmTweenStretch - 1) * gate)
+        let turn =
+            (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
+            * (1 - (1 - Self.calmTurn) * gate)
         let targetElevation = (random.next() * 2 - 1) * Self.gentleElevation
         let targetDistance: Float = 0.85 + 0.3 * random.next()
         tween = Tween(
@@ -277,12 +289,6 @@ struct CameraCuts {
         frame.angle = Self.wrapAngle(active.fromAngle + active.deltaAngle * eased)
         frame.elevation = active.fromElevation + (active.toElevation - active.fromElevation) * eased
         cutDistance = active.fromDistance + (active.toDistance - active.fromDistance) * eased
-        if active.elapsed >= active.duration {
-            tween = nil
-            frame.tweening = false
-        } else {
-            tween = active
-            frame.tweening = true
-        }
+        tween = active.elapsed >= active.duration ? nil : active
     }
 }

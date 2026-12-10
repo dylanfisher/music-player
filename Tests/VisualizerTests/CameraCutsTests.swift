@@ -83,7 +83,7 @@ import Testing
                 beatBegan: true, downbeat: true, sectionStart: true, hardness: 0.3, calm: 0.3),
             rate: 1)
         #expect(!first.cut)
-        #expect(first.tweening)
+        #expect(first.angle != 0, "the tween didn't start")
         var frames = [first]
         var tweenFrames = 1
         for _ in 0..<60 {
@@ -92,7 +92,7 @@ import Testing
                 moment: CameraCuts.Moment(hardness: 0.3, calm: 0.3),
                 rate: 1)
             #expect(!next.cut)
-            if next.tweening { tweenFrames += 1 }
+            if next.angle != frames.last!.angle { tweenFrames += 1 }
             frames.append(next)
         }
         let duration = Float(tweenFrames) * dt
@@ -146,5 +146,107 @@ import Testing
                 beatBegan: true, downbeat: true, sectionStart: true, hardness: 0.9, calm: 0.1),
             rate: 0)
         #expect(frame == CameraCuts.Frame())
+    }
+
+    /// The largest change in azimuth or elevation from one frame to the next in `frames`.
+    private static func largestStep(_ frames: [CameraCuts.Frame]) -> Float {
+        zip(frames, frames.dropFirst()).map { a, b in
+            max(abs(CameraCuts.wrapAngle(b.angle - a.angle)), abs(b.elevation - a.elevation))
+        }.max() ?? 0
+    }
+
+    /// A calm track's section changes turn the camera slowly, never in a fast whip: the calm
+    /// gate stretches the tween and shortens its turn (rule 6), and a track that isn't calm
+    /// keeps the fast one.
+    @Test func calmSectionChangesTurnSlowly() {
+        func run(seed: UInt32, calm: Float) -> [CameraCuts.Frame] {
+            var cuts = CameraCuts(seed: seed)
+            var frames: [CameraCuts.Frame] = []
+            for index in 0..<(60 * 60) {
+                let start = index % (60 * 15) == 0
+                frames.append(
+                    cuts.step(
+                        dt: 1 / 60,
+                        moment: CameraCuts.Moment(
+                            beatBegan: start, downbeat: start, sectionStart: start,
+                            hardness: 0.3, calm: calm),
+                        rate: 1))
+            }
+            return frames
+        }
+        for seed in UInt32(1)...8 {
+            let calm = run(seed: seed, calm: 0.9)
+            #expect(!calm.contains { $0.cut })
+            let turned = calm.map { abs($0.angle) }.max()!
+            #expect(turned > 0.2, "seed \(seed): the calm camera never turned (\(turned) rad)")
+            let step = Self.largestStep(calm)
+            #expect(step < 0.01, "seed \(seed): a calm frame turned \(step) rad")
+        }
+        let restless = (UInt32(1)...8).map { Self.largestStep(run(seed: $0, calm: 0.3)) }.max()!
+        #expect(restless > 0.02, "music that isn't calm lost its fast tween: \(restless) rad")
+    }
+
+    /// A new track ends a running sequence the way a burst does: the camera eases back to the
+    /// front view instead of holding the sequence's elevation and distance.
+    @Test func aNewTrackEasesASequenceBack() throws {
+        var cuts = CameraCuts(seed: 1)
+        var frames: [CameraCuts.Frame] = []
+        var beat = 0
+        func step(beatBegan: Bool = false, downbeat: Bool = false) {
+            frames.append(
+                cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        beatBegan: beatBegan, downbeat: downbeat, sectionStart: downbeat,
+                        hardness: 0.9, calm: 0.1),
+                    rate: 1))
+        }
+        // Hard beats until a sequence has carried the elevation well off the front view.
+        while beat < 512, cuts.activeSequence == nil || abs(frames.last!.elevation) < 0.1 {
+            for frameIndex in 0..<30 {
+                step(beatBegan: frameIndex == 0, downbeat: frameIndex == 0 && beat % 16 == 0)
+            }
+            beat += 1
+        }
+        try #require(cuts.activeSequence != nil && abs(frames.last!.elevation) >= 0.1)
+        cuts.reseed(2)
+        #expect(cuts.activeSequence == nil)
+        let held = frames.count
+        for _ in 0..<60 { step() }
+        let after = Array(frames[(held - 1)...])
+        #expect(abs(after.last!.elevation) < 1e-4, "elevation held at \(after.last!.elevation)")
+        #expect(Self.largestStep(after) < 0.25, "a frame snapped \(Self.largestStep(after)) rad")
+    }
+
+    /// A burst in the middle of a sequence ends it, and the camera eases back without a snap.
+    @Test func aBurstEndsASequenceAndEasesBack() throws {
+        var cuts = CameraCuts(seed: 3)
+        var frames: [CameraCuts.Frame] = []
+        var beat = 0
+        func step(beatBegan: Bool = false, downbeat: Bool = false, burst: Bool = false) {
+            frames.append(
+                cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        beatBegan: beatBegan, downbeat: downbeat, sectionStart: downbeat,
+                        burst: burst, beatsSinceBurst: burst ? 0 : .infinity,
+                        hardness: 0.9, calm: 0.1),
+                    rate: 1))
+        }
+        while beat < 512, cuts.activeSequence == nil || abs(frames.last!.elevation) < 0.1 {
+            for frameIndex in 0..<30 {
+                step(beatBegan: frameIndex == 0, downbeat: frameIndex == 0 && beat % 16 == 0)
+            }
+            beat += 1
+        }
+        try #require(cuts.activeSequence != nil && abs(frames.last!.elevation) >= 0.1)
+        let held = frames.count
+        step(beatBegan: true, burst: true)
+        #expect(cuts.activeSequence == nil)
+        for _ in 0..<60 { step() }
+        let after = Array(frames[(held - 1)...])
+        #expect(!after.contains { $0.cut })
+        #expect(abs(after.last!.elevation) < 1e-4, "elevation held at \(after.last!.elevation)")
+        #expect(Self.largestStep(after) < 0.25, "a frame snapped \(Self.largestStep(after)) rad")
     }
 }
