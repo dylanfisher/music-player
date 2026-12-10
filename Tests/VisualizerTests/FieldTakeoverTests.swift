@@ -14,7 +14,7 @@ import simd
     /// Runs `takeover` over `beats` beats of music that isn't calm, returning each beat's frame.
     static func run(
         _ takeover: inout FieldTakeover, beats: Int, calm: Float = 0.05, drive: Float = 0.8,
-        chance: Float = 1, excitement: Float = 1
+        kicked: Bool = true, chance: Float = 1, excitement: Float = 1
     ) -> [(beat: Int, frame: FieldTakeover.Frame, note: String?)] {
         var out: [(Int, FieldTakeover.Frame, String?)] = []
         let steps = Int(beat / dt)
@@ -23,7 +23,8 @@ import simd
                 let result = takeover.step(
                     FieldTakeover.Moment(
                         beatBegan: step == 0, beats: count, phraseBeats: 16, beatSeconds: beat,
-                        calm: calm, drive: drive, hardness: 0.7, isIdle: false, dt: dt),
+                        kicked: kicked, calm: calm, drive: drive, hardness: 0.7, isIdle: false,
+                        dt: dt),
                     chance: chance, excitement: excitement)
                 if step == 0 || step == steps - 1 || result.note != nil {
                     out.append((count, result.frame, result.note))
@@ -55,6 +56,26 @@ import simd
         }
     }
 
+    /// A parting shock comes on a kick or a bar's downbeat, not on every beat.
+    @Test func aPartingShockComesOnAKick() {
+        func parts(kicked: Bool) -> [Int] {
+            var takeover = FieldTakeover(seed: 5)
+            var inside = 0
+            var beats: [Int] = []
+            for _ in 0..<40 {
+                let run = Self.run(&takeover, beats: 16, kicked: kicked)
+                for entry in run where entry.frame.weight > 0.9 && entry.frame.part > 0 {
+                    beats.append(entry.beat)
+                }
+                inside += run.filter { $0.frame.weight > 0.9 }.count
+            }
+            #expect(inside > 0, "no takeover")
+            return Set(beats).sorted()
+        }
+        #expect(parts(kicked: true).contains { $0 % 16 != 0 })
+        #expect(parts(kicked: false).allSatisfy { $0 % 16 == 0 })
+    }
+
     /// A change of track eases a field that's in out over its beats, not in one step.
     @Test func aChangeOfTrackEasesAFieldOut() {
         var takeover = FieldTakeover(seed: 5)
@@ -66,7 +87,8 @@ import simd
         #expect(takeover.frame.weight > 0.9, "never came in")
         takeover.reseed(9)
         let moment = FieldTakeover.Moment(
-            beatBegan: false, beats: 1, phraseBeats: 16, beatSeconds: Self.beat, calm: 0.05,
+            beatBegan: false, beats: 1, phraseBeats: 16, beatSeconds: Self.beat, kicked: false,
+            calm: 0.05,
             drive: 0.8, hardness: 0.7, isIdle: false, dt: Self.dt)
         let first = takeover.step(moment, chance: 1, excitement: 1).frame
         #expect(first.weight > 0.8, "the field was cut to \(first.weight)")

@@ -624,7 +624,8 @@ struct Director {
         }
         loosen.target = loosenFor > 0 ? Self.loosenSpread : 0
         let heardBeats = grid == nil ? Self.kickHeardBeats : Self.gridKickHeardBeats
-        if began && sinceLow < heardBeats * beat { beatKick = 1 }
+        let kicked = began && sinceLow < heardBeats * beat
+        if kicked { beatKick = 1 }
         if clock.isLocked && !isIdle { direction.lowOnset = beatKick }
         if let event, event != .bar { lastEvent = event }
         direction.event = event
@@ -791,7 +792,8 @@ struct Director {
         let excited = field.step(
             FieldTakeover.Moment(
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
-                calm: shown.calm, drive: drive, hardness: shown.hardness, isIdle: isIdle, dt: dt),
+                kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
+                isIdle: isIdle, dt: dt),
             chance: base.float(.fieldTakeovers), excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame

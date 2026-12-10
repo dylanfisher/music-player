@@ -3,7 +3,7 @@ import Foundation
 /// A field takeover (ADR 0257): for medium and fast music, a phrase's downbeat sometimes brings
 /// in the calm's pixel field, a sand, a cloud, a fog or a haze, for one to three phrases, using
 /// the haze forces `Ambience` gives calm music. Inside it the beat excites the field: each beat
-/// pulses the orbs' cores, each kick parts the particles with a shock at a random place, each
+/// pulses the orbs' cores, each kick, or bar's downbeat, parts the particles with a shock at a random place, each
 /// bar's downbeat shakes them with a burst, and the takeover's first beat opens with a larger
 /// one. The events go through `FlockEvents`. Values in, values out: the director gives it each
 /// step's beat and the seed's random.
@@ -78,6 +78,8 @@ struct FieldTakeover {
         var beats: Int
         var phraseBeats: Int
         var beatSeconds: Float
+        /// Whether a kick was heard on this beat.
+        var kicked: Bool
         var calm: Float
         /// The intensity driving the dynamics, 0 to 1, and the kick's hardness.
         var drive: Float
@@ -182,7 +184,10 @@ struct FieldTakeover {
             let hard = 0.6 + 0.4 * moment.hardness
             let strength = excitement * frame.weight
             frame.pulse = max(frame.pulse, min(profile.pulse * strength * 1.5, 1))
-            frame.part = Self.partSize * profile.part * strength * hard
+            // A kick parts the field, and so does a bar's downbeat, an accent without one.
+            if moment.kicked || moment.beats % moment.phraseBeats == 0 {
+                frame.part = Self.partSize * profile.part * strength * hard
+            }
             if moment.beats % 4 == 0 {
                 frame.shake = Self.shakeSize * profile.shake * strength * hard
             }

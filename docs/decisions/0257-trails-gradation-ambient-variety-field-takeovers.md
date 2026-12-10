@@ -63,7 +63,8 @@ the banks tightly, cloud curls, fog whitens, haze balances.
 Inside it the beat excites the field, scaled by Field Excitement and the kind's profile:
 
 - each beat pulses the orbs' core light (`FlockRenderer.pulsed`, up to 3 times at the top),
-- each beat starts a parting shock at a random place near the center, which pushes the
+- each kick (and each bar's downbeat, as an accent) starts a parting shock at a random place
+  near the center, which pushes the
   particles outward through `FlockEvents.startPart`, the same shock the kicks start at an orb,
 - each bar's downbeat starts a burst, `FlockEvents.startShake`, which also loosens (shakes) the
   flock for `burstSeconds`; the takeover's first beat opens with a larger one. A shake is
