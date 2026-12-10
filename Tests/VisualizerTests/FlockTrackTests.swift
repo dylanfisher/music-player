@@ -153,6 +153,8 @@ struct FlockTrackTests {
         /// The piano confidence and the glints' summed light (ADR 0253).
         var piano: Float = 0
         var glint: Float = 0
+        /// The directed values of `watched`, in its order.
+        var directed: [Float] = []
         /// The color (ADR 0258): the layers' presence (kick, hats, bass, synths), the frame
         /// `Colorist` gave, the key's tonic, mode and confidence, the hats' rate, and whether
         /// chain lightning struck this frame.
@@ -336,6 +338,7 @@ struct FlockTrackTests {
                     lowOnset: lowOnset, kicked: kicked,
                     beatBegan: director.clock.beats != beats, piano: features.piano,
                     glint: (0..<4).reduce(0) { $0 + direction.glints[4 * $1 + 2] },
+                    directed: Self.watched.map { direction.value(of: $0) ?? .nan },
                     layers: director.colorist.layers.presence, color: direction.color,
                     tonic: director.colorist.key.tonic, isMinor: director.colorist.key.isMinor,
                     keyConfidence: director.colorist.key.confidence,
@@ -379,6 +382,12 @@ struct FlockTrackTests {
     }
 
     // MARK: The summary
+
+    /// The directed values the summary spreads, besides the ones it always has.
+    static let watched: [Tune] = [
+        .swarmJitter, .speedSpread, .burstIntensity, .cometIntensity, .macroEvents,
+        .fieldTakeovers, .excitationWaves, .slimeTrails, .planetGravity,
+    ]
 
     static func summary(_ run: Run) -> String {
         let samples = run.samples
@@ -452,6 +461,9 @@ struct FlockTrackTests {
         spread("  light stops") { log2($0.light) }
         spread("  spread", \.spread)
         spread("  kick weight", \.kick)
+        for (index, tune) in watched.enumerated() {
+            spread("  \(tune)") { $0.directed[index] }
+        }
         // The kick on the beat: the share of beats, while locked, with a low onset within
         // 0.15 of a beat of it, and the kick weight at those onsets.
         var beatsLocked = 0
