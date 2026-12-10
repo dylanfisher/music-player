@@ -1,4 +1,5 @@
 import Analysis
+import Foundation
 import Testing
 import simd
 
@@ -171,10 +172,12 @@ import simd
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         configure(made)
         for _ in 0..<frames {
-            let commands = try #require(made.makeCommandBuffer())
-            made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
-            commands.commit()
-            commands.waitUntilCompleted()
+            try autoreleasepool {
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
         }
         #expect(made.occupancy != nil, "the occupancy never came back")
         return made
@@ -320,12 +323,14 @@ import simd
             uniforms.shapeWeights = SIMD4(
                 mix.weights.x * pull, mix.weights.y * pull, radius, uniforms.shapeWeights.w)
             uniforms.shapeParams = driven.params
-            let commands = try #require(made.makeCommandBuffer())
-            made.encodeStep(&uniforms, on: commands)
-            commands.commit()
-            commands.waitUntilCompleted()
-            guard frame >= 240 else { continue }
-            let velocities = Self.held(try made.readVelocities(), uniforms)
+            let read = try autoreleasepool { () throws -> ArraySlice<SIMD4<Float>>? in
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeStep(&uniforms, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                return frame >= 240 ? Self.held(try made.readVelocities(), uniforms) : nil
+            }
+            guard let velocities = read else { continue }
             var speed: Float = 0
             for v in velocities { speed += simd_length(SIMD3(v.x, v.y, v.z)) }
             speed /= Float(velocities.count)

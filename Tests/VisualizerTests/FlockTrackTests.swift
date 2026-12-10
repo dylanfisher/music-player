@@ -259,7 +259,8 @@ struct FlockTrackTests {
                     position: run.map == nil ? nil : time)
             }
             if let renderer, frame % Self.formedEvery == 0 {
-                let off = try Self.offShape(renderer)
+                // Each read makes a command buffer, which holds its readback buffer until freed.
+                let off = try autoreleasepool { try Self.offShape(renderer) }
                 if let off { run.offShape.append((time, off)) }
                 formed = off.map { $0 < Self.formedOff } ?? false
             }

@@ -1395,6 +1395,24 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               far, so the director keeps its largest gestures for what is new.
             Tested on generated audio with known bars, keys, forms, entrances, risers and a
             fake drop. Reported on the corpus through 99v0a's sheets and marks.
+            - **Amended 2026-12-10, from the owner: the bass and named rhythms of breaks and
+              bass music.** Each has a confidence, as the items above do, and 99v0d's breaks
+              and bass reading uses them.
+              - **Layers over time** also names the kind of bass: a Reese (detuned saws, read
+                as the low band's level beating a few times a second, out of time with the
+                beat), a wobble (the same beating locked to the tempo, whose rate the rhythm
+                item gives), and an 808 (a pitched sub tail after each kick, sliding down).
+              - **Rhythm by section** tells a breakbeat from programmed drums by its ghost
+                notes, its snares off the backbeat and its hits on most 16ths, and names a few
+                patterns by their onsets on the bar: dembow and tresillo (the bar split 3+3+2)
+                and 2-step (a kick that skips beats 2 and 4, over swung hats).
+              - **Left out: naming the break a track samples** (the Amen, Think, Apache).
+                Producers chop, re-pitch and layer a break, so matching its hits is unreliable,
+                and the director needs how the drums move, not where they came from.
+              - **Tested** on generated audio: a detuned-saw bass, a tempo-locked wobble and a
+                sliding 808 each named; each pattern found, with and without swing; and a
+                chopped break whose kicks fall off the beat, to check how far `BeatGrid`'s
+                confidence drops, since it fits the low onsets to one steady tempo.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
