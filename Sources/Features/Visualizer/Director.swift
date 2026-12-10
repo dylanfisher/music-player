@@ -61,8 +61,10 @@ struct Director {
     /// A planned swell, and the size it fades from.
     private var swell: Float = 0
     private var swellAim: Float = 0
-    /// What the music does to the shape library's formations (ADR 0260).
+    /// What the music does to the shape library's formations (ADR 0260), and the camera's
+    /// side of their axis, which the renderer tells it.
     var shapes = ShapeDrive()
+    var cameraAlong: Float = 1
     /// Seconds since the last change of look.
     private var sinceLook: Float = 0
     private(set) var lastEvent: Event?

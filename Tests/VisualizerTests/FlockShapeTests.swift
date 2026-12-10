@@ -118,6 +118,50 @@ import simd
         #expect(off < 0.5 * ribbons, "\(formation): \(off) against ribbons \(ribbons)")
     }
 
+    /// A renderer with the director off and `formation` fixed in the panel, stepped `frames`
+    /// frames with no audio as the app steps it: a command buffer a frame, so the occupancy
+    /// count comes back and feeds the next frames.
+    static func live(
+        _ formation: Formation, frames: Int = 600, particles: Int = FlockLookTests.particles,
+        configure: (FlockRenderer) -> Void = { _ in }
+    ) throws -> FlockRenderer {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        configure(made)
+        for _ in 0..<frames {
+            let commands = try #require(made.makeCommandBuffer())
+            made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        #expect(made.occupancy != nil, "the occupancy never came back")
+        return made
+    }
+
+    /// The tunnel's particles drift with its rings toward the camera, from either side of the
+    /// axis.
+    @Test(arguments: [Float(0.6), -0.6])
+    func theTunnelsRingsComeTowardTheCamera(_ elevation: Float) throws {
+        let made = try Self.live(.tunnel) {
+            $0.tuning[.cameraOrbit] = 0
+            $0.cameraElevation = elevation
+        }
+        let step = try #require(made.lastStep)
+        let a = SIMD3(step.axis.x, step.axis.y, step.axis.z)
+        let spacing = step.fold.w
+        let side: Float = made.cameraAlong > 0 ? 1 : -1
+        #expect(abs(made.cameraAlong) > 0.5, "\(made.cameraAlong)")
+        #expect(made.restingShapes.phaseRate * side > 0.9 * 2 * .pi * ShapeDrive.tunnelRate)
+        var along: Float = 0
+        let velocities = try made.readVelocities()
+        for v in velocities { along += simd_dot(SIMD3(v.x, v.y, v.z), a) }
+        along /= Float(velocities.count)
+        // The rings move 0.3 spacings a second; the particles follow at least a third of that.
+        #expect(along * side > 0.1 * spacing, "\(along) toward a camera on side \(side)")
+    }
+
     /// Steps a ribbons renderer `frames` frames; with `forced` the shape's kinds are set to a
     /// real shape at weight 0.
     static func ribbons(forced: Bool, frames: Int = 120) throws -> [SIMD4<Float>] {
@@ -352,6 +396,28 @@ import simd
         #expect(abs(slow - 2 * Double.pi * 120 / 60 / 16) < 0.01, "\(slow)")
         let resting = Self.phaseRate(ShapeDrive.Moment(dt: 0))
         #expect(abs(resting - 0.15) < 0.01, "\(resting)")
+    }
+
+    /// The tunnel scrolls toward the camera's side, and a camera crossing the axis turns the
+    /// scroll through 0 rather than flipping it.
+    @Test func theTunnelScrollsTowardTheCamera() {
+        func rate(_ along: Float) -> Double {
+            Self.phaseRate(
+                ShapeDrive.Moment(dt: 0, formation: .tunnel, cameraAlong: along),
+                look: ShapeMix(.tunnel))
+        }
+        #expect(rate(1) > 0 && rate(-1) < 0 && abs(rate(1) + rate(-1)) < 1e-3)
+        var drive = ShapeDrive(seed: 1)
+        var moment = ShapeDrive.Moment(dt: 1.0 / 60, formation: .tunnel, cameraAlong: 1)
+        for _ in 0..<600 { _ = drive.advance(moment, look: ShapeMix(.tunnel)) }
+        moment.cameraAlong = -1
+        var last = drive.phaseRate
+        for _ in 0..<120 {
+            _ = drive.advance(moment, look: ShapeMix(.tunnel))
+            #expect(abs(drive.phaseRate - last) < 0.1)
+            last = drive.phaseRate
+        }
+        #expect(last < 0)
     }
 
     @Test func theTunnelScrollsFasterWithTheDrive() {

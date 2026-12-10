@@ -41,6 +41,7 @@ extension FlockRenderer {
                 if let trackSeed { director.startTrack(track, seed: trackSeed) }
                 if let songMap { director.useMap(songMap) }
             }
+            director.cameraAlong = cameraAlong
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
@@ -84,7 +85,7 @@ extension FlockRenderer {
         var shapeParams = direction?.shapeParams ?? .zero
         if direction == nil {
             // With the director off, the panel's shape still turns, slowly.
-            let resting = restingShapes.rest(base: base, dt: dt)
+            let resting = restingShapes.rest(base: base, dt: dt, cameraAlong: cameraAlong)
             (look.shape.shapes, shapeParams) = (resting.mix, resting.params)
         }
         orbs.update(
@@ -135,6 +136,7 @@ extension FlockRenderer {
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
         let distance = eyeDistance ?? framed.distance
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
+        cameraAlong = simd_dot(camera.back, Self.formationAxis(look.geometry.axis))
         let viewProjection = camera.viewProjection(
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))

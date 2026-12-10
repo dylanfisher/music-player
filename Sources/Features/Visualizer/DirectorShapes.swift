@@ -19,7 +19,8 @@ extension Director {
                 // while the flock gathers for a planned event.
                 busy: direction.burst > 0 || direction.comet > 0 || macro.isActive
                     || build.value >= CameraCuts.preparing
-                    || sinceBurst < CameraCuts.afterBurstBeats * beat),
+                    || sinceBurst < CameraCuts.afterBurstBeats * beat,
+                cameraAlong: cameraAlong),
             look: look)
         (direction.shapeParams, look) = (driven.params, driven.mix)
     }

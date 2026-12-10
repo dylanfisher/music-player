@@ -31,6 +31,9 @@ struct ShapeDrive {
         var formation = Formation.ribbons
         /// A burst or comet runs or has just, or the flock gathers for a planned event.
         var busy = false
+        /// The camera's side of the formations' axis: the dot of its way back from the center
+        /// with the axis, -1 to 1. The tunnel's rings come toward it.
+        var cameraAlong: Float = 1
     }
 
     struct Frame: Equatable {
@@ -64,6 +67,9 @@ struct ShapeDrive {
     /// The tunnel's scroll in radians a second at rest and the drive's addition.
     static let tunnelRate: Float = 0.3
     static let tunnelPerDrive: Float = 1.5
+    /// The camera's side the scroll is whole from, so a camera passing across the axis turns
+    /// it through 0 instead of flipping it.
+    static let towardCamera: Float = 3
 
     private struct Fade {
         var kind: ShapeKind
@@ -122,6 +128,7 @@ struct ShapeDrive {
         let phaseAim =
             tunnel
             ? 2 * .pi * (Self.tunnelRate + Self.tunnelPerDrive * moment.drive)
+                * min(max(Self.towardCamera * moment.cameraAlong, -1), 1)
             : (moment.isLocked
                 ? 2 * .pi * moment.bpm / 60 / Self.phraseBeats : Self.restingRate)
         let spinAim =
@@ -237,9 +244,10 @@ struct ShapeDrive {
 extension ShapeDrive {
     /// A frame with no music, for the director off: the panel's fixed formation, its phase and
     /// spin turning slowly, its variants drawn once.
-    mutating func rest(base: TuningValues, dt: Float) -> Frame {
+    mutating func rest(base: TuningValues, dt: Float, cameraAlong: Float) -> Frame {
         let look = LookDirector.holding(.start, to: LookFrame.fixedLook(base))
         return advance(
-            Moment(dt: dt, formation: look.formation), look: LookShape.of(look).shapes)
+            Moment(dt: dt, formation: look.formation, cameraAlong: cameraAlong),
+            look: LookShape.of(look).shapes)
     }
 }

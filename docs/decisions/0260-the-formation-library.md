@@ -69,7 +69,12 @@ strength is Formation Pull, which the director already moves.
 
 - Phase: locked, `2π * bpm / 60 / 16` rad/s, one turn per 16-beat phrase; unlocked 0.15 rad/s;
   in a tunnel `2π (0.3 + 1.5 drive)` rad/s, so the flight's speed follows the drive. It wraps
-  at 2π.
+  at 2π. The tunnel's rings scroll toward the camera: the framing looks down whichever pole is
+  nearer, so the renderer tells the director (`Director.cameraAlong`) and the resting drive
+  the last frame's dot of the camera's way back with the axis, and the tunnel's rate is
+  multiplied by it times 3, held to -1 to 1. A camera crossing the axis turns the scroll
+  through 0 over the rate's ease instead of flipping it. This reads the camera the renderer
+  has today; 99v2's single camera pose can feed the same number.
 - Twist: a helix turns `1 + 0.5 drive` times along its length; a galaxy winds `0.6 + 1.6 build`
   (the director's build, the gather toward a planned event), so its arms tighten in a build.
   One value serves both; it eases over two beats (2 s unlocked).

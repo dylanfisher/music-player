@@ -187,6 +187,8 @@ final class FlockRenderer {
     var director = Director()
     /// The shape library's turning for the panel's fixed formation, with the director off.
     var restingShapes = ShapeDrive()
+    /// The last frame's camera side of the formations' axis, for the tunnel's scroll.
+    var cameraAlong: Float = 1
     var wasDirected = false
     /// The track the director last heard of, and the seed it came with, nil before one.
     var track: VisualizedTrack?
