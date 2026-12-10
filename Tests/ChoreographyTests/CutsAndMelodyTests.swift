@@ -141,30 +141,121 @@ import Testing
         #expect(director.looks.look.palette != .melody)
     }
 
+    /// One frame of hard music's camera: the clock's count of beats, whether a beat began, a
+    /// look held, a section of the map started, a sequence started, and the camera cut.
+    struct CutFrame {
+        var time: Double
+        var beats: Int
+        var beatBegan: Bool
+        var holding: Bool
+        var sectionStart: Bool
+        var started: Bool
+        var cut: Bool
+        var phraseBeats: Int
+        /// The running sequence's beats behind the clock's bar, 0 when it is on the bar.
+        var offBar: Int?
+    }
+
+    /// The camera over `seconds` of hard music, the director seeded `seed`, with `map`.
+    static func cutFrames(seconds: Double, seed: UInt32, map: SongMap? = nil) -> [CutFrame] {
+        var director = Director(seed: seed)
+        if let map { director.useMap(map) }
+        let base = TuningValues()
+        var shaping = AudioShaping()
+        var frames: [CutFrame] = []
+        var beats = director.clock.beats
+        var sections = 0
+        for index in 0..<Int(seconds * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: DirectorTests.hard(time), mode: .live,
+                smoothingSeconds: base[.audioSmoothing], dt: 1 / Self.fps)
+            let running = director.cuts.activeSequence != nil
+            let direction = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: base,
+                position: map == nil ? nil : time)
+            let now = director.clock.beats
+            let section = map?.sections.lastIndex { $0.startSeconds <= time } ?? 0
+            let sequence = director.cuts.activeSequence
+            frames.append(
+                CutFrame(
+                    time: time, beats: now, beatBegan: now != beats,
+                    holding: director.holdsLook, sectionStart: section != sections,
+                    started: !running && sequence != nil, cut: direction.camera.cut,
+                    phraseBeats: director.phraseBeats,
+                    offBar: sequence.map { ((now - $0.beatIndex) % 4 + 4) % 4 }))
+            (beats, sections) = (now, section)
+        }
+        return frames
+    }
+
+    /// Whether a frame before `index`, back to the bar line before its own, holds `test`.
+    static func sinceLastBar(_ frames: [CutFrame], _ index: Int, _ test: (CutFrame) -> Bool)
+        -> Bool
+    {
+        let lastBar = frames[index].beats - 4
+        return frames[..<index].reversed().prefix { $0.beats >= lastBar }.contains(where: test)
+    }
+
     /// Hard music runs beat-locked rhythmic jump sequences; calm music never does instant jumps,
-    /// and with cuts off nothing moves.
+    /// and with cuts off nothing moves. A cut lands only on a beat, and a sequence starts on a
+    /// phrase's downbeat, or, drawn while a look held, on the first bar line after the hold.
     @Test func cutsLandOnlyOnBeatsAndNeverWhenCalm() {
-        let hard = DirectorTests.run(seconds: 300, source: DirectorTests.hard)
-        let cuts = hard.filter(\.direction.camera.cut)
+        let hard = Self.cutFrames(seconds: 300, seed: 1)
+        let cuts = hard.filter(\.cut)
         #expect(cuts.count >= 4, "\(cuts.count) cuts")
         for cut in cuts {
             #expect(cut.beatBegan, "a cut off the beat at \(cut.time) s")
         }
-        // A sequence starts on a phrase's downbeat: the first cut after a gap of 8 beats or
-        // more, longer than any gap within a sequence, falls on one, or, drawn on a downbeat
-        // that started a look, on the first bar line after the look's hold.
-        let waited = Int((Director.shapeFloorBeats / 4).rounded(.up)) * 4
-        for (before, cut) in zip(cuts, cuts.dropFirst()) where cut.beats - before.beats >= 8 {
+        var afterHold = 0
+        for (index, frame) in hard.enumerated() where frame.started {
+            let onPhrase = frame.beats % frame.phraseBeats == 0 && !frame.holding
+            let held = frame.beats % 4 == 0 && Self.sinceLastBar(hard, index, \.holding)
+            if held && !onPhrase { afterHold += 1 }
             #expect(
-                [0, waited].contains(cut.beats % cut.phraseBeats),
-                "a sequence started off the phrase at beat \(cut.beats), \(cut.time) s")
+                frame.beatBegan && (onPhrase || held),
+                "a sequence started at beat \(frame.beats), \(frame.time) s")
         }
+        #expect(afterHold > 0, "no sequence waited out a hold")
         let calm = DirectorTests.run(seconds: 300, source: DirectorTests.ambient)
         #expect(!calm.contains { $0.direction.camera.cut })
         var off = TuningValues()
         off[.cameraCuts] = 0
         let none = DirectorTests.run(seconds: 300, base: off, source: DirectorTests.hard)
         #expect(!none.contains { $0.direction.camera.cut || $0.direction.camera.distance != 1 })
+    }
+
+    /// With a map whose sections start 2 beats into a bar, a sequence their downbeats draw
+    /// starts on the clock's bar line, not a bar counted from the section's start, and every
+    /// cut of it keeps to the bar.
+    @Test func aSectionOffTheBarStartsItsSequenceOnTheBar() {
+        let beat = SongPlanTests.beat
+        let parts = stride(from: 30 * beat, to: 200, by: 64 * beat).enumerated().map {
+            SongPlanTests.Part(
+                start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
+        }
+        let map = SongPlanTests.map(
+            duration: 200, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9)] + parts)
+        var fromSections = 0
+        for seed in UInt32(1)...2 {
+            let frames = Self.cutFrames(seconds: 200, seed: seed, map: map)
+            for (index, frame) in frames.enumerated() where frame.started {
+                #expect(
+                    frame.beatBegan && frame.beats % 4 == 0,
+                    "seed \(seed): a sequence started at beat \(frame.beats), \(frame.time) s")
+                let window = frames[..<index].reversed().prefix {
+                    $0.beats >= frame.beats - 16
+                }
+                if window.contains(where: \.sectionStart) { fromSections += 1 }
+            }
+            for frame in frames where frame.cut {
+                #expect(
+                    frame.offBar == 0,
+                    "seed \(seed): a cut \(frame.offBar ?? -1) beats off the bar at \(frame.time) s"
+                )
+            }
+        }
+        #expect(fromSections > 0, "no section's downbeat drew a sequence")
     }
 
     /// A seek ends a running sequence, whose beats would otherwise land off the bar, and the

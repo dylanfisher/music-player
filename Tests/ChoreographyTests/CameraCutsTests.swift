@@ -21,8 +21,8 @@ import Testing
                 let frame = cuts.step(
                     dt: dt,
                     moment: CameraCuts.Moment(
-                        beatBegan: isBeat, downbeat: isDownbeat, sectionStart: isDownbeat,
-                        hardness: 0.9, calm: 0.1),
+                        beatBegan: isBeat, barLine: isBeat && beat % 4 == 0,
+                        downbeat: isDownbeat, sectionStart: isDownbeat, hardness: 0.9, calm: 0.1),
                     rate: rate)
                 if started == nil, let seq = cuts.activeSequence {
                     started = (seq.pattern, seq.totalBeats)
@@ -197,7 +197,8 @@ import Testing
                 cuts.step(
                     dt: 1 / 60,
                     moment: CameraCuts.Moment(
-                        beatBegan: beatBegan, downbeat: downbeat, sectionStart: downbeat,
+                        beatBegan: beatBegan, barLine: beatBegan && beat % 4 == 0,
+                        downbeat: downbeat, sectionStart: downbeat,
                         hardness: 0.9, calm: 0.1),
                     rate: 1))
         }
@@ -228,7 +229,8 @@ import Testing
                 cuts.step(
                     dt: 1 / 60,
                     moment: CameraCuts.Moment(
-                        beatBegan: beatBegan, downbeat: downbeat, sectionStart: downbeat,
+                        beatBegan: beatBegan, barLine: beatBegan && beat % 4 == 0,
+                        downbeat: downbeat, sectionStart: downbeat,
                         burst: burst, beatsSinceBurst: burst ? 0 : .infinity,
                         hardness: 0.9, calm: 0.1),
                     rate: 1))

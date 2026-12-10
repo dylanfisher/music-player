@@ -8,8 +8,9 @@ import Foundation
 /// on a calm track a section change eases over up to ten times as long and turns less.
 /// A jump never lands with a burst or comet, within `afterBurstBeats` of a burst, or while
 /// the flock gathers for a planned event; while a look's showing is younger than it needs to
-/// count, a sequence ends and one due to start waits for it. Values in, values out; seeded by
-/// the track.
+/// count, a sequence ends and one due to start waits for it. A sequence starts only on the
+/// clock's bar line, so a section that starts off the bar starts its sequence on the next one.
+/// Values in, values out; seeded by the track.
 package struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
     /// what the camera's distance is multiplied by, and whether an instant rhythmic jump fired
@@ -33,6 +34,8 @@ package struct CameraCuts {
     package struct Moment {
         /// A beat began this frame.
         var beatBegan = false
+        /// A beat began this frame and the clock's count of beats is a multiple of 4.
+        var barLine = false
         /// A phrase's downbeat began this frame, and whether a section of the map starts there.
         var downbeat = false
         var sectionStart = false
@@ -116,9 +119,9 @@ package struct CameraCuts {
     /// How far the camera follows the cuts' push rather than the slow swing, eased over
     /// `cuttingSeconds` as the character changes.
     private var cutting: Float = 0
-    /// Beats since a downbeat drew a sequence while a showing held, which starts on a later
-    /// bar line once it counts; nil when none waits.
-    private var waitingBeats: Int?
+    /// A downbeat drew a sequence off the bar or while a showing held, and it starts on the
+    /// first bar line that nothing blocks.
+    private var waiting = false
     static let cuttingSeconds: Float = 10
 
     init(seed: UInt32) {
@@ -133,7 +136,7 @@ package struct CameraCuts {
     /// eases back, so the camera doesn't hold the old track's view or jump in one frame.
     mutating func reseed(_ seed: UInt32) {
         random = Self.random(seed)
-        waitingBeats = nil
+        waiting = false
         endSequence()
     }
 
@@ -168,7 +171,7 @@ package struct CameraCuts {
             frame = Frame()
             cutDistance = 1
             activeSequence = nil
-            waitingBeats = nil
+            waiting = false
             tween = nil
             return frame
         }
@@ -180,8 +183,7 @@ package struct CameraCuts {
         let blocked = cadence || moment.holding
 
         if blocked || !isHard { endSequence() }
-        if !isHard || cadence { waitingBeats = nil }
-        if moment.beatBegan, let beats = waitingBeats { waitingBeats = beats + 1 }
+        if !isHard || cadence { waiting = false }
 
         if !isHard {
             if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
@@ -192,19 +194,16 @@ package struct CameraCuts {
                 frame.elevation -= frame.elevation * share
             }
         } else if moment.holding {
-            if moment.downbeat, !cadence, waitingBeats == nil,
+            if moment.downbeat, !cadence, !waiting,
                 random.next() < (moment.sectionStart ? rate : 0.5 * rate)
             {
-                waitingBeats = 0
+                waiting = true
             }
         } else if !blocked {
-            if let beats = waitingBeats {
-                if moment.beatBegan, beats % 4 == 0 {
-                    waitingBeats = nil
-                    let sequence = makeSequence()
-                    applySequenceBeat(sequence)
-                    activeSequence = sequence
-                    tween = nil
+            if waiting {
+                if moment.barLine {
+                    waiting = false
+                    startSequence()
                 }
             } else if var sequence = activeSequence {
                 if moment.beatBegan {
@@ -219,10 +218,7 @@ package struct CameraCuts {
                 }
             } else if moment.downbeat {
                 if random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
-                    let sequence = makeSequence()
-                    applySequenceBeat(sequence)
-                    activeSequence = sequence
-                    tween = nil
+                    if moment.barLine { startSequence() } else { waiting = true }
                 } else if moment.sectionStart {
                     startGentleTween(calm: moment.calm)
                 }
@@ -238,6 +234,13 @@ package struct CameraCuts {
         let swing = 1 - Self.calmPush * (0.5 - 0.5 * cos(2 * .pi * seconds / Self.calmPushSeconds))
         frame.distance = cutDistance * (swing + (pushed - swing) * cutting)
         return frame
+    }
+
+    private mutating func startSequence() {
+        let sequence = makeSequence()
+        applySequenceBeat(sequence)
+        activeSequence = sequence
+        tween = nil
     }
 
     private mutating func makeSequence() -> Sequence {

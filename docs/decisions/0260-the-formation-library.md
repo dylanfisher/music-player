@@ -246,8 +246,12 @@ blur of the two (1.7% of the light nearer one shape than between them).
   entrance bursts, comets, macro-events, takeovers, look changes and the map's section comet
   wait for it or pick a gentle event. A planned drop, a live drop's burst, a hand's pick and
   a new track still come at once (rule 3). A camera cut waits too: a downbeat that draws a
-  jump sequence while a look holds starts it on the first bar line after the hold, and a
-  running sequence ends at a new look. No look starts while a macro-event or field takeover
+  jump sequence while a look holds starts it on the clock's first bar line after the hold,
+  and a running sequence ends at a new look. A sequence starts only on the clock's bar line
+  (its count of beats a multiple of 4): a mapped section can start off the beat grid, and a
+  sequence counted from there put every flip off the bar (Full Force, section 2 at beat 30,
+  a sequence from beat 42). One drawn there waits for the next bar line
+  (`CutsAndMelodyTests.aSectionOffTheBarStartsItsSequenceOnTheBar`). No look starts while a macro-event or field takeover
   holds the picture (`Director.takenOver`, past `hidingWeight` 0.5, which the timeline
   recorder reads too), or on a macro-event's release: the change waits, and its draws with
   it (`ShapeHoldTests.noLookStartsUnderATakeover`). The timeline counts a shape formed at

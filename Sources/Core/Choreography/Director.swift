@@ -937,7 +937,7 @@ package struct Director {
         direction.camera = cuts.step(
             dt: dt,
             moment: CameraCuts.Moment(
-                beatBegan: began,
+                beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
                 downbeat: began && clock.beats % phraseBeats == 0 || planned.entered != nil,
                 sectionStart: planned.entered != nil,
                 burst: direction.burst > 0 || direction.comet > 0,
