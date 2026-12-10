@@ -338,7 +338,9 @@ extension TuningValues {
         let burst = try seen(escape: 0, explode: 1)
         let both = try seen(escape: 1, explode: 1)
         #expect(both.density < still.density * 0.95, "\(both) against \(still)")
-        #expect(both.occupancy > still.occupancy * 1.03, "\(both) against \(still)")
+        // About 3% more fills. The flock is chaotic: a change in the last bits of a grid read
+        // moves the occupancy after 240 steps by half a percent either way, so 2% is asked.
+        #expect(both.occupancy > still.occupancy * 1.02, "\(both) against \(still)")
         // Each alone does something too, and a burst alone needs no escape.
         #expect(swum.density < still.density && burst.density < still.density, "\(swum) \(burst)")
     }
