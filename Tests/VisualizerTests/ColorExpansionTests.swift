@@ -273,6 +273,33 @@ import simd
         #expect(abs(middle.y - (100 + (middle.x - 100) * 300 / 200)) > 1)
     }
 
+    @Test func aChangeOfTrackEndsAStrikeAndItsRest() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 1000)
+        func steps(_ frames: Int, burst: Float) {
+            for _ in 0..<frames {
+                renderer.lightning.step(
+                    dt: 1.0 / 60, weight: 1, burst: burst, accent: 0, pulse: 0,
+                    orbs: Self.orbs(), height: 1080, color: .zero)
+            }
+        }
+        func track(_ title: String) -> VisualizedTrack {
+            VisualizedTrack(title: title, artist: nil, genre: nil)
+        }
+        renderer.follow(track: track("one"), seed: 1)
+        steps(12, burst: 2)
+        #expect(renderer.lightning.isDrawn)
+        renderer.follow(track: track("two"), seed: 2)
+        #expect(!renderer.lightning.isDrawn)
+        // A strike that has ended starts a rest, which a change of track also ends.
+        steps(12, burst: 2)
+        steps(40, burst: 0)
+        #expect(!renderer.lightning.isDrawn)
+        renderer.follow(track: track("three"), seed: 3)
+        steps(12, burst: 2)
+        #expect(renderer.lightning.isDrawn)
+    }
+
     @Test func lightningAtWeightZeroDrawsAndKeepsNothing() {
         var bolt = ChainLightning()
         for _ in 0..<600 {

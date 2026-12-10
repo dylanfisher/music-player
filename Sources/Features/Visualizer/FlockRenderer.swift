@@ -518,6 +518,7 @@ final class FlockRenderer {
         trackSeed = seed
         songMap = nil
         trailFlush = Self.flushSeconds
+        lightning = ChainLightning()
         director.startTrack(track, seed: seed)
     }
 
@@ -525,6 +526,7 @@ final class FlockRenderer {
     /// with the map it has.
     func restartTrack() {
         guard let trackSeed else { return }
+        lightning = ChainLightning()
         director.startTrack(track, seed: trackSeed)
         if let songMap { director.useMap(songMap) }
     }

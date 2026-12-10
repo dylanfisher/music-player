@@ -84,7 +84,7 @@ to three arcs strike 0.12 seconds later, from the largest orb to the nearest uns
 on. Each is a polyline of 8 segments, a line halved three times with a seeded sideways offset,
 that takes a new shape every 0.06 seconds for a third of a second, its light falling off
 quadratically. A drop's strike then rests 3 seconds and an accent's 6, so it is never drawn on
-top of every burst. The tone pass draws them as the distance of each pixel to the segments of
+top of every burst. A change of track ends a strike and its rest. The tone pass draws them as the distance of each pixel to the segments of
 an arc whose padded box it is in, from a 32-vector buffer passed by `setFragmentBytes`; the
 shader tests `FlockUniforms.bolt.x`, so at weight 0 or between strikes it costs one branch.
 
