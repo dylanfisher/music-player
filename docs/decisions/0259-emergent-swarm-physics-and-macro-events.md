@@ -178,3 +178,11 @@ Measured Species Life at 2M / 1920x1080 (`hard`, M5 Max, `FlockPerfTests`):
 | Species Life 1 | 5.43 | 5.72 | 6.11 | 0.73 | 1.84 |
 
 Species Life adds 0.96 ms mean (total 5.43 ms vs 8.33 ms 120 Hz budget) with zero pairwise work.
+
+After the fix pass (2026-12-10), `scripts/perf-lane` on mbp2021 at 2M, GPU mean ms at
+3456x2234, before and after: hard 8.81 to 9.00, calm 11.08 to 11.14, burst 8.73 to 8.86,
+lightning 9.01 to 9.50, macro 7.97 to 7.89, takeover 9.33 to 10.46. The takeover's steer pass
+rose from 3.36 to 4.78 ms: the noise now disorders the flock before the field comes in, and
+the scattered particles read the grid less coherently (with the old noise share it's 2.15 ms
+on the M5 Max, 3.45 with the new; taking the noise out during the takeover leaves it at 3.45).
+With Swarm Jitter at 0 the steer pass skips the noise.
