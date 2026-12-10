@@ -308,3 +308,9 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   the draws give; on other seeds the narrow hold fails the bound too (seed 5's hue steps
   3.14). The test passes on its seed by its draws, so the hold stays narrow rather than the
   bound loosened, and tracks 01 and 17's older formations stay broken by cuts.
+- With only a shape's look held out of a takeover, the older formations' looks change under
+  takeovers again, as before 99u, and their showings break there: across the corpus
+  timeline the 2D-3D remix's counted share is 0.385 (0.583 with every look held out),
+  Higher State's 0.312 (0.333), and Caspa's "Louder" 0.556 (in its band before), all
+  under the 0.6 band. A showing of an older formation counts in that share, but no shape's
+  breaks this way.
