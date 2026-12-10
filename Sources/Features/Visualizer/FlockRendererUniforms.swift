@@ -18,6 +18,10 @@ extension FlockRenderer {
         min(share * headroom, 1)
     }
 
+    /// The most the highlights rise past the knee on an HDR screen (ADR 0257, 99r2), so the
+    /// headroom holds bright accents and no slabs of white.
+    static let highlightRoom: Float = 2
+
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
 

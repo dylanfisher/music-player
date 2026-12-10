@@ -343,6 +343,15 @@ extension FlockShaders {
         constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
         constexpr sampler sharpSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
 
+        // The highlights' roll-off past `knee`: a curve with slope 1 at the knee, so a gradient
+        // doesn't flatten or band there, that nears a cap two units over the knee and never
+        // passes the headroom, so an HDR screen shows no slabs of white at its full headroom.
+        static float rolledOff(float brightest, float knee, float headroom) {
+            if (brightest <= knee) return brightest;
+            float room = max(min(headroom, knee + \(FlockRenderer.highlightRoom)) - knee, 1e-4);
+            return knee + room * (1.0 - exp(-(brightest - knee) / room));
+        }
+
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
@@ -471,14 +480,7 @@ extension FlockShaders {
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
                 brightest = max(light.r, max(light.g, light.b));
             }
-            if (brightest > knee) {
-                float room = headroom - knee;
-                float hdrCap = min(headroom, knee + min(room, 2.0));
-                float hdrRoom = max(hdrCap - knee, 1e-4);
-                float softness = mix(1.0, 2.2, smoothstep(1.0, 2.0, headroom));
-                float mapped = knee + hdrRoom * (1.0 - exp(-(brightest - knee) / (hdrRoom * softness)));
-                light *= min(mapped, hdrCap) / brightest;
-            }
+            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
             // One pixel in whiteStride a side counted, into whiteSlots counters each.
             uint2 place = uint2(in.position.xy);
             if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {

@@ -134,8 +134,11 @@ wanderer moving it by up to three quarters of itself). Each shows its marker thr
 - **HDR blowout control without dark trails (`Tune.whiteCeiling` default `0.15` to `0.10`):**
   `toneFragment` compresses stacked slow-trail RGB values above `0.5` toward `1.25` before
   adding to `sampled`, and applies a soft highlight roll-off above `knee` toward
-  `min(headroom, knee + min(room, 2.0))` (leaving SDR `headroom == 1` and sub-knee EDR
-  unchanged while preventing 4×–16× white slabs).
+  `min(headroom, knee + 2)` (`FlockRenderer.highlightRoom`), leaving SDR `headroom == 1` and
+  sub-knee EDR unchanged while preventing 4×–16× white slabs. The roll-off (`rolledOff`) has
+  slope 1 at the knee; a softness of up to 2.2, from the first version, made it 1/2.2 there,
+  so on an HDR screen highlights flattened at SDR white and gradients banded. The cap alone
+  holds the highlights back.
 - **High-energy trails restraint & gestural gating (`TrailGradation.Moment`):** high-energy
   driving music keeps `drivingLean = -0.35`, `drivingMost = 0.18`, tight share, and short
   trail length (`lengthBase = 0.25`) so energetic beats stay crisp instead of blurry or swirly.

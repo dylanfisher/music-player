@@ -162,4 +162,59 @@ import Testing
             #expect(peak > 1.0 && peak <= 3.05, "headroom \(headroom) peak \(peak)")
         }
     }
+
+    /// `rolledOff` from the shaders at each of `values` (brightest, knee, headroom).
+    static func rolledOff(_ values: [SIMD3<Float>]) throws -> [Float] {
+        let device = try FlockRenderer.systemDevice()
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        let probe = """
+            kernel void probeRollOff(constant float3 *in [[buffer(0)]],
+                                     device float *out [[buffer(1)]],
+                                     uint id [[thread_position_in_grid]]) {
+                out[id] = rolledOff(in[id].x, in[id].y, in[id].z);
+            }
+            """
+        let library = try device.makeLibrary(source: FlockShaders.source + probe, options: options)
+        let pipeline = try device.makeComputePipelineState(
+            function: FlockRenderer.function("probeRollOff", in: library))
+        let input = try #require(
+            device.makeBuffer(
+                bytes: values, length: values.count * MemoryLayout<SIMD3<Float>>.stride,
+                options: .storageModeShared))
+        let output = try #require(
+            device.makeBuffer(length: values.count * 4, options: .storageModeShared))
+        let queue = try #require(device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBuffer(input, offset: 0, index: 0)
+        encoder.setBuffer(output, offset: 0, index: 1)
+        encoder.dispatchThreads(
+            MTLSize(width: values.count, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let pointer = output.contents().bindMemory(to: Float.self, capacity: values.count)
+        return Array(UnsafeBufferPointer(start: pointer, count: values.count))
+    }
+
+    /// The highlights' roll-off leaves light under the knee alone, leaves the knee at slope 1,
+    /// so a gradient through it neither flattens nor bands, and nears its cap, two units over
+    /// the knee and never past the headroom.
+    @Test func theHighlightsRollOffWithoutAKinkAndStayUnderTheirCap() throws {
+        for headroom: Float in [1.5, 2, 4, 16] {
+            let knee = FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.initial))
+            let cap = min(headroom, knee + FlockRenderer.highlightRoom)
+            let points: [Float] = [knee - 0.1, knee, knee + 0.01, knee + 0.02, knee + 100]
+            let out = try Self.rolledOff(points.map { SIMD3($0, knee, headroom) })
+            #expect(abs(out[0] - (knee - 0.1)) < 1e-5 && abs(out[1] - knee) < 1e-5)
+            let slope = (out[2] - out[1]) / 0.01
+            let next = (out[3] - out[2]) / 0.01
+            #expect(
+                slope > 0.98 && abs(next - slope) < 0.02, "slope \(slope), \(next) at \(headroom)")
+            #expect(out[4] <= cap + 1e-4 && out[4] > cap - 0.01, "\(out[4]) against \(cap)")
+        }
+    }
 }

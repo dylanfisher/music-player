@@ -682,7 +682,7 @@ enum FlockShaders {
                 // Particles follow the slime up its slope toward veins, easing off once a cell
                 // nears settling density so slow music never collapses into dense pinprick knots.
                 float3 slope = gridAt(q, slimeSlope, u).rgb;
-                float slimeRoom = 1.0 - smoothstep(2.0 * settle, 5.0 * settle, density);
+                float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
             if ((u.cells.x > 0.0 || u.cells.z > 0.0) && density > settle * u.cells.w) {

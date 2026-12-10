@@ -102,7 +102,10 @@ damping 5.3; sphere radius 0.32, daughters 0.2, grid extent 0.8; chance 0.08 per
   `TuningValues.silenceSwarm()`.
 - Review fixes (2026-12-10): capped `slimeSlope` climb near settling density (`slimeRoom`), scaled
   `gravityAt` flattening/ring pull by `min(orb.axis.w, 1)`, attenuated calm gravity and slime
-  with `Ambience` fill/sparse gates, lowered `Ambience.fillRise` to 15 s, gated `MacroEvents` off
+  with `Ambience` fill/sparse gates (the 99r2 commit widened the cap to 2 to 5 times the
+  settling density and dropped the slime's sparse and formation-pull gates with no test
+  needing it; both were restored on 2026-12-10: the calm soak passes with them, and the hard
+  soak's one failing case, the vortex's unclumps, fails as it did without them), lowered `Ambience.fillRise` to 15 s, gated `MacroEvents` off
   when `calm >= calmLooks`, eased `wave` and `species` through `SwarmPhysics.Frame`, reset
   `swarmGrid`, `Orbs` ripples, and `MacroEvents.resting` on track/rebuild transitions, extracted
   `DirectorNotes.swift` so `Director.swift` stays under 1,000 lines, and exposed panel markers for

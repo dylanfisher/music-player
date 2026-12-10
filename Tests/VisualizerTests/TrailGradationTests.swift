@@ -47,6 +47,9 @@ import Testing
             let levels = stride(from: Float(0), through: 1, by: 0.01).map {
                 gradation.level(calm: $0, wander: 0, base: base)
             }
+            // The lean runs from driving music's -0.35 to the calm's 0.8 across the calm gate
+            // (0.45 to 0.7), so where the gate is steepest a step of 0.01 moves the level by
+            // up to 0.069 (0.067 at these seeds).
             #expect(zip(levels, levels.dropFirst()).allSatisfy { abs($1 - $0) < 0.075 })
         }
         var gradation = TrailGradation(seed: 1)
@@ -75,7 +78,7 @@ import Testing
         #expect(bare(-1, calm: 0.9) > bare(0, calm: 0.9) + 40)
         #expect(bare(1, calm: 0.9) == 0)
         #expect(bare(-1, calm: 0.05) >= bare(0, calm: 0.05))
-        #expect(bare(1, calm: 0.05) < bare(0, calm: 0.05))
+        #expect(bare(1, calm: 0.05) < bare(0, calm: 0.05) - 40)
     }
 
     /// The ambience carries the gradation: a calm track whose seed wants none lays none, a
