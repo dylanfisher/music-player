@@ -217,6 +217,9 @@ import Testing
         .slowTrails, .slowTrailSeconds, .trailSpeed, .tailFade, .darkTrails, .slowTrailLight,
         .slowTrailSpread,
     ]
+    /// The trail rows that follow the gradation's level alone, the share and length following
+    /// its gestural gate too (`TrailGradation.frame`).
+    static let trailLevelRows: Set<Tune> = [.trailSpeed, .tailFade, .slowTrailLight]
 
     /// The steepest step of `tune` over `frames`, in spans a frame, outside the comeback's
     /// window and within it.
@@ -262,6 +265,7 @@ import Testing
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
         #expect(moved.count == 33 + ParameterOrchestrator.specs.count)
+        let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -281,9 +285,10 @@ import Testing
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
             // And everything moved, but what only the calm moves: the pattern isn't calm.
-            // The trails' gradation wanders slowly, and on some seeds 300 s don't move it.
-            if seed == 1 && tune != .lowestSpeed && tune != .flowSpeed
-                && tune != .darkTrails
+            // On some seeds the trail level stays at its floor of 0 all through, and what
+            // follows the level alone holds still.
+            if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
+                && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(
                     values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
