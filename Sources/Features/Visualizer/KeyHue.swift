@@ -25,6 +25,9 @@ struct KeyHue {
     /// The tonic found, 0 for C to 11 for B, and whether it is minor.
     private(set) var tonic: Int?
     private(set) var isMinor = false
+    /// 0 (major) to 1 (minor), eased over `confidenceSeconds`, since relative keys flip
+    /// often.
+    private(set) var minorness: Float = 0
     /// 0 to 1, eased: how sure the key is.
     private(set) var confidence: Float = 0
     /// The key's hue and the chord's root hue, 0 to 1 around the wheel, eased.
@@ -68,10 +71,10 @@ struct KeyHue {
     static func key(of classes: SIMD16<Float>) -> (tonic: Int, isMinor: Bool, fit: Float)? {
         var best: (tonic: Int, isMinor: Bool, fit: Float)?
         for tonic in 0..<12 {
-            for isMinor in [false, true] {
-                let fit = correlation(classes, isMinor ? minor : major, tonic: tonic)
-                if fit > (best?.fit ?? 0) { best = (tonic, isMinor, fit) }
-            }
+            let majorFit = correlation(classes, major, tonic: tonic)
+            if majorFit > (best?.fit ?? 0) { best = (tonic, false, majorFit) }
+            let minorFit = correlation(classes, minor, tonic: tonic)
+            if minorFit > (best?.fit ?? 0) { best = (tonic, true, minorFit) }
         }
         return best
     }
@@ -120,6 +123,7 @@ struct KeyHue {
                 share: SongCues.share(dt, Self.keyGlideSeconds) * max(sure, 0.1))
         }
         confidence += (sure - confidence) * SongCues.share(dt, Self.confidenceSeconds)
+        minorness += ((isMinor ? 1 : 0) - minorness) * SongCues.share(dt, Self.confidenceSeconds)
         var standing: Float = 0
         if let chord = Self.chord(of: fast) {
             chordHue = Self.glide(

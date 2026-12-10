@@ -35,7 +35,8 @@ extension FlockRenderer {
     /// music and toward blue and violet for cool.
     var trailScales: SIMD3<Float> {
         TrailCooling.scales(
-            amount: tuning.float(.trailCooling), warmth: (direction?.color ?? colors).warmth)
+            amount: DirectedTuning(base: tuning, direction: direction).float(.trailCooling),
+            warmth: (direction?.color ?? colors).warmth)
     }
 
     /// The ceiling's values for this frame, from the last count of the frame's white.

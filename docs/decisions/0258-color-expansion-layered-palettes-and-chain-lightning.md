@@ -109,3 +109,43 @@ New tuning values, saved with the others: `heatColor`, `trailCooling`, `depthHue
   `ColorShaderTests` (two and three hue clusters, shadows by speed, heat to color, depth,
   the density ramp, the layers' richness and accents, the trails cooling on the tile and
   texture paths, the lightning drawn).
+
+## Review fixes (2026-12-10)
+
+- **A seek or a change of track moves no color in a frame.** `Colorist.restart()` measures the
+  key again and counts the layers' seconds and kicks again, keeping the warmth, which layers
+  are in and their presence; the frames cross over from the last one shown to the new ones
+  over `Colorist.restartSeconds` (1 s), the hues around the wheel. Until then a seek gave a new
+  `Colorist`, which dropped the key's pull, the chord's bend, the accents and the bare kick's
+  richness in one frame.
+- **The mode eases.** `KeyHue.minorness` follows the key's mode over `confidenceSeconds`, and
+  the warmth's mode term reads it, so a flip between relative keys no longer moves the warmth
+  by up to 0.3 at once. The chord's bend is `sin(2π gap) / 2π`, like `KeyHue.pull`, so it never
+  flips sign across the far side of the wheel; near the key it is the same.
+- **Hits and intensity turn to color.** The director's intensity whiteness takes the heat's
+  share of Heat to Color, so a loud part's wash turns to the hue too (the calm's white stays
+  white), and a struck particle with no hue gets no brighter for it. A layer's accent is its hue
+  at the particle's brightest channel, not at 2, so a dark palette's accents stay dark and add no
+  white, and each eases in over the last hundredth of its share.
+- **The director moves the color values.** Heat to Color and Density Color Ramp lean up in hard
+  music and drops; Depth Hue Shift and Trails Cool in Color lean up in calm music and breakdowns
+  (`ParameterOrchestrator` table). Key and Chord Hue, Timbre Warmth and Layered Color stay
+  fixed: they are the strength of drivers that 99u2's lead voice will hand the hue between
+  (rules 12 and 13), and a wander on them would be the summed driver those rules forbid.
+- **Lightning's accent strikes keep to calm and the cadence.** An accent strikes only while
+  `Director.lightsAccents` allows it: not in calm music (`LookDirector.calmLooks`), and not
+  while the cadence holds (`Director.holdsCadence`: a burst or comet, `afterBurstBeats` after a
+  burst, the flock gathering). A drop's strike is unchanged. Each track's seed draws its strikes.
+- **The layers on real music.** On PCB's "Delay Offset", the kick, counted as before by a low
+  onset rising from under 0.3 to 0.6, was in 6% of the track: a bass keeps the low pulse up
+  between kicks. A kick is now a low onset as the director counts one (`FlockEvents.isOnset`),
+  and was in 94%. The hats' rate at 120 BPM measured 2.0 at its tenth, at the old line, which
+  moves to 1.75, so offbeat hats count down to 105 BPM. Still open, for 99u2: on that track the
+  bass and synths read in from the third second, so the bare kick's single hue never shows;
+  and on an orchestral track (Dvořák's Fifth, finale) the kick reads in 91% of the time (21%
+  with the old count), so its synth accents recolor about 7% of the particles. The run's
+  numbers are in `FlockTrackTests`' summary, which now logs the layers, richness, accents, the
+  key and its flips, the warmth and the strikes. The key there read D minor or D major on
+  "Delay Offset" and F major, the movement's key, most on the Dvořák, with the mode flipping
+  about 7 times a minute on both.
+

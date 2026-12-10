@@ -131,6 +131,86 @@ import simd
         #expect(abs(KeyHue.wrapped(frame.pulled(0.4) - 0.4)) < 0.005)
     }
 
+    /// Relative keys flip between major and minor often: the mode's move of the warmth eases
+    /// instead of jumping.
+    @Test func aFlipBetweenRelativeKeysEasesTheWarmth() {
+        var colorist = Colorist()
+        var last: Float?
+        var steepest: Float = 0
+        var modes: [Bool] = []
+        for (tonic, minor) in [(9, true), (0, false)] {
+            let features = Self.features(
+                bands: SIMD16(repeating: 0.5), classes: Self.classes(tonic: tonic, minor: minor))
+            for _ in 0..<Int(30 / Self.step) {
+                let warmth = colorist.step(
+                    features, dt: Self.step, keyColor: 1, timbreColor: 1, elementColor: 1
+                ).warmth
+                if let last { steepest = max(steepest, abs(warmth - last)) }
+                last = warmth
+            }
+            modes.append(colorist.key.isMinor)
+        }
+        #expect(modes == [true, false], "the key never flipped: \(modes)")
+        #expect(steepest < 0.01, "the warmth jumped \(steepest) in a step")
+    }
+
+    /// The chord's bend never flips sign where the chord crosses the far side of the wheel.
+    @Test func theChordsBendIsSmoothAcrossTheWheel() {
+        #expect(Colorist.bend(0.25, from: 0) > 0 && Colorist.bend(0.75, from: 0) < 0)
+        #expect(abs(Colorist.bend(1.0 / 12, from: 0) - 1.0 / 12) < 0.005)
+        var steepest: Float = 0
+        for index in 0..<1000 {
+            let gap = Float(index) / 1000
+            steepest = max(
+                steepest, abs(Colorist.bend(gap + 0.001, from: 0) - Colorist.bend(gap, from: 0)))
+        }
+        #expect(steepest < 0.0011, "\(steepest)")
+    }
+
+    /// A seek or a change of track inside a full arrangement in a clear key moves no color in
+    /// one frame: the key, warmth, richness and accents cross over from where they were.
+    @Test func aSeekOrATrackChangeMovesNoColorInAFrame() {
+        let beat: Float = 60.0 / 128
+        func features(_ time: Float) -> LiveFeatures {
+            let since = time.truncatingRemainder(dividingBy: beat)
+            var bands = SIMD16<Float>(repeating: 0.4)
+            for index in 0..<5 { bands[index] = max(0.7, 0.9 * exp(-since * 8)) }
+            return Self.features(
+                bands: bands, onsets: SIMD3(exp(-since / 0.12), 0, 0),
+                classes: Self.classes(tonic: 9, minor: true), hats: 6, synth: 0.9)
+        }
+        var director = Director()
+        let dt: Float = 1.0 / 60
+        var time: Float = 0
+        var seeks = 0
+        var last: Colorist.Frame?
+        var steepest: Float = 0
+        var full = Colorist.Frame()
+        for second in 0..<60 {
+            if second == 40 { seeks += 1 }
+            if second == 50 { director.startTrack(nil) }
+            for _ in 0..<60 {
+                let color = director.step(
+                    features: features(time), occupancy: nil, dt: dt, base: TuningValues(),
+                    seeks: seeks
+                ).color
+                if second == 39 { full = color }
+                if let last, second >= 30 {
+                    let moved = max(
+                        abs(KeyHue.wrapped(color.pulled(0.3) - last.pulled(0.3))),
+                        abs(color.richness - last.richness), abs(color.warmth - last.warmth),
+                        abs(color.chordBend - last.chordBend),
+                        simd_reduce_max(abs(color.accents - last.accents)))
+                    steepest = max(steepest, moved)
+                }
+                last = color
+                time += dt
+            }
+        }
+        #expect(full.keyPull > 0.1 && simd_reduce_max(full.accents) > 0.05, "\(full)")
+        #expect(steepest < 0.01, "the color moved \(steepest) in a frame")
+    }
+
     // MARK: Layers
 
     /// Seconds of a kick every half second, with the rest as asked.
@@ -168,6 +248,21 @@ import simd
         // Each leaves again.
         let bare2 = Self.run(&colorist, seconds: 14)
         #expect(bare2.richness < 0.3 && simd_reduce_max(bare2.accents) < 0.01, "\(bare2)")
+    }
+
+    /// On a real track a bass holds the low pulse up between kicks: each kick's rise still
+    /// counts, as the director counts one, and offbeat hats at 110 BPM are a layer.
+    @Test func aKickOverABassAndOffbeatHatsAreLayers() {
+        var layers = ElementLayers()
+        var time: Float = 0
+        while time < 8 {
+            let since = time.truncatingRemainder(dividingBy: 0.5)
+            var features = Self.features(onsets: SIMD3(0.45 + 0.55 * exp(-since / 0.12), 0, 0))
+            features.accents.hiHatRate = 110.0 / 60
+            layers.step(features, dt: 1.0 / 120)
+            time += 1.0 / 120
+        }
+        #expect(layers.presence.x > 0.9 && layers.presence.y > 0.9, "\(layers.presence)")
     }
 
     @Test func musicWithoutAKickKeepsItsColorAndZeroLeavesItAlone() {
@@ -240,14 +335,14 @@ import simd
     }
 
     @Test func lightningStrikesNearOrbsOnADropThenRests() {
-        var bolt = ChainLightning()
+        var bolt = ChainLightning(seed: 1)
         var active: [Float] = []
         var seedPulses = 0
         var time: Float = 0
         for frame in 0..<600 {
             bolt.step(
                 dt: 1.0 / 60, weight: 1, burst: frame == 10 || frame == 40 ? 2 : 0, accent: 0,
-                pulse: 0, orbs: Self.orbs())
+                pulse: 0, orbs: Self.orbs(), accentsAllowed: true)
             time += 1.0 / 60
             if bolt.isActive { active.append(time) }
             if bolt.seedPulse > 0.5 { seedPulses += 1 }
@@ -260,9 +355,11 @@ import simd
         // The drop at frame 40 is inside the rest; the next strike is not before it ends.
         #expect(active.filter { $0 > 1.5 && $0 < 3 }.isEmpty)
         // Its seed origin lies on the dense shell near one of the visible orbs.
-        var line = ChainLightning()
+        var line = ChainLightning(seed: 1)
         for _ in 0..<12 {
-            line.step(dt: 1.0 / 60, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: Self.orbs())
+            line.step(
+                dt: 1.0 / 60, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: Self.orbs(),
+                accentsAllowed: true)
         }
         #expect(line.isActive && line.strength > 0)
         #expect(
@@ -278,7 +375,7 @@ import simd
             for _ in 0..<frames {
                 renderer.lightning.step(
                     dt: 1.0 / 60, weight: 1, burst: burst, accent: 0, pulse: 0,
-                    orbs: Self.orbs())
+                    orbs: Self.orbs(), accentsAllowed: true)
             }
         }
         func track(_ title: String) -> VisualizedTrack {
@@ -299,17 +396,18 @@ import simd
     }
 
     @Test func lightningAtWeightZeroDrawsAndKeepsNothing() {
-        var bolt = ChainLightning()
+        var bolt = ChainLightning(seed: 1)
         for _ in 0..<600 {
             bolt.step(
-                dt: 1.0 / 60, weight: 0, burst: 2, accent: 1, pulse: 1, orbs: Self.orbs())
+                dt: 1.0 / 60, weight: 0, burst: 2, accent: 1, pulse: 1, orbs: Self.orbs(),
+                accentsAllowed: true)
             #expect(!bolt.isActive && bolt.strength == 0 && bolt.seedPulse == 0)
         }
     }
 
     @Test func aBigAccentStrikesAtTheWeightsChanceAndRestsLonger() {
         func strikes(weight: Float, seconds: Int) -> Int {
-            var bolt = ChainLightning()
+            var bolt = ChainLightning(seed: 1)
             var count = 0
             var was = false
             for frame in 0..<(60 * seconds) {
@@ -317,7 +415,7 @@ import simd
                 let hit: Float = frame % 60 < 5 ? 1 : 0
                 bolt.step(
                     dt: 1.0 / 60, weight: weight, burst: 0, accent: hit, pulse: hit,
-                    orbs: Self.orbs())
+                    orbs: Self.orbs(), accentsAllowed: true)
                 if bolt.isActive && !was { count += 1 }
                 was = bolt.isActive
             }
@@ -327,5 +425,52 @@ import simd
         // About one in six seconds at most.
         #expect(always >= 7 && always <= 11, "\(always)")
         #expect(strikes(weight: 0.2, seconds: 60) < always)
+    }
+
+    /// An accent strikes only when allowed, a drop whatever the accents, and a track's seed
+    /// gives its own strikes.
+    @Test func anAccentStrikesOnlyWhenAllowedAndEachTrackHasItsOwn() {
+        func strikes(seed: UInt32, allowed: Bool, burst: Float = 0) -> [Float] {
+            var bolt = ChainLightning(seed: seed)
+            var durations: [Float] = []
+            for frame in 0..<(60 * 60) {
+                let hit: Float = frame % 60 < 5 ? 1 : 0
+                bolt.step(
+                    dt: 1.0 / 60, weight: 1, burst: frame % 600 == 0 ? burst : 0, accent: hit,
+                    pulse: hit, orbs: Self.orbs(), accentsAllowed: allowed)
+                if bolt.seedPulse > 0.5 { durations.append(bolt.duration) }
+            }
+            return durations
+        }
+        #expect(strikes(seed: 1, allowed: false).isEmpty)
+        #expect(strikes(seed: 1, allowed: false, burst: 2).count == 6)
+        #expect(strikes(seed: 1, allowed: true) != strikes(seed: 2, allowed: true))
+    }
+
+    /// The director lets an accent strike only outside calm music and the event cadence.
+    @Test func theDirectorHoldsAccentLightningInCalmAndAroundItsEvents() {
+        func allowed(_ source: (Double) -> LiveFeatures) -> (share: Float, nearBurst: Int) {
+            var director = Director()
+            var lastBurst = -Int.max / 2
+            var yes = 0
+            var nearBurst = 0
+            let frames = Int(240 * DirectorTests.fps)
+            for index in 0..<frames {
+                let direction = director.step(
+                    features: source(Double(index) / DirectorTests.fps), occupancy: nil,
+                    dt: Float(1 / DirectorTests.fps), base: TuningValues())
+                if direction.burst > 0 { lastBurst = director.clock.beats }
+                guard director.lightsAccents(direction) else { continue }
+                yes += 1
+                if Float(director.clock.beats - lastBurst) < CameraCuts.afterBurstBeats {
+                    nearBurst += 1
+                }
+            }
+            return (Float(yes) / Float(frames), nearBurst)
+        }
+        let hard = allowed(DirectorTests.hard)
+        #expect(hard.share > 0.3 && hard.nearBurst == 0, "\(hard)")
+        let calm = allowed(DirectorTests.ambient)
+        #expect(calm.share < 0.2, "\(calm)")
     }
 }

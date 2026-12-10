@@ -233,7 +233,7 @@ extension FlockRenderer {
                     distance: distance)),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
-                direction?.whiteness ?? 0),
+                direction?.whiteness ?? whiteness),
             hits: SIMD4(
                 exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
                 t.float(.occupiedDensity)),

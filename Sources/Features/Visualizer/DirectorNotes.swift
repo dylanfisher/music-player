@@ -29,7 +29,7 @@ extension Director {
     /// over, and its palette, if in play, goes. So do the key and the layers.
     mutating func restartMelody() {
         melody = Melody()
-        colorist = Colorist()
+        colorist.restart()
         if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
     }
 

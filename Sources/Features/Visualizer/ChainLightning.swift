@@ -33,17 +33,23 @@ struct ChainLightning {
     /// 1 on the first frame the strike seeds the grid, 0 thereafter.
     private(set) var seedPulse: Float = 0
 
-    private var random = SeededRandom(seed: 0x5EED)
+    private var random: SeededRandom
     private var wait: Float?
     private var age: Float?
     private var sinceStrike = Float.infinity
     private var isDrop = false
     private var wasSharp = false
 
+    /// A strike's chance, length and place come from the track's `seed` (rule 5).
+    init(seed: UInt32) {
+        random = SeededRandom(seed: seed ^ 0x0258_B017)
+    }
+
     /// Steps `dt` seconds with the director's `burst` size, `accent`, `pulse`, `weight`, and
-    /// the active `orbs`.
+    /// the active `orbs`; an accent strikes only while `accentsAllowed`.
     mutating func step(
-        dt: Float, weight: Float, burst: Float, accent: Float, pulse: Float, orbs: [Orb]
+        dt: Float, weight: Float, burst: Float, accent: Float, pulse: Float, orbs: [Orb],
+        accentsAllowed: Bool
     ) {
         seedPulse = 0
         guard weight > 0 else {
@@ -56,7 +62,9 @@ struct ChainLightning {
             let sharp = accent >= Self.bigAccent && pulse >= Self.sharpPulse
             let begins = sharp && !wasSharp
             wasSharp = sharp
-            let big = begins && sinceStrike >= Self.restAfterAccent && random.next() < weight
+            let big =
+                begins && sinceStrike >= Self.restAfterAccent && random.next() < weight
+                && accentsAllowed
             if drop || big {
                 wait = Self.delay
                 isDrop = drop

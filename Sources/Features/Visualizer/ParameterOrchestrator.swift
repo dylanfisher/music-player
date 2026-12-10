@@ -63,6 +63,11 @@ struct ParameterOrchestrator {
         var selfStir: Float = 0
         var cometSpin: Float = 0
         var cometSpinSeconds: Float = 0
+        // Color (ADR 0258).
+        var heatColor: Float = 0
+        var trailCooling: Float = 0
+        var depthHue: Float = 0
+        var densityRamp: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -117,6 +122,10 @@ struct ParameterOrchestrator {
                 case .selfStir: selfStir
                 case .cometSpin: cometSpin
                 case .cometSpinSeconds: cometSpinSeconds
+                case .heatColor: heatColor
+                case .trailCooling: trailCooling
+                case .depthHue: depthHue
+                case .densityRamp: densityRamp
                 default: 0
                 }
             }
@@ -172,6 +181,10 @@ struct ParameterOrchestrator {
                 case .selfStir: selfStir = newValue
                 case .cometSpin: cometSpin = newValue
                 case .cometSpinSeconds: cometSpinSeconds = newValue
+                case .heatColor: heatColor = newValue
+                case .trailCooling: trailCooling = newValue
+                case .depthHue: depthHue = newValue
+                case .densityRamp: densityRamp = newValue
                 default: break
                 }
             }
@@ -421,6 +434,24 @@ struct ParameterOrchestrator {
             tune: .cometSpinSeconds, calmFactor: 0.8...1.38,
             hardFactor: 0.75...1.28, buildLift: 0.08, dropLift: 0.12, breakLift: 0.15,
             wanderSeconds: 172),
+
+        // Color (ADR 0258): more of the heat and the overlaps turn to color in drops and hard
+        // music; the depth hue and the trails' cooling lean in in calm music and breakdowns.
+        Spec(
+            tune: .heatColor, calmFactor: 0.7...1.1,
+            hardFactor: 0.9...1.45, buildLift: 0.1, dropLift: 0.3, breakLift: -0.15,
+            wanderSeconds: 150),
+        Spec(
+            tune: .trailCooling, calmFactor: 0.85...1.5,
+            hardFactor: 0.7...1.2, dropLift: -0.1, breakLift: 0.15, wanderSeconds: 175),
+        Spec(
+            tune: .depthHue, calmFactor: 0.9...1.8,
+            hardFactor: 0.6...1.2, buildLift: -0.05, dropLift: 0.05, breakLift: 0.2,
+            wanderSeconds: 165),
+        Spec(
+            tune: .densityRamp, calmFactor: 0.7...1.2,
+            hardFactor: 0.9...1.6, buildLift: 0.15, dropLift: 0.3, breakLift: -0.1,
+            wanderSeconds: 140),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

@@ -153,6 +153,16 @@ struct FlockTrackTests {
         /// The piano confidence and the glints' summed light (ADR 0253).
         var piano: Float = 0
         var glint: Float = 0
+        /// The color (ADR 0258): the layers' presence (kick, hats, bass, synths), the frame
+        /// `Colorist` gave, the key's tonic, mode and confidence, the hats' rate, and whether
+        /// chain lightning struck this frame.
+        var layers = SIMD4<Float>.zero
+        var color = Colorist.Frame.neutral
+        var tonic: Int?
+        var isMinor = false
+        var keyConfidence: Float = 0
+        var hatRate: Float = 0
+        var struck = false
     }
 
     struct Marker {
@@ -325,7 +335,12 @@ struct FlockTrackTests {
                     melody: director.looks.look.palette == .melody, cut: direction.camera.cut,
                     lowOnset: lowOnset, kicked: kicked,
                     beatBegan: director.clock.beats != beats, piano: features.piano,
-                    glint: (0..<4).reduce(0) { $0 + direction.glints[4 * $1 + 2] }))
+                    glint: (0..<4).reduce(0) { $0 + direction.glints[4 * $1 + 2] },
+                    layers: director.colorist.layers.presence, color: direction.color,
+                    tonic: director.colorist.key.tonic, isMinor: director.colorist.key.isMinor,
+                    keyConfidence: director.colorist.key.confidence,
+                    hatRate: features.accents.hiHatRate,
+                    struck: (renderer?.lightning.seedPulse ?? 0) > 0.5))
             if direction.burst > 0 {
                 let reason =
                     if case .burst(let reason)? = direction.event { reason.rawValue } else { "" }
@@ -522,6 +537,7 @@ struct FlockTrackTests {
             Float(settled.filter { $0.piano >= PianoKeys.sure }.count)
                 / Float(max(settled.count, 1)) * 100,
             Float(settled.filter { $0.glint > 0 }.count) / Float(max(settled.count, 1)) * 100)
+        text += Self.colorSummary(samples, settled: settled)
         let cuts = samples.filter(\.cut).map(\.time)
         text +=
             "camera cuts \(cuts.count): "
@@ -537,6 +553,67 @@ struct FlockTrackTests {
         return text
     }
 
+    /// The color's lines of the summary (ADR 0258): when each layer first came in and how
+    /// long it was in, the hats' rate, the richness and accents, the key and how often its mode
+    /// flipped, the warmth, and the lightning's strikes.
+    static func colorSummary(_ samples: [Sample], settled: [Sample]) -> String {
+        var text = ""
+        let names = ["kick", "hats", "bass", "synths"]
+        for (index, name) in names.enumerated() {
+            let entry = samples.first { $0.layers[index] > 0.5 }
+            let share = Float(settled.filter { $0.layers[index] > 0.5 }.count)
+            text += String(
+                format: "layer %@: in from %@, in %.0f%% of the time\n", name,
+                entry.map { clock($0.time) } ?? "never", share / Float(max(settled.count, 1)) * 100)
+        }
+        let rates = settled.map(\.hatRate).filter { $0 > 0 }.sorted()
+        text += String(
+            format:
+                "hats rate (hits a second) p10 %.2f p50 %.2f p90 %.2f; at %.1f or more %.0f%%\n",
+            rates.dropFirst(rates.count / 10).first ?? 0,
+            rates.dropFirst(rates.count / 2).first ?? 0,
+            rates.dropFirst(rates.count * 9 / 10).first ?? 0, ElementLayers.hatRate,
+            Float(settled.filter { $0.hatRate >= ElementLayers.hatRate }.count)
+                / Float(max(settled.count, 1)) * 100)
+        func spread(_ name: String, _ value: (Sample) -> Float) {
+            let values = settled.map(value).sorted()
+            guard !values.isEmpty else { return }
+            func at(_ share: Double) -> Float { values[Int(Double(values.count - 1) * share)] }
+            text += String(
+                format: "%@: p5 %.2f p50 %.2f p95 %.2f\n", name, at(0.05), at(0.5), at(0.95))
+        }
+        spread("richness", \.color.richness)
+        spread("accents (summed share)") { $0.color.accents.sum() }
+        spread("warmth", \.color.warmth)
+        spread("key confidence", \.keyConfidence)
+        spread("key pull", \.color.keyPull)
+        var keys: [String: Int] = [:]
+        for sample in settled where sample.keyConfidence > 0.3 {
+            guard let tonic = sample.tonic else { continue }
+            let name = noteNames[tonic].trimmingCharacters(in: .whitespaces)
+            keys[name + (sample.isMinor ? "m" : ""), default: 0] += 1
+        }
+        let top = keys.sorted { $0.value > $1.value }.prefix(4)
+        text +=
+            "keys (confidence over 0.3): "
+            + top.map {
+                String(
+                    format: "%@ %.0f%%", $0.key,
+                    Float($0.value) / Float(max(settled.count, 1)) * 100)
+            }.joined(separator: ", ") + "\n"
+        let flips = zip(settled, settled.dropFirst()).filter {
+            $0.tonic != nil && $1.tonic != nil && $0.isMinor != $1.isMinor
+        }.count
+        let minutes = Float((settled.last?.time ?? 0) - (settled.first?.time ?? 0)) / 60
+        text += String(
+            format: "mode flips %d (%.1f a minute)\n", flips, Float(flips) / max(minutes, 1e-3))
+        let strikes = samples.filter(\.struck).map(\.time)
+        text +=
+            "lightning strikes \(strikes.count): "
+            + strikes.prefix(20).map { clock($0) }.joined(separator: ", ") + "\n"
+        return text
+    }
+
     static let noteNames = ["C ", "C#", "D ", "D#", "E ", "F ", "F#", "G ", "G#", "A ", "A#", "B "]
 
     static func clock(_ seconds: Float) -> String {
@@ -546,11 +623,11 @@ struct FlockTrackTests {
     /// Every second's values, then the director's log.
     static func timeline(_ run: Run) -> String {
         var text =
-            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  white trail share note conf mel piano glint notes\n"
+            "time     int  swell fast drive level low   hard pace drops calm  slow  BPM    lk bd top    light spread kick  lit   cntr  white trail share note conf mel piano glint K H B S rich acc  key conf warm notes\n"
         for sample in run.samples where Int(sample.time * Float(fps)) % Int(fps) == 0 {
             text += String(
                 format:
-                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %@  %.2f  %.2f  %@  %.2f %@  %.2f  %.2f  %@\n",
+                    "%@  %.2f %.2f  %.2f %.2f  %.2f  %.2f  %.2f %.2f %.2f  %.2f  %.2f  %5.1f  %@  %@  %5.2f  %+.2f  %.2f   %.2f  %@  %@  %@  %.2f  %.2f  %@  %.2f %@  %.2f  %.2f  %@  %.2f %.2f  %@ %.2f %.2f  %@\n",
                 clock(sample.time).padding(toLength: 7, withPad: " ", startingAt: 0),
                 sample.value, sample.swell, sample.fast, sample.drive, sample.level, sample.low,
                 sample.traits.hardness, sample.traits.pace, sample.traits.drops,
@@ -562,6 +639,12 @@ struct FlockTrackTests {
                 sample.trailShare,
                 sample.note.map { Self.noteNames[$0] } ?? "-", sample.confidence,
                 sample.melody ? "M" : "-", sample.piano, sample.glint,
+                (0..<4).map { sample.layers[$0] > 0.5 ? "1" : "0" }.joined(separator: " "),
+                sample.color.richness, sample.color.accents.sum(),
+                sample.tonic.map {
+                    noteNames[$0].trimmingCharacters(in: .whitespaces) + (sample.isMinor ? "m" : "")
+                }?.padding(toLength: 3, withPad: " ", startingAt: 0) ?? "-  ",
+                sample.keyConfidence, sample.color.warmth,
                 run.notes.filter {
                     $0.seconds >= Double(sample.time) - 1 && $0.seconds < Double(sample.time)
                 }

@@ -27,7 +27,7 @@ extension FlockRenderer {
         lightning.step(
             dt: dt, weight: t.float(.chainLightning), burst: direction?.burst ?? 0,
             accent: features.accents.accentStrength, pulse: features.accents.hiHatPulse,
-            orbs: orbs.orbs)
+            orbs: orbs.orbs, accentsAllowed: direction.map { director.lightsAccents($0) } ?? true)
         uniforms.lightning = SIMD4(
             lightning.strength, ChainLightning.frontCellsPerSecond, lightning.branchSeed,
             lightning.seedPulse)

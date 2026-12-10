@@ -177,7 +177,7 @@ final class FlockRenderer {
     private let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
     /// Particle lightning propagating through the grid on a drop or big accent (ADR 0266).
-    var lightning = ChainLightning()
+    var lightning = ChainLightning(seed: 1)
     var lastLightningSeeks = 0
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
@@ -245,6 +245,8 @@ final class FlockRenderer {
     /// The key, timbre and layers' color with the director off (ADR 0258): none, unless a test
     /// sets it.
     var colors = Colorist.Frame.neutral
+    /// The intensity's whiteness with the director off: none, unless a test sets it.
+    var whiteness: Float = 0
     /// The swarm's physics by the part's kind and a macro-event's shape with the director off
     /// (ADR 0259): the transition's, and none, unless a test sets them.
     var swarm = SwarmPhysics.Frame.neutral
@@ -485,7 +487,7 @@ final class FlockRenderer {
         restingShapes.startTrack(seed: seed)
         songMap = nil
         trailFlush = Self.flushSeconds
-        lightning = ChainLightning()
+        lightning = ChainLightning(seed: seed)
         swarmGrid.rest()
         orbs.resetRipples()
         director.startTrack(track, seed: seed)
@@ -495,7 +497,7 @@ final class FlockRenderer {
     /// with the map it has.
     func restartTrack() {
         guard let trackSeed else { return }
-        lightning = ChainLightning()
+        lightning = ChainLightning(seed: trackSeed)
         swarmGrid.rest()
         orbs.resetRipples()
         director.startTrack(track, seed: trackSeed)

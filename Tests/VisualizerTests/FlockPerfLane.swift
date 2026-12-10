@@ -76,14 +76,16 @@ enum FlockPerfLane {
     static let strikeFrames = 90
 
     /// For lightning, a strike forced every `strikeFrames`: the bolt's rest is started over
-    /// and the frame's accent made big and sharp, which strikes at weight 1.
+    /// and a drop's burst queues a strike, which the director's cadence doesn't hold back as
+    /// it does an accent's.
     static func excite(
         _ state: String, frame: Int, features: inout LiveFeatures, on renderer: FlockRenderer
     ) {
         guard state == "lightning", frame % strikeFrames == 0 else { return }
-        renderer.lightning = ChainLightning()
-        features.accents.accentStrength = 1
-        features.accents.hiHatPulse = 1
+        renderer.lightning = ChainLightning(seed: 1)
+        renderer.lightning.step(
+            dt: 0, weight: 1, burst: ChainLightning.bigBurst, accent: 0, pulse: 0,
+            orbs: renderer.orbs.orbs, accentsAllowed: true)
     }
 
     // MARK: The ratchet

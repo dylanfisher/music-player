@@ -400,7 +400,8 @@ enum FlockShaders {
                              bool held) {
             float vivid = amount * colorShare;
             float3 out = mix(color, white, amount - vivid);
-            out = mix(out, saturated(color), vivid) * (1.0 + vivid);
+            // A gray has no hue to turn to, so it gets no brighter.
+            out = mix(out, saturated(color), vivid) * (1.0 + (colored(color) ? vivid : 0.0));
             float3 plain = mix(color, white, amount);
             float cap = max(plain.r, max(plain.g, plain.b));
             float high = max(out.r, max(out.g, out.b));
@@ -409,18 +410,24 @@ enum FlockShaders {
 
         // The layers' color (ADR 0258): a kick on its own holds one hue, nearly gray, and the
         // elements that have come in each recolor a share of the particles, by their number.
+        // An accent is its hue at the particle's brightest channel, so a dark palette's
+        // accents stay dark and add no white, and it comes in over the last hundredth of its
+        // share, so a particle the share's edge passes doesn't switch in a frame.
         static float3 layered(float3 color, float number, constant FlockUniforms &u) {
             float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
             float3 one = hueColor(u.stir.z, 0.3);
             float3 mono = one * (luma / max(dot(one, float3(0.2126, 0.7152, 0.0722)), 1e-3));
             color = mix(mono, color, u.tint.w);
+            float bright = max(color.r, max(color.g, color.b));
             float pick = fract(number * 4783.0);
-            float edge = u.layerShare.x;
-            if (pick < edge) return hueColor(u.layerHue.x, 1.0) * 2.0;
-            edge += u.layerShare.y;
-            if (pick < edge) return hueColor(u.layerHue.y, 1.0) * 2.0;
-            edge += u.layerShare.z;
-            if (pick < edge) return hueColor(u.layerHue.z, 1.0) * 2.0;
+            float edge = 0.0;
+            for (uint layer = 0; layer < 3; layer++) {
+                edge += u.layerShare[layer];
+                if (pick < edge) {
+                    return mix(color, hueColor(u.layerHue[layer], 1.0) * bright,
+                               smoothstep(edge, edge - 0.01, pick));
+                }
+            }
             return color;
         }
 
@@ -474,11 +481,11 @@ enum FlockShaders {
             if (accent < u.tracer.z && u.tracer.y > 0.0 && colored(color)) {
                 color = saturated(color) * (1.0 + 3.0 * u.tracer.y);
             }
-            // The heat's wash can turn to color (ADR 0258); the director's whiteness and the
-            // calm's white stay white.
-            float heatWash = u.look.z * heat;
-            float wash = saturate(heatWash + u.limits.w + calmWhite);
-            float colorShare = u.tint.x * heatWash / max(heatWash + u.limits.w + calmWhite, 1e-4);
+            // The heat's wash and the intensity's whiteness can turn to color (ADR 0258); the
+            // calm's white stays white.
+            float heatWash = u.look.z * heat + u.limits.w;
+            float wash = saturate(heatWash + calmWhite);
+            float colorShare = u.tint.x * heatWash / max(heatWash + calmWhite, 1e-4);
             return washed(color, wash, colorShare, float3(1.0), true)
                 * (fade * law * (0.4 + 1.2 * speed));
         }

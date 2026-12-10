@@ -74,6 +74,19 @@ import Testing
         #expect(hardMaxShock > calmMaxShock, "shock \(hardMaxShock) vs \(calmMaxShock)")
     }
 
+    /// The color values the panel adds (ADR 0258) are the director's to move: more heat and
+    /// overlap turned to color in hard music, more depth hue and trail cooling in calm.
+    @Test func theColorValuesAreOrchestrated() throws {
+        let moved: [Tune] = [.heatColor, .trailCooling, .depthHue, .densityRamp]
+        let direction = Direction(base: TuningValues())
+        #expect(moved.allSatisfy { direction.value(of: $0) != nil })
+        func spec(_ tune: Tune) throws -> ParameterOrchestrator.Spec {
+            try #require(ParameterOrchestrator.specs.first { $0.tune == tune })
+        }
+        #expect(try spec(.heatColor).hardFactor.upperBound > spec(.heatColor).calmFactor.upperBound)
+        #expect(try spec(.depthHue).calmFactor.upperBound > spec(.depthHue).hardFactor.upperBound)
+    }
+
     @Test func zeroedPanelValuesStayZeroAndTrackChangesCrossfadeSmoothly() {
         var base = TuningValues()
         base[.alignment] = 0

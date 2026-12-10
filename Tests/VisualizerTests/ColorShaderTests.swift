@@ -151,6 +151,62 @@ import simd
         #expect(colored <= plain, "\(colored) near white against \(plain)")
     }
 
+    /// The intensity's whiteness turns to color with Heat to Color, as the heat's wash does.
+    @Test func theIntensitysWhitenessTurnsToColor() throws {
+        func run(_ share: Double) throws -> (white: Float, light: Float) {
+            let lights = try Self.renderer {
+                $0.tuning[.heat] = 0
+                $0.tuning[.heatColor] = share
+                $0.whiteness = 0.5
+            }.readLights()
+            return Self.whiteness(lights)
+        }
+        let white = try run(0)
+        let color = try run(1)
+        #expect(color.white < white.white - 0.05, "\(color) against \(white)")
+    }
+
+    /// A struck particle with no hue gets no brighter for Heat to Color: there is no color to
+    /// turn its wash to.
+    @Test func aStruckGrayParticleGetsNoBrighterForHeatToColor() throws {
+        func struck(_ share: Double) throws -> (light: Float, count: Int) {
+            let renderer = try Self.renderer {
+                $0.tuning[.saturation] = 0
+                $0.tuning[.depthHue] = 0
+                $0.tuning[.heatColor] = share
+            }
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.events.startShock(at: renderer.orbs.orbs[0].position, size: 1)
+            for _ in 0..<8 { renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands) }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let hit = try renderer.readLights().filter { $0.w > 0.2 }
+            return (hit.map { Self.rgb($0).max() }.reduce(0, +), hit.count)
+        }
+        let plain = try struck(0)
+        let colored = try struck(0.6)
+        #expect(plain.count > 100 && colored.count == plain.count, "\(plain), \(colored)")
+        #expect(colored.light < plain.light * 1.01, "\(colored.light) against \(plain.light)")
+    }
+
+    /// A layer's accent keeps the palette's brightness: on the dark tracer palette no accented
+    /// particle is brighter than it was.
+    @Test func theLayersAccentsKeepTheirPalettesBrightness() throws {
+        func lights(_ accents: SIMD3<Float>) throws -> [SIMD4<Float>] {
+            try Self.renderer {
+                $0.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .tracer)!)
+                $0.tuning[.heat] = 0
+                $0.colors.accents = accents
+            }.readLights()
+        }
+        let plain = try lights(.zero)
+        let accented = try lights(SIMD3(0.1, 0.1, 0.1))
+        let brighter = zip(plain, accented).filter {
+            Self.rgb($1).max() > Self.rgb($0).max() * 1.01 + 1e-4
+        }.count
+        #expect(brighter == 0, "\(brighter) accented particles brighter than the palette")
+    }
+
     @Test func nearParticlesAreWarmAndFarOnesCool() throws {
         func correlation(_ depthHue: Double) throws -> Float {
             let renderer = try Self.renderer {

@@ -31,6 +31,20 @@ struct Colorist {
             let keyed = KeyHue.pull(hue, toward: keyHue, share: keyPull)
             return KeyHue.pull(keyed, toward: Colorist.hue(warmth: warmth), share: warmthPull)
         }
+
+        /// `share` of the way from `self` to `other`, the hues around the wheel.
+        func mixed(toward other: Frame, share: Float) -> Frame {
+            func mix(_ a: Float, _ b: Float) -> Float { a + (b - a) * share }
+            var frame = Frame()
+            frame.keyHue = KeyHue.glide(keyHue, toward: other.keyHue, share: share)
+            frame.keyPull = mix(keyPull, other.keyPull)
+            frame.chordBend = mix(chordBend, other.chordBend)
+            frame.warmth = mix(warmth, other.warmth)
+            frame.warmthPull = mix(warmthPull, other.warmthPull)
+            frame.richness = mix(richness, other.richness)
+            frame.accents = simd_mix(accents, other.accents, SIMD3(repeating: share))
+            return frame
+        }
     }
 
     /// The hues a warm and a cool sound lean to: orange and blue.
@@ -62,6 +76,30 @@ struct Colorist {
     /// starts from the panel's hue.
     private var heardFor: Float = 0
     static let rampSeconds: Float = 8
+    /// After a restart the frames cross over from the last one shown to the new ones over
+    /// this many seconds, so a seek or a change of track moves no color in one frame.
+    static let restartSeconds: Float = 1
+    private var shown = Frame()
+    private var restartedFrom: Frame?
+    private var sinceRestart: Float = 0
+
+    /// A seek or a change of track: what was heard of the key and the layers says nothing of
+    /// what comes, so they are measured again, while the warmth and the layers' presence ease
+    /// on and the frames cross over from the last one shown.
+    mutating func restart() {
+        key = KeyHue()
+        heardFor = 0
+        layers.restart()
+        restartedFrom = shown
+        sinceRestart = 0
+    }
+
+    /// The chord's bend from the key's hue, in turns: by the sine of the gap, like
+    /// `KeyHue.pull`, so a chord across the wheel bends nothing and the sign never flips
+    /// there.
+    static func bend(_ chordHue: Float, from keyHue: Float) -> Float {
+        sin(2 * .pi * (chordHue - keyHue)) / (2 * .pi)
+    }
 
     /// The hue of a sound with `warmth`.
     static func hue(warmth: Float) -> Float {
@@ -104,8 +142,8 @@ struct Colorist {
         frame.keyPull = Self.keyReach * keyColor * key.confidence * ramp
         frame.chordBend =
             Self.chordReach * keyColor * key.confidence * key.chordConfidence
-            * KeyHue.wrapped(key.chordHue - key.hue)
-        let mode: Float = key.tonic == nil ? 0 : (key.isMinor ? -1 : 1)
+            * Self.bend(key.chordHue, from: key.hue)
+        let mode: Float = key.tonic == nil ? 0 : 1 - 2 * key.minorness
         frame.warmth = min(max(warmth + Self.modeWarmth * mode * key.confidence, 0), 1)
         frame.warmthPull = Self.warmthReach * timbreColor * ramp
         // Only a track with a kick is layered: music without one keeps its own color.
@@ -115,6 +153,13 @@ struct Colorist {
         frame.accents =
             Self.accentShare * elementColor * kick
             * SIMD3(layers.presence.y, layers.presence.z, layers.presence.w)
+        if let from = restartedFrom {
+            sinceRestart += dt
+            let x = min(sinceRestart / Self.restartSeconds, 1)
+            frame = from.mixed(toward: frame, share: x * x * (3 - 2 * x))
+            if x >= 1 { restartedFrom = nil }
+        }
+        shown = frame
         return frame
     }
 }
