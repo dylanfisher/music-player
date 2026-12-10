@@ -131,7 +131,7 @@ enum FlockFormationShaders {
 
         // What the shape library does to one particle: the springs' pull to its places, how
         // far it is bound to a shape (0 for a free one, whose separation stays whole), and what
-        // its light is multiplied by.
+        // its light is multiplied by, which comes in with the shape's weight, `u.shapeLook.w`.
         struct ShapeHold {
             float3 pull;
             float bound;
@@ -185,7 +185,7 @@ enum FlockFormationShaders {
                 hold.normal = second < 0.5 ? hold.normal : normal;
             }
             hold.bound = 1.0;
-            hold.light = mix(u.shapeLook.y, u.shapeLook.z, second);
+            hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             return hold;
         }
 

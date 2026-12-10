@@ -228,8 +228,10 @@ blur of the two (1.7% of the light nearer one shape than between them).
   to the camera, so the strip shows no seam. `shapeShade` lights a held particle by
   `2 * mix(1, |n·view|, 0.75) * mix(0.25, 1, max(n·light, 0)) * exp(-0.6 depth / R)`.
   The light (`shapeLight`) is the camera's back, turned 0.7 rad toward its upper left. The
-  shading weight `shapeLook.w` is fixed at 1: it is no panel value, since a shape without it
-  reads flat (rule 2).
+  shading's weight `shapeLook.w` is the shapes' weight, up to 1, and no panel value, since a
+  shape without it reads flat (rule 2). It brings in the light by crowding too: at full
+  strength from a fade's first frame, both had cut half a helix's light to about 0.4 at a
+  weight of 0.001.
 - **Framing and views:** the knot, the galaxy, the torus and the Möbius strip are framed
   30 to 45 degrees off their axis, a cone around it (`CameraFraming.axisAngle`), tapered
   where the axis is singular. The Möbius strip is no longer side-on. `Formation.views` lists

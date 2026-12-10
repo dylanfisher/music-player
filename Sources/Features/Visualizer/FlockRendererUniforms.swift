@@ -295,17 +295,23 @@ extension FlockRenderer {
         uniforms.shapeWeights = SIMD4(
             shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, held)
         uniforms.shapeParams = shapeParams
-        // Held particles give up their separation as the shape comes in, unless every one is
-        // held: then none is free to keep the flock from emptying the frame (ADR 0260).
-        let free = min(max((1 - held) / Self.freeToEase, 0), 1)
-        uniforms.shapeLook = SIMD4(
-            min(look.shape.shapes.weights.sum(), 1) * free,
-            look.shape.shapes.first.kind.light(share: held),
-            look.shape.shapes.second.kind.light(share: held), 1)
+        uniforms.shapeLook = Self.shapeLook(look.shape.shapes, share: held)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
         return uniforms
+    }
+
+    /// The shader's `shapeLook` for `shapes` with `share` of the flock held. Held particles give
+    /// up their separation as the shape comes in, unless every one is held: then none is free
+    /// to keep the flock from emptying the frame (ADR 0260). Their light and shading come in
+    /// with the shape too, so neither jumps on the first or the last frame of a fade.
+    static func shapeLook(_ shapes: ShapeMix, share: Float) -> SIMD4<Float> {
+        let free = min(max((1 - share) / freeToEase, 0), 1)
+        let weight = min(shapes.weights.sum(), 1)
+        return SIMD4(
+            weight * free, shapes.first.kind.light(share: share),
+            shapes.second.kind.light(share: share), weight)
     }
 
     /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's

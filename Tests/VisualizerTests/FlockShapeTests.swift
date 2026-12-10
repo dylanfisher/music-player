@@ -248,6 +248,46 @@ import simd
         #expect(plain == forced)
     }
 
+    /// Steps a ribbons renderer 60 frames, the last with a helix at `weight`, and returns the
+    /// light of the particles the Shape Share holds.
+    static func heldLight(weight: Float) throws -> [Float] {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: FlockLookTests.particles)
+        made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
+        let commands = try #require(made.makeCommandBuffer())
+        var last: FlockUniforms?
+        for frame in 0..<60 {
+            var uniforms = made.makeUniforms(
+                .untapped, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+            if frame == 59 {
+                var mix = ShapeMix(.helix)
+                mix.first.weight = weight
+                uniforms.shapeKinds = mix.kinds
+                uniforms.shapeWeights.x = weight * Float(Tune.formationPull.defaultValue)
+                uniforms.shapeLook = FlockRenderer.shapeLook(mix, share: uniforms.shapeWeights.w)
+            }
+            made.encodeStep(&uniforms, on: commands)
+            last = uniforms
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let step = try #require(last)
+        return held(try made.readLights(), step).map { max($0.x, $0.y, $0.z) }
+    }
+
+    /// A shape's light and shading come in with its weight: on a fade's first frame, at a
+    /// weight of 0.001, the particles it holds are lit within 1% of how they were at 0, not
+    /// at once by the shape's crowding and shading.
+    @Test func aShapesLightComesInWithItsWeight() throws {
+        let none = try Self.heldLight(weight: 0)
+        let first = try Self.heldLight(weight: 0.001)
+        let change = zip(none, first).map { abs($1 - $0) }.reduce(0, +)
+        let total = none.reduce(0, +)
+        #expect(total > 0)
+        #expect(change < 0.01 * total, "the held light changed by \(change / total)")
+    }
+
     /// Steps a torus knot 420 frames through `ShapeDrive`, a phrase's downbeat at frame 300,
     /// and returns the most the particles' mean speed changes in a frame after frame 240.
     /// `instant` swaps the variant at once instead.
