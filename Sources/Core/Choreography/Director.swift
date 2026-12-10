@@ -572,10 +572,11 @@ package struct Director {
             event = event ?? .look(looks.look.formation)
         }
         // With the map a look changes where a section starts, unless the drop that opens it
-        // changes it.
+        // changes it, or a field takeover, which would break a shape's showing at once, holds
+        // the picture; then a phrase within the section changes it.
         if let index = planned.entered,
             plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
-            sinceLook >= Float(Self.barBeats) * beat, !holdsShape
+            sinceLook >= Float(Self.barBeats) * beat, !holdsShape, !takenOver
         {
             changeLook(.section, over: lookEase, base: base)
             event = event ?? .look(looks.look.formation)
@@ -594,7 +595,7 @@ package struct Director {
                 let calm = traits.calm > LookDirector.calmLooks
                 changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
                 event = event ?? .look(looks.look.formation)
-            } else if holdsShape || macro.isActive || field.isActive {
+            } else if holdsShape || takenOver {
                 // A shape that hasn't shown long enough to count keeps its look, and none
                 // starts under a macro-event or a field takeover, which would break its
                 // showing at once.
@@ -627,7 +628,8 @@ package struct Director {
                     } else {
                         // With the map, a comet lands on the first phrase of an intense
                         // section, and only there: a hard track's every phrase had been
-                        // a chance of one, a dozen in a track.
+                        // a chance of one, a dozen in a track. A shape that hasn't shown
+                        // long enough to count gets a gentle event instead.
                         let opens =
                             planning && mappedPosition.map { plan!.opensSection(at: $0) } == true
                         let choices =
@@ -636,7 +638,7 @@ package struct Director {
                             : intense && !planning && !holdsShape
                                 ? Self.phraseEvents : Self.gentleEvents
                         let kind = Self.held(
-                            planning && intense && opens && lastPhrase != .comet
+                            planning && intense && opens && lastPhrase != .comet && !holdsShape
                                 ? .comet : random.pick(from: choices, avoiding: lastPhrase),
                             spin: Self.phraseSpin(looks))
                         fire(kind, why: "phrase")

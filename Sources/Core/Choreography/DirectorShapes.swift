@@ -15,6 +15,17 @@ extension Director {
             && sinceLook < Self.shapeFloorBeats * clock.beatSeconds
     }
 
+    /// The weight past which a macro-event or a field takeover hides the picture, and so
+    /// breaks a showing of a shape.
+    package static let hidingWeight: Float = 0.5
+
+    /// Whether a macro-event or a field takeover holds the picture, in or fading out past
+    /// `hidingWeight`: a look that started now would be broken as it starts.
+    var takenOver: Bool {
+        macro.isActive || field.isActive || macro.frame.weight > Self.hidingWeight
+            || field.frame.weight > Self.hidingWeight
+    }
+
     /// Steps `shapes` a frame on what the director heard and planned, writes the shapes'
     /// phase, twist, pump and spin to `direction`, and `look` with the variants it drew.
     mutating func driveShapes(

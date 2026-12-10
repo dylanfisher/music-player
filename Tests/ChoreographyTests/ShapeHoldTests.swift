@@ -18,7 +18,7 @@ import Testing
     /// from its look's start until a burst, a comet, a camera cut, a macro-event or takeover
     /// past half weight, or the next look. The last, still open, is left out.
     static func showings(
-        seconds: Double, seed: UInt32, source: (Double) -> LiveFeatures
+        seconds: Double, seed: UInt32, map: SongMap? = nil, source: (Double) -> LiveFeatures
     ) -> [Showing] {
         var director = Director(seed: seed)
         let base = TuningValues()
@@ -28,11 +28,13 @@ import Testing
         var lastSinceLook = Float.infinity
         var lastFormation = director.looks.look.formation
         for index in 0..<Int(seconds * fps) {
+            if let map, index == 0 { director.useMap(map) }
             let features = shaping.features(
                 live: source(Double(index) / fps), mode: .live,
                 smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
             let direction = director.step(
-                features: features, occupancy: nil, dt: Float(1 / fps), base: base)
+                features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                position: map == nil ? nil : Double(index) / fps)
             let formation = director.looks.look.formation
             let started = director.sinceLook < lastSinceLook || formation != lastFormation
             (lastSinceLook, lastFormation) = (director.sinceLook, formation)
@@ -68,6 +70,26 @@ import Testing
             all += Self.showings(
                 seconds: 200, seed: seed,
                 source: calm ? DirectorTests.ambient : DirectorTests.hard)
+        }
+        #expect(!all.isEmpty, "no shape was shown")
+        for showing in all {
+            #expect(
+                showing.held >= 8 * showing.beatSeconds,
+                "\(showing.formation) held \(showing.held) s, \(showing.beatSeconds) s a beat")
+        }
+    }
+
+    /// With a map of hard sections, each opening phrase a planned comet's place, the comet
+    /// gives way to a gentle event while a shape that started there holds.
+    @Test func aSectionsCometWaitsForAShapeToCount() {
+        let parts = stride(from: 0.0, to: 300, by: 28).enumerated().map {
+            SongPlanTests.Part(
+                start: $0.element, kind: $0.offset % 2 == 0 ? .main : .build, intensity: 0.9)
+        }
+        let map = SongPlanTests.map(duration: 300, parts)
+        var all: [Showing] = []
+        for seed in UInt32(1)...4 {
+            all += Self.showings(seconds: 300, seed: seed, map: map, source: DirectorTests.hard)
         }
         #expect(!all.isEmpty, "no shape was shown")
         for showing in all {

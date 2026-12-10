@@ -13,8 +13,6 @@ struct TimelineRecorder {
     static let countedBeats: Float = 8
     /// The beat a showing is counted in while no tempo is locked.
     static let restingBeatSeconds: Float = 0.5
-    /// What breaks a showing: a macro-event or takeover past this weight.
-    static let breakingWeight: Float = 0.5
     /// A shape counts as formed, with no measure of its particles, once its weight is this.
     static let formedWeight: Float = 0.9
     static let seriesPerSecond = 10.0
@@ -113,15 +111,17 @@ struct TimelineRecorder {
         }
         if var showing = open, !broken {
             if direction.burst > 0 || direction.comet > 0 || direction.camera.cut
-                || direction.macro.weight > Self.breakingWeight
-                || direction.field.weight > Self.breakingWeight
+                || direction.macro.weight > Director.hidingWeight
+                || direction.field.weight > Director.hidingWeight
             {
                 broken = true
             } else {
                 showing.held = seconds - showing.start
                 showing.beatSeconds = beat
                 let weight = direction.look.shape.shapes.weights.sum()
-                if showing.toForm == nil, formed ?? (weight >= Self.formedWeight) {
+                if showing.toForm == nil, showing.formation.shapeKind != .none,
+                    formed ?? (weight >= Self.formedWeight)
+                {
                     showing.toForm = showing.held
                 }
                 open = showing
