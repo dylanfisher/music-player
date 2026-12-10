@@ -6,20 +6,26 @@ import simd
 @testable import VisualizerCorpus
 
 /// 99u's Time on shape in a run over a real track: each showing of a shape, its seconds to form
-/// and seconds formed. A rendered run measures forming on the GPU, as the shape test does; a
-/// run without the renderer goes by the shape's weight.
+/// and seconds formed. A rendered run measures forming on the GPU, as the shape test does, and
+/// how far off the shape its held particles sit; a run without the renderer goes by the
+/// shape's weight.
 extension FlockTrackTests {
-    /// How often, in frames, a rendered run measures whether the shape has formed.
-    static let formedEvery = 30
+    /// How often, in frames, a rendered run measures whether the shape has formed: twice a
+    /// second. It waits for the GPU then, so a multiple of the frames it commits in, 30.
+    static var formedEvery: Int { max(Int(fps / 2) / 30, 1) * 30 }
     /// Every how many held particles the measure reads.
     static let formedStride = 16
 
-    /// Whether the particles the shape holds sit within the shape test's 0.15 R of their
-    /// places, with one shape up; false with none or two.
-    static func formed(_ renderer: FlockRenderer) throws -> Bool {
+    /// The shape test's bound: a shape is formed once its held particles sit this near their
+    /// places, over its radius.
+    static let formedOff: Float = 0.15
+
+    /// The mean distance of the particles the shape holds from their places, over its radius,
+    /// with one shape up; nil with none or two.
+    static func offShape(_ renderer: FlockRenderer) throws -> Float? {
         guard let step = renderer.lastStep, step.shapeWeights.x > 0, step.shapeWeights.y == 0,
             let kind = ShapeKind(rawValue: Int(step.shapeKinds.x + 0.5))
-        else { return false }
+        else { return nil }
         let (a, b, c) = ShapeLegibilityTests.frame(step)
         let held = FlockShapeTests.held(try renderer.readPositions(), step)
         var sum: Float = 0
@@ -34,20 +40,28 @@ extension FlockTrackTests {
             sum += simd_length(local - wanted)
             count += 1
         }
-        return sum / Float(max(count, 1)) < 0.15 * step.shapeWeights.z
+        return sum / Float(max(count, 1)) / step.shapeWeights.z
     }
 
     /// The summary's lines for the showings: each one's shape, start, seconds to form and
-    /// formed, and whether it held the 8 beats that count, then the counted share.
-    static func showingsSummary(_ recorder: TimelineRecorder) -> String {
+    /// formed, the median of `offShape` over it, and whether it held the 8 beats that count,
+    /// then the counted share.
+    static func showingsSummary(
+        _ recorder: TimelineRecorder, offShape: [(seconds: Double, off: Float)]
+    ) -> String {
         var text = "showings of shapes (start, to form, formed, held):\n"
         for showing in recorder.showings {
+            let offs = offShape.filter { $0.seconds >= showing.start && $0.seconds < showing.end }
+                .map(\.off).sorted()
+            let off =
+                offs.isEmpty || showing.formation.shapeKind == .none
+                ? "" : String(format: ", off %.2f R", offs[offs.count / 2])
             text += String(
-                format: "  %@ at %@: to form %@, formed %.1f s, held %.1f s%@\n",
+                format: "  %@ at %@: to form %@, formed %.1f s, held %.1f s%@%@\n",
                 showing.formation.rawValue, clock(Float(showing.start)),
                 showing.formation.shapeKind == .none
                     ? "-" : showing.toForm.map { String(format: "%.1f s", $0) } ?? "never",
-                showing.formed, showing.held, showing.counted ? "" : " (under 8 beats)")
+                showing.formed, showing.held, off, showing.counted ? "" : " (under 8 beats)")
         }
         let counted = recorder.showings.filter(\.counted).count
         text += "showings counted: \(counted) of \(recorder.showings.count)\n"

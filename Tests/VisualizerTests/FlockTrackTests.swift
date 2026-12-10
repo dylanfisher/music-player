@@ -124,6 +124,9 @@ struct FlockTrackTests {
         var speedSpreads: [Float] = []
         /// The showings of shapes, with their seconds to form and formed (99u).
         var showings = TimelineRecorder(framesPerSecond: FlockTrackTests.fps)
+        /// A rendered run's held particles' distance from their places, over the radius,
+        /// twice a second while one shape is up.
+        var offShape: [(seconds: Double, off: Float)] = []
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -154,7 +157,7 @@ struct FlockTrackTests {
         let run = try Self.direct(Self.url)
         let elapsed = Date().timeIntervalSince(started)
         let summary =
-            Self.summary(run) + Self.showingsSummary(run.showings)
+            Self.summary(run) + Self.showingsSummary(run.showings, offShape: run.offShape)
             + String(format: "run took %.1f s\n", elapsed)
         print(summary)
         try summary.write(
@@ -255,7 +258,11 @@ struct FlockTrackTests {
                     features: features, occupancy: nil, dt: Float(1 / fps), base: base,
                     position: run.map == nil ? nil : time)
             }
-            if let renderer, frame % Self.formedEvery == 0 { formed = try Self.formed(renderer) }
+            if let renderer, frame % Self.formedEvery == 0 {
+                let off = try Self.offShape(renderer)
+                if let off { run.offShape.append((time, off)) }
+                formed = off.map { $0 < Self.formedOff } ?? false
+            }
             _ = run.showings.record(
                 seconds: time, direction: direction, trace: director.trace(direction),
                 formed: formed)
@@ -901,8 +908,9 @@ struct FlockTrackTests {
             renderer.encodeStep(features: features, dt: dt, on: buffer)
             if frame % 30 == 0 {
                 buffer.commit()
-                // Waits now and then, so the GPU's counts the director hears stay recent.
-                if frame % 240 == 0 { buffer.waitUntilCompleted() }
+                // Waits now and then, so the GPU's counts the director hears stay recent, and
+                // the positions the forming measure reads are this frame's.
+                if frame % formedEvery == 0 { buffer.waitUntilCompleted() }
                 commands = renderer.makeCommandBuffer()
             }
             return (try #require(renderer.direction), nil)
