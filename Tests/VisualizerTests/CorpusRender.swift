@@ -84,7 +84,8 @@ final class CorpusRender {
         let ratio = cache.framesPerSecond / framesPerSecond
         let frames = Int(Double(cache.features.count) / ratio)
         return (0..<frames).map {
-            cache.features[min(Int((Double($0 + 1) * ratio).rounded()) - 1, cache.features.count - 1)]
+            cache.features[
+                min(Int((Double($0 + 1) * ratio).rounded()) - 1, cache.features.count - 1)]
         }
     }
 
@@ -114,7 +115,8 @@ final class CorpusRender {
             done.read.waitUntilCompleted()
             guard done.draw.error == nil, done.read.error == nil else {
                 throw CorpusError.badRender(
-                    "frame \(done.frame): \(String(describing: done.draw.error ?? done.read.error))")
+                    "frame \(done.frame): \(String(describing: done.draw.error ?? done.read.error))"
+                )
             }
             let cells = frameGrid.cells(done.grid)
             try onGrid(
@@ -138,9 +140,11 @@ final class CorpusRender {
                 }
                 let slot = drawnCount % (Self.depth + 1)
                 drawnCount += 1
-                guard let draw = renderer.makeCommandBuffer(), let read = renderer.makeCommandBuffer()
+                guard let draw = renderer.makeCommandBuffer(),
+                    let read = renderer.makeCommandBuffer()
                 else { throw CorpusError.badRender("no command buffer") }
-                renderer.secondTone = hdr(frame) ? hdrTarget.map { ($0, ClipShaders.hlgHeadroom) } : nil
+                renderer.secondTone =
+                    hdr(frame) ? hdrTarget.map { ($0, ClipShaders.hlgHeadroom) } : nil
                 renderer.encodeFrame(
                     into: target, features: heard, dt: Float(dt), headroom: 1, on: draw)
                 renderer.secondTone = nil

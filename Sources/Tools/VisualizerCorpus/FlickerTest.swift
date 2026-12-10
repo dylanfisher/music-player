@@ -53,7 +53,8 @@ enum FlickerTest {
                 before: frameSlack, after: onsetSeconds,
                 reach: { min(hitReach + weight($0), 1) }, once: true)
         case .shock:
-            return Rule(before: frameSlack, after: onsetSeconds, reach: { _ in shockReach }, once: true)
+            return Rule(
+                before: frameSlack, after: onsetSeconds, reach: { _ in shockReach }, once: true)
         case .accent:
             return Rule(
                 before: frameSlack, after: onsetSeconds, reach: { _ in accentReach }, once: true)
@@ -147,7 +148,8 @@ enum FlickerTest {
                 spans[spans.count - 1].last = last
             } else {
                 failures.append(
-                    Failure(start: start, end: uncaused[last].peak, count: last - first + 1, cells: ""))
+                    Failure(
+                        start: start, end: uncaused[last].peak, count: last - first + 1, cells: ""))
                 spans.append((first, last))
             }
         }

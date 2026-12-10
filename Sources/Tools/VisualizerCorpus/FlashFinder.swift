@@ -167,10 +167,12 @@ struct FlashFinder {
                     start: seconds[span.lowerBound], end: seconds[span.upperBound],
                     peak: seconds[peak],
                     share: min(
-                        Double(max(sum.bright, sum.count - sum.bright)) / Double(LightGrid.cells), 1),
+                        Double(max(sum.bright, sum.count - sum.bright)) / Double(LightGrid.cells), 1
+                    ),
                     left: sum.left,
                     right: sum.right, top: sum.top, bottom: sum.bottom,
-                    swing: sum.swing / Float(max(sum.count, 1)), bright: 2 * sum.bright >= sum.count))
+                    swing: sum.swing / Float(max(sum.count, 1)), bright: 2 * sum.bright >= sum.count
+                ))
             frame = last + 2
         }
         return flashes

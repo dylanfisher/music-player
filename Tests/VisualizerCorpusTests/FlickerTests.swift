@@ -54,7 +54,9 @@ struct FlickerTests {
             top: 0, bottom: 35, swing: 0.3, bright: true)
     }
 
-    static func cause(_ kind: Cause.Kind, _ start: Double, _ end: Double? = nil, _ detail: String = "")
+    static func cause(
+        _ kind: Cause.Kind, _ start: Double, _ end: Double? = nil, _ detail: String = ""
+    )
         -> Cause
     {
         Cause(start: start, end: end ?? start, kind: kind, detail: detail)
@@ -90,7 +92,8 @@ struct FlickerTests {
     @Test func aShockCoversASmallFlashOnlyAndOnlyOne() {
         let shock = Self.cause(.shock, 1, nil, "mid 0.50")
         #expect(FlickerTest.run([Self.flash(1.05, share: 0.1)], causes: [shock]).uncaused.isEmpty)
-        #expect(FlickerTest.run([Self.flash(1.05, share: 0.6)], causes: [shock]).uncaused.count == 1)
+        #expect(
+            FlickerTest.run([Self.flash(1.05, share: 0.6)], causes: [shock]).uncaused.count == 1)
         let two = FlickerTest.run(
             [Self.flash(1.03, share: 0.1), Self.flash(1.1, share: 0.1)], causes: [shock])
         #expect(two.uncaused.count == 1)

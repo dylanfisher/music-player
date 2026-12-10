@@ -98,7 +98,8 @@ final class FrameGrid {
                 function: FlockRenderer.function("reducedImage", in: library))
         } catch {
             throw VisualizerError(
-                description: "The frame grid's shaders didn't compile:\n\(error.localizedDescription)")
+                description:
+                    "The frame grid's shaders didn't compile:\n\(error.localizedDescription)")
         }
     }
 

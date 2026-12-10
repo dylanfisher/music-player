@@ -25,10 +25,12 @@ enum CorpusClips {
     /// A clip list: `id start seconds name note` a line, tab-separated, `#` for a comment.
     static func parse(_ text: String) throws -> [Request] {
         try text.split(separator: "\n").filter { !$0.hasPrefix("#") && !$0.isEmpty }.map { line in
-            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+            let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(
+                String.init)
             guard fields.count == 5, let start = Double(fields[1]), let seconds = Double(fields[2])
             else { throw CorpusError.badManifest("a clip line: \(line)") }
-            return Request(id: fields[0], start: start, seconds: seconds, name: fields[3], note: fields[4])
+            return Request(
+                id: fields[0], start: start, seconds: seconds, name: fields[3], note: fields[4])
         }
     }
 
@@ -42,9 +44,12 @@ enum CorpusClips {
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map)
         guard let hdrTarget = render.hdrTarget else { throw CorpusError.badRender("no HDR target") }
         let windows = requests.map { request in
-            (request,
-             StripPlan.frame(request.start, framesPerSecond: framesPerSecond)
-                ... StripPlan.frame(request.start + request.seconds, framesPerSecond: framesPerSecond))
+            (
+                request,
+                StripPlan.frame(
+                    request.start, framesPerSecond: framesPerSecond)...StripPlan.frame(
+                        request.start + request.seconds, framesPerSecond: framesPerSecond)
+            )
         }
         let last = windows.map(\.1.upperBound).max() ?? 0
         let lead = Int(StripPlan.leadSeconds * framesPerSecond)
@@ -53,7 +58,9 @@ enum CorpusClips {
         _ = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond),
             framesPerSecond: framesPerSecond, last: last,
-            draws: { frame in windows.contains { ($0.1.lowerBound - lead)...$0.1.upperBound ~= frame } },
+            draws: { frame in
+                windows.contains { ($0.1.lowerBound - lead)...$0.1.upperBound ~= frame }
+            },
             holds: { frame in windows.contains { $0.1 ~= frame } },
             hdr: { frame in windows.contains { $0.1 ~= frame } },
             onHeld: { frame, _ in
@@ -61,7 +68,9 @@ enum CorpusClips {
                     if open[request.name] == nil {
                         let audio = try ClipAudio(
                             file: loaded.file, start: request.start, seconds: request.seconds)
-                        func writer(_ format: ClipWriter.Format, _ suffix: String) throws -> ClipWriter {
+                        func writer(_ format: ClipWriter.Format, _ suffix: String) throws
+                            -> ClipWriter
+                        {
                             try ClipWriter(
                                 url: folder.appendingPathComponent(
                                     "\(request.name)-\(suffix).mov", isDirectory: false),
@@ -109,7 +118,8 @@ struct ClipAudio {
         guard (1...2).contains(channels) else {
             throw CorpusError.badRender("a clip takes one or two channels, not \(channels)")
         }
-        try decoder.setOutputFormat(clientFormat(rateHz: rateHz, channels: channels, integer: false))
+        try decoder.setOutputFormat(
+            clientFormat(rateHz: rateHz, channels: channels, integer: false))
         try decoder.seek(toFrame: Int64(start * rateHz))
         let frames = Int(seconds * rateHz)
         let width = channels

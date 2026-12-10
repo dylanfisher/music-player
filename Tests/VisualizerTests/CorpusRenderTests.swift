@@ -48,10 +48,13 @@ struct CorpusRenderTests {
         switch mode {
         case "sheets":
             try report(sheets(tracks, secondSeed: second), depth: "sheets", manifest: manifest)
-        case "full": try report(full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
+        case "full":
+            try report(
+                full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
         case "clips": try clips(manifest)
         case "baseline": try baseline(tracks, manifest)
-        default: Issue.record("VISUALIZER_CORPUS_RENDER is sheets, full, clips or baseline, not \(mode)")
+        default:
+            Issue.record("VISUALIZER_CORPUS_RENDER is sheets, full, clips or baseline, not \(mode)")
         }
     }
 
@@ -91,7 +94,8 @@ struct CorpusRenderTests {
 
     /// The moments to draw: those of the results folder `VISUALIZER_CORPUS_MOMENTS` names, or
     /// a fresh timeline's of the track with the loaded seed.
-    func moments(_ track: CorpusManifest.Track, loaded: CorpusRun.Loaded) throws -> [FlaggedMoment] {
+    func moments(_ track: CorpusManifest.Track, loaded: CorpusRun.Loaded) throws -> [FlaggedMoment]
+    {
         if let from = Self.environment["VISUALIZER_CORPUS_MOMENTS"] {
             let url = URL(fileURLWithPath: from, isDirectory: true)
                 .appendingPathComponent("\(track.id)/sheets/moments.tsv", isDirectory: false)
@@ -138,7 +142,8 @@ struct CorpusRenderTests {
 
     func clips(_ manifest: CorpusManifest) throws {
         let list = try #require(
-            Self.environment["VISUALIZER_CORPUS_CLIPS"], "VISUALIZER_CORPUS_CLIPS names a clip list")
+            Self.environment["VISUALIZER_CORPUS_CLIPS"], "VISUALIZER_CORPUS_CLIPS names a clip list"
+        )
         let requests = try CorpusClips.parse(
             String(contentsOf: URL(fileURLWithPath: list, isDirectory: false), encoding: .utf8))
         let out =
@@ -146,7 +151,9 @@ struct CorpusRenderTests {
                 $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
             } ?? Self.results.appendingPathComponent("clips", isDirectory: true)
         let hash = try FeatureCache.sourceHash()
-        let ids = requests.map(\.id).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let ids = requests.map(\.id).reduce(into: [String]()) {
+            if !$0.contains($1) { $0.append($1) }
+        }
         for track in try manifest.tracks(ids) {
             let started = Date()
             let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
@@ -157,8 +164,11 @@ struct CorpusRenderTests {
                     format: "visualizer corpus clips %@: %d clips in %.1f s", track.id, mine.count,
                     Date().timeIntervalSince(started)))
         }
-        try (requests.map { "\($0.name)-sdr.mov, \($0.name)-hdr.mov: \($0.id) at "
-            + ContactSheet.clock($0.start) + ", \(Int($0.seconds)) s. \($0.note)" }
+        try
+            (requests.map {
+                "\($0.name)-sdr.mov, \($0.name)-hdr.mov: \($0.id) at "
+                    + ContactSheet.clock($0.start) + ", \(Int($0.seconds)) s. \($0.note)"
+            }
             .joined(separator: "\n") + "\n").write(
                 to: out.appendingPathComponent("index.txt", isDirectory: false), atomically: true,
                 encoding: .utf8)
@@ -218,7 +228,8 @@ struct CorpusRenderTests {
         let definitions = Scorecard.picture.filter { $0.prefix == prefix }
         var rows = Dictionary(uniqueKeysWithValues: rendered.map { ($0.id, $0.row) })
         let nearest = Scorecard.nearest(
-            Dictionary(uniqueKeysWithValues: rendered.compactMap { r in r.descriptors.map { (r.id, $0) } }),
+            Dictionary(
+                uniqueKeysWithValues: rendered.compactMap { r in r.descriptors.map { (r.id, $0) } }),
             prefix: prefix)
         for (id, row) in nearest.rows { rows[id]?.merge(row) { $1 } }
         let characters = Dictionary(

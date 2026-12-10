@@ -110,10 +110,12 @@ struct ClipWriterTests {
     }
 
     @Test func theSecondTonePassDrawsTheSameFrameAtAnotherHeadroom() throws {
-        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 20_000)
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 20_000)
         let sdr = try renderer.makeTarget(width: 160, height: 90)
         let hdr = try renderer.makeTarget(width: 160, height: 90)
-        let loud = LiveFeatures(bands: SIMD16(repeating: 0.9), level: 0.9, onsets: .zero, isTapped: true)
+        let loud = LiveFeatures(
+            bands: SIMD16(repeating: 0.9), level: 0.9, onsets: .zero, isTapped: true)
         for step in 0..<30 {
             let commands = try #require(renderer.makeCommandBuffer())
             renderer.secondTone = step == 29 ? (hdr, ClipShaders.hlgHeadroom) : nil
@@ -122,8 +124,10 @@ struct ClipWriterTests {
             commands.waitUntilCompleted()
         }
         func brightest(_ pixels: [Float]) -> Float {
-            stride(from: 0, to: pixels.count, by: 4).map { max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2]) }
-                .max() ?? 0
+            stride(from: 0, to: pixels.count, by: 4).map {
+                max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2])
+            }
+            .max() ?? 0
         }
         let low = try brightest(renderer.pixels(of: sdr))
         let high = try brightest(renderer.pixels(of: hdr))

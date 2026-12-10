@@ -124,7 +124,9 @@ struct PictureDescriptors: Equatable, Codable {
     static func mean(_ frames: [PictureDescriptors]) -> PictureDescriptors? {
         guard let first = frames.first else { return nil }
         var sums = [Double](repeating: 0, count: first.values.count)
-        for frame in frames { for (index, value) in frame.values.enumerated() { sums[index] += value } }
+        for frame in frames {
+            for (index, value) in frame.values.enumerated() { sums[index] += value }
+        }
         return PictureDescriptors(values: sums.map { $0 / Double(frames.count) })
     }
 

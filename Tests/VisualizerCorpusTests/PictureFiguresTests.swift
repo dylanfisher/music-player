@@ -38,14 +38,20 @@ struct PictureFiguresTests {
     }
 
     @Test func flickerIsTheLightsPowerFrom3To30Hertz() {
-        let flicker = Self.curve(1200) { 0.2 + 0.05 * Float(sin(2 * .pi * 10 * Double($0) / Self.fps)) }
+        let flicker = Self.curve(1200) {
+            0.2 + 0.05 * Float(sin(2 * .pi * 10 * Double($0) / Self.fps))
+        }
         #expect(flicker.flickerShare > 0.9)
-        let swell = Self.curve(1200) { 0.2 + 0.05 * Float(sin(2 * .pi * 0.5 * Double($0) / Self.fps)) }
+        let swell = Self.curve(1200) {
+            0.2 + 0.05 * Float(sin(2 * .pi * 0.5 * Double($0) / Self.fps))
+        }
         #expect(swell.flickerShare < 0.1)
     }
 
     /// Onsets twice a second, and a motion curve that peaks `delay` frames after each.
-    static func pulses(delay: Int, frames: Int = 1200) -> (motion: [Float], curve: [Float], starts: [Int]) {
+    static func pulses(delay: Int, frames: Int = 1200) -> (
+        motion: [Float], curve: [Float], starts: [Int]
+    ) {
         var features = [LiveFeatures](
             repeating: LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true),
             count: frames)
@@ -80,12 +86,14 @@ struct PictureFiguresTests {
     }
 
     /// RGBA floats, `width` by `height`, from `color(x, y)`.
-    static func pixels(_ width: Int, _ height: Int, _ color: (Int, Int) -> SIMD3<Float>) -> [Float] {
+    static func pixels(_ width: Int, _ height: Int, _ color: (Int, Int) -> SIMD3<Float>) -> [Float]
+    {
         var pixels = [Float](repeating: 1, count: width * height * 4)
         for y in 0..<height {
             for x in 0..<width {
                 let c = color(x, y)
-                pixels.replaceSubrange((4 * (y * width + x))..<(4 * (y * width + x) + 3), with: [c.x, c.y, c.z])
+                pixels.replaceSubrange(
+                    (4 * (y * width + x))..<(4 * (y * width + x) + 3), with: [c.x, c.y, c.z])
             }
         }
         return pixels
@@ -147,7 +155,8 @@ struct PictureFiguresTests {
         let rows = ContactSheet.perPage / ContactSheet.columns
         #expect(
             pages[0].height
-                == ContactSheet.titleHeight + rows * (ContactSheet.thumbHeight + ContactSheet.labelHeight))
+                == ContactSheet.titleHeight + rows
+                * (ContactSheet.thumbHeight + ContactSheet.labelHeight))
         #expect(
             pages[1].height
                 == ContactSheet.titleHeight + (ContactSheet.thumbHeight + ContactSheet.labelHeight))

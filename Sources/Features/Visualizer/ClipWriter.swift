@@ -16,18 +16,23 @@ final class ClipWriter {
         case sdr, hdr
 
         var pixelFormat: OSType {
-            self == .sdr ? kCVPixelFormatType_32BGRA : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
+            self == .sdr
+                ? kCVPixelFormatType_32BGRA : kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange
         }
 
         /// The tags the writer puts on the track, and the frames carry.
         var color: (primaries: String, transfer: String, matrix: String) {
             switch self {
             case .sdr:
-                (AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2,
-                 AVVideoYCbCrMatrix_ITU_R_709_2)
+                (
+                    AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2,
+                    AVVideoYCbCrMatrix_ITU_R_709_2
+                )
             case .hdr:
-                (AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunction_ITU_R_2100_HLG,
-                 AVVideoYCbCrMatrix_ITU_R_2020)
+                (
+                    AVVideoColorPrimaries_ITU_R_2020, AVVideoTransferFunction_ITU_R_2100_HLG,
+                    AVVideoYCbCrMatrix_ITU_R_2020
+                )
             }
         }
 

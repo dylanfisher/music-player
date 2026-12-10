@@ -41,7 +41,9 @@ enum CorpusFull {
             imageEvery: every,
             onGrid: { grid in
                 picture.add(grid.grid, seconds: grid.seconds)
-                if grid.seconds > settleSeconds { picture.add(gpuMilliseconds: grid.gpuMilliseconds) }
+                if grid.seconds > settleSeconds {
+                    picture.add(gpuMilliseconds: grid.gpuMilliseconds)
+                }
                 if let image = grid.image {
                     picture.add(
                         PictureDescriptors(
@@ -75,10 +77,11 @@ enum CorpusFull {
         let flicker = result.flicker
         var byCause: [String: Int] = [:]
         for match in flicker.matches {
-            let kind = match.cause.map { cause -> String in
-                let words = cause.split(separator: " ")
-                return words.first == "strobe" ? "strobe on \(words[2])" : String(words[0])
-            } ?? "none"
+            let kind =
+                match.cause.map { cause -> String in
+                    let words = cause.split(separator: " ")
+                    return words.first == "strobe" ? "strobe on \(words[2])" : String(words[0])
+                } ?? "none"
             byCause[kind, default: 0] += 1
         }
         var text = String(format: "%.1f s rendered\n\nflashes by cause:\n", seconds)
@@ -107,7 +110,8 @@ enum CorpusFull {
             f.peak, f.lag * 1000, f.onsetsMoved, f.movesOnset)
         if let null = result.null {
             text += String(
-                format: "the null (another track's onsets): r %.3f at %+.0f ms; onsets moved %.2f, peaks on an onset %.2f\n",
+                format:
+                    "the null (another track's onsets): r %.3f at %+.0f ms; onsets moved %.2f, peaks on an onset %.2f\n",
                 null.peak, null.lag * 1000, null.onsetsMoved, null.movesOnset)
         }
         return text

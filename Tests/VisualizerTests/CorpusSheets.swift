@@ -132,12 +132,14 @@ enum CorpusSheets {
                     drawnLooks[still.still] ?? "-", still.moment.look,
                     still.moment.section, still.moment.leads,
                 ].joined(separator: "\t") + "\n"
-            try writeStrip(still, name: name, thumbs: thumbs, grids: grids, title: title,
+            try writeStrip(
+                still, name: name, thumbs: thumbs, grids: grids, title: title,
                 framesPerSecond: framesPerSecond, folder: folder)
         }
         for (page, image) in try ContactSheet.pages(sheet, title: title).enumerated() {
             try StillImage.writePNG(
-                image, to: folder.appendingPathComponent("sheet-\(page + 1).png", isDirectory: false))
+                image,
+                to: folder.appendingPathComponent("sheet-\(page + 1).png", isDirectory: false))
         }
         try index.write(
             to: folder.appendingPathComponent("stills.tsv", isDirectory: false), atomically: true,
@@ -171,7 +173,10 @@ enum CorpusSheets {
         for frame in still.drawn.dropFirst() {
             guard let now = grids[frame], let before = grids[frame - 1] else { continue }
             motion.append(
-                (Double(frame) / framesPerSecond, now.change(from: before) * Float(framesPerSecond / 60)))
+                (
+                    Double(frame) / framesPerSecond,
+                    now.change(from: before) * Float(framesPerSecond / 60)
+                ))
         }
         func images(_ frames: [Int]) throws -> [CGImage] {
             try frames.map {
