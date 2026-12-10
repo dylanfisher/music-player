@@ -550,6 +550,89 @@ cross product and its length, the same uniform planes and phases. It would save 
 sine and cosine and two square roots a particle, a few hundredths of a ms where all of the
 noise measures 0.11 to 0.21 in the states that circle, under the lane's 0.2 ms or 2%, so it wasn't made.
 
+### The lane's second round: the tiles, the splat and the last pass (2026-12-10)
+
+The baseline at e8bc3483, three runs, matched the recorded one within 0.01 ms (one takeover run
+at 3456×2234 was 0.38 ms slow). Nothing in this round was kept, so it stands. Each experiment
+below is against it, three runs a side, on mbp2021, 2M particles, GPU mean ms at 3456×2234 and
+5120×2880.
+
+1. Dropped: 512 threads a tile in place of 256, for every tile kernel. The particles' raster
+   took 0.10 to 0.24 ms longer, the slow trails' raster 0.10 to 0.19 less: hard +0.11 and
+   +0.19, burst +0.13 and +0.24, calm -0.05 and -0.16.
+2. Dropped: each raster's threads of its own, 128 for the particles and 512 for the trails.
+   The particles' raster 1.30 to 1.52 ms in hard (+0.28 and +0.33 the frame), less in calm and
+   macro; 256 suits the particles. 1024 for the trails was slower than 256 (1.43 to 1.78 ms
+   in calm). The trails' best, 512, saves 0.10 to 0.19 ms in calm alone.
+3. Dropped: the slow trails' raster skipping a tile that held nothing and gets no segment,
+   each tile's flag kept from frame to frame. Calm +0.35 and +0.40 with the flag set by every
+   pixel holding light, +0.21 and +0.16 with one store a SIMD group: in calm the faint trails
+   reach nearly every tile, so little is skipped and the check costs.
+4. Dropped: one atomic for each SIMD group's lines in the same tile, in the bins and the lists.
+   The bins 0.71 to 2.01 ms and the lists 0.73 to 2.91 in hard: the particles sit in no order,
+   so a group's lines rarely share a tile and the loop runs once a lane. The tiles' atomics
+   weren't contended; their scattered reads bound them.
+5. Dropped: the drawn lines packed by the bin, one atomic a SIMD group, and the list's kernel
+   run over them alone by an indirect dispatch the scan sizes. 0.01 to 0.04 ms off: nearly
+   every line is drawn.
+6. Dropped: the orbs' lens, core and burst terms skipped where their exponent is past 88 and
+   the exp 0 in float, and the burst's rays (an atan2 and a cosine) skipped past its ring. The
+   picture to the bit (a checksum of 120 frames with four orbs and bursts), but the last pass
+   0.09 to 0.23 ms slower: the branches cost more than the exps they skip.
+
+What bounds the splat and the last pass, from one run each with a part taken out:
+
+- The splat takes half the time with half the points (1.89 to 1.01 ms in hard, 1.94 to 0.97
+  in macro): it's bound by its points, not a fixed cost, so only fewer points or points in
+  order would make it cheaper, and neither keeps the picture without the sort below.
+- The last pass reading the tiles' scene and writing it, and nothing else, takes 0.27 to 0.58
+  ms of its 0.83 to 1.85. Without the orbs' loop it takes 0.47 to 0.98: the orbs' halos,
+  cores and lens, over the 16 radii each orb draws, cost 0.5 ms at 3456×2234 and 0.95 at
+  5120×2880 in hard, burst and lightning, the rest the trails, the roll-off and the count of
+  white.
+
+**A design note: the particles sorted by cell.** Not built; for the owner to schedule.
+
+*What it would gain.* The steer pass's grid reads, the tiles' gathers and the splat's blends
+all miss the cache because the particles sit in the buffers in no spatial order. Sorting the
+same particles by cell (a CPU sort in the lane, `VISUALIZER_PERF_STEER_OFF=sorted`) took off the
+steer pass, 120 frames from the same particles, at 3456×2234: calm 1.26 ms, takeover 0.76,
+macro 0.50, hard, burst and lightning about none at the rebased tree (the circling flock is
+already tight there); before this round's changes 0.7 to 2.6 ms in every state. The tiles
+would gain too (a SIMD group's lines in the same few tiles, the raster's gathers close), but
+not measured: the experiments on them here found no cost in their atomics and the bins
+themselves bound by their scattered reads.
+
+*What it needs.* Each particle's index stands for its identity today:
+- its noise heading and circle (`jitterOf`: `hash(id)`), a burst's way (`blastWay`) and its
+  place on a shape (`shapeNumbers(id)`);
+- the sprites, the first `spriteCount` particles in a takeover's morph, and the trailing
+  share, a range from `trailStart`;
+- the splat's sample, every `splatStride`-th particle;
+- a count change, which keeps the first particles.
+
+`positions.w` already holds a random number of each particle's own that moves with it (its
+number, read for its species, its layer, its accents, its speed and the trails); `previous.w`
+is a copy of it, written each step and read by nothing. An identity kept there instead (the seed's index, as bits) would take `id`'s place in
+the hashes and the shape places, so the motion stays exactly what it is. The ranges need it
+too: sorted, the first `spriteCount` particles are a region of the flock, not a sample. A
+sprite and the trailing share would be picked by the identity (`identity < spriteCount`, as a
+test in the sprite and trail kernels over all particles, or a list the sort writes); the
+splat's stride stays fair (a stride through sorted particles is an even sample of space); a
+count change would have to drop by identity, not by place.
+
+*Where and what it costs.* A counting sort on the GPU every N frames, after the steer pass:
+a histogram of the 262,144 cells (the splat's atlas counts only the sample, so its own atomics
+over every particle), a scan of the cells (one kernel, as the tiles' scan, or a few groups),
+and a scatter of the four buffers (positions, velocities, previous, lights: 56 bytes a
+particle, 112 MB read and 112 MB written at 2M, about 0.6 ms on the M1 Max's bandwidth, 1 ms
+with the atomics), into a second set of buffers that then swap. A cell is 0.05 world units;
+the order that matters is a SIMD group's, 32 neighbours in a few cells, and how fast it decays
+as the particles move isn't measured. Every 8 frames the sort would cost about 0.12 ms a frame; the gain above, if most of it holds between
+sorts, is 0.5 to 1.3 ms in calm, takeover and macro. The first step would be to measure how
+fast the gain decays, sorting once in the lane and timing the steer pass 8, 16 and 32 frames
+after.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
