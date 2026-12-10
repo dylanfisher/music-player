@@ -153,10 +153,12 @@ final class SongMapBuilder {
         // The flux of a click peaks in the hop where the click is a quarter of the window from
         // its end, where the Hann window rises fastest.
         let hopSeconds = Double(LiveAnalyzer.hopSamples) / rateHz
+        // The last hops' windows reach past the decoded audio, so a grid can end on a beat
+        // after the song, which a map can't hold.
         let beats = BeatGrid.find(
             lowFlux: lowFlux,
             firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
-            hopSeconds: hopSeconds)
+            hopSeconds: hopSeconds)?.ending(by: durationSeconds)
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
         let sections = SectionFinder.sections(
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,

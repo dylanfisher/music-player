@@ -55,6 +55,13 @@ package struct BeatGrid: Sendable, Equatable, Codable {
 
     package func seconds(ofBeat index: Int) -> Double { firstSeconds + Double(index) * beatSeconds }
 
+    /// The grid without its beats after `seconds`; nil when none is left.
+    func ending(by seconds: Double) -> BeatGrid? {
+        var grid = self
+        grid.count = min(count, Int(((seconds - firstSeconds) / beatSeconds).rounded(.down)) + 1)
+        return grid.count > 0 ? grid : nil
+    }
+
     /// The beat nearest `seconds`, within the grid.
     package func nearestBeat(to seconds: Double) -> Int {
         min(max(Int(((seconds - firstSeconds) / beatSeconds).rounded()), 0), count - 1)

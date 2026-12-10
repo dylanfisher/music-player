@@ -419,3 +419,12 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     #expect(abs(sections[2].startSeconds - 36.0) <= 1.0, "drop start: \(sections[2].startSeconds)")
     #expect(sections[2].preDropRestSeconds == nil)
 }
+
+/// The last hops' windows reach past the audio, so a fitted grid can end on a beat after the
+/// song; the map keeps only the beats within it, so it reads back.
+@Test func aGridEndsByTheSongsEnd() throws {
+    let grid = BeatGrid(firstSeconds: 0.5, beatSeconds: 0.5, count: 10, confidence: 1)
+    #expect(grid.ending(by: 4.99)?.count == 9)
+    #expect(grid.ending(by: 6)?.count == 10)
+    #expect(grid.ending(by: 0.4) == nil)
+}
