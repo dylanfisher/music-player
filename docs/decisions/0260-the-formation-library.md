@@ -27,24 +27,36 @@ in two waves: wave 1 builds the path and seven geometric shapes, wave 2 the audi
   between two geometric looks keeps the axis and spacing.
 - Three uniforms at the end of `FlockUniforms` and its Metal twin, in the same order:
   `shapeKinds` (x, y the first entry's kind and variant, z, w the second's), `shapeWeights`
-  (x, y the two weights times Formation Pull, the ambience's formation pull and the shapes'
-  give, below; z the shapes' radius R, `0.6 * sphereRadius`; w unused) and `shapeParams`
-  (x phase, y twist, z pump, w spin).
-- The shapes' give: `form`'s factor has the rings' give, which weakens their pull to 0.3 as the
-  occupancy falls toward the clump line, so the flock spreads back before the director
-  unclumps it. The shapes' curves are as thin as the rings, and held under hard techno five of
-  them set off the director's unclump comet 3 to 7 times in 150 s
-  (`hardTechnoStaysTightWithoutCollapsing`, 2 at most), so their pull gives the same way
-  (`FlockRenderer.ringsGive` with the shapes' total weight for the rings' share). The count
-  that moves it comes twice a second, so the renderer eases it (`shapeGive`, over
-  `occupancySeconds`); unsmoothed, its steps moved the particles' mean speed by 0.02 in a frame.
-- `shapePull(p, number, u)` (`FlockFormationShaders.swift`, interpolated into `FlockShaders`
+  (x, y the two weights times Formation Pull and the ambience's formation pull; z the shapes'
+  radius R, `0.6 * sphereRadius`; w unused) and `shapeParams` (x phase, y twist, z pump,
+  w spin).
+- A held shape is no clump. Its curves and shells are thin, so its occupancy falls under the
+  director's clump line (`clumpOccupancy`, 0.1): held at full pull the shapes sit at 0.07 to 0.10
+  with no music, and on hard techno five of them set off the unclump comet 3 to 7 times in
+  150 s (`hardTechnoStaysTightWithoutCollapsing` allows 2). A first fix weakened their pull near
+  the line as the rings' is, but that held every shape at about half pull in the app (the
+  occupancy settled at the line). Instead the director's clump line is lowered by the shapes'
+  weight, `clumpOccupancy * (1 - weight)`: a shape holds each particle to its own place, so the
+  flock can't clump but onto the shape. The shapes run at full pull.
+- `shapePull(p, id, u)` (`FlockFormationShaders.swift`, interpolated into `FlockShaders`
   beside the swarm's source) returns at once when both weights are 0, so no shape costs
   anything while none is up (rule 2). Otherwise each slot with weight is a spring from the
   particle to its own place on the shape, `weight * (target - p)`, worked out by `shapeDelta`
-  in the frame of the formations' axis from the four hashes of the particle's number that
-  `macroTarget` uses. The steer kernel adds it right after `formationPull` and before a
-  macro-event scales the steering down, so a macro-event still wins (rule 3).
+  in the frame of the formations' axis. The steer kernel adds it right after `formationPull`
+  and before a macro-event scales the steering down, so a macro-event still wins (rule 3).
+- Places come from the particle's index, not its stored number. The number is a 32-bit float
+  hash in 0 to 1, and the first build took four `fract(number * k)` of it: all four are one
+  scalar's, so the (x, y) pairs lie along one wound line, and `fract(number * 1091.3)` keeps
+  about 13 of its 24 bits. `shapeNumbers(id)` gives x and y from the R2 low-discrepancy
+  sequence of the index in 32-bit fixed point, which keeps every bit at any count and covers a
+  shape evenly (in 64 by 64 cells at 2 million the fullest holds under 3% more than the
+  emptiest), and z and w from the shader's integer hash for the jitter. The maps are even by
+  area or length: the sphere and the galaxy's disk already were; the torus spreads its tube's
+  angle by `shapeEven`, a Newton inversion of `t + k sin(t)` with k the tube's ratio 0.2 / 0.55,
+  so the longer outer side holds more; the knot spreads by length the same way, its speed
+  taken as `s0 + s1 cos(q t)` (within 3% for the five knots); the Möbius strip spreads across
+  its width by the closed form for a density linear in it. Rule 16's other parts (Shape Share,
+  the wipe crossfade, the depth cue, the views) are the next step.
 - The shapes, R the radius: a helix of 2 or 3 strands of radius 0.32 R along 2.2 R of the axis,
   turned by the twist along its length; a torus knot, (p, q) from the table (2,3), (3,2), (2,5),
   (3,4), (3,5), on a tube of 0.22 R about a core of 0.5 R; a spiral galaxy of 2 to 4 arms out to
@@ -136,14 +148,23 @@ strength is Formation Pull, which the director already moves.
   its uniforms at weight 0, give the same positions to the bit. New looks change which looks the
   director picks for a seed, so a test that leaned on seed 1's look at 4 s (`PianoKeysTests`'
   struck note, which a thin helix left with no particles at the key's place) now fixes a field.
-- Each shape takes the flock to a mean of 0.11 to 0.19 R from the particles' own places, against
-  1.25 to 1.32 R for the ribbons (the tunnel's radial measure: 0.11 R against 0.48 R), measured
-  at 65,536 particles after 10 s with the director off. The spec
-  asked for 0.15 R. The helix, knot, galaxy and Möbius strip miss it because the flock's
-  separation holds each cell near its settling density, which a thin curve can't hold, so it
-  pushes particles off their places against the spring: with Separation at 0 the helix sits
-  0.047 R off and the galaxy 0.051 R. The test's bound is 0.2 R. Raising Formation Pull to 120
-  only brings the helix to 0.12 R.
+- Each shape takes the flock to a mean distance from the particles' own places, measured at
+  65,536 particles after 10 s, director off, a command buffer a frame with the occupancy fed
+  back as the app runs: helix 0.182 R, torus knot 0.160 R, galaxy 0.187 R, sphere 0.137 R,
+  torus 0.134 R, Möbius strip 0.179 R, tunnel 0.134 R (wall and nearest ring), against 1.26 to
+  1.32 R for the ribbons. The spec asks 0.15 R. Four miss it, because the flock's separation
+  holds each cell near its settling density, which a thin curve can't hold, and pushes the
+  particles off their places. Easing each particle's separation by its shape weight was tried
+  (a `shapeShare` uniform, `flock.x * (1 - share)`): the shapes then sit 0.029 to 0.051 R off,
+  but their occupancy falls to 0.009 to 0.039, and under hard techno the shapes' mean
+  occupancy is 0.07 to 0.11, so `hardTechnoStaysTightWithoutCollapsing`, which asks every
+  formation for the ribbons' 0.12 and few samples under 0.05, fails for six of them. Halfway
+  (`1 - 0.5 share`) the shapes sit 0.11 to 0.16 R off at 0.05 to 0.09; three quarters 0.08 to
+  0.12 R at 0.03 to 0.07. The two can't both hold, so the separation stays whole and the shape
+  test's bound stays 0.2 R until the orchestrator settles it; Legibility's Shape Share, which
+  leaves part of the flock free, should raise the occupancy and let the separation ease.
+- The tunnel's particles sit at 0.59 of the distance from the scrolled rings that they sit
+  from rings half a spacing off, and drift toward the camera from either side.
 - A variant crossfade on the GPU moves the particles' mean speed by at most 0.0022 a frame,
   against 0.012 for the same change made at once.
 - GPU time, 1920x1080, the hard state, director on, mean (p95) of 240 frames:

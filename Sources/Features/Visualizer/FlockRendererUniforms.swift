@@ -267,16 +267,8 @@ extension FlockRenderer {
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
-        // The shapes' curves are as thin as the rings, so their pull gives near the clump line
-        // the same way, eased, since the count that moves it comes twice a second.
-        if dt > 0 {
-            let give = Self.ringsGive(
-                occupancy: occupancy, clumped: base.float(.clumpOccupancy),
-                rings: look.shape.shapes.weights.sum())
-            shapeGive += (give - shapeGive) * (1 - exp(-dt / Self.occupancySeconds))
-        }
         let shapeWeights =
-            look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull * shapeGive
+            look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
         uniforms.shapeWeights = SIMD4(
             shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, 0)
         uniforms.shapeParams = shapeParams
@@ -314,8 +306,7 @@ extension FlockRenderer {
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to
-    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape, or for
-    /// the shape library's pull the shapes' weight (ADR 0260).
+    /// `ringsLeast` as the occupancy falls to it, by the share of rings in the shape.
     static func ringsGive(occupancy: Float?, clumped: Float, rings: Float) -> Float {
         guard let occupancy, clumped > 0 else { return 1 }
         let room = min(max((occupancy - clumped) / (Self.ringsRoom * clumped), 0), 1)

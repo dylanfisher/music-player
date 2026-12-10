@@ -534,7 +534,9 @@ struct Director {
         }
         // A calm haze's banks gather the flock on purpose; they aren't a clump to loosen.
         let banked = ambience.frame.settle > 1 + (Ambience.bankSettle - 1) / 2
-        if let occupancy, occupancy < base.float(.clumpOccupancy), !banked, dt > 0 {
+        // A shape holds each particle to its own place on it: thin as it is, that is no clump.
+        let clumpLine = base.float(.clumpOccupancy) * max(1 - looks.shape.shapes.weights.sum(), 0)
+        if let occupancy, occupancy < clumpLine, !banked, dt > 0 {
             clumpedFor += dt
         } else if dt > 0 {
             clumpedFor = 0

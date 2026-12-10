@@ -719,7 +719,7 @@ enum FlockShaders {
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered;
             acceleration += formationPull(p, pick, u);
-            acceleration += shapePull(p, stored.w, u);
+            acceleration += shapePull(p, id, u);
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it.
             if (u.macro.x > 0.0) {

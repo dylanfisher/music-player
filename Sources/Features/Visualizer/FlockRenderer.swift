@@ -201,8 +201,6 @@ final class FlockRenderer {
     var direction: Direction?
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
-    /// What the shape library's pull is multiplied by near the clump line, eased (ADR 0260).
-    var shapeGive: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
     private var shocks = [Shock](repeating: .none, count: FlockEvents.shockCount)
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)

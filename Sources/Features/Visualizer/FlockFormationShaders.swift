@@ -1,7 +1,7 @@
 /// The shape library's pull in Metal (ADR 0260), which `FlockShaders` puts beside the swarm's
 /// functions. One function serves every 99u formation: a spring from each particle to its own
-/// place on up to two shapes, by its own number, at the weights in `u.shapeWeights`. At weight
-/// 0 it returns at once, so no shape costs anything while none is up.
+/// place on up to two shapes, by its index, at the weights in `u.shapeWeights`. At weight 0 it
+/// returns at once, so no shape costs anything while none is up.
 enum FlockFormationShaders {
     static let source = """
         constant float shapeTau = 6.2831853;
@@ -11,9 +11,30 @@ enum FlockFormationShaders {
             float2(3.0, 5.0)
         };
 
+        // A particle's four numbers for its place on a shape, from its index: x and y the R2
+        // low-discrepancy pair, so the places cover a shape evenly where independent hashes
+        // would clump, worked in 32-bit fixed point so they keep every bit at any count; z and
+        // w independent hashes for the jitter.
+        static float4 shapeNumbers(uint id) {
+            uint2 r2 = uint2(2147483648u + id * 3242174889u, 2147483648u + id * 2447445414u);
+            return float4(float2(r2 >> 8u) * (1.0 / 16777216.0), random01(id * 7u + 201u),
+                          random01(id * 7u + 202u));
+        }
+
+        // The t in 0 to 2π where t + k sin(m t) / m reaches 2π u: an even spread, by length or
+        // by area, along a curve or around a tube whose density goes as 1 + k cos(m t).
+        static float shapeEven(float u, float k, float m) {
+            float target = shapeTau * u;
+            float t = target;
+            for (int step = 0; step < 4; step++) {
+                t -= (t + k * sin(m * t) / m - target) / (1.0 + k * cos(m * t));
+            }
+            return t;
+        }
+
         // How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
-        // the axis `a`, `b`, `c`: `h` is the particle's four hashes, `u.shapeWeights.z` the
-        // shape's radius, `u.shapeParams` the phase, twist, pump and spin the music moves.
+        // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
+        // radius, `u.shapeParams` the phase, twist, pump and spin the music moves.
         static float3 shapeDelta(uint kind, float variant, float3 p, float4 h, float3 a,
                                  float3 b, float3 c, constant FlockUniforms &u) {
             float R = u.shapeWeights.z;
@@ -29,15 +50,19 @@ enum FlockFormationShaders {
                 float r = 0.32 * R + 0.04 * R * (h.z - 0.5);
                 target = float3(x, r * cos(angle), r * sin(angle));
             } else if (kind == 2u) {
-                // Torus knot: the (p, q) the variant indexes, on a tube about the torus's core.
+                // Torus knot: the (p, q) the variant indexes, on a tube about the torus's core,
+                // even along its length, whose speed goes nearly as s0 + s1 cos(q t).
                 float2 knot = shapeKnots[clamp(int(variant + 0.5), 0, 4)];
-                float along = shapeTau * h.x;
+                float fast = length(float2(0.22 * knot.y, 0.72 * knot.x));
+                float slow = length(float2(0.22 * knot.y, 0.28 * knot.x));
+                float along = shapeEven(h.x, (fast - slow) / (fast + slow), knot.y);
                 float rho = 0.5 * R + 0.22 * R * cos(knot.y * along);
                 float turn = knot.x * along + P.w;
                 target = float3(0.22 * R * sin(knot.y * along), rho * cos(turn), rho * sin(turn))
-                    + 0.04 * R * float3(h.y - 0.5, h.z - 0.5, h.y - h.z);
+                    + 0.04 * R * float3(h.y - 0.5, h.z - 0.5, h.w - 0.5);
             } else if (kind == 3u) {
-                // Galaxy: arms winding out from the center, the twist's turns by the radius.
+                // Galaxy: arms winding out from the center, the twist's turns by the radius,
+                // even by area.
                 float n = max(round(variant), 1.0);
                 float s = sqrt(h.y);
                 float angle = shapeTau * floor(h.x * n) / n + P.y * shapeTau * s + P.w
@@ -53,15 +78,19 @@ enum FlockFormationShaders {
                 float radius = R * (0.55 + 0.3 * P.z) * lobes;
                 target = radius * float3(z, s * cos(phi), s * sin(phi));
             } else if (kind == 5u) {
-                // Torus, turning by the spin.
+                // Torus, turning by the spin, even by area: the outer side is longer.
                 float angle = shapeTau * h.x + P.w;
-                float phi = shapeTau * h.y;
+                float phi = shapeEven(h.y, 0.2 / 0.55, 1.0);
                 float ring = 0.55 * R + 0.2 * R * cos(phi);
                 target = float3(0.2 * R * sin(phi), ring * cos(angle), ring * sin(angle));
             } else if (kind == 6u) {
-                // Möbius strip, turning by the spin.
+                // Möbius strip, turning by the spin, even by area: across its width the
+                // density goes as 1 + k w, the edge farther out longer.
                 float angle = shapeTau * h.x + P.w;
-                float width = (h.y - 0.5) * 0.4 * R;
+                float edge = 0.2 * R;
+                float k = cos(0.5 * angle) / (0.55 * R);
+                float rest = edge - 0.5 * k * edge * edge - 2.0 * edge * h.y;
+                float width = -2.0 * rest / (1.0 + sqrt(max(1.0 - 2.0 * k * rest, 0.0)));
                 float ring = 0.55 * R + width * cos(0.5 * angle);
                 target = float3(width * sin(0.5 * angle), ring * cos(angle), ring * sin(angle));
             } else if (kind == 7u) {
@@ -81,15 +110,14 @@ enum FlockFormationShaders {
             return d.x * a + d.y * b + d.z * c;
         }
 
-        // The pull of the shape library's formations (ADR 0260) on a particle of number
-        // `number` at `p`, each of the mix's two shapes a spring at its weight.
-        static float3 shapePull(float3 p, float number, constant FlockUniforms &u) {
+        // The pull of the shape library's formations (ADR 0260) on particle `id` at `p`, each
+        // of the mix's two shapes a spring at its weight.
+        static float3 shapePull(float3 p, uint id, constant FlockUniforms &u) {
             if (u.shapeWeights.x == 0.0 && u.shapeWeights.y == 0.0) return float3(0.0);
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
-            float4 h = float4(fract(number * 37.13), fract(number * 193.7),
-                              fract(number * 1091.3), fract(number * 53.7));
+            float4 h = shapeNumbers(id);
             float3 pull = float3(0.0);
             if (u.shapeWeights.x > 0.0) {
                 pull += u.shapeWeights.x * shapeDelta(uint(u.shapeKinds.x + 0.5), u.shapeKinds.y,
