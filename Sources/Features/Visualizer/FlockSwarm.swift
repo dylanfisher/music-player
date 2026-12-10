@@ -9,19 +9,19 @@ private let logger = moduleLogger()
 /// The swarm's grid channels (ADR 0259), made when first wanted and read by the steer pass only
 /// while their weight is above 0. Each stays linear in the particle count: the waves and the
 /// slime are per-cell kernels over the density the splat already made, and the species cost a
-/// second splat of at most `FlockRenderer.largestSplat` particles into an atlas of their own.
+/// second target of the splat, an atlas of their own, and a per-cell kernel over it.
 final class SwarmGrid {
     private let device: MTLDevice
     private let wavePipeline: MTLComputePipelineState
     private let speciesFieldPipeline: MTLComputePipelineState
-    private let speciesSplatPipeline: MTLRenderPipelineState
-    private let speciesPass = MTLRenderPassDescriptor()
+    /// The splat into the atlas and the species' atlas at once, while the species are on.
+    let splatKindsPipeline: MTLRenderPipelineState
     /// Each cell's excitation, rest and slime, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
     private var slimeSlope: MTLTexture?
     private var waveSlope: MTLTexture?
-    private var speciesAtlas: MTLTexture?
+    private(set) var speciesAtlas: MTLTexture?
     private var speciesForces: MTLTexture?
     /// The densest cell a strike found, as its rank and index, for the next step to light.
     private let densest: MTLBuffer
@@ -36,28 +36,25 @@ final class SwarmGrid {
         speciesFieldPipeline = try device.makeComputePipelineState(
             function: try FlockRenderer.function("speciesField", in: library))
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = try FlockRenderer.function("speciesSplatVertex", in: library)
-        descriptor.fragmentFunction = try FlockRenderer.function(
-            FlockRenderer.splatFragmentName, in: library)
-        let color = descriptor.colorAttachments[0]!
-        color.pixelFormat = FlockRenderer.pixelFormat
-        color.isBlendingEnabled = true
-        color.rgbBlendOperation = .add
-        color.alphaBlendOperation = .add
-        color.sourceRGBBlendFactor = .one
-        color.sourceAlphaBlendFactor = .one
-        color.destinationRGBBlendFactor = .one
-        color.destinationAlphaBlendFactor = .one
-        speciesSplatPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        descriptor.vertexFunction = try FlockRenderer.function("splatKindsVertex", in: library)
+        descriptor.fragmentFunction = try FlockRenderer.function("splatKindsFragment", in: library)
+        for index in 0..<2 {
+            let color = descriptor.colorAttachments[index]!
+            color.pixelFormat = FlockRenderer.pixelFormat
+            color.isBlendingEnabled = true
+            color.rgbBlendOperation = .add
+            color.alphaBlendOperation = .add
+            color.sourceRGBBlendFactor = .one
+            color.sourceAlphaBlendFactor = .one
+            color.destinationRGBBlendFactor = .one
+            color.destinationAlphaBlendFactor = .one
+        }
+        splatKindsPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         guard
             let densest = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
         self.densest = densest
-        speciesPass.colorAttachments[0].loadAction = .clear
-        speciesPass.colorAttachments[0].clearColor = MTLClearColor(
-            red: 0, green: 0, blue: 0, alpha: 0)
-        speciesPass.colorAttachments[0].storeAction = .store
     }
 
     /// Whether the waves' and slime's textures are made, the textures the species need if
@@ -100,7 +97,6 @@ final class SwarmGrid {
         else { return false }
         speciesAtlas = atlas
         speciesForces = forces
-        speciesPass.colorAttachments[0].texture = atlas
         return true
     }
 
@@ -130,21 +126,6 @@ final class SwarmGrid {
         dispatch(encoder)
         latest = 1 - latest
         isClear = false
-    }
-
-    /// The species' splat into their atlas, on `commands`.
-    func encodeSpeciesSplat(
-        _ commands: MTLCommandBuffer, uniforms: inout FlockUniforms, positions: MTLBuffer,
-        count: Int
-    ) {
-        guard let encoder = commands.makeRenderCommandEncoder(descriptor: speciesPass) else {
-            return
-        }
-        encoder.setRenderPipelineState(speciesSplatPipeline)
-        encoder.setVertexBuffer(positions, offset: 0, index: 0)
-        encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-        encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)
-        encoder.endEncoding()
     }
 
     /// The species' forces from their atlas.
@@ -269,12 +250,10 @@ extension FlockRenderer {
         } else {
             swarmGrid.rest()
         }
+        // The splat filled the species' atlas when they're on and their textures were made.
         if uniforms.species.x > 0 {
-            if swarmGrid.makeSpecies(side: side) {
+            if swarmGrid.holdsSpecies {
                 pass("species", commands) { commands in
-                    swarmGrid.encodeSpeciesSplat(
-                        commands, uniforms: &uniforms, positions: positions,
-                        count: Self.splatted(particleCount, thinning: splatThinning))
                     guard let encoder = commands.makeComputeCommandEncoder() else { return }
                     swarmGrid.encodeSpeciesField(
                         encoder, uniforms: &uniforms, dispatch: { dispatchOverAtlas($0) })

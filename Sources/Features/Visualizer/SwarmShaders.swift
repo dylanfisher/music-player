@@ -164,24 +164,41 @@ enum SwarmShaders {
             return gridSlices(cell, float(species) * u.grid.x, forces, u).rgb;
         }
 
-        // Each particle lands on the atlas pixel of its cell as its species' one-hot weight.
-        vertex SplatPoint speciesSplatVertex(const device float4 *positions [[buffer(0)]],
-                                             constant FlockUniforms &u [[buffer(2)]],
-                                             uint sample [[vertex_id]]) {
-            SplatPoint out;
+        struct SplatKinds {
+            float4 position [[position]];
+            float pointSize [[point_size]];
+            float4 sum;
+            float4 kinds;
+        };
+
+        struct SplatSums {
+            float4 sum [[color(0)]];
+            float4 kinds [[color(1)]];
+        };
+
+        // The splat with the species on: each particle lands on the atlas pixel of its cell as
+        // `splatVertex` puts it, and on the same pixel of the species' atlas as its species'
+        // one-hot weight, in the one draw.
+        vertex SplatKinds splatKindsVertex(const device float4 *positions [[buffer(0)]],
+                                           const device float4 *velocities [[buffer(1)]],
+                                           constant FlockUniforms &u [[buffer(2)]],
+                                           uint sample [[vertex_id]]) {
             uint id = sample * uint(u.tone.w);
+            SplatPoint point = splatPoint(id, positions, velocities, u);
             uint species = speciesOf(positions[id].w, u);
-            float3 cell = round(cellOf(positions[id].xyz, u));
-            float atlasSize = u.grid.x * u.grid.y;
-            out.pointSize = 1.0;
-            out.sum = float4(species == 0u ? 1.0 : 0.0, species == 1u ? 1.0 : 0.0,
-                             species == 2u ? 1.0 : 0.0, 1.0) * u.bounds.z;
-            if (any(cell < 0.0) || any(cell > u.grid.x - 1.0)) {
-                out.position = float4(2.0, 2.0, 0.0, 1.0);
-                return out;
-            }
-            float2 pixel = atlasPixel(cell.xy, cell.z, u) / atlasSize;
-            out.position = float4(pixel.x * 2.0 - 1.0, 1.0 - pixel.y * 2.0, 0.0, 1.0);
+            SplatKinds out;
+            out.position = point.position;
+            out.pointSize = point.pointSize;
+            out.sum = point.sum;
+            out.kinds = float4(species == 0u ? 1.0 : 0.0, species == 1u ? 1.0 : 0.0,
+                               species == 2u ? 1.0 : 0.0, 1.0) * u.bounds.z;
+            return out;
+        }
+
+        fragment SplatSums splatKindsFragment(SplatKinds in [[stage_in]]) {
+            SplatSums out;
+            out.sum = in.sum;
+            out.kinds = in.kinds;
             return out;
         }
 

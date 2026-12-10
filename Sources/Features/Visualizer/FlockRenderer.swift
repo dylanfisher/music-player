@@ -332,6 +332,10 @@ final class FlockRenderer {
             pass.colorAttachments[0].storeAction = .store
         }
         atlasPass.colorAttachments[0].texture = atlas
+        atlasPass.colorAttachments[1].loadAction = .clear
+        atlasPass.colorAttachments[1].clearColor = MTLClearColor(
+            red: 0, green: 0, blue: 0, alpha: 0)
+        atlasPass.colorAttachments[1].storeAction = .store
         tonePass.colorAttachments[0].loadAction = .dontCare
         tonePass.colorAttachments[0].storeAction = .store
         seedPipeline = pipelines.seedPipeline
@@ -678,11 +682,16 @@ final class FlockRenderer {
     }
 
     private func encodeField(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        // With the species on, the same draw adds their weights into their own atlas.
+        let kinds =
+            uniforms.species.x > 0
+            && swarmGrid.makeSpecies(side: Self.gridCells * Self.atlasColumns)
+        atlasPass.colorAttachments[1].texture = kinds ? swarmGrid.speciesAtlas : nil
         pass("splat", commands) { commands in
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) else {
                 return
             }
-            encoder.setRenderPipelineState(splatPipeline)
+            encoder.setRenderPipelineState(kinds ? swarmGrid.splatKindsPipeline : splatPipeline)
             encoder.setVertexBuffer(positions, offset: 0, index: 0)
             encoder.setVertexBuffer(velocities, offset: 0, index: 1)
             encoder.setVertexBytes(
