@@ -153,6 +153,15 @@ renderer makes itself, so the causes are the render's own and not the timeline r
   1/8 s apart then 8 consecutive, with a small chart of the motion curve around it. Moments
   that land on the same frame are drawn once with their labels joined. A look's still is 3 s
   after its start, a burst's 0.3 s, a window's 4 s, so the still shows what formed.
+  Amended in quality round 1: the looks and shapes are the render's own director's, not the
+  timeline's. The two part within seconds (the render's director hears the GPU's counts and
+  steps at 60 a second, not 120), and round 0's stills showed a look other than their label on
+  most look rows, 75 of 106 on tracks 13–21. As the render steps, each look its director starts
+  is planned at once (its still is 3 s on and its lead 2 s, so every frame is still to come); a
+  look replaced before its still gets none, since the still would show the other look. So a
+  look still's label is the look drawn. Bursts, stretches and windows stay the timeline's: a
+  burst's still is 0.3 s after it with 2 s of lead, which a render can't plan once the burst
+  has come.
 - **Full** draws every frame at 2 million and reads the light grid back, writing
   `flashes.tsv`, `motion.tsv` and `picture.txt`. The GPU's time is each command buffer's,
   after the first second.
@@ -271,6 +280,10 @@ misses the blob, isn't read.
 A round renders its before with `sheets` (or `full`) on the old build and keeps the results
 folder; its after runs on the new build with `VISUALIZER_CORPUS_MOMENTS` set to the before's
 folder, so the stills are of the same moments, and the same seed, which comes from the track.
+The before's `moments.tsv` holds the looks its render drew, so the after draws those times; a
+look still's label there is the look the after's render drew. `VISUALIZER_CORPUS_LOOKS=own`
+with `VISUALIZER_CORPUS_MOMENTS` takes only the folder's bursts, stretches and windows and the
+render's own looks, for a fresh before beside an older run.
 
 ### Results
 

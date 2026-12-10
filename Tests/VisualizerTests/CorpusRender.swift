@@ -94,13 +94,16 @@ final class CorpusRender {
 
     /// The run over `features`, one a frame, stepped at `framesPerSecond`, up to `last` frames. `imageEvery` drawn frames, the grid also carries the reduced frame.
     /// `onGrid` gets each drawn frame's grid in order; `onHeld` each frame `holds` names, with
-    /// the frame still in `target` (and `hdrTarget` for one `hdr` names).
+    /// the frame still in `target` (and `hdrTarget` for one `hdr` names); `onStep` each frame
+    /// once its director has stepped, with the look it started, if one did, so a caller can
+    /// plan frames still to come from the run's own director.
     func run(
         features: [LiveFeatures], framesPerSecond: Double,
         last: Int? = nil, draws: (Int) -> Bool, holds: (Int) -> Bool = { _ in false },
         hdr: (Int) -> Bool = { _ in false }, imageEvery: Int? = nil,
         onGrid: (Grid) throws -> Void = { _ in },
-        onHeld: (Int, Double) throws -> Void = { _, _ in }
+        onHeld: (Int, Double) throws -> Void = { _, _ in },
+        onStep: (Int, String?) throws -> Void = { _, _ in }
     ) throws -> Result {
         let frames = min(features.count, last ?? .max)
         let dt = 1 / framesPerSecond
@@ -195,6 +198,7 @@ final class CorpusRender {
                 causes.record(
                     seconds: seconds, features: heard, direction: direction, trace: trace,
                     lookStarted: started)
+                try onStep(frame, started)
                 if renderer.director.log.written != written {
                     log += renderer.director.log.lines(after: written) ?? ["(log lines lost)"]
                     written = renderer.director.log.written

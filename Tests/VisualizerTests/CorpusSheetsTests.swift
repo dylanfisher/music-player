@@ -43,8 +43,9 @@ struct CorpusSheetsTests {
             "corpus-sheets-test-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }  // a temporary folder
         let result = try CorpusSheets.run(
-            loaded, moments: moments, title: "generated", folder: folder, particles: 20_000,
-            framesPerSecond: fps, width: 160, height: 90)
+            loaded, moments: moments, looks: .given, title: "generated", folder: folder,
+            particles: 20_000, framesPerSecond: fps, width: 160, height: 90)
+        #expect(result.moments == moments)
         #expect(result.stills == 2)
         func files(_ sub: String) throws -> [String] {
             try FileManager.default.contentsOfDirectory(
@@ -58,7 +59,10 @@ struct CorpusSheetsTests {
         let index = try String(
             contentsOf: folder.appendingPathComponent("stills.tsv", isDirectory: false),
             encoding: .utf8)
-        #expect(index.contains("look; shape shape"))
+        // The given look's label is the look this render drew there; the shape joins it.
+        let rows = Self.rows(index)
+        #expect(rows.map(\.moment) == [0.5, 2.5])
+        #expect(rows[0].label == rows[0].drawn + "; shape shape")
         let causes = try CauseLog.parse(
             String(
                 contentsOf: folder.appendingPathComponent("render-causes.tsv", isDirectory: false),
@@ -87,6 +91,99 @@ struct CorpusSheetsTests {
         for pair in pairs where pair[0] == "defect" {
             let (first, planted) = try (CorpusControls.read(pair[1]), CorpusControls.read(pair[2]))
             #expect(Self.meanGray(planted) > Self.meanGray(first) + 2)
+        }
+    }
+
+    /// A row of `stills.tsv`: its moment's seconds, kind, label and the look drawn.
+    struct Row {
+        var moment: Double
+        var kind: String
+        var label: String
+        var drawn: String
+    }
+
+    static func rows(_ index: String) -> [Row] {
+        index.split(separator: "\n").dropFirst().map {
+            let fields = $0.split(separator: "\t", omittingEmptySubsequences: false).map(
+                String.init)
+            return Row(
+                moment: Double(fields[2])!, kind: fields[3], label: fields[4], drawn: fields[5])
+        }
+    }
+
+    /// Generated hard music `seconds` long, mapped as an intro, a build, a drop and a main
+    /// part, so the director changes looks.
+    static func sectioned(seconds: Double, fps: Double) -> CorpusRun.Loaded {
+        let features = (1...Int(seconds * fps)).map { DirectorTests.hard(Double($0) / fps) }
+        let parts: [(SongSection.Kind, Double, Double)] = [
+            (.intro, 0, 0.3), (.build, 0.3, 0.5), (.drop, 0.5, 0.8), (.main, 0.8, 1),
+        ]
+        let map = SongMap(
+            durationSeconds: seconds,
+            frames: Array(
+                repeating: SongMap.Frame(intensity: 0.9, level: 0.9, low: 0.8, onsetRate: 10),
+                count: SongMap.frameCount(durationSeconds: seconds)),
+            beats: nil,
+            sections: parts.map { kind, start, end in
+                SongSection(
+                    startSeconds: start * seconds, endSeconds: end * seconds, kind: kind,
+                    intensity: kind == .intro ? 0.3 : 0.9, rise: 0.5,
+                    dropRank: kind == .drop ? 1 : nil, arrivalRank: nil)
+            },
+            character: SongCharacter(calm: 0, hardness: 1, drops: 1, pace: 0.7))
+        return CorpusRun.Loaded(
+            file: URL(fileURLWithPath: "/dev/null", isDirectory: false),
+            cache: FeatureCache(features: features, map: map, framesPerSecond: fps),
+            identity: VisualizedTrack(title: "generated", artist: nil, genre: "Techno"), seed: 7,
+            featureSeconds: 0)
+    }
+
+    /// The looks a sheets run draws are its own director's, each still labelled with the look
+    /// it draws (round 1's tooling finding); the given moments' looks are dropped and the rest
+    /// kept, and its moments, given to a later run, draw the same times.
+    @Test func aStillsLabelIsTheLookTheRenderDrew() throws {
+        let fps = 60.0
+        let loaded = Self.sectioned(seconds: 24, fps: fps)
+        // A timeline's look the render never started, and a window.
+        let given = [
+            FlaggedMoment(
+                seconds: 5, kind: .look, label: "helix/mono", look: "-", section: "intro",
+                leads: "-"),
+            FlaggedMoment(
+                seconds: 9, kind: .window, label: "the window", look: "-", section: "build",
+                leads: "-"),
+        ]
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "corpus-sheets-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }  // a temporary folder
+        func sheets(_ moments: [FlaggedMoment], _ looks: CorpusSheets.Looks, _ into: String)
+            throws -> (CorpusSheets.Result, [Row])
+        {
+            let out = folder.appendingPathComponent(into, isDirectory: true)
+            let result = try CorpusSheets.run(
+                loaded, moments: moments, looks: looks, title: "generated", folder: out,
+                particles: 20_000, framesPerSecond: fps, width: 160, height: 90)
+            return (
+                result,
+                Self.rows(
+                    try String(
+                        contentsOf: out.appendingPathComponent("stills.tsv", isDirectory: false),
+                        encoding: .utf8))
+            )
+        }
+        let (own, rows) = try sheets(given, .own, "own")
+        let looks = rows.filter { $0.kind == "look" }
+        #expect(looks.count >= 2)
+        for row in looks { #expect(CorpusSheets.labelLook(row.label) == row.drawn) }
+        #expect(!own.moments.contains { $0.label == "helix/mono" })
+        #expect(own.moments.contains { $0.kind == .window && $0.seconds == 9 })
+        #expect(rows.count == own.stills)
+
+        let (after, again) = try sheets(own.moments, .given, "after")
+        #expect(after.moments == own.moments)
+        #expect(again.map(\.moment) == rows.map(\.moment))
+        for row in again where row.kind == "look" {
+            #expect(CorpusSheets.labelLook(row.label) == row.drawn)
         }
     }
 

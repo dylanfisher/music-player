@@ -7,9 +7,11 @@ import Foundation
 @testable import VisualizerCorpus
 
 /// The sheets depth of a corpus run (ADR 0273): the flock stepped over the whole track at a
-/// reduced count that keeps the composition, drawn only around the moments the timeline flags,
-/// for a contact sheet with each still beside it, the critics' stills and each moment's strip.
-/// Results in `<id>/sheets/` under the results folder.
+/// reduced count that keeps the composition, drawn only around the moments flagged, for a
+/// contact sheet with each still beside it, the critics' stills and each moment's strip. The
+/// looks and shapes are the render's own director's, whose looks part from a timeline run's (it
+/// hears the GPU's counts), unless a before run's moments are given. Results in `<id>/sheets/`
+/// under the results folder.
 enum CorpusSheets {
     /// The count the sheets draw at: a quarter of the full run's, the same composition.
     static let particles = 500_000
@@ -21,6 +23,19 @@ enum CorpusSheets {
         var stills: Int
         var seconds: Double
         var renderSeconds: Double
+        /// The moments drawn, for `moments.tsv`: a later run given them draws the same times.
+        var moments: [FlaggedMoment]
+    }
+
+    /// Where a run's look and shape moments come from.
+    enum Looks {
+        /// The render's own director: each look it starts is drawn once it has held to its
+        /// still, so a still's label is the look drawn. The given moments' looks and shapes are
+        /// dropped; their bursts, stretches and windows are drawn as given.
+        case own
+        /// The moments as given, a before run's, so an after run draws the same times; a look
+        /// still's label is the look this render drew there.
+        case given
     }
 
     /// One planned still: its moment, its time, and its strip's frames.
@@ -31,6 +46,14 @@ enum CorpusSheets {
         var consecutive: [Int]
         var drawn: ClosedRange<Int>
         var still: Int { spaced[0] }
+
+        init(_ moment: FlaggedMoment, trackSeconds: Double, framesPerSecond: Double) {
+            self.moment = moment
+            seconds = StripPlan.stillSeconds(moment, trackSeconds: trackSeconds)
+            spaced = StripPlan.spaced(from: seconds, framesPerSecond: framesPerSecond)
+            consecutive = StripPlan.consecutive(from: seconds, framesPerSecond: framesPerSecond)
+            drawn = StripPlan.drawn(from: seconds, framesPerSecond: framesPerSecond)
+        }
     }
 
     /// The stills of `moments`; moments whose stills fall on one frame share it, their labels
@@ -40,12 +63,8 @@ enum CorpusSheets {
     {
         var planned: [Planned] = []
         for moment in moments {
-            let seconds = StripPlan.stillSeconds(moment, trackSeconds: trackSeconds)
             let still = Planned(
-                moment: moment, seconds: seconds,
-                spaced: StripPlan.spaced(from: seconds, framesPerSecond: framesPerSecond),
-                consecutive: StripPlan.consecutive(from: seconds, framesPerSecond: framesPerSecond),
-                drawn: StripPlan.drawn(from: seconds, framesPerSecond: framesPerSecond))
+                moment, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
             if let same = planned.firstIndex(where: { $0.still == still.still }) {
                 planned[same].moment.label += "; \(moment.kind.rawValue) \(moment.label)"
             } else {
@@ -55,10 +74,25 @@ enum CorpusSheets {
         return planned
     }
 
-    /// The sheets of `loaded`, flagged at `moments`, written under `folder`.
+    /// The look a still's label names first, before any joined moment's.
+    static func labelLook(_ label: String) -> String {
+        String(label.prefix { $0 != ";" })
+    }
+
+    /// `moments` in time order, a look before the shape and burst of its frame.
+    static func ordered(_ moments: [FlaggedMoment]) -> [FlaggedMoment] {
+        let kinds = FlaggedMoment.Kind.allCases
+        return moments.enumerated().sorted {
+            ($0.element.seconds, kinds.firstIndex(of: $0.element.kind)!, $0.offset)
+                < ($1.element.seconds, kinds.firstIndex(of: $1.element.kind)!, $1.offset)
+        }.map(\.element)
+    }
+
+    /// The sheets of `loaded`, flagged at `moments`, its looks and shapes from `looks`,
+    /// written under `folder`.
     static func run(
-        _ loaded: CorpusRun.Loaded, moments: [FlaggedMoment], title: String, folder: URL,
-        particles: Int = particles, framesPerSecond: Double = framesPerSecond,
+        _ loaded: CorpusRun.Loaded, moments given: [FlaggedMoment], looks: Looks, title: String,
+        folder: URL, particles: Int = particles, framesPerSecond: Double = framesPerSecond,
         width: Int = CorpusRender.width, height: Int = CorpusRender.height
     ) throws -> Result {
         let started = Date()
@@ -70,13 +104,19 @@ enum CorpusSheets {
                 withIntermediateDirectories: true)
         }
         let trackSeconds = Double(loaded.cache.features.count) / loaded.cache.framesPerSecond
-        let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
+        let fixed =
+            looks == .own ? given.filter { $0.kind != .look && $0.kind != .shape } : given
         var drawn = IndexSet()
         var held = Set<Int>()
-        for still in planned {
+        var stillFrames = Set<Int>()
+        func schedule(_ still: Planned) {
             drawn.insert(integersIn: still.drawn)
             held.formUnion(still.spaced + still.consecutive)
+            stillFrames.insert(still.still)
         }
+        let fixedPlan = plan(fixed, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
+        fixedPlan.forEach(schedule)
+        let fixedStills = Set(fixedPlan.map(\.still))
         let render = try CorpusRender(
             particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
             width: width, height: height,
@@ -86,7 +126,10 @@ enum CorpusSheets {
         var stills: [Int: CGImage] = [:]
         var descriptors: [Int: PictureDescriptors] = [:]
         var drawnLooks: [Int: String] = [:]
-        let stillFrames = Set(planned.map(\.still))
+        // The render's own looks still short of their stills, by the frame each started on,
+        // and those that held to theirs.
+        var waiting: [Int: Planned] = [:]
+        var kept = Set<Int>()
         let result = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond),
             framesPerSecond: framesPerSecond, draws: { drawn.contains($0) },
@@ -106,7 +149,46 @@ enum CorpusSheets {
                 descriptors[frame] = PictureDescriptors(
                     pixels: try render.reducedImage(), width: PictureDescriptors.width,
                     height: PictureDescriptors.height)
+            },
+            onStep: { frame, look in
+                guard looks == .own else { return }
+                for (start, still) in waiting where still.still < frame {
+                    kept.insert(start)
+                    waiting[start] = nil
+                }
+                guard let look else { return }
+                // A look another replaced at or before its still has none: the still would
+                // show the other look.
+                for still in waiting.values where !fixedStills.contains(still.still) {
+                    stillFrames.remove(still.still)
+                    stills[still.still] = nil
+                }
+                waiting.removeAll()
+                let still = Planned(
+                    FlaggedMoment(
+                        seconds: Double(frame) / framesPerSecond, kind: .look, label: look,
+                        look: look, section: "-", leads: "-"),
+                    trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
+                // Near the track's end a still is pulled back to frames already past.
+                guard still.drawn.lowerBound > frame else { return }
+                schedule(still)
+                waiting[frame] = still
             })
+        kept.formUnion(waiting.filter { stills[$0.value.still] != nil }.keys)
+        var moments = given
+        if looks == .own {
+            // The render's own looks and shapes that kept a still, as a timeline names them.
+            moments = ordered(
+                fixed
+                    + DirectorTimeline.moments(
+                        result.recorder, map: loaded.cache.map, windows: []
+                    ).filter {
+                        ($0.kind == .look || $0.kind == .shape)
+                            && kept.contains(
+                                StripPlan.frame($0.seconds, framesPerSecond: framesPerSecond))
+                    })
+        }
+        let planned = plan(moments, trackSeconds: trackSeconds, framesPerSecond: framesPerSecond)
         var sheet: [ContactSheet.Still] = []
         var index = "file\tseconds\tmoment\tkind\tlabel\tdrawn\tlook\tsection\tleads\n"
         for (number, still) in planned.enumerated() {
@@ -121,6 +203,11 @@ enum CorpusSheets {
                 StillImage.scaled(image, longEdge: StillImage.criticEdge),
                 to: folder.appendingPathComponent("critics/\(name).png", isDirectory: false))
             var shown = still.moment
+            // A before run's look is relabelled with the look this render drew there.
+            if looks == .given, shown.kind == .look, let look = drawnLooks[still.still] {
+                shown.label = look + shown.label.dropFirst(labelLook(shown.label).count)
+            }
+            let label = shown.label
             shown.look = "drawn " + (drawnLooks[still.still] ?? "-")
             sheet.append(
                 ContactSheet.Still(
@@ -129,9 +216,8 @@ enum CorpusSheets {
             index +=
                 String(format: "%@.png\t%.3f\t%.3f\t", name, still.seconds, still.moment.seconds)
                 + [
-                    still.moment.kind.rawValue, still.moment.label,
-                    drawnLooks[still.still] ?? "-", still.moment.look,
-                    still.moment.section, still.moment.leads,
+                    still.moment.kind.rawValue, label, drawnLooks[still.still] ?? "-",
+                    still.moment.look, still.moment.section, still.moment.leads,
                 ].joined(separator: "\t") + "\n"
             try writeStrip(
                 still, name: name, thumbs: thumbs, grids: grids, title: title,
@@ -162,7 +248,7 @@ enum CorpusSheets {
         if let mean { row.merge(Scorecard.row(mean, prefix: Scorecard.sheetsPrefix)) { $1 } }
         return Result(
             row: row, descriptors: mean, stills: planned.count, seconds: result.seconds,
-            renderSeconds: Date().timeIntervalSince(started))
+            renderSeconds: Date().timeIntervalSince(started), moments: moments)
     }
 
     /// The strip of `still`: its frames' thumbnails and m(t) over the frames drawn for it.

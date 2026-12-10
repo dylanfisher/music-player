@@ -9,9 +9,9 @@ import Testing
 
 /// The corpus renders (ADR 0273), opt-in by `VISUALIZER_CORPUS_RENDER`, through
 /// `./scripts/visualizer-corpus`, one track after another on the GPU:
-/// - `sheets`: each track's contact sheet, full and critics' stills, and strips, at the moments
-///   its timeline flags, in `<id>/sheets/`; the sheets' figures against the baseline in
-///   `picture-sheets.txt`.
+/// - `sheets`: each track's contact sheet, full and critics' stills, and strips, at the looks
+///   its own director starts and the other moments its timeline flags, in `<id>/sheets/`; the
+///   sheets' figures against the baseline in `picture-sheets.txt`.
 /// - `full`: each track's whole length at 2 million, in `<id>/full/`: the flashes and their
 ///   causes, the motion curve, the summary; the picture's figures in `picture-full.txt`.
 /// - `clips`: the clips `VISUALIZER_CORPUS_CLIPS` lists (`CorpusClips.parse`), SDR and HDR,
@@ -25,7 +25,8 @@ import Testing
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
 /// corpus folder; `VISUALIZER_CORPUS_SEED=second` the second seed; `VISUALIZER_CORPUS_SECONDS`
 /// cuts a full run short; `VISUALIZER_CORPUS_MOMENTS` a results folder whose sheets' moments
-/// to draw instead of a fresh timeline's, so a before and after show the same moments;
+/// to draw instead of a fresh timeline's, so a before and after show the same moments
+/// (`VISUALIZER_CORPUS_LOOKS=own` keeps only its bursts, stretches and windows);
 /// `VISUALIZER_CORPUS_LANE` a render lane's folder (`RenderLane`) to read the tracks from
 /// instead of the corpus, on a Mac without the music.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_RENDER"] != nil))
@@ -97,11 +98,11 @@ struct CorpusRenderTests {
         return try tracks.map { track in
             let loaded = try Self.load(track, hash: hash, secondSeed: secondSeed)
             let out = results.appendingPathComponent("\(track.id)/sheets", isDirectory: true)
-            let moments = try moments(track, loaded: loaded)
+            let (moments, looks) = try moments(track, loaded: loaded)
             let result = try CorpusSheets.run(
-                loaded, moments: moments, title: "\(track.id): \(loaded.identity.description)",
-                folder: out)
-            try FlaggedMoments.text(moments).write(
+                loaded, moments: moments, looks: looks,
+                title: "\(track.id): \(loaded.identity.description)", folder: out)
+            try FlaggedMoments.text(result.moments).write(
                 to: out.appendingPathComponent("moments.tsv", isDirectory: false),
                 atomically: true, encoding: .utf8)
             print(
@@ -114,20 +115,27 @@ struct CorpusRenderTests {
         }
     }
 
-    /// The moments to draw: those of the results folder `VISUALIZER_CORPUS_MOMENTS` names, or
-    /// a fresh timeline's of the track with the loaded seed.
-    func moments(_ track: CorpusManifest.Track, loaded: CorpusRun.Loaded) throws -> [FlaggedMoment]
-    {
+    /// The moments to draw: those of the results folder `VISUALIZER_CORPUS_MOMENTS` names, as
+    /// they are (or with `VISUALIZER_CORPUS_LOOKS=own` only their bursts, stretches and windows),
+    /// or a fresh timeline's of the track with the loaded seed; the looks and shapes not given
+    /// are the render's own director's.
+    func moments(_ track: CorpusManifest.Track, loaded: CorpusRun.Loaded) throws -> (
+        [FlaggedMoment], CorpusSheets.Looks
+    ) {
         if let from = Self.environment["VISUALIZER_CORPUS_MOMENTS"] {
             let url = URL(fileURLWithPath: from, isDirectory: true)
                 .appendingPathComponent("\(track.id)/sheets/moments.tsv", isDirectory: false)
-            return try FlaggedMoments.parse(String(contentsOf: url, encoding: .utf8))
+            return (
+                try FlaggedMoments.parse(String(contentsOf: url, encoding: .utf8)),
+                Self.environment["VISUALIZER_CORPUS_LOOKS"] == "own" ? .own : .given
+            )
         }
         let cache = loaded.cache
-        return DirectorTimeline.run(
+        let timeline = DirectorTimeline.run(
             track: loaded.identity, seed: loaded.seed, map: cache.map,
             framesPerSecond: cache.framesPerSecond, windows: track.windows
-        ) { frame in frame <= cache.features.count ? cache.features[frame - 1] : nil }.moments
+        ) { frame in frame <= cache.features.count ? cache.features[frame - 1] : nil }
+        return (timeline.moments, .own)
     }
 
     func full(
