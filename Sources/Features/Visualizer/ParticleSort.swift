@@ -6,8 +6,8 @@ import Metal
 /// lines arrive near each other. Each particle keeps its identity, its index at the seed, in
 /// `previous.w`; `slots` holds where each identity now is. Everything a particle's number
 /// picks reads its identity, and the draws whose sums depend on order go by identity: the
-/// sprites and lines through `slots`, the splat through a sample laid out by identity in the
-/// spare buffers. So a sorted flock steps and draws to the bit as an unsorted one.
+/// sprites and lines through `slots`. The splat (`GridSplat`) adds whole numbers, in any
+/// order. So a sorted flock steps and draws to the bit as an unsorted one.
 final class ParticleSort {
     /// Every how many steps the particles are sorted: the steer pass's gain from a sort holds
     /// in calm and macro flocks for 32 frames and more, and in a takeover's for 16.
@@ -22,10 +22,8 @@ final class ParticleSort {
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
     )
 
-    /// The sort's four compute pipelines and the splat's sample's, cached per device in
-    /// `FlockPipelines`. Metal compute pipeline states are immutable once created.
+    /// The sort's four compute pipelines, cached per device in `FlockPipelines`. Metal compute pipeline states are immutable once created.
     struct Pipelines: @unchecked Sendable {
-        let samples: MTLComputePipelineState
         let count: MTLComputePipelineState
         let scan: MTLComputePipelineState
         let scatter: MTLComputePipelineState
@@ -36,7 +34,6 @@ final class ParticleSort {
                 try device.makeComputePipelineState(
                     function: FlockRenderer.function(name, in: library))
             }
-            samples = try pipeline("splatSamples")
             count = try pipeline("sortCount")
             scan = try pipeline("sortScan")
             scatter = try pipeline("sortScatter")
@@ -120,17 +117,6 @@ final class ParticleSort {
         return swap(particles)
     }
 
-    /// Encodes the splat's sample of `particles`, the first `drawn` of them, into the spare
-    /// positions and velocities by identity, with the uniforms already bound to `encoder`,
-    /// and gives those buffers for the splat to read.
-    func encodeSamples(
-        _ particles: Particles, drawn: Int, on encoder: MTLComputeCommandEncoder
-    ) -> (positions: MTLBuffer, velocities: MTLBuffer) {
-        bind(encoder, particles, drawn: drawn)
-        dispatch(encoder, pipelines.samples, threads: drawn)
-        return (spare.positions, spare.velocities)
-    }
-
     private func swap(_ particles: Particles) -> Particles {
         let made = spare
         spare = particles
@@ -152,16 +138,14 @@ final class ParticleSort {
         encoder.setBuffer(slots, offset: 0, index: Self.slotsIndex)
     }
 
-    /// One thread a particle the buffers hold, or `threads`, in whole threadgroups.
+    /// One thread a particle the buffers hold, in whole threadgroups.
     private func dispatch(
-        _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState,
-        threads: Int? = nil
+        _ encoder: MTLComputeCommandEncoder, _ pipeline: MTLComputePipelineState
     ) {
         let width = min(256, pipeline.maxTotalThreadsPerThreadgroup)
-        let threads = threads ?? capacity
         encoder.setComputePipelineState(pipeline)
         encoder.dispatchThreadgroups(
-            MTLSize(width: (threads + width - 1) / width, height: 1, depth: 1),
+            MTLSize(width: (capacity + width - 1) / width, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
     }
 }

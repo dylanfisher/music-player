@@ -146,59 +146,6 @@ enum FlockShaders {
             return float2(column, row) * u.grid.x + cell + 0.5;
         }
 
-        struct SplatPoint {
-            float4 position [[position]];
-            float pointSize [[point_size]];
-            float4 sum;
-        };
-
-        // Each particle lands on one atlas pixel: its velocity times its weight in rgb and its
-        // weight in a, summed by additive blending into the cell's density and momentum. Past
-        // a million, every u.tone.w-th particle stands for that many: blended in half floats,
-        // a smaller weight would be lost against what a dense cell already holds.
-        static SplatPoint splatPoint(uint id, const device float4 *positions,
-                                     const device float4 *velocities, constant FlockUniforms &u) {
-            SplatPoint out;
-            float3 cell = round(cellOf(positions[id].xyz, u));
-            float atlasSize = u.grid.x * u.grid.y;
-            out.pointSize = 1.0;
-            out.sum = float4(velocities[id].xyz, 1.0) * u.bounds.z;
-            if (any(cell < 0.0) || any(cell > u.grid.x - 1.0)) {
-                // Outside the grid: off the target, so it adds nothing.
-                out.position = float4(2.0, 2.0, 0.0, 1.0);
-                return out;
-            }
-            float2 pixel = atlasPixel(cell.xy, cell.z, u) / atlasSize;
-            out.position = float4(pixel.x * 2.0 - 1.0, 1.0 - pixel.y * 2.0, 0.0, 1.0);
-            return out;
-        }
-
-        vertex SplatPoint splatVertex(const device float4 *positions [[buffer(0)]],
-                                      const device float4 *velocities [[buffer(1)]],
-                                      constant FlockUniforms &u [[buffer(2)]],
-                                      uint sample [[vertex_id]]) {
-            return splatPoint(sample, positions, velocities, u);
-        }
-
-        fragment float4 splatFragment(SplatPoint in [[stage_in]]) { return in.sum; }
-
-        // The splat's sample, every u.tone.w-th identity drawn, laid out by identity for the
-        // splat to blend in that order whatever order the particles lie in.
-        kernel void splatSamples(const device float4 *positions [[buffer(0)]],
-                                 const device float4 *velocities [[buffer(1)]],
-                                 constant FlockUniforms &u [[buffer(2)]],
-                                 const device float4 *previous [[buffer(4)]],
-                                 device float4 *samplePositions [[buffer(10)]],
-                                 device float4 *sampleVelocities [[buffer(11)]],
-                                 uint id [[thread_position_in_grid]]) {
-            if (id >= uint(u.grid.w)) return;
-            uint identity = uint(previous[id].w);
-            uint stride = uint(u.tone.w);
-            if (identity % stride != 0u) return;
-            samplePositions[identity / stride] = positions[id];
-            sampleVelocities[identity / stride] = velocities[id];
-        }
-
         constexpr sampler gridSampler(filter::linear, address::clamp_to_edge);
 
         // The grid at a point, trilinear: bilinear in two slices of the 3D grid, read at their
@@ -907,7 +854,7 @@ enum FlockShaders {
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             lights[id] = half4(half3(light), half(struck));
         }
-        """ + drawing + ParticleSort.source
+        """ + drawing + ParticleSort.source + GridSplat.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
     /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).

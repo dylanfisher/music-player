@@ -746,6 +746,65 @@ list of the orbs reaching each tile wasn't built. In hard the pass is now 0.65 m
 and 1.20 at 5K, about 0.2 ms over its time with no orbs' loop at all (0.47 and 0.98), so a list
 has little left to take.
 
+### The lane's fourth round: the splat in compute (2026-12-10)
+
+**The baseline after Legibility.** Eleven commits since round 3 (each held particle's normal
+and light, a Shape Share, a wipe crossfade, held particles giving up steering) moved no row
+past the ratchet. Three runs at 99d116a9, at most 0.08 ms apart, against the fixture, GPU mean
+ms (3456×2234, 5120×2880):
+
+| State | Fixture | Now |
+|---|---|---|
+| hard | 8.39, 9.00 | 8.29, 9.09 |
+| calm | 7.94, 9.56 | 7.91, 9.26 |
+| burst | 7.60, 9.14 | 7.69, 9.15 |
+| takeover | 7.00, 7.93 | 6.95, 7.92 |
+| lightning | 8.27, 8.93 | 8.33, 9.09 |
+| macro | 6.78, 7.07 | 6.95, 7.23 |
+
+Macro's steer pass is 0.15 ms slower (1.78 to 1.93): the shape hold took the steer kernel's
+threads a group from 640 to 576, its registers. Working the shading's facing out where the
+normal is, so the normal isn't held to the end, kept 576 and measured within 0.05 ms, so it
+wasn't made. The fixture was recorded again at 87fa248b.
+
+**Kept: the splat in compute (`GridSplat`).** The splat was the largest pass, 1.9 to 2.5 ms:
+a million points blended into the atlas in half floats, gathered first into identity order
+(0.6 ms of it), since the sum of half floats depends on their order. Now a kernel takes the
+particles as they lie: each of the sample (every `splatStride`-th identity) adds its velocity
+times its weight and its weight, and with the species their one-hot weights, to its cell as
+whole numbers of 1/16384, each rounded alone, with `atomic_int`; a second kernel writes the
+sums to the atlas and the species' atlas as half floats. Whole numbers sum the same in any
+order, so the gather goes, and a SIMD group's run of particles in the same cell, as the sort
+lays them, adds up by shuffles first and takes one atomic a value.
+
+The sums are finer than the blend's where a cell holds much: 1/16384 is a half float's step
+just under 1/8, and the blend's sum of a cell at 100 was rounded to 1/16 each point. A lone particle's
+weight, 0.0335 at 2M, rounds to 1/16384, 0.1% of it, where a half float keeps 0.05%. The
+largest sum is 131,072, twice a half float's; a cell's density sums at most the sphere's
+33,510 cells' worth, the whole flock in one cell. So the steering moves in the last bits and
+the flock, chaotic, moves on another path. `GridSplatTests` splats 8,192 particles in runs of
+cells, repeats and particles outside the grid, in that order and shuffled, against the sums
+worked out on the CPU: the same to the bit, both atlases. `ParticleSortTests` still steps a
+sorted flock to the bit as an unsorted one. VisualizerTests and the soaks passed on mbp2021.
+
+On mbp2021, 2M, three runs a side, GPU mean ms (3456×2234, 5120×2880):
+
+| State | Before | Compute splat | Splat pass before | after |
+|---|---|---|---|---|
+| hard | 8.29, 9.09 | 6.85, 7.54 | 2.47, 2.24 | 0.85, 0.92 |
+| calm | 7.91, 9.26 | 6.68, 8.13 | 2.03, 1.93 | 0.83, 0.82 |
+| burst | 7.69, 9.15 | 6.24, 7.57 | 2.24, 2.08 | 0.77, 0.79 |
+| takeover | 6.95, 7.92 | 5.87, 6.83 | 2.09, 2.10 | 1.06, 1.06 |
+| lightning | 8.33, 9.09 | 6.88, 7.56 | 2.45, 2.22 | 0.86, 0.90 |
+| macro | 6.95, 7.23 | 5.54, 5.96 | 2.53, 2.39 | 1.25, 1.22 |
+
+Every state now holds 8.33 ms at both sizes. The atlas and the species' atlas are written by
+compute, so they're no longer render targets. A cell's momentum and species sums side by side,
+eight to a cell, made macro's splat 0.17 ms slower than in planes of their own: a dense cell's
+two runs of atomics fell on one cache line. The fixture was recorded with the planes. Dropped on the way: the gather by `slots`, one
+thread a sample reading the sorted buffers at random in place of writing at random, made moot
+by the compute splat before it was measured.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

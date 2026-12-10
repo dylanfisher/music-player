@@ -21,9 +21,6 @@ struct VisualizerError: Error, CustomStringConvertible {
 /// target's size changes.
 final class FlockRenderer {
     /// The grid: 64 cells a side, as 64 slices of 64 by 64 in an 8 by 8 atlas.
-    /// The splat fragment function, which the species splat shares.
-    static let splatFragmentName = "splatFragment"
-
     static let gridCells = 64
     static let atlasColumns = 8
     static let sphereRadius: Float = 1
@@ -124,7 +121,8 @@ final class FlockRenderer {
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
     private var sortDue = false
     let queue: MTLCommandQueue
-    private let splatPipeline: MTLRenderPipelineState
+    /// The splat of the particles into the atlas, in compute.
+    private let splat: GridSplat
     private let gradientPipeline: MTLComputePipelineState
     private let steerPipeline: MTLComputePipelineState
     private let seedPipeline: MTLComputePipelineState
@@ -174,7 +172,6 @@ final class FlockRenderer {
     private(set) var scene: MTLTexture?
     /// The last target drawn into, whose shape a step that draws nothing keeps.
     private var drawnSize = (width: 1920, height: 1080)
-    private let atlasPass = MTLRenderPassDescriptor()
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
@@ -294,7 +291,7 @@ final class FlockRenderer {
         (positions, velocities, previous, lights) = try Self.particleBuffers(device, particleCount)
         sorter = try ParticleSort(
             device: device, pipelines: pipelines.sort, capacity: particleCount)
-        splatPipeline = pipelines.splatPipeline
+        splat = try GridSplat(device: device, pipelines: pipelines.splat)
         drawPipeline = pipelines.drawPipeline
         spritePipeline = pipelines.spritePipeline
         fadePipeline = pipelines.fadePipeline
@@ -325,7 +322,7 @@ final class FlockRenderer {
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
         atlasDescriptor.storageMode = .private
-        atlasDescriptor.usage = [.renderTarget, .shaderRead]
+        atlasDescriptor.usage = [.shaderRead, .shaderWrite]
         guard let atlas = device.makeTexture(descriptor: atlasDescriptor) else {
             throw VisualizerError(description: "The GPU couldn't hold the flock's grid.")
         }
@@ -338,16 +335,10 @@ final class FlockRenderer {
         self.grid = grid
         self.field = field
         self.curl = curl
-        for pass in [atlasPass, scenePass] {
-            pass.colorAttachments[0].loadAction = .clear
-            pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
-            pass.colorAttachments[0].storeAction = .store
-        }
-        atlasPass.colorAttachments[0].texture = atlas
-        atlasPass.colorAttachments[1].loadAction = .clear
-        atlasPass.colorAttachments[1].clearColor = MTLClearColor(
+        scenePass.colorAttachments[0].loadAction = .clear
+        scenePass.colorAttachments[0].clearColor = MTLClearColor(
             red: 0, green: 0, blue: 0, alpha: 0)
-        atlasPass.colorAttachments[1].storeAction = .store
+        scenePass.colorAttachments[0].storeAction = .store
         tonePass.colorAttachments[0].loadAction = .dontCare
         tonePass.colorAttachments[0].storeAction = .store
         seedPipeline = pipelines.seedPipeline
@@ -740,30 +731,15 @@ final class FlockRenderer {
     }
 
     private func encodeField(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
-        // With the species on, the same draw adds their weights into their own atlas.
+        // With the species on, the same pass adds their weights into their own atlas.
         let kinds =
             uniforms.species.x > 0
             && swarmGrid.makeSpecies(side: Self.gridCells * Self.atlasColumns)
-        atlasPass.colorAttachments[1].texture = kinds ? swarmGrid.speciesAtlas : nil
         pass("splat", commands) { commands in
-            // The sample in identity order, so the blends add up in it however the particles lie.
-            guard let gather = commands.makeComputeCommandEncoder() else { return }
-            gather.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            let sample = sorter.encodeSamples(
-                (positions, velocities, previous, lights), drawn: particleCount, on: gather)
-            gather.endEncoding()
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) else {
-                return
-            }
-            encoder.setRenderPipelineState(kinds ? swarmGrid.splatKindsPipeline : splatPipeline)
-            encoder.setVertexBuffer(sample.positions, offset: 0, index: 0)
-            encoder.setVertexBuffer(sample.velocities, offset: 0, index: 1)
-            encoder.setVertexBytes(
-                &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-            encoder.drawPrimitives(
-                type: .point, vertexStart: 0,
-                vertexCount: Self.splatted(particleCount, thinning: splatThinning))
-            encoder.endEncoding()
+            splat.encode(
+                positions: positions, velocities: velocities, previous: previous,
+                drawn: particleCount, uniforms: &uniforms, atlas: atlas,
+                species: kinds ? swarmGrid.speciesAtlas : nil, on: commands)
         }
         pass("gradient", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }

@@ -1,0 +1,162 @@
+import Metal
+
+/// The splat in compute (ADR 0251): each particle of the sample adds its velocity times its
+/// weight and its weight, and while the species are on their one-hot weights, to its cell as
+/// whole numbers of 1/`scale`, which add up the same in any order. Then the sums are written to
+/// the atlas, and to the species' atlas. So the particles splat as they lie, sorted by cell or
+/// not, where points blended in half floats had to go in identity order to sum the same, and a
+/// SIMD group's particles in the same cell add up before their one atomic.
+final class GridSplat {
+    /// What a sum's whole numbers are worth: 1/16384, finer than a half float's step past a
+    /// weight of 1/8, and room for 131,072, twice a half float's largest.
+    static let scale: Float = 16384
+    /// The sums' planes: each cell's momentum and density, then its species' three and their
+    /// weight, four values a cell each. Apart, a dense cell's momentum and its species take
+    /// their atomics on cache lines of their own.
+    static let planes = 2
+
+    /// The splat's two compute pipelines, cached per device in `FlockPipelines`. Metal compute
+    /// pipeline states are immutable once created.
+    struct Pipelines: @unchecked Sendable {
+        let add: MTLComputePipelineState
+        let write: MTLComputePipelineState
+
+        init(device: MTLDevice, library: MTLLibrary) throws {
+            add = try device.makeComputePipelineState(
+                function: FlockRenderer.function("splatAdd", in: library))
+            write = try device.makeComputePipelineState(
+                function: FlockRenderer.function("splatWrite", in: library))
+        }
+    }
+
+    private let pipelines: Pipelines
+    /// Each atlas pixel's sums, in `planes`.
+    private let sums: MTLBuffer
+
+    init(device: MTLDevice, pipelines: Pipelines) throws {
+        self.pipelines = pipelines
+        guard
+            let sums = device.makeBuffer(
+                length: Self.planes * ParticleSort.cells * 4 * MemoryLayout<Int32>.size,
+                options: .storageModePrivate)
+        else { throw VisualizerError(description: "The GPU couldn't hold the splat's sums.") }
+        self.sums = sums
+    }
+
+    /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
+    /// `atlas`, and with `species` their weights into it, on `commands`.
+    func encode(
+        positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, drawn: Int,
+        uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
+        on commands: MTLCommandBuffer
+    ) {
+        guard let blit = commands.makeBlitCommandEncoder() else { return }
+        blit.fill(buffer: sums, range: 0..<sums.length, value: 0)
+        blit.endEncoding()
+        guard let encoder = commands.makeComputeCommandEncoder() else { return }
+        var kinds: UInt32 = species == nil ? 0 : 1
+        encoder.setBuffer(positions, offset: 0, index: 0)
+        encoder.setBuffer(velocities, offset: 0, index: 1)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+        encoder.setBytes(&kinds, length: MemoryLayout<UInt32>.size, index: 3)
+        encoder.setBuffer(previous, offset: 0, index: 4)
+        encoder.setBuffer(sums, offset: 0, index: 5)
+        encoder.setTexture(atlas, index: 0)
+        encoder.setTexture(species ?? atlas, index: 1)
+        let width = min(256, pipelines.add.maxTotalThreadsPerThreadgroup)
+        encoder.setComputePipelineState(pipelines.add)
+        encoder.dispatchThreadgroups(
+            MTLSize(width: (drawn + width - 1) / width, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
+        encoder.setComputePipelineState(pipelines.write)
+        let group = MTLSize(width: 16, height: 16, depth: 1)
+        encoder.dispatchThreadgroups(
+            MTLSize(
+                width: atlas.width / group.width, height: atlas.height / group.height, depth: 1),
+            threadsPerThreadgroup: group)
+        encoder.endEncoding()
+    }
+}
+
+extension GridSplat {
+    /// The splat's kernels, a part of `FlockShaders.source` after the grid's and the species'
+    /// functions.
+    static let source = """
+        constant float splatScale = \(scale);
+        constant uint splatCells = \(ParticleSort.cells);
+        constant uint splatEmpty = 0xFFFFFFFFu;
+
+        // Each particle of the sample, every u.tone.w-th identity drawn, adds its velocity
+        // times its weight and its weight to the sums of its cell's atlas pixel, and with
+        // `kinds` its species' one-hot weight and its weight, as whole numbers of
+        // 1/splatScale, each rounded alone, so they sum the same in any order. A particle
+        // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
+        // as the sort lays them, adds up first, so the run's last takes the one atomic a value.
+        kernel void splatAdd(const device float4 *positions [[buffer(0)]],
+                             const device float4 *velocities [[buffer(1)]],
+                             constant FlockUniforms &u [[buffer(2)]],
+                             constant uint &kinds [[buffer(3)]],
+                             const device float4 *previous [[buffer(4)]],
+                             device atomic_int *sums [[buffer(5)]],
+                             uint id [[thread_position_in_grid]],
+                             ushort lane [[thread_index_in_simdgroup]],
+                             ushort width [[threads_per_simdgroup]]) {
+            uint pixel = splatEmpty;
+            int4 add = int4(0);
+            int4 species = int4(0);
+            if (id < uint(u.grid.w) && uint(previous[id].w) % uint(u.tone.w) == 0u) {
+                float4 stored = positions[id];
+                float3 cell = round(cellOf(stored.xyz, u));
+                if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
+                    float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;
+                    pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);
+                    add = int4(rint(float4(velocities[id].xyz, 1.0) * u.bounds.z * splatScale));
+                    if (kinds != 0u) {
+                        uint kind = speciesOf(stored.w, u);
+                        int weight = int(rint(u.bounds.z * splatScale));
+                        species = int4(kind == 0u ? weight : 0, kind == 1u ? weight : 0,
+                                       kind == 2u ? weight : 0, weight);
+                    }
+                }
+            }
+            // The runs numbered, so a lane adds in only what its own run holds.
+            uint before = simd_shuffle_up(pixel, 1);
+            uint run = simd_prefix_inclusive_sum(lane == 0 || before != pixel ? 1u : 0u);
+            for (ushort reach = 1; reach < width; reach <<= 1) {
+                int4 more = simd_shuffle_up(add, reach);
+                int4 moreSpecies = simd_shuffle_up(species, reach);
+                if (lane >= reach && simd_shuffle_up(run, reach) == run) {
+                    add += more;
+                    species += moreSpecies;
+                }
+            }
+            uint after = simd_shuffle_down(pixel, 1);
+            if (pixel == splatEmpty || (lane + 1 < width && after == pixel)) return;
+            device atomic_int *cell = sums + pixel * 4u;
+            device atomic_int *kindsCell = sums + (splatCells + pixel) * 4u;
+            for (uint value = 0; value < 4u; value++) {
+                if (add[value] != 0) {
+                    atomic_fetch_add_explicit(&cell[value], add[value], memory_order_relaxed);
+                }
+                if (species[value] != 0) {
+                    atomic_fetch_add_explicit(&kindsCell[value], species[value],
+                                              memory_order_relaxed);
+                }
+            }
+        }
+
+        // Each atlas pixel's sums written to the atlas, and with `kinds` the species' to theirs.
+        kernel void splatWrite(const device int4 *sums [[buffer(5)]],
+                               constant uint &kinds [[buffer(3)]],
+                               texture2d<half, access::write> atlas [[texture(0)]],
+                               texture2d<half, access::write> species [[texture(1)]],
+                               uint2 at [[thread_position_in_grid]]) {
+            uint pixel = at.y * atlas.get_width() + at.x;
+            atlas.write(half4(float4(sums[pixel]) * (1.0 / splatScale)), at);
+            if (kinds != 0u) {
+                species.write(half4(float4(sums[splatCells + pixel]) * (1.0 / splatScale)), at);
+            }
+        }
+
+        """
+}

@@ -164,44 +164,6 @@ enum SwarmShaders {
             return gridSlices(cell, float(species) * u.grid.x, forces, u).rgb;
         }
 
-        struct SplatKinds {
-            float4 position [[position]];
-            float pointSize [[point_size]];
-            float4 sum;
-            float4 kinds;
-        };
-
-        struct SplatSums {
-            float4 sum [[color(0)]];
-            float4 kinds [[color(1)]];
-        };
-
-        // The splat with the species on: each particle lands on the atlas pixel of its cell as
-        // `splatVertex` puts it, and on the same pixel of the species' atlas as its species'
-        // one-hot weight, in the one draw.
-        vertex SplatKinds splatKindsVertex(const device float4 *positions [[buffer(0)]],
-                                           const device float4 *velocities [[buffer(1)]],
-                                           constant FlockUniforms &u [[buffer(2)]],
-                                           uint sample [[vertex_id]]) {
-            uint id = sample;
-            SplatPoint point = splatPoint(id, positions, velocities, u);
-            uint species = speciesOf(positions[id].w, u);
-            SplatKinds out;
-            out.position = point.position;
-            out.pointSize = point.pointSize;
-            out.sum = point.sum;
-            out.kinds = float4(species == 0u ? 1.0 : 0.0, species == 1u ? 1.0 : 0.0,
-                               species == 2u ? 1.0 : 0.0, 1.0) * u.bounds.z;
-            return out;
-        }
-
-        fragment SplatSums splatKindsFragment(SplatKinds in [[stage_in]]) {
-            SplatSums out;
-            out.sum = in.sum;
-            out.kinds = in.kinds;
-            return out;
-        }
-
         // How hard species `s` is drawn to species `t`'s density: to its own by `u.species.w`,
         // to the one it chases by `chase`, from the one that chases it by the same.
         static float taste(uint s, uint t, uint n, float chase) {

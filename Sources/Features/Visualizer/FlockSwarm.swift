@@ -8,14 +8,12 @@ private let logger = moduleLogger()
 
 /// The swarm's grid channels (ADR 0259), made when first wanted and read by the steer pass only
 /// while their weight is above 0. Each stays linear in the particle count: the waves and the
-/// slime are per-cell kernels over the density the splat already made, and the species cost a
-/// second target of the splat, an atlas of their own, and a per-cell kernel over it.
+/// slime are per-cell kernels over the density the splat already made, and the species cost
+/// four more sums a cell in the splat, an atlas of their own, and a per-cell kernel over it.
 final class SwarmGrid {
     private let device: MTLDevice
     private let wavePipeline: MTLComputePipelineState
     private let speciesFieldPipeline: MTLComputePipelineState
-    /// The splat into the atlas and the species' atlas at once, while the species are on.
-    let splatKindsPipeline: MTLRenderPipelineState
     /// Each cell's excitation, rest and slime, two of them so a step reads the last one's.
     private var states: [MTLTexture] = []
     private var latest = 0
@@ -35,21 +33,6 @@ final class SwarmGrid {
             function: try FlockRenderer.function("swarmField", in: library))
         speciesFieldPipeline = try device.makeComputePipelineState(
             function: try FlockRenderer.function("speciesField", in: library))
-        let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = try FlockRenderer.function("splatKindsVertex", in: library)
-        descriptor.fragmentFunction = try FlockRenderer.function("splatKindsFragment", in: library)
-        for index in 0..<2 {
-            let color = descriptor.colorAttachments[index]!
-            color.pixelFormat = FlockRenderer.pixelFormat
-            color.isBlendingEnabled = true
-            color.rgbBlendOperation = .add
-            color.alphaBlendOperation = .add
-            color.sourceRGBBlendFactor = .one
-            color.sourceAlphaBlendFactor = .one
-            color.destinationRGBBlendFactor = .one
-            color.destinationAlphaBlendFactor = .one
-        }
-        splatKindsPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
         guard
             let densest = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)
@@ -92,7 +75,7 @@ final class SwarmGrid {
     /// Makes the species' atlas and their forces' grid, a band of slices for each.
     func makeSpecies(side: Int) -> Bool {
         guard !holdsSpecies else { return true }
-        guard let atlas = texture(side, usage: [.renderTarget, .shaderRead]),
+        guard let atlas = texture(side, usage: [.shaderRead, .shaderWrite]),
             let forces = FlockRenderer.gridTexture(device, bands: Int(FlockRenderer.speciesCount))
         else { return false }
         speciesAtlas = atlas

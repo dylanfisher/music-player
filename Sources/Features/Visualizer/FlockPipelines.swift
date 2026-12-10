@@ -11,7 +11,6 @@ final class FlockPipelines: @unchecked Sendable {
     let library: MTLLibrary
     let compiledTiles: Bool
     let tileProblem: String?
-    let splatPipeline: MTLRenderPipelineState
     let drawPipeline: MTLRenderPipelineState
     let spritePipeline: MTLRenderPipelineState
     let fadePipeline: MTLRenderPipelineState
@@ -22,6 +21,7 @@ final class FlockPipelines: @unchecked Sendable {
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
+    let splat: GridSplat.Pipelines
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
@@ -116,7 +116,6 @@ final class FlockPipelines: @unchecked Sendable {
             return try device.makeRenderPipelineState(descriptor: descriptor)
         }
 
-        splatPipeline = try pipeline("splatVertex", FlockRenderer.splatFragmentName, blend: .one)
         drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
         spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
@@ -131,6 +130,7 @@ final class FlockPipelines: @unchecked Sendable {
         seedPipeline = try device.makeComputePipelineState(
             function: try function("seedParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
+        splat = try GridSplat.Pipelines(device: device, library: library)
 
         var particleTiles: LineTiles.Pipelines?
         var trailTiles: LineTiles.Pipelines?
