@@ -436,9 +436,18 @@ extension FlockShaders {
                                              : trail.sample(sceneSampler, at);
                 }
             }
+            // Compress stacked slow trails per pixel before adding so disabling dark trails
+            // never turns overlapping trails into clipped solid white blobs in HDR.
+            float3 trailAdded = trailed.rgb * u.ceiling.x;
+            float trailPeak = max(trailAdded.r, max(trailAdded.g, trailAdded.b));
+            if (trailPeak > 0.5) {
+                float trailCap = 1.25;
+                float compressed = 0.5
+                    + (trailCap - 0.5) * (1.0 - exp(-(trailPeak - 0.5) / (trailCap - 0.5)));
+                trailAdded *= compressed / trailPeak;
+            }
             // The ceiling on white brings the trails down first, then the whole picture.
-            sampled = (sampled + trailed.rgb * u.ceiling.x) * u.ceiling.y
-                * (1.0 - min(trailed.w, 1.0));
+            sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
@@ -468,8 +477,11 @@ extension FlockShaders {
             }
             if (brightest > knee) {
                 float room = headroom - knee;
-                float mapped = knee + room * (1.0 - exp(-(brightest - knee) / room));
-                light *= min(mapped, headroom) / brightest;
+                float hdrCap = min(headroom, knee + min(room, 2.0));
+                float hdrRoom = max(hdrCap - knee, 1e-4);
+                float softness = mix(1.0, 2.2, smoothstep(1.0, 2.0, headroom));
+                float mapped = knee + hdrRoom * (1.0 - exp(-(brightest - knee) / (hdrRoom * softness)));
+                light *= min(mapped, hdrCap) / brightest;
             }
             // One pixel in whiteStride a side counted, into whiteSlots counters each.
             uint2 place = uint2(in.position.xy);

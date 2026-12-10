@@ -267,7 +267,9 @@ import Testing
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
             // And everything moved, but what only the calm moves: the pattern isn't calm.
-            if tune != .lowestSpeed && tune != .flowSpeed && tune != .excitationWaves {
+            if tune != .lowestSpeed && tune != .flowSpeed && tune != .excitationWaves
+                && tune != .darkTrails
+            {
                 #expect(
                     values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
             }

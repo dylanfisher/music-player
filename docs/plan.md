@@ -1323,6 +1323,13 @@ so in the ADR.
         with the calm; its beat-locked excitement (a core pulse each beat, a parting shock at a
         random place on kicks, a burst on bars and the opening) goes through `FlockEvents`.
       - Tests for each, ADR 0257, and GPU timings at 1M and 2M before and after.
+- [x] **99r2. No dark trails by default, HDR highlight control, and restrained high-energy trails**
+      (amending ADR 0257). Sets `Tune.darkTrails` default to `0` (disabling black trails over
+      lighter sections), tightens `Tune.whiteCeiling` to `0.10` with per-pixel additive trail
+      compression and controlled HDR highlight roll-off in `toneFragment`, and adds
+      `TrailGradation.Moment` so high-energy driving music stays crisp with near-zero trails while
+      the conductor eases trails in for slow or gestural passages (breakdowns, intros/outros,
+      low-drive, piano) and clears them swiftly when the beat returns.
 - [x] **99s. Color expansion, element-layered palettes and chain lightning** (ADR 0258).
       - **Heat to color**: add a "color vs. white heat" parameter so hits, speed and intensity
         push particles toward brighter saturated hues rather than washing to white.
@@ -2056,6 +2063,16 @@ on track change, wired panel markers for all 7 swarm tunes, and extracted `Direc
 (`Director.swift` 926 lines). `theLitShareHoldsOnACalmSignal` passes with default swarm physics on.
 2M / 1920×1080 GPU ms (`hard`): 4.47 ms mean with Species Life off, 5.43 ms mean (+0.96 ms) with
 Species Life on (8.33 ms budget).
+
+**Result (99r2):** `Tune.darkTrails` default is `0` and `Tune.whiteCeiling` default is `0.10`.
+`toneFragment` compresses stacked slow trails above `0.5` toward `1.25` and caps HDR peak
+highlights smoothly above `knee` toward `min(headroom, knee + 2.0)` while leaving SDR (`1.0`)
+and sub-knee EDR unchanged (`heavyTrailsWithoutDarkTrailsStayControlledInHDR` passes at headroom
+4 and 16). `TrailGradation.Moment` restrains high-energy driving tracks (`drivingLean = -0.35`,
+`drivingMost = 0.18`, short length) and eases trails in on slow/gestural passages (2.5 s rise,
+1.2 s fall). Both soak tests (`theLitShareHoldsOnACalmSignal` and
+`hardTechnoStaysTightWithoutCollapsing` across all 11 formations) pass alongside
+`TrailGradationTests` and `LightCeilingTests`.
 
 ### 13. Release readiness
 

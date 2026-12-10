@@ -251,7 +251,7 @@ struct Ambience {
     /// the `lit` share of the frame the GPU last counted, and the panel's values.
     mutating func step(
         dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues,
-        field: FieldTakeover.Frame = .none
+        field: FieldTakeover.Frame = .none, trailMoment: TrailGradation.Moment? = nil
     ) -> Frame {
         seconds += dt
         reseeded = min(reseeded + dt / Self.reseedSeconds, 1)
@@ -263,7 +263,7 @@ struct Ambience {
         let take = field.weight
         let profile = field.profile
         let hazed = max(gate, take)
-        gradation.step(dt: dt)
+        gradation.step(dt: dt, moment: trailMoment ?? TrailGradation.Moment(calm: calm))
         variety.step(dt: dt, amount: base.float(.ambientVariety))
         // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
         let temper = AmbientVariety.Values().mixed(with: variety.shown, hazed)

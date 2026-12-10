@@ -7,25 +7,35 @@ import Testing
 @Suite struct TrailGradationTests {
     static let seeds: [UInt32] = Array(1...200)
 
-    static func frames(calm: Float, _ base: TuningValues = TuningValues()) -> [TrailGradation.Frame]
-    {
-        seeds.map { TrailGradation(seed: $0).frame(calm: calm, wander: 0, base: base) }
+    static func frames(
+        calm: Float, _ base: TuningValues = TuningValues(), gestural: Float? = nil
+    ) -> [TrailGradation.Frame] {
+        seeds.map {
+            TrailGradation(seed: $0).frame(
+                calm: calm, wander: 0, base: base, gestural: gestural)
+        }
     }
 
-    /// Some calm tracks get no trails and most get full ones; some fast tracks get thin ones,
-    /// never as thick as a calm track's, and most get none.
-    @Test func calmTracksSometimesHaveNoTrailsAndFastOnesSometimesDo() {
+    /// Some calm tracks get no trails and most get full ones; high-energy driving music keeps
+    /// trails near zero so it never blurs, while slow or gestural passages bring controlled
+    /// trails back in.
+    @Test func calmTracksSometimesHaveNoTrailsAndHighEnergyStaysCrisp() {
+        #expect(Tune.darkTrails.defaultValue == 0)
         let calm = Self.frames(calm: 0.9)
         let none = calm.filter { $0.weight < 0.02 }.count
         let full = calm.filter { $0.weight > 0.95 }.count
         #expect(none >= 10 && none <= 80, "\(none) of 200 calm tracks have no trails")
         #expect(full >= 80, "\(full) of 200 calm tracks have full trails")
-        let fast = Self.frames(calm: 0.05)
-        let some = fast.filter { $0.weight > 0.3 }.count
-        #expect(some >= 20 && some <= 100, "\(some) of 200 fast tracks have trails")
-        #expect(fast.allSatisfy { $0.share <= 0.6 }, "a fast track's trails stay thin")
-        #expect(fast.filter { $0.weight > 0.3 }.allSatisfy { $0.endSpeed > 1 })
-        #expect(calm.map(\.share).max()! > fast.map(\.share).max()!)
+        let driving = Self.frames(calm: 0.05, gestural: 0)
+        let drivingZero = driving.filter { $0.weight < 0.01 }.count
+        #expect(drivingZero >= 120, "\(drivingZero) of 200 driving tracks have zero trails")
+        #expect(driving.allSatisfy { $0.weight <= 0.15 && $0.share <= 0.2 && $0.seconds <= 0.3 })
+        let gestural = Self.frames(calm: 0.05, gestural: 1)
+        let some = gestural.filter { $0.weight > 0.3 }.count
+        #expect(some >= 20 && some <= 120, "\(some) of 200 gestural passages have trails")
+        #expect(gestural.allSatisfy { $0.share <= 0.6 }, "gestural trails stay thinner than calm")
+        #expect(gestural.filter { $0.weight > 0.3 }.allSatisfy { $0.endSpeed > 1 })
+        #expect(calm.map(\.share).max()! > gestural.map(\.share).max()!)
     }
 
     /// The level moves smoothly with the calm, and a track's appetite takes over a new one's
@@ -37,7 +47,7 @@ import Testing
             let levels = stride(from: Float(0), through: 1, by: 0.01).map {
                 gradation.level(calm: $0, wander: 0, base: base)
             }
-            #expect(zip(levels, levels.dropFirst()).allSatisfy { abs($1 - $0) < 0.06 })
+            #expect(zip(levels, levels.dropFirst()).allSatisfy { abs($1 - $0) < 0.075 })
         }
         var gradation = TrailGradation(seed: 1)
         let before = gradation.level(calm: 0.9, wander: 0, base: base)
@@ -65,30 +75,59 @@ import Testing
         #expect(bare(-1, calm: 0.9) > bare(0, calm: 0.9) + 40)
         #expect(bare(1, calm: 0.9) == 0)
         #expect(bare(-1, calm: 0.05) >= bare(0, calm: 0.05))
-        #expect(bare(1, calm: 0.05) < bare(0, calm: 0.05) - 40)
+        #expect(bare(1, calm: 0.05) < bare(0, calm: 0.05))
     }
 
-    /// The ambience carries the gradation: a calm track whose seed wants none lays none, a fast
-    /// one whose seed wants some lays some at a higher end speed.
+    /// The ambience carries the gradation: a calm track whose seed wants none lays none, a
+    /// driving fast track stays minimal with zero dark trails, and entering a gestural/breakdown
+    /// passage eases trails in smoothly and drops them again when driving energy returns.
     @Test func theAmbienceLaysTheGradedTrails() {
         let base = TuningValues()
-        func trail(seed: UInt32, calm: Float, speed: Float) -> Ambience.Frame {
+        func run(
+            seed: UInt32, calm: Float, speed: Float, moment: TrailGradation.Moment,
+            seconds: Int = 30
+        ) -> Ambience.Frame {
             var ambience = Ambience(seed: seed)
             var frame = Ambience.Frame()
-            for _ in 0..<(300 * 2) {
-                frame = ambience.step(dt: 0.5, calm: calm, topSpeed: speed, lit: 0.4, base: base)
+            for _ in 0..<(seconds * 2) {
+                frame = ambience.step(
+                    dt: 0.5, calm: calm, topSpeed: speed, lit: 0.4, base: base,
+                    trailMoment: moment)
             }
             return frame
         }
         let bare = Self.seeds.first {
             TrailGradation(seed: $0).frame(calm: 0.9, wander: 0, base: base).weight < 0.02
         }!
-        let thick = Self.seeds.first {
-            TrailGradation(seed: $0).frame(calm: 0.05, wander: 0, base: base).weight > 0.8
+        let gesturalSeed = Self.seeds.first {
+            TrailGradation(seed: $0).frame(calm: 0.05, wander: 0, base: base, gestural: 1).weight
+                > 0.8
         }!
-        #expect(trail(seed: bare, calm: 0.9, speed: 0.08).trail < 0.05)
-        let fast = trail(seed: thick, calm: 0.05, speed: 0.6)
-        #expect(fast.trail > 0.1 && fast.trailEndScale > 2, "\(fast.trail) \(fast.trailEndScale)")
+        let bareCalm = run(
+            seed: bare, calm: 0.9, speed: 0.08, moment: TrailGradation.Moment(calm: 0.9),
+            seconds: 120)
+        #expect(bareCalm.trail < 0.05 && bareCalm.darkShare == 0)
+        var ambience = Ambience(seed: gesturalSeed)
+        var frame = Ambience.Frame()
+        let driving = TrailGradation.Moment(calm: 0.05, drive: 0.85)
+        for _ in 0..<20 {
+            frame = ambience.step(
+                dt: 0.5, calm: 0.05, topSpeed: 0.6, lit: 0.4, base: base, trailMoment: driving)
+        }
+        #expect(frame.trail < 0.08, "driving energy stays crisp: \(frame.trail)")
+        #expect(frame.darkShare == 0)
+        let breakdown = TrailGradation.Moment(calm: 0.05, drive: 0.2, isBreakdown: true)
+        for _ in 0..<20 {
+            frame = ambience.step(
+                dt: 0.5, calm: 0.05, topSpeed: 0.6, lit: 0.4, base: base, trailMoment: breakdown)
+        }
+        #expect(
+            frame.trail > 0.1 && frame.trailEndScale > 2, "\(frame.trail) \(frame.trailEndScale)")
+        for _ in 0..<20 {
+            frame = ambience.step(
+                dt: 0.5, calm: 0.05, topSpeed: 0.6, lit: 0.4, base: base, trailMoment: driving)
+        }
+        #expect(frame.trail < 0.08, "driving return clears trails swiftly: \(frame.trail)")
     }
 
     /// Calm tracks differ in push, pull, spread, pace and the looseness of their formations;

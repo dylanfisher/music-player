@@ -857,9 +857,14 @@ struct Director {
             .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
         direction.speciesLife = clamped(
             .speciesLife, base.float(.speciesLife) * direction.swarm.species)
+        let gesturalPassage =
+            piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
-            field: excited.frame)
+            field: excited.frame,
+            trailMoment: TrailGradation.Moment(
+                calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
+                isGestural: gesturalPassage, sectionKind: outlook?.kind))
         direction.orbitSpeed = clamped(
             .orbitSpeed,
             base.float(.orbitSpeed) * octaves(10, 1.2) * pace * direction.ambience.orbitSpeed)

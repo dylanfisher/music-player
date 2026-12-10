@@ -135,4 +135,31 @@ import Testing
             }
         }
     }
+
+    /// Even with Dark Trails at 0, overlapping slow trails compress smoothly rather than blowing
+    /// out to clipping white slabs in HDR while highlights still reach above 1.
+    @Test func heavyTrailsWithoutDarkTrailsStayControlledInHDR() throws {
+        for headroom: Float in [4, 16] {
+            let renderer = try Self.trailing(count: 300_000)
+            renderer.ambience.trail = 10
+            renderer.ambience.darkShare = 0
+            renderer.tuning[.whiteCeiling] = 1
+            let target = try renderer.makeTarget(width: 320, height: 180)
+            var commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<Int(4 * Self.fps) {
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.quiet, dt: 1 / Self.fps,
+                    headroom: headroom, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                commands = try #require(renderer.makeCommandBuffer())
+            }
+            let pixels = try renderer.pixels(of: target)
+            let peak =
+                stride(from: 0, to: pixels.count, by: 4).map {
+                    max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2])
+                }.max() ?? 0
+            #expect(peak > 1.0 && peak <= 3.05, "headroom \(headroom) peak \(peak)")
+        }
+    }
 }

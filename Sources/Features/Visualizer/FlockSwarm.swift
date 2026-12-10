@@ -186,8 +186,7 @@ extension FlockRenderer {
         // Species life runs only on Apple GPUs when the director drives it, until the Intel
         // hardware checkpoint; with the director off, an explicit panel value still runs.
         let speciesWeight = directed ? (device.supportsFamily(.apple1) ? swarm.species : 0) : 1
-        let calmGive = max(1 - ambience.fill, 0) * min(ambience.formationPull, 1)
-        let calmSlime = directed ? calmGive * max(1 - ambience.sparse, 0) : 1
+        let calmGive = directed ? max(1 - ambience.fill, 0) : 1
         let jitter = tuning.float(.swarmJitter)
         uniforms.order = SIMD4(
             jitter * swarm.noise, jitter * (swarm.alignment - 1), t.float(.kickRipples),
@@ -196,7 +195,7 @@ extension FlockRenderer {
         let slimeSeconds = max(swarm.slimeSeconds, 0.05)
         uniforms.wave = SIMD4(
             tuning.float(.excitationWaves) * waveWeight, t.float(.rippleSpeed) / cellWidth,
-            tuning.float(.slimeTrails) * swarm.slime * calmSlime,
+            tuning.float(.slimeTrails) * swarm.slime * calmGive,
             dt > 0 ? exp(-dt / slimeSeconds) : 1)
         uniforms.waveGrid = SIMD4(Self.restSeconds, 0, 1 / slimeSeconds, 0)
         uniforms.cells = SIMD4(

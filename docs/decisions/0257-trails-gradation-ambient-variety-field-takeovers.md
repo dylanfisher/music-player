@@ -99,3 +99,20 @@ director's burst timing, which the plan and its tests count, doesn't change. New
   test sets Trail Variety to 0, since at 1 the rows start at the track's grade by design.
 - Trail Bias moves the level only through the gradation, so at Trail Variety 0 (the old split)
   it does nothing; its help text says so.
+
+## 99r2 Amendment (2026-12-10)
+
+- **`Tune.darkTrails` default changed from `0.35` to `0`:** black trails drawn over lighter
+  regions created harsh dark smudges; the shader/uniform path stays intact for manual panel
+  control, and `LightCeilingTests.darkTrailsCutBlackLinesIntoAFullFrame` remains tested.
+- **HDR blowout control without dark trails (`Tune.whiteCeiling` default `0.15` to `0.10`):**
+  `toneFragment` compresses stacked slow-trail RGB values above `0.5` toward `1.25` before
+  adding to `sampled`, and applies a soft highlight roll-off above `knee` toward
+  `min(headroom, knee + min(room, 2.0))` (leaving SDR `headroom == 1` and sub-knee EDR
+  unchanged while preventing 4×–16× white slabs).
+- **High-energy trails restraint & gestural gating (`TrailGradation.Moment`):** high-energy
+  driving music keeps `drivingLean = -0.35`, `drivingMost = 0.18`, tight share, and short
+  trail length (`lengthBase = 0.25`) so energetic beats stay crisp instead of blurry or swirly.
+  An eased `gestural` gate (2.5 s rise, 1.2 s fall) detects slow/gestural passages (breakdowns,
+  intros/outros, `drive < 0.35`, active piano, or low onset density) and lifts the trail ceiling
+  to `0.52`, clearing swiftly when driving energy returns.
