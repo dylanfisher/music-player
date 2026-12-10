@@ -15,6 +15,7 @@ struct PictureRun {
     private(set) var gpuMilliseconds: [Double] = []
     private var lit = 0.0
     private var white = 0.0
+    private var lumaWhite = 0.0
     private var focus = 0.0
     private var frames = 0
 
@@ -32,6 +33,7 @@ struct PictureRun {
         empty.add(lit: grid.lit, seconds: seconds)
         lit += Double(grid.lit)
         white += Double(grid.white)
+        lumaWhite += Double(grid.lumaWhite)
         focus += Double(grid.focus)
         frames += 1
     }
@@ -73,7 +75,7 @@ struct PictureRun {
         let jumps = curve.jumps(causes: causes)
         let n = Double(max(frames, 1))
         var figures: [Scorecard.Figure: Double] = [
-            .lit: lit / n, .white: white / n, .focus: focus / n,
+            .lit: lit / n, .white: white / n, .lumaWhite: lumaWhite / n, .focus: focus / n,
             .flashes: Double(flicker.matches.count) / minutes,
             .uncausedFlashes: Double(flicker.uncaused.count) / minutes,
             .uncausedRuns: Double(flicker.failures.count),

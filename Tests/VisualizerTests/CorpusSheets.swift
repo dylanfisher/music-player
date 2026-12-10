@@ -247,6 +247,8 @@ enum CorpusSheets {
                 atStills.reduce(0) { $0 + Double($1.lit) } / n,
             Scorecard.sheetsPrefix + Scorecard.Figure.white.rawValue:
                 atStills.reduce(0) { $0 + Double($1.white) } / n,
+            Scorecard.sheetsPrefix + Scorecard.Figure.lumaWhite.rawValue:
+                atStills.reduce(0) { $0 + Double($1.lumaWhite) } / n,
             Scorecard.sheetsPrefix + Scorecard.Figure.focus.rawValue:
                 atStills.reduce(0) { $0 + Double($1.focus) } / n,
         ]

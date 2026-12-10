@@ -37,10 +37,11 @@ struct FrameGridTests {
         let device = try FlockRenderer.systemDevice()
         let grid = try Self.grid(device)
         let queue = try #require(device.makeCommandQueue())
-        for (right, luminance, white) in [
-            (SIMD4<Float>(1, 1, 1, 1), Float(1), Float(0.5)),
-            (SIMD4<Float>(0.5, 0.5, 0.5, 1), 0.5, 0),
-            (SIMD4<Float>(0, 1, 0, 1), 0.6917385, 0.5),
+        // Saturated green is white by its brightest channel but not by every channel.
+        for (right, luminance, white, lumaWhite) in [
+            (SIMD4<Float>(1, 1, 1, 1), Float(1), Float(0.5), Float(0.5)),
+            (SIMD4<Float>(0.5, 0.5, 0.5, 1), 0.5, 0, 0),
+            (SIMD4<Float>(0, 1, 0, 1), 0.6917385, 0.5, 0),
         ] {
             let frame = try Self.frame(device, right: right)
             let cells = try grid.makeGridBuffer()
@@ -56,6 +57,7 @@ struct FrameGridTests {
             #expect(abs(read.luminance[7] - luminance) < 1e-5)
             #expect(abs(read.lit - 0.5) < 1e-6)
             #expect(abs(read.white - white) < 1e-6)
+            #expect(abs(read.lumaWhite - lumaWhite) < 1e-6)
             let pixels = grid.pixels(image)
             #expect(pixels.count == 16 * 9 * 4)
             #expect(pixels[0] == 0)

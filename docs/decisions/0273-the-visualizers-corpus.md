@@ -188,6 +188,10 @@ the prefix `sheets `. One line each:
 
 - **lit:** the mean share of grid cells brighter than 0.02 relative luminance.
 - **white:** the mean share of pixels with a channel at 0.9 or more, the clipped look.
+- **luma white** (quality round 1): the mean share of pixels with every channel at 0.9 or
+  more, a flat white or pastel core. The white share also counts a saturated colour (harry's
+  confetti: 8% white, 1.1% white in every channel), so a fix for clipped cores reads this one
+  and leaves colour alone. Same band as white.
 - **focus:** the share of the frame's light in its brightest tenth of cells; low is a haze.
 - **fog** (quality round 1): on the reduced frame, (1 − the coefficient of variation of L*'s
   means over a 16×9 grid, floored at 0) × (1 − the share of pixels truly black, relative

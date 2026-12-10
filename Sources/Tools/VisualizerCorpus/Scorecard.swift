@@ -32,6 +32,7 @@ enum Scorecard {
         case secondsToForm = "seconds to form"
         case lit = "lit share"
         case white = "white share"
+        case lumaWhite = "luma white share"
         case focus = "focus share"
         case fog
         case empty = "empty share"

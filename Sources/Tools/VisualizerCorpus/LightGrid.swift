@@ -2,7 +2,8 @@ import Foundation
 
 /// A rendered frame as the picture's figures read it (ADR 0273): a 64 by 36 grid of relative
 /// luminance, each cell the mean of its pixels in linear light at headroom 1, with the shares of
-/// the whole frame lit and near white. The GPU reads it back from every frame of a full run.
+/// the whole frame lit, near white in any channel, and near white in every channel (a flat white
+/// or pastel, which a saturated hue isn't). The GPU reads it back from every frame of a full run.
 struct LightGrid: Equatable {
     static let columns = 64
     static let rows = 36
@@ -16,6 +17,7 @@ struct LightGrid: Equatable {
     var luminance: [Float]
     var lit: Float
     var white: Float
+    var lumaWhite: Float = 0
 
     /// The mean relative luminance of the frame.
     var mean: Float { luminance.reduce(0, +) / Float(max(luminance.count, 1)) }

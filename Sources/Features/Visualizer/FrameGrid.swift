@@ -31,7 +31,7 @@ final class FrameGrid {
             uint2 size = uint2(frame.get_width(), frame.get_height());
             uint2 from = cell * size / p.cells;
             uint2 to = (cell + 1) * size / p.cells;
-            float light = 0, lit = 0, white = 0;
+            float light = 0, lit = 0, white = 0, luma = 0;
             for (uint y = from.y; y < to.y; y++) {
                 for (uint x = from.x; x < to.x; x++) {
                     float3 c = frame.read(uint2(x, y)).rgb;
@@ -39,10 +39,12 @@ final class FrameGrid {
                     light += l;
                     lit += l > p.lit ? 1.0 : 0.0;
                     white += max(max(c.r, c.g), c.b) >= p.nearWhite ? 1.0 : 0.0;
+                    // White by every channel: a flat white or pastel core, not a saturated hue.
+                    luma += min(min(c.r, c.g), c.b) >= p.nearWhite ? 1.0 : 0.0;
                 }
             }
             float n = max(float((to.x - from.x) * (to.y - from.y)), 1.0);
-            cells[cell.y * p.cells.x + cell.x] = float4(light / n, lit / n, white / n, 0);
+            cells[cell.y * p.cells.x + cell.x] = float4(light / n, lit / n, white / n, luma / n);
         }
 
         kernel void reducedImage(
@@ -151,19 +153,24 @@ final class FrameGrid {
         encoder.endEncoding()
     }
 
-    /// A finished grid: each cell's luminance, and the frame's lit and near-white shares.
-    func cells(_ buffer: MTLBuffer) -> (luminance: [Float], lit: Float, white: Float) {
+    /// A finished grid: each cell's luminance, and the frame's lit and near-white shares, near
+    /// white by its brightest channel and by every channel.
+    func cells(_ buffer: MTLBuffer) -> (
+        luminance: [Float], lit: Float, white: Float, lumaWhite: Float
+    ) {
         let count = columns * rows
         let values = UnsafeBufferPointer(
             start: buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: count),
             count: count)
         var lit: Float = 0
         var white: Float = 0
+        var luma: Float = 0
         for cell in values {
             lit += cell.y
             white += cell.z
+            luma += cell.w
         }
-        return (values.map(\.x), lit / Float(count), white / Float(count))
+        return (values.map(\.x), lit / Float(count), white / Float(count), luma / Float(count))
     }
 
     /// A finished image as RGBA floats, rows from the top.

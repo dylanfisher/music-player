@@ -17,6 +17,7 @@ extension Scorecard {
     static let fullRun: [Definition] = [
         Definition(figure: .lit, side: .picture, band: always(0.02...0.8)),
         Definition(figure: .white, side: .picture, band: calm(0...0.01, else: 0...0.05)),
+        Definition(figure: .lumaWhite, side: .picture, band: calm(0...0.01, else: 0...0.05)),
         Definition(figure: .focus, side: .picture, band: always(0.2...0.95)),
         Definition(figure: .fog, side: .picture, band: always(fogBand)),
         Definition(figure: .empty, side: .picture, band: always(0...0.01)),
@@ -65,6 +66,9 @@ extension Scorecard {
             Definition(
                 figure: .white, side: .picture, band: calm(0...0.01, else: 0...0.05), prefix: prefix
             ),
+            Definition(
+                figure: .lumaWhite, side: .picture, band: calm(0...0.01, else: 0...0.05),
+                prefix: prefix),
             Definition(figure: .focus, side: .picture, band: always(0.2...0.95), prefix: prefix),
             Definition(figure: .fog, side: .picture, band: always(fogBand), prefix: prefix),
             Definition(figure: .empty, side: .picture, band: always(0...0.01), prefix: prefix),

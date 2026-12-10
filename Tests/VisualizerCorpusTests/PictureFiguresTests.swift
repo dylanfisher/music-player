@@ -21,6 +21,23 @@ struct PictureFiguresTests {
         return curve
     }
 
+    /// A full run reports the luma white share beside the white share, each the mean of its
+    /// frames': a saturated hue counts in the first only (quality round 1).
+    @Test func aRunReportsTheLumaWhiteBesideTheWhite() {
+        var run = PictureRun(framesPerSecond: Self.fps)
+        for frame in 0..<120 {
+            run.add(
+                LightGrid(
+                    luminance: [Float](repeating: 0.1, count: LightGrid.cells), lit: 0.5,
+                    white: 0.08, lumaWhite: frame < 60 ? 0.02 : 0),
+                seconds: Double(frame) / Self.fps)
+        }
+        let row = run.finish(causes: [], onsets: ([], []), null: nil).row
+        #expect(abs((row[Scorecard.Figure.white.rawValue] ?? -1) - 0.08) < 1e-6)
+        let luma = row[Scorecard.Figure.lumaWhite.rawValue] ?? -1
+        #expect(abs(luma - 0.01) < 1e-6)
+    }
+
     @Test func aStillPictureIsStuckAndAMovingOneIsNot() {
         #expect(Self.curve(600) { _ in 0.1 }.stuckShare > 0.99)
         #expect(Self.curve(600) { Float($0 % 2) * 0.01 + 0.1 }.stuckShare == 0)

@@ -128,7 +128,9 @@ final class CorpusRender {
             try onGrid(
                 Grid(
                     frame: done.frame, seconds: done.seconds,
-                    grid: LightGrid(luminance: cells.luminance, lit: cells.lit, white: cells.white),
+                    grid: LightGrid(
+                        luminance: cells.luminance, lit: cells.lit, white: cells.white,
+                        lumaWhite: cells.lumaWhite),
                     gpuMilliseconds: (done.draw.gpuEndTime - done.draw.gpuStartTime) * 1000,
                     image: done.image.map { frameGrid.pixels($0) }))
         }
