@@ -883,4 +883,13 @@ import simd
         let maxEdrDiff = midIndices.map { abs(edr2Ch[$0] - edr4Ch[$0]) }.max() ?? 0
         #expect(maxEdrDiff < 1e-3, "EDR sub-knee pixels differed by \(maxEdrDiff)")
     }
+
+    /// Compiled shaders and pipeline states are cached per Metal device so repeated renderer
+    /// setups reuse them instead of recompiling MSL each time.
+    @Test func pipelinesAreCachedPerDevice() throws {
+        let device = try FlockRenderer.systemDevice()
+        let first = try FlockPipelines.forDevice(device)
+        let second = try FlockPipelines.forDevice(device)
+        #expect(first === second)
+    }
 }

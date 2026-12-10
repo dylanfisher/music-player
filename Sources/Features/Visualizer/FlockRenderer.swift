@@ -266,96 +266,46 @@ final class FlockRenderer {
     /// The device tier's count (`ParticleTier`).
     static func particleCount(for device: MTLDevice) -> Int { ParticleTier.count(for: device) }
 
-    /// Compiles the shaders and seeds `particleCount` particles, the same ones every time.
+    /// Compiles (or reuses cached) shaders and seeds `particleCount` particles, the same ones
+    /// every time.
     init(device: MTLDevice, particleCount: Int) throws {
         self.device = device
         capacity = particleCount
         self.particleCount = particleCount
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
-        let library: MTLLibrary
-        var compiledTiles = false
-        do {
-            // The tiles' kernels are compiled where they're drawn; if they fail, the rest
-            // still draws the lines as lines.
-            if device.supportsFamily(.apple1) {
-                do {
-                    library = try device.makeLibrary(
-                        source: FlockShaders.tileSource, options: options)
-                    compiledTiles = true
-                } catch {
-                    logger.error(
-                        "the line tiles' shaders didn't compile: \(error, privacy: .public)")
-                    tileProblem = "line tiles didn't compile: lines drawn singly"
-                    library = try device.makeLibrary(source: FlockShaders.source, options: options)
-                }
-            } else {
-                library = try device.makeLibrary(source: FlockShaders.source, options: options)
-            }
-        } catch {
-            throw VisualizerError(
-                description:
-                    "The visualizer's shaders didn't compile:\n\(error.localizedDescription)")
-        }
-        func function(_ name: String) throws -> MTLFunction {
-            try Self.function(name, in: library)
-        }
-        /// `blend`: what the destination is multiplied by before the fragment is added; nil
-        /// to replace it.
-        func pipeline(_ vertex: String, _ fragment: String, blend: MTLBlendFactor?) throws
-            -> MTLRenderPipelineState
-        {
-            let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = try function(vertex)
-            descriptor.fragmentFunction = try function(fragment)
-            let color = descriptor.colorAttachments[0]!
-            color.pixelFormat = Self.pixelFormat
-            if let blend {
-                color.isBlendingEnabled = true
-                color.rgbBlendOperation = .add
-                color.alphaBlendOperation = .add
-                color.sourceRGBBlendFactor = .one
-                color.sourceAlphaBlendFactor = .one
-                color.destinationRGBBlendFactor = blend
-                color.destinationAlphaBlendFactor = blend
-            }
-            return try device.makeRenderPipelineState(descriptor: descriptor)
-        }
+        let pipelines = try FlockPipelines.forDevice(device)
+        tileProblem = pipelines.tileProblem
         guard let queue = device.makeCommandQueue() else {
             throw VisualizerError(description: "The GPU has no command queue.")
         }
         self.queue = queue
         (positions, velocities, previous, lights) = try Self.particleBuffers(device, particleCount)
-        splatPipeline = try pipeline("splatVertex", Self.splatFragmentName, blend: .one)
-        drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
-        spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
-        fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
-        trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
-        tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
-        steerPipeline = try device.makeComputePipelineState(
-            function: try function("steerParticles"))
-        gradientPipeline = try device.makeComputePipelineState(
-            function: try function("gradientField"))
-        countPipeline = try device.makeComputePipelineState(
-            function: try function("countOccupied"))
+        splatPipeline = pipelines.splatPipeline
+        drawPipeline = pipelines.drawPipeline
+        spritePipeline = pipelines.spritePipeline
+        fadePipeline = pipelines.fadePipeline
+        trailPipeline = pipelines.trailPipeline
+        tonePipeline = pipelines.tonePipeline
+        steerPipeline = pipelines.steerPipeline
+        gradientPipeline = pipelines.gradientPipeline
+        countPipeline = pipelines.countPipeline
         rasterizes = false
-        if compiledTiles {
+        if let particleTiles = pipelines.particleTiles, let trailTiles = pipelines.trailTiles {
             do {
                 lineTiles = try LineTiles(
-                    device: device, library: library, particles: particleCount, kind: .particles)
-                trailTiles = try LineTiles(
-                    device: device, library: library, particles: particleCount, kind: .trails)
+                    device: device, pipelines: particleTiles, particles: particleCount,
+                    kind: .particles)
+                self.trailTiles = try LineTiles(
+                    device: device, pipelines: trailTiles, particles: particleCount, kind: .trails)
                 rasterizes = true
             } catch {
                 lineTiles = nil
-                trailTiles = nil
-                logger.error("the line tiles couldn't be made: \(error, privacy: .public)")
-                tileProblem = "line tiles couldn't be made: lines drawn singly"
+                self.trailTiles = nil
+                tileProblem = FlockPipelines.logTileFailure(error)
             }
         }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
-        swarmGrid = try SwarmGrid(device: device, library: library)
+        swarmGrid = try SwarmGrid(device: device, library: pipelines.library)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)
@@ -382,8 +332,7 @@ final class FlockRenderer {
         atlasPass.colorAttachments[0].texture = atlas
         tonePass.colorAttachments[0].loadAction = .dontCare
         tonePass.colorAttachments[0].storeAction = .store
-        seedPipeline = try device.makeComputePipelineState(
-            function: try function("seedParticles"))
+        seedPipeline = pipelines.seedPipeline
         try seed()
     }
 

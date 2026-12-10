@@ -58,18 +58,40 @@ final class LineTiles {
     /// The particles' lines, for the last pass; nil for the trails.
     private(set) var scene: MTLTexture?
 
+    /// The four compute pipelines for one `Kind`, cached per device in `FlockPipelines`. Metal
+    /// compute pipeline states are immutable once created.
+    struct Pipelines: @unchecked Sendable {
+        let line: MTLComputePipelineState
+        let scan: MTLComputePipelineState
+        let scatter: MTLComputePipelineState
+        let raster: MTLComputePipelineState
+
+        init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
+            func pipeline(_ name: String) throws -> MTLComputePipelineState {
+                try device.makeComputePipelineState(
+                    function: FlockRenderer.function(name, in: library))
+            }
+            line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
+            scan = try pipeline("tileScan")
+            scatter = try pipeline("tileScatter")
+            raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
+        }
+    }
+
     /// Tiles for `kind`'s lines, at most one a particle of `particles`.
-    init(device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind) throws {
+    convenience init(device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind) throws {
+        let pipelines = try Pipelines(device: device, library: library, kind: kind)
+        try self.init(device: device, pipelines: pipelines, particles: particles, kind: kind)
+    }
+
+    /// Tiles for `kind`'s lines using precompiled `pipelines`.
+    init(device: MTLDevice, pipelines: Pipelines, particles: Int, kind: Kind) throws {
         self.device = device
         self.kind = kind
-        func pipeline(_ name: String) throws -> MTLComputePipelineState {
-            try device.makeComputePipelineState(
-                function: FlockRenderer.function(name, in: library))
-        }
-        linePipeline = try pipeline(kind == .particles ? "tileLines" : "trailLines")
-        scanPipeline = try pipeline("tileScan")
-        scatterPipeline = try pipeline("tileScatter")
-        rasterPipeline = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
+        linePipeline = pipelines.line
+        scanPipeline = pipelines.scan
+        scatterPipeline = pipelines.scatter
+        rasterPipeline = pipelines.raster
         guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
             throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
         }
