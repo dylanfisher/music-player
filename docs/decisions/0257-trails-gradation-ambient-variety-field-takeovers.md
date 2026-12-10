@@ -1,0 +1,88 @@
+# 0257. Trails gradation, ambient variety and energetic field takeovers
+
+- **Date:** 2026-12-09
+- **Status:** accepted
+
+## Context
+
+Phase 99r. Three things made tracks look alike:
+
+1. The slow trails (ADR 0248, ADR 0252) were on for calm music and off for the rest. The only
+   gate was the flock's top speed against Trails End at Speed, so every calm track ran the
+   same trail-heavy look and no fast track ever left a trail.
+2. Calm tracks differed only by the wanderers' seeds, which move values inside fixed ranges.
+   The push of the haze, the pull of the formations, the spread and the pace were the same
+   for every one.
+3. The calm's pixel fields (the haze's layers, cloud and banks, ADR 0248 and 99i3/99j) were
+   gated by the calm alone, so medium and fast music never had a sand, cloud, fog or haze.
+
+## Decision
+
+### Trail gradation (`TrailGradation`)
+
+One trail level, 0 to 1, per track and step: the lean toward trails from the calm (0.8 at
+full calm, 0.1 at none), plus the track's seeded appetite (`2 * (appetite - 0.5)` levels),
+the trail wanderer and the panel's Trail Bias. Music that isn't calm is held under 0.55, so
+its trails stay thin. From the level come, as multipliers on the panel's values:
+
+- the trails' light (`weight`, a smoothstep over levels 0.12 to 0.4, so a low level is none),
+- the trailing share, the length (`Slow trail length`), the dark share,
+- the speed the trails end at (`Trails end at speed`), lifted up to 9 times where the music
+  isn't calm so a fast flock can leave a trail,
+- the tails' fade (`Tails fade when full`).
+
+`Ambience` applies them and carries `trailEndScale`, `tailFadeScale` and `trailLevel` in its
+frame; the renderer multiplies the trail speed and the tail fade by them. Trail Variety blends
+each multiplier to 1 (the old split, the panel's values as they are): at 0 a calm track has
+full trails and a fast track none. Calm tracks, over 200 seeds, have none about one in six
+and full trails in the majority; fast ones have some trails about one in four.
+
+### Ambient variety (`AmbientVariety`)
+
+Each track's seed draws a push (the haze's steer and the sphere's widening), a pull (the
+formations' pull and the banks), a spread added to the director's, a pace multiplier and a
+looseness of formations, each within a few tenths of an octave of neutral. Calm Variety scales
+them from neutral (0) to full (1). They ease in over 20 seconds on a track change, and apply
+only as the calm gate opens. `LookDirector` multiplies a calm track's formation weights by the
+looseness: ribbons, field, sheets and shells for a loose track, vortex, rings, mirror and
+takeover for a tight one.
+
+### Field takeovers (`FieldTakeover`)
+
+On a phrase's downbeat, medium and fast music (not calm, drive over 0.25, not idle) may start a
+sand, cloud, fog or haze, with odds of 10 to 30% by drive times the panel's Field Takeovers.
+It lasts one to three phrases, ends on a downbeat, and rests two phrases. Its weight eases in
+over two beats and out over four. `Ambience.step` takes the frame and lets the weight stand
+in for the calm's gate for the haze's push, banks, settling and whitening, and the kind sets
+the cloud's share, the banks' strength and scale, the layers and the whiteness: sand holds
+the banks tightly, cloud curls, fog whitens, haze balances.
+
+Inside it the beat excites the field, scaled by Field Excitement and the kind's profile:
+
+- each beat pulses the orbs' core light (`FlockRenderer.pulsed`, up to 3 times at the top),
+- each beat starts a parting shock at a random place near the center, which pushes the
+  particles outward through `FlockEvents.startPart`, the same shock the kicks start at an orb,
+- each bar's downbeat starts a burst, `FlockEvents.startBurst`, which also loosens (shakes) the
+  flock for `burstSeconds`; the takeover's first beat opens with a larger one.
+
+These ride on `Direction.field` (`part`, `shake`, `pulse`), not on `Direction.burst`, so the
+director's burst timing, which the plan and its tests count, doesn't change. New tuning values:
+`trailVariety`, `trailBias`, `ambientVariety`, `fieldTakeovers`, `fieldExcitement`.
+
+## Consequences
+
+- No new GPU pass or shader: the takeover reuses the haze's steer path and the existing
+  shock slots. At 1920 by 1080 and 2M particles the passes measured the same before and after
+  (hard 8.36 / 7.60 ms, calm 8.68 / 8.56 ms, burst 7.76 / 7.31 ms mean GPU; run to run noise
+  is about 0.5 ms).
+- `Director.swift` stays under 1,000 lines (955): the three concerns are value types in their
+  own files.
+- Tests: `TrailGradationTests` (gradation spread, smoothness, bias, variety, ambient variety,
+  formation looseness), `FieldTakeoverTests` (timing, rest, calm and quiet gating, the beat's
+  excitement, the haze for each kind, a parting shock, the director's takeovers on hard music
+  and none on calm), and a GPU readback that a lifted end speed lets a fast flock leave a trail.
+- The existing ambience tests that assume the old split (a hard signal has no trail, the
+  slow values' ranges) set Trail Variety, Calm Variety or Field Takeovers to 0.
+- Not done: the panel's live marker follows only the values the director moves through
+  `Direction.value(of:)`. The trail values are moved through `Ambience.Frame`, so their rows
+  show no marker.
