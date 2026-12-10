@@ -85,7 +85,7 @@ Results go in `.build/visualizer-corpus/<id>/`:
 
 **What the director meant is read through `DirectorTrace`**, a new file in `Choreography`: the
 look and how far it has eased in, the intensity, the character, the tempo, the mids, the shapes'
-spin and pump, and the key's pull, as plain `package` values. A render steps the same director
+spin rate, and the key's pull, as plain `package` values. A render steps the same director
 inside the renderer, which hears the GPU's counts, so its causes can differ from a timeline
 run's; the second half records them with the same `CauseRecorder` from its own director.
 
@@ -129,7 +129,24 @@ moved by more than its noise, appeared or vanished.
 
 ### Results
 
-RESULTS
+On 2026-12-10, on a Mac17,6, in a debug build:
+
+- **Copy:** 21 tracks, 1.0 GB, 3 h 2 min of music.
+- **Features, once:** 7,130 s of one core's time (a track decodes at about 1.5 times its
+  length on a loaded core), 14.5–15.5 min of wall time side by side; 400 MB on disk.
+- **The timeline over the corpus, features cached:** 75 s of wall time and 525 s of cores'
+  time, about 48 ms of a core per second of music (6 s for the 1:40 track, 74 s for the
+  48-minute one), plus about 8 s to build and start. A baseline is three of these.
+- **The noise floor:** the same build twice moved no figure on any track; a run is
+  deterministic. With a second seed, across the tracks, the largest spreads were 0.34 looks a
+  minute, 39 s on the longest stretch without a look, 0.2 bursts and comets a minute, 8 cuts a
+  minute (on the hard tracks), 43% of the time on shape, 6 showings, 25% of showings counted,
+  1.27 on rule 13's r, 3 formations and 4 palettes shown; the medians were 0 for all but time
+  on shape (6%), showings (1), counted share (6%) and formations and palettes (1). Looks, bursts
+  and cuts follow the map's sections and the beat, so a seed moves what is picked more than
+  when. A figure moves when it passes the larger of its two spreads on its track.
+- **The first baseline** has 18 figures out of band on 13 tracks, kept as found: they are the
+  first round's material, not this part's to fix.
 
 ## Alternatives considered
 
