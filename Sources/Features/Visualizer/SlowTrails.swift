@@ -126,13 +126,11 @@ extension FlockRenderer {
         var trailUniforms = uniforms
         trailUniforms.fadeKeep = TrailCooling.keeps(
             dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
-        var encoded = false
-        pass("slow trails", commands) { commands in
-            encoded = trailTiles.encode(
-                on: commands, uniforms: &trailUniforms,
-                particles: (positions, velocities, previous, lights), count: count,
-                width: scene.width, height: scene.height, range: range, trails: trailRaster)
-        }
+        let encoded = trailTiles.encode(
+            on: commands, uniforms: &trailUniforms,
+            particles: (positions, velocities, previous, lights), count: count,
+            width: scene.width, height: scene.height, range: range, trails: trailRaster,
+            stages: tileStages("slow trails", commands))
         // A trail the tiles couldn't add to would freeze, stale, in the last pass.
         if encoded { uniforms.raster.w = 1 }
         return encoded

@@ -274,6 +274,81 @@ Heads are the pixels the particles' heads fall in, strays the lit pixels outside
 24 in 1.4 million, where a tail crosses a pixel's corner), light the frame's mean. The lit
 pixels match the heads to within 0.01%; the light, not the size, is what the count changes.
 
+### The performance lane
+
+Phase 99's last pass aims at 120 frames a second at 120 Hz, full screen, in HDR, on an XDR
+panel. It is measured on mbp2021 (M1 Max, 32 GPU cores, built-in 3456×2234 XDR at 120 Hz, on AC
+power), the slower of the owner's two Macs, so builders keep this Mac's GPU.
+
+- **The sync.** `scripts/remote <host> <command…>` copies the checkout's tracked and unignored
+  files to `~/remote-worktrees/<checkout folder>` on the host, without `.git` and keeping the
+  host's `.build`, runs the command there under the GPU lock `scripts/test` takes for the
+  host's own checkout (ADR 0270), and copies `--back` paths to `.build/remote/<host>/`. It
+  refuses to send a file with a music extension. `scripts/perf-lane run <label> [VAR=value…]`,
+  `ratchet` and `record` call it for mbp2021.
+- **The matrix.** `VISUALIZER_PERF_MATRIX=lane` draws what the app draws full screen on an XDR
+  panel: the scene 1:1 with 3456×2234 (mbp2021) and 5120×2880 (the primary Mac's Studio Display
+  XDR), into a half-float target made as `MTKView`'s drawable is (private, a render target
+  only), mapped to a headroom of 4, which takes the last pass's EDR branches as any headroom
+  from 1.5 does. The counts are the device tier of the Mac it runs on and 2M: on mbp2021 both
+  are 2M, on the primary Mac 4M and 2M. The states: hard, calm and burst as before; takeover, a
+  fog field takeover at full weight over the hard pattern; lightning, the hard state with a
+  chain-lightning strike forced every 90 frames at weight 1; and macro, the flock pulled whole
+  into a macro-event's sphere. Takeover and macro set their frames with the director off, as
+  calm does, since its own frame would replace them; so in those three the species run at the
+  panel's value, where the director would gate them. Timed, each of the tiles' four kernels
+  (bin, scan, list, raster) is a pass of its own, and the tiled pass's time is their sum.
+- **The noise floor.** Three runs at one commit: the mean GPU frames of a row were at most
+  0.12 ms (1.5%) apart, 0.03 ms on average.
+- **The keep threshold.** An experiment is kept when it takes at least 0.2 ms, or 2% where that
+  is more, off the mean GPU frame of the rows it aims at, in three runs each side, and the
+  ratchet passes.
+- **The ratchet.** `FlockPerfRatchet`, run only with `VISUALIZER_PERF_RATCHET` set (`1` checks,
+  `record` records), draws the lane's matrix and fails when a row's mean GPU frame is more than
+  3% (at least 0.15 ms) over its row in `Tests/VisualizerTests/Fixtures/perf-lane.tsv` for the
+  Mac's `hw.model`; a model with no rows fails. A gain past the margin prints how to record it
+  again. It isn't part of `./scripts/check`: it needs a quiet GPU.
+
+The baseline on mbp2021 at 2M, ms, the means of three runs (each pass timed alone, the frame's
+spread across the runs; CPU is the debug build's encoding):
+
+| State | Size | GPU mean (runs) | p95 / worst | CPU mean / worst | Splat | Species | Steer | Slow trails | Tiles: bin / list / raster | Last pass |
+|---|---|---|---|---|---|---|---|---|---|---|
+| hard | 3456×2234 | 8.78 (8.76–8.82) | 9.07 / 9.39 | 0.36 / 2.78 | 1.54 | – | 3.35 | – | 0.60 / 0.58 / 1.08 | 1.02 |
+| hard | 5120×2880 | 9.51 (9.49–9.54) | 9.75 / 9.92 | 0.35 / 3.03 | 1.50 | – | 3.29 | – | 0.54 / 0.50 / 1.15 | 1.87 |
+| calm | 3456×2234 | 10.95 (10.94–10.97) | 11.24 / 11.50 | 0.14 / 0.33 | 1.30 | 1.23 | 4.31 | 1.43 | 0.48 / 0.43 / 1.01 | 0.83 |
+| calm | 5120×2880 | 12.62 (12.61–12.63) | 12.80 / 12.94 | 0.14 / 0.33 | 1.34 | 1.26 | 4.30 | 2.23 | 0.49 / 0.45 / 1.16 | 1.50 |
+| burst | 3456×2234 | 8.37 (8.36–8.38) | 8.72 / 9.02 | 0.36 / 2.80 | 1.35 | – | 3.77 | – | 0.51 / 0.44 / 0.85 | 1.03 |
+| burst | 5120×2880 | 9.56 (9.56–9.57) | 9.88 / 9.99 | 0.36 / 3.01 | 1.38 | – | 3.74 | – | 0.59 / 0.61 / 1.30 | 1.88 |
+| takeover | 3456×2234 | 9.22 (9.20–9.23) | 9.69 / 9.92 | 0.14 / 0.32 | 1.69 | 1.67 | 3.25 | – | 0.56 / 0.49 / 0.88 | 0.86 |
+| takeover | 5120×2880 | 9.89 (9.88–9.90) | 10.36 / 11.22 | 0.14 / 0.31 | 1.68 | 1.67 | 3.15 | – | 0.52 / 0.46 / 0.92 | 1.55 |
+| lightning | 3456×2234 | 9.66 (9.66–9.67) | 10.77 / 10.86 | 0.39 / 2.75 | 1.56 | – | 4.06 | – | 0.61 / 0.60 / 1.09 | 1.02 |
+| lightning | 5120×2880 | 10.50 (10.49–10.50) | 11.70 / 11.90 | 0.37 / 2.80 | 1.52 | – | 4.25 | – | 0.55 / 0.51 / 1.17 | 1.87 |
+| macro | 3456×2234 | 7.85 (7.78–7.90) | 8.11 / 8.41 | 0.14 / 0.25 | 1.94 | 1.87 | 2.53 | – | 0.58 / 0.50 / 0.63 | 0.85 |
+| macro | 5120×2880 | 8.86 (8.85–8.87) | 9.19 / 9.38 | 0.14 / 0.33 | 1.94 | 1.88 | 2.60 | – | 0.53 / 0.49 / 0.81 | 1.54 |
+
+The gradient, the swarm's waves, the count and the tiles' scan take under 0.1 ms each. Only
+the macro-event holds 8.33 ms at 3456×2234; the hard state, 6.9 ms in the table above, is now
+8.8, most of it the steering, 0.6 ms then and 3.3 now. Where the time goes, from these rows and
+a run at 1M at 3456×2234:
+
+1. **The steering, 2.5 to 4.3 ms, the largest pass in every state.** It follows the count: 1.68
+   ms at 1M, 3.35 at 2M in the hard state, the same at both sizes. A forced strike puts its p95
+   at 5.3 to 5.5 ms; the calm haze takes 4.3.
+2. **The tiled lines, 1.8 to 2.6 ms.** Bin and list follow the count (0.32 and 0.29 ms at 1M,
+   0.60 and 0.58 at 2M). The raster follows it more than the pixels: 0.62 to 1.08 ms from 1M to
+   2M, 1.08 to 1.15 from 3456×2234 to 5120×2880; a gathered flock (macro) rasters in 0.63.
+3. **The splat, 1.3 to 1.9 ms, at any size and any count from 1M**, since it splats at most a
+   million; the most in takeover and macro (1.7 to 1.9).
+4. **The species, 1.2 to 1.9 ms**, in calm, takeover and macro only, the panel's value with the
+   director off, at any count from 1M (they splat the same sample).
+5. **The last pass, 0.83 to 1.03 ms at 3456×2234 and 1.50 to 1.88 at 5120×2880**: it follows
+   the pixels (×1.83 for ×1.91 the pixels) and not the count.
+6. **The slow trails, calm only, 1.43 and 2.23 ms**: their raster follows the pixels (0.89 to
+   1.66 ms), the rest the trailing particles.
+7. **The CPU's encoding, 0.14 to 0.39 ms**, with the director's frames up to 3.1 ms at worst in
+   a debug build: far from the GPU's time, but a worst frame to watch.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs

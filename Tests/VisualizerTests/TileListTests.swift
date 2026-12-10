@@ -87,4 +87,21 @@ import simd
         #expect(drawn.top > 0 && drawn.bottom > 0)
         #expect(abs(Double(drawn.bottom) / Double(tiled.bottom) - 1) < 0.04)
     }
+
+    /// Timed, each of the tiles' kernels is a pass of its own (ADR 0251) and the frame lights
+    /// what it does untimed, but for the field's blending order.
+    @Test func timedTilesTimeEachKernelAndDrawTheSame() throws {
+        let untimed = try Self.lit(frames: 20)
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 20_000)
+        renderer.passTimes = PassTimes()
+        let timed = try Self.lit(frames: 20, renderer: renderer)
+        let passes = try #require(renderer.passTimes).drain()
+        for kernel in ["bin", "scan", "list", "raster"] {
+            #expect(passes["particles \(kernel)"]?.count == 20, "\(passes.keys.sorted())")
+        }
+        #expect(passes["particles"] == nil)
+        #expect(abs(Double(timed.bottom) / Double(untimed.bottom) - 1) < 0.02)
+        #expect(abs(Double(timed.top) / Double(untimed.top) - 1) < 0.02)
+    }
 }

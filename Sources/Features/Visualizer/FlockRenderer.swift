@@ -562,15 +562,13 @@ final class FlockRenderer {
         var tiled: MTLTexture?
         if lines, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
-            pass("particles", commands) { commands in
-                if lineTiles.encode(
-                    on: commands, uniforms: &lineUniforms,
-                    particles: (positions, velocities, previous, lights), count: lineCount,
-                    width: scene.width, height: scene.height,
-                    range: SIMD2(UInt32(spriteCount), 0))
-                {
-                    tiled = lineTiles.scene
-                }
+            if lineTiles.encode(
+                on: commands, uniforms: &lineUniforms,
+                particles: (positions, velocities, previous, lights), count: lineCount,
+                width: scene.width, height: scene.height,
+                range: SIMD2(UInt32(spriteCount), 0), stages: tileStages("particles", commands))
+            {
+                tiled = lineTiles.scene
             }
         }
         let drawsScene = held > 0 || spriteCount > 0 || lines && tiled == nil
@@ -746,6 +744,13 @@ final class FlockRenderer {
         // counts the wait.
         own.waitUntilCompleted()
         passTimes.record(name, own.gpuEndTime - own.gpuStartTime)
+    }
+
+    /// While `passTimes` is set, each of the tiles' kernels as a pass of its own, named
+    /// "`name` bin", "`name` scan" and so on; nil in the app, where they share one encoder.
+    func tileStages(_ name: String, _ commands: MTLCommandBuffer) -> LineTiles.Stage? {
+        guard passTimes != nil else { return nil }
+        return { stage, body in self.pass("\(name) \(stage)", commands, body) }
     }
 
     /// One thread an atlas pixel: 512 a side, a whole number of 16 by 16 groups.

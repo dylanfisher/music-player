@@ -7,13 +7,15 @@ import Testing
 @testable import Visualizer
 
 /// The cost of a frame, pass by pass (ADR 0251): at each particle count and scene size, in
-/// three states, the CPU time of `encodeFrame` (the director, the uniforms and the encoding)
-/// and the GPU time of the frame, then of each pass on a command buffer of its own. It runs
-/// only when `VISUALIZER_PERF` is set, alone on the Mac, and writes its table to
-/// `.build/visualizer-perf/<VISUALIZER_PERF>.txt` too. `VISUALIZER_PERF_COUNTS`,
-/// `VISUALIZER_PERF_SIZES` (as 1920x1080) and `VISUALIZER_PERF_STATES` (hard, calm, burst)
-/// narrow it, comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`)
-/// fixes the panel's formation.
+/// each state, the CPU time of `encodeFrame` (the director, the uniforms and the encoding)
+/// and the GPU time of the frame, then of each pass on a command buffer of its own, the tiles'
+/// four kernels each on its own too. It runs only when `VISUALIZER_PERF` is set, alone on the
+/// Mac, and writes its table to `.build/visualizer-perf/<VISUALIZER_PERF>.txt` too.
+/// `VISUALIZER_PERF_MATRIX=lane` runs the performance lane's matrix (`FlockPerfLane`) in place
+/// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
+/// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro) narrow either,
+/// comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
+/// panel's formation.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -24,15 +26,35 @@ struct FlockPerfTests {
         environment[key].map { $0.split(separator: ",").map(String.init) } ?? all
     }
 
-    static let counts = list("VISUALIZER_PERF_COUNTS", ["1000000", "2000000", "4000000"])
-        .compactMap(Int.init)
-    static let sizes: [(width: Int, height: Int)] = list(
-        "VISUALIZER_PERF_SIZES", ["1920x1080", "5120x2880", "6016x3384"]
-    ).map {
-        let sides = $0.split(separator: "x").compactMap { Int($0) }
-        return (sides[0], sides[1])
+    /// What a run measures: the counts, scene sizes and states, the headroom the last pass
+    /// maps to, and whether the target is made as the view's drawable is.
+    struct Matrix {
+        var counts: [Int]
+        var sizes: [(width: Int, height: Int)]
+        var states: [String]
+        var headroom: Float
+        var drawable: Bool
+
+        /// The matrix before this lane: SDR, the scene up to 6K, to 4M.
+        static let standard = Matrix(
+            counts: [1_000_000, 2_000_000, 4_000_000],
+            sizes: [(1920, 1080), (5120, 2880), (6016, 3384)], states: ["hard", "calm", "burst"],
+            headroom: 1, drawable: false)
+
+        /// The matrix `VISUALIZER_PERF_MATRIX` names, narrowed by the other variables.
+        static var chosen: Matrix {
+            var matrix =
+                environment["VISUALIZER_PERF_MATRIX"] == "lane" ? FlockPerfLane.matrix : standard
+            matrix.counts = list("VISUALIZER_PERF_COUNTS", matrix.counts.map(String.init))
+                .compactMap(Int.init)
+            matrix.sizes = list("VISUALIZER_PERF_SIZES", matrix.sizes.map { "\($0)x\($1)" }).map {
+                let sides = $0.split(separator: "x").compactMap { Int($0) }
+                return (sides[0], sides[1])
+            }
+            matrix.states = list("VISUALIZER_PERF_STATES", matrix.states)
+            return matrix
+        }
     }
-    static let states = list("VISUALIZER_PERF_STATES", ["hard", "calm", "burst"])
 
     /// Mean, 95th percentile and worst of `values` in ms.
     static func spread(_ values: [Double]) -> String {
@@ -44,8 +66,10 @@ struct FlockPerfTests {
             sorted[min(sorted.count * 95 / 100, sorted.count - 1)] * 1000, sorted.last! * 1000)
     }
 
-    /// A renderer at `count` in `state`, warmed until the director has locked on (hard), the
-    /// calm haze has gathered its banks and trails (calm).
+    /// A renderer at `count` in `state`, warmed until the director has locked on (hard, burst,
+    /// lightning), the calm haze has gathered its banks and trails (calm), the takeover's fog
+    /// has settled over hard music (takeover), or the flock has gathered into the macro-event's
+    /// sphere (macro).
     static func warmed(_ state: String, count: Int) throws -> (
         FlockRenderer, (Double) -> LiveFeatures
     ) {
@@ -70,6 +94,7 @@ struct FlockPerfTests {
             renderer.ambience = ambience
             source = { _ in .untapped }
         } else {
+            FlockPerfLane.set(state, on: renderer)
             let baseSource = DirectorTests.hard
             if let species = environment["VISUALIZER_PERF_SPECIES"].flatMap(Double.init),
                 species > 0
@@ -108,67 +133,126 @@ struct FlockPerfTests {
         return (renderer, source)
     }
 
+    /// One row's times in seconds: the CPU's encoding and the GPU's frame, each frame, and with
+    /// `passes`, each pass's GPU time in a second run of as many frames.
+    struct Row {
+        var cpu: [Double] = []
+        var gpu: [Double] = []
+        var passes: [String: [Double]] = [:]
+    }
+
+    /// Draws `frames` frames of `state` into `target` after ten that make its textures, the
+    /// music from `source` at `time` on.
+    static func measure(
+        _ renderer: FlockRenderer, state: String, source: (Double) -> LiveFeatures,
+        into target: MTLTexture, headroom: Float, time: inout Double,
+        shaping: inout AudioShaping, passes: Bool
+    ) throws -> Row {
+        var row = Row()
+        for timed in passes ? [false, true] : [false] {
+            renderer.passTimes = timed ? PassTimes() : nil
+            for index in 0..<(frames + 10) {
+                if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
+                var features = shaping.features(
+                    live: source(time), mode: .live, smoothingSeconds: 0, dt: 1 / fps)
+                FlockPerfLane.excite(state, frame: index, features: &features, on: renderer)
+                time += 1 / fps
+                let commands = try #require(renderer.makeCommandBuffer())
+                let start = CACurrentMediaTime()
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / fps), headroom: headroom,
+                    on: commands)
+                commands.commit()
+                let encoded = CACurrentMediaTime() - start
+                commands.waitUntilCompleted()
+                #expect(commands.error == nil)
+                // The first frames at a size make its textures.
+                guard index >= 10, !timed else { continue }
+                row.cpu.append(encoded)
+                row.gpu.append(commands.gpuEndTime - commands.gpuStartTime)
+            }
+        }
+        row.passes = renderer.passTimes?.drain() ?? [:]
+        renderer.passTimes = nil
+        return row
+    }
+
+    /// The passes in the order a frame runs them; the tiles' totals are their kernels' sums.
+    static let passOrder = [
+        "splat", "gradient", "swarm", "species", "count", "steer", "slow trails", "particles",
+        "sprites", "tone",
+    ]
+    static let tileKernels = ["bin", "scan", "list", "raster"]
+
+    /// `passes` with each tiled pass's kernels added up, frame by frame, under the pass's name.
+    static func totaled(_ passes: [String: [Double]]) -> [String: [Double]] {
+        var passes = passes
+        for name in ["slow trails", "particles"] {
+            let kernels = tileKernels.compactMap { passes["\(name) \($0)"] }
+            guard kernels.count == tileKernels.count else { continue }
+            let frames = kernels.map(\.count).min() ?? 0
+            let sums = (0..<frames).map { frame in kernels.reduce(0) { $0 + $1[frame] } }
+            passes[name, default: []] += sums
+        }
+        return passes
+    }
+
+    /// A row of the table: the times and each pass's, then the tiles' kernels.
+    static func line(state: String, count: Int, size: (width: Int, height: Int), _ row: Row)
+        -> String
+    {
+        let passes = totaled(row.passes)
+        let names =
+            passOrder
+            + ["slow trails", "particles"].flatMap { name in tileKernels.map { "\(name) \($0)" } }
+        let passText = names.compactMap { name in
+            passes[name].map { "\(name) \(spread($0))" }
+        }.joined(separator: " | ")
+        return String(
+            format: "%@ %-8d %@ | %@ | %@ | %@",
+            state.padding(toLength: 9, withPad: " ", startingAt: 0), count,
+            "\(size.width)x\(size.height)".padding(toLength: 10, withPad: " ", startingAt: 0),
+            spread(row.cpu), spread(row.gpu), passText)
+    }
+
+    /// The repo's `.build/visualizer-perf`.
+    static var outputFolder: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent(".build/visualizer-perf", isDirectory: true)
+    }
+
     @Test func measureThePasses() throws {
         let label = try #require(Self.environment["VISUALIZER_PERF"])
+        let matrix = Matrix.chosen
         var report: [String] = [
-            "state  count    size       | CPU mean   p95  worst | GPU mean   p95  worst | passes, GPU mean p95 worst"
+            "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | passes, GPU mean p95 worst"
         ]
-        for count in Self.counts {
-            for state in Self.states {
+        for count in matrix.counts {
+            for state in matrix.states {
                 let (renderer, source) = try Self.warmed(state, count: count)
                 var time = 20.0
                 var shaping = AudioShaping()
-                for size in Self.sizes {
-                    let target = try renderer.makeTarget(width: size.width, height: size.height)
-                    var cpu: [Double] = []
-                    var gpu: [Double] = []
-                    for timed in [false, true] {
-                        renderer.passTimes = timed ? PassTimes() : nil
-                        for index in 0..<Self.frames {
-                            if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
-                            let features = shaping.features(
-                                live: source(time), mode: .live, smoothingSeconds: 0,
-                                dt: 1 / Self.fps)
-                            time += 1 / Self.fps
-                            let commands = try #require(renderer.makeCommandBuffer())
-                            let start = CACurrentMediaTime()
-                            renderer.encodeFrame(
-                                into: target, features: features, dt: Float(1 / Self.fps),
-                                headroom: 1, on: commands)
-                            commands.commit()
-                            let encoded = CACurrentMediaTime() - start
-                            commands.waitUntilCompleted()
-                            #expect(commands.error == nil)
-                            // The first frames at a size make its textures.
-                            guard index >= 10, !timed else { continue }
-                            cpu.append(encoded)
-                            gpu.append(commands.gpuEndTime - commands.gpuStartTime)
-                        }
-                    }
-                    let passes = renderer.passTimes?.drain() ?? [:]
-                    renderer.passTimes = nil
-                    let order = [
-                        "splat", "gradient", "swarm", "species", "count", "steer", "slow trails",
-                        "particles", "sprites", "tone",
-                    ]
-                    let passText = order.compactMap { name in
-                        passes[name].map { "\(name) \(Self.spread($0))" }
-                    }.joined(separator: " | ")
-                    let line = String(
-                        format: "%-6@ %-8d %-10@ | %@ | %@ | %@", state, count,
-                        "\(size.width)x\(size.height)", Self.spread(cpu), Self.spread(gpu),
-                        passText)
+                for size in matrix.sizes {
+                    let target =
+                        matrix.drawable
+                        ? try FlockPerfLane.drawable(
+                            renderer, width: size.width, height: size.height)
+                        : try renderer.makeTarget(width: size.width, height: size.height)
+                    let row = try Self.measure(
+                        renderer, state: state, source: source, into: target,
+                        headroom: matrix.headroom, time: &time, shaping: &shaping, passes: true)
+                    let line = Self.line(state: state, count: count, size: size, row)
                     print("visualizer perf " + line)
                     report.append(line)
                 }
             }
         }
-        let folder = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent(".build/visualizer-perf", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(
+            at: Self.outputFolder, withIntermediateDirectories: true)
         try report.joined(separator: "\n").write(
-            to: folder.appendingPathComponent("\(label).txt"), atomically: true, encoding: .utf8)
+            to: Self.outputFolder.appendingPathComponent("\(label).txt"), atomically: true,
+            encoding: .utf8)
     }
 
     /// Reproduces simultaneous burst, comets, camera cut, and takeover morph at 1M–2M particles
@@ -246,7 +330,7 @@ struct FlockPerfTests {
                     gpu.append(buf.gpuEndTime - buf.gpuStartTime)
                 }
             }
-            let passes = renderer.passTimes?.drain() ?? [:]
+            let passes = Self.totaled(renderer.passTimes?.drain() ?? [:])
             renderer.passTimes = nil
             let order = [
                 "splat", "gradient", "count", "steer", "slow trails", "particles", "sprites",

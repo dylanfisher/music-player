@@ -179,17 +179,21 @@ final class LineTiles {
         return true
     }
 
+    /// Encodes a stage of the tiles, named, by its body on a command buffer: `FlockPerfTests`
+    /// gives each stage a command buffer of its own to time it (ADR 0251).
+    typealias Stage = (String, (MTLCommandBuffer) -> Void) -> Void
+
     /// Encodes `count` lines of the particles, with `uniforms`, for a `width` by `height`
     /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`; the
-    /// trails', the trailing share from `range`'s first particle, into `trails`. False when the
-    /// GPU couldn't make what it needs.
-
+    /// trails', the trailing share from `range`'s first particle, into `trails`. The four
+    /// kernels share one encoder on `commands`, or with `stages` each goes through it, named
+    /// "bin", "scan", "list" and "raster". False when the GPU couldn't make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), count: Int, width: Int, height: Int, range: SIMD2<UInt32> = .zero,
-        trails: MTLBuffer? = nil
+        trails: MTLBuffer? = nil, stages: Stage? = nil
     ) -> Bool {
         guard prepare(width: width, height: height), let counts, let starts else { return false }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
@@ -202,42 +206,74 @@ final class LineTiles {
         var capacity = UInt32(list.length / 4)
         var lineCount = UInt32(count)
         var range = range
-        guard let blit = commands.makeBlitCommandEncoder() else { return false }
-        blit.fill(buffer: counts, range: 0..<Int(tileCount) * 4, value: 0)
-        blit.endEncoding()
-        guard let encoder = commands.makeComputeCommandEncoder() else { return false }
+        var lineUniforms = uniforms
         let perLine = MTLSize(
             width: (count + Self.tileThreads - 1) / Self.tileThreads, height: 1, depth: 1)
-        let group = MTLSize(width: Self.tileThreads, height: 1, depth: 1)
-        encoder.setComputePipelineState(linePipeline)
-        encoder.setBuffer(particles.positions, offset: 0, index: 0)
-        encoder.setBuffer(particles.velocities, offset: 0, index: 1)
-        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
-        encoder.setBytes(&range, length: MemoryLayout<SIMD2<UInt32>>.size, index: 3)
-        encoder.setBuffer(particles.previous, offset: 0, index: 4)
-        encoder.setBuffer(particles.lights, offset: 0, index: 5)
-        encoder.setBuffer(lines, offset: 0, index: 6)
-        encoder.setBuffer(counts, offset: 0, index: 7)
-        encoder.setBytes(&lineCount, length: 4, index: 13)
-        if count > 0 { encoder.dispatchThreadgroups(perLine, threadsPerThreadgroup: group) }
-        // The scan's own arguments go past the indices the other kernels read.
-        encoder.setComputePipelineState(scanPipeline)
-        encoder.setBuffer(starts, offset: 0, index: 10)
-        encoder.setBytes(&tileCount, length: 4, index: 11)
-        encoder.setBuffer(total, offset: 0, index: 12)
-        encoder.setBytes(&capacity, length: 4, index: 9)
-        encoder.dispatchThreadgroups(
-            MTLSize(width: 1, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: Self.scanThreads, height: 1, depth: 1))
-        encoder.setComputePipelineState(scatterPipeline)
-        encoder.setBuffer(list, offset: 0, index: 8)
-        if count > 0 { encoder.dispatchThreadgroups(perLine, threadsPerThreadgroup: group) }
-        encoder.setComputePipelineState(rasterPipeline)
-        encoder.setTexture(scene, index: 0)
-        encoder.setBuffer(trails, offset: 0, index: 14)
-        encoder.dispatchThreadgroups(tiles, threadsPerThreadgroup: group)
-        encoder.endEncoding()
-        return true
+        // Every kernel's arguments; the scan's own go past the indices the others read.
+        func bind(_ encoder: MTLComputeCommandEncoder) {
+            encoder.setBuffer(particles.positions, offset: 0, index: 0)
+            encoder.setBuffer(particles.velocities, offset: 0, index: 1)
+            encoder.setBytes(&lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            encoder.setBytes(&range, length: MemoryLayout<SIMD2<UInt32>>.size, index: 3)
+            encoder.setBuffer(particles.previous, offset: 0, index: 4)
+            encoder.setBuffer(particles.lights, offset: 0, index: 5)
+            encoder.setBuffer(lines, offset: 0, index: 6)
+            encoder.setBuffer(counts, offset: 0, index: 7)
+            encoder.setBuffer(list, offset: 0, index: 8)
+            encoder.setBytes(&capacity, length: 4, index: 9)
+            encoder.setBuffer(starts, offset: 0, index: 10)
+            encoder.setBytes(&tileCount, length: 4, index: 11)
+            encoder.setBuffer(total, offset: 0, index: 12)
+            encoder.setBytes(&lineCount, length: 4, index: 13)
+            encoder.setBuffer(trails, offset: 0, index: 14)
+            encoder.setTexture(scene, index: 0)
+        }
+        func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {
+            guard let blit = commands.makeBlitCommandEncoder() else { return false }
+            blit.fill(buffer: counts, range: 0..<Int(tileCount) * 4, value: 0)
+            blit.endEncoding()
+            return true
+        }
+        let kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
+            ("bin", linePipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
+            ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
+            ("list", scatterPipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
+            ("raster", rasterPipeline, tiles),
+        ]
+        func run(
+            _ kernel: (name: String, pipeline: MTLComputePipelineState, groups: MTLSize),
+            on encoder: MTLComputeCommandEncoder
+        ) {
+            guard kernel.groups.width > 0 else { return }
+            encoder.setComputePipelineState(kernel.pipeline)
+            let threads = kernel.name == "scan" ? Self.scanThreads : Self.tileThreads
+            encoder.dispatchThreadgroups(
+                kernel.groups, threadsPerThreadgroup: MTLSize(width: threads, height: 1, depth: 1))
+        }
+        guard let stages else {
+            guard zeroCounts(commands), let encoder = commands.makeComputeCommandEncoder() else {
+                return false
+            }
+            bind(encoder)
+            for kernel in kernels { run(kernel, on: encoder) }
+            encoder.endEncoding()
+            return true
+        }
+        var encoded = true
+        for kernel in kernels {
+            stages(kernel.name) { own in
+                guard kernel.name != "bin" || zeroCounts(own),
+                    let encoder = own.makeComputeCommandEncoder()
+                else {
+                    encoded = false
+                    return
+                }
+                bind(encoder)
+                run(kernel, on: encoder)
+                encoder.endEncoding()
+            }
+        }
+        return encoded
     }
 
     /// The tiles' counts for a `width` by `height` scene, and the particles' lines' scene,

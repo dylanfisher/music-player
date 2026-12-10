@@ -613,6 +613,8 @@ let package = Package(
                 "Analysis", "Fixtures", "HALOutput", "Metadata", "Playback", "SleepAssertion",
                 "Visualizer",
             ],
+            // The performance lane's baseline, read and written by its path, not bundled.
+            exclude: ["Fixtures"],
             swiftSettings: strictSwift
         ),
         .testTarget(

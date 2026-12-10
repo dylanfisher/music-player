@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The visualizer's performance lane (ADR 0251), on mbp2021 through scripts/remote.
+#   ./scripts/perf-lane run <label> [VAR=value...]  the lane's matrix, pass by pass, its table
+#                                                  in .build/remote/<host>/visualizer-perf/
+#   ./scripts/perf-lane ratchet                     fails when a row is slower than recorded
+#   ./scripts/perf-lane record                      records this host's rows over the baseline,
+#                                                  Tests/VisualizerTests/Fixtures/perf-lane.tsv
+# PERF_LANE_HOST names another host.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+host=${PERF_LANE_HOST:-mbp2021}
+case "${1-}" in
+  run)
+    if [ $# -lt 2 ]; then echo "usage: ./scripts/perf-lane run <label> [VAR=value...]" >&2; exit 2; fi
+    label=$2; shift 2
+    ./scripts/remote --back "visualizer-perf/$label.txt" "$host" \
+      VISUALIZER_PERF="$label" VISUALIZER_PERF_MATRIX=lane "$@" \
+      ./scripts/test --filter FlockPerfTests/measureThePasses
+    echo "table: .build/remote/$host/visualizer-perf/$label.txt"
+    ;;
+  ratchet)
+    ./scripts/remote "$host" VISUALIZER_PERF_RATCHET=1 ./scripts/test --filter FlockPerfRatchet
+    ;;
+  record)
+    ./scripts/remote --back visualizer-perf/perf-lane.tsv "$host" VISUALIZER_PERF_RATCHET=record \
+      ./scripts/test --filter FlockPerfRatchet
+    cp ".build/remote/$host/visualizer-perf/perf-lane.tsv" Tests/VisualizerTests/Fixtures/perf-lane.tsv
+    echo "recorded: Tests/VisualizerTests/Fixtures/perf-lane.tsv"
+    ;;
+  *)
+    echo "usage: ./scripts/perf-lane run <label> [VAR=value...] | ratchet | record" >&2
+    exit 2
+    ;;
+esac
