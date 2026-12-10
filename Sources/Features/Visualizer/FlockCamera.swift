@@ -82,3 +82,26 @@ extension FlockRenderer {
             .viewProjection(fieldOfView: fieldOfView, aspect: aspect)
     }
 }
+
+/// The orbit's elevation eased `above` of the way to looking down from over the top (a look's
+/// `above`, ADR 0256). From any elevation there are two ways to the top, and the shorter one
+/// changes sides when the camera passes straight under the flock; picking it each frame would
+/// snap the camera by a turn's share mid-ease. So the way is picked while `above` is 0 and kept
+/// until it is 0 again. The orbit's elevation may wrap at ±π: it is unwrapped against the last.
+struct OverheadView {
+    /// Below this `above`, the way to the top is picked again: a pick that changes moves the
+    /// camera by at most 2π times this.
+    static let picking: Float = 1e-3
+    private var top: Float = .pi / 2
+    private var last: Float?
+
+    mutating func elevation(base wrapped: Float, above: Float) -> Float {
+        var base = wrapped
+        if let last { base += 2 * .pi * ((last - base) / (2 * .pi)).rounded() }
+        last = base
+        if above < Self.picking {
+            top = .pi / 2 + 2 * .pi * ((base - .pi / 2) / (2 * .pi)).rounded()
+        }
+        return base + (top - base) * above
+    }
+}

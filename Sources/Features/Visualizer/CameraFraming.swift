@@ -41,11 +41,15 @@ struct CameraFraming: Equatable {
     func apply(
         to camera: FlockCamera, azimuth: Float, elevation: Float, axis: SIMD3<Float>
     ) -> FlockCamera {
+        // The sine of the way to the preferred elevation, not the wrapped way itself: the
+        // wrapped way flips from π to -π when the camera is opposite the preference, which
+        // would snap the camera by 2π times the weight in one frame. The sine is 0 there and
+        // follows the way near the preference; with a weight under 1 the biased elevation
+        // never turns back against the camera's own.
         let biasedElevation =
             elevationWeight > 0
             ? elevation
-                + CameraCuts.wrapAngle(self.elevation - elevation)
-                * (elevationWeight * Self.elevationBiasStrength)
+                + sin(self.elevation - elevation) * (elevationWeight * Self.elevationBiasStrength)
             : elevation
         var orientation = FlockCamera.orientation(azimuth: azimuth, elevation: biasedElevation)
         if abs(axisAlignment) > 1e-4 {

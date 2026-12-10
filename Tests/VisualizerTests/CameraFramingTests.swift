@@ -125,28 +125,32 @@ import simd
         }
     }
 
-    /// Shortest-arc elevation wrapping keeps framing continuous across `±π` and identical after a
-    /// full `2π` elevation loop.
-    @Test func elevationBiasWrapsSmoothlyAcrossPiAndFullLoops() {
+    /// The elevation bias never snaps, even where the camera is opposite the formation's
+    /// preferred elevation (`pref - π`), where the shortest way to it changes sides; and it is
+    /// the same after a full `2π` elevation loop.
+    @Test func elevationBiasNeverSnapsOppositeItsPreference() {
         let axis = SIMD3<Float>(0, 1, 0)
-        let framing = Formation.field.cameraFraming
-        var previous: FlockCamera?
-        for step in 0...40 {
-            let unwrapped = Float.pi - 0.2 + 0.4 * Float(step) / 40
-            let wrapped = CameraCuts.wrapAngle(unwrapped)
-            let raw = FlockCamera(azimuth: 0.4, elevation: wrapped, distance: 3)
-            let framed = framing.apply(to: raw, azimuth: 0.4, elevation: wrapped, axis: axis)
-            if let previous {
-                #expect(
-                    simd_dot(previous.back, framed.back) > 0.98,
-                    "elevation wrap snapped at \(wrapped)")
-                #expect(
-                    simd_dot(previous.up, framed.up) > 0.98,
-                    "elevation wrap up snapped at \(wrapped)")
+        for formation: Formation in [.field, .takeover, .vortex, .shells] {
+            let preferred = formation.cameraFraming.elevation
+            var previous: FlockCamera?
+            for step in 0...400 {
+                let elevation = CameraCuts.wrapAngle(
+                    preferred - .pi - 0.2 + 0.4 * Float(step) / 400)
+                let raw = FlockCamera(azimuth: 0.4, elevation: elevation, distance: 3)
+                let framed = formation.cameraFraming.apply(
+                    to: raw, azimuth: 0.4, elevation: elevation, axis: axis)
+                if let previous {
+                    // The raw camera turns 0.001 rad a step.
+                    let turn = simd_length(framed.back - previous.back)
+                    #expect(
+                        turn < 0.003,
+                        "\(formation.rawValue) turned \(turn) rad in one step at \(elevation)")
+                }
+                previous = framed
             }
-            previous = framed
         }
 
+        let framing = Formation.field.cameraFraming
         let base = framing.apply(
             to: FlockCamera(azimuth: 0.4, elevation: 0.3, distance: 3), azimuth: 0.4,
             elevation: 0.3, axis: axis)

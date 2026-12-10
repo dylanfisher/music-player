@@ -120,8 +120,7 @@ extension FlockRenderer {
         let cut = direction?.camera ?? self.cut
         if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
         let baseElevation = 0.29 * sin(cameraAngle * 0.7) + cameraElevation
-        let lookElevation =
-            baseElevation + CameraCuts.wrapAngle(Float.pi / 2 - baseElevation) * shape.above
+        let lookElevation = overhead.elevation(base: baseElevation, above: shape.above)
         let azimuth = cameraAngle + cut.angle
         let elevation = lookElevation + cut.elevation
         let rawCamera = FlockCamera(

@@ -73,4 +73,32 @@ import simd
             #expect(abs(clip.x / clip.w + 0.5) < 1e-3 && abs(clip.y / clip.w - 0.4) < 1e-3)
         }
     }
+
+    /// Easing toward the overhead view never snaps: not when the camera passes straight under
+    /// the flock mid-ease (where the shorter way to the top changes sides), and not when the
+    /// orbit's elevation wraps at ±π. At `above` 0 it is the orbit's own elevation, at 1 the
+    /// top.
+    @Test func easingOverheadNeverSnaps() {
+        // Under the flock and drifting through straight down while the look eases to above.
+        var view = OverheadView()
+        var previous = view.elevation(base: -1.4, above: 0)
+        #expect(previous == -1.4)
+        for step in 1...120 {
+            let share = Float(step) / 120
+            let now = view.elevation(base: -1.4 - 0.4 * share, above: share)
+            #expect(abs(now - previous) < 0.05, "snapped \(now - previous) rad at \(share)")
+            previous = now
+        }
+        #expect(abs(CameraCuts.wrapAngle(previous - .pi / 2)) < 1e-5)
+        // Half way to above while the orbit's elevation wraps from π to -π.
+        view = OverheadView()
+        _ = view.elevation(base: 2.9, above: 0)
+        previous = view.elevation(base: 2.9, above: 0.5)
+        for step in 1...100 {
+            let base = CameraCuts.wrapAngle(2.9 + 0.004 * Float(step))
+            let now = view.elevation(base: base, above: 0.5)
+            #expect(abs(now - previous) < 0.01, "snapped \(now - previous) rad at \(base)")
+            previous = now
+        }
+    }
 }
