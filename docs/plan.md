@@ -72,6 +72,17 @@ Checkpoints and answers from finished phases. Each links to its phase in the arc
 the full steps. When the owner clears one, tick its box in the archive, add what was found to
 that phase's Result line, and delete its line here.
 
+### Phase 99 (the visualizer), open as of 2026-12-10
+
+- **Screen recording for the tests.** `WindowGlassTests.theGlassHeadersAreFrosted` captures its
+  own window, and since macOS 26.7.3 a capture is blank unless the app running the tests has
+  Screen & System Audio Recording (System Settings, Privacy & Security). Grant it to the
+  terminal that runs `./scripts/check` and restart it; until then the full gate fails on this
+  one test.
+- **Clips to mark**, once 99t5's second half has written them:
+  `~/Library/Application Support/MusicPlayerDev/visualizer-clips/round-0/`, keep, kill or more
+  for each.
+
 ### Hardware checkpoints
 
 - **5 Main window** ([steps](plan-archive.md#5-main-window)): the release build on the 2015
@@ -485,6 +496,46 @@ calm paths and `CameraPlan`, ADR 0268; a to d may build earlier, see its Order);
 `PerformanceControls`, `?` key overlay, ADR 0263) and the rest of 99y (`DisplayLayout`,
 `AirPlayRouting`, ADR 0264) are deferred until after the performance passes, because they don't
 improve the picture.
+
+**Progress since that paragraph (2026-12-10).** Built by Opus subagents, each part reviewed by
+another and the findings sent back.
+
+- **99u's Wave 1** is built (35bb4896) and its review's findings fixed, but for one: four
+  shapes sit 0.16 to 0.19 R off their places against the 0.15 R asked, so the shape test's
+  bound is 0.2 R. Easing separation for particles on a shape reaches 0.03 to 0.05 R and
+  empties the screen, which the hard soak's occupancy floor refuses. It is built with Shape
+  Share in the Legibility step, and the bound restored there.
+- **The fixes from the reviews of 99q to 99t3** are in, in three passes (camera; trails,
+  takeovers and color; swarm, lightning and orchestration) and a check of the fixes with a
+  fourth pass for what it found. Every finding is fixed but these, each with its reason in its
+  ADR: the framing's panel value (99v2 replaces framing), a wave front's speed following a live
+  value (it needs a fifth grid channel for a few percent), and the 150k tier on the 2015 Mac,
+  whose Swift 5.7.2 can't build the package: it needs a small headless executable built here
+  for x86_64, scheduled with the performance passes. Hard music keeps its swarm noise by
+  circling each particle's noise heading in a plane of its own, so the flock is disordered
+  without growing: order 0.50 in a main part, 0.69 in a build, 0.14 in a breakdown. A build
+  was asked to go toward order; 0.69 is short of that and goes to a quality round.
+- **99t4** is built (ADR 0272): the director is the module `Choreography` with no Metal, its
+  tests take no GPU lock, and `./scripts/check --changed` for a shader change fell from 76 s to
+  36 s. For a director change it is 70 s, set by the director's own long tests, which no budget
+  covers yet.
+- **99t5** has its first half (ADR 0273): the 21 tracks the owner confirmed, cached features,
+  the timeline run (75 s for the corpus) and the director's side of the scorecard. Its second
+  half (sheets, strips, clips, the picture's figures) is being built. The first baseline has 18
+  figures out of band on 13 tracks, kept as found for the first quality round: no track's hue
+  is ever led by melody or key, the strobe is asked for through all of both hard tracks, camera
+  cuts happen only on the hard tracks and break most shape showings there, calm ambient tracks
+  go minutes without a change of look, and four tracks show 12 formations.
+- **The performance lane** runs on `mbp2021` (ADR 0251's lane section): the baseline matrix,
+  the ratchet, and a first round of experiments on the steer pass, three kept (two swarm
+  textures read for three, the grids as 3D textures, the species splat in the main splat).
+  At 2 million and 3456 by 2234 on the M1 Max: hard 8.76 ms, calm 8.76, burst 8.44, takeover
+  8.25, lightning 9.00, macro 6.97. The tiles, the splat and the tone pass are next.
+- **Three tests outside the visualizer failed on main** and two are fixed here: the Downloads
+  window's rows were dated by the real clock against a fixture of 2026-11-07, and an AAC
+  decode's rounding differs between passes on this Mac. The third is in Waiting on the owner.
+- **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
+  phase's retrospective notes, to be written into the Results when the parts are archived.
 
 **Prune as you go.** A part may add a feature only if it also fixes or cuts a weak one. Each
 spec names what it fixes or cuts, and the part's Result says what went.
