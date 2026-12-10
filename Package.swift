@@ -133,8 +133,16 @@ let package = Package(
             swiftSettings: strictSwift
         ),
         .target(
+            name: "SleepAssertion",
+            dependencies: ["Log"],
+            path: "Sources/Core/SleepAssertion",
+            swiftSettings: strictSwift
+        ),
+        .target(
             name: "UPnPOutput",
-            dependencies: ["LocalNetwork", "Log", "Metadata", "Playback", "UPnP"],
+            dependencies: [
+                "LocalNetwork", "Log", "Metadata", "Playback", "SleepAssertion", "UPnP",
+            ],
             path: "Sources/Core/UPnPOutput",
             swiftSettings: strictSwift
         ),
@@ -285,7 +293,7 @@ let package = Package(
         ),
         .target(
             name: "Visualizer",
-            dependencies: ["Analysis", "Log", "Playback", "WindowPlacement"],
+            dependencies: ["Analysis", "Log", "Playback", "SleepAssertion", "WindowPlacement"],
             path: "Sources/Features/Visualizer",
             swiftSettings: strictSwift
         ),
@@ -337,7 +345,10 @@ let package = Package(
         ),
         .target(
             name: "Fixtures",
-            dependencies: ["HALOutput", "HALRender", "Library", "LocalNetwork", "Log", "Metadata"],
+            dependencies: [
+                "HALOutput", "HALRender", "Library", "LocalNetwork", "Log", "Metadata",
+                "SleepAssertion",
+            ],
             path: "Sources/Tools/Fixtures",
             swiftSettings: strictSwift,
             // Gzip for the Discogs dump fixtures.
@@ -598,7 +609,15 @@ let package = Package(
         ),
         .testTarget(
             name: "VisualizerTests",
-            dependencies: ["Analysis", "HALOutput", "Metadata", "Playback", "Visualizer"],
+            dependencies: [
+                "Analysis", "Fixtures", "HALOutput", "Metadata", "Playback", "SleepAssertion",
+                "Visualizer",
+            ],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
+            name: "SleepAssertionTests",
+            dependencies: ["Fixtures", "SleepAssertion"],
             swiftSettings: strictSwift
         ),
         .testTarget(
@@ -608,7 +627,9 @@ let package = Package(
         ),
         .testTarget(
             name: "UPnPOutputTests",
-            dependencies: ["Fixtures", "LocalNetwork", "Playback", "UPnP", "UPnPOutput"],
+            dependencies: [
+                "Fixtures", "LocalNetwork", "Playback", "SleepAssertion", "UPnP", "UPnPOutput",
+            ],
             resources: [.copy("Fixtures")],
             swiftSettings: strictSwift
         ),

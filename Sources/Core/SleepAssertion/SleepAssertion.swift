@@ -4,23 +4,26 @@ import Log
 
 private let logger = moduleLogger()
 
-/// Keeps the Mac from idle sleep while a renderer plays. A renderer pulls the stream from the
+/// Keeps the Mac, or its display, from idle sleep while something needs it: a renderer
+/// playing, or the visualizer showing. A renderer pulls the stream from the
 /// app's HTTP server, so no CoreAudio IO holds the assertion it holds for a local device
 /// (ADR 0197). At most one is held; the session says what it wants after each command and
 /// poll, one at a time, and `close()` lets go from any thread. The lock guards only the state:
 /// the IOKit calls, a round trip to powerd, run outside it, so `close()` never waits on a create
 /// the session has under way.
-final class SleepAssertion: @unchecked Sendable {
+public final class SleepAssertion: @unchecked Sendable {
     private let lock = NSLock()
     private let calls: SleepAssertionCalls
+    private let kind: SleepAssertionKind
     /// What the last assertion taken was named, for the log.
     private var name = ""
     private var wanted = false
     private var held: IOPMAssertionID?
     private var closed = false
 
-    init(calls: SleepAssertionCalls) {
+    public init(calls: SleepAssertionCalls, kind: SleepAssertionKind = .systemIdle) {
         self.calls = calls
+        self.kind = kind
     }
 
     /// An output dropped without `close()` still lets go.
@@ -33,7 +36,7 @@ final class SleepAssertion: @unchecked Sendable {
     /// change when it's found again at a new address. A
     /// create that fails is logged and not tried again until the next time it turns true, so
     /// a poll each second doesn't log each second. Called by one caller at a time, the session.
-    func hold(_ wanted: Bool, as name: String) {
+    public func hold(_ wanted: Bool, as name: String) {
         let (taking, releasing) = lock.withLock { () -> (Bool, IOPMAssertionID?) in
             let wanted = wanted && !closed
             guard wanted != self.wanted else { return (false, nil) }
@@ -48,7 +51,7 @@ final class SleepAssertion: @unchecked Sendable {
     /// Releases the assertion, and no hold after this takes one: a command the session was
     /// running as the output closed may still finish, and a create under way as it closed is
     /// released as it returns.
-    func close() {
+    public func close() {
         let releasing = lock.withLock { () -> IOPMAssertionID? in
             closed = true
             wanted = false
@@ -60,7 +63,7 @@ final class SleepAssertion: @unchecked Sendable {
 
     private func take(_ name: String) {
         lock.withLock { self.name = name }
-        switch calls.create(name) {
+        switch calls.create(name, kind) {
         case .success(let id):
             // Closed, or let go, while the create ran: this one is released at once.
             let kept = lock.withLock { () -> Bool in

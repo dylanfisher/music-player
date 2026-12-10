@@ -4,6 +4,7 @@ import Testing
 @testable import Fixtures
 @testable import LocalNetwork
 @testable import Playback
+@testable import SleepAssertion
 @testable import UPnP
 @testable import UPnPOutput
 

@@ -1375,6 +1375,12 @@ Decided up front, each recorded in its part's ADR:
         across all connected displays using their screen layout.
       - **AirPlay output**: support routing/streaming the visualizer to AirPlay displays
         (record the macOS 12+ display-routing/AirPlay mechanism and trade-offs in ADR 0264).
+- [x] **99z. The display stays awake while the visualizer shows.** The owner, on 2026-12-09:
+      "when visualizer is on the computer display should be prevented from sleeping." The
+      visualizer window holds a display-idle-sleep assertion while it is open, not minimized
+      and not fully covered, and lets go when it closes, minimizes or is covered. `SleepAssertion`
+      took a kind and moved to its own core module to be shared with UPnP, which keeps
+      system-idle ([ADR 0265](decisions/0265-the-display-stays-awake-while-the-visualizer-shows.md)).
 - [ ] **Hardware checkpoint (owner):** on the Studio Display XDR, play with the visualizer
       open, in a window and full screen: highlights brighter than white UI, no banding,
       motion on the beat with no visible lag. On the 2015 MacBook Pro: the frame rate at

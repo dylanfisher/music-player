@@ -1,5 +1,6 @@
 import AppKit
 import Playback
+import SleepAssertion
 import WindowPlacement
 
 /// Show Visualizer's window (ADR 0244): it taps the output while it's open and draws while it
@@ -11,13 +12,16 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
 
     private(set) var view: VisualizerView?
     private var observer: NSObjectProtocol?
+    private let displayAwake: DisplayAwake
     /// Called once the window has closed.
     var closed: () -> Void = {}
 
     init(
         playedAudio: @escaping () -> (any PlayedAudio)?, track: @escaping () -> VisualizedTrack?,
-        song: SongSource? = nil, tuning: TuningPanelModel
+        song: SongSource? = nil, tuning: TuningPanelModel,
+        sleepAssertions: SleepAssertionCalls = .live
     ) {
+        displayAwake = DisplayAwake(calls: sleepAssertions)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 600),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered,
@@ -78,17 +82,19 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
 
     override func showWindow(_ sender: Any?) {
         super.showWindow(sender)
-        guard let window, let view else { return }
-        window.makeFirstResponder(view)
-        view.screenChanged()
+        guard let window else { return }
+        if let view {
+            window.makeFirstResponder(view)
+            view.screenChanged()
+        }
         update()
     }
 
     private func update() {
-        guard let window, let view else { return }
-        view.update(
-            open: true, visible: window.occlusionState.contains(.visible),
-            miniaturized: window.isMiniaturized)
+        guard let window else { return }
+        let visible = window.occlusionState.contains(.visible)
+        displayAwake.update(open: true, visible: visible, miniaturized: window.isMiniaturized)
+        view?.update(open: true, visible: visible, miniaturized: window.isMiniaturized)
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) { update() }
@@ -98,6 +104,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         view?.update(open: false, visible: false, miniaturized: false)
+        displayAwake.update(open: false, visible: false, miniaturized: false)
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         window?.contentView = nil

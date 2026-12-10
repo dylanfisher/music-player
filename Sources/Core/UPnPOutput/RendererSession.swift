@@ -2,6 +2,7 @@ import Foundation
 import LocalNetwork
 import Log
 import Playback
+import SleepAssertion
 import UPnP
 
 private let logger = moduleLogger()

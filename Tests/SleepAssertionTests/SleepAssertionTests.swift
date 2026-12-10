@@ -1,6 +1,7 @@
 import Testing
 
-@testable import UPnPOutput
+@testable import Fixtures
+@testable import SleepAssertion
 
 private let den = "Music Player playing to Den"
 
@@ -61,9 +62,9 @@ private let den = "Music Player playing to Den"
     // The create closes the holder before it returns, as the main thread closing the output
     // while the session takes one would: a close that waited on the create would deadlock.
     let calls = SleepAssertionCalls(
-        create: { name in
+        create: { name, kind in
             box.assertion?.close()
-            return fake.calls.create(name)
+            return fake.calls.create(name, kind)
         },
         release: fake.calls.release)
     let assertion = SleepAssertion(calls: calls)
@@ -87,4 +88,13 @@ private let den = "Music Player playing to Den"
 /// Lets a stand-in call reach the holder it was given to.
 private final class AssertionBox: @unchecked Sendable {
     weak var assertion: SleepAssertion?
+}
+
+@Test func theKindGivenIsTheKindCreated() {
+    let fake = FakeSleepAssertions()
+    let system = SleepAssertion(calls: fake.calls)
+    let display = SleepAssertion(calls: fake.calls, kind: .displayIdle)
+    system.hold(true, as: den)
+    display.hold(true, as: den)
+    #expect(fake.createdKinds == [.systemIdle, .displayIdle])
 }
