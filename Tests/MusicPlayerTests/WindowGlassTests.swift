@@ -166,8 +166,8 @@ func glassOnThenOffLeavesTheWindowAsAFreshOne(
 /// `window` as the screen shows it, its materials blended. `cacheDisplay` draws a visual effect
 /// view as a flat fill, so it can't tell a translucent material from an opaque one. Swift can't
 /// call `CGWindowListCreateImage` from the macOS 15 SDK on, but the function is still there.
-/// Until macOS 27.2 it read the app's own windows without the screen recording permission;
-/// from 27.2 it needs it, as ScreenCaptureKit does, and without it the image is blank.
+/// It used to read the app's own windows without the screen recording permission; from macOS
+/// 26.7.3 and 27.2 it needs it, as ScreenCaptureKit does, and without it the image is blank.
 @MainActor
 private func onScreen(_ window: NSWindow) throws -> NSBitmapImageRep {
     typealias CreateImage =
