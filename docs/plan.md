@@ -623,8 +623,8 @@ numeric replacement, which 99t5 builds.
   far each scorecard figure and each verdict moves with nothing changed. Bands and wins are
   read against that.
 - **The refuter shares the critic's blind spots.** It removes noise, not what neither can
-  see. So the stop rule also needs every scorecard figure in its band and the flash test
-  passing, not only two rounds of minor findings.
+  see. So the stop rule also needs every scorecard figure in its band and no flicker
+  without a cause, not only two rounds of minor findings.
 - **The owner's marks are pictures, and they are checked.** Kept and killed stills go to the
   critics as images, both kinds. Each round reports how often the judge agrees with the
   owner's marks on clips it wasn't shown. Until that passes a bar on 30 to 50 marks, a
@@ -862,14 +862,20 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         planted figure outside its band. Measured: the time of each depth of run over the
         corpus, and the first round's baseline.
       - **Added from the research, 2026-12-10** (see "What the rounds can and can't see").
-        - **A flash test, which fails the run.** On a 64 by 36 grid of relative luminance
-          read back from every frame of the full run: a flash is a pair of opposing changes
-          of 0.10 or more with the darker state under 0.80 (WCAG 2.3.1, the same rule as
-          ITU-R BT.1702). No one-second window may have more than three flashes over more
-          than a quarter of the cells, and the same for saturated red (R/(R+G+B) of 0.8 or
-          more). The run reports the worst window's time. Full screen fills more of the eye
-          than the rule assumes, so the ADR says whether a tenth of the cells is the bound.
-          The strobe and the hit light are tested against it at their panel maxima.
+        - **A test for flicker nobody asked for.** The owner, on 2026-12-10: "i don't care
+          about WCAG flash safety. some moments in hard techno might look good flashing.
+          what i want to avoid is unintentional strobing and flickering. if a flash is
+          intentional that is OK". So a flash is never a fault in itself. On a 64 by 36
+          grid of relative luminance read back from every frame of the full run, a flash is
+          a pair of opposing changes of 0.10 or more over a share of the cells (the
+          measure is WCAG 2.3.1's, used only to find them). Each flash is matched to what
+          the director meant at that frame: the strobe, a hit's light, a burst, a comet, a
+          jump of the camera, a planned event, or a look that asks for flashing. A flash
+          with a cause passes, at any rate. A flash with none is a finding, and a run of
+          them (three or more in a second with no cause) fails the run, with the time and
+          the cells. A calm track has no strobe and no hits to speak of, so there nearly
+          any flash is a finding (rule 6). The director's log names each cause, so the
+          match needs no guessing.
         - **A motion curve** m(t), the mean absolute change of luminance between consecutive
           frames on that grid, and from it: the share of the track the picture is stuck (m
           under a floor for more than a few seconds), jumps (m far over its median with no
@@ -881,8 +887,8 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           50 ms and the share of motion peaks with an onset; and the same against another
           track's onsets as a null, reporting the margin over it. No published measure of
           this is validated (the nearest, AV-Align, is called the weakest of its kind), so it
-          is a band and an alarm, never a target: with the flash test and the null it can't
-          be won by making everything pulse.
+          is a band and an alarm, never a target: with the null it can't be won by making
+          everything pulse.
         - **Descriptors, banded only against collapse:** colorfulness (Hasler and Süsstrunk;
           take the formula from the paper), luminance entropy, edge density, RMS contrast,
           dark share, left-right mirror correlation, and the offset of the center of light.
