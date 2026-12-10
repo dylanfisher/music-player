@@ -1,0 +1,255 @@
+import Foundation
+import Metal
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+@testable import VisualizerCorpus
+
+/// The corpus renders (ADR 0273), opt-in by `VISUALIZER_CORPUS_RENDER`, through
+/// `./scripts/visualizer-corpus`, one track after another on the GPU:
+/// - `sheets`: each track's contact sheet, full and critics' stills, and strips, at the moments
+///   its timeline flags, in `<id>/sheets/`; the sheets' figures against the baseline in
+///   `picture-sheets.txt`.
+/// - `full`: each track's whole length at 2 million, in `<id>/full/`: the flashes and their
+///   causes, the motion curve, the summary; the picture's figures in `picture-full.txt`.
+/// - `clips`: the clips `VISUALIZER_CORPUS_CLIPS` lists (`CorpusClips.parse`), SDR and HDR,
+///   into `VISUALIZER_CORPUS_CLIP_FOLDER` (default `clips/` in the results).
+/// - `baseline`: the depth `VISUALIZER_CORPUS_DEPTH` names (`sheets`, the default, or `full`)
+///   twice and with a second seed; records its figures and noise floor in the baseline.
+///
+/// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
+/// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
+/// corpus folder; `VISUALIZER_CORPUS_SEED=second` the second seed; `VISUALIZER_CORPUS_SECONDS`
+/// cuts a full run short; `VISUALIZER_CORPUS_MOMENTS` a results folder whose sheets' moments
+/// to draw instead of a fresh timeline's, so a before and after show the same moments.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS_RENDER"] != nil))
+struct CorpusRenderTests {
+    static let environment = ProcessInfo.processInfo.environment
+    static var folder: URL {
+        environment["VISUALIZER_CORPUS_FOLDER"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? CorpusPaths.folder
+    }
+    static var results: URL {
+        environment["VISUALIZER_CORPUS_OUT"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? CorpusPaths.results
+    }
+
+    @Test func renderTheCorpus() throws {
+        let mode = try #require(Self.environment["VISUALIZER_CORPUS_RENDER"])
+        let manifest = try CorpusManifest.load()
+        let tracks = try manifest.tracks(
+            Self.environment["VISUALIZER_CORPUS_TRACKS"].flatMap {
+                $0.isEmpty ? nil : $0.split(separator: ",").map(String.init)
+            })
+        try FileManager.default.createDirectory(at: Self.results, withIntermediateDirectories: true)
+        let second = Self.environment["VISUALIZER_CORPUS_SEED"] == "second"
+        switch mode {
+        case "sheets":
+            try report(sheets(tracks, secondSeed: second), depth: "sheets", manifest: manifest)
+        case "full": try report(full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
+        case "clips": try clips(manifest)
+        case "baseline": try baseline(tracks, manifest)
+        default: Issue.record("VISUALIZER_CORPUS_RENDER is sheets, full, clips or baseline, not \(mode)")
+        }
+    }
+
+    /// One track's rendered figures and what it cost.
+    struct Rendered {
+        var id: String
+        var row: Scorecard.Row
+        var descriptors: PictureDescriptors?
+        var seconds: Double
+        var renderSeconds: Double
+    }
+
+    func sheets(
+        _ tracks: [CorpusManifest.Track], secondSeed: Bool = false, results: URL = Self.results
+    ) throws -> [Rendered] {
+        let hash = try FeatureCache.sourceHash()
+        return try tracks.map { track in
+            let loaded = try CorpusRun.load(
+                track, folder: Self.folder, hash: hash, secondSeed: secondSeed)
+            let out = results.appendingPathComponent("\(track.id)/sheets", isDirectory: true)
+            let moments = try moments(track, loaded: loaded)
+            let result = try CorpusSheets.run(
+                loaded, moments: moments, title: "\(track.id): \(loaded.identity.description)",
+                folder: out)
+            try FlaggedMoments.text(moments).write(
+                to: out.appendingPathComponent("moments.tsv", isDirectory: false),
+                atomically: true, encoding: .utf8)
+            print(
+                String(
+                    format: "visualizer corpus sheets %@: %d stills, %.0f s of track in %.1f s",
+                    track.id, result.stills, result.seconds, result.renderSeconds))
+            return Rendered(
+                id: track.id, row: result.row, descriptors: result.descriptors,
+                seconds: result.seconds, renderSeconds: result.renderSeconds)
+        }
+    }
+
+    /// The moments to draw: those of the results folder `VISUALIZER_CORPUS_MOMENTS` names, or
+    /// a fresh timeline's of the track with the loaded seed.
+    func moments(_ track: CorpusManifest.Track, loaded: CorpusRun.Loaded) throws -> [FlaggedMoment] {
+        if let from = Self.environment["VISUALIZER_CORPUS_MOMENTS"] {
+            let url = URL(fileURLWithPath: from, isDirectory: true)
+                .appendingPathComponent("\(track.id)/sheets/moments.tsv", isDirectory: false)
+            return try FlaggedMoments.parse(String(contentsOf: url, encoding: .utf8))
+        }
+        let cache = loaded.cache
+        return DirectorTimeline.run(
+            track: loaded.identity, seed: loaded.seed, map: cache.map,
+            framesPerSecond: cache.framesPerSecond, windows: track.windows
+        ) { frame in frame <= cache.features.count ? cache.features[frame - 1] : nil }.moments
+    }
+
+    func full(
+        _ tracks: [CorpusManifest.Track], _ manifest: CorpusManifest, secondSeed: Bool = false,
+        results: URL = Self.results
+    ) throws -> [Rendered] {
+        let hash = try FeatureCache.sourceHash()
+        let last = Self.environment["VISUALIZER_CORPUS_SECONDS"].flatMap(Double.init).map {
+            Int($0 * CorpusFull.framesPerSecond)
+        }
+        return try tracks.map { track in
+            let loaded = try CorpusRun.load(
+                track, folder: Self.folder, hash: hash, secondSeed: secondSeed)
+            // The null: the next track in the manifest's onsets.
+            let index = manifest.tracks.firstIndex(of: track)!
+            let other = manifest.tracks[(index + 1) % manifest.tracks.count]
+            let null = try CorpusRun.load(other, folder: Self.folder, hash: hash).cache
+            let out = results.appendingPathComponent("\(track.id)/full", isDirectory: true)
+            let result = try CorpusFull.run(loaded, null: null, folder: out, last: last)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            try encoder.encode(result.picture.row).write(
+                to: out.appendingPathComponent("scorecard.json", isDirectory: false),
+                options: .atomic)
+            print(
+                String(
+                    format: "visualizer corpus full %@: %.0f s of track in %.1f s",
+                    track.id, result.seconds, result.renderSeconds))
+            return Rendered(
+                id: track.id, row: result.picture.row, descriptors: result.picture.descriptors,
+                seconds: result.seconds, renderSeconds: result.renderSeconds)
+        }
+    }
+
+    func clips(_ manifest: CorpusManifest) throws {
+        let list = try #require(
+            Self.environment["VISUALIZER_CORPUS_CLIPS"], "VISUALIZER_CORPUS_CLIPS names a clip list")
+        let requests = try CorpusClips.parse(
+            String(contentsOf: URL(fileURLWithPath: list, isDirectory: false), encoding: .utf8))
+        let out =
+            Self.environment["VISUALIZER_CORPUS_CLIP_FOLDER"].flatMap {
+                $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true)
+            } ?? Self.results.appendingPathComponent("clips", isDirectory: true)
+        let hash = try FeatureCache.sourceHash()
+        let ids = requests.map(\.id).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        for track in try manifest.tracks(ids) {
+            let started = Date()
+            let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
+            let mine = requests.filter { $0.id == track.id }
+            try CorpusClips.run(loaded, requests: mine, folder: out)
+            print(
+                String(
+                    format: "visualizer corpus clips %@: %d clips in %.1f s", track.id, mine.count,
+                    Date().timeIntervalSince(started)))
+        }
+        try (requests.map { "\($0.name)-sdr.mov, \($0.name)-hdr.mov: \($0.id) at "
+            + ContactSheet.clock($0.start) + ", \(Int($0.seconds)) s. \($0.note)" }
+            .joined(separator: "\n") + "\n").write(
+                to: out.appendingPathComponent("index.txt", isDirectory: false), atomically: true,
+                encoding: .utf8)
+    }
+
+    /// The depth twice and with a second seed, its figures and noise floor recorded.
+    func baseline(_ tracks: [CorpusManifest.Track], _ manifest: CorpusManifest) throws {
+        let depth = Self.environment["VISUALIZER_CORPUS_DEPTH"] ?? "sheets"
+        let scratch = Self.results.appendingPathComponent("noise-\(depth)", isDirectory: true)
+        func render(_ second: Bool, _ into: URL) throws -> [Rendered] {
+            depth == "full"
+                ? try full(tracks, manifest, secondSeed: second, results: into)
+                : try sheets(tracks, secondSeed: second, results: into)
+        }
+        let first = try render(false, Self.results)
+        let again = try render(false, scratch.appendingPathComponent("again", isDirectory: true))
+        let seeded = try render(true, scratch.appendingPathComponent("seed", isDirectory: true))
+        let prefix = depth == "full" ? "" : Scorecard.sheetsPrefix
+        let names = Set(
+            Scorecard.picture.filter { $0.prefix == prefix && $0.gap == nil }.map(\.name))
+        var stored =
+            try ScorecardBaseline.load()
+            ?? ScorecardBaseline(recorded: "", commit: "", tracks: [:])
+        stored.recorded = ISO8601DateFormatter.string(
+            from: Date(), timeZone: .current, formatOptions: [.withFullDate])
+        stored.commit = Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown"
+        for (index, result) in first.enumerated() {
+            stored.record(
+                result.id, figures: result.row,
+                rerun: ScorecardBaseline.spread(result.row, again[index].row),
+                seeds: ScorecardBaseline.spread(result.row, seeded[index].row), replacing: names)
+        }
+        try stored.write()
+        var text = "figure                          rerun max   seeds max   seeds median\n"
+        for name in names.sorted() {
+            let reruns = first.compactMap { stored.tracks[$0.id]?.rerun[name] }
+            let seeds = first.compactMap { stored.tracks[$0.id]?.seeds[name] }.sorted()
+            text += String(
+                format: "%@ %9.4f   %9.4f   %9.4f\n",
+                name.padding(toLength: 31, withPad: " ", startingAt: 0), reruns.max() ?? 0,
+                seeds.last ?? 0, seeds.isEmpty ? 0 : seeds[seeds.count / 2])
+        }
+        try text.write(
+            to: Self.results.appendingPathComponent("noise-floor-\(depth).txt", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        print(text)
+        try report(first, depth: depth, manifest: manifest, baseline: stored)
+    }
+
+    /// The picture's figures of each track, what left its band or moved, the least distance
+    /// between two tracks, and the times, in `picture-<depth>.txt`.
+    func report(
+        _ rendered: [Rendered], depth: String, manifest: CorpusManifest,
+        baseline: ScorecardBaseline? = nil
+    ) throws {
+        let prefix = depth == "full" ? "" : Scorecard.sheetsPrefix
+        let definitions = Scorecard.picture.filter { $0.prefix == prefix }
+        var rows = Dictionary(uniqueKeysWithValues: rendered.map { ($0.id, $0.row) })
+        let nearest = Scorecard.nearest(
+            Dictionary(uniqueKeysWithValues: rendered.compactMap { r in r.descriptors.map { (r.id, $0) } }),
+            prefix: prefix)
+        for (id, row) in nearest.rows { rows[id]?.merge(row) { $1 } }
+        let characters = Dictionary(
+            uniqueKeysWithValues: manifest.tracks.map { ($0.id, $0.character) })
+        let stored = try baseline ?? ScorecardBaseline.load()
+        let findings = ScorecardReport.findings(
+            rows, characters: characters, definitions: definitions, baseline: stored)
+        var text = ""
+        for result in rendered {
+            text += result.id + "\n"
+            for definition in definitions where definition.gap == nil {
+                guard let value = rows[result.id]?[definition.name] else { continue }
+                text += String(format: "  %@ %.4f\n", definition.name, value)
+            }
+        }
+        if let least = nearest.least {
+            text += String(
+                format: "\nleast distance between two tracks: %.3f, %@ and %@ (of %d tracks)\n",
+                least.2, least.0, least.1, rendered.count)
+        }
+        text += "\n" + ScorecardReport.text(findings)
+        text += "\ntrack                  length    render\n"
+        for result in rendered {
+            text += String(
+                format: "%@ %7.1f s %8.1f s\n",
+                result.id.padding(toLength: 22, withPad: " ", startingAt: 0), result.seconds,
+                result.renderSeconds)
+        }
+        try text.write(
+            to: Self.results.appendingPathComponent("picture-\(depth).txt", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        print(text)
+    }
+}

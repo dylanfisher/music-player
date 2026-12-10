@@ -188,6 +188,9 @@ final class FlockRenderer {
     var songPosition: SongPosition?
     /// What the director gave the last frame, nil with it off.
     var direction: Direction?
+    /// A second target the frame's tone pass also draws into, at another headroom: a clip's
+    /// HDR picture of the frame its SDR one shows (ADR 0273). Nil for none.
+    var secondTone: (target: MTLTexture, headroom: Float)?
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
@@ -630,6 +633,28 @@ final class FlockRenderer {
             encoder.endEncoding()
         }
         tonePass.colorAttachments[0].texture = nil
+        if let (second, headroom) = secondTone {
+            // The knee keeps its share of the headroom; it counts no white.
+            let room = max(headroom, 1)
+            uniforms.tone.y = Self.knee(headroom: room, share: uniforms.tone.y / uniforms.tone.x)
+            uniforms.tone.x = room
+            uniforms.ceiling.z = 0
+            tonePass.colorAttachments[0].texture = second
+            if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
+                encoder.setRenderPipelineState(tonePipeline)
+                encoder.setFragmentTexture(scene, index: 0)
+                encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
+                encoder.setFragmentBytes(
+                    &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                setOrbs(encoder.setFragmentBytes, index: 1)
+                encoder.setFragmentTexture(tiled ?? scene, index: 2)
+                encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
+                encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+                encoder.endEncoding()
+            }
+            tonePass.colorAttachments[0].texture = nil
+        }
     }
 
     /// Steps the flock without drawing it. The scene's trail no longer matches the flock, so

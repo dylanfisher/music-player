@@ -1,13 +1,12 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 import Metal
 import Testing
-import UniformTypeIdentifiers
 
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
+@testable import VisualizerCorpus
 
 /// A clip of frames from `TestPattern`, written as PNGs under `.build/visualizer-clip/`
 /// for a person to look at, with the GPU time per frame at the full particle count. It takes
@@ -559,36 +558,14 @@ struct FlockClipTests {
 
     /// RGBA floats in extended linear Display P3, as an 8-bit sRGB image.
     static func srgbImage(_ pixels: [Float]) throws -> CGImage {
-        var pixels = pixels
-        let space = try #require(CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3))
-        let image = try pixels.withUnsafeMutableBytes { bytes in
-            try #require(
-                CGContext(
-                    data: bytes.baseAddress, width: Self.width, height: Self.height,
-                    bitsPerComponent: 32, bytesPerRow: Self.width * 16, space: space,
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                        | CGBitmapInfo.floatComponents.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage())
-        }
-        let context = try Self.srgbContext(width: Self.width, height: Self.height)
-        context.draw(image, in: CGRect(x: 0, y: 0, width: Self.width, height: Self.height))
-        return try #require(context.makeImage())
+        try StillImage.image(pixels, width: Self.width, height: Self.height)
     }
 
     static func srgbContext(width: Int, height: Int) throws -> CGContext {
-        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
-        return try #require(
-            CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8,
-                bytesPerRow: 0, space: srgb,
-                bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        try StillImage.context(width: width, height: height)
     }
 
     static func writePNG(_ image: CGImage, to url: URL) throws {
-        let destination = try #require(
-            CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil)
-        )
-        CGImageDestinationAddImage(destination, image, nil)
-        #expect(CGImageDestinationFinalize(destination))
+        try StillImage.writePNG(image, to: url)
     }
 }

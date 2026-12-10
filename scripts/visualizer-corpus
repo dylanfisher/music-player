@@ -12,14 +12,42 @@
 #   ./scripts/visualizer-corpus baseline [id...] the timeline twice and with a second seed;
 #                                                records the figures and their noise floor in
 #                                                Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json
+#   ./scripts/visualizer-corpus sheets [id...]   GPU: each track's contact sheet, stills, critics'
+#                                                stills and strips at its flagged moments, in
+#                                                <id>/sheets/; its figures in picture-sheets.txt
+#   ./scripts/visualizer-corpus full [id...]     GPU: each track's whole length at 2 million, in
+#                                                <id>/full/: flashes and their causes, motion,
+#                                                the picture's figures in picture-full.txt
+#   ./scripts/visualizer-corpus clips <list> [folder]
+#                                                GPU: the clips <list> names (id, start, seconds,
+#                                                name, note a line, tab-separated), SDR and HDR,
+#                                                into folder (default .build/visualizer-corpus/clips)
+#   ./scripts/visualizer-corpus picture-baseline sheets|full [id...]
+#                                                the depth twice and with a second seed; records
+#                                                its figures and noise floor in the baseline
+# The GPU runs take the GPU lock. VISUALIZER_CORPUS_OUT, VISUALIZER_CORPUS_SEED=second,
+# VISUALIZER_CORPUS_MOMENTS and VISUALIZER_CORPUS_SECONDS pass through: a before and after pair
+# is `sheets` into one folder, then, after the change, `sheets` with VISUALIZER_CORPUS_OUT another
+# and VISUALIZER_CORPUS_MOMENTS the first (Tests/VisualizerTests/CorpusRenderTests.swift).
 # The manifest is Tests/VisualizerCorpusTests/Fixtures/corpus-manifest.json. A missing track
 # fails a run. Nothing here writes in the library: the copy only reads it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 usage() {
-  echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" >&2
+  echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
+    "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" >&2
   exit 2
+}
+
+# render <mode> [id...] — the opt-in render suite in that mode, for those tracks or all.
+render() {
+  local mode=$1 tracks
+  shift
+  tracks=$(IFS=, && echo "$*")
+  VISUALIZER_CORPUS_RENDER=$mode VISUALIZER_CORPUS_TRACKS=${tracks:-} \
+    VISUALIZER_CORPUS_COMMIT=$(git rev-parse --short HEAD) \
+    ./scripts/test --filter CorpusRenderTests
 }
 
 # corpus <mode> [id...] — the opt-in corpus suite in that mode, for those tracks or all.
@@ -48,6 +76,22 @@ case "${1-}" in
     mode=$1
     shift
     corpus "$mode" "$@"
+    ;;
+  sheets | full)
+    mode=$1
+    shift
+    render "$mode" "$@"
+    ;;
+  clips)
+    [ $# -ge 2 ] || usage
+    VISUALIZER_CORPUS_CLIPS=$(cd "$(dirname "$2")" && pwd)/$(basename "$2") \
+      VISUALIZER_CORPUS_CLIP_FOLDER=${3:-} render clips
+    ;;
+  picture-baseline)
+    [ $# -ge 2 ] || usage
+    depth=$2
+    shift 2
+    VISUALIZER_CORPUS_DEPTH=$depth render baseline "$@"
     ;;
   *) usage ;;
 esac

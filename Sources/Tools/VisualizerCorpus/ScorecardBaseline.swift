@@ -29,6 +29,21 @@ struct ScorecardBaseline: Codable, Equatable {
         try encoder.encode(self).write(to: url, options: .atomic)
     }
 
+    /// Records `figures` of track `id` and their noise, keeping the track's other figures, so
+    /// the director's run and each depth of render record their own.
+    mutating func record(
+        _ id: String, figures: Scorecard.Row, rerun: Scorecard.Row, seeds: Scorecard.Row,
+        replacing names: Set<String>
+    ) {
+        var track = tracks[id] ?? Track(figures: [:], rerun: [:], seeds: [:])
+        for name in names {
+            track.figures[name] = figures[name]
+            track.rerun[name] = rerun[name]
+            track.seeds[name] = seeds[name]
+        }
+        tracks[id] = track
+    }
+
     /// |a − b| for each figure in both rows.
     static func spread(_ a: Scorecard.Row, _ b: Scorecard.Row) -> Scorecard.Row {
         var spread: Scorecard.Row = [:]

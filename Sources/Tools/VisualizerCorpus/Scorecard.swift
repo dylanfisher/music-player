@@ -28,6 +28,32 @@ enum Scorecard {
         case placeLead = "place lead"
         case cast
         case secondsToForm = "seconds to form"
+        case lit = "lit share"
+        case white = "white share"
+        case focus = "focus share"
+        case flashes = "flashes a minute"
+        case uncausedFlashes = "uncaused flashes a minute"
+        case uncausedRuns = "uncaused flash runs"
+        case motion = "motion median"
+        case stuck = "stuck share"
+        case jumps = "jumps a minute"
+        case flicker = "flicker share"
+        case followsPeak = "follows r"
+        case followsLag = "follows lag (ms)"
+        case onsetsMoved = "onsets moved share"
+        case movesOnset = "moves on onset share"
+        case followsMargin = "follows r over null"
+        case onsetsMovedMargin = "onsets moved over null"
+        case colorfulness
+        case entropy = "entropy (bits)"
+        case edges = "edge share"
+        case contrast = "rms contrast"
+        case dark = "dark share"
+        case mirror = "mirror r"
+        case offset = "light offset"
+        case nearest = "nearest track distance"
+        case gpuMean = "gpu ms mean"
+        case gpuWorst = "gpu ms worst"
     }
 
     /// Which run gives a figure.
@@ -42,8 +68,11 @@ enum Scorecard {
         var gap: String?
         /// The band for a track of a character; nil for a figure that is reported only.
         var band: @Sendable (CorpusManifest.Character) -> ClosedRange<Double>?
+        /// Put before the figure's name for a figure a lighter depth of run also measures, so
+        /// its values and baseline stay apart from the full run's.
+        var prefix = ""
 
-        var name: String { figure.rawValue }
+        var name: String { prefix + figure.rawValue }
     }
 
     /// A track's figures by name. A gap has no entry.
@@ -85,8 +114,6 @@ enum Scorecard {
         Definition(figure: .orbsLead, side: .director, gap: "99u2", band: always(nil)),
         Definition(figure: .placeLead, side: .director, gap: "99u2", band: always(nil)),
         Definition(figure: .cast, side: .director, gap: "99u2", band: always(nil)),
-        Definition(
-            figure: .secondsToForm, side: .picture, gap: "99t5 half B, 99u", band: always(nil)),
     ]
 
     /// The director's figures of `run`.

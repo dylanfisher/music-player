@@ -20,26 +20,49 @@ enum CorpusRun {
         var timelineSeconds: Double
     }
 
-    /// The run of `track`, from its copy in `folder`, with its seed or the second one.
-    static func run(
+    /// A track ready to run: its copy, its cached features, what the app would hand the
+    /// visualizer, and its seed.
+    struct Loaded {
+        var file: URL
+        var cache: FeatureCache
+        var identity: VisualizedTrack
+        var seed: UInt32
+        /// Seconds making the features, zero for a kept cache.
+        var featureSeconds: Double
+    }
+
+    /// `track`, from its copy in `folder`, with its seed or the second one; its features made
+    /// first if stale.
+    static func load(
         _ track: CorpusManifest.Track, folder: URL, hash: String, secondSeed second: Bool = false
-    ) throws -> Result {
+    ) throws -> Loaded {
         let file = try CorpusManifest.file(of: track, in: folder)
         let started = Date()
         let (cache, made) = try FeatureCache.cache(
             of: file, id: track.id, in: CorpusPaths.features(in: folder), hash: hash,
             framesPerSecond: framesPerSecond)
-        let decoded = Date()
+        let featureSeconds = made ? Date().timeIntervalSince(started) : 0
         let identity = try RealTrack.track(at: file)
-        let seed = RealTrack.seed(identity) ^ (second ? secondSeed : 0)
+        return Loaded(
+            file: file, cache: cache, identity: identity,
+            seed: RealTrack.seed(identity) ^ (second ? secondSeed : 0),
+            featureSeconds: featureSeconds)
+    }
+
+    /// The run of `track`, from its copy in `folder`, with its seed or the second one.
+    static func run(
+        _ track: CorpusManifest.Track, folder: URL, hash: String, secondSeed second: Bool = false
+    ) throws -> Result {
+        let loaded = try load(track, folder: folder, hash: hash, secondSeed: second)
+        let started = Date()
+        let cache = loaded.cache
         let run = DirectorTimeline.run(
-            track: identity, seed: seed, map: cache.map, framesPerSecond: framesPerSecond,
-            windows: track.windows
+            track: loaded.identity, seed: loaded.seed, map: cache.map,
+            framesPerSecond: framesPerSecond, windows: track.windows
         ) { frame in frame <= cache.features.count ? cache.features[frame - 1] : nil }
         return Result(
-            id: track.id, run: run, row: Scorecard.row(run),
-            featureSeconds: made ? decoded.timeIntervalSince(started) : 0,
-            timelineSeconds: Date().timeIntervalSince(decoded))
+            id: track.id, run: run, row: Scorecard.row(run), featureSeconds: loaded.featureSeconds,
+            timelineSeconds: Date().timeIntervalSince(started))
     }
 
     /// The runs of `tracks`, `width` at a time, in the manifest's order. The first error

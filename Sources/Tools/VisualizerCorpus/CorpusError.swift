@@ -11,6 +11,8 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
     case badConfig(String)
     case badCache(String)
     case unknownTrack(String)
+    case badImage(String)
+    case badRender(String)
 
     var description: String {
         switch self {
@@ -23,6 +25,8 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
         case .badConfig(let why): "the app's config: \(why)"
         case .badCache(let why): "a feature cache: \(why)"
         case .unknownTrack(let id): "no corpus track \(id) in the manifest"
+        case .badImage(let what): "an image: \(what)"
+        case .badRender(let why): "a render: \(why)"
         }
     }
 }

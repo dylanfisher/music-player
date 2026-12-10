@@ -1,0 +1,98 @@
+import Analysis
+import Foundation
+
+/// What a full render keeps of each frame for the picture's figures (ADR 0273): the flashes,
+/// the motion curve, the lit, white and focus shares, the descriptors of a frame now and then,
+/// and the GPU's time. It holds a few numbers a frame, so a track of any length fits.
+struct PictureRun {
+    let framesPerSecond: Double
+    private(set) var flashes: FlashFinder
+    private(set) var curve: MotionCurve
+    private(set) var descriptors: [PictureDescriptors] = []
+    private(set) var gpuMilliseconds: [Double] = []
+    private var lit = 0.0
+    private var white = 0.0
+    private var focus = 0.0
+    private var frames = 0
+
+    init(framesPerSecond: Double) {
+        self.framesPerSecond = framesPerSecond
+        flashes = FlashFinder(framesPerSecond: framesPerSecond)
+        curve = MotionCurve(framesPerSecond: framesPerSecond)
+    }
+
+    mutating func add(_ grid: LightGrid, seconds: Double) {
+        flashes.add(grid, seconds: seconds)
+        curve.add(grid)
+        lit += Double(grid.lit)
+        white += Double(grid.white)
+        focus += Double(grid.focus)
+        frames += 1
+    }
+
+    mutating func add(_ frame: PictureDescriptors) { descriptors.append(frame) }
+    mutating func add(gpuMilliseconds ms: Double) { gpuMilliseconds.append(ms) }
+
+    /// What a finished run gives besides its row: the flicker test and the picture following the
+    /// music, with its null.
+    struct Result {
+        var row: Scorecard.Row
+        var flicker: FlickerTest.Result
+        var follows: PictureFollowsMusic
+        var null: PictureFollowsMusic?
+        var jumps: [Double]
+        var descriptors: PictureDescriptors?
+    }
+
+    /// The run's figures against its own director's `causes`, the onsets of the features it
+    /// rendered, and another track's as the null.
+    func finish(
+        causes: [Cause], onsets: (curve: [Float], starts: [Int]),
+        null: (curve: [Float], starts: [Int])?
+    ) -> Result {
+        let minutes = max(curve.seconds / 60, 1e-6)
+        let flicker = FlickerTest.run(flashes.flashes(), causes: causes)
+        let follows = PictureFollowsMusic.measure(
+            motion: curve.motion, curve: onsets.curve, starts: onsets.starts,
+            framesPerSecond: framesPerSecond)
+        let nullFollows = null.map {
+            PictureFollowsMusic.measure(
+                motion: curve.motion, curve: $0.curve, starts: $0.starts,
+                framesPerSecond: framesPerSecond)
+        }
+        let jumps = curve.jumps(causes: causes)
+        let n = Double(max(frames, 1))
+        var figures: [Scorecard.Figure: Double] = [
+            .lit: lit / n, .white: white / n, .focus: focus / n,
+            .flashes: Double(flicker.matches.count) / minutes,
+            .uncausedFlashes: Double(flicker.uncaused.count) / minutes,
+            .uncausedRuns: Double(flicker.failures.count),
+            .motion: Double(MotionCurve.median(curve.motion)), .stuck: curve.stuckShare,
+            .jumps: Double(jumps.count) / minutes, .flicker: curve.flickerShare,
+            .followsPeak: follows.peak, .followsLag: follows.lag * 1000,
+            .onsetsMoved: follows.onsetsMoved, .movesOnset: follows.movesOnset,
+        ]
+        if let nullFollows {
+            figures[.followsMargin] = follows.peak - nullFollows.peak
+            figures[.onsetsMovedMargin] = follows.onsetsMoved - nullFollows.onsetsMoved
+        }
+        if !gpuMilliseconds.isEmpty {
+            figures[.gpuMean] = gpuMilliseconds.reduce(0, +) / Double(gpuMilliseconds.count)
+            figures[.gpuWorst] = gpuMilliseconds.max()
+        }
+        var row = Dictionary(uniqueKeysWithValues: figures.map { ($0.key.rawValue, $0.value) })
+        let mean = PictureDescriptors.mean(descriptors)
+        if let mean { row.merge(Scorecard.row(mean)) { $1 } }
+        return Result(
+            row: row, flicker: flicker, follows: follows, null: nullFollows, jumps: jumps,
+            descriptors: mean)
+    }
+
+    /// m(t) and the mean light, a line a frame, for the strips' charts and a reader.
+    func motionText() -> String {
+        (["seconds\tmotion\tlight"]
+            + zip(curve.motion, curve.light).enumerated().map {
+                String(format: "%.4f\t%.6f\t%.5f", Double($0 + 1) / framesPerSecond, $1.0, $1.1)
+            }).joined(separator: "\n") + "\n"
+    }
+}

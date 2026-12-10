@@ -90,10 +90,12 @@ struct CorpusRunTests {
                 from: Date(), timeZone: .current, formatOptions: [.withFullDate]),
             commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown",
             tracks: try ScorecardBaseline.load()?.tracks ?? [:])
+        let names = Set(Scorecard.director.map(\.name))
         for (index, result) in first.enumerated() {
-            stored.tracks[result.id] = ScorecardBaseline.Track(
-                figures: result.row, rerun: ScorecardBaseline.spread(result.row, again[index].row),
-                seeds: ScorecardBaseline.spread(result.row, seeded[index].row))
+            stored.record(
+                result.id, figures: result.row,
+                rerun: ScorecardBaseline.spread(result.row, again[index].row),
+                seeds: ScorecardBaseline.spread(result.row, seeded[index].row), replacing: names)
         }
         try stored.write()
         try noiseFloor(stored, ids: first.map(\.id))
@@ -113,7 +115,7 @@ struct CorpusRunTests {
         var text = results.map { ScorecardReport.line($0.id, $0.row) }.joined(separator: "\n")
         text +=
             "\n\ngaps: "
-            + Scorecard.director.compactMap { d in d.gap.map { "\(d.name) (\($0))" } }.joined(
+            + Scorecard.all.compactMap { d in d.gap.map { "\(d.name) (\($0))" } }.joined(
                 separator: ", ") + "\n\n"
         text += (baseline == nil ? "no baseline yet\n" : "") + ScorecardReport.text(findings)
         try text.write(

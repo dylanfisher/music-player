@@ -1,0 +1,172 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import VisualizerCorpus
+
+/// The picture's figures from light grids and frames: the motion curve, the picture following
+/// the music, the descriptors, the sheets and strips (ADR 0273).
+struct PictureFiguresTests {
+    static let fps = 60.0
+
+    static func curve(_ frames: Int, _ at: (Int) -> Float) -> MotionCurve {
+        var curve = MotionCurve(framesPerSecond: fps)
+        for frame in 0..<frames {
+            curve.add(
+                LightGrid(
+                    luminance: [Float](repeating: at(frame), count: LightGrid.cells), lit: 0,
+                    white: 0))
+        }
+        return curve
+    }
+
+    @Test func aStillPictureIsStuckAndAMovingOneIsNot() {
+        #expect(Self.curve(600) { _ in 0.1 }.stuckShare > 0.99)
+        #expect(Self.curve(600) { Float($0 % 2) * 0.01 + 0.1 }.stuckShare == 0)
+        // Two seconds still is under the stretch that counts.
+        #expect(Self.curve(600) { $0 < 120 ? 0.1 : Float($0 % 2) * 0.01 }.stuckShare == 0)
+    }
+
+    @Test func aJumpWithNoCauseIsFound() {
+        let curve = Self.curve(600) { frame in
+            (frame % 2 == 0 ? 0.1 : 0.101) + (frame >= 300 ? 0.2 : 0)
+        }
+        #expect(curve.jumps(causes: []).count == 1)
+        let cut = Cause(start: 5.0, end: 5.0, kind: .camera, detail: "cut")
+        #expect(curve.jumps(causes: [cut]).isEmpty)
+    }
+
+    @Test func flickerIsTheLightsPowerFrom3To30Hertz() {
+        let flicker = Self.curve(1200) { 0.2 + 0.05 * Float(sin(2 * .pi * 10 * Double($0) / Self.fps)) }
+        #expect(flicker.flickerShare > 0.9)
+        let swell = Self.curve(1200) { 0.2 + 0.05 * Float(sin(2 * .pi * 0.5 * Double($0) / Self.fps)) }
+        #expect(swell.flickerShare < 0.1)
+    }
+
+    /// Onsets twice a second, and a motion curve that peaks `delay` frames after each.
+    static func pulses(delay: Int, frames: Int = 1200) -> (motion: [Float], curve: [Float], starts: [Int]) {
+        var features = [LiveFeatures](
+            repeating: LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true),
+            count: frames)
+        var motion = [Float](repeating: 0.001, count: frames)
+        for frame in stride(from: 30, to: frames - 10, by: 30) {
+            features[frame].onsets = SIMD3(1, 0, 0)
+            features[frame + 1].onsets = SIMD3(0.5, 0, 0)
+            motion[frame + delay] = 0.02
+        }
+        let onsets = PictureFollowsMusic.onsets(features)
+        return (motion, onsets.curve, onsets.starts)
+    }
+
+    @Test func aPictureThatMovesOnTheOnsetsFollowsAndBeatsTheNull() {
+        let p = Self.pulses(delay: 2)
+        let follows = PictureFollowsMusic.measure(
+            motion: p.motion, curve: p.curve, starts: p.starts, framesPerSecond: Self.fps)
+        #expect(follows.peak > 0.8)
+        #expect(abs(follows.lag - 2 / Self.fps) < 1e-9)
+        #expect(follows.onsetsMoved > 0.95)
+        #expect(follows.movesOnset > 0.95)
+        // Another track's onsets, at another rate, as the null.
+        var other = [LiveFeatures](
+            repeating: LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true),
+            count: 1200)
+        for frame in stride(from: 7, to: 1190, by: 47) { other[frame].onsets = SIMD3(0, 1, 0) }
+        let nullOnsets = PictureFollowsMusic.onsets(other)
+        let null = PictureFollowsMusic.measure(
+            motion: p.motion, curve: nullOnsets.curve, starts: nullOnsets.starts,
+            framesPerSecond: Self.fps)
+        #expect(follows.peak - null.peak > 0.5)
+    }
+
+    /// RGBA floats, `width` by `height`, from `color(x, y)`.
+    static func pixels(_ width: Int, _ height: Int, _ color: (Int, Int) -> SIMD3<Float>) -> [Float] {
+        var pixels = [Float](repeating: 1, count: width * height * 4)
+        for y in 0..<height {
+            for x in 0..<width {
+                let c = color(x, y)
+                pixels.replaceSubrange((4 * (y * width + x))..<(4 * (y * width + x) + 3), with: [c.x, c.y, c.z])
+            }
+        }
+        return pixels
+    }
+
+    @Test func theDescriptorsTellAFlatGrayFromALitColoredSpot() {
+        let gray = PictureDescriptors(
+            pixels: Self.pixels(96, 54) { _, _ in SIMD3(repeating: 0.2) }, width: 96, height: 54)
+        #expect(gray.colorfulness < 1)
+        #expect(gray.entropy == 0)
+        #expect(gray.edges == 0)
+        #expect(gray.contrast < 1e-6)
+        #expect(gray.dark == 0)
+        #expect(gray.offset == 0)
+        let spot = PictureDescriptors(
+            pixels: Self.pixels(96, 54) { x, y in
+                x > 60 && x < 80 && y > 10 && y < 30 ? SIMD3(0.9, 0.1, 0.05) : .zero
+            }, width: 96, height: 54)
+        #expect(spot.colorfulness > 20)
+        #expect(spot.edges > 0)
+        #expect(spot.dark > 0.8)
+        #expect(spot.mirror < 0.5)
+        #expect(spot.offset > 0.3)
+    }
+
+    @Test func theNearestDistanceFindsTheTwoTracksThatLookAlike() {
+        let a = PictureDescriptors(values: [10, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
+        let b = PictureDescriptors(values: [10.5, 5, 0.1, 0.2, 0.5, 0.6, 0.1])
+        let c = PictureDescriptors(values: [40, 2, 0.3, 0.05, 0.9, 0.1, 0.3])
+        let nearest = Scorecard.nearest(["a": a, "b": b, "c": c])
+        #expect(nearest.least?.0 == "a")
+        #expect(nearest.least?.1 == "b")
+        #expect((nearest.rows["c"]?["nearest track distance"] ?? 0) > nearest.least!.2)
+    }
+
+    @Test func aStripsFramesAreConsecutiveAndAnEighthApart() {
+        let consecutive = StripPlan.consecutive(from: 10, framesPerSecond: Self.fps)
+        #expect(consecutive == Array(600..<608))
+        let spaced = StripPlan.spaced(from: 10, framesPerSecond: Self.fps)
+        #expect(spaced == (0..<8).map { Int(((10 + Double($0) / 8) * Self.fps).rounded()) })
+        #expect(spaced.first == consecutive.first)
+        let drawn = StripPlan.drawn(from: 10, framesPerSecond: Self.fps)
+        #expect(drawn.contains(spaced.last!) && drawn.lowerBound == 480)
+    }
+
+    @Test func theSheetHasAStillForEachMoment() throws {
+        let image = try StillImage.image(
+            Self.pixels(64, 36) { x, _ in SIMD3(repeating: Float(x) / 64) }, width: 64, height: 36)
+        let moments = (0..<33).map {
+            FlaggedMoment(
+                seconds: Double($0), kind: .look, label: "look \($0)", look: "rings/tracer",
+                section: "main", leads: "hue:look")
+        }
+        let pages = try ContactSheet.pages(
+            moments.map { ContactSheet.Still(moment: $0, seconds: $0.seconds, image: image) },
+            title: "test")
+        #expect(pages.count == 2)
+        // A full page holds `perPage` stills in rows of `columns`.
+        let rows = ContactSheet.perPage / ContactSheet.columns
+        #expect(
+            pages[0].height
+                == ContactSheet.titleHeight + rows * (ContactSheet.thumbHeight + ContactSheet.labelHeight))
+        #expect(
+            pages[1].height
+                == ContactSheet.titleHeight + (ContactSheet.thumbHeight + ContactSheet.labelHeight))
+    }
+
+    @Test func aPlantedPictureFigureOutsideItsBandIsFlagged() {
+        let findings = ScorecardReport.findings(
+            ["t": ["uncaused flash runs": 2, "lit share": 0.3]], characters: ["t": .hard],
+            definitions: Scorecard.picture.filter { $0.prefix.isEmpty }, baseline: nil)
+        #expect(findings.map(\.figure) == ["uncaused flash runs"])
+    }
+
+    @Test func aDepthsBaselineKeepsTheOtherFigures() {
+        var stored = ScorecardBaseline(
+            recorded: "", commit: "",
+            tracks: ["t": .init(figures: ["looks a minute": 2], rerun: [:], seeds: [:])])
+        stored.record(
+            "t", figures: ["lit share": 0.3], rerun: ["lit share": 0], seeds: ["lit share": 0.01],
+            replacing: ["lit share"])
+        #expect(stored.tracks["t"]?.figures == ["looks a minute": 2, "lit share": 0.3])
+    }
+}
