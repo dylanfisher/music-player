@@ -318,10 +318,49 @@ extension TuningValues {
 
     // MARK: Cells, slime, gravity and the species
 
+    /// The seeded flock turned whole by `turn` about the sphere's center, so the same clumps
+    /// fall on other cells of the grid: a seed of its own, for a test that averages over seeds.
+    func turn(_ renderer: FlockRenderer, by turn: simd_quatf) throws {
+        let length = renderer.particleCount * MemoryLayout<SIMD4<Float>>.stride
+        let read = [
+            try renderer.readPositions(), try renderer.readVelocities(),
+            try renderer.readPreviousPositions(),
+        ]
+        let queue = try #require(renderer.device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        // Kept until the blit has copied them.
+        var turned: [MTLBuffer] = []
+        for (values, buffer) in zip(
+            read, [renderer.positions, renderer.velocities, renderer.previous])
+        {
+            let made = values.map { value -> SIMD4<Float> in
+                let point = turn.act(SIMD3(value.x, value.y, value.z))
+                return SIMD4(point, value.w)
+            }
+            let shared = try #require(
+                made.withUnsafeBytes {
+                    renderer.device.makeBuffer(
+                        bytes: $0.baseAddress!, length: length, options: .storageModeShared)
+                })
+            turned.append(shared)
+            blit.copy(from: shared, sourceOffset: 0, to: buffer, destinationOffset: 0, size: length)
+        }
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil, "\(String(describing: commands.error))")
+    }
+
     /// A cell past the settling density swims off and bursts: the density the particles see,
     /// which the seed's clumps keep high, falls once it does, and more of the sphere fills.
+    /// The flock is chaotic: one seed's gain after 240 steps runs from 2.6% to 7.9%, and the
+    /// last bits of a grid read move it by half a percent, so the gain asked is the mean over
+    /// six seeds, the flock turned whole for each: 4.7 to 5.3% on the M1 and M5 Max.
     @Test func denseCellsEscapeAndBurstBackIntoTheField() throws {
-        func seen(escape: Double, explode: Double) throws -> (density: Float, occupancy: Float) {
+        func seen(escape: Double, explode: Double, seed: Int = 0) throws -> (
+            density: Float, occupancy: Float
+        ) {
             let renderer = try renderer(particles: 65536) {
                 $0[.cellEscape] = escape
                 $0[.cellBranch] = escape
@@ -329,19 +368,35 @@ extension TuningValues {
                 // A tight settling density, so the seed's clumps are past it.
                 $0[.crowdDensity] = 1.3
             }
+            if seed > 0 {
+                // Axes spread over the sphere by the golden angle.
+                let height = 1 - 2 * (Float(seed) + 0.5) / 6
+                let around = Float(seed) * 2.399963
+                let across = (1 - height * height).squareRoot()
+                try turn(
+                    renderer,
+                    by: simd_quatf(
+                        angle: Float(seed) * 0.9 + 0.4,
+                        axis: SIMD3(across * cos(around), across * sin(around), height)))
+            }
             try step(renderer, 240)
             let density = try renderer.readVelocities().map(\.w)
             return (density.reduce(0, +) / Float(density.count), try renderer.readOccupancy())
         }
-        let still = try seen(escape: 0, explode: 0)
+        var stills: [(density: Float, occupancy: Float)] = []
+        var boths: [(density: Float, occupancy: Float)] = []
+        for seed in 0..<6 {
+            stills.append(try seen(escape: 0, explode: 0, seed: seed))
+            boths.append(try seen(escape: 1, explode: 1, seed: seed))
+        }
+        let gain = zip(boths, stills).map { $0.occupancy / $1.occupancy - 1 }.reduce(0, +) / 6
+        let thinned = zip(boths, stills).map { $0.density / $1.density }.reduce(0, +) / 6
+        #expect(thinned < 0.95, "\(boths) against \(stills)")
+        #expect(gain > 0.03, "\(boths) against \(stills)")
+        // Each alone does something too, and a burst alone needs no escape.
         let swum = try seen(escape: 1, explode: 0)
         let burst = try seen(escape: 0, explode: 1)
-        let both = try seen(escape: 1, explode: 1)
-        #expect(both.density < still.density * 0.95, "\(both) against \(still)")
-        // About 3% more fills. The flock is chaotic: a change in the last bits of a grid read
-        // moves the occupancy after 240 steps by half a percent either way, so 2% is asked.
-        #expect(both.occupancy > still.occupancy * 1.02, "\(both) against \(still)")
-        // Each alone does something too, and a burst alone needs no escape.
+        let still = stills[0]
         #expect(swum.density < still.density && burst.density < still.density, "\(swum) \(burst)")
     }
 

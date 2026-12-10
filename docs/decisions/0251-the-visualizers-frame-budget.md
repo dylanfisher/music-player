@@ -419,7 +419,7 @@ covers. The fix pass's noise spreads the takeover's flock over more of the grid:
 **The experiments**, each against the one before it, three runs a side, all of VisualizerTests
 passing on mbp2021 for each kept one:
 
-1. Kept, 7944cd0c: the bolt in the slime slope's w and the excitation in the wave slope's w,
+1. Kept, 7417f68f: the bolt in the slime slope's w and the excitation in the wave slope's w,
    which the swarm kernel writes beside its own state, so the steer pass samples two of the
    swarm's textures where it sampled three. The picture to the bit. 0.21 to 0.49 ms off every
    row (hard 9.01 to 8.60, takeover 10.48 to 10.01, macro 7.84 to 7.60 at 3456×2234).
@@ -427,16 +427,20 @@ passing on mbp2021 for each kept one:
    to 1.10 ms off, but the filter's weights are 8 bits (257 levels, measured), so the steering
    moved by up to 1/256 of a slice's difference, and `denseCellsEscapeAndBurstBackIntoTheField`
    failed (occupancy 0.609 against 0.610 wanted). It was also slower than the next one.
-3. Kept, 109c2ab8: the grids as 3D textures, read in the same two slices at their centers and
+3. Kept, 9419009c: the grids as 3D textures, read in the same two slices at their centers and
    mixed as before. A cell's slices were a 64-pixel tile apart in the atlas, and the texture
    cache missed each separately; in a 3D texture they're close. 0.25 to 1.17 ms off every row
    (hard 8.60 to 8.20, calm 10.73 to 9.72, takeover 10.01 to 8.89 at 3456×2234); the steer
    pass 2.95 to 2.53 in hard, 4.00 to 3.01 in calm, 4.31 to 3.22 in takeover. Its reads
    differ from the atlas's in the last bits (the 2D and 3D filters are the same, 8-bit
    weights, measured), and the flock is chaotic: on the M5 Max
-   `denseCellsEscapeAndBurstBackIntoTheField` then filled 2.6% more of the sphere where it
-   asked 3% (3.4% the commit before), so it asks 2% now (452d5b74).
-4. Kept, 0642f98a: the species splatted by the flock's own splat into a second target, in place
+   `denseCellsEscapeAndBurstBackIntoTheField`'s one seed then filled 2.6% more of the sphere
+   where it asked 3% (3.4% the commit before). Over sixteen seeds at 260 steps, the flock turned whole for
+   each, the gain is the same on both trees and both Macs: 4.22% before and 4.17% after on
+   the M5 Max, 4.34% and 4.26% on the M1 Max, one seed 1% from the mean (standard deviation),
+   so the change moved the noise, not the behaviour. The test asks its 3% of the mean over
+   six seeds now, 4.7 to 5.3% on both trees and Macs.
+4. Kept, 56b39d4f: the species splatted by the flock's own splat into a second target, in place
    of a second draw of the same million points. The same sums in the same order. Calm 9.72 to
    8.69, takeover 8.89 to 8.12, macro 7.36 to 6.96 at 3456×2234 (0.4 to 1.0 ms at both sizes);
    the species pass 1.2 to 1.8 ms to 0.06, the splat 0.05 longer. The other states don't run
@@ -457,7 +461,7 @@ The steer kernel's pipeline holds at most 640 threads a group on the M1 Max (102
 Max): its registers limit it. Cutting the cells, the species, the orbs, the macro pull, the
 haze and the events all at once only raises it to 896, so no one feature holds the registers.
 
-The baseline after them, at 0642f98a, the means of three runs (at most 0.04 ms apart), ms:
+The baseline after them, at 56b39d4f, the means of three runs (at most 0.04 ms apart), ms:
 
 | State | Size | GPU mean before | after | Steer before | after | Species before | after |
 |---|---|---|---|---|---|---|---|
@@ -474,7 +478,7 @@ The baseline after them, at 0642f98a, the means of three runs (at most 0.04 ms a
 | macro | 3456×2234 | 7.84 | 6.96 | 2.66 | 2.23 | 1.81 | 0.06 |
 | macro | 5120×2880 | 8.81 | 7.67 | 2.71 | 2.26 | 1.68 | 0.06 |
 
-On the primary Mac (M5 Max) at 5120×2880 and 2M, one run each of e9d91a80 and 0642f98a: hard
+On the primary Mac (M5 Max) at 5120×2880 and 2M, one run each of d0094570 and 56b39d4f: hard
 5.39 to 5.20 ms, calm 7.22 to 6.20, takeover 6.41 to 5.70 (its steer pass 3.45 to 3.14, the
 species 0.83 to 0.02). Its caches are larger and the steer kernel's registers don't limit it
 (1024 threads a group); the gains there are smaller.
@@ -484,7 +488,7 @@ lightning are 0.2 to 0.4 ms over. Two runs during this round had one row 0.9 ms 
 something else ran on mbp2021; a row whose three runs disagree by more than the noise floor is
 run again.
 
-The same switches at 0642f98a, ms saved, the rows that changed most:
+The same switches at 56b39d4f, ms saved, the rows that changed most:
 
 | Feature off | hard | calm | burst | takeover | lightning | macro |
 |---|---|---|---|---|---|---|
@@ -513,7 +517,7 @@ music's circling noise (ADR 0259) and the lightning front's carry at any frame r
 the slime slope carries in its w is the one the carry leaves in the swarm's state, written
 after it, so the packing holds; `aStrikeTravelsAtItsSpeedAtAnyFrameRate`,
 `aCirclingNoiseDisordersTheFlockWithoutSpreadingIt` and the soak tests pass on both Macs. The
-baseline at 3afedd5e, the means of three runs (at most 0.04 ms apart), against the round's
+baseline at 6fd923ce, the means of three runs (at most 0.04 ms apart), against the round's
 own and the fix pass's measure before the round:
 
 | State | Size | Round, before the fixes | Fix pass, before the round | Rebased | Steer, round | rebased |
