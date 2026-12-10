@@ -1,4 +1,5 @@
 import Foundation
+import Library
 import Playback
 import Testing
 
@@ -255,18 +256,61 @@ private func clippedRuns(_ stream: [Bool], channels: Int) -> Int {
     }
 }
 
+// AudioToolbox's AAC decoder can give samples a rounding apart between two decodes of the same
+// file, so a lossy file's measures move between passes: on an M5 Max by up to 1.2e-6 dB
+// in the peak, 5.4e-7 dB in the true peak and 4.4e-7 of the cutoff's steepness, over 240
+// passes. Those are compared within 1e-4 dB and 1e-5 of the steepness, about 100 and 20 times
+// that, which still catches a measure taken from different samples; a spectrogram cell may be
+// one level apart, where a value sits on a rounding edge. Everything else, and every measure
+// of a file with integer samples, which decodes the same each time, is compared exactly.
+
+/// Whether `a` and `b` are within `tolerance` of each other, or both nil.
+private func near(_ a: Double?, _ b: Double?, within tolerance: Double) -> Bool {
+    guard let a, let b else { return a == nil && b == nil }
+    return a == b || abs(a - b) <= tolerance
+}
+
+/// Whether `measures` are `full`'s, within a lossy decode's rounding when `lossy`.
+private func same(_ measures: FileMeasures, _ full: FileMeasures, lossy: Bool) -> Bool {
+    guard lossy else { return measures == full }
+    var exact = measures
+    exact.peakDBFS = full.peakDBFS
+    exact.truePeakDBTP = full.truePeakDBTP
+    exact.cutoffSteepnessDBPerKHz = full.cutoffSteepnessDBPerKHz
+    return exact == full && near(measures.peakDBFS, full.peakDBFS, within: 1e-4)
+        && near(measures.truePeakDBTP, full.truePeakDBTP, within: 1e-4)
+        && near(
+            measures.cutoffSteepnessDBPerKHz, full.cutoffSteepnessDBPerKHz,
+            within: 1e-5 * abs(full.cutoffSteepnessDBPerKHz ?? 0))
+}
+
+/// Whether `spectrogram` is `full`, within a lossy decode's rounding when `lossy`.
+private func same(_ spectrogram: Spectrogram, _ full: Spectrogram, lossy: Bool) -> Bool {
+    guard lossy else { return spectrogram == full }
+    return spectrogram.columns == full.columns && spectrogram.nyquistHz == full.nyquistHz
+        && spectrogram.durationSeconds == full.durationSeconds
+        && zip(spectrogram.cells, full.cells).allSatisfy { abs(Int($0) - Int($1)) <= 1 }
+        && zip(spectrogram.averageDB, full.averageDB).allSatisfy {
+            near(Double($0), Double($1), within: 1e-4)
+        }
+}
+
 @Test(arguments: [AnalysisFixture.fullBand, .identicalChannels, .aac, .hiRes])
 func measuresAloneAndEveryReadSizeGiveWhatTheFullPassGives(_ fixture: AnalysisFixture) throws {
     let url = try analysisFixture(fixture, in: try defaultPlaybackFixturesDirectory())
+    let lossy = fixture == .aac
     let full = try analyzeFile(at: url)
-    #expect(try measureFile(at: url) == full.measures)
+    let alone = try measureFile(at: url)
+    #expect(same(alone, full.measures, lossy: lossy), "\(alone) against \(full.measures)")
     let hopAtATime = try analysisPass(
         at: url, latency: nil, keepsSpectrogram: true, readFrames: SpectrumAccumulator.hopFrames,
         progress: { _ in })
-    #expect(hopAtATime.measures == full.measures)
+    #expect(
+        same(hopAtATime.measures, full.measures, lossy: lossy),
+        "\(hopAtATime.measures) against \(full.measures)")
     let spectrogram = hopAtATime.spectrum.spectrogram(
         nyquistHz: full.measures.sampleRateHz / 2, durationSeconds: full.measures.durationSeconds)
-    #expect(spectrogram == full.spectrogram)
+    #expect(same(spectrogram, full.spectrogram, lossy: lossy))
 }
 
 @Test func theRowMaximaAreEachRowsLargestBin() {
