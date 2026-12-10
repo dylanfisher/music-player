@@ -419,14 +419,24 @@ extension FlockRenderer {
         return min(reach, u.lens.w)
     }
 
-    /// Sets each orb's `orbReach` at `index` of `encoder`'s fragment stage, from the stack.
-    func setOrbReaches(_ encoder: MTLRenderCommandEncoder, _ u: FlockUniforms, index: Int) {
+    /// How many of the orbs, by their `reaches`, the last pass loops over: up to the last that
+    /// reaches anywhere, none while no orb is drawn.
+    static func orbsReaching(_ reaches: some BidirectionalCollection<Float>) -> Int {
+        guard let last = reaches.lastIndex(where: { $0 > 0 }) else { return 0 }
+        return reaches.distance(from: reaches.startIndex, to: last) + 1
+    }
+
+    /// Sets each orb's `orbReach` at `index` of `encoder`'s fragment stage, from the stack, and
+    /// `u`'s orbs to those up to the last that reaches anywhere, so the last pass loops over
+    /// none while no orb is drawn.
+    func setOrbReaches(_ encoder: MTLRenderCommandEncoder, _ u: inout FlockUniforms, index: Int) {
         let count = orbs.orbs.count
         withUnsafeTemporaryAllocation(of: Float.self, capacity: max(count, 1)) { reaches in
             reaches.initialize(repeating: 0)
             for (at, orb) in orbs.orbs.enumerated() {
                 reaches[at] = Self.orbReach(orb, of: count, u)
             }
+            u.orbShape.z = Float(Self.orbsReaching(reaches))
             encoder.setFragmentBytes(
                 reaches.baseAddress!, length: reaches.count * MemoryLayout<Float>.size,
                 index: index)

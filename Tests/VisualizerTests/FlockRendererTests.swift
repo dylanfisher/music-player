@@ -514,6 +514,15 @@ import simd
         #expect(try picture(drawing: true) == picture(drawing: false))
     }
 
+    /// The last pass loops over the orbs up to the last that reaches anywhere, an orb that
+    /// reaches nowhere between them kept for its index, and over none while none is drawn.
+    @Test func theLastPassLoopsOverTheOrbsUpToTheLastThatReaches() {
+        #expect(FlockRenderer.orbsReaching([Float]()) == 0)
+        #expect(FlockRenderer.orbsReaching([Float](repeating: 0, count: 6)) == 0)
+        #expect(FlockRenderer.orbsReaching([0, 2.5, 0, 0] as [Float]) == 2)
+        #expect(FlockRenderer.orbsReaching([1, 0, 0, 3] as [Float]) == 4)
+    }
+
     @Test func theKneeLeavesSDRWhiteAlone() {
         #expect(FlockRenderer.knee(headroom: 1, share: 0.8) == 0.8)
         #expect(FlockRenderer.knee(headroom: 4, share: 0.8) == 1)

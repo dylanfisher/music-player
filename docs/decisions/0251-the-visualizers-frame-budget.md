@@ -815,6 +815,16 @@ lays a share that wraps past the last identity down beside its lines alone. Calm
 with trails, against the baseline, three runs: 7.91 to 7.66 ms and 9.26 to 9.02 (the trails'
 bin 0.63 to 0.48, their list 0.19 to 0.14); the others within 0.03.
 
+**Kept: the last pass loops over the orbs it draws.** With Draw the Orbs off, the default, every
+orb reaches nowhere, yet each pixel still looped over all of them to find that out: 0.15 ms of
+the last pass at 3456×2234 and 0.28 at 5K. The last pass's uniforms now count the orbs up to the
+last that reaches anywhere (`orbsReaching`), none while none is drawn; an orb that reaches
+nowhere was already skipped by every pixel, and at a pixel exactly on its center an undrawn
+orb adds nothing, so the picture is the same.
+Against the baseline, three runs, GPU mean ms (3456×2234, 5120×2880): hard -0.15, -0.29; burst
+-0.14, -0.26; lightning -0.14, -0.28; macro -0.12, -0.24; takeover -0.06, -0.14; calm -0.03,
+-0.05. The last pass in hard is 0.49 and 0.88 ms.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
