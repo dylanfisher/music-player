@@ -1156,7 +1156,8 @@ Decided up front, each recorded in its part's ADR:
         them on the confidence and places each key on the frame; the steer pass lights and
         gently pushes the particles around each note's place. Piano Notes, with row and help;
         the harness's timeline and chart show the notes and the confidence. ADR 0253.
-- [ ] **99o. A bust in the flock, a spike** (ADR 0254). The owner, on 2026-12-09: shapes
+- [ ] **99o. A bust in the flock, a spike** (ADR 0254). Skipped for now at the owner's word
+      (2026-12-09), so no scan is fetched or bundled. The owner, on 2026-12-09: shapes
       that "represent e.g. faces, statue busts, etc, but in gestural ways that don't
       repeat ... classical roman statues, busts, etc. that look 3d, sometimes looking at it
       from front, back, side, etc. kind of an ode to humans". This phase answers one
@@ -1238,7 +1239,7 @@ Decided up front, each recorded in its part's ADR:
         smoothly on calm tracks while particles stay slow and trails stay crisp.
       - **Shape-aware framing**: give each `Formation` preferred framing hints (down the axis
         for rings, side-on for sheets, etc.) that gently bias camera elevation and distance.
-- [ ] **99r. Trails gradation, ambient variety and energetic pixel-field takeovers** (ADR 0257).
+- [x] **99r. Trails gradation, ambient variety and energetic pixel-field takeovers** (ADR 0257).
       - **Trails gradation and conductor control**: expose every trail parameter (including
         trail length, trail end speed, fade and dark share) to the director and tuning panel.
         Replace the ambient=trails-on / fast=trails-off split with a continuous gradation so
@@ -1366,7 +1367,8 @@ Decided up front, each recorded in its part's ADR:
       - **Character-scaled interactions**: scale pointer force, click comets and key triggers
         to the current track's character and intensity (subtle on ambient, explosive on hard
         techno).
-- [ ] **99y. Output: clip recording, multi-display spanning and AirPlay** (ADR 0264).
+- [ ] **99y. Output: clip recording, multi-display spanning and AirPlay** (ADR 0264). The owner
+      agreed on 2026-12-09 to AVFoundation and AVKit, system frameworks, for these.
       - **Clip recording**: record the live visualizer to video (`AVFoundation` `AVAssetWriter`
         from Metal frames) with a menu/key toggle and bounded frame-time overhead, and extend
         the offline clip harness to write video files.
@@ -1675,6 +1677,26 @@ hi-hat pulse, hit rate and periodic accent strength) and `SynthMotifTracker` (20
 resonant acid filter-sweep frequency, sharpness and velocity plus persistent narrowband motif
 tracking with 4.5 s gap memory). All static checks and all new `AnalysisTests` pass. Part 2
 (`Visualizer` wiring) follows. ADR 0261.
+
+**Result (99r, reviewed):** one trail level a track, from its calm, a seeded appetite, the
+wanderer and Trail Bias, sets the trails' light, share, length, end speed, fade and dark share,
+and their effective values show as markers on the panel's rows. Over 200 seeds about 1 in 6
+calm tracks draw no trails and about 1 in 4 fast ones draw thin trails (share at most 0.6);
+Trail Variety at 0 gives the old split back. Calm tracks draw their own push, pull, banks,
+spread, pace and looseness, applied only where the haze is. Medium and fast music with drive
+over 0.25 may take over the frame with sand, cloud, fog or haze for 1 to 3 phrases on a
+phrase downbeat (10 to 30% by drive), pulsing the cores each beat, parting the field on kicks
+and shaking it each bar, never over a director burst or a drop's shock. GPU ms a frame at 2
+million and 1920×1080, before and after: hard 8.36 to 7.60, calm 8.68 to 8.56, burst 7.76 to
+7.31, no new pass; calm was over 8.33 ms before too. The review's five findings are fixed. 365
+`VisualizerTests` pass. Not known: how any of it looks on real music; the odds and strengths
+are from test signals; a calm track's pull can now reach about 1.9 times the panel value.
+`measuresAloneAndEveryReadSizeGiveWhatTheFullPassGives` (the AAC case) fails on main too.
+Cost: Sonnet 192k tokens, 58 calls, 27 min; review 63k; fixer 119k, 53 calls, 31 min.
+
+**Result (99z):** the visualizer window holds a display-sleep assertion while it is open and
+showing and lets it go when closed, minimised or covered; `SleepAssertion` moved to a core
+module of its own to be shared with UPnP (ADR 0265). Cost: Sonnet 71k tokens, 32 calls, 14 min.
 
 ### 13. Release readiness
 
