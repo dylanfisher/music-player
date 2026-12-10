@@ -192,8 +192,8 @@ final class LineTiles {
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
-        ), count: Int, width: Int, height: Int, range: SIMD2<UInt32> = .zero,
-        trails: MTLBuffer? = nil, stages: Stage? = nil
+        ), slots: MTLBuffer, count: Int, width: Int, height: Int,
+        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, stages: Stage? = nil
     ) -> Bool {
         guard prepare(width: width, height: height), let counts, let starts else { return false }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
@@ -226,6 +226,7 @@ final class LineTiles {
             encoder.setBuffer(total, offset: 0, index: 12)
             encoder.setBytes(&lineCount, length: 4, index: 13)
             encoder.setBuffer(trails, offset: 0, index: 14)
+            encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             encoder.setTexture(scene, index: 0)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {

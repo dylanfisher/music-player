@@ -113,6 +113,16 @@ final class FlockRenderer {
     private(set) var previous: MTLBuffer
     /// Each particle's light after the last step, as half floats.
     private(set) var lights: MTLBuffer
+    /// The particles' sort by cell (ADR 0251), and where each identity lies, for the draws.
+    private var sorter: ParticleSort
+    var slots: MTLBuffer { sorter.slots }
+    /// Whether the particles lie out of identity order, for a test.
+    var particlesSorted: Bool { sorter.sorted }
+    /// Every how many steps the particles are sorted; 0 for never, for a test.
+    var sortSteps = ParticleSort.steps
+    private var sinceSort = 0
+    /// Set when the count drawn changed while sorted, to put the drawn ones first again.
+    private var sortDue = false
     let queue: MTLCommandQueue
     private let splatPipeline: MTLRenderPipelineState
     private let gradientPipeline: MTLComputePipelineState
@@ -282,6 +292,8 @@ final class FlockRenderer {
         }
         self.queue = queue
         (positions, velocities, previous, lights) = try Self.particleBuffers(device, particleCount)
+        sorter = try ParticleSort(
+            device: device, pipelines: pipelines.sort, capacity: particleCount)
         splatPipeline = pipelines.splatPipeline
         drawPipeline = pipelines.drawPipeline
         spritePipeline = pipelines.spritePipeline
@@ -374,6 +386,7 @@ final class FlockRenderer {
         encoder.setBytes(&count, length: MemoryLayout<UInt32>.size, index: 2)
         encoder.setBuffer(previous, offset: 0, index: 3)
         encoder.setBuffer(lights, offset: 0, index: 4)
+        encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
         dispatch(encoder, seedPipeline)
         encoder.endEncoding()
         commands.commit()
@@ -394,9 +407,14 @@ final class FlockRenderer {
     /// change of the Particles parameter.
     func rebuild(capacity count: Int) throws {
         precondition(count > 0, "\(count) particles")
-        let kept = (positions, velocities, previous, lights, capacity, particleCount, trailWeight)
+        let kept = (
+            positions, velocities, previous, lights, capacity, particleCount, trailWeight, sorter
+        )
         do {
             (positions, velocities, previous, lights) = try Self.particleBuffers(device, count)
+            sorter = try sorter.remade(capacity: count)
+            sinceSort = 0
+            sortDue = false
             capacity = count
             particleCount = count
             trailWeight = 0
@@ -409,7 +427,10 @@ final class FlockRenderer {
             swarmGrid.rest()
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
-            (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
+            (
+                positions, velocities, previous, lights, capacity, particleCount, trailWeight,
+                sorter
+            ) = kept
             do {
                 try lineTiles?.rebuild(particles: capacity)
                 try trailTiles?.rebuild(particles: capacity)
@@ -453,6 +474,7 @@ final class FlockRenderer {
     func draw(count: Int) {
         precondition(count > 0 && count <= capacity, "\(count) particles of \(capacity)")
         let cut = count < particleCount
+        if count != particleCount && sorter.sorted { sortDue = true }
         particleCount = count
         director.note(
             cut
@@ -552,8 +574,9 @@ final class FlockRenderer {
         uniforms.look.x /= trailWeight
         let takeover = uniforms.axis.w
         let sprites = tuning.choice(.streaks, as: StreakMode.self) == .sprites
-        // Partition the randomly ordered particles between sprites and lines during a takeover
-        // morph so the frame draws `particleCount` primitives total instead of twice that.
+        // Partition the particles, by their randomly ordered identities, between sprites and
+        // lines during a takeover morph so the frame draws `particleCount` primitives total
+        // instead of twice that. The tiles take every particle and skip the sprites'.
         let spriteCount =
             sprites
             ? particleCount : Int((min(max(takeover, 0), 1) * Float(particleCount)).rounded())
@@ -564,8 +587,8 @@ final class FlockRenderer {
             var lineUniforms = uniforms
             if lineTiles.encode(
                 on: commands, uniforms: &lineUniforms,
-                particles: (positions, velocities, previous, lights), count: lineCount,
-                width: scene.width, height: scene.height,
+                particles: (positions, velocities, previous, lights), slots: slots,
+                count: particleCount, width: scene.width, height: scene.height,
                 range: SIMD2(UInt32(spriteCount), 0), stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
@@ -591,6 +614,7 @@ final class FlockRenderer {
                 encoder.setVertexBuffer(velocities, offset: 0, index: 1)
                 encoder.setVertexBuffer(previous, offset: 0, index: 4)
                 encoder.setVertexBuffer(lights, offset: 0, index: 5)
+                encoder.setVertexBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
                 if spriteCount > 0 {
                     var spriteUniforms = uniforms
                     spriteUniforms.draw.y = Self.spriteRadius(
@@ -677,8 +701,40 @@ final class FlockRenderer {
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
     /// them and the orbs.
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
+        encodeOrder(on: commands)
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
+    }
+
+    /// Sorts the particles by cell every `sortSteps` steps, and at once after a change of the
+    /// count drawn; with the sort off, such a change puts them back in identity order.
+    private func encodeOrder(on commands: MTLCommandBuffer) {
+        sinceSort += 1
+        let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortSteps)
+        guard sorts || sortDue else { return }
+        pass("cell sort", commands) { commands in
+            let particles = (positions, velocities, previous, lights)
+            let made =
+                sorts
+                ? sorter.encodeSort(particles, drawn: particleCount, on: commands)
+                : sorter.encodeRestore(particles, on: commands)
+            if let made { (positions, velocities, previous, lights) = made }
+        }
+        sinceSort = 0
+        sortDue = false
+    }
+
+    /// Puts the particles back in identity order, waited for, for a test to read or write.
+    func restoreOrder() throws {
+        guard sorter.sorted else { return }
+        guard let commands = queue.makeCommandBuffer(),
+            let made = sorter.encodeRestore(
+                (positions, velocities, previous, lights), on: commands)
+        else { throw VisualizerError(description: "The GPU couldn't order the particles.") }
+        (positions, velocities, previous, lights) = made
+        commands.commit()
+        commands.waitUntilCompleted()
+        try Self.check(commands.status, commands.error, doing: "order the particles")
     }
 
     private func encodeField(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
@@ -688,12 +744,18 @@ final class FlockRenderer {
             && swarmGrid.makeSpecies(side: Self.gridCells * Self.atlasColumns)
         atlasPass.colorAttachments[1].texture = kinds ? swarmGrid.speciesAtlas : nil
         pass("splat", commands) { commands in
+            // The sample in identity order, so the blends add up in it however the particles lie.
+            guard let gather = commands.makeComputeCommandEncoder() else { return }
+            gather.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
+            let sample = sorter.encodeSamples(
+                (positions, velocities, previous, lights), drawn: particleCount, on: gather)
+            gather.endEncoding()
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: atlasPass) else {
                 return
             }
             encoder.setRenderPipelineState(kinds ? swarmGrid.splatKindsPipeline : splatPipeline)
-            encoder.setVertexBuffer(positions, offset: 0, index: 0)
-            encoder.setVertexBuffer(velocities, offset: 0, index: 1)
+            encoder.setVertexBuffer(sample.positions, offset: 0, index: 0)
+            encoder.setVertexBuffer(sample.velocities, offset: 0, index: 1)
             encoder.setVertexBytes(
                 &uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             encoder.drawPrimitives(

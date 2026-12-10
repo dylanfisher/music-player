@@ -4,15 +4,17 @@ import Metal
 /// Reading the GPU's buffers and targets back, for the tests and the clips.
 extension FlockRenderer {
     /// The particles' positions, read back; for the tests.
-    func readPositions() throws -> [SIMD4<Float>] { try read(positions) }
+    func readPositions() throws -> [SIMD4<Float>] { try read(\.positions) }
 
     /// The particles' velocities, read back; for the tests.
-    func readVelocities() throws -> [SIMD4<Float>] { try read(velocities) }
+    func readVelocities() throws -> [SIMD4<Float>] { try read(\.velocities) }
 
     /// Where the particles were before the last step, read back; for the tests.
-    func readPreviousPositions() throws -> [SIMD4<Float>] { try read(previous) }
+    func readPreviousPositions() throws -> [SIMD4<Float>] { try read(\.previous) }
 
-    private func read(_ buffer: MTLBuffer) throws -> [SIMD4<Float>] {
+    private func read(_ buffer: KeyPath<FlockRenderer, MTLBuffer>) throws -> [SIMD4<Float>] {
+        try restoreOrder()
+        let buffer = self[keyPath: buffer]
         let length = particleCount * MemoryLayout<SIMD4<Float>>.stride
         guard let shared = device.makeBuffer(length: length, options: .storageModeShared),
             let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()
@@ -59,6 +61,7 @@ extension FlockRenderer {
 
     /// Each particle's light, its rgb and its hit, widened from halves; for the tests.
     func readLights() throws -> [SIMD4<Float>] {
+        try restoreOrder()
         let values = particleCount * 4
         guard let shared = device.makeBuffer(length: values * 2, options: .storageModeShared),
             let commands = queue.makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder()

@@ -591,11 +591,11 @@ What bounds the splat and the last pass, from one run each with a part taken out
   5120×2880 in hard, burst and lightning, the rest the trails, the roll-off and the count of
   white.
 
-**A design note: the particles sorted by cell.** Not built; for the owner to schedule.
+**A design note: the particles sorted by cell.** Built in the third round below.
 
 *What it would gain.* The steer pass's grid reads, the tiles' gathers and the splat's blends
 all miss the cache because the particles sit in the buffers in no spatial order. Sorting the
-same particles by cell (a CPU sort in the lane, `VISUALIZER_PERF_STEER_OFF=sorted`) took off the
+same particles by cell (a CPU sort in the lane, `VISUALIZER_PERF_STEER_OFF=sorted`, since replaced by the renderer's own sort and `VISUALIZER_PERF_SORT_STEPS`) took off the
 steer pass, 120 frames from the same particles, at 3456×2234: calm 1.26 ms, takeover 0.76,
 macro 0.50, hard, burst and lightning about none at the rebased tree (the circling flock is
 already tight there); before this round's changes 0.7 to 2.6 ms in every state. The tiles
@@ -632,6 +632,77 @@ as the particles move isn't measured. Every 8 frames the sort would cost about 0
 sorts, is 0.5 to 1.3 ms in calm, takeover and macro. The first step would be to measure how
 fast the gain decays, sorting once in the lane and timing the steer pass 8, 16 and 32 frames
 after.
+
+### The lane's third round: the particles sorted by cell (2026-12-10)
+
+**How fast the gain decays.** Sorted once (the CPU sort above) and timed over windows of frames
+after it, one run on mbp2021 at 3456×2234, 2M. What the sort took off the steer pass, frames 0
+to 7, 8 to 15, 16 to 31 and 32 to 63: calm 1.29, 1.28, 1.28, 1.26 ms; takeover 1.42, 1.38,
+1.28, 0.88; macro 0.54, 0.52, 0.50, 0.50; hard and lightning 0.75, 0.72, 0.65, 0.49; burst 0.92,
+0.56, 0.21, 0.08. The particles' raster gained 0.71 ms in calm, 0.40 in takeover and 0.27 in
+macro, and the list 0.15 in each, holding as long. A splat in the sorted order was 2.7 to 6.5
+ms slower for the first 8 frames: runs of points on the same texel serialize the blending. So
+the sort runs every 16 steps, and the splat doesn't follow it.
+
+**Kept: the sort, every 16 steps (`ParticleSort`).** At the start of a step that's due, a
+counting sort on the GPU: each particle's cell of the 64³ grid counted with atomics, the counts
+scanned by one threadgroup, and the four buffers scattered into a spare set that swaps in; the
+particles not drawn go past the last cell, so the first `particleCount` are the drawn ones. A
+change of the count drawn sorts at once.
+
+Each particle's identity, its index at the seed, is kept as a float in `previous.w` (exact to
+16.7M), which nothing read; `slots` holds where each identity lies. Everything that read the
+index as the particle's own reads the identity: the noise (`jitterOf`), a blast's way
+(`blastWay`), a shape's place (`shapePull`), the sprites (the first `spriteCount` identities),
+the trailing share (a run of identities from `trailStart`), the splat's sample (every
+`splatStride`-th identity) and a cut of the count (the first identities). Each part takes the
+particles in the order that keeps its sums:
+
+- The steer pass is a particle's own, in any order.
+- The particles' and the trails' tiles add whole numbers, so they take the particles as they
+  lie, a line skipped when its identity isn't in the share; the sorted order is what speeds
+  their lists and rasters.
+- The splat blends half floats, whose sum depends on order: a kernel first gathers the sample by
+  identity into the spare buffers, which the splat reads in that order.
+- The sprites, the lines drawn as lines and the slow trails drawn as lines blend too, and read
+  through `slots`.
+- The readbacks put the particles back in identity order first, so a test reads and writes
+  each particle as before.
+
+So the flock moves and draws to the bit as unsorted. `ParticleSortTests` steps a flock sorted
+every 3 steps beside one never sorted, through the tiles, lines drawn as lines, sprites, slow
+trails, bursts, shocks, a shape, and a cut of the count and its return: the frames, the slow
+trails and every particle's position, velocity, previous position and light match to the bit.
+It fails with the noise reading the index. The 120-frame picture checksum is the same before
+and after.
+
+On mbp2021, 2M, three runs a side, GPU mean ms against the baseline (3456×2234, 5120×2880):
+
+| State | Before | Sorted | Sort off |
+|---|---|---|---|
+| hard | 8.75, 10.00 | 8.52, 9.65 | 9.21, 10.45 |
+| calm | 8.75, 10.33 | 7.93, 9.59 | 9.48, 11.05 |
+| burst | 8.44, 10.17 | 7.92, 9.61 | 8.87, 10.60 |
+| takeover | 8.38, 9.48 | 7.09, 8.32 | 8.81, 9.84 |
+| lightning | 9.00, 10.17 | 8.59, 9.60 | 9.44, 10.60 |
+| macro | 6.96, 7.71 | 7.08, 7.66 | 7.33, 8.05 |
+
+The sort's own pass is in the frame's mean. By pass at 3456×2234:
+
+- **Steer:** 2.2 to 3.3 ms before, 1.8 to 2.0 sorted.
+- **Particles' list:** 0.13 to 0.22 less in every state.
+- **Particles' raster:** 0.71 less in calm, 0.35 in takeover, 0.28 in macro.
+- **Splat:** 0.57 to 0.62 ms more. Its gather costs 0.35 even unsorted ("Sort off": the
+  identities but no sort), and gathering from sorted buffers costs 0.25 more.
+- **Slow trails' tiles:** 0.34 more in calm, since they look at every particle for the share.
+
+Macro, whose flock is already tight, is 0.11 ms slower at 3456×2234 and 0.06 faster at 5K,
+inside the ratchet. VisualizerTests and the soaks passed on mbp2021, the helper at most 2.2 GB
+resident. The second set of buffers costs 56 bytes a particle (112 MB at 2M). The sort runs on
+an Intel GPU too, unmeasured there.
+
+A first build that read the splat and the trails' tiles through `slots` gave the steer pass's
+gain back: random reads made the splat 1.3 ms slower and the trails 3 ms slower in calm.
 
 ## Consequences
 

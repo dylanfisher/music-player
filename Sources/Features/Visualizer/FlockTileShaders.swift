@@ -57,7 +57,9 @@ extension FlockShaders {
         }
 
         // Works out each particle's line, as `drawVertex` draws it, and counts it into every
-        // tile it can fall in.
+        // tile it can fall in. The particles are taken in the order they lie in, which the
+        // sums don't depend on; those whose identity is under `range`'s first, the sprites',
+        // draw no line.
         kernel void tileLines(const device float4 *positions [[buffer(0)]],
                               const device float4 *velocities [[buffer(1)]],
                               constant FlockUniforms &u [[buffer(2)]],
@@ -69,7 +71,11 @@ extension FlockShaders {
                               constant uint &lineCount [[buffer(13)]],
                               uint index [[thread_position_in_grid]]) {
             if (index >= lineCount) return;
-            uint id = range.x + index;
+            uint id = index;
+            if (range.x > 0u && uint(previous[id].w) < range.x) {
+                lines[index].color = half4(0.0h);
+                return;
+            }
             Streak streak = streakOf(id, positions, velocities, previous, lights, u);
             TileLine line;
             line.color = half4(0.0h);
@@ -90,8 +96,9 @@ extension FlockShaders {
 
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
         // frame, no longer than a streak: `trailLight`'s light spread over the pixels it passes,
-        // or on its head's pixel, as a still line, when it passes none. `range` is the trailing share: its
-        // first particle and count. A dark one (ADR 0252) carries its darkness as a negative
+        // or on its head's pixel, as a still line, when it passes none. `range` is the trailing
+        // share: its first identity and count, taken in the order the particles lie in, which
+        // the sums don't depend on. A dark one (ADR 0252) carries its darkness as a negative
         // alpha, which the tiles add into the fourth plane.
         kernel void trailLines(const device float4 *positions [[buffer(0)]],
                                const device float4 *velocities [[buffer(1)]],
@@ -104,7 +111,12 @@ extension FlockShaders {
                                constant uint &lineCount [[buffer(13)]],
                                uint index [[thread_position_in_grid]]) {
             if (index >= lineCount) return;
-            uint id = (range.x + index) % uint(u.grid.w);
+            uint id = index;
+            uint drawn = uint(u.grid.w);
+            if ((uint(previous[id].w) + drawn - range.x) % drawn >= range.y) {
+                lines[index].color = half4(0.0h);
+                return;
+            }
             float4 stored = positions[id];
             float speed = length(velocities[id].xyz);
             float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
@@ -137,16 +149,6 @@ extension FlockShaders {
                 }
             }
             lines[index] = line;
-        }
-
-        // The inclusive scan of `sums`, one per thread, by one threadgroup.
-        static void scanSums(threadgroup uint *sums, uint lane) {
-            for (uint reach = 1u; reach < \(LineTiles.scanThreads)u; reach <<= 1) {
-                uint add = lane >= reach ? sums[lane - reach] : 0u;
-                threadgroup_barrier(mem_flags::mem_threadgroup);
-                sums[lane] += add;
-                threadgroup_barrier(mem_flags::mem_threadgroup);
-            }
         }
 
         // The tiles' counts made into where each tile's list starts, by one threadgroup: each

@@ -16,9 +16,10 @@ import Testing
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
 /// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro) narrow either,
 /// comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
-/// panel's formation. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`,
-/// `sorted`) times the steer pass at the first size with each named feature off in turn, and
+/// panel's formation. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
+/// times the steer pass at the first size with each named feature off in turn, and
 /// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
+/// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
@@ -77,6 +78,9 @@ struct FlockPerfTests {
         FlockRenderer, (Double) -> LiveFeatures
     ) {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
+        if let steps = environment["VISUALIZER_PERF_SORT_STEPS"] {
+            renderer.sortSteps = try #require(Int(steps), "VISUALIZER_PERF_SORT_STEPS=\(steps)")
+        }
         // Features kept off in the steer pass from the warm-up on, for a start state without them.
         let warmOff = try list("VISUALIZER_PERF_WARM_OFF", []).map {
             try #require(FlockPerfLane.steerOff($0), "no steer feature \($0)")

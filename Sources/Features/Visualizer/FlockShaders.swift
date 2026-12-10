@@ -113,6 +113,7 @@ enum FlockShaders {
                                   constant uint &count [[buffer(2)]],
                                   device float4 *previous [[buffer(3)]],
                                   device half4 *lights [[buffer(4)]],
+                                  device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                                   uint id [[thread_position_in_grid]]) {
             if (id >= count) return;
             // Its alpha holds what's left of the last hit, which the first step reads.
@@ -125,7 +126,9 @@ enum FlockShaders {
             float3 offset = inBall(random01(id * 5u + 101u), random01(id * 5u + 102u),
                                    random01(id * 5u + 103u)) * 0.35;
             positions[id] = float4(center + offset, random01(id * 5u + 104u));
-            previous[id] = positions[id];
+            // Its identity, which the sort keeps with it, in the previous position's w.
+            previous[id] = float4(positions[id].xyz, float(id));
+            slots[id] = id;
             velocities[id] = float4(cross(axis, offset) * 0.6, 0.0);
         }
 
@@ -172,10 +175,27 @@ enum FlockShaders {
                                       const device float4 *velocities [[buffer(1)]],
                                       constant FlockUniforms &u [[buffer(2)]],
                                       uint sample [[vertex_id]]) {
-            return splatPoint(sample * uint(u.tone.w), positions, velocities, u);
+            return splatPoint(sample, positions, velocities, u);
         }
 
         fragment float4 splatFragment(SplatPoint in [[stage_in]]) { return in.sum; }
+
+        // The splat's sample, every u.tone.w-th identity drawn, laid out by identity for the
+        // splat to blend in that order whatever order the particles lie in.
+        kernel void splatSamples(const device float4 *positions [[buffer(0)]],
+                                 const device float4 *velocities [[buffer(1)]],
+                                 constant FlockUniforms &u [[buffer(2)]],
+                                 const device float4 *previous [[buffer(4)]],
+                                 device float4 *samplePositions [[buffer(10)]],
+                                 device float4 *sampleVelocities [[buffer(11)]],
+                                 uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            uint identity = uint(previous[id].w);
+            uint stride = uint(u.tone.w);
+            if (identity % stride != 0u) return;
+            samplePositions[identity / stride] = positions[id];
+            sampleVelocities[identity / stride] = velocities[id];
+        }
 
         constexpr sampler gridSampler(filter::linear, address::clamp_to_edge);
 
@@ -642,11 +662,13 @@ enum FlockShaders {
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
+            float4 before = previous[id];
+            uint identity = uint(before.w);
             float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
             float dt = u.motion.x;
             // A step of zero redraws a still flock, which must keep its last streaks.
-            if (dt > 0.0) previous[id] = stored;
+            if (dt > 0.0) previous[id] = float4(stored.xyz, before.w);
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.
@@ -671,7 +693,7 @@ enum FlockShaders {
             float pull = crowding > 0.0 ? u.steer.y : u.flock.x;
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
-            if (u.order.x > 0.0) steered += jitterOf(id, u);
+            if (u.order.x > 0.0) steered += jitterOf(identity, u);
             // What the swarm's own physics lights, which joins the hit below.
             float glowed = 0.0;
             // The slime's slope with the bolt in w, the front's way with its excitation in w.
@@ -721,7 +743,7 @@ enum FlockShaders {
                 steered += u.cells.x * excess * u.motion.y * 3.0 * swim;
                 if (u.cells.z > 0.0 && density > 2.0 * settle * u.cells.w) {
                     float blast = saturate(density / (2.0 * settle * u.cells.w) - 1.0);
-                    steered += u.cells.z * blast * u.motion.y * 12.0 * blastWay(gradient, id);
+                    steered += u.cells.z * blast * u.motion.y * 12.0 * blastWay(gradient, identity);
                     glowed = max(glowed, u.cells.z * blast);
                 }
             }
@@ -743,7 +765,7 @@ enum FlockShaders {
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered;
             acceleration += formationPull(p, pick, u);
-            acceleration += shapePull(p, id, u);
+            acceleration += shapePull(p, identity, u);
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it.
             if (u.macro.x > 0.0) {
@@ -879,7 +901,7 @@ enum FlockShaders {
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             lights[id] = half4(half3(light), half(struck));
         }
-        """ + drawing
+        """ + drawing + ParticleSort.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
     /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).

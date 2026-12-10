@@ -55,6 +55,12 @@ struct TileHarness {
         return made
     }
 
+    /// Where each of `count` particles lies, as `FlockRenderer.slots` holds it: in identity
+    /// order, as the lines are given.
+    private func identities(_ count: Int) throws -> MTLBuffer {
+        try buffer((0..<UInt32(count)).map { $0 })
+    }
+
     /// The particles' lines drawn by the hardware, as `drawVertex` and `drawFragment` do, into
     /// a target the scene's size: the rgb light of every pixel, rows from the top, and the
     /// total of it.
@@ -102,6 +108,8 @@ struct TileHarness {
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
         encoder.setVertexBuffer(previous, offset: 0, index: 4)
         encoder.setVertexBuffer(lights, offset: 0, index: 5)
+        encoder.setVertexBuffer(
+            try identities(lines.count), offset: 0, index: ParticleSort.slotsIndex)
         encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 2 * lines.count)
         encoder.endEncoding()
         commands.commit()
@@ -144,8 +152,11 @@ struct TileHarness {
         }
         let encoded = tiles.encode(
             on: commands, uniforms: &uniforms,
-            particles: (positions, velocities, previous, lights), count: lines.count,
-            width: width, height: height, trails: kind == .trails ? trails : nil)
+            particles: (positions, velocities, previous, lights),
+            slots: try identities(lines.count), count: lines.count,
+            width: width, height: height,
+            range: kind == .trails ? SIMD2(0, UInt32(lines.count)) : .zero,
+            trails: kind == .trails ? trails : nil)
         commands.commit()
         commands.waitUntilCompleted()
         var pixels = [Float](repeating: 0, count: 4 * plane)
@@ -186,8 +197,8 @@ struct TileHarness {
             }
             _ = tiles.encode(
                 on: commands, uniforms: &uniforms,
-                particles: (positions, velocities, positions, lights), count: 0,
-                width: width, height: height, trails: trails)
+                particles: (positions, velocities, positions, lights), slots: try identities(1),
+                count: 0, width: width, height: height, trails: trails)
             commands.commit()
             commands.waitUntilCompleted()
         }
@@ -212,8 +223,8 @@ struct TileHarness {
             }
             _ = tiles.encode(
                 on: commands, uniforms: &uniforms,
-                particles: (positions, positions, positions, lights), count: 0,
-                width: width, height: height, trails: trails)
+                particles: (positions, positions, positions, lights), slots: try identities(1),
+                count: 0, width: width, height: height, trails: trails)
             commands.commit()
             commands.waitUntilCompleted()
         }

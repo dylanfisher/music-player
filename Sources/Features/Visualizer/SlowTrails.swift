@@ -125,14 +125,16 @@ extension FlockRenderer {
         }
         let count = draws ? min(trailing, particleCount) : 0
         let range = SIMD2<UInt32>(
-            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
+            UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)),
+            UInt32(count))
         var trailUniforms = uniforms
         trailUniforms.fadeKeep = TrailCooling.keeps(
             dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
         let encoded = trailTiles.encode(
             on: commands, uniforms: &trailUniforms,
-            particles: (positions, velocities, previous, lights), count: count,
-            width: scene.width, height: scene.height, range: range, trails: trailRaster,
+            particles: (positions, velocities, previous, lights), slots: slots,
+            count: count > 0 ? particleCount : 0, width: scene.width, height: scene.height,
+            range: range, trails: trailRaster,
             stages: tileStages("slow trails", commands))
         // A trail the tiles couldn't add to would freeze, stale, in the last pass.
         if encoded { uniforms.raster.w = 1 }
@@ -158,8 +160,9 @@ extension FlockRenderer {
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             encoder.setVertexBuffer(previous, offset: 0, index: 4)
             encoder.setVertexBuffer(lights, offset: 0, index: 5)
+            encoder.setVertexBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
             // The trailing share is a run of the particles from a start that slides, so which
-            // ones trail changes over minutes; their order is the seed's, which is random.
+            // ones trail changes over minutes; their identities' order is the seed's, which is random.
             let count = min(trailing, particleCount)
             let start = min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)
             let first = min(count, particleCount - start)

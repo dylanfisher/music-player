@@ -157,9 +157,11 @@ extension FlockShaders {
                                     constant FlockUniforms &u [[buffer(2)]],
                                     const device float4 *previous [[buffer(4)]],
                                     const device half4 *lights [[buffer(5)]],
+                                    const device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                                     uint corner [[vertex_id]]) {
             DrawPoint out;
-            Streak streak = streakOf(corner >> 1, positions, velocities, previous, lights, u);
+            Streak streak = streakOf(slots[corner >> 1], positions, velocities, previous, lights,
+                                     u);
             out.position = (corner & 1u) ? streak.tail : streak.head;
             out.color = streak.color;
             return out;
@@ -208,9 +210,10 @@ extension FlockShaders {
                                      constant FlockUniforms &u [[buffer(2)]],
                                      const device float4 *previous [[buffer(4)]],
                                      const device half4 *lights [[buffer(5)]],
+                                     const device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                                      uint corner [[vertex_id]]) {
             TrailPoint out;
-            uint id = corner >> 1;
+            uint id = slots[corner >> 1];
             float4 stored = positions[id];
             float speed = length(velocities[id].xyz);
             float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
@@ -260,9 +263,11 @@ extension FlockShaders {
                                         constant FlockUniforms &u [[buffer(2)]],
                                         const device float4 *previous [[buffer(4)]],
                                         const device half4 *lights [[buffer(5)]],
+                                        const device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                                         uint corner [[vertex_id]],
-                                        uint id [[instance_id]]) {
+                                        uint instance [[instance_id]]) {
             SpritePoint out;
+            uint id = slots[instance];
             float4 stored = positions[id];
             float thump = 1.0 + u.draw.w;
             float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u) * thump;

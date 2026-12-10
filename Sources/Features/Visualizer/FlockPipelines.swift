@@ -21,6 +21,7 @@ final class FlockPipelines: @unchecked Sendable {
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
+    let sort: ParticleSort.Pipelines
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
@@ -129,6 +130,7 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("countOccupied"))
         seedPipeline = try device.makeComputePipelineState(
             function: try function("seedParticles"))
+        sort = try ParticleSort.Pipelines(device: device, library: library)
 
         var particleTiles: LineTiles.Pipelines?
         var trailTiles: LineTiles.Pipelines?

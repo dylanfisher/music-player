@@ -183,7 +183,7 @@ enum SwarmShaders {
                                            const device float4 *velocities [[buffer(1)]],
                                            constant FlockUniforms &u [[buffer(2)]],
                                            uint sample [[vertex_id]]) {
-            uint id = sample * uint(u.tone.w);
+            uint id = sample;
             SplatPoint point = splatPoint(id, positions, velocities, u);
             uint species = speciesOf(positions[id].w, u);
             SplatKinds out;
