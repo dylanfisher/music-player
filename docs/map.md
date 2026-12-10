@@ -40,7 +40,7 @@ a tier changes the table, `allowed` and every target's `path:` together.
 | Tier | Path | What belongs here | May import from |
 |---|---|---|---|
 | **primitives** | `Sources/Primitives` | Portable units with no knowledge of music or this app: ring buffer, SQLite wrapper, HTTP server, SSDP, key chords, window placement. No settings reads. System frameworks are fine, AppKit included, in a file of its own (`<Type>+AppKit.swift`) so the rest of the unit stays testable without a window. | nothing in this table |
-| **core** | `Sources/Core` | The domain: the library index, scanner and sync, tag reading and writing, decoders and playback, audio analysis, DSD/DoP, outputs (CoreAudio HAL device, UPnP renderer, receiver control), Discogs and the recommender service, commands and scripting, settings, snapshots, logging, and the bars' column views that two features share (`BarView`, the one Core module with AppKit). | primitives, other core modules |
+| **core** | `Sources/Core` | The domain: the library index, scanner and sync, tag reading and writing, decoders and playback, audio analysis, DSD/DoP, outputs (CoreAudio HAL device, UPnP renderer, receiver control), Discogs and the recommender service, commands and scripting, settings, snapshots, logging, the visualizer's director and everything it decides (`Choreography`, which the `Visualizer` feature draws), and the bars' column views that two features share (`BarView`, the one Core module with AppKit). No Core module imports Metal, MetalKit or QuartzCore, so Core's tests take no GPU lock. | primitives, other core modules |
 | **features** | `Sources/Features` | User-facing slices: library browser, now playing, settings window, tag editor, Discogs tagger, downloads, recommendations. | core, primitives |
 | **app** | `Sources/App` | The composition root: `main`, app delegate, menus. Wires features together; holds no logic of its own. A second executable here, the `music-player` command line, ships in the bundle beside the app. | features, core, primitives |
 | **tools** | `Sources/Tools` | Development tooling that never ships in the app: the fixture generator, test stand-ins such as a null audio device, and benchmarks. | tools, features, core, primitives |
@@ -55,7 +55,10 @@ primitive needs something from core, it isn't a primitive.
 
 A feature puts its logic in a view model or data source with no AppKit in it, which its tests
 drive, and keeps its AppKit views thin. It reports what the user does through closures, and the
-app wires them to other features and to core.
+app wires them to other features and to core. The visualizer goes one further: what it decides
+lives in the Core module `Choreography`, with no Metal and no AppKit, and `Visualizer` keeps the
+renderer, the shaders and the windows, so a change to the director runs `ChoreographyTests`
+without the GPU lock ([ADR 0272](decisions/0272-the-directors-own-module-and-test-timing.md)).
 
 Tools sit beside app: they may import any tier but app, and nothing outside tools imports them, so
 test-only code can't end up in the shipped binary.
