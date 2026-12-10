@@ -21,7 +21,10 @@ Three panel values read in the shaders (`FlockUniforms.tint`):
 - Heat to Color (0.6): the share of the heat's wash, and of a hit's, that turns to the hue
   with its lowest channel taken out and the light raised by that share, where it was washed to
   white. The director's whiteness and the calm haze's white stay white. At 0 the shaders give
-  what they did.
+  what they did. The raised light never takes the brightest channel past what the plain wash
+  gives, so the turn adds no near-white; the lift shows in the other channels. A struck
+  particle's own lift stays, for the hit's light is what it adds. The default
+  0.6 changes a first run: hot particles read as saturated hues where they read as white.
 - Depth Hue Shift (0.3): along the existing depth fade, near particles take up to 45% more red
   and less blue, far ones the reverse.
 - Density Color Ramp (0.3): in the tone pass, a pixel past the knee loses its lowest channel

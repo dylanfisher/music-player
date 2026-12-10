@@ -135,6 +135,21 @@ import simd
         #expect(color.light > 0.8 * white.light, "\(color) against \(white)")
     }
 
+    @Test func heatToColorAddsNoNearWhite() throws {
+        func nearWhite(_ share: Double) throws -> Int {
+            let lights = try Self.renderer {
+                $0.tuning[.heat] = 1
+                $0.tuning[.whiteHot] = 0
+                $0.tuning[.heatColor] = share
+            }.readLights()
+            return lights.filter { Self.rgb($0).max() >= 0.9 }.count
+        }
+        let plain = try nearWhite(0)
+        let colored = try nearWhite(0.6)
+        #expect(plain > 0, "the scene has no light near white to compare")
+        #expect(colored <= plain, "\(colored) near white against \(plain)")
+    }
+
     @Test func nearParticlesAreWarmAndFarOnesCool() throws {
         func correlation(_ depthHue: Double) throws -> Float {
             let renderer = try Self.renderer {

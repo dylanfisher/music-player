@@ -379,11 +379,18 @@ enum FlockShaders {
         }
 
         // `color` washed `amount` toward `white`, `colorShare` of the wash instead turned to
-        // the brighter, more saturated hue (ADR 0258).
-        static float3 washed(float3 color, float amount, float colorShare, float3 white) {
+        // the brighter, more saturated hue (ADR 0258). With `held`, its brightest channel stays
+        // at what the plain wash gives, so the lift adds no near-white; a hit's isn't, for the
+        // hit's own light is what it adds.
+        static float3 washed(float3 color, float amount, float colorShare, float3 white,
+                             bool held) {
             float vivid = amount * colorShare;
             float3 out = mix(color, white, amount - vivid);
-            return mix(out, saturated(color), vivid) * (1.0 + vivid);
+            out = mix(out, saturated(color), vivid) * (1.0 + vivid);
+            float3 plain = mix(color, white, amount);
+            float cap = max(plain.r, max(plain.g, plain.b));
+            float high = max(out.r, max(out.g, out.b));
+            return held && high > cap ? out * (cap / max(high, 1e-6)) : out;
         }
 
         // The layers' color (ADR 0258): a kick on its own holds one hue, nearly gray, and the
@@ -450,7 +457,7 @@ enum FlockShaders {
             float heatWash = u.look.z * heat;
             float wash = saturate(heatWash + u.limits.w + calmWhite);
             float colorShare = u.tint.x * heatWash / max(heatWash + u.limits.w + calmWhite, 1e-4);
-            return washed(color, wash, colorShare, float3(1.0))
+            return washed(color, wash, colorShare, float3(1.0), true)
                 * (fade * law * (0.4 + 1.2 * speed));
         }
 
@@ -739,7 +746,7 @@ enum FlockShaders {
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs);
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
-                           float3(brightest))
+                           float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
             lights[id] = half4(half3(light), half(struck));
         }
