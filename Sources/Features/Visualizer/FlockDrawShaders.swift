@@ -343,6 +343,8 @@ extension FlockShaders {
         constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
         constexpr sampler sharpSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
 
+        \(ChainLightning.shader)
+
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
@@ -354,7 +356,8 @@ extension FlockShaders {
                                      constant Orb *orbs [[buffer(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
                                      const device uint *trails [[buffer(3)]],
-                                     device atomic_uint *whites [[buffer(4)]]) {
+                                     device atomic_uint *whites [[buffer(4)]],
+                                     constant float4 *bolt [[buffer(5)]]) {
             // The sway moves the composed frame as a whole, so the trails and the flock move
             // together and nothing is resampled into the trails' accumulators. The nearest
             // pixel is read, so a line stays one pixel wide.
@@ -439,6 +442,7 @@ extension FlockShaders {
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
+            if (u.bolt.x > 0.0) light += boltLight(pixel, bolt);
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float brightest = max(light.r, max(light.g, light.b));
@@ -451,6 +455,16 @@ extension FlockShaders {
                 float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
                 light *= gain;
                 brightest *= gain;
+            }
+            // Where bright pixels stack up, the white is taken out and the pixel run along a
+            // curve from violet to orange, so an overlap reads as color (ADR 0258).
+            if (u.tint.z > 0.0 && brightest > knee) {
+                float t = smoothstep(knee, knee + 1.0, brightest);
+                light -= min(light.r, min(light.g, light.b)) * (0.85 * u.tint.z * t);
+                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
+                float kept = max(light.r, max(light.g, light.b));
+                light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
+                brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) {
                 float room = headroom - knee;

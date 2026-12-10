@@ -20,7 +20,7 @@ enum Tune: String, CaseIterable {
     case pathRadius, pathSpeed, orbCount
     // Spread, and what hits the flock.
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
-    case shockKick, shockSpeed, shockWidth, shockReach, minorShocks
+    case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -48,6 +48,7 @@ enum Tune: String, CaseIterable {
     case ringRays, lensStrength, lensReach, lensTwist
     // Color.
     case baseHue, hueBand, hueDriftSeconds, hueStep, saturation
+    case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView
     // The scene and the tone curve.
@@ -225,6 +226,9 @@ enum Tune: String, CaseIterable {
         case .shockWidth: Self.number("Shock width", .events, 0.02...0.5, 0.08, "u")
         case .shockReach: Self.number("Shock reach", .events, 0.3...3, 1.5, "u")
         case .minorShocks: Self.number("Mid and high shocks", .events, 0...1, 0.3, "×")
+        // How often and how bright an arc jumps between the orbs on a big accent or a drop
+        // (ADR 0258); 0 draws none and costs nothing.
+        case .chainLightning: Self.number("Chain lightning", .events, 0...1, 0.5)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
@@ -390,6 +394,15 @@ enum Tune: String, CaseIterable {
         case .hueDriftSeconds: Self.number("Hue drift period", .color, 10...1200, 48, "s")
         case .hueStep: Self.number("Hue step between orbs", .color, 0...0.25, 0.108)
         case .saturation: Self.number("Saturation", .color, 0...1, 0.832)
+        // What takes the picture toward color and away from white (ADR 0258).
+        case .heatColor: Self.number("Heat to color", .color, 0...1, 0.6)
+        case .trailCooling: Self.number("Trails cool in color", .color, 0...1, 0.5)
+        case .depthHue: Self.number("Depth hue shift", .color, 0...1, 0.3)
+        case .densityRamp: Self.number("Density color ramp", .color, 0...1, 0.3)
+        // How far the music's key and chord, its timbre and its layers move the hues.
+        case .keyColor: Self.number("Key and chord hue", .color, 0...1, 0.4)
+        case .timbreColor: Self.number("Timbre warmth", .color, 0...1, 0.4)
+        case .elementColor: Self.number("Layered color", .color, 0...1, 0.6)
 
         case .orbitSpeed: Self.number("Orbit speed", .camera, 0...0.5, 0.04, "rad/s")
         case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")

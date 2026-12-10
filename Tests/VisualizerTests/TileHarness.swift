@@ -178,7 +178,7 @@ struct TileHarness {
         let trails = try buffer([UInt32](repeating: count, count: 3 * plane))
         for frame in 0..<frames {
             var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
-            uniforms.raster.z = fade
+            uniforms.fadeKeep = SIMD4(repeating: fade)
             uniforms.motion.w = Float(frame) / 120
             guard let commands = renderer.makeCommandBuffer() else {
                 throw VisualizerError(description: "No command buffer.")
@@ -192,5 +192,34 @@ struct TileHarness {
         }
         let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 3 * plane)
         return (0..<3 * plane).reduce(0) { $0 + Float(counts[$1]) } / Float(3 * plane)
+    }
+
+    /// The mean count of each of the trails' planes after `frames` frames of fading by `keeps`,
+    /// the light's three and the dark trails', with no lines, from `count` in each.
+    func fadedPlanes(from count: UInt32, keeps: SIMD4<Float>, frames: Int) throws -> SIMD4<Float> {
+        let tiles = try LineTiles(device: device, library: library, particles: 1, kind: .trails)
+        let positions = try buffer([SIMD4<Float>.zero])
+        let lights = try buffer([SIMD4<UInt16>.zero])
+        let plane = width * height
+        let trails = try buffer([UInt32](repeating: count, count: 4 * plane))
+        for frame in 0..<frames {
+            var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
+            uniforms.fadeKeep = keeps
+            uniforms.motion.w = Float(frame) / 120
+            guard let commands = renderer.makeCommandBuffer() else {
+                throw VisualizerError(description: "No command buffer.")
+            }
+            _ = tiles.encode(
+                on: commands, uniforms: &uniforms,
+                particles: (positions, positions, positions, lights), count: 0,
+                width: width, height: height, trails: trails)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        let counts = trails.contents().bindMemory(to: UInt32.self, capacity: 4 * plane)
+        func mean(_ index: Int) -> Float {
+            (0..<plane).reduce(0) { $0 + Float(counts[index * plane + $1]) } / Float(plane)
+        }
+        return SIMD4(mean(0), mean(1), mean(2), mean(3))
     }
 }

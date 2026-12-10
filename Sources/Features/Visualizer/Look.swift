@@ -34,6 +34,13 @@ enum Palette: String, TuneChoice {
     /// Black and white, as mono, with the few saturated in the melody's note's hue (ADR 0250);
     /// only the melody brings it in.
     case melody
+    /// Two hues opposite on the wheel, a particle's by its own number (ADR 0258).
+    case complement
+    /// Three hues a third of the wheel apart, a particle's by its own number.
+    case triad
+    /// Cool, dark shadows and warm highlights: a blue for the slow and dim to an orange for
+    /// the fast and bright.
+    case shadows
 
     var label: String { axisLabel(rawValue) }
     static let picks = allCases.filter { $0 != .director }

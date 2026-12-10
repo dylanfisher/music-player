@@ -374,6 +374,33 @@ extension Tune {
             "How long one swing of the hue takes."
         case .hueStep:
             "How far apart the orbs' hues are. Higher is more varied."
+        case .heatColor:
+            "How far a fast, crowded or struck particle turns a brighter, more saturated hue "
+                + "instead of white. 0 washes to white as before."
+        case .trailCooling:
+            "How far the slow trails' channels fade at different rates, so an aging trail "
+                + "cools into an ember for warm music and into deep blue or violet for cool "
+                + "music, instead of going gray. 0 fades all three alike."
+        case .depthHue:
+            "Warms near particles and cools far ones along the depth fade. 0 leaves the hue "
+                + "the same at every depth."
+        case .densityRamp:
+            "Where bright pixels pile up, takes the white out and runs them along a curve "
+                + "from violet to orange. 0 leaves the overlap as it is."
+        case .keyColor:
+            "How far the music's key, found on the circle of fifths, pulls the base hue, and "
+                + "the chord now sounding bends the palettes' hue. Needs the director. 0 "
+                + "ignores the harmony."
+        case .timbreColor:
+            "How far the sound's brightness moves the hues: dark, warm timbre toward orange, "
+                + "bright, thin timbre toward blue. Needs the director. 0 ignores the timbre."
+        case .elementColor:
+            "Colors the music's layers. A kick alone holds one hue, nearly black and white, "
+                + "and each element that comes in (hats, bass, synths and mids) unlocks an "
+                + "accent color of its own. Needs the director; 0 leaves the color as it is."
+        case .chainLightning:
+            "How often and how bright an arc jumps between the orbs on a big accent or a drop. "
+                + "0 draws none."
         case .saturation:
             "How saturated the colors are. Lower is paler."
         case .orbitSpeed:

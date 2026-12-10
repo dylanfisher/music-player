@@ -171,6 +171,8 @@ final class FlockRenderer {
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
+    /// The arcs between the orbs on a drop or a big accent (ADR 0258).
+    var lightning = ChainLightning()
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
     var events = FlockEvents()
@@ -229,6 +231,9 @@ final class FlockRenderer {
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.
     var ambience = Ambience.Frame()
+    /// The key, timbre and layers' color with the director off (ADR 0258): none, unless a test
+    /// sets it.
+    var colors = Colorist.Frame.neutral
     var cut = CameraCuts.Frame()
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
@@ -659,6 +664,9 @@ final class FlockRenderer {
             encoder.setFragmentTexture(tiled ?? scene, index: 2)
             encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
             encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
+            lightning.packed.withUnsafeBytes {
+                encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 5)
+            }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }

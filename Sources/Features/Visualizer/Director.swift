@@ -34,6 +34,8 @@ struct Director {
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private var cuts = CameraCuts(seed: 1)
     private(set) var melody = Melody()
+    /// The key, timbre and layers' color (ADR 0258).
+    private var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
     private(set) var piano = PianoKeys()
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
@@ -850,6 +852,10 @@ struct Director {
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue
+        direction.color = colorist.step(
+            features, dt: dt, keyColor: base.float(.keyColor),
+            timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
+        direction.baseHue = direction.color.pulled(direction.baseHue)
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
         direction.spin = spin.value
         direction.flow = flow.value
@@ -897,9 +903,10 @@ struct Director {
     }
 
     /// The note heard so far says nothing after a change of track or a seek: the melody starts
-    /// over, and its palette, if in play, goes.
+    /// over, and its palette, if in play, goes. So do the key and the layers.
     private mutating func restartMelody() {
         melody = Melody()
+        colorist = Colorist()
         if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
     }
 

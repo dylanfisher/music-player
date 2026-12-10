@@ -271,6 +271,10 @@ struct LookDirector {
         case .heading: 0.6 + 0.4 * t.pace
         // Only the melody brings it in (`Melody`).
         case .melody: 0
+        // The harmonies, as occasional picks that the tinted ones leave room for (ADR 0258).
+        case .complement: 0.5 - 0.3 * t.calm
+        case .triad: 0.4 + 0.3 * t.pace - 0.2 * t.calm
+        case .shadows: 0.4 + 0.4 * t.calm + 0.2 * t.drops
         }
     }
 

@@ -311,7 +311,7 @@ extension FlockShaders {
 
         // One threadgroup a tile of the slow trails' counts, four planes the size of the
         // scene that hold the trails from frame to frame, the light's three and the dark
-        // trails' darkness: the tile's counts faded by u.raster.z, its new segments added, and
+        // trails' darkness: the tile's counts faded by u.fadeKeep, a channel's own, its new segments added, and
         // written back for the last pass to read.
         kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
                                 const device uint *cursors [[buffer(7)]],
@@ -332,7 +332,8 @@ extension FlockShaders {
                 uint held = 0u;
                 if (all(at < size)) {
                     uint place = index / (tileSide * tileSide) * plane + at.y * size.x + at.x;
-                    held = uint(float(trails[place]) * u.raster.z + dither(place, u.motion.w));
+                    held = uint(float(trails[place]) * u.fadeKeep[index / (tileSide * tileSide)]
+                                + dither(place, u.motion.w));
                 }
                 atomic_store_explicit(&light[index], held, memory_order_relaxed);
             }

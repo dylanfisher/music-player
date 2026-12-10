@@ -29,6 +29,14 @@ extension FlockRenderer {
         return flushed(ambience.trailSeconds * ceilingFrame.fade * drawn)
     }
 
+    /// How much longer than the fade time each channel of the trails takes to fade
+    /// (ADR 0258): the panel's Trails Cool in Color, toward embers for warm music and toward
+    /// blue and violet for cool.
+    var trailScales: SIMD3<Float> {
+        TrailCooling.scales(
+            amount: tuning.float(.trailCooling), warmth: (direction?.color ?? colors).warmth)
+    }
+
     /// The ceiling's values for this frame, from the last count of the frame's white.
     func encodeCeiling(_ uniforms: inout FlockUniforms, dt: Float) {
         trailFlush = max(trailFlush - dt, 0)
@@ -52,8 +60,9 @@ extension FlockRenderer {
         let trailing = Int(ambience.trailShare * Float(particleCount))
         let draws = ambience.trail > 0 && trailing > 0
         if dt > 0 { sinceTrail = draws ? 0 : sinceTrail + dt }
-        // Past ten fade times a trail holds under a twenty-thousandth of its light.
-        let lit = sinceTrail < 10 * fadeSeconds(ambience)
+        // Past ten fade times, of the channel that fades last, a trail holds under a
+        // twenty-thousandth of its light.
+        let lit = sinceTrail < 10 * fadeSeconds(ambience) * trailScales.max()
         uniforms.trail.w = lit && !slowTrailsClear || draws ? 1 : 0
         guard uniforms.trail.w > 0, let scene else {
             slowTrailsClear = true
@@ -92,7 +101,7 @@ extension FlockRenderer {
     }
 
     /// The slow trails drawn by the rasterizer into their own accumulator, which the last
-    /// pass fades by `uniforms.raster.z` (ADR 0251). False when the GPU couldn't make what it
+    /// pass fades by `uniforms.fadeKeep` (ADR 0251, ADR 0258). False when the GPU couldn't make what it
     /// needs, when the trails are drawn as lines instead.
     private func encodeTrailRaster(
         _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
@@ -115,7 +124,8 @@ extension FlockRenderer {
         let range = SIMD2<UInt32>(
             UInt32(min(Int(ambience.trailStart * Float(particleCount)), particleCount - 1)), 0)
         var trailUniforms = uniforms
-        trailUniforms.raster.z = exp(-dt / fadeSeconds(ambience))
+        trailUniforms.fadeKeep = TrailCooling.keeps(
+            dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
         var encoded = false
         pass("slow trails", commands) { commands in
             encoded = trailTiles.encode(
@@ -134,9 +144,10 @@ extension FlockRenderer {
     ) {
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
         if dt > 0 {
-            let keep = exp(-dt / fadeSeconds(ambience))
+            let keep = TrailCooling.keeps(
+                dt: dt, seconds: fadeSeconds(ambience), scales: trailScales)
             encoder.setRenderPipelineState(fadePipeline)
-            encoder.setBlendColor(red: keep, green: keep, blue: keep, alpha: keep)
+            encoder.setBlendColor(red: keep.x, green: keep.y, blue: keep.z, alpha: keep.w)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
         if draws && dt > 0 {

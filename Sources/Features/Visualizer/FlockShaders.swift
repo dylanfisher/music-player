@@ -43,6 +43,11 @@ enum FlockShaders {
             float4 sway;
             float4 notes[4];
             float4 noteShape;
+            float4 tint;
+            float4 fadeKeep;
+            float4 layerShare;
+            float4 layerHue;
+            float4 bolt;
         };
 
         struct Orb {
@@ -337,6 +342,19 @@ enum FlockShaders {
             case 6:
                 // Mono's, the few in the melody's hue.
                 return accent < u.stir.y ? hueColor(u.tracer.w, 1.0) * 12.0 : float3(0.4);
+            case 7:
+                // Two hues opposite on the wheel, by the particle's own number.
+                return hueColor(accent < 0.5 ? hue : hue + 0.5, saturation);
+            case 8:
+                // Three hues a third apart.
+                return hueColor(hue + floor(accent * 3.0) * (1.0 / 3.0), saturation);
+            case 9: {
+                // A cool, dark blue for the slow and uncrowded, a warm orange for the fast
+                // and crowded.
+                float warm = smoothstep(0.3, 1.1, 0.7 * rate + 0.5 * crowd);
+                return mix(hueColor(0.62, saturation) * 0.6, hueColor(0.07, saturation) * 1.3,
+                           warm);
+            }
             case 5: {
                 float heading = atan2(velocity.z, velocity.x) * (0.5 / M_PI_F)
                     + 0.15 * velocity.y / (length(velocity) + 1e-4);
@@ -345,6 +363,44 @@ enum FlockShaders {
             default:
                 return orbHue;
             }
+        }
+
+        // The color with its lowest channel taken out and the rest scaled to keep its highest:
+        // the hue as saturated as it goes. A gray stays gray.
+        static bool colored(float3 color) {
+            float high = max(color.r, max(color.g, color.b));
+            return high - min(color.r, min(color.g, color.b)) > 0.05 * high;
+        }
+
+        static float3 saturated(float3 color) {
+            float high = max(color.r, max(color.g, color.b));
+            float low = min(color.r, min(color.g, color.b));
+            return colored(color) ? (color - low) / (high - low) * high : color;
+        }
+
+        // `color` washed `amount` toward `white`, `colorShare` of the wash instead turned to
+        // the brighter, more saturated hue (ADR 0258).
+        static float3 washed(float3 color, float amount, float colorShare, float3 white) {
+            float vivid = amount * colorShare;
+            float3 out = mix(color, white, amount - vivid);
+            return mix(out, saturated(color), vivid) * (1.0 + vivid);
+        }
+
+        // The layers' color (ADR 0258): a kick on its own holds one hue, nearly gray, and the
+        // elements that have come in each recolor a share of the particles, by their number.
+        static float3 layered(float3 color, float number, constant FlockUniforms &u) {
+            float luma = dot(color, float3(0.2126, 0.7152, 0.0722));
+            float3 one = hueColor(u.stir.z, 0.3);
+            float3 mono = one * (luma / max(dot(one, float3(0.2126, 0.7152, 0.0722)), 1e-3));
+            color = mix(mono, color, u.tint.w);
+            float pick = fract(number * 4783.0);
+            float edge = u.layerShare.x;
+            if (pick < edge) return hueColor(u.layerHue.x, 1.0) * 2.0;
+            edge += u.layerShare.y;
+            if (pick < edge) return hueColor(u.layerHue.y, 1.0) * 2.0;
+            edge += u.layerShare.z;
+            if (pick < edge) return hueColor(u.layerHue.z, 1.0) * 2.0;
+            return color;
         }
 
         static float3 particleLight(float4 stored, float4 velocity, float depth,
@@ -359,7 +415,8 @@ enum FlockShaders {
                 total += weight;
             }
             hue /= total;
-            float fade = mix(1.0, 0.2, smoothstep(u.view.z, u.view.w, depth));
+            float far = smoothstep(u.view.z, u.view.w, depth);
+            float fade = mix(1.0, 0.2, far);
             float speed = saturate(length(velocity.xyz) / u.motion.y);
             float crowd = saturate(velocity.w / u.steer.z - 1.0);
             float heat = smoothstep(u.flock.z, 1.0, speed) * crowd;
@@ -372,6 +429,12 @@ enum FlockShaders {
                 color = mix(paletteColor(from, hue, rate, crowd, velocity.xyz, accent, u), color,
                             u.palette.z);
             }
+            // Warm near, cool far, along the depth fade (ADR 0258).
+            if (u.tint.y > 0.0) {
+                float cool = u.tint.y * (2.0 * far - 1.0);
+                color *= max(float3(1.0 - 0.45 * cool, 1.0, 1.0 + 0.45 * cool), 0.0);
+            }
+            if (u.tint.w < 1.0 || u.layerShare.w > 0.0) color = layered(color, stored.w, u);
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;
             float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
@@ -379,14 +442,15 @@ enum FlockShaders {
             // keep their color, fully saturated and brighter: the specks of tracer fire in the
             // white banks. A gray stays gray.
             float calmWhite = accent >= u.tracer.z ? u.tracer.y : 0.0;
-            if (accent < u.tracer.z && u.tracer.y > 0.0) {
-                float high = max(color.r, max(color.g, color.b));
-                float low = min(color.r, min(color.g, color.b));
-                if (high - low > 0.05 * high) {
-                    color = (color - low) / (high - low) * high * (1.0 + 3.0 * u.tracer.y);
-                }
+            if (accent < u.tracer.z && u.tracer.y > 0.0 && colored(color)) {
+                color = saturated(color) * (1.0 + 3.0 * u.tracer.y);
             }
-            return mix(color, float3(1.0), saturate(u.look.z * heat + u.limits.w + calmWhite))
+            // The heat's wash can turn to color (ADR 0258); the director's whiteness and the
+            // calm's white stay white.
+            float heatWash = u.look.z * heat;
+            float wash = saturate(heatWash + u.limits.w + calmWhite);
+            float colorShare = u.tint.x * heatWash / max(heatWash + u.limits.w + calmWhite, 1e-4);
+            return washed(color, wash, colorShare, float3(1.0))
                 * (fade * law * (0.4 + 1.2 * speed));
         }
 
@@ -674,7 +738,8 @@ enum FlockShaders {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs);
             float brightest = max(light.r, max(light.g, light.b));
-            light = mix(light, float3(brightest), saturate(u.flock.w * struck + 0.25 * glow))
+            light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
+                           float3(brightest))
                 * (1.0 + u.hits.z * struck + glow);
             lights[id] = half4(half3(light), half(struck));
         }

@@ -100,7 +100,8 @@ struct FlockUniforms {
     /// worked out once a frame rather than at each particle (`FlockRenderer.bankWays`).
     var bankWays: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
     /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
-    /// the scene's texture holds a picture to add.
+    /// the scene's texture holds a picture to add, z: unused, w: 1 when the slow trails' tiles
+    /// were added to.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
     /// the picture's is, z 1 when the last pass counts the frame's white, w the share of the
@@ -115,4 +116,18 @@ struct FlockUniforms {
     /// xyz: the way the camera looks, unit length; w: how far from the line of sight
     /// through a note its glint reaches, in world units.
     var noteShape = SIMD4<Float>.zero
+    /// The color expansion (ADR 0258): x how far the heat's and a hit's wash is turned from
+    /// white to color, y the depth hue shift, z the density color ramp, w what the saturation
+    /// is multiplied by (the layers' richness).
+    var tint = SIMD4<Float>(0, 0, 0, 1)
+    /// What the slow trails' light channels and the dark trails' darkness keep this step, each
+    /// its own (`TrailCooling`).
+    var fadeKeep = SIMD4<Float>(repeating: 1)
+    /// The share of particles the hats', the bass's and the synths' accent colors recolor, w 1
+    /// when any does.
+    var layerShare = SIMD4<Float>.zero
+    /// Those accents' hues.
+    var layerHue = SIMD4<Float>.zero
+    /// Chain lightning: x the arcs showing, 0 for none, which the last pass tests.
+    var bolt = SIMD4<Float>.zero
 }
