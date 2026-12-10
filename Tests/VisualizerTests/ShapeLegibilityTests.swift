@@ -34,8 +34,9 @@ import simd
         /// on it; nil for a view with no holes.
         var holes: Float?
         /// The on-shape particles' mean light on the half nearer the camera than the shape's
-        /// center against the farther half.
-        var depth: Float
+        /// center against the farther half; nil with no light on the farther half, which can't
+        /// be measured, and so doesn't pass.
+        var depth: Float?
         /// The share of the frame near white, and the stops the ceiling took the picture down.
         var white: Float
         var stops: Float
@@ -45,10 +46,10 @@ import simd
         var description: String {
             String(
                 format:
-                    "inside %.2f placed %.2f filled %.2f holes %@ depth %.2f white %.3f stops %.2f"
+                    "inside %.2f placed %.2f filled %.2f holes %@ depth %@ white %.3f stops %.2f"
                     + " at %.0f°",
-                inside, placed, filled, holes.map { String(format: "%.2f", $0) } ?? "-", depth,
-                white, stops, offAxis)
+                inside, placed, filled, holes.map { String(format: "%.2f", $0) } ?? "-",
+                depth.map { String(format: "%.2f", $0) } ?? "-", white, stops, offAxis)
         }
     }
 
@@ -229,19 +230,23 @@ import simd
         let holes: Float? =
             inHoles.y >= 30 && onShape.x > 0
             ? (inHoles.x / inHoles.y) / (onShape.x / onShape.y) : nil
+        let depth: Float? =
+            far.x > 0 && near.y > 0 ? (near.x / near.y) / (far.x / far.y) : nil
         return Seen(
             inside: inside / max(total, 1e-6), placed: onShape.x / max(splatted, 1e-6),
             filled: Float(filled) / Float(max(shapePixels, 1)),
-            holes: holes, depth: (near.x / max(near.y, 1)) / max(far.x / max(far.y, 1), 1e-6),
+            holes: holes, depth: depth,
             white: FlockTrackTests.whiteShare(frame), stops: renderer.lightCeiling.stops,
             offAxis: acos(min(abs(renderer.cameraAlong), 1)) * 180 / .pi)
     }
 
     /// The shapes that don't yet read from their framing camera after the fixes of 99u's
-    /// Legibility, the orchestrator's to cut or rework (ADR 0260): the Möbius strip, whose
-    /// halves light alike since it has no side it keeps, and the tunnel, whose held particles
-    /// drift to the camera's end, out of its rings.
-    static let unread: Set<Formation> = [.mobius, .tunnel]
+    /// Legibility, the orchestrator's to cut or rework (ADR 0260): the Möbius strip, which
+    /// places and fills its silhouette but whose halves light nearly alike, a strip too narrow
+    /// to shade much near and far, and the tunnel, seen from inside, with no silhouette to
+    /// measure and no far half lit.
+    static let flat: Set<Formation> = [.mobius]
+    static let unread: Set<Formation> = [.tunnel]
 
     /// Each shape from its framing camera at 65,536 particles: the light of the particles it
     /// holds lies on its silhouette, which they fill; its holes are dark; and its near half
@@ -251,15 +256,22 @@ import simd
         let (renderer, target) = try Self.shown(formation)
         let seen = try Self.measure(renderer, target, name: "seen-\(formation)")
         print("SEEN \(formation) \(seen)")
-        let reads = {
+        let outline = {
             #expect(seen.placed > 0.85 && seen.filled > 0.9, "\(formation): \(seen)")
             #expect((seen.holes ?? 0) < 0.1, "\(formation): \(seen)")
-            #expect(seen.depth > 1.6, "\(formation): \(seen)")
         }
+        let depth = { #expect((seen.depth ?? 0) > 1.6, "\(formation): \(seen)") }
         if Self.unread.contains(formation) {
-            withKnownIssue("\(formation) doesn't read yet (ADR 0260)") { reads() }
+            withKnownIssue("\(formation) doesn't read yet (ADR 0260)") {
+                outline()
+                depth()
+            }
+        } else if Self.flat.contains(formation) {
+            outline()
+            withKnownIssue("\(formation) has too little depth yet (ADR 0260)") { depth() }
         } else {
-            reads()
+            outline()
+            depth()
         }
     }
 
@@ -270,7 +282,7 @@ import simd
         let (renderer, target) = try Self.shown(.sphere, particles: 16384, frames: 240)
         let seen = try Self.measure(renderer, target, name: "seen-sphere-small")
         #expect(seen.placed > 0.9 && seen.filled > 0.8, "\(seen)")
-        #expect(seen.depth > 2.5, "\(seen)")
+        #expect((seen.depth ?? 0) > 2.5, "\(seen)")
     }
 
     /// The share of the held particles' light that the frame shows nearer one of their places
