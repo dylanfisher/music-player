@@ -81,8 +81,12 @@ too (`Director.holdsCadence`). A phrase whose roll wins while the cadence holds 
 takeover on the phrase's first bar downbeat after the hold lifts, so takeovers keep their
 rate: without that, hard music lost the takeovers that land on a burst's downbeat, and the
 hard-techno soak's galaxy fell to 0.116 occupancy, under its 0.12; with it, 0.139. The
-soak's vortex still fires the unclump three times in its 150 s, against the test's two (once
-before), each a few seconds after a takeover ends and the flock re-forms; that is open. A kick inside a takeover
+soak's vortex fired the unclump three times in its 150 s, against the test's two, each a few
+seconds after a takeover ended. The takeover wasn't the cause: each came on a phrase's spin
+flip, which a takeover's end often meets. The vortex is held together by the orbs' spin (2.2
+times the panel's); turning it around stalls the orbit for a second, and the flock falls into
+the orbs, to 1% occupancy. A look whose spin is past `Director.spinHeld`, 1.8, flips its flow
+instead (`Director.held`); the soak's vortex now fires it once. A kick inside a takeover
 still parts the field, as the spec asks. A shake whose shock finds no slot still loosens the
 flock with its scatter.
 

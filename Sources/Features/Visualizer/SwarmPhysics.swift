@@ -30,19 +30,19 @@ struct SwarmPhysics {
             case .drop:
                 Frame(
                     noise: 0.6, alignment: 1, slimeSeconds: 0.8, slime: 0.1, cells: 1.2, gravity: 0,
-                    wave: 1)
+                    wave: 1.2)
             case .breakdown:
                 Frame(
-                    noise: 2.5, alignment: 0.4, slimeSeconds: 6, slime: 0.5, cells: 0.3, gravity: 1,
-                    wave: 1)
+                    noise: 2.5, alignment: 0.4, slimeSeconds: 6, slime: 1, cells: 0.3, gravity: 1,
+                    wave: 0.7)
             case .build:
                 Frame(
                     noise: 0.15, alignment: 6, slimeSeconds: 4, slime: 0.2, cells: 0, gravity: 0,
-                    wave: 1)
+                    wave: 0.85)
             case .calm:
                 Frame(
-                    noise: 1.6, alignment: 0.8, slimeSeconds: 8, slime: 0.2, cells: 0.2,
-                    gravity: 0.15, wave: 0)
+                    noise: 1.6, alignment: 0.8, slimeSeconds: 8, slime: 1, cells: 0.2,
+                    gravity: 0.8, wave: 0)
             }
         }
     }
@@ -53,7 +53,7 @@ struct SwarmPhysics {
         var noise: Float = 1
         /// What the alignment is multiplied by.
         var alignment: Float = 1
-        /// How long the slime trail lasts, in seconds, to fall to a third.
+        /// How long the slime trail lasts, in seconds, to fall to 1/e.
         var slimeSeconds: Float = 3
         /// How hard the slime is followed against the panel's value: a breakdown and a calm
         /// part follow it, a main part and a drop, which need their clumps, barely.
@@ -62,7 +62,8 @@ struct SwarmPhysics {
         /// values, 0 to 1.2.
         var cells: Float = 1
         var gravity: Float = 0.4
-        /// How much the excitation waves and the multi-species life are in, 0 to 1, eased.
+        /// How much the excitation waves are in, 0 to 1.2, and the multi-species life, 0 to 1,
+        /// eased.
         var wave: Float = 1
         var species: Float = 0
         var mood = Mood.main
@@ -87,6 +88,8 @@ struct SwarmPhysics {
         var drive: Float = 0
         var distinctBands: Float = 0
         var macroActive: Bool = false
+        /// The track's hardness, 0 to 1.
+        var hardness: Float = 0
     }
 
     /// The share of the build's preparation from which the live build counts as a build.
@@ -94,6 +97,13 @@ struct SwarmPhysics {
     /// How far the noise at the transition wanders, as a share, and its period in seconds.
     static let wander: Float = 0.35
     static let wanderSeconds: Float = 23
+    /// How far a main part's waves wander, and over how many seconds.
+    static let waveWander: Float = 0.3
+    static let waveWanderSeconds: Float = 37
+    /// The hardness over which music holds its noise back, none at the bottom to all at the
+    /// top: techno, 0.75, keeps a little, hard techno none, and a track not yet heard, 0.4,
+    /// all of it.
+    static let hardHold: ClosedRange<Float> = 0.5...0.8
     /// The beats a change of mood eases over, and the fewest seconds.
     static let easeBeats: Float = 2
     static let easeLeast: Float = 1
@@ -110,16 +120,15 @@ struct SwarmPhysics {
     /// least two groups carry strong energy with clear contrast between groups.
     static func distinctBands(_ bands: SIMD16<Float>, isTapped: Bool) -> Float {
         guard isTapped else { return 0 }
-        var means: [Float] = []
-        means.reserveCapacity(Orbs.groups.count)
-        for group in Orbs.groups {
+        var means = SIMD3<Float>.zero
+        for (slot, group) in Orbs.groups.enumerated() {
             var sum: Float = 0
             for index in group { sum += min(max(bands[index], 0), 1) }
-            means.append(sum / Float(group.count))
+            means[slot] = sum / Float(group.count)
         }
-        let sorted = means.sorted()
-        let second = sorted[1]
-        let spread = sorted[2] - sorted[0]
+        // The middle of three is their sum less the largest and the smallest.
+        let second = means.sum() - means.max() - means.min()
+        let spread = means.max() - means.min()
         return TrackCharacter.smooth(second, 0.12...0.45)
             * TrackCharacter.smooth(spread, 0.06...0.28)
     }
@@ -145,15 +154,23 @@ struct SwarmPhysics {
         seconds += moment.dt
         let mood = Self.mood(of: moment)
         var aim = mood.target
-        // Main parts wander around the transition, so the flock tips between the two sides.
+        // Main parts wander around the transition, so the flock tips between the two sides,
+        // and their waves wander on a period of their own.
         if mood == .main {
             aim.noise *= 1 + Self.wander * sin(2 * .pi * seconds / Self.wanderSeconds)
+            aim.wave *= 1 + Self.waveWander * sin(2 * .pi * seconds / Self.waveWanderSeconds)
         }
         // Species life comes in only for busy sections with distinct bands.
         if mood == .main || mood == .drop, !moment.isIdle, !moment.macroActive {
             aim.species =
                 TrackCharacter.smooth(moment.drive, 0.4...0.75)
                 * TrackCharacter.smooth(moment.distinctBands, 0.3...0.7)
+        }
+        // Hard music holds to the ordered side of the transition, tight as its owner asked
+        // (ADR 0247): its noise is held back, more the harder it is, in every part but a
+        // breakdown, which still loosens past the transition.
+        if mood != .breakdown {
+            aim.noise *= 1 - TrackCharacter.smooth(moment.hardness, Self.hardHold)
         }
         // With nothing playing the physics rests at the transition.
         if moment.isIdle { aim = Mood.main.target }

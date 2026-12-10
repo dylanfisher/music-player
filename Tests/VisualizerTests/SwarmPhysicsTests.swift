@@ -72,6 +72,27 @@ import simd
         #expect(Self.frames(&physics, Self.moment(.build), seconds: 10).last!.gravity < 0.05)
     }
 
+    /// Hard music holds to the ordered side of the transition in its loud parts, tight as hard
+    /// techno is asked to be (ADR 0247); its breakdown, and a softer track's main part, still
+    /// loosen.
+    @Test func hardMusicHoldsItsOrder() {
+        for kind in [SongSection.Kind.main, .drop] {
+            var physics = SwarmPhysics()
+            var moment = Self.moment(kind)
+            moment.hardness = 1
+            let hard = Self.frames(&physics, moment, seconds: 20).last!
+            #expect(hard.noise < 0.1, "\(kind) \(hard)")
+        }
+        var physics = SwarmPhysics()
+        var moment = Self.moment(.breakdown)
+        moment.hardness = 1
+        #expect(Self.frames(&physics, moment, seconds: 20).last!.noise > 2)
+        moment = Self.moment(.main)
+        moment.hardness = 0.4
+        let noises = Self.frames(&physics, moment, seconds: 60).dropFirst(120).map(\.noise)
+        #expect(abs(noises.reduce(0, +) / Float(noises.count) - 1) < 0.1)
+    }
+
     @Test func withNothingPlayingThePhysicsRestsAtTheTransition() {
         var physics = SwarmPhysics()
         _ = Self.frames(&physics, Self.moment(.breakdown), seconds: 10)
@@ -104,8 +125,10 @@ import simd
         #expect(SwarmPhysics.distinctBands(flat, isTapped: true) > 0.7)
     }
 
-    /// With the director on and a map, the frame follows the section: the main part's noise
-    /// near the transition, the breakdown's past it, and the build's under it.
+    /// With the director on and a map, the frame follows the section: the breakdown's noise
+    /// past the transition and the build's under it. This track is heard as hard, 0.9, so its
+    /// main part holds to the ordered side (a softer track's main part sits at the transition,
+    /// `aMainPartWandersAroundTheTransition…` above).
     @Test func theDirectorGivesEachSectionsPhysics() {
         let map = SongPlanTests.map(
             duration: 120,
@@ -119,7 +142,8 @@ import simd
         func swarm(_ seconds: Double) -> SwarmPhysics.Frame {
             run.frames[Int(seconds * SongPlanTests.fps)].direction.swarm
         }
-        #expect(swarm(25).mood == .main && abs(swarm(25).noise - 1) < 0.5)
+        #expect(run.director.character.traits.hardness > SwarmPhysics.hardHold.upperBound)
+        #expect(swarm(25).mood == .main && swarm(25).noise < 0.1, "\(swarm(25))")
         #expect(swarm(55).mood == .breakdown && swarm(55).noise > 2, "\(swarm(55))")
         #expect(swarm(78).mood == .build && swarm(78).noise < 0.4, "\(swarm(78))")
         #expect(swarm(78).alignment > 3, "the build aligns: \(swarm(78))")
@@ -223,8 +247,10 @@ import simd
             #expect(starts.count <= 1, "seed \(seed): \(starts.count) in one intro")
             started += starts.count
         }
-        // About one intro in five at the default of 0.5; at the most, 1 at the panel's top.
-        #expect(started > 5 && started < 120, "\(started) of 199 intros")
+        // At the panel's top, 1, eight phrases of 8% each start one in 1 - 0.92⁸ of intros,
+        // about 97 of 199, within three of its spread of 7 (about one in five at the 0.5
+        // default and a usual intro's three or four phrases).
+        #expect(started >= 76 && started <= 118, "\(started) of 199 intros")
     }
 
     @Test func anIntroOneStartsOnlyWhereNoPlannedEventComesNear() {
@@ -265,9 +291,11 @@ import simd
         // It starts a sequence's length (8 to 12 beats) to a phrase before the drop.
         #expect(16 * 20 - start.beat <= 12 + 16 && 16 * 20 - start.beat >= 8, "\(start.beat)")
         #expect(run.allSatisfy { $0.frame.release == 0 }, "the drop's burst is its release")
-        // It holds to the drop's first beat, then lets go.
+        // It holds to the drop's first beat, then lets go on it.
         let holding = run.filter { $0.frame.weight == 1 }.map(\.beat)
-        #expect(holding.max()! >= 16 * 20 - 2, "held to \(holding.max()!)")
+        #expect(holding.max()! >= 16 * 20 - 1, "held to \(holding.max()!)")
+        let letGo = try #require(run.first { $0.note?.contains("let go") == true })
+        #expect(letGo.beat == 16 * 20, "let go on beat \(letGo.beat)")
         #expect(run.last!.frame.weight == 0)
         // A lesser drop's gets none.
         #expect(
@@ -356,6 +384,35 @@ import simd
             run.frames.filter { $0.time > gathered.min()! && $0.time < release.time }
                 .allSatisfy { $0.direction.burst == 0 && $0.direction.field.weight == 0 })
         #expect(run.director.log.lines.contains { $0.contains("macro-event:") })
+    }
+
+    /// While a macro-event holds the flock nothing else fires into it: no phrase event, no
+    /// bar's shock, and no unclump, though the gathered flock reads as a clump throughout.
+    @Test func nothingElseFiresWhileAMacroEventHoldsTheFlock() throws {
+        var found: SongPlanTests.Run?
+        for seed in UInt32(1)..<60 {
+            let run = SongPlanTests.run(
+                seconds: 95, map: Self.introMap, base: Self.macroTuning(), seed: seed,
+                occupancy: 0.02, source: DirectorTests.hard)
+            if run.frames.contains(where: { $0.direction.macro.weight > 0.9 }) {
+                found = run
+                break
+            }
+        }
+        let run = try #require(found, "no seed started an intro macro-event")
+        let start = try #require(run.frames.first { $0.direction.macro.weight > 0 }).time
+        let release = try #require(run.frames.first { $0.direction.macro.release > 0 }).time
+        let held = run.frames.filter { $0.time >= start && $0.time < release }
+        let fired = held.filter { frame in
+            switch frame.direction.event {
+            case .phrase, .unclump, .bar: true
+            default: frame.direction.comet > 0 || frame.direction.shock > 0
+            }
+        }
+        #expect(held.count > 100)
+        #expect(
+            fired.isEmpty,
+            "\(fired.map { "\($0.time) \(String(describing: $0.direction.event))" })")
     }
 
     /// Before the largest planned drop the sequence ends on the drop's own burst: one burst in

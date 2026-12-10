@@ -77,7 +77,7 @@ import Testing
     static func run(
         seconds: Double, map: SongMap?, mapAt: Double = 0, base: TuningValues = TuningValues(),
         track: VisualizedTrack? = nil, seed: UInt32 = 1, position: (Double) -> Double = { $0 },
-        source: (Double) -> LiveFeatures
+        occupancy: Float? = nil, source: (Double) -> LiveFeatures
     ) -> Run {
         var director = Director()
         director.startTrack(track, seed: seed)
@@ -91,7 +91,7 @@ import Testing
                 live: source(time), mode: .live, smoothingSeconds: base[.audioSmoothing],
                 dt: 1 / fps)
             let direction = director.step(
-                features: features, occupancy: nil, dt: Float(1 / fps), base: base,
+                features: features, occupancy: occupancy, dt: Float(1 / fps), base: base,
                 position: position(time))
             let now = director.clock.beats
             run.frames.append(

@@ -12,6 +12,46 @@ struct IdleSleep {
         case haze, sheets, veins, looseSphere, clumps
     }
 
+    /// What a rest asks of the swarm and the look, eased from one rest's to the next's over
+    /// `restEaseSeconds`, so a change of rest, as on a track skipped while paused, never jumps.
+    struct RestShape: Equatable {
+        /// The share of the clumps' rest, which keeps the orbs, the look and the camera, to the
+        /// others', which clear them.
+        var clumps: Float
+        /// The swarm's slime, cells, gravity and noise asked for.
+        var slime: Float
+        var cells: Float
+        var gravity: Float
+        var noise: Float
+        /// The least sheets in the look, and the least seconds of slime.
+        var sheets: Float
+        var slimeSeconds: Float
+
+        init(_ kind: RestKind) {
+            clumps = kind == .clumps ? 1 : 0
+            sheets = kind == .sheets ? 0.15 : 0
+            slimeSeconds = kind == .veins ? 6 : 0
+            (slime, cells, gravity, noise) =
+                switch kind {
+                case .haze: (0, 0, 0, 0.3)
+                case .looseSphere: (0, 0.05, 0, 0.4)
+                case .sheets: (0, 0.05, 0, 0.3)
+                case .veins: (0.12, 0, 0, 0.3)
+                case .clumps: (0.25, 0.4, 0.3, 0.5)
+                }
+        }
+
+        mutating func ease(to target: RestShape, _ share: Float) {
+            clumps += (target.clumps - clumps) * share
+            slime += (target.slime - slime) * share
+            cells += (target.cells - cells) * share
+            gravity += (target.gravity - gravity) * share
+            noise += (target.noise - noise) * share
+            sheets += (target.sheets - sheets) * share
+            slimeSeconds += (target.slimeSeconds - slimeSeconds) * share
+        }
+    }
+
     /// One frame's sleep and track-transition values applied to `Direction`.
     struct Frame: Equatable {
         /// How deeply asleep the visualizer is, 0 (awake) to 1 (resting sleep).
@@ -20,8 +60,9 @@ struct IdleSleep {
         var speedScale: Float = 1
         /// Track-seeded resting spread, smoothly eased across track changes.
         var restingSpread: Float = 0.35
-        /// Resting archetype for this track.
+        /// Resting archetype for this track, and what the rest asks, eased from the last's.
         var restKind: RestKind = .haze
+        var rest = RestShape(.haze)
         /// Slow breathing modulation (-1...1) so the resting flock stays visibly alive.
         var breath: Float = 0
         /// Gentle light multiplier while sleeping so the flock stays softly luminous.
@@ -43,6 +84,7 @@ struct IdleSleep {
     static let breathPeriod: Float = 14
     static let dissolveSeconds: Float = 5
     static let openingSeconds: Float = 18
+    static let restEaseSeconds: Float = 2
     /// Floor for motion speeds while fully asleep (slow living drift, never frozen dead).
     static let sleepSpeedFloor: Float = 0.28
     /// Peak extra haze spread during a track-change dissolve.
@@ -62,11 +104,10 @@ struct IdleSleep {
     /// `.clumps` (1 in 5) settles tighter.
     static func restingSpread(for seed: UInt32) -> Float {
         var random = SeededRandom(seed: seed ^ 0x51EE_9001)
-        let kindIndex = min(
-            Int(random.next() * Float(RestKind.allCases.count)), RestKind.allCases.count - 1)
-        let kind = RestKind.allCases[kindIndex]
+        // The first draw is the kind's, `restKind(for:)`.
+        _ = random.next()
         let t = random.next()
-        switch kind {
+        switch restKind(for: seed) {
         case .haze: return 0.92 + 0.06 * t
         case .looseSphere: return 0.88 + 0.08 * t
         case .sheets: return 0.82 + 0.10 * t
@@ -79,6 +120,7 @@ struct IdleSleep {
     private var breathPhase: Float = 0
     private var swayPhase: Float = 0
     private var restKindTarget: RestKind
+    private var rest: RestShape
     private var restingSpreadTarget: Float
     private var restingSpread: Float
     private var dissolveElapsed: Float = dissolveSeconds
@@ -90,6 +132,7 @@ struct IdleSleep {
 
     init(seed: UInt32 = 1) {
         restKindTarget = Self.restKind(for: seed)
+        rest = RestShape(restKindTarget)
         let initial = Self.restingSpread(for: seed)
         restingSpreadTarget = initial
         restingSpread = initial
@@ -115,6 +158,7 @@ struct IdleSleep {
             depth += (target - depth) * SongCues.share(dt, rate)
             breathPhase = (breathPhase + dt / Self.breathPeriod).truncatingRemainder(dividingBy: 1)
             swayPhase += dt
+            rest.ease(to: RestShape(restKindTarget), SongCues.share(dt, Self.restEaseSeconds))
             restingSpread +=
                 (restingSpreadTarget - restingSpread) * SongCues.share(dt, Self.spreadEaseSeconds)
             if dissolveElapsed < Self.dissolveSeconds {
@@ -150,7 +194,7 @@ struct IdleSleep {
                 0.010 * sin(swayPhase * 0.13), 0.015 * (0.5 + 0.5 * breath))
         return Frame(
             depth: depth, speedScale: speedScale, restingSpread: restingSpread,
-            restKind: restKindTarget, breath: breath, lightScale: lightScale,
+            restKind: restKindTarget, rest: rest, breath: breath, lightScale: lightScale,
             hazeSteer: hazeSteer, sway: sway, dissolve: dissolve, openingSpread: openingSpread)
     }
 
@@ -178,7 +222,9 @@ struct IdleSleep {
         let clear = min(d * 1.6, 1)
         let open = 4 * d * (1 - d)
         let baseTop = Float(base.float(.topSpeed))
-        let driftFloor = frame.restKind == .clumps ? 0 : baseTop * (0.22 * d + 0.90 * open)
+        let rest = frame.rest
+        let others = 1 - rest.clumps
+        let driftFloor = others * baseTop * (0.22 * d + 0.90 * open)
         direction.topSpeed = clamped(
             .topSpeed, max(direction.topSpeed * frame.speedScale, driftFloor))
         if frame.hazeSteer > 0 {
@@ -188,7 +234,7 @@ struct IdleSleep {
         }
         direction.lowestSpeed = clamped(.lowestSpeed, direction.lowestSpeed * frame.speedScale)
         let baseFlowSpeed = Float(base.float(.flowSpeed))
-        let flowFloor = frame.restKind == .clumps ? 0 : baseFlowSpeed * (0.25 * d + 0.90 * open)
+        let flowFloor = others * baseFlowSpeed * (0.25 * d + 0.90 * open)
         direction.flowSpeed = clamped(
             .flowSpeed, max(direction.flowSpeed * frame.speedScale, flowFloor))
         direction.pathSpeed = clamped(.pathSpeed, direction.pathSpeed * frame.speedScale)
@@ -204,68 +250,37 @@ struct IdleSleep {
         direction.kick *= 1 - d
         direction.whiteness *= 1 - d
         direction.ambience.sway += frame.sway * base.float(.sway)
-        // Shape the resting swarm physics and ease out tight formations so pauses vary cleanly.
-        let targetSlime: Float
-        let targetCells: Float
-        let targetGravity: Float
-        let targetNoise: Float
-        if frame.restKind == .clumps {
-            direction.look.shape.sheets *= 1 - 0.5 * d
-            direction.look.shape.lattice *= 1 - 0.5 * d
-            direction.look.shape.rings *= 1 - 0.5 * d
-            direction.look.shape.columns *= 1 - 0.5 * d
-            // The shape library's curves and shells are far thinner than the grid's planes and
-            // lines, and with the clumps' own pull they packed into knots: they ease out as in
-            // the other rests.
-            direction.look.shape.shapes = direction.look.shape.shapes.mixed(
-                with: ShapeMix(), clear)
-            direction.swarm.wave *= 1 - 0.5 * d
-            (targetSlime, targetCells, targetGravity, targetNoise) = (0.25, 0.4, 0.3, 0.5)
-        } else {
-            direction.orbAttraction = clamped(
-                .orbAttraction, direction.orbAttraction * (1 - clear))
-            direction.orbSpin = clamped(.orbSpin, direction.orbSpin * (1 - 0.85 * d))
-            direction.flowStrength = clamped(
-                .flowStrength,
-                direction.flowStrength + (base.float(.flowStrength) - direction.flowStrength)
-                    * clear)
-            direction.flowScale = clamped(
-                .flowScale,
-                direction.flowScale + (base.float(.flowScale) - direction.flowScale) * clear)
-            direction.look.shape = direction.look.shape.mixed(with: LookShape(), clear)
-            direction.ambience.bank *= 1 - clear
-            direction.swarm.wave *= 1 - clear
-            direction.cameraDistance += (1.50 - direction.cameraDistance) * clear
-            switch frame.restKind {
-            case .haze:
-                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0, 0, 0.3)
-            case .looseSphere:
-                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0.05, 0, 0.4)
-            case .sheets:
-                direction.look.shape.sheets = max(direction.look.shape.sheets, 0.15 * d)
-                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0.05, 0, 0.3)
-            case .veins:
-                (targetSlime, targetCells, targetGravity, targetNoise) = (0.12, 0, 0, 0.3)
-                direction.swarm.slimeSeconds = max(direction.swarm.slimeSeconds, 6)
-            case .clumps:
-                (targetSlime, targetCells, targetGravity, targetNoise) = (0.25, 0.4, 0.3, 0.5)
-            }
-        }
+        // Shape the resting swarm physics and ease out tight formations so pauses vary cleanly:
+        // the clumps' rest keeps the orbs, the look and the camera, half its planes; the others
+        // clear them. Each by its share of the rest, which eases from one rest to the next.
+        let gone = clear * others
+        let halved = 0.5 * d * rest.clumps
+        direction.look.shape.sheets *= 1 - halved
+        direction.look.shape.lattice *= 1 - halved
+        direction.look.shape.rings *= 1 - halved
+        direction.look.shape.columns *= 1 - halved
+        // The shape library's curves and shells are far thinner than the grid's planes and
+        // lines, and with the clumps' own pull they packed into knots: they ease out in every
+        // rest.
+        direction.look.shape.shapes = direction.look.shape.shapes.mixed(with: ShapeMix(), clear)
+        direction.swarm.wave *= 1 - halved - gone
+        direction.orbAttraction = clamped(.orbAttraction, direction.orbAttraction * (1 - gone))
+        direction.orbSpin = clamped(.orbSpin, direction.orbSpin * (1 - 0.85 * d * others))
+        direction.flowStrength = clamped(
+            .flowStrength,
+            direction.flowStrength + (base.float(.flowStrength) - direction.flowStrength) * gone)
+        direction.flowScale = clamped(
+            .flowScale, direction.flowScale + (base.float(.flowScale) - direction.flowScale) * gone)
+        direction.look.shape = direction.look.shape.mixed(with: LookShape(), gone)
+        direction.ambience.bank *= 1 - gone
+        direction.cameraDistance += (1.50 - direction.cameraDistance) * gone
+        direction.look.shape.sheets = max(direction.look.shape.sheets, rest.sheets * d)
+        let slimeSeconds = max(direction.swarm.slimeSeconds, rest.slimeSeconds)
+        direction.swarm.slimeSeconds += (slimeSeconds - direction.swarm.slimeSeconds) * d
         direction.cameraDistance = clamped(.cameraDistance, direction.cameraDistance)
-        direction.swarm.noise += (targetNoise - direction.swarm.noise) * d
-        direction.swarm.slime += (targetSlime - direction.swarm.slime) * d
-        direction.swarm.cells += (targetCells - direction.swarm.cells) * d
-        direction.swarm.gravity += (targetGravity - direction.swarm.gravity) * d
-        direction.swarmJitter = clamped(
-            .swarmJitter, base.float(.swarmJitter) * direction.swarm.noise)
-        direction.slimeTrails = clamped(
-            .slimeTrails, base.float(.slimeTrails) * direction.swarm.slime)
-        direction.cellEscape = clamped(.cellEscape, base.float(.cellEscape) * direction.swarm.cells)
-        direction.cellExplode = clamped(
-            .cellExplode, base.float(.cellExplode) * direction.swarm.cells)
-        direction.planetGravity = clamped(
-            .planetGravity, base.float(.planetGravity) * direction.swarm.gravity)
-        direction.excitationWaves = clamped(
-            .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
+        direction.swarm.noise += (rest.noise - direction.swarm.noise) * d
+        direction.swarm.slime += (rest.slime - direction.swarm.slime) * d
+        direction.swarm.cells += (rest.cells - direction.swarm.cells) * d
+        direction.swarm.gravity += (rest.gravity - direction.swarm.gravity) * d
     }
 }

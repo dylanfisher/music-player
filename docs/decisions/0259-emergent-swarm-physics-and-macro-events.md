@@ -24,8 +24,22 @@ breakdown, build or calm. Each mood has a target for the noise, the alignment, t
 seconds and strength, the cells' and the gravity's share. Main sits near the transition and
 wanders by 35% on a 23 s sine; a breakdown goes toward chaos (noise 2.5, alignment 0.4); a
 build goes toward order (noise 0.15, alignment 6) so the drop snaps. Moods ease over two
-beats. Noise is a random direction that changes 60 times a second, at 0.8 of the top speed
-times the Swarm Jitter tune.
+beats. Noise is a heading of each particle's own that turns to the next over 0.5 s
+(`FlockRenderer.noiseSeconds`), at 14 top speeds a second (`noiseShare`) times the Swarm
+Jitter tune. As first built it was a direction drawn anew each frame at 0.8 top speeds a
+second, which moved the flock's polarisation by under 0.01 over the whole tune; at 50 drawn
+each frame it crossed the transition, but by shaking each particle in place, and the calm
+soak's frame went dark. The turning heading crosses it while particles still travel
+(`theNoiseTipsTheFlockThroughItsTransition`, 65,536 particles, polarisation in 16-cube cells):
+
+| Swarm Jitter | 0 | 0.25 | 0.5 | 0.75 | 1 | 1.5 | 2 |
+|---|---|---|---|---|---|---|---|
+| Polarisation | 0.97 | 0.88 | 0.52 | 0.32 | 0.26 | 0.22 | 0.20 |
+
+The panel's default, 0.5, sits at the knee; a build reads 0.97, a main part 0.52, a breakdown
+0.23. Hard music holds its noise back in every part but a breakdown, none at hardness 0.5 to
+all at 0.8 (`SwarmPhysics.hardHold`), so hard techno stays tight (ADR 0247): at the knee it
+filled half the frame in every formation the hard soak holds.
 
 ### Kick ripples and excitation waves
 
@@ -37,6 +51,18 @@ ping-ponged texture. A front passes only through cells that are dense (an all-or
 threshold on the neighbors' excitation) and rested, so it stops at a gap and never runs back
 over what it just crossed. Orbs seed it at an onset. A front pushes along its way and lights
 what it passes.
+
+A front crosses a cell at Ripple Speed at any frame rate: a cell takes its neighbors' highest
+excitation as if it had arrived `1 / speed` seconds ago, `high · exp((crossing − dt) / 0.25 s)`,
+and only if that's no newer than now, so a front takes as many frames to cross as the speed
+asks, not one a frame (it had run 48 cells a second at 60 fps against a speed of 20, and twice
+that at 120). An orb's onset sets its cells to 1, not a share, so a weak seed never looks old.
+The front's way is its upwind slope, the excitation's rise against what the neighbors held a
+step ago. It pushes particles on along that way and a little aside, and lights them, only at
+its edge (`excite · smoothstep(0.6, 1, excite)`), not the tail fading behind it. A bursting
+cell throws its particles out of the cell, away from the density's slope with a spread of their
+own, instead of along the flock. The slime spreads to its neighbors at a rate, `1 − exp(−dt /
+0.07 s)`, so it spreads as far at any frame rate.
 
 ### Slime trails
 
@@ -54,7 +80,7 @@ density bursts, and what it lights joins the hit that raises the top speed.
 
 Each orb pulls a particle in (falling with distance), holds it to the speed of a circle about
 the orb's axis, flattens it toward the equator and draws it to the nearest of a few rings,
-the first at 3 radii. Strongest in a breakdown (1.0) and gentler in calm (0.15), with flatten,
+the first at 3 radii. Strongest in a breakdown (1.0) and a little gentler in calm (0.8), with flatten,
 ring pull, and velocity damping scaled by the orb's strength and eased back when calm haze fills
 the frame so it never crushes calm haze onto the orbs (`theLitShareHoldsOnACalmSignal` runs and
 passes with the swarm at defaults).
@@ -85,6 +111,25 @@ has a target from its number and a spring; the other forces fade with the event'
   field takeover is off. Because the release goes through the director's burst, it never
   evicts a drop's shock or another director burst.
 
+### Fix pass (2026-12-10)
+
+- A macro-event holds the flock alone: the macro steps before the phrase's events, and while
+  it holds, the phrase events, the bar accents, the surge comet, the small drop's shock and the
+  clump count wait. A sequence that ends on a drop ends when the drop moves off: the plan's
+  outlook loses it, or it lies more than a beat past where it was at the start.
+- The calm gravity is 0.8 again and the calm and breakdown slime 1, as built: they had been
+  cut to 0.15 and 0.3 to pass the calm soak. The soak's real conflict was the flattening and
+  the rings' pull crushing a calm haze onto the orbs: both now fall with the haze's fill, and
+  an orb's pull gives in a cell past the settling density, gone at twice it (`orbitRoom`).
+  `Ambience.fillRise` is 40 s again.
+- The lattice's points are a radius apart with a quarter radius of spread each, so it reads as
+  a lattice, not a ball.
+- The swarm's uniforms are the director's markers (`Direction.setSwarmValues`): what the panel
+  shows is what the shader gets, the calm slime's gate and the species' GPU gate included.
+- `order.y` is the alignment's share minus 1, so the panel's 1 leaves alignment whole.
+- A main part's wave wanders by 30% over 37 s; a drop's is 1.2, a build's 0.85, a
+  breakdown's 0.7.
+
 ## Constants
 
 Wave rest 1.2 s; cell escape density 1.4 times the settling density; ring spacing 1.5 radii;
@@ -104,8 +149,8 @@ damping 5.3; sphere radius 0.32, daughters 0.2, grid extent 0.8; chance 0.08 per
   `gravityAt` flattening/ring pull by `min(orb.axis.w, 1)`, attenuated calm gravity and slime
   with `Ambience` fill/sparse gates (the 99r2 commit widened the cap to 2 to 5 times the
   settling density and dropped the slime's sparse and formation-pull gates with no test
-  needing it; both were restored on 2026-12-10: the calm soak passes with them, and the hard
-  soak's one failing case, the vortex's unclumps, fails as it did without them), lowered `Ambience.fillRise` to 15 s, gated `MacroEvents` off
+  needing it; both were restored on 2026-12-10: the calm soak passes with them; the vortex's
+  unclumps came from a spin flip, ADR 0257), gated `MacroEvents` off
   when `calm >= calmLooks`, eased `wave` and `species` through `SwarmPhysics.Frame`, reset
   `swarmGrid`, `Orbs` ripples, and `MacroEvents.resting` on track/rebuild transitions, extracted
   `DirectorNotes.swift` so `Director.swift` stays under 1,000 lines, and exposed panel markers for

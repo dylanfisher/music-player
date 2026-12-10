@@ -248,7 +248,8 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 34 + ParameterOrchestrator.specs.count)
+        // Speed Spread is among the specs and the director's own values both.
+        #expect(moved.count == 33 + ParameterOrchestrator.specs.count)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -268,7 +269,7 @@ import Testing
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
             // And everything moved, but what only the calm moves: the pattern isn't calm.
-            if tune != .lowestSpeed && tune != .flowSpeed && tune != .excitationWaves
+            if tune != .lowestSpeed && tune != .flowSpeed
                 && tune != .darkTrails
             {
                 #expect(
@@ -363,12 +364,17 @@ import Testing
         #expect(first.map(\.direction) != reseeded.map(\.direction))
     }
 
-    @Test(arguments: [true, false])
-    func lowOccupancyFiresAnEventWithinABound(_ tapped: Bool) throws {
+    /// With nothing tapped, one seed for each rest a pause can settle into (ADR 0266).
+    static let restSeeds = IdleSleep.RestKind.allCases.map { kind in
+        (UInt32(1)...).first { IdleSleep.restKind(for: $0) == kind }!
+    }
+
+    @Test(arguments: [nil] + restSeeds)
+    func lowOccupancyFiresAnEventWithinABound(_ idleSeed: UInt32?) throws {
+        let tapped = idleSeed == nil
         let clumpedFrom = 20.0
-        let idleSeed = (UInt32(1)...).first { IdleSleep.restKind(for: $0) == .clumps }!
         let frames = Self.run(
-            seconds: 40, director: tapped ? Director() : Director(seed: idleSeed),
+            seconds: 40, director: Director(seed: idleSeed ?? 1),
             occupancy: { $0 < clumpedFrom ? 0.3 : 0.02 },
             source: tapped ? Self.pattern : { _ in .untapped })
         let unclumps = frames.filter {
@@ -385,8 +391,13 @@ import Testing
             #expect(first.direction.event == .unclump(.comet) && first.direction.comet > 0)
         } else {
             #expect(first.direction.event == .unclump(.spread))
+            // It opens the flock by 0.3, or as far as the row goes: a wide rest is near it.
             let later = try #require(frames.first { $0.time > first.time + 3 })
-            #expect(later.direction.spread > first.direction.spread + 0.3)
+            let widest = Float(Tune.spread.range.upperBound)
+            let (from, to) = (first.direction.spread, later.direction.spread)
+            #expect(
+                to > min(from + 0.3, widest - 0.01),
+                "\(IdleSleep.restKind(for: idleSeed!)): \(from) to \(to)")
         }
     }
 
@@ -942,4 +953,23 @@ import Testing
         #expect(frames.contains { $0.direction.event == .cue(.drop) }, "no drop to judge")
         #expect(frames.allSatisfy { $0.direction.burst == 0 })
     }
+
+    /// A vortex never flips its spin: its orbit stalled through the turn and the flock fell
+    /// into the orbs. It flips its flow instead; other looks still flip their spin.
+    @Test func aVortexFlipsItsFlowNotItsSpin() {
+        let vortex = LookShape.of(Self.look(.vortex)).spin
+        #expect(Director.held(.spinFlip, spin: vortex) == .flowFlip)
+        #expect(Director.held(.hueJump, spin: vortex) == .hueJump)
+        for formation in Formation.picks where formation != .vortex {
+            let spin = LookShape.of(Self.look(formation)).spin
+            #expect(Director.held(.spinFlip, spin: spin) == .spinFlip, "\(formation)")
+        }
+    }
+
+    static func look(_ formation: Formation) -> Look {
+        var look = Look.start
+        look.formation = formation
+        return look
+    }
+
 }

@@ -129,6 +129,7 @@ struct Direction: Equatable {
         cellExplode = base.float(.cellExplode)
         planetGravity = base.float(.planetGravity)
         excitationWaves = base.float(.excitationWaves)
+        // The species come in only where the director lets them, so they start at none.
         speciesLife = 0
         orbCount = base.float(.orbCount)
         orchestrated = ParameterOrchestrator.Values(base: base)
@@ -173,6 +174,22 @@ struct Direction: Equatable {
         case .speciesLife: kept(speciesLife, in: tune)
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
+    }
+
+    /// Sets the swarm's values from the panel's `base` and the frame's swarm and ambience, as
+    /// the shader takes them (ADR 0259): the slime given way to a calm haze's fill, its sparse
+    /// field and a formation's pull, and the species off where the GPU may not run them.
+    mutating func setSwarmValues(base: TuningValues, speciesAllowed: Bool) {
+        let calmSlime =
+            max(1 - ambience.fill, 0) * min(ambience.formationPull, 1) * max(1 - ambience.sparse, 0)
+        swarmJitter = kept(base.float(.swarmJitter) * swarm.noise, in: .swarmJitter)
+        slimeTrails = kept(base.float(.slimeTrails) * swarm.slime * calmSlime, in: .slimeTrails)
+        cellEscape = kept(base.float(.cellEscape) * swarm.cells, in: .cellEscape)
+        cellExplode = kept(base.float(.cellExplode) * swarm.cells, in: .cellExplode)
+        planetGravity = kept(base.float(.planetGravity) * swarm.gravity, in: .planetGravity)
+        excitationWaves = kept(base.float(.excitationWaves) * swarm.wave, in: .excitationWaves)
+        speciesLife =
+            speciesAllowed ? kept(base.float(.speciesLife) * swarm.species, in: .speciesLife) : 0
     }
 
     /// The trail values are the panel's times the track's gradation, which can pass the row's

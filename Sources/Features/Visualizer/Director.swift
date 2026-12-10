@@ -35,6 +35,8 @@ struct Director {
     /// swarm's physics by the kind of part (ADR 0259).
     private(set) var macro = MacroEvents(seed: 1)
     private var swarm = SwarmPhysics()
+    /// Whether the GPU may run the species, which the renderer says (ADR 0259).
+    var speciesAllowed = true
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private(set) var cuts = CameraCuts(seed: 1)
     var melody = Melody()
@@ -48,7 +50,7 @@ struct Director {
     private var sleep = IdleSleep(seed: 1)
     /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
     /// (ADR 0267).
-    private var orchestrator = ParameterOrchestrator(seed: 1)
+    private(set) var orchestrator = ParameterOrchestrator(seed: 1)
     private var pendingTrackLook = false
     /// The palette the melody's took over from, to go back to.
     var beforeMelody = Palette.hues
@@ -364,15 +366,15 @@ struct Director {
             peak = max(swell, peak * exp(-dt / Self.peakSeconds))
         }
         let fast = intensity.fast
-        let burstAt = base.float(.burstIntensity)
+        let orchestratedNow = orchestrator.current(base: base)
+        let burstAt = orchestratedNow.burstIntensity
         let traits = character.traits
         // Hard music cuts on phrases; a calm track gets no comets.
         let hardCut = TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts)
         let intense =
-            !isIdle && fast >= base.float(.cometIntensity)
+            !isIdle && fast >= orchestratedNow.cometIntensity
             && traits.calm < LookDirector.calmLooks
 
-        let orchestratedNow = orchestrator.current(base: base)
         var event: Event?
         func fire(_ kind: PhraseEvent, why: String) {
             switch kind {
@@ -491,9 +493,9 @@ struct Director {
                 && mayBurst()
             {
                 burst(.drop)
-            } else if sinceBurst > 0 {
+            } else if sinceBurst > 0 && !macro.isActive {
                 // Kick-light music can fall quiet and return every few beats: only a shock.
-                direction.shock = base.float(.directorBurst) * Self.smallDrop
+                direction.shock = orchestratedNow.directorBurst * Self.smallDrop
                 note(
                     String(
                         format: "drop with no burst, intensity before it %.2f, kicks a beat %.2f",
@@ -501,7 +503,7 @@ struct Director {
             }
         case .surge:
             event = event ?? .cue(.surge)
-            if intense { fire(.comet, why: "surge") }
+            if intense && !macro.isActive { fire(.comet, why: "surge") }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
             character.startOver()
@@ -533,11 +535,25 @@ struct Director {
                     format: "section %d of %d: %@, intensity %.2f", index + 1,
                     plan.map.sections.count, section.kind.rawValue, section.intensity))
         }
+        // A macro-event's release is the only live burst while it runs, and a drop it ends on
+        // brings its own (ADR 0259).
+        let outlook =
+            planning ? mappedPosition.map { plan!.macroOutlook(at: $0, beatSeconds: beat) } : nil
+        let gathered = macro.step(
+            MacroEvents.Moment(
+                beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
+                trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
+                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
+            chance: shown.calm >= LookDirector.calmLooks ? 0 : orchestratedNow.macroEvents)
+        if let text = gathered.note { note(text) }
+        direction.macro = gathered.frame
+        if gathered.frame.release > 0, direction.burst == 0 { burst(.macro) }
         // A calm haze's banks gather the flock on purpose; they aren't a clump to loosen.
         let banked = ambience.frame.settle > 1 + (Ambience.bankSettle - 1) / 2
         // A shape holds each particle to its own place on it: thin as it is, that is no clump.
         let clumpLine = base.float(.clumpOccupancy) * max(1 - looks.shape.shapes.weights.sum(), 0)
-        if let occupancy, occupancy < clumpLine, !banked, dt > 0 {
+        // A macro-event gathers the flock on purpose too.
+        if let occupancy, occupancy < clumpLine, !banked, !macro.isActive, dt > 0 {
             clumpedFor += dt
         } else if dt > 0 {
             clumpedFor = 0
@@ -594,8 +610,9 @@ struct Director {
             }
             if count % phraseBeats == 0 {
                 idlePhrases += 1
-                // Idle, every other phrase does nothing.
-                if !isIdle || idlePhrases % 2 == 1 {
+                // Idle, every other phrase does nothing; nor does one while a macro-event holds
+                // the flock, whose release is its event.
+                if (!isIdle || idlePhrases % 2 == 1) && !macro.isActive {
                     if !isIdle && sinceBurst < Self.mergeBeats * beat {
                         // The drop's burst, on this downbeat or just before it, is its event.
                         event = event ?? .cue(.drop)
@@ -609,9 +626,10 @@ struct Director {
                             isIdle
                             ? Self.idleEvents
                             : intense && !planning ? Self.phraseEvents : Self.gentleEvents
-                        let kind =
+                        let kind = Self.held(
                             planning && intense && opens && lastPhrase != .comet
-                            ? .comet : random.pick(from: choices, avoiding: lastPhrase)
+                                ? .comet : random.pick(from: choices, avoiding: lastPhrase),
+                            spin: looks.shape.spin)
                         fire(kind, why: "phrase")
                         lastPhrase = kind
                         if event == nil || event == .look(looks.look.formation) {
@@ -619,7 +637,9 @@ struct Director {
                         }
                     }
                 }
-            } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity {
+            } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity
+                && !macro.isActive
+            {
                 direction.shock = base.float(.barAccent) * (1 - traits.calm)
                 accent = 1
                 event = event ?? .bar
@@ -774,7 +794,7 @@ struct Director {
                 * exp2(DynamicContrast.surgeSpeedStops * contrastFrame.surge))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         let spreadScale = 1 + fade * ((0.65 + 0.9 * shown.calm) - 1)
-        direction.speedSpread = clamped(.speedSpread, base.float(.speedSpread) * spreadScale)
+        direction.speedSpread = clamped(.speedSpread, orchestratedNow.speedSpread * spreadScale)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
             .pathSpeed, base.float(.pathSpeed) * shaped.pace * octaves(2, 0.7) * pace)
@@ -818,29 +838,12 @@ struct Director {
         // The calm lift and the ambience's together are capped, since a frame that never
         // reaches its lit share would hold the ambience's at its most.
         stepField(&direction, began: began, kicked: kicked, beat: beat, dt: dt, base: base)
-        // A macro-event's release is the only live burst while it runs, and a drop it ends on
-        // brings its own (ADR 0259).
-        let outlook =
-            planning ? mappedPosition.map { plan!.macroOutlook(at: $0, beatSeconds: beat) } : nil
-        let gathered = macro.step(
-            MacroEvents.Moment(
-                beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
-                trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
-                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
-            chance: shown.calm >= LookDirector.calmLooks ? 0 : base.float(.macroEvents))
-        if let text = gathered.note { note(text) }
-        direction.macro = gathered.frame
-        if gathered.frame.release > 0, direction.burst == 0 {
-            burst(.macro)
-            direction.event = event
-            lastEvent = event
-        }
         let rawSwarm = swarm.step(
             SwarmPhysics.Moment(
                 kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
                 calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt, drive: drive,
                 distinctBands: SwarmPhysics.distinctBands(features.bands, isTapped: tapped),
-                macroActive: macro.isActive))
+                macroActive: macro.isActive, hardness: shown.hardness))
         func easeIn(_ value: Float) -> Float { 1 + fade * (value - 1) }
         direction.swarm = SwarmPhysics.Frame(
             noise: easeIn(rawSwarm.noise),
@@ -852,20 +855,6 @@ struct Director {
             wave: easeIn(rawSwarm.wave),
             species: rawSwarm.species * fade,
             mood: rawSwarm.mood)
-        direction.swarmJitter = clamped(
-            .swarmJitter, base.float(.swarmJitter) * direction.swarm.noise)
-        direction.slimeTrails = clamped(
-            .slimeTrails, base.float(.slimeTrails) * direction.swarm.slime)
-        direction.cellEscape = clamped(
-            .cellEscape, base.float(.cellEscape) * direction.swarm.cells)
-        direction.cellExplode = clamped(
-            .cellExplode, base.float(.cellExplode) * direction.swarm.cells)
-        direction.planetGravity = clamped(
-            .planetGravity, base.float(.planetGravity) * direction.swarm.gravity)
-        direction.excitationWaves = clamped(
-            .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
-        direction.speciesLife = clamped(
-            .speciesLife, base.float(.speciesLife) * direction.swarm.species)
         direction.orchestrated = orchestrator.step(
             base: base,
             moment: ParameterOrchestrator.Moment(
@@ -945,6 +934,7 @@ struct Director {
         IdleSleep.apply(
             to: &direction, frame: sleepFrame, base: base, loosen: loosen.value,
             surge: contrastFrame.surge)
+        direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
         return direction
     }
 

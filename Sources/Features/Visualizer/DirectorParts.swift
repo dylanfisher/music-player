@@ -32,6 +32,16 @@ extension Director {
     static let windDownSpeed: Float = 0.5
     static let windDownLight: Float = 1
     static let windDownSpread: Float = 0.3
+    /// A look's spin past which the orbs' spin holds the flock together, the vortex's 2.2, so
+    /// a phrase flips the flow rather than the spin.
+    static let spinHeld: Float = 1.8
+
+    /// The phrase event to fire for `kind` in a look of `spin`: a look the orbs' spin holds,
+    /// the vortex, fell into the orbs while its orbit turned around, clumping each time it
+    /// re-formed, so it flips its flow instead (ADR 0257).
+    static func held(_ kind: PhraseEvent, spin: Float) -> PhraseEvent {
+        kind == .spinFlip && spin > spinHeld ? .flowFlip : kind
+    }
 }
 
 extension Director {
@@ -91,7 +101,7 @@ extension Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
                 isIdle: isIdle, blocked: holdsCadence(direction), dt: dt),
-            chance: macro.isActive ? 0 : base.float(.fieldTakeovers),
+            chance: macro.isActive ? 0 : orchestrator.current(base: base).fieldTakeovers,
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }
         direction.field = excited.frame

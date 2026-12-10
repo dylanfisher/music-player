@@ -50,6 +50,38 @@ import Testing
         #expect(awake.depth < 0.05 && awake.speedScale > 0.95, "did not wake: \(awake)")
     }
 
+    /// A track skipped while paused, from a haze's rest to the clumps', eases from one rest to
+    /// the other: no value it sets jumps between frames (ADR 0266).
+    @Test func aChangeOfRestWhilePausedEasesOver() {
+        let haze = (UInt32(1)...).first { IdleSleep.restKind(for: $0) == .haze }!
+        let clumps = (UInt32(1)...).first { IdleSleep.restKind(for: $0) == .clumps }!
+        var sleep = IdleSleep(seed: haze)
+        let dt: Float = 1 / 60
+        var base = TuningValues()
+        base[.orbAttraction] = 1
+        func applied(_ frame: IdleSleep.Frame) -> [Float] {
+            var direction = Direction(base: base)
+            IdleSleep.apply(to: &direction, frame: frame, base: base, loosen: 0)
+            return [
+                direction.orbAttraction, direction.cameraDistance, direction.topSpeed,
+                direction.flowSpeed, direction.orbSpin, direction.swarm.cells,
+                direction.swarm.gravity, direction.swarm.wave,
+            ]
+        }
+        for _ in 0..<1200 { _ = sleep.step(isIdle: true, dt: dt) }
+        var last = applied(sleep.step(isIdle: true, dt: dt))
+        sleep.trackChanged(seed: clumps, hadTrack: false)
+        var steepest: Float = 0
+        for _ in 0..<600 {
+            let now = applied(sleep.step(isIdle: true, dt: dt))
+            for (was, value) in zip(last, now) { steepest = max(steepest, abs(value - was)) }
+            last = now
+        }
+        #expect(steepest < 0.05, "a value jumped \(steepest) in a frame")
+        let rest = sleep.step(isIdle: true, dt: dt).rest
+        #expect(rest.clumps > 0.95, "\(rest)")
+    }
+
     /// Changing tracks while already playing triggers a smooth haze-dissolve bell that starts
     /// at zero, swells into haze, and fades cleanly back to zero.
     @Test func trackChangeTriggersASmoothHazeDissolve() {

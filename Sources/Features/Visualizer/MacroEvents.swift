@@ -118,9 +118,11 @@ struct MacroEvents {
     private var kind = Kind.sphere
     /// The beats since it started, and whether it ends on a drop.
     private var elapsed: Float = 0
-    /// The beats the sequence lasts: its shape's, or to the drop it ends on.
+    /// The beats the sequence lasts: its shape's, or at its start to the drop it ends on.
     private var length: Float = 0
     private var endsOnDrop = false
+    /// The beats to the drop it ends on, at the last step.
+    private var dropLeft: Float = 0
     private var resting = 0
     private var usedInIntro = false
     private var letting = false
@@ -165,7 +167,17 @@ struct MacroEvents {
             }
         }
         if active {
-            if elapsed >= length && moment.dt > 0 {
+            // One that ends on a drop lets go on the drop's own step: when the plan's next
+            // drop is no longer this one, not when its count of beats runs out.
+            let ends: Bool
+            if endsOnDrop {
+                let left = moment.outlook?.dropBeats
+                ends = left.map { $0 <= 0 || $0 > dropLeft + 1 } ?? true
+                dropLeft = left ?? 0
+            } else {
+                ends = elapsed >= length
+            }
+            if ends && moment.dt > 0 {
                 active = false
                 resting = Self.restBeats
                 letting = true
@@ -240,6 +252,7 @@ struct MacroEvents {
         endsOnDrop = ends
         elapsed = 0
         length = ends ? dropIn : chosen.totalBeats
+        dropLeft = dropIn
         usedInIntro = usedInIntro || !ends
         frame.daughters = Float(daughters)
         frame.radius =
