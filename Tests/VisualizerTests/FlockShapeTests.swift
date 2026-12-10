@@ -51,6 +51,9 @@ import simd
         let tau = 2 * Float.pi
         switch kind {
         case .none: return local
+        // The audio-reactive kinds' places come with their shaders.
+        case .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain, .subFlocks:
+            return local
         case .helix:
             let n = max(variant.rounded(), 1)
             let x = (2 * h.y - 1) * 1.1 * r

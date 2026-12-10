@@ -244,6 +244,7 @@ package struct LookDirector {
     package static func weight(_ formation: Formation, _ t: TrackCharacter.Traits) -> Float {
         if t.calm > calmLooks && Formation.hard.contains(formation) { return 0 }
         if t.hardness > hardLooks && Formation.calm.contains(formation) { return 0 }
+        if Formation.awaitingOwner.contains(formation) { return 0 }
         return switch formation {
         case .director: 0
         // Hard music leans away from the loose ones.
@@ -264,6 +265,13 @@ package struct LookDirector {
         case .torus: 0.4 + 0.4 * t.calm + 0.3 * t.hardness
         case .mobius: 0.2 + 1.0 * t.calm
         case .tunnel: 0.2 + 0.9 * t.hardness * t.pace
+        case .cymatics: 0.4 + 0.4 * t.calm
+        case .waveTerrain: 0.2 + 0.9 * t.calm
+        case .landscape: 0.3 + 0.5 * t.hardness
+        case .attractor: 0.4 + 0.3 * t.calm + 0.3 * t.drops
+        case .nova: 0.2 + 0.8 * t.drops + 0.3 * t.hardness
+        case .fountain: 0.3 + 0.4 * t.pace
+        case .subFlocks: 0.3 + 0.7 * t.hardness
         }
     }
 

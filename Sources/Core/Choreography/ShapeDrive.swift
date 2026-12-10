@@ -213,7 +213,10 @@ package struct ShapeDrive {
         case .torusKnot: [0, 1, 2, 3, 4]
         case .galaxy: [2, 3, 4]
         case .sphere: [0, 2, 3, 4]
-        case .none, .torus, .mobius, .tunnel: []
+        case .cymatics: (0..<12).map(Float.init)
+        case .attractor: [0, 1, 2]
+        case .fountain: [0, 1]
+        case .none, .torus, .mobius, .tunnel, .waveTerrain, .landscape, .nova, .subFlocks: []
         }
     }
 

@@ -29,6 +29,7 @@ extension DirectorTests {
     /// slow one: it gathers over the calm's ease, not in two beats on a downbeat.
     @Test func ambientPicksNoHardLook() {
         var director = Director()
+        director.startTrack(nil, seed: 1)
         var shaping = AudioShaping()
         var looks: [Look] = []
         var gathers: [Float] = []
@@ -51,7 +52,7 @@ extension DirectorTests {
             #expect(!Formation.hard.contains(look.formation), "\(look.description)")
             #expect(!Palette.hard.contains(look.palette), "\(look.description)")
         }
-        // The default seed picks a takeover in the quarter hour.
+        // Seed 1 picks a takeover in the quarter hour.
         #expect(!gathers.isEmpty, "\(looks)")
         #expect(gathers.allSatisfy { $0 >= Float(Director.barBeats) }, "\(gathers)")
     }

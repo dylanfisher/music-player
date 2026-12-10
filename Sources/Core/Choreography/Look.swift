@@ -9,8 +9,19 @@ package enum Formation: String, TuneChoice {
     case takeover
     /// The shape library's geometric formations (ADR 0260), each through `ShapeMix`.
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
+    /// Its audio-reactive ones (ADR 0260, wave 2), each through `ShapeMix` too.
+    case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks
 
-    package var label: String { self == .torusKnot ? "Torus knot" : axisLabel(rawValue) }
+    package var label: String {
+        switch self {
+        case .torusKnot: "Torus knot"
+        case .waveTerrain: "Wave terrain"
+        case .landscape: "Spectrum landscape"
+        case .fountain: "Rain or fountain"
+        case .subFlocks: "Sub-flocks"
+        default: axisLabel(rawValue)
+        }
+    }
 
     /// The ones the director picks from, and that fill the frame, for the end of a takeover.
     static let picks = allCases.filter { $0 != .director }
@@ -18,9 +29,14 @@ package enum Formation: String, TuneChoice {
         .field, .sheets, .lattice, .mirror, .rings, .shells, .sphere, .galaxy, .torus,
     ]
     /// The tight, geometric ones a calm track never gets.
-    static let hard: Set<Formation> = [.lattice, .columns, .torusKnot, .tunnel]
+    static let hard: Set<Formation> = [
+        .lattice, .columns, .torusKnot, .tunnel, .nova, .subFlocks,
+    ]
     /// The slow ones a hard track never gets.
-    package static let calm: Set<Formation> = [.mobius]
+    package static let calm: Set<Formation> = [.mobius, .waveTerrain]
+    /// The ones the director doesn't pick until the owner has seen them: the spectrum
+    /// landscape is a plain spectrum display, the owner's call (99u's wave 2 amendment).
+    static let awaitingOwner: Set<Formation> = [.landscape]
 }
 
 /// How the particles are colored (ADR 0248).
@@ -228,6 +244,26 @@ package struct LookShape: Equatable {
             shape.flow = 0.5
             // Flown through, so paired with the inside camera.
             shape.inside = 1
+        case .cymatics:
+            shape.spread = 0.3
+            shape.flow = 0.4
+        case .waveTerrain, .landscape:
+            shape.spread = 0.5
+            shape.pace = 0.9
+            shape.flow = 0.5
+        case .attractor:
+            shape.spread = 0.3
+            shape.flow = 0.4
+        case .nova:
+            shape.spread = 0.3
+            shape.flow = 0.6
+        case .fountain:
+            shape.spread = 0.4
+            shape.flow = 0.4
+        case .subFlocks:
+            shape.spread = 0.4
+            shape.attraction = 0.8
+            shape.flow = 0.6
         }
         shape.shapes = ShapeMix(look.formation.shapeKind, variant: look.formation.defaultVariant)
         shape.framing = look.formation.cameraFraming

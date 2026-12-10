@@ -4,6 +4,7 @@ import simd
 package enum ShapeKind: Int {
     case none = 0
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
+    case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks
 
     /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
     /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
@@ -18,6 +19,13 @@ package enum ShapeKind: Int {
         case .torus: 0.098
         case .mobius: 0.074
         case .tunnel: 1
+        case .cymatics: 0.06
+        case .waveTerrain: 0.2
+        case .landscape: 0.2
+        case .attractor: 0.06
+        case .nova: 0.1
+        case .fountain: 0.1
+        case .subFlocks: 0.08
         }
     }
 
@@ -109,6 +117,13 @@ extension Formation {
         case .torus: .torus
         case .mobius: .mobius
         case .tunnel: .tunnel
+        case .cymatics: .cymatics
+        case .waveTerrain: .waveTerrain
+        case .landscape: .landscape
+        case .attractor: .attractor
+        case .nova: .nova
+        case .fountain: .fountain
+        case .subFlocks: .subFlocks
         case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .mirror, .rings,
             .columns, .takeover:
             .none

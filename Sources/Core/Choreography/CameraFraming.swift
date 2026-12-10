@@ -141,6 +141,19 @@ extension Formation {
             CameraFraming(axisAlignment: 0.8, axisAngle: 0.7)
         case .tunnel:
             CameraFraming(axisAlignment: 1.0, distanceScale: 0.7)
+        case .cymatics:
+            // Face-on, down the axis: the nodal lines are a figure in the plate's plane.
+            CameraFraming(axisAlignment: 0.9)
+        case .waveTerrain, .landscape:
+            // Side-on and a little above, to see the rows' ridgelines.
+            CameraFraming(axisAlignment: -0.8, elevation: 0.35, elevationWeight: 0.5)
+        case .attractor, .subFlocks:
+            CameraFraming(distanceScale: 1.1)
+        case .nova:
+            CameraFraming(distanceScale: 1.15)
+        case .fountain:
+            // Side-on, to see the streams fall.
+            CameraFraming(axisAlignment: -0.7)
         }
     }
 }
@@ -156,6 +169,9 @@ struct ShapeView: Equatable {
     /// Whether the view reads only with the camera orbiting slowly: views 30° to 45° off the
     /// axis show the shape's depth as it turns, and others need the camera's own motion.
     var orbits = false
+    /// Whether the view looks square to a figure drawn in a plane, which reads face-on and
+    /// foreshortens off it: cymatics' nodal lines.
+    var faceOn = false
 
     /// The range off the axis a view reads from without an orbit.
     static let reading: ClosedRange<Float> = (Float.pi / 6)...(Float.pi / 4)
@@ -204,6 +220,31 @@ extension Formation {
             [
                 ShapeView(offAxis: 0, distance: 0.7, orbits: true),
                 ShapeView(offAxis: 0.6, distance: 1.2),
+            ]
+        case .cymatics:
+            // Face-on is the figure; a view off the axis foreshortens it.
+            [ShapeView(offAxis: 0, faceOn: true), ShapeView(offAxis: 0.55, distance: 1.1)]
+        case .waveTerrain, .landscape:
+            // Side-on shows the ridgelines, which the waves move, so it needs the orbit.
+            [
+                ShapeView(offAxis: .pi / 2, orbits: true),
+                ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.1),
+            ]
+        case .attractor, .subFlocks:
+            [
+                ShapeView(offAxis: 0.6, distance: 1.1),
+                ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.2),
+            ]
+        case .nova:
+            [
+                ShapeView(offAxis: 0.6, distance: 1.15),
+                ShapeView(offAxis: 0.75, side: .pi, distance: 1.3),
+            ]
+        case .fountain:
+            // Side-on shows the streams falling, which the orbit turns.
+            [
+                ShapeView(offAxis: .pi / 2, orbits: true),
+                ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.1),
             ]
         default:
             []

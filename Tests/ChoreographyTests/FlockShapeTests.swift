@@ -49,6 +49,10 @@ import simd
         let tau = 2 * Float.pi
         switch kind {
         case .none: return local
+        // The audio-reactive kinds are mirrored where the GPU tests use them, in
+        // VisualizerTests' `FlockShapeTests.target`.
+        case .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain, .subFlocks:
+            return local
         case .helix:
             let n = max(variant.rounded(), 1)
             let x = (2 * h.y - 1) * 1.1 * r
@@ -226,10 +230,18 @@ import simd
             TrackCharacter.Traits(hardness: 0.9, pace: 0.8, drops: 0.6, calm: 0.05))
         #expect(calm.isDisjoint(with: Formation.hard), "\(calm)")
         #expect(hard.isDisjoint(with: Formation.calm), "\(hard)")
-        let both: [Formation] = [.helix, .galaxy, .sphere, .torus]
-        for formation in both { #expect(calm.contains(formation) && hard.contains(formation)) }
-        #expect(hard.contains(.torusKnot) && hard.contains(.tunnel), "\(hard)")
-        #expect(calm.contains(.mobius), "\(calm)")
+        let both: [Formation] = [
+            .helix, .galaxy, .sphere, .torus, .cymatics, .attractor, .fountain,
+        ]
+        for formation in both {
+            #expect(calm.contains(formation) && hard.contains(formation), "\(formation)")
+        }
+        for formation in [Formation.torusKnot, .tunnel, .nova, .subFlocks] {
+            #expect(hard.contains(formation), "\(formation): \(hard)")
+        }
+        #expect(calm.contains(.mobius) && calm.contains(.waveTerrain), "\(calm)")
+        // The spectrum landscape waits for the owner's word.
+        #expect(!calm.contains(.landscape) && !hard.contains(.landscape))
     }
 }
 

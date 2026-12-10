@@ -41,8 +41,8 @@ import simd
         #expect(abs(simd_dot(framed.up, framed.back)) < 1e-5)
     }
 
-    /// Each shape's views read (99u's Legibility): 30° to 45° off its axis, or with the camera
-    /// orbiting, and the first is the one its framing aims for.
+    /// Each shape's views read (99u's Legibility): 30° to 45° off its axis, with the camera
+    /// orbiting, or square to a figure in a plane, and the first is the one its framing aims for.
     @Test func eachShapesViewsReadAndTheFramingsComeFirst() {
         for formation in Formation.allCases where formation.shapeKind != .none {
             let views = formation.views
@@ -52,7 +52,9 @@ import simd
             #expect(views.first?.distance == framing.distanceScale, "\(formation)")
             if framing.axisAlignment != 0 { #expect(views.first?.offAxis == aim, "\(formation)") }
             for view in views {
-                #expect(view.orbits || ShapeView.reading.contains(view.offAxis), "\(formation)")
+                #expect(
+                    view.orbits || view.faceOn || ShapeView.reading.contains(view.offAxis),
+                    "\(formation)")
             }
         }
     }

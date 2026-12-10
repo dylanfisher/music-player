@@ -462,7 +462,12 @@ extension Tune {
             "The shape the flock takes: Director picks one for the music, or fix ribbons, a "
                 + "field, a vortex, shells, sheets, a lattice, a mirror, rings, columns, a "
                 + "takeover from inside a full field, a helix, a torus knot, a galaxy, a "
-                + "pulsing sphere, a torus, a Möbius strip or a tunnel to fly through."
+                + "pulsing sphere, a torus, a Möbius strip, a tunnel to fly through, a plate's "
+                + "nodal lines that change with the melody's note, a terrain the bass ripples, "
+                + "the live spectrum as a landscape, a strange attractor the intensity speeds, "
+                + "a nova that bursts on the kick and falls back, rain or a fountain as dense as "
+                + "the onsets, or three to six sub-flocks, as many as the arrangement is busy, "
+                + "that chase and merge."
         case .palette:
             "How the particles are colored: Director picks, or fix the orbs' hues, black and "
                 + "white with a few saturated streaks, tracer fire, two hues, embers or a hue "
