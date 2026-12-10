@@ -82,7 +82,7 @@ extension FlockRenderer {
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
             pairing: look.pairing, atOnce: look.orbsAtOnce)
-        events.advance(dt: dt, tuning: base)
+        events.advance(dt: dt, tuning: t)
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1

@@ -1,0 +1,79 @@
+# 0267. Every value orchestrated
+
+- **Date:** 2026-12-10
+- **Status:** accepted
+
+## Context
+
+Phase 99t3. Several parameters in `Tune`—notably flock steering (`alignment`, `cohesion`, `separation`, `crowdDensity`, `centerPull`), spread field scaling, orb force/path parameters, and event magnitudes/timings (`burst*`, `shock*`, `comet*`, `directorBurst`/`Comet`/`Shift`)—were read directly from the panel as static values even with the director on. Long tracks held a single look's physics across changing sections and multi-minute arcs.
+
+Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director`, 99t3 introduces a single table-driven orchestrator (`ParameterOrchestrator`) that drives all remaining musical, motion, orb, spread, and event parameters through `Direction` so every orchestrated row displays a live panel marker (`TuningPanelModel`) and flows into `DirectedTuning` (`FlockRendererUniforms`, `Orbs`, `FlockEvents`, `Director`).
+
+## Decision
+
+### `ParameterOrchestrator`
+
+- Implemented in `Sources/Features/Visualizer/ParameterOrchestrator.swift` with an inline, allocation-free `Values` struct inside `Direction` and a static `[Spec]` table covering 50 parameters.
+- Each `Spec` declares: `tune`, `calmFactor` and `hardFactor` multiplier ranges, `buildLift`, `dropLift`, `breakLift` section shifts, optional `spanShift` (for `.alignment` and `.onsetSwell` whose panel defaults sit near the bottom of wide ranges), dual-oscillator `wanderSeconds` (`90...185 s`), multi-minute `morphSeconds` (`260 s`), and smoothing time constant (`6 s`).
+- `startTrack(seed:)` captures active offsets and crossfades to new seeded phases over `8 s`. Every step fades in smoothly over `Director.easeInSeconds`, skips zeroes set on the panel, and clamps frame deltas to `0.22` spans/s (well inside `DirectorTests`'s `0.5` spans/s limit).
+- Updated `FlockEvents.advance` to accept `DirectedTuning` so burst, shock, comet, and onset-scale values read the director's live frame rather than fixed panel values; updated `Director` to read orchestrated `directorBurst`, `directorComet`, `directorShift`, `burstSeconds`, and `selfStir`.
+
+### Complete `Tune` audit
+
+| `Tune` | Group | Today / 99t3 driver | Range of motion | Speed / rate | Fixed reason (if fixed) |
+|---|---|---|---|---|---|
+| `timestep`, `streaks`, `softLimits`, `sceneCap`, `upscale`, `trails`, `lens`, `orbForces`, `orbDrawing`, `cameraOrbit`, `halving` | Diagnostics | Fixed panel switch | Fixed toggle/choice | Static | Diagnostic isolation, render mode, quality/safety switches |
+| `audio`, `audioSmoothing` | Audio | Fixed panel config | Fixed | Static | Audio capture routing & user smoothing config |
+| `alignment` | Flock | `ParameterOrchestrator` (`0.7–2.2×` + `0.04` spanShift) + `SwarmPhysics` alignment | `0.06...1.5` | `95 s` wander, `<= 0.22` span/s | — |
+| `cohesion` | Flock | `ParameterOrchestrator` + `spread` attenuation | `0.55–1.65×` + section lifts | `110 s` wander | — |
+| `separation` | Flock | `ParameterOrchestrator` + `Ambience.separation` | `0.78–1.28×` + section lifts | `105 s` wander | — |
+| `crowdDensity` | Flock | `ParameterOrchestrator` | `0.72–1.42×` + section lifts | `140 s` wander | — |
+| `flowStrength` | Flock | `Director` (`LookShape.flow` + wanderer `w(5)` + `IdleSleep`) | `exp2(±0.6)` × shape | `Drift` period, `8 s` ease | — |
+| `flowSpeed` | Flock | `Director` (`pace` + `IdleSleep`) + `flow` sign flip | `pace` (`0.1–1×`) + sign | `CalmSlowing` + `2 s` flip | — |
+| `flowScale` | Flock | `Director` (wanderer `w(6)` + `mids` + `IdleSleep`) | `exp2(±0.6)` × mids | Wanderer + `1 s` mids | — |
+| `centerPull` | Flock | `ParameterOrchestrator` + `spread` attenuation | `0.55–1.55×` + section lifts | `120 s` wander | — |
+| `boundPull` | Flock | Fixed panel value | `8` | Static | Safety wall keeping particles in sphere |
+| `topSpeed` | Flock | `Director` (`LookShape.pace` + `w(1)` + `dynamicSpeed` + `pace` + `build`/`swell`/`contrast`) + `IdleSleep` | Full `0.05...2` | Clamped smooth | — |
+| `lowestSpeed` | Flock | `Director` (`pace` + `IdleSleep`) | `pace` × `0.15` | `CalmSlowing` | — |
+| `speedDrag` | Flock | Fixed panel value | `7.83` | Static | Soft-limit spring calibration |
+| `levelPace` | Flock | Fixed panel value | `0.4` | Static | Direct instantaneous level sensitivity |
+| `speedSpread` | Flock | `Director` (`0.65 + 0.9 * calm` + `fade`) | `0.65–1.55×` base | Follows `shown.calm` | — |
+| `swarmJitter` | Flock | `Director` × `SwarmPhysics.noise` + `IdleSleep` | `0.3–1.8×` base | Section ease (`2 s`) | — |
+| `slimeTrails` | Flock | `Director` × `SwarmPhysics.slime` + `IdleSleep` | `0–1.5×` base | Section ease (`4 s`) | — |
+| `cellEscape`, `cellExplode` | Flock | `Director` × `SwarmPhysics.cells` + `IdleSleep` | `0–1.5×` base | Section ease | — |
+| `cellBranch` | Flock | Fixed panel value | `0.5` | Static | Geometric branching angle symmetry |
+| `speciesLife` | Flock | `Director` × `SwarmPhysics.species` (Apple GPU only) | `0–1×` base | `6–10 s` ease | — |
+| `speciesBands` | Flock | Fixed panel value | `0.5` | Static | Spectral coupling scale |
+| `planetGravity` | Flock | `Director` × `SwarmPhysics.gravity` + `IdleSleep` | `0–1.3×` base | Section ease | — |
+| `orbAttraction` | Orbs | `Director` (`LookShape.attraction` + `w(3)`) + `IdleSleep` | `exp2(±0.8)` × shape | Wanderer | — |
+| `orbRepulsion`, `orbShell`, `orbReach`, `onsetKick`, `onsetStrength`, `onsetSwell`, `idleStrength`, `bandStrength`, `orbRadius`, `bandSwell`, `pathRadius` | Orbs | `ParameterOrchestrator` | Character range `0.5–1.75×` + section lifts (`onsetSwell` `+0.03` spanShift) | `90–185 s` wander | — |
+| `orbSpin` | Orbs | `Director` (`LookShape.spin` + `w(4)` + `pace`) + `IdleSleep` | `exp2(±0.8)` × shape + sign | Wanderer + `2 s` flip | — |
+| `orbAttack`, `orbEase` | Orbs | Fixed panel values | `0.04 s`, `0.25 s` | Static | Audio onset envelope filter time constants |
+| `pathSpeed` | Orbs | `Director` (`LookShape.pace` + `w(2)` + `pace`) + `IdleSleep` | `exp2(±0.7)` × pace | Wanderer | — |
+| `orbCount` | Orbs | `LookDirector` when `directorOrbs` is on; else fixed | `2...8` | Section / burst ease | — |
+| `spread` | Events | `Director` (`LookShape.spread`, `Ambience`, `spreadShift`, `loosen`, `w(0)`, `dynamicSpread`, `build`/`swell`/`contrast`) + `IdleSleep` | `0...1` | Smooth / phrase | — |
+| `spreadDensity`, `spreadSeparation`, `spreadFlowScale`, `spreadFlowSpeed` | Events | `ParameterOrchestrator` | `0.65–1.75×` + section lifts | `118–155 s` wander | — |
+| `shockKick`, `shockSpeed`, `shockWidth`, `shockReach`, `minorShocks`, `chainLightning`, `rippleSpeed`, `hitLight`, `hitWhite`, `hitSpeed`, `hitSeconds`, `beatPulse`, `cameraPunch`, `thump`, `burstKick`, `burstSeconds`, `burstSpeed`, `eventAim`, `cometKick`, `cometRadius`, `cometWake`, `cometSeconds`, `cometGlow` | Events | `ParameterOrchestrator` via `DirectedTuning` (`FlockEvents`, `FlockRendererUniforms`, `ChainLightning`) | `0.5–1.65×` + section lifts | `92–175 s` wander | — |
+| `kickRipples` | Events | Fixed panel toggle/weight | `0.5` | Static | User weight toggle (`0` = instantaneous) |
+| `kickHardness` | Events | Scaled internally by `direction.kick` | `1.5` | `1.5–1.0×` × `direction.kick` | Base kick intensity scale |
+| `occupiedDensity`, `spreadLight`, `cometDrag` | Events | Fixed panel values | `0.25`, `1.5`, `0.35` | Static | Occupancy detector threshold & brightness conservation law |
+| `directorBurst`, `directorComet`, `directorShift` | Director | `ParameterOrchestrator` | `0.6–1.48×` + section lifts | `134–154 s` wander | — |
+| `director`, `driftDepth`, `driftRate`, `phraseLength`, `barAccent`, `clumpOccupancy`, `intensityLight`, `intensityWhite`, `burstIntensity`, `entranceRise`, `cometIntensity`, `dynamicSpread`, `dynamicSpeed`, `dynamicDistance`, `dynamicStreak`, `dynamicShocks`, `calmSlowing`, `litShare`, `ambientWind`, `hazeLayers`, `hazeBanks`, `ambientHold`, `ambientFade`, `slowDrift`, `calmLightCeiling`, `planFromMap`, `planLead`, `arrivalSwell`, `mapLead`, `cameraCuts`, `melodyColor`, `melodyOrder`, `sway`, `pianoNotes`, `ambientVariety`, `fieldTakeovers`, `fieldExcitement`, `macroEvents` | Director | Fixed director meta-controls / thresholds / configuration | Panel-set weights & thresholds | Static | Directing policy knobs (avoid feedback loops) |
+| `formation`, `palette`, `brightnessLaw`, `cameraMove`, `orbArrangement`, `directorOrbs` | Look | `LookDirector` | Look enum choices | Per section / burst | — |
+| `formationPull`, `selfStir`, `cometSpin`, `cometSpinSeconds` | Look | `ParameterOrchestrator` (+ `Ambience.formationPull` / `ringsGive`) | `0.55–1.9×` + section lifts | `115–172 s` wander | — |
+| `orbPairing`, `orbFade`, `monoAccents`, `strobe`, `takeoverZoom`, `takeoverSprites` | Look | `Director` scales effect activations directly | Panel-weighted scales | Static | Mode weights & burst transition timing |
+| `particles`, `sceneCap`, `sceneMegapixels` | Scene / Particles | Fixed structural / GPU budget | User choice / GPU tier | Static | Frame-budget & buffer-rebuild constraints |
+| `streakFrames`, `trailSpeed`, `tailFade`, `slowTrails`, `slowTrailSeconds`, `darkTrails`, `whiteHot`, `heat` | Particles | `Director` + `Ambience` + `TrailGradation` | Character & wander | `Drift` / `slowDrift` | — |
+| `longestStreak`, `spriteWidth`, `brightness`, `trailSeconds`, `tracerLength`, `trailVariety`, `trailBias` | Particles | Fixed calibration / variety knobs (`brightness` scaled by `direction.light`) | Panel calibration | Static | Optical calibration & user preference |
+| `coreLight`, `coreSize`, `coreWhite`, `haloLight`, `haloReach`, `ringLight`, `ringWidth`, `ringTravel`, `ringRays`, `lensStrength`, `lensReach`, `lensTwist` | Orb Light | Fixed calibration (scaled when `orbDrawing` / `lens` enabled) | Panel calibration | Static | Optional orb/lens optical effects (off by default) |
+| `baseHue`, `hueBand`, `hueStep`, `saturation` | Color | `Director` + `Colorist` + `w(11..14)` + `hueJump` | Full wheel / range | Wanderer + `hueJump` | — |
+| `hueDriftSeconds`, `heatColor`, `trailCooling`, `depthHue`, `densityRamp`, `keyColor`, `timbreColor`, `elementColor` | Color | Fixed user color-mix depth & drift clock | Panel preference | Static | User aesthetic preference scales |
+| `orbitSpeed`, `cameraDistance`, `fieldOfView` | Camera | `Director` + `Ambience` + `LookShape` + `CameraCuts` + `IdleSleep` | Full range | Wanderer + cut/ease | — |
+| `knee`, `whiteCeiling` | Scene | Fixed tone-curve & HDR highlight ceiling | `0.691`, `0.10` | Static | Display HDR headroom safety & white ceiling |
+
+## Consequences
+
+- `Direction.value(of:)` now drives **82** parameters (`32` existing custom drivers + `50` table-driven in `ParameterOrchestrator`), all displaying live markers in `TuningPanelModel`.
+- `OrchestratorTests` + `DirectorTests` verified over 10-minute (36,000-frame) synthetic calm and hard runs: every orchestrated value starts at the panel default (`< 0.02` span delta on frame 0), moves continuously (`<= 0.22` spans/s, no frame-to-frame jumps across track or section changes), stays strictly inside `tune.range`, moves `> 0.02` spans over the track, diverges between calm and hard music, and preserves zero overrides set on the panel.
+- Real-library `FlockTrackTests` ("Breathe" / techno tracks) could not run in this environment because `/Volumes/music` is inaccessible (`Operation not permitted`), so 10-minute verification rests on synthetic calm and hard stand-in tracks.
+- `Director.swift` gained ~13 lines (keeping it under the 1,000-line ceiling); `ParameterOrchestrator.swift` keeps the table and stepping logic isolated and zero-allocating.

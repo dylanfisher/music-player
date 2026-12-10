@@ -443,7 +443,8 @@ import Testing
         direction.topSpeed = 0.7123
         let live = TuningPanelModel.live(.topSpeed, in: direction)
         #expect(live == TuningPanelModel.Live(value: Double(Float(0.7123)), text: "0.712"))
-        #expect(TuningPanelModel.live(.cohesion, in: direction) == nil)
+        #expect(TuningPanelModel.live(.cohesion, in: direction) != nil)
+        #expect(TuningPanelModel.live(.boundPull, in: direction) == nil)
         #expect(TuningPanelModel.live(.topSpeed, in: nil) == nil)
     }
 }

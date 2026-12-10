@@ -1,0 +1,562 @@
+import Analysis
+import Foundation
+
+/// Single table-driven orchestrator (ADR 0267) that moves the musical motion, spread-field,
+/// orb force, and event parameters on slow seeded wanderers within character-shaped ranges, with
+/// section lifts and multi-minute macro morphing so a long track never stays frozen on one
+/// look's numbers.
+struct ParameterOrchestrator {
+    /// Stored values for every parameter orchestrated by this table, allocation-free inside
+    /// `Direction`.
+    struct Values: Equatable {
+        // Flock steer & settling.
+        var alignment: Float = 0
+        var cohesion: Float = 0
+        var separation: Float = 0
+        var crowdDensity: Float = 0
+        var centerPull: Float = 0
+        // Orbs & onset response.
+        var orbRepulsion: Float = 0
+        var orbShell: Float = 0
+        var orbReach: Float = 0
+        var onsetKick: Float = 0
+        var onsetStrength: Float = 0
+        var onsetSwell: Float = 0
+        var idleStrength: Float = 0
+        var bandStrength: Float = 0
+        var orbRadius: Float = 0
+        var bandSwell: Float = 0
+        var pathRadius: Float = 0
+        // Spread field & event physics.
+        var spreadDensity: Float = 0
+        var spreadSeparation: Float = 0
+        var spreadFlowScale: Float = 0
+        var spreadFlowSpeed: Float = 0
+        var shockKick: Float = 0
+        var shockSpeed: Float = 0
+        var shockWidth: Float = 0
+        var shockReach: Float = 0
+        var minorShocks: Float = 0
+        var chainLightning: Float = 0
+        var rippleSpeed: Float = 0
+        var hitLight: Float = 0
+        var hitWhite: Float = 0
+        var hitSpeed: Float = 0
+        var hitSeconds: Float = 0
+        var beatPulse: Float = 0
+        var cameraPunch: Float = 0
+        var thump: Float = 0
+        var burstKick: Float = 0
+        var burstSeconds: Float = 0
+        var burstSpeed: Float = 0
+        var eventAim: Float = 0
+        var cometKick: Float = 0
+        var cometRadius: Float = 0
+        var cometWake: Float = 0
+        var cometSeconds: Float = 0
+        var cometGlow: Float = 0
+        // Director event scales & look dynamics.
+        var directorBurst: Float = 0
+        var directorComet: Float = 0
+        var directorShift: Float = 0
+        var formationPull: Float = 0
+        var selfStir: Float = 0
+        var cometSpin: Float = 0
+        var cometSpinSeconds: Float = 0
+
+        subscript(_ tune: Tune) -> Float {
+            get {
+                switch tune {
+                case .alignment: alignment
+                case .cohesion: cohesion
+                case .separation: separation
+                case .crowdDensity: crowdDensity
+                case .centerPull: centerPull
+                case .orbRepulsion: orbRepulsion
+                case .orbShell: orbShell
+                case .orbReach: orbReach
+                case .onsetKick: onsetKick
+                case .onsetStrength: onsetStrength
+                case .onsetSwell: onsetSwell
+                case .idleStrength: idleStrength
+                case .bandStrength: bandStrength
+                case .orbRadius: orbRadius
+                case .bandSwell: bandSwell
+                case .pathRadius: pathRadius
+                case .spreadDensity: spreadDensity
+                case .spreadSeparation: spreadSeparation
+                case .spreadFlowScale: spreadFlowScale
+                case .spreadFlowSpeed: spreadFlowSpeed
+                case .shockKick: shockKick
+                case .shockSpeed: shockSpeed
+                case .shockWidth: shockWidth
+                case .shockReach: shockReach
+                case .minorShocks: minorShocks
+                case .chainLightning: chainLightning
+                case .rippleSpeed: rippleSpeed
+                case .hitLight: hitLight
+                case .hitWhite: hitWhite
+                case .hitSpeed: hitSpeed
+                case .hitSeconds: hitSeconds
+                case .beatPulse: beatPulse
+                case .cameraPunch: cameraPunch
+                case .thump: thump
+                case .burstKick: burstKick
+                case .burstSeconds: burstSeconds
+                case .burstSpeed: burstSpeed
+                case .eventAim: eventAim
+                case .cometKick: cometKick
+                case .cometRadius: cometRadius
+                case .cometWake: cometWake
+                case .cometSeconds: cometSeconds
+                case .cometGlow: cometGlow
+                case .directorBurst: directorBurst
+                case .directorComet: directorComet
+                case .directorShift: directorShift
+                case .formationPull: formationPull
+                case .selfStir: selfStir
+                case .cometSpin: cometSpin
+                case .cometSpinSeconds: cometSpinSeconds
+                default: 0
+                }
+            }
+            set {
+                switch tune {
+                case .alignment: alignment = newValue
+                case .cohesion: cohesion = newValue
+                case .separation: separation = newValue
+                case .crowdDensity: crowdDensity = newValue
+                case .centerPull: centerPull = newValue
+                case .orbRepulsion: orbRepulsion = newValue
+                case .orbShell: orbShell = newValue
+                case .orbReach: orbReach = newValue
+                case .onsetKick: onsetKick = newValue
+                case .onsetStrength: onsetStrength = newValue
+                case .onsetSwell: onsetSwell = newValue
+                case .idleStrength: idleStrength = newValue
+                case .bandStrength: bandStrength = newValue
+                case .orbRadius: orbRadius = newValue
+                case .bandSwell: bandSwell = newValue
+                case .pathRadius: pathRadius = newValue
+                case .spreadDensity: spreadDensity = newValue
+                case .spreadSeparation: spreadSeparation = newValue
+                case .spreadFlowScale: spreadFlowScale = newValue
+                case .spreadFlowSpeed: spreadFlowSpeed = newValue
+                case .shockKick: shockKick = newValue
+                case .shockSpeed: shockSpeed = newValue
+                case .shockWidth: shockWidth = newValue
+                case .shockReach: shockReach = newValue
+                case .minorShocks: minorShocks = newValue
+                case .chainLightning: chainLightning = newValue
+                case .rippleSpeed: rippleSpeed = newValue
+                case .hitLight: hitLight = newValue
+                case .hitWhite: hitWhite = newValue
+                case .hitSpeed: hitSpeed = newValue
+                case .hitSeconds: hitSeconds = newValue
+                case .beatPulse: beatPulse = newValue
+                case .cameraPunch: cameraPunch = newValue
+                case .thump: thump = newValue
+                case .burstKick: burstKick = newValue
+                case .burstSeconds: burstSeconds = newValue
+                case .burstSpeed: burstSpeed = newValue
+                case .eventAim: eventAim = newValue
+                case .cometKick: cometKick = newValue
+                case .cometRadius: cometRadius = newValue
+                case .cometWake: cometWake = newValue
+                case .cometSeconds: cometSeconds = newValue
+                case .cometGlow: cometGlow = newValue
+                case .directorBurst: directorBurst = newValue
+                case .directorComet: directorComet = newValue
+                case .directorShift: directorShift = newValue
+                case .formationPull: formationPull = newValue
+                case .selfStir: selfStir = newValue
+                case .cometSpin: cometSpin = newValue
+                case .cometSpinSeconds: cometSpinSeconds = newValue
+                default: break
+                }
+            }
+        }
+
+        init() {}
+
+        init(base: TuningValues) {
+            for spec in ParameterOrchestrator.specs {
+                self[spec.tune] = base.float(spec.tune)
+            }
+        }
+    }
+
+    /// Declarative orchestration rule for one `Tune`.
+    struct Spec: Sendable {
+        var tune: Tune
+        var calmFactor: ClosedRange<Float>
+        var hardFactor: ClosedRange<Float>
+        var buildLift: Float = 0
+        var dropLift: Float = 0
+        var breakLift: Float = 0
+        var spanShift: Float = 0
+        var wanderSeconds: Float
+        var morphSeconds: Float = 260
+        var easeSeconds: Float = 6
+    }
+
+    /// Inputs from the director for one frame.
+    struct Moment {
+        var dt: Float
+        var driftRate: Float
+        var fade: Float
+        var depth: Float
+        var calm: Float
+        var hardness: Float
+        var drive: Float
+        var isBreakdown: Bool
+        var build: Float
+        var sectionKind: SongSection.Kind?
+    }
+
+    /// Complete declarative table driving all newly orchestrated `Tune` parameters.
+    static let specs: [Spec] = [
+        // Flock steering & density.
+        Spec(
+            tune: .alignment, calmFactor: 0.7...1.8, hardFactor: 0.9...2.2,
+            buildLift: 0.25, dropLift: 0.3, breakLift: -0.15, spanShift: 0.04, wanderSeconds: 95),
+        Spec(
+            tune: .cohesion, calmFactor: 0.55...1.15, hardFactor: 0.85...1.65,
+            buildLift: 0.3, dropLift: 0.15, breakLift: -0.25, wanderSeconds: 110),
+        Spec(
+            tune: .separation, calmFactor: 0.85...1.28,
+            hardFactor: 0.78...1.18, buildLift: -0.1, dropLift: 0.12, breakLift: 0.18,
+            wanderSeconds: 105),
+        Spec(
+            tune: .crowdDensity, calmFactor: 0.72...1.18,
+            hardFactor: 0.88...1.42, buildLift: 0.15, dropLift: 0.22, breakLift: -0.15,
+            wanderSeconds: 140),
+        Spec(
+            tune: .centerPull, calmFactor: 0.55...1.1,
+            hardFactor: 0.85...1.55, buildLift: 0.35, dropLift: 0.1, breakLift: -0.25,
+            wanderSeconds: 120),
+
+        // Orbs & onset response.
+        Spec(
+            tune: .orbRepulsion, calmFactor: 0.8...1.15,
+            hardFactor: 0.85...1.25, buildLift: -0.08, dropLift: 0.15, breakLift: 0.1,
+            wanderSeconds: 130),
+        Spec(
+            tune: .orbShell, calmFactor: 0.9...1.28,
+            hardFactor: 0.8...1.22, buildLift: -0.12, dropLift: 0.15, breakLift: 0.12,
+            wanderSeconds: 150),
+        Spec(
+            tune: .orbReach, calmFactor: 0.82...1.32,
+            hardFactor: 0.78...1.24, buildLift: 0.1, dropLift: 0.18, breakLift: -0.08,
+            wanderSeconds: 165),
+        Spec(
+            tune: .onsetKick, calmFactor: 0.55...1.05,
+            hardFactor: 0.8...1.45, buildLift: 0.2, dropLift: 0.3, breakLift: -0.2,
+            wanderSeconds: 90),
+        Spec(
+            tune: .onsetStrength, calmFactor: 0.65...1.2,
+            hardFactor: 0.8...1.55, buildLift: 0.2, dropLift: 0.28, breakLift: -0.15,
+            wanderSeconds: 100),
+        Spec(
+            tune: .onsetSwell, calmFactor: 0.6...1.3,
+            hardFactor: 0.8...1.75, buildLift: 0.15, dropLift: 0.35, breakLift: -0.15,
+            spanShift: 0.03, wanderSeconds: 115),
+        Spec(
+            tune: .idleStrength, calmFactor: 0.7...1.4,
+            hardFactor: 0.75...1.45, buildLift: 0.1, dropLift: 0.1, breakLift: 0.2,
+            wanderSeconds: 155),
+        Spec(
+            tune: .bandStrength, calmFactor: 0.72...1.28,
+            hardFactor: 0.82...1.4, buildLift: 0.15, dropLift: 0.2, breakLift: -0.1,
+            wanderSeconds: 135),
+        Spec(
+            tune: .orbRadius, calmFactor: 0.82...1.3,
+            hardFactor: 0.78...1.26, buildLift: -0.05, dropLift: 0.2, breakLift: 0.1,
+            wanderSeconds: 170),
+        Spec(
+            tune: .bandSwell, calmFactor: 0.68...1.25,
+            hardFactor: 0.82...1.48, buildLift: 0.18, dropLift: 0.22, breakLift: -0.12,
+            wanderSeconds: 125),
+        Spec(
+            tune: .pathRadius, calmFactor: 0.78...1.28,
+            hardFactor: 0.72...1.22, buildLift: -0.12, dropLift: 0.15, breakLift: 0.18,
+            wanderSeconds: 185),
+
+        // Spread field & event parameters.
+        Spec(
+            tune: .spreadDensity, calmFactor: 0.72...1.32,
+            hardFactor: 0.82...1.48, buildLift: 0.1, dropLift: 0.15, breakLift: -0.1,
+            wanderSeconds: 145),
+        Spec(
+            tune: .spreadSeparation, calmFactor: 0.8...1.3,
+            hardFactor: 0.78...1.28, buildLift: -0.08, dropLift: 0.1, breakLift: 0.15,
+            wanderSeconds: 155),
+        Spec(
+            tune: .spreadFlowScale, calmFactor: 0.72...1.25,
+            hardFactor: 0.8...1.4, buildLift: 0.12, dropLift: 0.18, breakLift: -0.1,
+            wanderSeconds: 130),
+        Spec(
+            tune: .spreadFlowSpeed, calmFactor: 0.65...1.35,
+            hardFactor: 0.85...1.75, buildLift: 0.2, dropLift: 0.25, breakLift: -0.15,
+            wanderSeconds: 118),
+        Spec(
+            tune: .shockKick, calmFactor: 0.6...1.1,
+            hardFactor: 0.85...1.55, buildLift: 0.15, dropLift: 0.3, breakLift: -0.2,
+            wanderSeconds: 92),
+        Spec(
+            tune: .shockSpeed, calmFactor: 0.72...1.15,
+            hardFactor: 0.85...1.4, buildLift: 0.1, dropLift: 0.2, breakLift: -0.12,
+            wanderSeconds: 122),
+        Spec(
+            tune: .shockWidth, calmFactor: 0.8...1.45,
+            hardFactor: 0.75...1.35, buildLift: -0.08, dropLift: 0.18, breakLift: 0.15,
+            wanderSeconds: 138),
+        Spec(
+            tune: .shockReach, calmFactor: 0.78...1.28,
+            hardFactor: 0.82...1.35, buildLift: 0.1, dropLift: 0.22, breakLift: -0.1,
+            wanderSeconds: 128),
+        Spec(
+            tune: .minorShocks, calmFactor: 0.6...1.25,
+            hardFactor: 0.8...1.6, buildLift: 0.22, dropLift: 0.25, breakLift: -0.15,
+            wanderSeconds: 108),
+        Spec(
+            tune: .chainLightning, calmFactor: 0.5...1.15,
+            hardFactor: 0.8...1.5, buildLift: 0.2, dropLift: 0.35, breakLift: -0.25,
+            wanderSeconds: 112),
+        Spec(
+            tune: .rippleSpeed, calmFactor: 0.72...1.18,
+            hardFactor: 0.85...1.38, buildLift: 0.12, dropLift: 0.2, breakLift: -0.1,
+            wanderSeconds: 132),
+        Spec(
+            tune: .hitLight, calmFactor: 0.68...1.25,
+            hardFactor: 0.8...1.5, buildLift: 0.15, dropLift: 0.25, breakLift: -0.12,
+            wanderSeconds: 102),
+        Spec(
+            tune: .hitWhite, calmFactor: 0.72...1.08,
+            hardFactor: 0.82...1.18, buildLift: 0.08, dropLift: 0.12, breakLift: -0.1,
+            wanderSeconds: 148),
+        Spec(
+            tune: .hitSpeed, calmFactor: 0.7...1.2,
+            hardFactor: 0.85...1.42, buildLift: 0.1, dropLift: 0.25, breakLift: -0.15,
+            wanderSeconds: 114),
+        Spec(
+            tune: .hitSeconds, calmFactor: 0.82...1.45,
+            hardFactor: 0.72...1.25, buildLift: -0.08, dropLift: 0.12, breakLift: 0.18,
+            wanderSeconds: 162),
+        Spec(
+            tune: .beatPulse, calmFactor: 0.55...1.1,
+            hardFactor: 0.85...1.6, buildLift: 0.12, dropLift: 0.3, breakLift: -0.2,
+            wanderSeconds: 98),
+        Spec(
+            tune: .cameraPunch, calmFactor: 0.5...1.1,
+            hardFactor: 0.8...1.65, buildLift: 0.1, dropLift: 0.32, breakLift: -0.2,
+            wanderSeconds: 104),
+        Spec(
+            tune: .thump, calmFactor: 0.5...1.15,
+            hardFactor: 0.82...1.6, buildLift: 0.12, dropLift: 0.28, breakLift: -0.18,
+            wanderSeconds: 106),
+        Spec(
+            tune: .burstKick, calmFactor: 0.65...1.15,
+            hardFactor: 0.85...1.55, buildLift: 0.1, dropLift: 0.3, breakLift: -0.15,
+            wanderSeconds: 116),
+        Spec(
+            tune: .burstSeconds, calmFactor: 0.8...1.38,
+            hardFactor: 0.75...1.28, buildLift: -0.08, dropLift: 0.15, breakLift: 0.12,
+            wanderSeconds: 158),
+        Spec(
+            tune: .burstSpeed, calmFactor: 0.72...1.2,
+            hardFactor: 0.85...1.42, buildLift: 0.12, dropLift: 0.25, breakLift: -0.15,
+            wanderSeconds: 124),
+        Spec(
+            tune: .eventAim, calmFactor: 0.65...1.35,
+            hardFactor: 0.75...1.45, buildLift: -0.1, dropLift: 0.2, breakLift: 0.12,
+            wanderSeconds: 136),
+        Spec(
+            tune: .cometKick, calmFactor: 0.75...1.12,
+            hardFactor: 0.82...1.2, buildLift: 0.08, dropLift: 0.15, breakLift: -0.1,
+            wanderSeconds: 142),
+        Spec(
+            tune: .cometRadius, calmFactor: 0.78...1.32,
+            hardFactor: 0.75...1.28, buildLift: 0.08, dropLift: 0.15, breakLift: 0.05,
+            wanderSeconds: 168),
+        Spec(
+            tune: .cometWake, calmFactor: 0.72...1.38,
+            hardFactor: 0.78...1.42, buildLift: 0.12, dropLift: 0.2, breakLift: 0.08,
+            wanderSeconds: 152),
+        Spec(
+            tune: .cometSeconds, calmFactor: 0.85...1.38,
+            hardFactor: 0.75...1.25, buildLift: -0.08, dropLift: 0.1, breakLift: 0.15,
+            wanderSeconds: 175),
+        Spec(
+            tune: .cometGlow, calmFactor: 0.7...1.3,
+            hardFactor: 0.82...1.48, buildLift: 0.1, dropLift: 0.22, breakLift: -0.08,
+            wanderSeconds: 126),
+
+        // Director event scales & look dynamics.
+        Spec(
+            tune: .directorBurst, calmFactor: 0.65...1.12,
+            hardFactor: 0.85...1.45, buildLift: 0.1, dropLift: 0.25, breakLift: -0.15,
+            wanderSeconds: 134),
+        Spec(
+            tune: .directorComet, calmFactor: 0.65...1.22,
+            hardFactor: 0.82...1.45, buildLift: 0.15, dropLift: 0.22, breakLift: 0.1,
+            wanderSeconds: 146),
+        Spec(
+            tune: .directorShift, calmFactor: 0.65...1.2,
+            hardFactor: 0.82...1.48, buildLift: 0.12, dropLift: 0.25, breakLift: -0.1,
+            wanderSeconds: 154),
+        Spec(
+            tune: .formationPull, calmFactor: 0.75...1.22,
+            hardFactor: 0.82...1.38, buildLift: 0.2, dropLift: 0.15, breakLift: -0.15,
+            wanderSeconds: 160),
+        Spec(
+            tune: .selfStir, calmFactor: 0.55...1.5,
+            hardFactor: 0.75...1.9, buildLift: 0.25, dropLift: 0.3, breakLift: -0.15,
+            wanderSeconds: 115),
+        Spec(
+            tune: .cometSpin, calmFactor: 0.68...1.3,
+            hardFactor: 0.82...1.48, buildLift: 0.12, dropLift: 0.22, breakLift: -0.08,
+            wanderSeconds: 144),
+        Spec(
+            tune: .cometSpinSeconds, calmFactor: 0.8...1.38,
+            hardFactor: 0.75...1.28, buildLift: 0.08, dropLift: 0.12, breakLift: 0.15,
+            wanderSeconds: 172),
+    ]
+
+    /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
+    static func value(of tune: Tune, in values: Values) -> Float? {
+        guard let index = indices[tune] else { return nil }
+        return values[specs[index].tune]
+    }
+
+    private static let indices: [Tune: Int] = Dictionary(
+        uniqueKeysWithValues: specs.enumerated().map { ($1.tune, $0) })
+
+    private static let morphSpread: Float = 0.2
+    private static let maxSpanRate: Float = 0.22
+    private static let reseedSeconds: Float = 8
+
+    private var elapsed: Float = 0
+    private var phases: [Float]
+    private var morphPhases: [Float]
+    private var offsets = [Float](repeating: 0, count: specs.count)
+    private var previousOffsets = [Float](repeating: 0, count: specs.count)
+    private var reseedFade: Float = 1
+
+    init(seed: UInt32 = 1) {
+        (phases, morphPhases) = Self.makePhases(seed: seed)
+    }
+
+    /// Crossfades smoothly to a new track's seeded phases without snapping any parameter.
+    mutating func startTrack(seed: UInt32) {
+        previousOffsets = offsets
+        reseedFade = 0
+        (phases, morphPhases) = Self.makePhases(seed: seed)
+    }
+
+    /// Last step's normalized values computed over `base`.
+    func current(base: TuningValues) -> Values {
+        var values = Values()
+        for (index, spec) in Self.specs.enumerated() {
+            let baseVal = base.float(spec.tune)
+            let range = spec.tune.range
+            let span = Float(range.upperBound - range.lowerBound)
+            let raw = baseVal + offsets[index] * span
+            values[spec.tune] = min(
+                max(raw, Float(range.lowerBound)), Float(range.upperBound))
+        }
+        return values
+    }
+
+    /// Advances seeded wanderers, character blending, section lifts, and multi-minute morphs,
+    /// returning smoothly eased values clamped cleanly within every `Tune`'s range.
+    mutating func step(base: TuningValues, moment: Moment) -> Values {
+        if moment.dt > 0 {
+            elapsed += moment.dt * max(moment.driftRate, 0.25)
+            reseedFade = min(reseedFade + moment.dt / Self.reseedSeconds, 1)
+        }
+        let blend = reseedFade * reseedFade * (3 - 2 * reseedFade)
+        let activeScale = moment.fade * min(max(moment.depth, 0), 1)
+        let hardMix = moment.hardness
+        let calmMix = moment.calm * (1 - 0.5 * hardMix)
+        let buildWeight =
+            max(moment.build, moment.sectionKind == .build ? 1 : 0)
+        let dropWeight =
+            max(moment.sectionKind == .drop ? 1 : 0, max(moment.drive - 0.55, 0) * 1.4)
+        let breakWeight =
+            (moment.isBreakdown || moment.sectionKind == .breakdown || moment.sectionKind == .intro)
+            ? Float(1) : 0
+        let sectionWave =
+            buildWeight * 0.8 + dropWeight - breakWeight * 0.7
+
+        var values = Values()
+        for (index, spec) in Self.specs.enumerated() {
+            let baseVal = base.float(spec.tune)
+            let range = spec.tune.range
+            let lower = Float(range.lowerBound)
+            let upper = Float(range.upperBound)
+            let span = upper - lower
+
+            let target: Float
+            if baseVal <= 0 {
+                target = baseVal
+            } else {
+                let w1 = sin(elapsed * 2 * .pi / spec.wanderSeconds + phases[index])
+                let w2 = sin(
+                    elapsed * 2 * .pi / (spec.wanderSeconds * 0.618) + phases[index] * 1.7 + 1.1)
+                let wander = (w1 + 0.5 * w2) / 1.5
+                let macroMorph = sin(elapsed * 2 * .pi / spec.morphSeconds + morphPhases[index])
+                let u = min(max(0.5 + 0.5 * (0.75 * wander + 0.25 * macroMorph), 0), 1)
+
+                let lowFactor =
+                    spec.calmFactor.lowerBound * calmMix + spec.hardFactor.lowerBound * hardMix
+                    + 1 * max(1 - calmMix - hardMix, 0)
+                let highFactor =
+                    spec.calmFactor.upperBound * calmMix + spec.hardFactor.upperBound * hardMix
+                    + 1 * max(1 - calmMix - hardMix, 0)
+                let rawFactor = lowFactor + (highFactor - lowFactor) * u
+                let sectionLift =
+                    spec.buildLift * buildWeight + spec.dropLift * dropWeight
+                    + spec.breakLift * breakWeight
+                let totalFactor = max(
+                    rawFactor + sectionLift + Self.morphSpread * macroMorph * 0.4, 0.2)
+                let shifted =
+                    baseVal * totalFactor
+                    + spec.spanShift * span * (0.5 + 0.5 * wander + 0.25 * sectionWave)
+                let desired = baseVal + (shifted - baseVal) * activeScale
+                target = min(max(desired, lower), upper)
+            }
+
+            let targetOffset = span > 0 ? (target - baseVal) / span : 0
+            let prev = offsets[index]
+            let smoothed: Float
+            if moment.dt > 0 {
+                let alpha = SongCues.share(moment.dt, spec.easeSeconds)
+                var next = prev + (targetOffset - prev) * alpha
+                let blended = previousOffsets[index] * (1 - blend) + next * blend
+                let maxStep = Self.maxSpanRate * moment.dt
+                next = prev + min(max(blended - prev, -maxStep), maxStep)
+                smoothed = next
+            } else {
+                smoothed = prev
+            }
+            offsets[index] = smoothed
+            let actual = min(max(baseVal + smoothed * span, lower), upper)
+            values[spec.tune] = actual
+        }
+        return values
+    }
+
+    private static func makePhases(seed: UInt32) -> ([Float], [Float]) {
+        var rng = SeededRandom(seed: seed ^ 0x04C3_9973)
+        var p1: [Float] = []
+        var p2: [Float] = []
+        p1.reserveCapacity(specs.count)
+        p2.reserveCapacity(specs.count)
+        for _ in specs {
+            p1.append(2 * .pi * rng.next())
+            p2.append(2 * .pi * rng.next())
+        }
+        return (p1, p2)
+    }
+}

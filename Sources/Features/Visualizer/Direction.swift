@@ -47,6 +47,9 @@ struct Direction: Equatable {
     /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
     /// isn't one of the values the panel's markers follow.
     var orbCount: Float
+    /// The director's orchestrated values for the remaining musical, orb, spread, and event
+    /// parameters (ADR 0267).
+    var orchestrated = ParameterOrchestrator.Values()
     /// The look (ADR 0248).
     var look = LookFrame()
     /// The slow forces, trails and tracers (ADR 0248, 99i3).
@@ -124,6 +127,7 @@ struct Direction: Equatable {
         excitationWaves = base.float(.excitationWaves)
         speciesLife = 0
         orbCount = base.float(.orbCount)
+        orchestrated = ParameterOrchestrator.Values(base: base)
     }
 
     /// The value it gives `tune`, or nil for one it doesn't move.
@@ -161,7 +165,7 @@ struct Direction: Equatable {
         case .planetGravity: kept(planetGravity, in: tune)
         case .excitationWaves: kept(excitationWaves, in: tune)
         case .speciesLife: kept(speciesLife, in: tune)
-        default: nil
+        default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }
 

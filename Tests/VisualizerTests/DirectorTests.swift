@@ -247,7 +247,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 32)
+        #expect(moved.count == 32 + ParameterOrchestrator.specs.count)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)

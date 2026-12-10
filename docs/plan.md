@@ -458,18 +458,22 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Where the run stands, and the rules from 99t2 on (2026-12-09).** The owner paused the run
-after 99t to continue with another model. Done since 99q: 99r, 99s and 99z (reviewed and
-fixed), 99t (built, not reviewed). 99o is skipped at the owner's word. Next, in this order:
-99t's review and fixes (check its tests that were tuned or silenced to pass, rule 10, and that
-nothing pairwise slipped into the species or waves, rule 9; and Species Life, which is a fixed
-panel value at 0 that the director never moves, so species never appear: time it at 2 million,
-then let the director bring it in for busy sections with distinct bands on Apple GPUs, off on
-the Intel tier until the checkpoint, each species tinted while it shows), 99t2, 99t3, 99u in two waves
-(its spec is under it), 99v's part 2 with the riff bullet, 99v2, 99w's part 2, 99x, 99y, then a
-retrospective. The owner asked, on 2026-12-09, for each part to be built by a Sonnet subagent
-(whatever the plan's step 2 says), reviewed by a Sonnet subagent, and specified in writing by
-the orchestrator before it is built, in parts small enough for one builder. Every builder and
+**Where the run stands, and the rules from 99u on (2026-12-10).** Done since 99t: 99t's review and
+fixes (ADR 0259, including Apple-GPU gated Species Life), dark trails set to `0` with HDR
+highlight compression/roll-off and gestural high-energy trail restraint (ADR 0257 amended), 99t2
+(ADR 0266: particle-grid chain lightning, `speedSpread`, 5 `IdleSleep` rest archetypes, brighter
+`PianoKeys` glints, plus the `encodeSteer` `atlas`/`field`/`curl` texture-binding fix), and 99t3
+(ADR 0267: full `Tune` audit and table-driven `ParameterOrchestrator` moving 50 additional flock,
+orb, spread-field, event, and director tunes). Next, in this exact order: 99u in two waves (Wave 1:
+7 geometric formations + `ShapeMix` + `FlockFormationShaders`; Wave 2: 7 audio-reactive formations,
+ADR 0260), 99v's part 2 (song-map cues, `returnOf`, song arc, `peakStretches`, `MelodyPath`, and the
+repeating-riff `RiffDriver`, ADR 0261), 99v2 (camera choreography & `CameraPlan`, ADR 0268), 99w's
+part 2 (stereo tap & visuals, vocal visuals, ADR 0262), 99x (`CursorOrb`, `PerformanceControls`, `?`
+key overlay, ADR 0263), 99y (`ClipRecorder`, `DisplayLayout`, `AirPlayRouting`, ADR 0264), then the
+final full `VisualizerTests` (including `.soak`), `./scripts/check --changed main`, and the
+Phase 99 retrospective. The owner asked, on 2026-12-09, for each part to be built by a Sonnet
+subagent (whatever the plan's step 2 says), reviewed by a Sonnet subagent, and specified in writing
+by the orchestrator before it is built, in parts small enough for one builder. Every builder and
 reviewer reads these rules, which the code already follows but nowhere states:
 
 These are rules the code already follows but doesn't state in one place. The reviews of 99r and
@@ -1477,7 +1481,7 @@ so in the ADR.
       `SwarmShaderTests`, `SwarmPhysicsTests`, `SwarmRendererTests`, `IdleSleepTests`,
       `PianoKeysTests`, `DirectorTests`, `FlockRendererTests`, and `AmbienceGPUTests` all pass
       (synthetic struck-note fixtures used for piano lift as `/Volumes/music` is inaccessible).
-- [ ] **99t3. Every value orchestrated** (ADR 0267). The owner, on 2026-12-09: "a lot of
+- [x] **99t3. Every value orchestrated** (ADR 0267). The owner, on 2026-12-09: "a lot of
       parameters weren't getting changed with the orchestrator (spread and events, etc).
       confirm that all relevant parameters are orchestrated, changed, and morph over time".
       - **The audit.** List every `Tune` case in the ADR as a table, with these columns: what
@@ -1500,6 +1504,16 @@ so in the ADR.
         no value jumps between frames, every value stays in its row's range, and the panel's
         values are where each starts. Run `FlockTrackTests` on the hard track and "Breathe"
         (paths in ADRs 0248 and 0249), and report each value's range over the track.
+
+      **Result (99t3):** Audited all `Tune` cases in ADR 0267 and added table-driven
+      `ParameterOrchestrator` wiring 50 additional flock, orb, spread-field, event, and
+      director-scale parameters through `Direction` (`82` live panel markers total) and
+      `FlockEvents` (`DirectedTuning`). Each parameter wanders deterministically per seed with
+      calm/hard character ranges, section lifts, multi-minute morphs, and smooth step clamping
+      while leaving structural/safety/user-calibration controls fixed. `OrchestratorTests`,
+      `DirectorTests`, `DirectorTrackChangeTests`, `SongPlanTests`, `TuningPanelModelTests`,
+      and `TrailGradationTests` pass across 10-minute synthetic calm and hard tracks
+      (`FlockTrackTests` on `/Volumes/music` skipped as `/Volumes/music` is inaccessible).
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):

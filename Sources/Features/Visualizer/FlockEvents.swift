@@ -76,7 +76,7 @@ struct FlockEvents {
     private var lastOnsets = SIMD3<Float>.zero
     private var wasTapped = false
     /// The values the last step used, which a start between steps reads.
-    private var tuning = TuningValues()
+    private var tuning = DirectedTuning(base: TuningValues(), direction: nil)
 
     /// Starts a shock at `center`, in world units; `size` scales its kick, its reach and,
     /// up to 1, its light. With every slot taken it replaces the one with least left.
@@ -144,6 +144,11 @@ struct FlockEvents {
 
     /// Ages every event by `dt` with `tuning`'s values and ends those past their life.
     mutating func advance(dt: Float, tuning: TuningValues) {
+        advance(dt: dt, tuning: DirectedTuning(base: tuning, direction: nil))
+    }
+
+    /// Ages every event by `dt` with directed or panel tuning values and ends those past their life.
+    mutating func advance(dt: Float, tuning: DirectedTuning) {
         self.tuning = tuning
         for index in shocks.indices {
             guard var shock = shocks[index] else { continue }

@@ -46,6 +46,9 @@ struct Director {
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
     private var sleep = IdleSleep(seed: 1)
+    /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
+    /// (ADR 0267).
+    private var orchestrator = ParameterOrchestrator(seed: 1)
     private var pendingTrackLook = false
     /// The palette the melody's took over from, to go back to.
     var beforeMelody = Palette.hues
@@ -151,6 +154,7 @@ struct Director {
         macro = MacroEvents(seed: seed)
         cuts = CameraCuts(seed: seed)
         sleep = IdleSleep(seed: seed)
+        orchestrator = ParameterOrchestrator(seed: seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
@@ -169,6 +173,7 @@ struct Director {
             ambience.reseed(seed)
             field.reseed(seed)
             cuts.reseed(seed)
+            orchestrator.startTrack(seed: seed)
         }
         macro.startTrack(seed: seed)
         swarm.reset()
@@ -360,18 +365,19 @@ struct Director {
             !isIdle && fast >= base.float(.cometIntensity)
             && traits.calm < LookDirector.calmLooks
 
+        let orchestratedNow = orchestrator.current(base: base)
         var event: Event?
         func fire(_ kind: PhraseEvent, why: String) {
             switch kind {
-            case .comet: direction.comet = base.float(.directorComet)
+            case .comet: direction.comet = orchestratedNow.directorComet
             case .hueJump:
-                hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
+                hueJump.target += orchestratedNow.directorShift * (0.25 + 0.2 * random.next())
             case .spinFlip: spin.target = -spin.target
             case .flowFlip: flow.target = -flow.target
             case .spread:
                 spreadShift.target =
                     spreadShift.target > 0
-                    ? 0 : base.float(.directorShift) * (0.55 + 0.3 * random.next())
+                    ? 0 : orchestratedNow.directorShift * (0.55 + 0.3 * random.next())
             }
             note("\(why): \(kind.rawValue)")
         }
@@ -383,7 +389,7 @@ struct Director {
         func burst(_ reason: BurstReason, planned: SongPlan.Event? = nil) {
             let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             direction.burst =
-                base.float(.directorBurst) * (reason == .drop ? 1 + heavy : 1) * size
+                orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
             if reason == .drop { dropKick = heavy * min(size, 1) }
             sinceBurst = 0
             event = .burst(reason)
@@ -396,14 +402,14 @@ struct Director {
             // just changed the look has done it. The orbs may change count at once under it.
             if let planned {
                 changeLook(
-                    .burst, over: dropLed ? beat : base.float(.burstSeconds), base: base,
+                    .burst, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base,
                     takeover: planned.size >= 1 ? true : nil)
                 orbsAtOnce = true
             } else if clock.beats - lookBeat >= Self.barBeats {
-                changeLook(.burst, over: base.float(.burstSeconds), base: base)
+                changeLook(.burst, over: orchestratedNow.burstSeconds, base: base)
                 orbsAtOnce = true
             }
-            hueJump.target += base.float(.directorShift) * (0.25 + 0.2 * random.next())
+            hueJump.target += orchestratedNow.directorShift * (0.25 + 0.2 * random.next())
         }
         // With the map, a live burst is one it vouches for (`SongPlan.allowsLiveBurst`); one
         // it holds back is logged, at most once a burst's spacing, so the owner can see it.
@@ -859,6 +865,13 @@ struct Director {
             .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
         direction.speciesLife = clamped(
             .speciesLife, base.float(.speciesLife) * direction.swarm.species)
+        direction.orchestrated = orchestrator.step(
+            base: base,
+            moment: ParameterOrchestrator.Moment(
+                dt: dt, driftRate: base.float(.driftRate), fade: fade,
+                depth: base.float(.driftDepth), calm: shown.calm, hardness: shown.hardness,
+                drive: drive, isBreakdown: cues.isBreakdown, build: build.value,
+                sectionKind: outlook?.kind))
         let gesturalPassage =
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
         direction.ambience = ambience.step(
@@ -902,7 +915,7 @@ struct Director {
             palette: looks.look.palette, paletteShare: looks.paletteShare,
             arrangement: looks.look.arrangement,
             pairing: base.float(.orbPairing) * max(0, 1.4 * w2(12) - 0.4) * fade,
-            selfStir: base.float(.selfStir) * exp2(depth * 1.2 * w2(13)),
+            selfStir: direction.orchestrated.selfStir,
             strobe: 1 + base.float(.strobe) * shownCut, orbsAtOnce: orbsAtOnce)
         orbsAtOnce = false
         direction.camera = cuts.step(
