@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import Commands
 import Log
 import Settings

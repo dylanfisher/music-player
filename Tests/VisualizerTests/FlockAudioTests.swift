@@ -2,6 +2,7 @@ import Playback
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// An output's played audio that records its taps and has nothing to read.

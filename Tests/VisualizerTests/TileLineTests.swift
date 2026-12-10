@@ -1,6 +1,7 @@
 import Testing
 import simd
 
+@testable import Choreography
 @testable import Visualizer
 
 /// What the tile kernels draw for lines placed in pixels (ADR 0251).

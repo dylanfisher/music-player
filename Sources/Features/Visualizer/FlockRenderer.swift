@@ -1,5 +1,6 @@
 import Accelerate
 import Analysis
+import Choreography
 import Log
 import Metal
 import simd
@@ -25,9 +26,6 @@ final class FlockRenderer {
 
     static let gridCells = 64
     static let atlasColumns = 8
-    /// The grid spans this far from the center each way; the sphere the flock is pulled back
-    /// into sits inside it with room to overshoot.
-    static let gridHalfWidth: Float = 1.6
     static let sphereRadius: Float = 1
     static let pixelFormat = MTLPixelFormat.rgba16Float
     /// The count at which a particle's light was tuned; more particles each give less.
@@ -54,8 +52,6 @@ final class FlockRenderer {
     /// How far, in orb radii, the last pass draws an orb, its lens and its burst: past it all
     /// of them are below a hundredth of the dimmest light a particle adds.
     static let orbDrawnRadii: Float = 16
-    /// The camera's near plane, in world units from the eye.
-    static let nearPlane: Float = 0.1
     /// How far from the center, in sphere radii, a particle can stray: the far plane's reach.
     static let particleReach: Float = 1.2
 
@@ -80,18 +76,11 @@ final class FlockRenderer {
         sprites ? width + (takeoverWidth - width) * takeover : takeoverWidth
     }
 
-    /// The formations' axis for the shader, which takes it as unit length: `axis` normalized,
-    /// or straight up for one too short to have a direction, which would make them NaN.
-    static func formationAxis(_ axis: SIMD3<Float>) -> SIMD3<Float> {
-        let length = simd_length(axis)
-        return length > 1e-6 ? axis / length : SIMD3(0, 1, 0)
-    }
-
     /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
     /// what keeps the farthest particle it pushes out in front of the near plane for a camera
     /// at `distance`, which an eye on its circle is never nearer than.
     static func thumpShare(thump: Float, kick: Float, beat: Float, distance: Float) -> Float {
-        let room = (distance - nearPlane) / (particleReach * sphereRadius) - 1
+        let room = (distance - FlockCamera.nearPlane) / (particleReach * sphereRadius) - 1
         return min(thump * kick * beat, max(room, 0))
     }
 
@@ -105,7 +94,7 @@ final class FlockRenderer {
             for y in 0..<cells {
                 for z in 0..<cells {
                     let cell = SIMD3(Float(x), Float(y), Float(z))
-                    let center = ((cell + 0.5) / Float(cells) * 2 - 1) * gridHalfWidth
+                    let center = ((cell + 0.5) / Float(cells) * 2 - 1) * FlockSpace.gridHalfWidth
                     if simd_length(center) <= sphereRadius { inside += 1 }
                 }
             }

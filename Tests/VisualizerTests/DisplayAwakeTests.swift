@@ -1,5 +1,6 @@
 import Testing
 
+@testable import Choreography
 @testable import Fixtures
 @testable import Visualizer
 

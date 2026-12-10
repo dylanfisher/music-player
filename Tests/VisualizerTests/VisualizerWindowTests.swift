@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 
+@testable import Choreography
 @testable import Visualizer
 
 @MainActor @Suite struct VisualizerWindowTests {

@@ -9,7 +9,9 @@
 //
 // And it fails an `import AppKit` in a Core module other than those in `appKitCore`: Core is
 // the domain, testable without a window, except for the bars' column views (ADR 0085), which
-// two features share. `--appkit-only <core root>` runs just that rule, for scripts/arch-test.
+// two features share. It fails an import of Metal, MetalKit or QuartzCore in any Core module, so
+// Core's tests, the visualizer's director's among them, take no GPU lock (ADR 0272).
+// `--frameworks-only <core root>` runs just those rules, for scripts/arch-test.
 //
 // And it fails a log interpolation that marks a path or URL `privacy: .public` (ADR 0118).
 // `--log-paths-only <root>` runs just that rule, for scripts/arch-test.
@@ -35,15 +37,17 @@ let mapPathRoots = ["Sources/", "Tests/", "scripts/", "docs/", "Support/"]
 
 /// The Core modules that may import AppKit.
 let appKitCore: Set<String> = ["BarView"]
+/// The frameworks no Core module imports: a test that links them waits for the GPU lock.
+let gpuFrameworks = ["Metal", "MetalKit", "QuartzCore"]
 
-/// Where a Core module outside `appKitCore` imports AppKit, under `root`, the Core tier's folder.
-func appKitProblems(root: String) -> [String] {
+/// Where a Core module outside `appKitCore` imports AppKit, and where any Core module imports
+/// one of `gpuFrameworks`, under `root`, the Core tier's folder.
+func frameworkProblems(root: String) -> [String] {
     var problems: [String] = []
     let walk = FileManager.default.enumerator(atPath: root)
     while let relative = walk?.nextObject() as? String {
         guard relative.hasSuffix(".swift"),
-            let module = relative.split(separator: "/").first.map(String.init),
-            !appKitCore.contains(module)
+            let module = relative.split(separator: "/").first.map(String.init)
         else { continue }
         let path = root + "/" + relative
         guard let text = try? String(contentsOfFile: path, encoding: .utf8) else {
@@ -59,12 +63,14 @@ func appKitProblems(root: String) -> [String] {
             guard let at = words.firstIndex(of: "import"), at + 1 < words.count else { continue }
             // `import AppKit`, `import AppKit.NSView`, `import class AppKit.NSView`, and Cocoa,
             // which re-exports AppKit.
-            let named = words[(at + 1)...].contains { word in
-                ["AppKit", "Cocoa"].contains { word == $0 || word.hasPrefix($0 + ".") }
-            }
-            if named {
+            let forbidden =
+                (appKitCore.contains(module) ? [] : ["AppKit", "Cocoa"]) + gpuFrameworks
+            let named = words[(at + 1)...].lazy.compactMap { word in
+                forbidden.first { word == $0 || word.hasPrefix($0 + ".") }
+            }.first
+            if let named {
                 problems.append(
-                    "\(path):\(index + 1): \(module) is Core and may not import AppKit")
+                    "\(path):\(index + 1): \(module) is Core and may not import \(named)")
             }
         }
     }
@@ -282,8 +288,10 @@ let arguments = CommandLine.arguments
 if arguments.count == 3, arguments[1] == "--urls-only" {
     finish(statProblems(root: arguments[2]), "no fileURLWithPath stats a path")
 }
-if arguments.count == 3, arguments[1] == "--appkit-only" {
-    finish(appKitProblems(root: arguments[2]), "no Core module but BarView imports AppKit")
+if arguments.count == 3, arguments[1] == "--frameworks-only" {
+    finish(
+        frameworkProblems(root: arguments[2]),
+        "no Core module but BarView imports AppKit, and none imports Metal")
 }
 if arguments.count == 3, arguments[1] == "--log-paths-only" {
     finish(logPathProblems(root: arguments[2]), "no path is logged public")
@@ -320,9 +328,10 @@ for target in targets {
 }
 
 problems += statProblems(root: "Sources")
-problems += appKitProblems(root: "Sources/Core")
+problems += frameworkProblems(root: "Sources/Core")
 problems += logPathProblems(root: "Sources")
 finish(
     problems,
     "\(tierOf.count) targets, dependency direction holds, no URL stats a path, AppKit only in"
-        + " \(appKitCore.sorted().joined(separator: ", ")) of Core, no path logged public")
+        + " \(appKitCore.sorted().joined(separator: ", ")) of Core, no Metal in Core,"
+        + " no path logged public")

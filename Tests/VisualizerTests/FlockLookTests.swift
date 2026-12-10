@@ -2,6 +2,7 @@ import Analysis
 import Testing
 import simd
 
+@testable import Choreography
 @testable import Visualizer
 
 /// The looks on the GPU (ADR 0248): the formations' forces take the flock to their shapes, the

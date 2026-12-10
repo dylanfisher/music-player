@@ -1,5 +1,6 @@
 import Analysis
 import AppKit
+import Choreography
 
 /// The last frames' intervals as a strip chart against the screen's interval, so a hitch or a
 /// 60/120 alternation shows at a glance (ADR 0245). It copies the intervals into a buffer it

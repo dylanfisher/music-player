@@ -4,6 +4,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 extension TuningValues {
@@ -206,7 +207,7 @@ extension TuningValues {
         var sums = [SIMD3<Float>](repeating: .zero, count: side * side * side)
         var speeds = [Float](repeating: 0, count: sums.count)
         var counts = [Int](repeating: 0, count: sums.count)
-        let half = FlockRenderer.gridHalfWidth
+        let half = FlockSpace.gridHalfWidth
         for (p, v) in zip(positions, velocities) {
             let cell = (SIMD3(p.x, p.y, p.z) / half + 1) / 2 * Float(side)
             let x = min(max(Int(cell.x), 0), side - 1)

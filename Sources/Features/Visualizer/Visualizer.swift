@@ -1,4 +1,5 @@
 import AppKit
+import Choreography
 import Playback
 
 /// Show Visualizer (ADR 0244): one window of a flock of particles that the music playing

@@ -6,6 +6,7 @@ import Testing
 import UniformTypeIdentifiers
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// A clip of frames from `TestPattern`, written as PNGs under `.build/visualizer-clip/`

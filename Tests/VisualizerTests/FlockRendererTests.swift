@@ -3,6 +3,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// Frames rendered offscreen on this Mac's GPU, with few particles so each test takes about a
@@ -249,7 +250,7 @@ import simd
         let farthest = positions.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.max() ?? .nan
         #expect(farthest.isFinite)
         // Inside the grid, where the flock can still steer them.
-        #expect(farthest < FlockRenderer.gridHalfWidth, "one is \(farthest) out")
+        #expect(farthest < FlockSpace.gridHalfWidth, "one is \(farthest) out")
         // The flock still moves and hasn't collapsed to a point.
         let spread =
             positions.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.reduce(0, +)
@@ -279,7 +280,7 @@ import simd
         let velocities = try renderer.readVelocities()
         #expect(velocities.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
         let farthest = positions.map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.max() ?? .nan
-        #expect(farthest < FlockRenderer.gridHalfWidth, "one is \(farthest) out")
+        #expect(farthest < FlockSpace.gridHalfWidth, "one is \(farthest) out")
     }
 
     @Test func headroomOneWritesNothingAboveOneAndFourDoes() throws {
@@ -381,7 +382,7 @@ import simd
         let moved =
             zip(before, after).map { simd_distance($0, $1) }.reduce(0, +) / Float(before.count)
         #expect(moved > Tune.lowestSpeed.initial * 0.5, "moved \(moved) in a second")
-        #expect(after.allSatisfy { simd_length($0) < FlockRenderer.gridHalfWidth })
+        #expect(after.allSatisfy { simd_length($0) < FlockSpace.gridHalfWidth })
         let pixels = try frame(renderer, steps: 0, features: Self.quiet, headroom: 1)
         let lit = stride(from: 0, to: pixels.count, by: 4).filter { pixels[$0 + 2] > 0.01 }.count
         #expect(lit > pixels.count / 4 / 20, "only \(lit) pixels lit")
@@ -488,7 +489,7 @@ import simd
             FlockRenderer.place(of: SIMD4(0, 0, z, 0.1), camera, width: 96, height: 64)
         }
         #expect(place(distance + 0.5) == .zero)
-        #expect(place(distance - FlockRenderer.nearPlane / 2) == .zero)
+        #expect(place(distance - FlockCamera.nearPlane / 2) == .zero)
         let center = place(0)
         #expect(abs(center.x - 48) < 1e-3 && abs(center.y - 32) < 1e-3 && center.z > 0)
     }
@@ -503,7 +504,7 @@ import simd
             tuning[.lens] = 1
             tuning[.pathRadius] = 0
             let made = try renderer(tuning)
-            made.eyeDistance = FlockRenderer.nearPlane / 2
+            made.eyeDistance = FlockCamera.nearPlane / 2
             let pixels = try frame(made, steps: 30, features: Self.loud, headroom: 1)
             #expect(made.orbs.orbs.allSatisfy { $0.screen.z == 0 })
             return pixels
@@ -640,7 +641,7 @@ import simd
             let drawn = try #require(made.lastStep).draw.w
             let farthest = FlockRenderer.particleReach * FlockRenderer.sphereRadius * (1 + drawn)
             #expect(
-                farthest <= Float(distance) - FlockRenderer.nearPlane + 1e-5,
+                farthest <= Float(distance) - FlockCamera.nearPlane + 1e-5,
                 "\(farthest) at \(distance)")
             #expect(drawn > 0)
         }
@@ -668,9 +669,9 @@ import simd
     /// The formations' axis reaches the shader at unit length, and one with no direction
     /// becomes straight up, not NaN.
     @Test func theFormationsAxisIsAlwaysAUnitVector() {
-        #expect(FlockRenderer.formationAxis(SIMD3(0, 0, 2)) == SIMD3(0, 0, 1))
-        #expect(FlockRenderer.formationAxis(.zero) == SIMD3(0, 1, 0))
-        let tilted = FlockRenderer.formationAxis(SIMD3(1, 1, 0))
+        #expect(FlockSpace.formationAxis(SIMD3(0, 0, 2)) == SIMD3(0, 0, 1))
+        #expect(FlockSpace.formationAxis(.zero) == SIMD3(0, 1, 0))
+        let tilted = FlockSpace.formationAxis(SIMD3(1, 1, 0))
         #expect(abs(simd_length(tilted) - 1) < 1e-6)
     }
 

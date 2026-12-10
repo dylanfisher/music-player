@@ -1,3 +1,5 @@
+import Choreography
+
 /// The swarm's physics in Metal (ADR 0259), which `FlockShaders` puts ahead of the steer pass:
 /// the noise, gravity, macro-event and species functions it calls, and the kernels that keep the
 /// grid's excitation, rest and slime and the species' forces. Each is called only behind a

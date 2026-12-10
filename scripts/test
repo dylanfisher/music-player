@@ -5,7 +5,9 @@
 #                                   nothing when there are none (ADR 0122). --fresh runs it all.
 #   ./scripts/test --changed [ref]  only the test targets the files changed since ref (default
 #                                   HEAD) can affect, uncommitted and untracked files included,
-#                                   without their soak tests (`.soak`, ADR 0270). A pass that
+#                                   without their soak tests (`.soak`, ADR 0270), and without
+#                                   VisualizerTests for a change to Choreography alone (ADR 0272).
+#                                   A pass that
 #                                   covers every target the plain form would run, none of them
 #                                   with soak tests, updates its stamp, so the plain form then
 #                                   skips them.
@@ -269,7 +271,7 @@ current=$(inputs)
 
 if [ "$changed" = 1 ]; then
   files=$( { git diff --name-only "$ref"; git ls-files --others --exclude-standard; } | sort -u)
-  targets=$(swift scripts/affected.swift <<<"$files")
+  targets=$(swift scripts/affected.swift --changed <<<"$files")
   needed=$(stale "$current")
   skip_soak=1
   run "$targets"

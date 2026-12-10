@@ -1,6 +1,7 @@
 import Analysis
 import AppKit
 import Artwork
+import Choreography
 import Commands
 import Discogs
 import DiscogsTagger

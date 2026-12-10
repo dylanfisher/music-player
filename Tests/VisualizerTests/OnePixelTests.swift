@@ -4,6 +4,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// A particle at rest is one crisp pixel (ADR 0251): it lights the pixel it is in and no

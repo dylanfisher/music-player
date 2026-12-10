@@ -1,4 +1,5 @@
 import AppKit
+import Choreography
 import HALOutput
 import Library
 import LibraryBrowser

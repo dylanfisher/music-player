@@ -3,6 +3,7 @@ import Metal
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The performance lane's matrix and ratchet (ADR 0251): the frame as the app draws it full

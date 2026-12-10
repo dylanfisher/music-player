@@ -1,3 +1,4 @@
+import Choreography
 import Metal
 
 /// The slow trails (ADR 0248, 99i3), drawn into their own picture or the rasterizer's planes

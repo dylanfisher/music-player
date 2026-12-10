@@ -1,3 +1,5 @@
+import Choreography
+
 /// The flock's Metal Shading Language source, compiled when a `FlockRenderer` is made: `swift
 /// build` compiles no `.metal` file (ADR 0244). It uses nothing past MSL 2.4 and the Mac1 GPU
 /// family, so it runs on the 2015 MacBook Pro's Iris Pro and Radeon as well as Apple silicon.

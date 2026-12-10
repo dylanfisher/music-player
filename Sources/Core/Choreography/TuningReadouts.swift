@@ -1,0 +1,108 @@
+import Analysis
+import Foundation
+
+/// What the tuning panel's top shows about the frames being drawn, and the line Copy Settings
+/// ends with, so the agent the owner pastes it to knows what the values were seen at.
+package struct TuningReadouts {
+    package struct Size: Equatable {
+        package var width: Int
+        package var height: Int
+        package var text: String { "\(width)×\(height)" }
+
+        package init(width: Int, height: Int) {
+            self.width = width
+            self.height = height
+        }
+    }
+
+    package var frames: FrameStats.Summary?
+    /// The screen's frame interval.
+    package var nominalSeconds: Double
+    package var gpuSeconds: Double?
+    package var particles: Int
+    /// Why fewer particles are drawn than were chosen (`VisualizerModel.particleNote`).
+    package var particleNote: String? = nil
+    package var sceneSize: Size?
+    package var drawableSize: Size?
+    package var headroom: Double
+    package var timestep: TimestepMode
+    package var stepSeconds: Double
+    package var features: LiveFeatures
+    /// The share of the sphere's cells holding particles (ADR 0246), nil before the first
+    /// count.
+    package var occupancy: Double?
+    /// The director's readout (ADR 0246) as its lines, nil with it off.
+    package var director: [String]?
+    package var gpuName: String
+    package var system: String
+
+    package init(
+        frames: FrameStats.Summary? = nil, nominalSeconds: Double, gpuSeconds: Double? = nil,
+        particles: Int, particleNote: String? = nil, sceneSize: Size? = nil,
+        drawableSize: Size? = nil, headroom: Double, timestep: TimestepMode, stepSeconds: Double,
+        features: LiveFeatures, occupancy: Double? = nil, director: [String]? = nil,
+        gpuName: String, system: String
+    ) {
+        self.frames = frames
+        self.nominalSeconds = nominalSeconds
+        self.gpuSeconds = gpuSeconds
+        self.particles = particles
+        self.particleNote = particleNote
+        self.sceneSize = sceneSize
+        self.drawableSize = drawableSize
+        self.headroom = headroom
+        self.timestep = timestep
+        self.stepSeconds = stepSeconds
+        self.features = features
+        self.occupancy = occupancy
+        self.director = director
+        self.gpuName = gpuName
+        self.system = system
+    }
+
+    /// "1,250,000 particles", with why when it isn't the count chosen.
+    static func particlesText(_ particles: Int, note: String?) -> String {
+        "\(particles.formatted()) particles" + (note.map { " (\($0))" } ?? "")
+    }
+
+    private var particlesText: String { Self.particlesText(particles, note: particleNote) }
+
+    private static func ms(_ seconds: Double?) -> String {
+        seconds.map { String(format: "%.2f ms", $0 * 1000) } ?? "– ms"
+    }
+
+    private var occupied: String {
+        occupancy.map { String(format: "%.0f%%", $0 * 100) } ?? "–"
+    }
+
+    private var fps: String {
+        guard let frames, frames.averageSeconds > 0 else { return "– fps" }
+        return String(format: "%.1f fps", 1 / frames.averageSeconds)
+    }
+
+    /// The panel's readout lines.
+    package var lines: [String] {
+        [
+            "\(fps)  avg \(Self.ms(frames?.averageSeconds))  worst \(Self.ms(frames?.worstSeconds))"
+                + "  spread \(Self.ms(frames?.spreadSeconds))",
+            "GPU \(Self.ms(gpuSeconds))  \(particlesText)  step \(timestep.rawValue)"
+                + " \(Self.ms(stepSeconds)) of \(Self.ms(nominalSeconds))",
+            "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
+                + String(format: "%.2f", headroom),
+            (features.isTapped ? "audio tapped" : "nothing tapped") + "  occupancy \(occupied)",
+        ]
+            + (director.map { ["director " + $0[0]] + $0.dropFirst().map { "  " + $0 } } ?? [
+                "director off"
+            ])
+    }
+
+    /// The readouts as one comment line of the settings text.
+    package var summary: String {
+        "# \(fps), worst \(Self.ms(frames?.worstSeconds)), spread \(Self.ms(frames?.spreadSeconds)),"
+            + " GPU \(Self.ms(gpuSeconds)), \(particlesText),"
+            + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
+            + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
+            + " occupancy \(occupied), director \(director?.joined(separator: "  ") ?? "off"),"
+            + " \(gpuName), \(system)"
+    }
+}

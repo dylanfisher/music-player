@@ -1,4 +1,5 @@
 import AppKit
+import Choreography
 
 /// The director's log in the tuning panel (ADR 0247): a scrolling text view that follows the
 /// end unless the owner scrolled up. New lines are appended and the lines the ring dropped

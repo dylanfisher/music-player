@@ -8,6 +8,7 @@ import Metal
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The director over a real track (ADR 0248): `VISUALIZER_TRACK` names an audio file, which

@@ -3,6 +3,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The swarm's kernels and functions (ADR 0259), run on their own: the shaders' source with
@@ -208,7 +209,7 @@ struct SwarmHarness {
     /// The world position of cell `(x, y, z)`'s center.
     static func world(_ x: Int, _ y: Int, _ z: Int) -> SIMD3<Float> {
         ((SIMD3(Float(x), Float(y), Float(z)) + 0.5) / Float(cells) * 2 - 1)
-            * FlockRenderer.gridHalfWidth
+            * FlockSpace.gridHalfWidth
     }
 }
 

@@ -191,6 +191,14 @@ let package = Package(
             path: "Sources/Core/Analysis",
             swiftSettings: strictSwift
         ),
+        // The visualizer's director and everything it decides, with no Metal and no AppKit, so
+        // its tests take no GPU lock (ADR 0272).
+        .target(
+            name: "Choreography",
+            dependencies: ["Analysis", "Log", "Playback"],
+            path: "Sources/Core/Choreography",
+            swiftSettings: strictSwift
+        ),
         .target(
             name: "Discogs",
             dependencies: [
@@ -293,7 +301,9 @@ let package = Package(
         ),
         .target(
             name: "Visualizer",
-            dependencies: ["Analysis", "Log", "Playback", "SleepAssertion", "WindowPlacement"],
+            dependencies: [
+                "Analysis", "Choreography", "Log", "Playback", "SleepAssertion", "WindowPlacement",
+            ],
             path: "Sources/Features/Visualizer",
             swiftSettings: strictSwift
         ),
@@ -324,8 +334,8 @@ let package = Package(
         .executableTarget(
             name: "MusicPlayer",
             dependencies: [
-                "Analysis", "Artwork", "CommandLineErrors", "Commands", "Discogs", "DiscogsTagger",
-                "DisplayText",
+                "Analysis", "Artwork", "Choreography", "CommandLineErrors", "Commands", "Discogs",
+                "DiscogsTagger", "DisplayText",
                 "Downloads", "HALOutput", "KeyChord", "Library",
                 "LibraryBrowser", "LocalNetwork", "LocalSocket", "Log", "Metadata", "NowPlaying",
                 "Playback", "PlaylistEditor", "QueueView", "Palette", "Receiver", "Recommendations",
@@ -430,6 +440,11 @@ let package = Package(
         .testTarget(
             name: "BenchTests",
             dependencies: ["Bench"],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
+            name: "ChoreographyTests",
+            dependencies: ["Analysis", "Choreography", "Playback"],
             swiftSettings: strictSwift
         ),
         .testTarget(
@@ -610,8 +625,8 @@ let package = Package(
         .testTarget(
             name: "VisualizerTests",
             dependencies: [
-                "Analysis", "Fixtures", "HALOutput", "Metadata", "Playback", "SleepAssertion",
-                "Visualizer",
+                "Analysis", "Choreography", "Fixtures", "HALOutput", "Metadata", "Playback",
+                "SleepAssertion", "Visualizer",
             ],
             // The performance lane's baseline, read and written by its path, not bundled.
             exclude: ["Fixtures"],

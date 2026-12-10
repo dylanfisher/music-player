@@ -3,6 +3,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The lines drawn in tiles, when their lists are too short for a frame (ADR 0251).

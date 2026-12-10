@@ -2,6 +2,7 @@ import Metal
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The line tiles' kernels run on particles placed in pixels, with the uniforms as the flock

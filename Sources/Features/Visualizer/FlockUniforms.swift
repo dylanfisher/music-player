@@ -1,3 +1,4 @@
+import Choreography
 import simd
 
 /// What every flock shader reads each frame, passed with `setBytes`. `FlockShaders` declares

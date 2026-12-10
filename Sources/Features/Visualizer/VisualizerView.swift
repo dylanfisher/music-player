@@ -1,5 +1,6 @@
 import Analysis
 import AppKit
+import Choreography
 import MetalKit
 import QuartzCore
 

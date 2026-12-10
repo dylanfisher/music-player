@@ -1,4 +1,5 @@
 import AppKit
+import Choreography
 import WindowPlacement
 
 /// Visualizer Tuning (ADR 0245): a floating panel that doesn't take the app's focus, so the

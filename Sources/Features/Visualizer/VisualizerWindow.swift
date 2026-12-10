@@ -1,4 +1,5 @@
 import AppKit
+import Choreography
 import Playback
 import SleepAssertion
 import WindowPlacement

@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import simd
 
 /// The color expansion's uniforms (ADR 0258): what turns the wash to white into color, the

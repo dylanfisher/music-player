@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 
+@testable import Choreography
 @testable import Visualizer
 
 /// The log view appends new lines and keeps the owner's scroll position and selection when

@@ -3,6 +3,7 @@ import Metal
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// Light that holds (ADR 0252): the ceiling on white, trails that leave after a change of track

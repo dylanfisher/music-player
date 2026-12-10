@@ -1,3 +1,5 @@
+import Choreography
+
 /// The flock's drawing passes, the second half of `FlockShaders.source`: the particles as
 /// lines or sprites, the slow trails, the trail's fade and the last pass to the screen
 /// (ADR 0244).

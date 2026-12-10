@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import Log
 import Metal
 import simd
@@ -206,7 +207,7 @@ extension FlockRenderer {
         uniforms.order = SIMD4(
             directed(.swarmJitter, swarm.noise), swarm.alignment - 1, t.float(.kickRipples),
             t.float(.rippleSpeed))
-        let cellWidth = 2 * Self.gridHalfWidth / Float(Self.gridCells)
+        let cellWidth = 2 * FlockSpace.gridHalfWidth / Float(Self.gridCells)
         let slimeSeconds = max(swarm.slimeSeconds, 0.05)
         uniforms.wave = SIMD4(
             directed(.excitationWaves, 1), t.float(.rippleSpeed) / cellWidth,

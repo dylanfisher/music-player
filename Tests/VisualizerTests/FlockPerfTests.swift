@@ -4,6 +4,7 @@ import QuartzCore
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The cost of a frame, pass by pass (ADR 0251): at each particle count and scene size, in

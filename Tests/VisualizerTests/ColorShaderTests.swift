@@ -3,6 +3,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// What the shaders do with the color expansion (ADR 0258): the harmonies, heat turned to

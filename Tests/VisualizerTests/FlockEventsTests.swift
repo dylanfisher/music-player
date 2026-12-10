@@ -4,6 +4,7 @@ import Testing
 import simd
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The shocks, bursts, comets and spread (ADR 0246): their bookkeeping on the CPU, and what
@@ -50,191 +51,6 @@ import simd
         values.reduce(0, +) / Float(max(values.count, 1))
     }
 
-    // MARK: On the CPU
-
-    @Test func aShockWidensAtItsSpeedAndEndsAtItsReach() {
-        let tuning = TuningValues()
-        var events = FlockEvents()
-        events.advance(dt: 0, tuning: tuning)
-        events.startShock(at: SIMD3(0.1, 0, 0), size: 1)
-        events.advance(dt: 0.25, tuning: tuning)
-        let shock = events.shapes.shocks[0]
-        #expect(abs(shock.center.w - 0.25 * tuning.float(.shockSpeed)) < 1e-5)
-        #expect(shock.center.x == 0.1)
-        #expect(shock.shape.x > 0 && shock.shape.z > 0 && shock.shape.z < 1)
-        let life = tuning.float(.shockReach) / tuning.float(.shockSpeed)
-        events.advance(dt: life, tuning: tuning)
-        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
-    }
-
-    @Test func aFullArrayReplacesTheShockWithLeastLeft() {
-        let tuning = TuningValues()
-        var events = FlockEvents()
-        events.advance(dt: 0, tuning: tuning)
-        for index in 0..<FlockEvents.shockCount {
-            events.startShock(at: SIMD3(Float(index), 0, 0), size: index == 2 ? 0.2 : 1)
-        }
-        events.startShock(at: SIMD3(9, 0, 0), size: 1)
-        let centers = events.shapes.shocks.map(\.center.x)
-        #expect(centers.contains(9))
-        #expect(!centers.contains(2))
-        #expect(centers.count == FlockEvents.shockCount)
-    }
-
-    /// Each rise of an onset starts a shock at each of its orbs, the mid and high ones weaker;
-    /// a falling onset, or one that rose during a step of zero, starts none.
-    @Test func anOnsetRiseStartsAShockAtItsOrbs() {
-        let tuning = TuningValues()
-        var orbs = Orbs()
-        orbs.update(Self.quiet, at: 3)
-        var events = FlockEvents()
-        events.advance(dt: Self.step, tuning: tuning)
-        events.follow(onsets: .zero, isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        var started = events.shapes.shocks.filter { $0 != .none }
-        #expect(started.count == 1)
-        #expect(started.first?.center.x == orbs.orbs[0].center.x)
-        events.follow(onsets: SIMD3(0.4, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(0.4, 1, 0), isTapped: true, orbs: orbs, dt: 0)
-        #expect(events.shapes.shocks.filter { $0 != .none }.count == 1)
-        events.follow(onsets: SIMD3(0.4, 1, 1), isTapped: true, orbs: orbs, dt: Self.step)
-        started = events.shapes.shocks.filter { $0 != .none }
-        // The high onset's orb, and nothing for the mid one, which rose while paused.
-        #expect(started.count == 2)
-        #expect(started[1].shape.z < started[0].shape.z)
-    }
-
-    /// The first step with something tapped only notes the onsets: a pulse still decaying from
-    /// before isn't a new onset.
-    @Test func theFirstTappedStepStartsNoShock() {
-        var orbs = Orbs()
-        orbs.update(Self.quiet, at: 3)
-        var events = FlockEvents()
-        events.advance(dt: Self.step, tuning: TuningValues())
-        events.follow(onsets: SIMD3(0.9, 0.9, 0.9), isTapped: true, orbs: orbs, dt: Self.step)
-        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
-        events.follow(onsets: .zero, isTapped: false, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(0.9, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
-    }
-
-    /// A retrigger while the pulse is still high is the same hit.
-    @Test func aRetriggerSoonAfterAnOnsetStartsNoSecondShock() {
-        var orbs = Orbs()
-        orbs.update(Self.quiet, at: 3)
-        var events = FlockEvents()
-        events.advance(dt: Self.step, tuning: TuningValues())
-        events.follow(onsets: .zero, isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(0.6, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        #expect(events.shapes.shocks.filter { $0 != .none }.count == 1)
-        events.follow(onsets: SIMD3(0.1, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        events.follow(onsets: SIMD3(1, 0, 0), isTapped: true, orbs: orbs, dt: Self.step)
-        #expect(events.shapes.shocks.filter { $0 != .none }.count == 2)
-    }
-
-    @Test func theScatterEasesFromOneToZeroOverItsTime() {
-        let tuning = TuningValues()
-        var events = FlockEvents()
-        events.advance(dt: 0, tuning: tuning)
-        #expect(events.scatter == 0)
-        events.startBurst(size: 1)
-        #expect(events.scatter == 1)
-        let seconds = tuning.float(.burstSeconds)
-        var last: Float = 1
-        for _ in 0..<10 {
-            events.advance(dt: seconds / 10 - 1e-4, tuning: tuning)
-            #expect(events.scatter < last)
-            last = events.scatter
-        }
-        events.advance(dt: 1e-2, tuning: tuning)
-        #expect(events.scatter == 0)
-    }
-
-    /// A running event keeps the values it started with (rule 3): the director moving its
-    /// values while a burst, a shock and a comet run changes none of them.
-    @Test func aRunningEventKeepsTheValuesItStartedWith() {
-        let start = TuningValues()
-        var moved = start
-        moved[.burstSeconds] = start[.burstSeconds] / 3
-        moved[.shockSpeed] = start[.shockSpeed] * 2
-        moved[.shockWidth] = start[.shockWidth] * 2
-        moved[.shockReach] = start[.shockReach] / 2
-        moved[.shockKick] = start[.shockKick] * 2
-        moved[.cometSeconds] = start[.cometSeconds] / 2
-        moved[.cometRadius] = start[.cometRadius] * 2
-        func run(_ later: TuningValues) -> [(Float, FlockEvents.Shapes)] {
-            var events = FlockEvents()
-            events.advance(dt: 0, tuning: start)
-            events.startBurst(size: 1)
-            events.startShock(at: SIMD3(0.2, 0, 0), size: 1)
-            events.startComet(size: 1)
-            var out: [(Float, FlockEvents.Shapes)] = []
-            for _ in 0..<90 {
-                events.advance(dt: Self.step, tuning: later)
-                out.append((events.scatter, events.shapes))
-            }
-            return out
-        }
-        let kept = run(start)
-        let changed = run(moved)
-        for (index, (a, b)) in zip(kept, changed).enumerated() {
-            #expect(a.0 == b.0, "scatter at frame \(index): \(a.0) against \(b.0)")
-            #expect(a.1.shocks == b.1.shocks, "shocks at frame \(index)")
-            #expect(a.1.comets == b.1.comets, "comets at frame \(index)")
-        }
-    }
-
-    /// A takeover's bar shake never replaces a burst already running, or starting this step.
-    @Test func aShakeKeepsTheDirectorsBurst() {
-        let tuning = TuningValues()
-        var events = FlockEvents()
-        events.advance(dt: 0, tuning: tuning)
-        events.startBurst(size: 1)
-        events.advance(dt: 0.5, tuning: tuning)
-        let scatter = events.scatter
-        let shocks = events.shapes.shocks
-        events.startShake(size: 0.3)
-        #expect(events.scatter == scatter && events.shapes.shocks == shocks)
-        // Alone it shakes, and a second shake restarts the first.
-        var alone = FlockEvents()
-        alone.advance(dt: 0, tuning: tuning)
-        alone.startShake(size: 0.3)
-        #expect(alone.scatter == 0.3)
-        // Once the burst's scatter has ended, a shake evicts no one else's shock; its scatter
-        // still shakes the flock.
-        var full = FlockEvents()
-        full.advance(dt: 0, tuning: tuning)
-        full.startBurst(size: 0.2)
-        full.advance(dt: tuning.float(.burstSeconds) + 0.01, tuning: tuning)
-        #expect(full.scatter == 0)
-        for _ in 0..<FlockEvents.shockCount { full.startShock(at: .zero, size: 3) }
-        full.advance(dt: 0.1, tuning: tuning)
-        let held = full.shapes.shocks
-        #expect(held.allSatisfy { $0 != .none }, "a shock ended before the shake")
-        full.startShake(size: 0.3)
-        #expect(full.shapes.shocks == held && full.scatter == 0.3)
-    }
-
-    /// A parting shock takes only free slots and other parting shocks' slots.
-    @Test func aPartingShockNeverEvictsADropsShock() {
-        let tuning = TuningValues()
-        var events = FlockEvents()
-        events.advance(dt: 0, tuning: tuning)
-        for _ in 0..<FlockEvents.shockCount { events.startShock(at: .zero, size: 0.1) }
-        let before = events.shapes.shocks
-        events.startPart(size: 1)
-        #expect(events.shapes.shocks == before)
-        var mixed = FlockEvents()
-        mixed.advance(dt: 0, tuning: tuning)
-        mixed.startShock(at: .zero, size: 0.1)
-        for _ in 0..<(FlockEvents.shockCount + 3) { mixed.startPart(size: 1) }
-        let shocks = mixed.shapes.shocks
-        #expect(shocks.allSatisfy { $0 != .none })
-        #expect(shocks.contains { $0.center.x == 0 && $0.center.y == 0 && $0.center.z == 0 })
-    }
-
     @Test func aCometCrossesInItsTime() throws {
         let tuning = TuningValues()
         var events = FlockEvents()
@@ -250,15 +66,13 @@ import simd
         let after = try #require(events.shapes.comets.first { $0 != .none })
         #expect(after.shape.y == 0 && after.direction.w == 0)
         #expect(after.swirl.x > 0.9 * tuning.float(.cometSpin))
-        #expect(after.swirl.y > 2 * FlockRenderer.gridHalfWidth * 0.99)
+        #expect(after.swirl.y > 2 * FlockSpace.gridHalfWidth * 0.99)
         events.advance(dt: tuning.float(.cometSpinSeconds) / 2, tuning: tuning)
         let fading = try #require(events.shapes.comets.first { $0 != .none })
         #expect(abs(fading.swirl.x - tuning.float(.cometSpin) / 2) < 0.05)
         events.advance(dt: tuning.float(.cometSpinSeconds) / 2, tuning: tuning)
         #expect(events.shapes.comets.allSatisfy { $0 == .none })
     }
-
-    // MARK: On the GPU
 
     /// A shock from the low orb, where particles gather, moves outward the particles its
     /// shell has passed, and leaves those it hasn't reached where they'd be without it; and
@@ -407,8 +221,6 @@ import simd
         #expect(share > 0 && share <= 1)
         #expect(abs(share - (try renderer.readOccupancy())) < 1e-6)
     }
-
-    // MARK: Light and the director
 
     /// The light a frame of `renderer` adds up to, drawn with no step.
     private func frameLight(_ renderer: FlockRenderer) throws -> Float {

@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import simd
 
 /// The uniforms of a frame: the director's step, the orbs, the events and the camera, turned
@@ -71,7 +72,7 @@ extension FlockRenderer {
                 (target - occupancyLight) * (1 - exp(-dt / Self.occupancyLightSeconds))
         }
         let cells = Float(Self.gridCells)
-        let cellWidth = 2 * Self.gridHalfWidth / cells
+        let cellWidth = 2 * FlockSpace.gridHalfWidth / cells
         let sphereCells =
             4 / 3 * Float.pi * Self.sphereRadius * Self.sphereRadius * Self.sphereRadius
             / (cellWidth * cellWidth * cellWidth)
@@ -141,7 +142,7 @@ extension FlockRenderer {
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
         let distance = eyeDistance ?? framed.distance
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
-        cameraAlong = simd_dot(camera.back, Self.formationAxis(look.geometry.axis))
+        cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
         let viewProjection = camera.viewProjection(
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))
@@ -186,7 +187,7 @@ extension FlockRenderer {
             * Self.ringsGive(
                 occupancy: occupancy, clumped: base.float(.clumpOccupancy), rings: shape.rings)
         var uniforms = FlockUniforms(
-            grid: SIMD4(cells, Float(Self.atlasColumns), Self.gridHalfWidth, count),
+            grid: SIMD4(cells, Float(Self.atlasColumns), FlockSpace.gridHalfWidth, count),
             steer: SIMD4(
                 t.float(.alignment) * loose, t.float(.cohesion) * loose, settle,
                 t.float(.flowStrength)),
@@ -242,7 +243,7 @@ extension FlockRenderer {
             fold: SIMD4(
                 shape.mirror * ambience.mirror, Float(geometry.planes), Float(geometry.turns),
                 geometry.spacing),
-            axis: SIMD4(Self.formationAxis(geometry.axis), takeover),
+            axis: SIMD4(FlockSpace.formationAxis(geometry.axis), takeover),
             stir: SIMD4(
                 look.selfStir,
                 min(
@@ -345,7 +346,7 @@ extension FlockRenderer {
         of center: SIMD4<Float>, _ viewProjection: simd_float4x4, width: Float, height: Float
     ) -> SIMD3<Float> {
         let clip = viewProjection * SIMD4(center.x, center.y, center.z, 1)
-        guard clip.w > nearPlane else { return .zero }
+        guard clip.w > FlockCamera.nearPlane else { return .zero }
         // Row 1 of viewProjection is `(1 / tan(fovY / 2)) * cameraUp`; its length is the
         // vertical projection scale at every orientation, including overhead and inverted.
         let yScale = simd_length(

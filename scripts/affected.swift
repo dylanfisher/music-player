@@ -6,6 +6,8 @@
 // test, unless `readByTests` names it.
 //
 //   swift scripts/affected.swift            the affected test targets, or `all`
+//   swift scripts/affected.swift --changed  the same, for `./scripts/test --changed`, without
+//                                           the test targets `changedSkips` keeps out
 //   swift scripts/affected.swift --inputs   every path a test can read, as git pathspecs
 //
 // Exits 1 for a path under Sources or Tests that is in no target's folder: a file there that no
@@ -21,6 +23,11 @@ let shared: Set<String> = [
 /// Files outside every target's folder that a test reads, with the test target that reads them.
 let readByTests: [String: String] = ["docs/plan.md": "BenchTests"]
 
+/// With `--changed`, a test target here isn't picked for a change it reaches only through the
+/// targets named: its tests wait for the GPU lock, and the change's own test target covers it
+/// until the full gate runs them all (ADR 0272).
+let changedSkips: [String: Set<String>] = ["VisualizerTests": ["Choreography"]]
+
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write("affected: \(message)\n".data(using: .utf8)!)
     exit(1)
@@ -32,7 +39,10 @@ if CommandLine.arguments.dropFirst() == ["--inputs"] {
     )
     exit(0)
 }
-guard CommandLine.arguments.count == 1 else { fail("usage: affected.swift [--inputs]") }
+let changed = CommandLine.arguments.dropFirst() == ["--changed"]
+guard CommandLine.arguments.count == 1 || changed else {
+    fail("usage: affected.swift [--changed | --inputs]")
+}
 
 var paths: [String] = []
 while let line = readLine() {
@@ -83,14 +93,20 @@ for path in paths {
     hit.insert(owner)
 }
 
-/// Whether `target` is in `hit` or depends on a target that is, through any chain.
-var reaches: [String: Bool] = [:]
-func reachesHit(_ target: String) -> Bool {
-    if let known = reaches[target] { return known }
-    let result =
-        hit.contains(target) || dependencies[target, default: []].contains(where: reachesHit)
-    reaches[target] = result
-    return result
+/// Whether `target` is in `hit` or depends on a target that is, through any chain that passes
+/// through none of `skipped`.
+func reachesHit(_ target: String, skipping skipped: Set<String>) -> Bool {
+    var seen: Set<String> = []
+    var queue = [target]
+    while let next = queue.popLast() {
+        guard !skipped.contains(next), seen.insert(next).inserted else { continue }
+        if hit.contains(next) { return true }
+        queue.append(contentsOf: dependencies[next, default: []])
+    }
+    return false
 }
 
-for test in tests.sorted() where reachesHit(test) { print(test) }
+for test in tests.sorted()
+where reachesHit(test, skipping: changed ? changedSkips[test, default: []] : []) {
+    print(test)
+}

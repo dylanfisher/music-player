@@ -3,6 +3,7 @@ import HALOutput
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import Visualizer
 
 /// The struck notes over real tracks (ADR 0253): `VISUALIZER_NOTES` names audio files,
