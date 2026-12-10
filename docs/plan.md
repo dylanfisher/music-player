@@ -1417,15 +1417,21 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               test them on.**
               - **Corpus tracks for what the corpus lacks.** Of the 21 tracks only Caspa's
                 "Louder" and Goldie's "Inner City Life" are breaks and bass music, so the
-                items above, and these, would ship unmeasured on real music. The owner picks 5
-                or 6 more, `scripts/visualizer-corpus copy` copies them and the manifest says
-                why each is in. Candidates from the index's styles, none listened to yet:
-                Burial's "Archangel" (2-step, vinyl crackle, a large reverb), an Ed Rush &
-                Optical track (a Reese bass), a Daft Punk or Justice track (sidechain
-                pumping), a trance track with a gated pad, a dub techno track (a long reverb
-                tail), and a DJ mix stored as one file. The library has no reggaeton and
-                almost no trap, so dembow and the 808 are tested on generated audio only
-                unless the owner adds a track.
+                items above, and these, would ship unmeasured on real music. The owner
+                confirmed, `scripts/visualizer-corpus copy` copies them and the manifest says
+                why each is in: Burial's "Archangel" (2-step, vinyl crackle, a large reverb),
+                Ed Rush & Optical's "Mystery Machine" (a Reese bass), Daft Punk's "One More
+                Time" (sidechain pumping), Kaito's "Release Your Body" (trance; its gated pad
+                is unverified), Basic Channel's "Quadrant Dub I" (a long reverb tail),
+                "Fabriclive 82" tracks 2 and 3 (a drum and bass mix cut into tracks, so a
+                join between them), and Richie Hawtin's "DE9: Closer to the Edit" tracks 3 to
+                6 (a techno mix cut into tracks: three joins in 4.6 minutes, one track of
+                29 s). Left out: a DJ mix stored as one file. Excision's 92-minute
+                "Shambhala 2009" would double a full timeline's wall time, which the longest
+                track sets, and cutting it to its joins would make the copy write a new file
+                where it only copies; the generated one-file mix with two tempos tests that
+                case. The library has no reggaeton and almost no trap, so dembow and the 808
+                are tested on generated audio only unless the owner adds a track.
               - **Volume pulsing in time with the beat**, one measure for a family: each
                 band's level folded over the beat, giving the depth, the rate in beats and
                 which bands duck. Sidechain pumping (the pads and bass ducking under each
