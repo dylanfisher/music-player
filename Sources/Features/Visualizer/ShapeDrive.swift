@@ -51,6 +51,11 @@ struct ShapeDrive {
     /// A variant crossfade's beats, and its seconds with no tempo locked.
     static let fadeBeats: Float = 2
     static let fadeSeconds: Float = 1
+    /// A retie a change of look interrupts finishes in this long at most, and the incoming
+    /// shape then rises at most this much a second, so no weight moves 0.05 in a frame at 60
+    /// fps.
+    static let finishSeconds: Float = 0.8
+    static let riseRate: Float = 2.4
     /// The spin's rate at rest and the mids' addition, in radians a second, and the share of it
     /// a Möbius strip keeps.
     static let restingSpin: Float = 0.1
@@ -66,6 +71,8 @@ struct ShapeDrive {
         var to: Float
         var progress: Float = 0
         var seconds: Float
+        /// A change of look came during it, so it finishes within `finishSeconds`.
+        var finishing = false
     }
 
     private(set) var phase = 0.0
@@ -79,17 +86,25 @@ struct ShapeDrive {
     private var variants: [ShapeKind: Float] = [:]
     private var fade: Fade?
     private var formation: Formation?
+    /// The mix of the last frame, whose shapes keep their variants.
+    private var shown = ShapeMix()
+    /// The most a shape other than `exempt`, the retied one, may weigh while a retie that a
+    /// change of look interrupted finishes, rising after it: the shader has two slots, and
+    /// three entries would drop one at once.
+    private var cap: Float = 1
+    private var exempt: ShapeKind?
 
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0260_5EED)
     }
 
-    /// A new track: everything starts over, the draws from `seed`, or with none where they
-    /// were, as the director's other picks do.
+    /// A new track: the draws start over from `seed`, or with none go on, as the director's
+    /// other picks do. Nothing else does, since a shape still showing would jump: the phase,
+    /// spin, twist and rates ease on from where they are, a retie finishes, and a shape keeps
+    /// its variant until it is gone; the next look of a shape not showing draws its own.
     mutating func startTrack(seed: UInt32?) {
-        let random = self.random
-        self = ShapeDrive(seed: seed ?? 1)
-        if seed == nil { self.random = random }
+        if let seed { random = SeededRandom(seed: seed ^ 0x0260_5EED) }
+        formation = nil
     }
 
     /// The variant drawn for `kind`, nil before one is.
@@ -132,17 +147,30 @@ struct ShapeDrive {
             drawVariant(for: moment.formation.shapeKind)
         }
         retie(moment, started: started, look: look)
+        let others = [look.first, look.second].contains {
+            $0.kind != .none && $0.weight > 0 && $0.kind != fade?.kind
+        }
         if var running = fade {
-            running.progress = min(running.progress + dt / running.seconds, 1)
+            if started || others {
+                running.finishing = true
+                (cap, exempt) = (0, running.kind)
+            }
+            let seconds =
+                running.finishing ? min(running.seconds, Self.finishSeconds) : running.seconds
+            running.progress = min(running.progress + dt / seconds, 1)
             if running.progress >= 1 {
                 variants[running.kind] = running.to
                 fade = nil
             } else {
                 fade = running
             }
+        } else {
+            cap = min(cap + Self.riseRate * dt, 1)
+            if cap >= 1 { exempt = nil }
         }
         var entries: [ShapeMix.Entry] = []
-        for entry in [look.first, look.second] where entry.kind != .none {
+        for var entry in [look.first, look.second] where entry.kind != .none {
+            if entry.kind != exempt { entry.weight = min(entry.weight, cap) }
             if let fade, fade.kind == entry.kind {
                 let x = fade.progress * fade.progress * (3 - 2 * fade.progress)
                 entries.append(
@@ -157,13 +185,14 @@ struct ShapeDrive {
                         weight: entry.weight))
             }
         }
+        shown = ShapeMix(strongestOf: entries)
         // The Möbius strip turns by half the spin, so the spin wraps at two turns, where every
         // shape is where it started.
         return Frame(
             params: SIMD4(
                 Float(phase.truncatingRemainder(dividingBy: 2 * .pi)), twist, pump,
                 Float(spin.truncatingRemainder(dividingBy: 4 * .pi))),
-            mix: ShapeMix(strongestOf: entries))
+            mix: shown)
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the
@@ -178,11 +207,13 @@ struct ShapeDrive {
         }
     }
 
-    /// Draws `kind`'s variant for a look that starts, unless a retie of it is still running,
-    /// which ends on its own variant.
+    /// Draws `kind`'s variant for a look that starts, unless the shape is still showing, from
+    /// the last look or the last track, or a retie of it is running, which ends on its own.
     private mutating func drawVariant(for kind: ShapeKind) {
         let choices = Self.variants(of: kind)
-        guard !choices.isEmpty, fade?.kind != kind else { return }
+        guard !choices.isEmpty, fade?.kind != kind,
+            !(shown.first.kind == kind || shown.second.kind == kind)
+        else { return }
         variants[kind] = random.pick(from: choices, avoiding: nil)
     }
 

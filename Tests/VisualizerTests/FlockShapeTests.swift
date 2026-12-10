@@ -232,6 +232,31 @@ import simd
         #expect(weights(depth: 1) == .zero, "\(kind)")
     }
 
+    /// Switching the director on or off hands the shapes' drive across: the phase and spin go
+    /// on, and the torus knot keeps the variant it had.
+    @Test func switchingTheDirectorHandsTheShapesOn() throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .torusKnot)!)
+        var last: FlockUniforms?
+        var knot: Float?
+        for frame in 0..<900 {
+            // On for 5 s, off for 5 s, on again.
+            let on = (frame / 300) % 2 == 0
+            made.tuning[.director] = on ? 1 : 0
+            let now = made.makeUniforms(
+                .untapped, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+            let drive = on ? made.director.shapes : made.restingShapes
+            if frame % 300 == 0, frame > 0 { #expect(drive.variant(of: .torusKnot) == knot) }
+            knot = drive.variant(of: .torusKnot)
+            if let last {
+                let step = abs(now.shapeParams - last.shapeParams)
+                #expect(step.x < 0.05 && step.w < 0.05, "frame \(frame): \(step)")
+            }
+            last = now
+        }
+        #expect(knot != nil)
+    }
+
     // MARK: Which looks the director picks
 
     /// The formations the director picks in `looks` for the traits, over `seeds` seeds.
@@ -437,15 +462,63 @@ import simd
         }
     }
 
-    @Test func aNewTrackStartsItOver() {
+    /// A new track eases on: a shape still showing keeps its phase, spin, twist and variant,
+    /// and the next shape not showing draws from the new seed as a fresh drive would.
+    @Test func aNewTrackEasesOnFromWhereItWas() {
         var drive = ShapeDrive(seed: 9)
-        let moment = ShapeDrive.Moment(
-            dt: 1.0 / 60, bpm: 130, isLocked: true, lowOnset: 1, mids: 1, formation: .helix)
-        for _ in 0..<300 { _ = drive.advance(moment, look: ShapeMix(.helix, variant: 2)) }
-        #expect(drive.phase > 0)
-        drive.startTrack(seed: 9)
-        #expect(drive.phase == 0 && drive.spin == 0 && drive.pump == 0 && !drive.isRetying)
-        #expect(drive.variant(of: .helix) == nil)
+        let look = ShapeMix(.helix, variant: 2)
+        var moment = ShapeDrive.Moment(
+            dt: 1.0 / 60, bpm: 130, isLocked: true, lowOnset: 1, mids: 1, drive: 1,
+            formation: .helix)
+        var before = ShapeDrive.Frame()
+        for _ in 0..<300 { before = drive.advance(moment, look: look) }
+        let strands = drive.variant(of: .helix)
+        drive.startTrack(seed: 21)
+        let after = drive.advance(moment, look: look)
+        #expect(abs(after.params.x - before.params.x) < 0.05, "\(before.params) \(after.params)")
+        #expect(abs(after.params.y - before.params.y) < 0.01)
+        #expect(abs(after.params.w - before.params.w) < 0.05)
+        #expect(after.mix == before.mix && drive.variant(of: .helix) == strands)
+        // The galaxy wasn't showing, so its arms are the new seed's first draw.
+        moment.formation = .galaxy
+        _ = drive.advance(moment, look: look.mixed(with: ShapeMix(.galaxy, variant: 3), 0.01))
+        var fresh = ShapeDrive(seed: 21)
+        _ = fresh.advance(moment, look: ShapeMix(.galaxy, variant: 3))
+        #expect(drive.variant(of: .galaxy) == fresh.variant(of: .galaxy))
+    }
+
+    /// The weight of each kind and variant in `mix`.
+    static func weights(_ mix: ShapeMix) -> [String: Float] {
+        var weights: [String: Float] = [:]
+        for entry in [mix.first, mix.second] where entry.kind != .none {
+            weights["\(entry.kind) \(entry.variant)", default: 0] += entry.weight
+        }
+        return weights
+    }
+
+    /// A change of look during a retie, whichever way it comes (a calm drift, the contrast, a
+    /// section of the map, a burst), moves no shape's weight 0.05 in a frame at 60 fps.
+    @Test(arguments: [10, 30, 50])
+    func aChangeOfLookDuringARetieMovesNoWeightAtOnce(_ at: Int) {
+        var drive = ShapeDrive(seed: 5)
+        let knot = ShapeMix(.torusKnot)
+        let galaxy = ShapeMix(.galaxy, variant: 3)
+        var moment = ShapeDrive.Moment(dt: 1.0 / 60, formation: .torusKnot)
+        var last = Self.weights(drive.advance(moment, look: knot).mix)
+        var most: Float = 0
+        for frame in 0..<240 {
+            moment.phraseDownbeat = frame == 0
+            // The look turns to a galaxy over 40 frames, `at` frames into the retie.
+            let share = min(max(Float(frame - at) / 40, 0), 1)
+            if frame >= at { moment.formation = .galaxy }
+            let now = Self.weights(drive.advance(moment, look: knot.mixed(with: galaxy, share)).mix)
+            for key in Set(now.keys).union(last.keys) {
+                most = max(most, abs((now[key] ?? 0) - (last[key] ?? 0)))
+            }
+            last = now
+        }
+        #expect(most < 0.05, "a weight moved \(most) in a frame")
+        #expect(!drive.isRetying && last == ["galaxy \(drive.variant(of: .galaxy)!)": 1])
     }
 
     /// The spin wraps where the Möbius strip, which turns by half of it, is back where it

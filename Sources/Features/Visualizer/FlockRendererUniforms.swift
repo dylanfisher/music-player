@@ -36,6 +36,8 @@ extension FlockRenderer {
             // until the next one.
             if !wasDirected {
                 director = Director(log: director.log)
+                // The shapes turn on from where the panel's were.
+                director.shapes = restingShapes
                 if let trackSeed { director.startTrack(track, seed: trackSeed) }
                 if let songMap { director.useMap(songMap) }
             }
@@ -43,6 +45,7 @@ extension FlockRenderer {
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
         } else {
+            if wasDirected { restingShapes = director.shapes }
             direction = nil
         }
         wasDirected = base.isOn(.director)

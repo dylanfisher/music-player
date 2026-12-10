@@ -60,6 +60,8 @@ in two waves: wave 1 builds the path and seven geometric shapes, wave 2 the audi
 `ShapeDrive` (`ShapeDrive.swift`) is what the music does to the shapes. The director owns one
 and steps it once a frame; with the director off the renderer's `restingShapes` steps one with
 no music, so the panel's fixed shape still turns slowly (phase at the unlocked rate, pump 0).
+Switching the director on hands the renderer's drive to the new director, and switching it
+off hands it back, so the phase, spin and variants go on across the switch.
 
 Its rates are fixed constants the music moves, not panel values (rule 7). Each shows one cue,
 the tempo, the build, the kick or the mids, and a wander on top would blur which; the shapes'
@@ -88,10 +90,17 @@ strength is Formation Pull, which the director already moves.
   `CameraCuts.afterBurstBeats` of a burst, during a macro-event, while the director's build is
   at `CameraCuts.preparing` or over, or while the look still eases in from another shape, since
   the shader has two slots. Helix strands and galaxy arms are drawn once per look, never retied.
-- A change of look during a retie lets it finish instead of snapping the new variant's share
-  back; a new look of the same kind during one keeps the variant it ends on.
-- `startTrack` resets all of it. A seek resets nothing: it moves the song's position, not the
-  picture, and the phase and spin have no relation to the position.
+- A change of look can come during a retie from a calm drift, the contrast, a section of the
+  map, a burst or a hand-picked look. The retie then finishes within 0.8 s
+  (`finishSeconds`), and until it has, the incoming shape weighs nothing: the shader has two
+  slots, and the three entries would otherwise drop the weakest at once (a step of 0.17 in a
+  frame was measured). After it the incoming shape's weight rises at most 2.4 a second
+  (`riseRate`) to the look's, so no weight moves 0.05 in a frame at 60 fps.
+- `startTrack` reseeds the draws and nothing else, since a shape still showing would jump: the
+  phase, spin, twist and their rates ease on, a retie finishes, and a shape showing keeps its
+  variant. A shape's next look draws from the new seed once it has gone from the picture (a
+  shape is drawn for only when it isn't in the last frame's mix). A seek resets nothing: it
+  moves the song's position, not the picture, and the phase and spin have no relation to it.
 - A pause's rest (`IdleSleep.apply`) eases the shapes out as it deepens, as it eases the whole
   look out in every rest but the clumps. The clumps rest keeps half the grid formations' pull,
   but the shapes are far thinner than the grid's planes and lines, and held under the clumps'
@@ -132,8 +141,6 @@ strength is Formation Pull, which the director already moves.
   only brings the helix to 0.12 R.
 - A variant crossfade on the GPU moves the particles' mean speed by at most 0.0022 a frame,
   against 0.012 for the same change made at once.
-- A change of look during a retie, possible only on a burst or a hand-picked look in those two
-  beats, can leave three entries for two slots; the weakest drops, a step of at most its weight.
 - GPU time, 1920x1080, the hard state, director on, mean (p95) of 240 frames:
 
   | | 1M | 2M |
