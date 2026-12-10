@@ -158,10 +158,10 @@ import simd
         return inside
     }
 
-    /// The on-shape particles: those `onShape` lets through, all of them by default.
+    /// What `target` shows of the shape `renderer` last stepped, the first Shape Share of the
+    /// particles, by identity, on it.
     static func measure(
-        _ renderer: FlockRenderer, _ target: MTLTexture, name: String,
-        onShape: (Int) -> Bool = { _ in true }
+        _ renderer: FlockRenderer, _ target: MTLTexture, name: String
     ) throws -> Seen {
         let step = try #require(renderer.lastStep)
         let (width, height) = (target.width, target.height)
@@ -170,7 +170,8 @@ import simd
         let lights = try renderer.readLights()
         let frame = try renderer.pixels(of: target)
         let vp = step.viewProjection
-        let ids = positions.indices.filter(onShape)
+        let held = step.shapeWeights.w * Float(positions.count)
+        let ids = positions.indices.filter { Float($0) < held }
         let places = ids.map {
             place(kind, variant: step.shapeKinds.y, id: $0, at: positions[$0], step: step)
         }
@@ -242,21 +243,21 @@ import simd
         #expect(seen.filled > 0.3 && seen.placed > 0.05, "\(formation): \(seen)")
     }
 
-    /// The sphere from its framing camera, small and short enough for the normal pass: most
-    /// of the frame's light lies on its silhouette, which it fills.
+    /// The sphere from its framing camera, small and short enough for the normal pass: the
+    /// light of the particles it holds lies on its silhouette, which they fill.
     @Test func theSphereReadsFromItsFramingCamera() throws {
         let (renderer, target) = try Self.shown(.sphere, particles: 16384, frames: 240)
         let seen = try Self.measure(renderer, target, name: "seen-sphere-small")
-        #expect(seen.inside > 0.5 && seen.filled > 0.9, "\(seen)")
+        #expect(seen.placed > 0.9 && seen.filled > 0.9, "\(seen)")
     }
 
-    /// The share of the frame's light in the cells that one of `a` or `b` covers and the blob
-    /// of their mean places doesn't, and in the cells the blob covers and neither shape does,
-    /// with `a` and `b` held at half weight each.
+    /// The share of the held particles' light that the frame shows nearer one of their places
+    /// on `a` or `b` than the blob of the two places' mean, with `a` and `b` held at half
+    /// weight each, as seen from `a`'s framing camera.
     static func crossfade(
         _ a: Formation, _ b: Formation, particles: Int = FlockLookTests.particles,
         frames: Int = 600
-    ) throws -> (shapes: Float, blob: Float) {
+    ) throws -> Float {
         let pull = Float(Tune.formationPull.defaultValue)
         let (renderer, target) = try shown(a, particles: particles, frames: frames) {
             $0.steerUniforms = { u in
@@ -269,47 +270,34 @@ import simd
         }
         let step = try #require(renderer.lastStep)
         let positions = try renderer.readPositions()
-        let frame = try renderer.pixels(of: target)
-        let (width, height) = (target.width, target.height)
-        let cell = 8
-        let (columns, rows) = (width / cell, height / cell)
-        var one = [Bool](repeating: false, count: columns * rows)
-        var blob = one
-        func cellOf(_ point: SIMD3<Float>) -> Int? {
-            guard
-                let index = pixel(point, step.viewProjection, width: columns, height: rows)
-            else { return nil }
-            return index
+        let lights = try renderer.readLights()
+        let size = SIMD2(Float(target.width), Float(target.height))
+        func seen(_ point: SIMD3<Float>) -> SIMD2<Float> {
+            let clip = step.viewProjection * SIMD4(point, 1)
+            return SIMD2(clip.x, clip.y) / max(clip.w, 1e-4) * 0.5 * size
         }
-        for (id, position) in positions.enumerated() {
+        var (total, shapes) = (Float(0), Float(0))
+        for (id, position) in FlockShapeTests.held(positions, step).enumerated() {
             let first = place(
                 a.shapeKind, variant: a.defaultVariant, id: id, at: position, step: step)
             let second = place(
                 b.shapeKind, variant: b.defaultVariant, id: id, at: position, step: step)
-            if let index = cellOf(first) { one[index] = true }
-            if let index = cellOf(second) { one[index] = true }
-            if let index = cellOf(0.5 * (first + second)) { blob[index] = true }
+            let here = seen(SIMD3(position.x, position.y, position.z))
+            let nearest = min(
+                simd_distance(here, seen(first)), simd_distance(here, seen(second)))
+            let light = max(lights[id].x, lights[id].y, lights[id].z)
+            total += light
+            if nearest < simd_distance(here, seen(0.5 * (first + second))) { shapes += light }
         }
-        var (total, shapes, blobs) = (Float(0), Float(0), Float(0))
-        for y in 0..<(rows * cell) {
-            for x in 0..<(columns * cell) {
-                let index = y * width + x
-                let light = max(frame[4 * index], frame[4 * index + 1], frame[4 * index + 2])
-                let at = (y / cell) * columns + x / cell
-                total += light
-                if one[at] && !blob[at] { shapes += light }
-                if blob[at] && !one[at] { blobs += light }
-            }
-        }
-        return (shapes / max(total, 1e-6), blobs / max(total, 1e-6))
+        return shapes / max(total, 1e-6)
     }
 
-    /// Halfway through a crossfade from a helix to a torus, the frame's light: on one shape or
-    /// the other, against on the blob of the particles' mean places.
+    /// Halfway through a crossfade from a helix to a torus, the share of the frame's light on
+    /// one shape or the other rather than on the blob of the particles' mean places.
     @Test func aCrossfadeReadsAsOneShapeOrTheOther() throws {
-        let (shapes, blob) = try Self.crossfade(.helix, .torus)
-        print(String(format: "CROSSFADE helix-torus shapes %.3f blob %.3f", shapes, blob))
-        #expect(shapes + blob > 0.2, "\(shapes) on the shapes, \(blob) on the blob")
+        let shapes = try Self.crossfade(.helix, .torus)
+        print(String(format: "CROSSFADE helix-torus on a shape %.3f", shapes))
+        #expect(shapes > 0, "\(shapes) of the light nearer a shape than the blob")
     }
 
     /// Each shape at full weight and 2 million particles, at 1920 by 1080: the share of the

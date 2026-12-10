@@ -63,6 +63,7 @@ enum FlockShaders {
             float4 shapeKinds;
             float4 shapeWeights;
             float4 shapeParams;
+            float4 shapeLook;
         };
 
         struct Orb {
@@ -689,8 +690,11 @@ enum FlockShaders {
             float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
-            // Cohesion where the flock is sparser than it settles at, separation where denser.
-            float pull = crowding > 0.0 ? u.steer.y : u.flock.x;
+            // Cohesion where the flock is sparser than it settles at, separation where denser;
+            // a particle held to a shape gives up its separation as the shape comes in, since
+            // a thin shape can't hold the density the flock settles at.
+            ShapeHold hold = shapeHold(p, identity, u);
+            float pull = crowding > 0.0 ? u.steer.y : u.flock.x * (1.0 - hold.bound * u.shapeLook.x);
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
             if (u.order.x > 0.0) steered += jitterOf(identity, u);
@@ -765,7 +769,7 @@ enum FlockShaders {
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered;
             acceleration += formationPull(p, pick, u);
-            acceleration += shapePull(p, identity, u);
+            acceleration += hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it.
             if (u.macro.x > 0.0) {
@@ -893,7 +897,7 @@ enum FlockShaders {
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
-            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs);
+            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light;
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)

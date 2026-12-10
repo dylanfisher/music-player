@@ -1,7 +1,8 @@
 /// The shape library's pull in Metal (ADR 0260), which `FlockShaders` puts beside the swarm's
-/// functions. One function serves every 99u formation: a spring from each particle to its own
-/// place on up to two shapes, by its index, at the weights in `u.shapeWeights`. At weight 0 it
-/// returns at once, so no shape costs anything while none is up.
+/// functions. One function serves every 99u formation: a spring from each particle of the Shape
+/// Share to its own place on up to two shapes, by its identity, at the weights in
+/// `u.shapeWeights`. At weight 0 it returns at once, so no shape costs anything while none is
+/// up.
 enum FlockFormationShaders {
     static let source = """
         constant float shapeTau = 6.2831853;
@@ -110,26 +111,40 @@ enum FlockFormationShaders {
             return d.x * a + d.y * b + d.z * c;
         }
 
-        // The pull of the shape library's formations (ADR 0260) on particle `id` at `p`, each
-        // of the mix's two shapes a spring at its weight.
-        static float3 shapePull(float3 p, uint id, constant FlockUniforms &u) {
-            if (u.shapeWeights.x == 0.0 && u.shapeWeights.y == 0.0) return float3(0.0);
+        // What the shape library does to one particle: the springs' pull to its places, how
+        // far it is bound to a shape (0 for a free one, whose separation stays whole), and what
+        // its light is multiplied by.
+        struct ShapeHold {
+            float3 pull;
+            float bound;
+            float light;
+        };
+
+        // The shape library's formations (ADR 0260) on particle `id` at `p`, each of the mix's
+        // two shapes a spring at its weight. Only the first Shape Share of the identities take
+        // a place: the R2 sequence's places of any first run of indices cover a shape evenly,
+        // so a share holds the shape whole, thinner, and the rest flock.
+        static ShapeHold shapeHold(float3 p, uint id, constant FlockUniforms &u) {
+            ShapeHold hold = {float3(0.0), 0.0, 1.0};
+            if (u.shapeWeights.x == 0.0 && u.shapeWeights.y == 0.0) return hold;
+            if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
-            float3 pull = float3(0.0);
             if (u.shapeWeights.x > 0.0) {
-                pull += u.shapeWeights.x * shapeDelta(uint(u.shapeKinds.x + 0.5), u.shapeKinds.y,
-                                                      p, h, a, b, c, u);
+                hold.pull += u.shapeWeights.x * shapeDelta(uint(u.shapeKinds.x + 0.5),
+                                                           u.shapeKinds.y, p, h, a, b, c, u);
             }
             if (u.shapeWeights.y > 0.0) {
-                pull += u.shapeWeights.y * shapeDelta(uint(u.shapeKinds.z + 0.5), u.shapeKinds.w,
-                                                      p, h, a, b, c, u);
+                hold.pull += u.shapeWeights.y * shapeDelta(uint(u.shapeKinds.z + 0.5),
+                                                           u.shapeKinds.w, p, h, a, b, c, u);
             }
-            return pull;
+            float second = u.shapeWeights.y / (u.shapeWeights.x + u.shapeWeights.y);
+            hold.bound = 1.0;
+            hold.light = mix(u.shapeLook.y, u.shapeLook.z, second);
+            return hold;
         }
-
 
         """
 }

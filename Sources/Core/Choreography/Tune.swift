@@ -41,7 +41,7 @@ package enum Tune: String, CaseIterable {
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
-    case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
+    case formationPull, shapeShare, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
@@ -360,6 +360,8 @@ package enum Tune: String, CaseIterable {
         // How hard the sheets, lattice, rings and columns pull particles onto their shape, at
         // full weight, per second squared per unit away.
         case .formationPull: Self.number("Formation pull", .look, 0...120, 40, "1/s²")
+        // The share of the particles, by identity, that take a place on a shape (99u).
+        case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.
         case .selfStir: Self.number("Self-stirring", .look, 0...0.3, 0.04)
         case .orbPairing: Self.number("Orb pairing", .look, 0...1, 0.6)

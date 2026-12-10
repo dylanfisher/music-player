@@ -483,6 +483,10 @@ extension Tune {
             "How hard sheets, a lattice, rings and columns pull the particles onto their shape. "
                 + "Higher draws crisper lines and planes. Rings' pull gives as the flock falls "
                 + "toward Clumped Below Occupancy, down to 30% of it at the line."
+        case .shapeShare:
+            "The share of the particles that take a place on a shape such as a torus or a "
+                + "helix. The rest flock around and through it. Lower makes a thinner, crisper "
+                + "shape and a livelier flock."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

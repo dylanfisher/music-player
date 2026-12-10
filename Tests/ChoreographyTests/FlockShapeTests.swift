@@ -238,6 +238,17 @@ import simd
     let knot = ShapeMix(.torusKnot, variant: 2)
     let galaxy = ShapeMix(.galaxy, variant: 3)
 
+    /// A thin shape's held particles have their light divided by how many crowd onto how
+    /// little of the frame, so they don't stack to white; a shape that covers more keeps it,
+    /// and halving the share held doubles the light each keeps until it is whole.
+    @Test func aThinShapesLightIsDividedByItsCrowding() {
+        #expect(ShapeKind.helix.light(share: 0.5) < 0.5)
+        #expect(ShapeKind.sphere.light(share: 0.5) == 1)
+        #expect(ShapeKind.tunnel.light(share: 1) == 1)
+        let full = ShapeKind.torusKnot.light(share: 1)
+        #expect(abs(ShapeKind.torusKnot.light(share: 0.5) - min(2 * full, 1)) < 1e-6)
+    }
+
     @Test func aShareOfZeroIsSelfAndOneIsTheOther() {
         #expect(knot.mixed(with: galaxy, 0) == knot)
         #expect(knot.mixed(with: galaxy, 1) == galaxy)

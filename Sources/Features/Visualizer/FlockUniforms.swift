@@ -166,8 +166,11 @@ struct FlockUniforms {
     /// the second's kind, w its variant.
     var shapeKinds = SIMD4<Float>.zero
     /// x, y: the two shapes' weights times the formations' pull, z: the shapes' radius in world
-    /// units, w: unused.
+    /// units, w: the Shape Share, the share of the particles, by identity, that take a place.
     var shapeWeights = SIMD4<Float>.zero
     /// x: the shapes' phase in radians, y: the twist, z: the pump, 0 to 1, w: the spin in radians.
     var shapeParams = SIMD4<Float>.zero
+    /// x: how much of its separation a particle held to a shape gives up, 0 to 1; y, z: what the
+    /// light of a particle on the first and on the second shape is multiplied by; w: unused.
+    var shapeLook = SIMD4<Float>(0, 1, 1, 0)
 }

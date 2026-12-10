@@ -102,7 +102,13 @@ import simd
         }
     }
 
-    /// The mean distance of the particles from their own places on the shape `step` took them
+    /// The particles of `values`, in identity order, that `step`'s Shape Share holds to a
+    /// shape; the rest flock free.
+    static func held<T>(_ values: [T], _ step: FlockUniforms) -> ArraySlice<T> {
+        values.prefix(Int((step.shapeWeights.w * Float(values.count)).rounded(.up)))
+    }
+
+    /// The mean distance of the particles the share holds from their own places on the shape `step` took them
     /// to. A tunnel's is the distance from its wall and its nearest scrolled ring.
     static func offShape(_ positions: [SIMD4<Float>], _ step: FlockUniforms) -> Float {
         let a = SIMD3(step.axis.x, step.axis.y, step.axis.z)
@@ -111,7 +117,8 @@ import simd
         let kind = ShapeKind(rawValue: Int(step.shapeKinds.x + 0.5))!
         let r = step.shapeWeights.z
         var sum: Float = 0
-        for (id, position) in positions.enumerated() {
+        let held = Self.held(positions, step)
+        for (id, position) in held.enumerated() {
             let point = SIMD3(position.x, position.y, position.z)
             let local = SIMD3(simd_dot(point, a), simd_dot(point, b), simd_dot(point, c))
             let wanted = target(
@@ -119,7 +126,7 @@ import simd
                 params: step.shapeParams, spacing: step.fold.w)
             sum += simd_length(local - wanted)
         }
-        return sum / Float(positions.count)
+        return sum / Float(max(held.count, 1))
     }
 
     /// The same measure for `ribbons` against the shape `step` holds.
@@ -128,15 +135,12 @@ import simd
         return offShape(try ribbons.readPositions(), step)
     }
 
-    /// Each shape takes the flock near the particles' own places, stepped as the app steps it,
-    /// a command buffer a frame with the occupancy fed back, and holds it there at full pull.
-    /// The spec's bound is 0.15 R. The flock's separation holds each cell near its settling
-    /// density, which a thin curve can't hold, so it pushes the particles off their places:
-    /// the helix, knot, galaxy and Möbius strip sit 0.16 to 0.19 R off, and under 0.06 R with
-    /// separation eased by the shape's weight, which empties the occupancy the hard-techno
-    /// soak test asks of every formation (ADR 0260). Until that is settled the bound is 0.2 R.
-    /// A soak test: seven formations of 600 frames, each waiting for the GPU, take 3.6 s on a
-    /// quiet machine, and the galaxy is still at 0.19 R of the 0.2 R after them (ADR 0272).
+    /// Each shape takes the particles its Shape Share holds near their own places, stepped as
+    /// the app steps it, a command buffer a frame with the occupancy fed back, and holds them
+    /// there at full pull, within the spec's 0.15 R. The held particles give up their
+    /// separation, which would hold each cell near the flock's settling density, more than a
+    /// thin curve holds; the free share keeps the occupancy up (ADR 0260). A soak test: seven
+    /// formations of 600 frames, each waiting for the GPU, take 3.6 s on a quiet machine.
     @Test(.soak, arguments: shapes)
     func eachShapeTakesTheFlockToItsPlace(_ formation: Formation) throws {
         let renderer = try Self.live(formation)
@@ -150,7 +154,7 @@ import simd
         print(
             "OFFS \(formation) \(off / radius) occ \(renderer.occupancy!) ribbons \(ribbons / radius)"
         )
-        #expect(off < 0.2 * radius, "\(formation): \(off / radius) R")
+        #expect(off < 0.15 * radius, "\(formation): \(off / radius) R")
         #expect(off < 0.5 * ribbons, "\(formation): \(off) against ribbons \(ribbons)")
     }
 
@@ -188,7 +192,7 @@ import simd
         let a = SIMD3(step.axis.x, step.axis.y, step.axis.z)
         let spacing = step.fold.w
         let scroll = step.shapeParams.x / (2 * .pi) * spacing
-        let positions = try made.readPositions()
+        let positions = Self.held(try made.readPositions(), step)
         func offRings(_ shift: Float) -> Float {
             var sum: Float = 0
             for p in positions {
@@ -205,7 +209,7 @@ import simd
         #expect(abs(made.cameraAlong) > 0.5, "\(made.cameraAlong)")
         #expect(made.restingShapes.phaseRate * side > 0.9 * 2 * .pi * ShapeDrive.tunnelRate)
         var along: Float = 0
-        let velocities = try made.readVelocities()
+        let velocities = Self.held(try made.readVelocities(), step)
         for v in velocities { along += simd_dot(SIMD3(v.x, v.y, v.z), a) }
         along /= Float(velocities.count)
         // The rings move 0.3 spacings a second; the particles follow at least a third of that.
@@ -273,14 +277,15 @@ import simd
                 if let swapped { mix = ShapeMix(.torusKnot, variant: swapped) }
             }
             uniforms.shapeKinds = mix.kinds
-            uniforms.shapeWeights = SIMD4(mix.weights.x * pull, mix.weights.y * pull, radius, 0)
+            uniforms.shapeWeights = SIMD4(
+                mix.weights.x * pull, mix.weights.y * pull, radius, uniforms.shapeWeights.w)
             uniforms.shapeParams = driven.params
             let commands = try #require(made.makeCommandBuffer())
             made.encodeStep(&uniforms, on: commands)
             commands.commit()
             commands.waitUntilCompleted()
             guard frame >= 240 else { continue }
-            let velocities = try made.readVelocities()
+            let velocities = Self.held(try made.readVelocities(), uniforms)
             var speed: Float = 0
             for v in velocities { speed += simd_length(SIMD3(v.x, v.y, v.z)) }
             speed /= Float(velocities.count)

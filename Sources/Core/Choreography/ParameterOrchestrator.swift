@@ -60,6 +60,7 @@ struct ParameterOrchestrator {
         var directorComet: Float = 0
         var directorShift: Float = 0
         var formationPull: Float = 0
+        var shapeShare: Float = 0
         var selfStir: Float = 0
         var cometSpin: Float = 0
         var cometSpinSeconds: Float = 0
@@ -125,6 +126,7 @@ struct ParameterOrchestrator {
                 case .directorComet: directorComet
                 case .directorShift: directorShift
                 case .formationPull: formationPull
+                case .shapeShare: shapeShare
                 case .selfStir: selfStir
                 case .cometSpin: cometSpin
                 case .cometSpinSeconds: cometSpinSeconds
@@ -189,6 +191,7 @@ struct ParameterOrchestrator {
                 case .directorComet: directorComet = newValue
                 case .directorShift: directorShift = newValue
                 case .formationPull: formationPull = newValue
+                case .shapeShare: shapeShare = newValue
                 case .selfStir: selfStir = newValue
                 case .cometSpin: cometSpin = newValue
                 case .cometSpinSeconds: cometSpinSeconds = newValue
@@ -446,6 +449,13 @@ struct ParameterOrchestrator {
             tune: .formationPull, calmFactor: 0.75...1.22,
             hardFactor: 0.82...1.38, buildLift: 0.2, dropLift: 0.15, breakLift: -0.15,
             wanderSeconds: 160),
+        // The share of the flock a shape holds (99u): fuller and steadier on calm music, a
+        // freer flock around it on hard music and in a drop, a fuller one gathering in a build;
+        // under hard music the free share keeps the occupancy off the clump line.
+        Spec(
+            tune: .shapeShare, calmFactor: 0.95...1.3,
+            hardFactor: 0.8...1.05, buildLift: 0.1, dropLift: -0.1, breakLift: 0.1,
+            wanderSeconds: 150),
         Spec(
             tune: .selfStir, calmFactor: 0.55...1.5,
             hardFactor: 0.75...1.9, buildLift: 0.25, dropLift: 0.3, breakLift: -0.15,

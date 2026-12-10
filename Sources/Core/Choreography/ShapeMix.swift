@@ -4,6 +4,33 @@ import simd
 package enum ShapeKind: Int {
     case none = 0
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
+
+    /// The share of the flock's disc, the bounding sphere seen from the camera, that the shape's
+    /// places cover from its framing camera, measured at 1920 by 1080 (99u's Legibility). The
+    /// tunnel's walls pass the camera and fill the frame, so it counts as covering it all.
+    var cover: Float {
+        switch self {
+        case .none: 1
+        case .helix: 0.025
+        case .torusKnot: 0.044
+        case .galaxy: 0.039
+        case .sphere: 0.109
+        case .torus: 0.098
+        case .mobius: 0.074
+        case .tunnel: 1
+        }
+    }
+
+    /// The share of the flock's disc the held particles may crowd into before their light is
+    /// divided down (99u's Legibility): a shape stays brighter than the free flock around it,
+    /// whose light spreads over a few times that, but a thin one doesn't stack to white.
+    static let crowdedCover: Float = 0.12
+
+    /// What the light of a particle held to this shape is multiplied by, with `share` of the
+    /// flock held: 1 until the share's light over the shape's cover passes `crowdedCover`'s.
+    package func light(share: Float) -> Float {
+        min(1, cover / (max(share, 1e-3) * Self.crowdedCover))
+    }
 }
 
 /// Up to two shapes the generic pull in `FlockFormationShaders` takes the flock to, each with a

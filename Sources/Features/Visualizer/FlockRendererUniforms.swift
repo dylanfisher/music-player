@@ -27,6 +27,10 @@ extension FlockRenderer {
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
 
+    /// The free share of the flock over which held particles' separation eases in whole: with
+    /// every particle held there is none, and the separation stays (ADR 0260).
+    static let freeToEase: Float = 0.2
+
     /// A core's `light` at a field takeover's `pulse`, 0 to 1.
     static func pulsed(_ light: Float, pulse: Float) -> Float { light * (1 + fieldPulse * pulse) }
 
@@ -276,9 +280,17 @@ extension FlockRenderer {
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
+        let held = t.float(.shapeShare)
         uniforms.shapeWeights = SIMD4(
-            shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, 0)
+            shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, held)
         uniforms.shapeParams = shapeParams
+        // Held particles give up their separation as the shape comes in, unless every one is
+        // held: then none is free to keep the flock from emptying the frame (ADR 0260).
+        let free = min(max((1 - held) / Self.freeToEase, 0), 1)
+        uniforms.shapeLook = SIMD4(
+            min(look.shape.shapes.weights.sum(), 1) * free,
+            look.shape.shapes.first.kind.light(share: held),
+            look.shape.shapes.second.kind.light(share: held), 0)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
         return uniforms
