@@ -72,7 +72,7 @@ public struct LiveFeatures: Sendable, Equatable {
 /// 512. Time constants are in seconds, so the result
 /// doesn't depend on the rate. Value in, value out: it holds no device, and after its buffers
 /// are made it allocates nothing.
-final class LiveAnalyzer {
+package final class LiveAnalyzer {
     static let points = 1024
     static let hopSamples = 256
     static let bandCount = 16
@@ -157,12 +157,14 @@ final class LiveAnalyzer {
     private var previousRightRaw = SIMD16<Float>.zero
     private var meanFlux = SIMD3<Float>.zero
     private var quietHops = SIMD3<Int32>.zero
-    private(set) var features = LiveFeatures.untapped
+    package private(set) var features = LiveFeatures.untapped
     /// Each group's spectral flux in the last hop, which says how hard an onset hit.
     private(set) var flux = SIMD3<Float>.zero
 
+    package init() {}
+
     /// Adds mono `samples` at `sampleRateHz`. A new rate starts over.
-    func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
+    package func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
         if sampleRateHz != rateHz {
             configure(sampleRateHz)
         } else if isStereoInput {

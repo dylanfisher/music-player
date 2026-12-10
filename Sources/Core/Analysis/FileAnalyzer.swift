@@ -97,7 +97,7 @@ func offMain<T: Sendable>(
 }
 
 /// The file's size and modification time, as the directory walk reads them.
-func fileStamp(_ path: String) throws -> FileStamp {
+package func fileStamp(_ path: String) throws -> FileStamp {
     let values = try URL(fileURLWithPath: path, isDirectory: false).resourceValues(
         forKeys: [.fileSizeKey, .contentModificationDateKey])
     guard let size = values.fileSize, let modified = values.contentModificationDate else {

@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# The visualizer's corpus (ADR 0273): the read-only copies of the owner's confirmed tracks in
+# ~/Library/Application Support/MusicPlayerDev/visualizer-corpus, their cached features beside
+# them, and the runs the quality rounds read, under .build/visualizer-corpus/.
+#   ./scripts/visualizer-corpus check            proves the corpus folder is outside every
+#                                                watched folder, the sync folder, Caches and
+#                                                this repository
+#   ./scripts/visualizer-corpus copy             the check, then copies each manifest track not
+#                                                there yet with cp, read only, from the library
+#   ./scripts/visualizer-corpus timeline [id...] the director over each track, no GPU; the
+#                                                scorecard against the baseline
+#   ./scripts/visualizer-corpus baseline [id...] the timeline twice and with a second seed;
+#                                                records the figures and their noise floor in
+#                                                Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json
+# The manifest is Tests/VisualizerCorpusTests/Fixtures/corpus-manifest.json. A missing track
+# fails a run. Nothing here writes in the library: the copy only reads it.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+usage() {
+  echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" >&2
+  exit 2
+}
+
+# corpus <mode> [id...] — the opt-in corpus suite in that mode, for those tracks or all.
+corpus() {
+  local mode=$1 tracks
+  shift
+  tracks=$(IFS=, && echo "$*")
+  VISUALIZER_CORPUS=$mode VISUALIZER_CORPUS_TRACKS=${tracks:-} \
+    VISUALIZER_CORPUS_COMMIT=$(git rev-parse --short HEAD) \
+    ./scripts/test --filter CorpusRunTests
+}
+
+case "${1-}" in
+  check) corpus check ;;
+  copy)
+    corpus copy
+    while IFS=$'\t' read -r source copy; do
+      [ -n "$source" ] || continue
+      echo "copying $(basename "$copy")"
+      mkdir -p "$(dirname "$copy")"
+      cp -p "$source" "$copy"
+      chmod a-w "$copy"
+    done <.build/visualizer-corpus/copy-list.tsv
+    ;;
+  timeline | baseline)
+    mode=$1
+    shift
+    corpus "$mode" "$@"
+    ;;
+  *) usage ;;
+esac

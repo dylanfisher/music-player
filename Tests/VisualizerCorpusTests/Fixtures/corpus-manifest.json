@@ -1,0 +1,384 @@
+{
+  "sourceRoot": "/Volumes/music/library",
+  "tracks": [
+    {
+      "id": "01-wormhole-2d-3d",
+      "source": "Traversable Wormhole/CLR Special Edition - Traversable Wormhole Remixes/01 Where 2D Meets 3D (Chris Liebing Remix).flac",
+      "why": "The hard techno remix the plan names: a relentless kick, where strobe and hits belong.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the kick in full"
+        },
+        {
+          "startSeconds": 300.0,
+          "seconds": 8.0,
+          "why": "after the break"
+        }
+      ]
+    },
+    {
+      "id": "02-vapourspace-breathe",
+      "source": "Vapourspace/Sweep/02 Breathe.flac",
+      "why": "\"Breathe\", named in the plan: a long build in steady techno.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 30.0,
+          "seconds": 8.0,
+          "why": "the opening"
+        },
+        {
+          "startSeconds": 240.0,
+          "seconds": 8.0,
+          "why": "the track at full"
+        }
+      ]
+    },
+    {
+      "id": "03-tma3-incandescent",
+      "source": "TMA3/Autogenesis/01 Incandescent Powder Fog.mp3",
+      "why": "One of the two ambient tracks: 22 minutes with no beat, so the calm world and its slow looks.",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 120.0,
+          "seconds": 8.0,
+          "why": "early drift"
+        },
+        {
+          "startSeconds": 900.0,
+          "seconds": 8.0,
+          "why": "deep in the track"
+        }
+      ]
+    },
+    {
+      "id": "04-peakgabber-untitled12",
+      "source": "peakgabber/Unknown Album/12 Untitled12.flac",
+      "why": "The second ambient track: 48 minutes, the longest, for whether a long track shows the whole library.",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 300.0,
+          "seconds": 8.0,
+          "why": "early"
+        },
+        {
+          "startSeconds": 1800.0,
+          "seconds": 8.0,
+          "why": "past the middle"
+        }
+      ]
+    },
+    {
+      "id": "05-harry-hunt-c-u-soon",
+      "source": "Harry Hunt/Playing Piano For Dad/01 C U Soon.mp3",
+      "why": "\"C U Soon\": solo piano, for the struck notes and a calm track.",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 20.0,
+          "seconds": 8.0,
+          "why": "the first phrases"
+        },
+        {
+          "startSeconds": 150.0,
+          "seconds": 8.0,
+          "why": "the middle"
+        }
+      ]
+    },
+    {
+      "id": "06-caspa-louder",
+      "source": "Caspa/Pitch Black-(PITCH004)/01 Louder.mp3",
+      "why": "Caspa's \"Louder\": dubstep, half-time drops on a heavy low end.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the first drop"
+        },
+        {
+          "startSeconds": 150.0,
+          "seconds": 8.0,
+          "why": "the second half"
+        }
+      ]
+    },
+    {
+      "id": "07-beethoven-op74",
+      "source": "Beethoven/Complete Beethoven Edition Vol. 12 - The Middle String Quartets (Emerson String Quartet)/2-05 Op. 74 In E Flat - I. Poco Adagio - Allegro.flac",
+      "why": "The Op. 74 quartet: no drums, a slow introduction into an Allegro, dynamics without a beat.",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 30.0,
+          "seconds": 8.0,
+          "why": "the Poco adagio"
+        },
+        {
+          "startSeconds": 200.0,
+          "seconds": 8.0,
+          "why": "the Allegro"
+        }
+      ]
+    },
+    {
+      "id": "08-gottsching-mittelspiel",
+      "source": "Manuel Göttsching/E2–E4/03 ... Und Mittelspiel.flac",
+      "why": "\"... Und Mittelspiel\": a steady sequenced pulse under a guitar, hypnotic and unchanging.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the pulse and guitar"
+        },
+        {
+          "startSeconds": 300.0,
+          "seconds": 8.0,
+          "why": "later, the same groove"
+        }
+      ]
+    },
+    {
+      "id": "09-coolio-gangstas-paradise",
+      "source": "Coolio/Gangsta's Paradise/03 Gangsta's Paradise.flac",
+      "why": "Hip-hop: a slow beat, a choir and a rapped voice.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 15.0,
+          "seconds": 8.0,
+          "why": "the opening"
+        },
+        {
+          "startSeconds": 120.0,
+          "seconds": 8.0,
+          "why": "a chorus"
+        }
+      ]
+    },
+    {
+      "id": "10-pcb-delay-offset",
+      "source": "PCB/Deft EP/01 Delay Offset.flac",
+      "why": "Techno with delays and offbeat percussion: a second hard track unlike the first.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the groove"
+        },
+        {
+          "startSeconds": 240.0,
+          "seconds": 8.0,
+          "why": "the middle"
+        }
+      ]
+    },
+    {
+      "id": "11-led-zeppelin-black-dog",
+      "source": "Led Zeppelin/Led Zeppelin IV/01 Black Dog.flac",
+      "why": "Rock: a cappella calls answered by the riff, stop and start.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the call and the riff"
+        },
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "a verse"
+        }
+      ]
+    },
+    {
+      "id": "12-nirvana-teen-spirit",
+      "source": "Nirvana/Nevermind/01 Smells Like Teen Spirit.flac",
+      "why": "Rock at 24/96, quiet verses and loud choruses; the one file the tap decimates.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the intro riff"
+        },
+        {
+          "startSeconds": 55.0,
+          "seconds": 8.0,
+          "why": "the first chorus"
+        }
+      ]
+    },
+    {
+      "id": "13-atcq-award-tour",
+      "source": "A Tribe Called Quest/Midnight Marauders/03 Award Tour.flac",
+      "why": "A second hip-hop track: a brisk boom-bap loop and two voices.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 10.0,
+          "seconds": 8.0,
+          "why": "the loop"
+        },
+        {
+          "startSeconds": 90.0,
+          "seconds": 8.0,
+          "why": "a verse"
+        }
+      ]
+    },
+    {
+      "id": "14-mj-billie-jean",
+      "source": "Michael Jackson/Thriller/06 Billie Jean.flac",
+      "why": "Vocal pop: the drum and bass intro, a voice over a fixed groove.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the drum intro"
+        },
+        {
+          "startSeconds": 90.0,
+          "seconds": 8.0,
+          "why": "a chorus"
+        }
+      ]
+    },
+    {
+      "id": "15-miles-so-what",
+      "source": "Miles Davis/Kind Of Blue/01 So What.flac",
+      "why": "Jazz: a bass and piano introduction, then the solos over a swung ride.",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the introduction"
+        },
+        {
+          "startSeconds": 120.0,
+          "seconds": 8.0,
+          "why": "the trumpet solo"
+        }
+      ]
+    },
+    {
+      "id": "16-nirvana-where-did-you-sleep",
+      "source": "Nirvana/MTV Unplugged In New York/14 Where Did You Sleep Last Night.flac",
+      "why": "A live acoustic recording that ends in a scream: a crowd, no drums to speak of, a late climax.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 30.0,
+          "seconds": 8.0,
+          "why": "the first verse"
+        },
+        {
+          "startSeconds": 270.0,
+          "seconds": 8.0,
+          "why": "the last verse and the scream"
+        }
+      ]
+    },
+    {
+      "id": "17-josh-wink-higher-state",
+      "source": "Josh Wink/Higher State Of Consciousness/01 Higher State Of Consciousness.flac",
+      "why": "The acid track: a 303 whose filter opens and closes over minutes.",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the 303 coming in"
+        },
+        {
+          "startSeconds": 300.0,
+          "seconds": 8.0,
+          "why": "the filter open"
+        }
+      ]
+    },
+    {
+      "id": "18-goldie-inner-city-life",
+      "source": "Goldie/Timeless (25th Anniversary Edition)/20 Inner City Life.flac",
+      "why": "Drum and bass: fast breakbeats under strings and a voice.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 30.0,
+          "seconds": 8.0,
+          "why": "the strings"
+        },
+        {
+          "startSeconds": 180.0,
+          "seconds": 8.0,
+          "why": "the breaks"
+        }
+      ]
+    },
+    {
+      "id": "19-parker-koko",
+      "source": "Charlie Parker/A Studio Chronicle 1940 - 1948/3-06 Koko.flac",
+      "why": "An old mono recording, 1945: fast bebop, a narrow band and surface noise.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the opening"
+        },
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the alto solo"
+        }
+      ]
+    },
+    {
+      "id": "20-floyd-happiest-days",
+      "source": "Pink Floyd/Is There Anybody Out There_ (The Wall Live 1980-81)/1-05 The Happiest Days Of Our Lives.flac",
+      "why": "Under two minutes, live, and it runs into the next track with no gap.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the opening"
+        },
+        {
+          "startSeconds": 60.0,
+          "seconds": 8.0,
+          "why": "the build into the next track"
+        }
+      ],
+      "runsInto": "21-floyd-another-brick-2"
+    },
+    {
+      "id": "21-floyd-another-brick-2",
+      "source": "Pink Floyd/Is There Anybody Out There_ (The Wall Live 1980-81)/1-06 Another Brick In The Wall - Part 2.flac",
+      "why": "The track the last one runs into: live rock, a groove, a guitar solo.",
+      "character": "mixed",
+      "windows": [
+        {
+          "startSeconds": 0.0,
+          "seconds": 8.0,
+          "why": "the join from the last track"
+        },
+        {
+          "startSeconds": 150.0,
+          "seconds": 8.0,
+          "why": "the guitar solo"
+        }
+      ]
+    }
+  ]
+}

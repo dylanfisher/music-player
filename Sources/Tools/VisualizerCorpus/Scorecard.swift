@@ -1,0 +1,153 @@
+import Foundation
+
+/// One row a track of figures, each with the band it should stay in (ADR 0273). The director's
+/// figures come from a timeline run; the picture's join the same row from a render, as more
+/// cases of `Figure` with definitions of their own. A figure that waits on a later part is a
+/// gap, named with the part, never a made-up value.
+enum Scorecard {
+    /// Each figure's name, as the row and the baseline key it.
+    enum Figure: String, CaseIterable {
+        case looks = "looks a minute"
+        case longestWithoutLook = "longest without a look (s)"
+        case bursts = "bursts a minute"
+        case comets = "comets a minute"
+        case strobe = "strobe share"
+        case cuts = "cuts a minute"
+        case planned = "planned a minute"
+        case onShape = "on shape share"
+        case showings
+        case countedShowings = "showings counted share"
+        case hueMelody = "hue melody share"
+        case hueKey = "hue key share"
+        case hueLook = "hue look share"
+        case spinFollowsMids = "rule 13 spin~mids r"
+        case formations = "formations shown"
+        case palettes = "palettes shown"
+        case shapeLead = "shape lead"
+        case orbsLead = "orbs lead"
+        case placeLead = "place lead"
+        case cast
+        case secondsToForm = "seconds to form"
+    }
+
+    /// Which run gives a figure.
+    enum Side: String, Codable {
+        case director, picture
+    }
+
+    struct Definition: Sendable {
+        var figure: Figure
+        var side: Side
+        /// The part that adds it, for a figure not measured yet.
+        var gap: String?
+        /// The band for a track of a character; nil for a figure that is reported only.
+        var band: @Sendable (CorpusManifest.Character) -> ClosedRange<Double>?
+
+        var name: String { figure.rawValue }
+    }
+
+    /// A track's figures by name. A gap has no entry.
+    typealias Row = [String: Double]
+
+    static func calm(_ calm: ClosedRange<Double>, else other: ClosedRange<Double>)
+        -> @Sendable (CorpusManifest.Character) -> ClosedRange<Double>?
+    {
+        { $0 == .calm ? calm : other }
+    }
+
+    static func always(_ band: ClosedRange<Double>?)
+        -> @Sendable (CorpusManifest.Character) -> ClosedRange<Double>?
+    {
+        { _ in band }
+    }
+
+    /// The director's figures, in the scorecard's order. The bands are first guesses, to be
+    /// read against the noise floor and moved by the rounds.
+    static let director: [Definition] = [
+        Definition(figure: .looks, side: .director, band: always(0.3...6)),
+        Definition(
+            figure: .longestWithoutLook, side: .director, band: calm(0...300, else: 0...180)),
+        Definition(figure: .bursts, side: .director, band: calm(0...0.1, else: 0...1.5)),
+        Definition(figure: .comets, side: .director, band: calm(0...0.5, else: 0...2)),
+        Definition(figure: .strobe, side: .director, band: calm(0...0.01, else: 0...0.6)),
+        Definition(figure: .cuts, side: .director, band: calm(0...3, else: 0...30)),
+        Definition(figure: .planned, side: .director, band: always(nil)),
+        Definition(figure: .onShape, side: .director, band: always(0.15...0.9)),
+        Definition(figure: .showings, side: .director, band: always(nil)),
+        Definition(figure: .countedShowings, side: .director, band: always(0.6...1)),
+        Definition(figure: .hueMelody, side: .director, band: always(nil)),
+        Definition(figure: .hueKey, side: .director, band: always(nil)),
+        Definition(figure: .hueLook, side: .director, band: always(nil)),
+        Definition(figure: .spinFollowsMids, side: .director, band: always(0.5...1)),
+        Definition(figure: .formations, side: .director, band: always(nil)),
+        Definition(figure: .palettes, side: .director, band: always(nil)),
+        Definition(figure: .shapeLead, side: .director, gap: "99u2", band: always(nil)),
+        Definition(figure: .orbsLead, side: .director, gap: "99u2", band: always(nil)),
+        Definition(figure: .placeLead, side: .director, gap: "99u2", band: always(nil)),
+        Definition(figure: .cast, side: .director, gap: "99u2", band: always(nil)),
+        Definition(
+            figure: .secondsToForm, side: .picture, gap: "99t5 half B, 99u", band: always(nil)),
+    ]
+
+    /// The director's figures of `run`.
+    static func row(_ run: DirectorTimeline.Run) -> Row {
+        let minutes = max(run.seconds / 60, 1e-6)
+        let recorder = run.recorder
+        func count(_ kind: Cause.Kind) -> Double {
+            Double(run.causes.filter { $0.kind == kind }.count)
+        }
+        let starts = recorder.looks.map(\.seconds) + [run.seconds]
+        let longest = zip(starts, starts.dropFirst()).map { $1 - $0 }.max() ?? run.seconds
+        let strobe = run.causes.filter { $0.kind == .strobe }.reduce(0) { $0 + $1.end - $1.start }
+        let held = recorder.showings.reduce(0) { $0 + $1.held }
+        let hue = recorder.hueSeconds.values.reduce(0, +)
+        var figures: [Figure: Double] = [
+            .looks: Double(max(recorder.looks.count - 1, 0)) / minutes,
+            .longestWithoutLook: longest,
+            .bursts: count(.burst) / minutes,
+            .comets: count(.comet) / minutes,
+            .strobe: strobe / max(run.seconds, 1e-6),
+            .cuts: count(.camera) / minutes,
+            .planned: count(.planned) / minutes,
+            .onShape: held / max(run.seconds, 1e-6),
+            .showings: Double(recorder.showings.count),
+            .formations: Double(recorder.formations.count),
+            .palettes: Double(recorder.palettes.count),
+        ]
+        if !recorder.showings.isEmpty {
+            figures[.countedShowings] =
+                Double(recorder.showings.filter(\.counted).count) / Double(recorder.showings.count)
+        }
+        let hueFigures: [TimelineRecorder.HueLead: Figure] = [
+            .melody: .hueMelody, .key: .hueKey, .look: .hueLook,
+        ]
+        for (lead, figure) in hueFigures {
+            figures[figure] = (recorder.hueSeconds[lead] ?? 0) / max(hue, 1e-6)
+        }
+        let shaped = recorder.points.filter { $0.shapeWeight > 0.5 }
+        if shaped.count >= minimumPoints {
+            figures[.spinFollowsMids] = correlation(
+                shaped.map { Double($0.spinRate) }, shaped.map { Double($0.mids) })
+        }
+        return Dictionary(uniqueKeysWithValues: figures.map { ($0.key.rawValue, $0.value) })
+    }
+
+    /// The points a correlation needs, ten seconds of them.
+    static let minimumPoints = 100
+
+    /// Pearson's r; 0 for a series that doesn't move.
+    static func correlation(_ x: [Double], _ y: [Double]) -> Double {
+        let n = Double(x.count)
+        let mx = x.reduce(0, +) / n
+        let my = y.reduce(0, +) / n
+        var sxy = 0.0
+        var sxx = 0.0
+        var syy = 0.0
+        for (a, b) in zip(x, y) {
+            sxy += (a - mx) * (b - my)
+            sxx += (a - mx) * (a - mx)
+            syy += (b - my) * (b - my)
+        }
+        return sxx > 0 && syy > 0 ? sxy / (sxx * syy).squareRoot() : 0
+    }
+}

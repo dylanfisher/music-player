@@ -1,15 +1,13 @@
-import Accelerate
 import CoreGraphics
 import CoreText
 import Foundation
-import HALOutput
-import Metadata
 import Metal
 import Testing
 
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
+@testable import VisualizerCorpus
 
 /// The director over a real track (ADR 0248): `VISUALIZER_TRACK` names an audio file, which
 /// is decoded with the app's decoder, mixed to mono at the tap's rate and fed to the live
@@ -41,71 +39,6 @@ struct FlockTrackTests {
         guard let text = environment["VISUALIZER_MAP_AT"] else { return 0 }
         return text == "none" ? nil : Double(text)
     }()
-
-    /// The features of a decoded file, a frame at a time, as the tap and the live analysis
-    /// give them: the channels' mean at the file's rate, which the tap keeps for 44.1 and
-    /// 48 kHz.
-    final class TrackFeatures {
-        static let readFrames = 4096
-        let rateHz: Double
-        let durationSeconds: Double
-        private let decoder: FileDecoder
-        private let channels: Int
-        let analyzer = LiveAnalyzer()
-        private var interleaved: [Float]
-        private var mono: [Float]
-        private var fed = 0
-
-        init(url: URL) throws {
-            decoder = try FileDecoder(url: url)
-            let format = decoder.fileFormat
-            rateHz = format.mSampleRate
-            channels = Int(format.mChannelsPerFrame)
-            // The tap divides a rate from 88.2 kHz up, which this doesn't.
-            try #require(rateHz < 2 * 44_100, "the tap would decimate \(rateHz) Hz")
-            try decoder.setOutputFormat(
-                clientFormat(rateHz: rateHz, channels: channels, integer: false))
-            durationSeconds = Double(decoder.lengthFrames) / rateHz
-            interleaved = [Float](repeating: 0, count: Self.readFrames * channels)
-            mono = [Float](repeating: 0, count: Self.readFrames)
-        }
-
-        /// The features once the file up to `seconds` has played; nil past its end.
-        func features(through seconds: Double) throws -> LiveFeatures? {
-            var need = Int(seconds * rateHz) - fed
-            while need > 0 {
-                let frames = min(need, Self.readFrames)
-                let got = try interleaved.withUnsafeMutableBytes {
-                    try Int(decoder.read(into: $0.baseAddress!, frames: UInt32(frames)))
-                }
-                if got == 0 { return nil }
-                // The channels' mean, with vDSP: a loop over samples in a debug build would
-                // take most of the run.
-                interleaved.withUnsafeBufferPointer { samples in
-                    mono.withUnsafeMutableBufferPointer { mono in
-                        let count = vDSP_Length(got)
-                        let stride = vDSP_Stride(channels)
-                        vDSP_mmov(
-                            samples.baseAddress!, mono.baseAddress!, 1, count, vDSP_Length(stride),
-                            1)
-                        for channel in 1..<max(channels, 1) {
-                            vDSP_vadd(
-                                samples.baseAddress! + channel, stride, mono.baseAddress!, 1,
-                                mono.baseAddress!, 1, count)
-                        }
-                        var share = 1 / Float(channels)
-                        vDSP_vsmul(mono.baseAddress!, 1, &share, mono.baseAddress!, 1, count)
-                    }
-                }
-                mono.withUnsafeBufferPointer {
-                    analyzer.add(UnsafeBufferPointer(rebasing: $0[..<got]), sampleRateHz: rateHz)
-                }
-                fed += got
-                need -= got
-            }
-            return analyzer.features
-        }
-    }
 
     /// One frame of the run.
     struct Sample {
@@ -206,17 +139,11 @@ struct FlockTrackTests {
     }
     /// The seed the app would give `track` at the epoch, so each track picks its own looks.
     static func seed(_ track: VisualizedTrack) -> UInt32 {
-        environment["VISUALIZER_SEED"].flatMap { UInt32($0) }
-            ?? Director.seed(track, at: Date(timeIntervalSince1970: 0))
+        environment["VISUALIZER_SEED"].flatMap { UInt32($0) } ?? RealTrack.seed(track)
     }
 
     /// The track as the app would hand it to the visualizer, from the app's metadata reader.
-    static func track(at url: URL) throws -> VisualizedTrack {
-        let tags = try readMetadata(at: url).metadata.tags
-        return VisualizedTrack(
-            title: tags.title ?? url.lastPathComponent, artist: tags.artist, genre: tags.genre,
-            styles: tags.mood)
-    }
+    static func track(at url: URL) throws -> VisualizedTrack { try RealTrack.track(at: url) }
 
     @Test func runTheDirectorOverATrack() throws {
         let started = Date()

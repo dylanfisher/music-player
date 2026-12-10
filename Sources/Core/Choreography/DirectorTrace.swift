@@ -1,0 +1,41 @@
+/// What a corpus run reads of the director after each step (ADR 0273): the look and how far it
+/// has eased in, the intensity, the character, the tempo, and the drivers the scorecard sets
+/// beside the values they move. Plain values, so the tools that score a run need nothing
+/// internal.
+package struct DirectorTrace: Equatable {
+    package var formation: Formation
+    package var palette: Palette
+    /// 0 as a look starts, 1 once it has eased in.
+    package var lookProgress: Float
+    package var intensity: Float
+    package var fast: Float
+    package var traits: TrackCharacter.Traits
+    package var isBreakdown: Bool
+    package var bpm: Float
+    package var isLocked: Bool
+    /// The mids, eased, and the shapes' spin rate they set, in radians a second (ADR 0260).
+    package var mids: Float
+    package var spinRate: Float
+    /// The share of the hue the key pulls toward its own (ADR 0258).
+    package var keyPull: Float
+}
+
+extension Director {
+    /// The trace after the step that gave `direction`.
+    package func trace(_ direction: Direction) -> DirectorTrace {
+        DirectorTrace(
+            formation: looks.look.formation, palette: looks.look.palette,
+            lookProgress: looks.progress, intensity: intensity.value, fast: intensity.fast,
+            traits: character.traits, isBreakdown: cues.isBreakdown, bpm: clock.bpm,
+            isLocked: clock.isLocked, mids: mids.value, spinRate: shapes.spinRate,
+            keyPull: direction.color.keyPull)
+    }
+}
+
+extension DirectorTrace {
+    /// Whether an onset's pulse that was `before` and is `now` starts a hit, as the flock
+    /// hears one.
+    package static func isOnset(_ now: Float, after before: Float) -> Bool {
+        FlockEvents.isOnset(now, after: before)
+    }
+}

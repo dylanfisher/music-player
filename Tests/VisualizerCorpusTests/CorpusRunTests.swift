@@ -1,0 +1,157 @@
+import Foundation
+import Testing
+
+@testable import VisualizerCorpus
+
+/// The corpus runs (ADR 0273), opt-in by `VISUALIZER_CORPUS`, through
+/// `./scripts/visualizer-corpus`:
+/// - `check`: proves the corpus folder is outside every watched folder, the sync folder,
+///   Caches and the repository, reading only those keys of the app's config.
+/// - `copy`: the check, then lists each manifest track not yet copied, as `source<TAB>copy`, in
+///   `.build/visualizer-corpus/copy-list.tsv`, for the script to copy with `cp`.
+/// - `timeline`: the director over each track's cached features, its results under
+///   `.build/visualizer-corpus/<id>/`, the scorecard and what left its band or moved against
+///   the baseline in `scorecard.txt`, the times in `timing.txt`.
+/// - `baseline`: the timeline twice and with a second seed, recording the figures and the
+///   noise floor in `Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json`.
+///
+/// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated, for some tracks only;
+/// `VISUALIZER_CORPUS_FOLDER` another corpus folder. A missing track fails the run.
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CORPUS"] != nil))
+struct CorpusRunTests {
+    static let environment = ProcessInfo.processInfo.environment
+    static var folder: URL {
+        environment["VISUALIZER_CORPUS_FOLDER"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? CorpusPaths.folder
+    }
+    static let results = CorpusPaths.results
+
+    @Test func runTheCorpus() throws {
+        let mode = try #require(Self.environment["VISUALIZER_CORPUS"])
+        let manifest = try CorpusManifest.load()
+        let tracks = try manifest.tracks(
+            Self.environment["VISUALIZER_CORPUS_TRACKS"].flatMap {
+                $0.isEmpty ? nil : $0.split(separator: ",").map(String.init)
+            })
+        try FileManager.default.createDirectory(at: Self.results, withIntermediateDirectories: true)
+        try check()
+        switch mode {
+        case "check": break
+        case "copy": try copyList(manifest, tracks)
+        case "timeline": try timeline(tracks)
+        case "baseline": try baseline(tracks)
+        default: Issue.record("VISUALIZER_CORPUS is check, copy, timeline or baseline, not \(mode)")
+        }
+    }
+
+    func check() throws {
+        let config = try CorpusFolderCheck.appConfig()
+        let fences = try CorpusFolderCheck.prove(
+            Self.folder, outside: CorpusFolderCheck.fences(config: config))
+        print("visualizer corpus: \(Self.folder.path) is outside each of:")
+        for fence in fences { print("  \(fence.role): \(fence.path)") }
+    }
+
+    func copyList(_ manifest: CorpusManifest, _ tracks: [CorpusManifest.Track]) throws {
+        let missing = tracks.filter {
+            !FileManager.default.fileExists(
+                atPath: Self.folder.appendingPathComponent($0.fileName).path)
+        }
+        let lines = missing.map {
+            (manifest.sourceRoot as NSString).appendingPathComponent($0.source) + "\t"
+                + Self.folder.appendingPathComponent($0.fileName).path
+        }
+        try (lines.map { $0 + "\n" }.joined()).write(
+            to: Self.results.appendingPathComponent("copy-list.tsv"), atomically: true,
+            encoding: .utf8)
+        print("visualizer corpus: \(missing.count) of \(tracks.count) tracks to copy")
+    }
+
+    func timeline(_ tracks: [CorpusManifest.Track]) throws {
+        let started = Date()
+        let results = try CorpusRun.runAll(
+            tracks, folder: Self.folder, hash: FeatureCache.sourceHash())
+        let wall = Date().timeIntervalSince(started)
+        for result in results { try CorpusRun.write(result) }
+        try report(results, wall: wall, baseline: ScorecardBaseline.load())
+    }
+
+    func baseline(_ tracks: [CorpusManifest.Track]) throws {
+        let hash = try FeatureCache.sourceHash()
+        let started = Date()
+        let first = try CorpusRun.runAll(tracks, folder: Self.folder, hash: hash)
+        let wall = Date().timeIntervalSince(started)
+        let again = try CorpusRun.runAll(tracks, folder: Self.folder, hash: hash)
+        let seeded = try CorpusRun.runAll(
+            tracks, folder: Self.folder, hash: hash, secondSeed: true)
+        for result in first { try CorpusRun.write(result) }
+        var stored = ScorecardBaseline(
+            recorded: ISO8601DateFormatter.string(
+                from: Date(), timeZone: .current, formatOptions: [.withFullDate]),
+            commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown",
+            tracks: try ScorecardBaseline.load()?.tracks ?? [:])
+        for (index, result) in first.enumerated() {
+            stored.tracks[result.id] = ScorecardBaseline.Track(
+                figures: result.row, rerun: ScorecardBaseline.spread(result.row, again[index].row),
+                seeds: ScorecardBaseline.spread(result.row, seeded[index].row))
+        }
+        try stored.write()
+        try noiseFloor(stored, ids: first.map(\.id))
+        try report(first, wall: wall, baseline: stored)
+        print("visualizer corpus: baseline recorded in \(CorpusPaths.baseline.path)")
+    }
+
+    /// The scorecard's lines, what left its band or moved, and the times.
+    func report(_ results: [CorpusRun.Result], wall: Double, baseline: ScorecardBaseline?) throws {
+        let manifest = try CorpusManifest.load()
+        let characters = Dictionary(
+            uniqueKeysWithValues: manifest.tracks.map { ($0.id, $0.character) })
+        var rows: [String: Scorecard.Row] = [:]
+        for result in results { rows[result.id] = result.row }
+        let findings = ScorecardReport.findings(
+            rows, characters: characters, definitions: Scorecard.director, baseline: baseline)
+        var text = results.map { ScorecardReport.line($0.id, $0.row) }.joined(separator: "\n")
+        text +=
+            "\n\ngaps: "
+            + Scorecard.director.compactMap { d in d.gap.map { "\(d.name) (\($0))" } }.joined(
+                separator: ", ") + "\n\n"
+        text += (baseline == nil ? "no baseline yet\n" : "") + ScorecardReport.text(findings)
+        try text.write(
+            to: Self.results.appendingPathComponent("scorecard.txt"), atomically: true,
+            encoding: .utf8)
+        var timing = "track                  length    features  timeline\n"
+        for result in results {
+            timing += String(
+                format: "%@ %7.1f s %7.1f s %7.2f s\n",
+                result.id.padding(toLength: 22, withPad: " ", startingAt: 0), result.run.seconds,
+                result.featureSeconds, result.timelineSeconds)
+        }
+        timing += String(
+            format:
+                "total %.1f s of music; %.1f s making features, %.1f s in timelines, side by side in %.1f s of wall time\n",
+            results.reduce(0) { $0 + $1.run.seconds }, results.reduce(0) { $0 + $1.featureSeconds },
+            results.reduce(0) { $0 + $1.timelineSeconds }, wall)
+        try timing.write(
+            to: Self.results.appendingPathComponent("timing.txt"), atomically: true,
+            encoding: .utf8)
+        print(text + "\n" + timing)
+    }
+
+    /// Each figure's largest spread over the tracks, with nothing changed and with a second
+    /// seed, in `noise-floor.txt`.
+    func noiseFloor(_ stored: ScorecardBaseline, ids: [String]) throws {
+        var text = "figure                      rerun max   seeds max   seeds median\n"
+        for definition in Scorecard.director where definition.gap == nil {
+            let reruns = ids.compactMap { stored.tracks[$0]?.rerun[definition.name] }
+            let seeds = ids.compactMap { stored.tracks[$0]?.seeds[definition.name] }.sorted()
+            text += String(
+                format: "%@ %9.3f   %9.3f   %9.3f\n",
+                definition.name.padding(toLength: 27, withPad: " ", startingAt: 0),
+                reruns.max() ?? 0, seeds.last ?? 0, seeds.isEmpty ? 0 : seeds[seeds.count / 2])
+        }
+        try text.write(
+            to: Self.results.appendingPathComponent("noise-floor.txt"), atomically: true,
+            encoding: .utf8)
+        print(text)
+    }
+}

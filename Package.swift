@@ -394,6 +394,14 @@ let package = Package(
             path: "Sources/Tools/FailureDrill",
             swiftSettings: strictSwift
         ),
+        // The visualizer's corpus: its copies, cached features, timeline runs and scorecard,
+        // which the corpus tests and the real-track runs share (ADR 0273).
+        .target(
+            name: "VisualizerCorpus",
+            dependencies: ["Analysis", "Choreography", "HALOutput", "Metadata", "Settings"],
+            path: "Sources/Tools/VisualizerCorpus",
+            swiftSettings: strictSwift
+        ),
         .target(
             name: "FuzzCoverage",
             path: "Sources/Tools/FuzzCoverage",
@@ -626,9 +634,16 @@ let package = Package(
             name: "VisualizerTests",
             dependencies: [
                 "Analysis", "Choreography", "Fixtures", "HALOutput", "Metadata", "Playback",
-                "SleepAssertion", "Visualizer",
+                "SleepAssertion", "Visualizer", "VisualizerCorpus",
             ],
             // The performance lane's baseline, read and written by its path, not bundled.
+            exclude: ["Fixtures"],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
+            name: "VisualizerCorpusTests",
+            dependencies: ["Analysis", "Choreography", "Fixtures", "VisualizerCorpus"],
+            // The manifest and the baseline, read and written by their paths, not bundled.
             exclude: ["Fixtures"],
             swiftSettings: strictSwift
         ),

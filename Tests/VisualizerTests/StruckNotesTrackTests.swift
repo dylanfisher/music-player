@@ -5,6 +5,7 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
+@testable import VisualizerCorpus
 
 /// The struck notes over real tracks (ADR 0253): `VISUALIZER_NOTES` names audio files,
 /// comma-separated, each run through the live analysis as the track harness runs it. For each
@@ -22,7 +23,7 @@ struct StruckNotesTrackTests {
         var report = ""
         for (index, path) in paths.enumerated() {
             let url = URL(fileURLWithPath: String(path))
-            let source = try FlockTrackTests.TrackFeatures(url: url)
+            let source = try TrackFeatures(url: url)
             let notes = source.analyzer.struckNotes
             notes.heard = []
             var seconds = 0.0

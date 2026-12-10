@@ -197,7 +197,7 @@ func readsIntegers(_ format: SignalFormat) -> Bool {
 
 /// Interleaved 32-bit samples at the file's rate: signed integers, which hold a lossless
 /// file's samples at the top of the word, or floats.
-func clientFormat(rateHz: Double, channels: Int, integer: Bool)
+package func clientFormat(rateHz: Double, channels: Int, integer: Bool)
     -> AudioStreamBasicDescription
 {
     let bytesPerFrame = UInt32(channels * MemoryLayout<Int32>.size)

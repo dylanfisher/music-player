@@ -49,7 +49,7 @@ private let shortestRead = 0.98
 /// isn't a number, `.noAudio` for a file with none and `.shortRead` for one that decodes to
 /// under 98% of its stated length. `progress` hears the share read, at
 /// most every hundredth.
-func mapFile(
+package func mapFile(
     at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
 ) throws -> SongMap {
     guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {

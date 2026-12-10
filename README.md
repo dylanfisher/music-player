@@ -100,6 +100,7 @@ Needs the Xcode version in `.xcode-version`, selected with `sudo xcode-select -s
 | Update a second Mac's clone, then run the app | `./scripts/pull` |
 | Run a command on another Mac in a copy of this checkout, under its GPU lock | `./scripts/remote [--back <path>] <host> <command…>` |
 | Measure the visualizer's lane matrix on mbp2021, or check or record its ratchet (not in `check`) | `./scripts/perf-lane run <label> \| ratchet \| record` |
+| Copy the visualizer's corpus, read only, or run the director over it, or record its scorecard's baseline (not in `check`) | `./scripts/visualizer-corpus check \| copy \| timeline [id…] \| baseline [id…]` |
 | Build the fixture library (43k tagged files) | `./scripts/fixtures [--count N]` |
 | Survey the tag corpus, or edit and undo every file on clones of it (not in `check`) | `./scripts/tag-corpus [<folder> \| --round-trip]` |
 | Run the benchmarks against their budgets | `./scripts/bench [--soak <seconds>] [name]` |
