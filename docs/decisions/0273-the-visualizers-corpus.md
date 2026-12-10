@@ -261,10 +261,24 @@ for about 99.8% of a hard track's time, so either would excuse every flash. The 
 | macro-event or takeover | 0.25 s before to 1 s after its arrival or its leaving, not its span | any |
 | hit, shock, accent | a frame before to 0.15 s after | share up to 0.1 + kick weight, 0.15, 0.3; each covers one flash |
 | strobe | while on | a flash of share 0.25 or more on an unconsumed hit or accent ("strobe on hit") |
+| pump | a frame before a tick of the locked beat clock to 0.3 s after | any |
 
 A look covers nothing: its change is a form, not a flash. A cause that covers any number is
 preferred over one that covers one. Three or more uncaused flashes within 1 s is an uncaused
 run, the strobing the owner means, and fails the track.
+
+Amended in quality round 1. **The beat pump** is a cause: the renderer multiplies the
+particles' brightness by 1 + beat pulse × kick hardness × the director's kick × the look's
+strobe × the low orb's eased onset, which is the beat clock's own pulse once the clock is
+locked. Each tick of the locked clock while that depth is 0.1 or more is a `pump` cause, its
+depth in the detail; it covers the flash of light on the tick and of the fall after it. Round 0
+counted these as uncaused (track 10 at 5:04–6:01, 35–50% of the frame every beat). The pump is
+preferred last, after any cause that covers many flashes and before an onset, so a flash a cut
+or a burst meant is still named for it; nothing without a director cause is excused. The full
+run reports **pump flashes a minute** and **pump flash share**, their mean share of the frame,
+banded at a quarter. **Timer flashes:** uncaused flashes, 4 or more each the same 0.2–4 s after
+the last within 2 frames, as on a fixed timer (round 1's clip marks: 12, 14 and 16 s of track
+10's clip), are counted apart, banded at none, and stay uncaused.
 
 ### Clips
 

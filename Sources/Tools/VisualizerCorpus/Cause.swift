@@ -14,6 +14,10 @@ struct Cause: Equatable {
         case shock
         /// A bar's downbeat accent on the light.
         case accent
+        /// A tick of the locked beat clock while the beat pump moves the picture's brightness
+        /// by `CauseRecorder.pumpOver` or more, with its depth: the most the pump multiplies
+        /// the brightness by, less 1.
+        case pump
         /// The director's light moved by more than `CauseRecorder.lightStops` in an eighth of a
         /// second: a surge, a swell, a build's dimming.
         case light

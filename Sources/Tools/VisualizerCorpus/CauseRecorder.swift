@@ -15,15 +15,30 @@ struct CauseRecorder {
     /// The kick weight and shock scale a hit counts from.
     static let hitWeight: Float = 0.05
 
+    /// The pump's depth that counts: a tenth more light on the beat.
+    static let pumpOver: Float = 0.1
+
     private(set) var causes: [Cause] = []
     private let lightFrames: Int
+    private let base: TuningValues
     private var states: [Cause.Kind: (start: Double, detail: String, peak: Float)] = [:]
     private var lights: [Float] = []
     private var lastKick: Float = 0
     private var lastOnsets = SIMD3<Float>.zero
+    private var lastPhase: Float = 0
 
-    init(framesPerSecond: Double) {
+    /// A recorder for a director stepped at `framesPerSecond` with the panel's `base`.
+    init(framesPerSecond: Double, base: TuningValues = TuningValues()) {
         lightFrames = max(Int(framesPerSecond / 8), 1)
+        self.base = base
+    }
+
+    /// The most the beat pump multiplies the particles' brightness by on a beat, less 1, as the
+    /// renderer reads it: the beat pulse, the kick's hardness and the director's share of it,
+    /// and the look's strobe.
+    func pumpDepth(_ direction: Direction) -> Float {
+        DirectedTuning(base: base, direction: direction).float(.beatPulse)
+            * base.float(.kickHardness) * direction.kick * direction.look.strobe
     }
 
     /// The frame at `seconds`: the features the director heard, what it gave, its trace, and
@@ -60,6 +75,12 @@ struct CauseRecorder {
             instant(.shock, String(format: "%@ %.2f", name, direction.shockScale))
         }
         lastOnsets = features.onsets
+        // The low onset the renderer's pump follows is the beat clock's only while it's locked.
+        if trace.isLocked, trace.beatPhase < lastPhase, direction.lowOnset != nil {
+            let depth = pumpDepth(direction)
+            if depth >= Self.pumpOver { instant(.pump, String(format: "%.2f", depth)) }
+        }
+        lastPhase = trace.beatPhase
         if let lookStarted {
             close(.look, at: seconds)
             states[.look] = (seconds, lookStarted, 0)

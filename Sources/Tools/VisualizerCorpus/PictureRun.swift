@@ -86,6 +86,12 @@ struct PictureRun {
             figures[.followsMargin] = follows.peak - nullFollows.peak
             figures[.onsetsMovedMargin] = follows.onsetsMoved - nullFollows.onsetsMoved
         }
+        let pumped = flicker.pumped
+        figures[.pumpFlashes] = Double(pumped.count) / minutes
+        figures[.timerFlashes] = Double(flicker.timers.count) / minutes
+        if !pumped.isEmpty {
+            figures[.pumpShare] = pumped.reduce(0) { $0 + $1.share } / Double(pumped.count)
+        }
         if !fog.isEmpty { figures[.fog] = fog.reduce(0, +) / Double(fog.count) }
         figures.merge(empty.figures) { $1 }
         if !gpuMilliseconds.isEmpty {

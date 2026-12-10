@@ -18,6 +18,8 @@ package struct DirectorTrace: Equatable {
     package var spinRate: Float
     /// The share of the hue the key pulls toward its own (ADR 0258).
     package var keyPull: Float
+    /// The share of the beat since the beat clock's last, 0 up to 1.
+    package var beatPhase: Float = 0
 }
 
 extension Director {
@@ -28,7 +30,7 @@ extension Director {
             lookProgress: looks.progress, intensity: intensity.value, fast: intensity.fast,
             traits: character.traits, isBreakdown: cues.isBreakdown, bpm: clock.bpm,
             isLocked: clock.isLocked, mids: mids.value, spinRate: shapes.spinRate,
-            keyPull: direction.color.keyPull)
+            keyPull: direction.color.keyPull, beatPhase: clock.phase)
     }
 }
 

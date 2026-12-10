@@ -13,7 +13,9 @@ import Foundation
 /// every flash there. A cut, a burst, a comet, a planned event, a phrase's event and a move of
 /// the director's light cover any flash in their reach of time; a macro-event or a takeover
 /// covers its arrival and its leaving, not all it lasts. A look easing in covers none: it eases
-/// (rule 4).
+/// (rule 4). The beat pump covers a flash just after a tick of the locked beat clock while it
+/// moves the brightness, named last so a flash an event meant is the event's. Uncaused flashes
+/// evenly spaced, as on a timer, stay uncaused and are named apart.
 enum FlickerTest {
     /// When a cause can cover a flash, in seconds from the cause, and how much of the frame.
     struct Rule {
@@ -58,9 +60,19 @@ enum FlickerTest {
         case .accent:
             return Rule(
                 before: frameSlack, after: onsetSeconds, reach: { _ in accentReach }, once: true)
+        case .pump: return Rule(before: frameSlack, after: pumpSeconds, reach: all, once: false)
         case .strobe, .look: return nil
         }
     }
+
+    /// A beat's pump lights the frame on the tick and lets it fall after: the flash of each is
+    /// within this of the tick.
+    static let pumpSeconds = 0.3
+    /// Uncaused flashes this many or more, each the same time after the last within
+    /// `timerSlack`, `timerSpacing` apart, are on a timer: still uncaused, and named so.
+    static let timerCount = 4
+    static let timerSlack = 2.0 / 60
+    static let timerSpacing = 0.2...4.0
 
     /// The last number in a cause's detail: a hit's kick weight, a shock's scale.
     static func weight(_ cause: Cause) -> Double {
@@ -84,7 +96,36 @@ enum FlickerTest {
     struct Result: Equatable {
         var matches: [Match]
         var failures: [Failure]
+        /// The uncaused flashes on a timer.
+        var timers: [Flash] = []
         var uncaused: [Flash] { matches.filter { $0.cause == nil }.map(\.flash) }
+        /// The flashes the beat pump caused.
+        var pumped: [Flash] {
+            matches.filter { $0.cause?.hasPrefix(Cause.Kind.pump.rawValue + " ") == true }
+                .map(\.flash)
+        }
+    }
+
+    /// Which of `uncaused`, in time order, are on a timer: `timerCount` or more evenly spaced.
+    static func timers(_ uncaused: [Flash]) -> [Flash] {
+        let peaks = uncaused.map(\.peak)
+        func near(_ seconds: Double) -> Int? {
+            peaks.firstIndex { abs($0 - seconds) <= timerSlack }
+        }
+        var timed = Set<Int>()
+        for first in peaks.indices {
+            for second in peaks.indices.dropFirst(first + 1) {
+                let spacing = peaks[second] - peaks[first]
+                if spacing > timerSpacing.upperBound { break }
+                guard spacing >= timerSpacing.lowerBound else { continue }
+                var chain = [first, second]
+                while let next = near(peaks[chain.last!] + spacing), !chain.contains(next) {
+                    chain.append(next)
+                }
+                if chain.count >= timerCount { timed.formUnion(chain) }
+            }
+        }
+        return timed.sorted().map { uncaused[$0] }
     }
 
     static func run(_ flashes: [Flash], causes: [Cause]) -> Result {
@@ -114,8 +155,9 @@ enum FlickerTest {
                 let strobe =
                     strobing && rule.once && cause.kind != .shock && flash.share >= strobeShare
                 guard strobe || flash.share <= rule.reach(cause) else { continue }
-                // A cause that covers many flashes first, so an onset is kept for the next one.
-                if best == nil || (best!.rule.once && !rule.once) {
+                // A cause that covers many flashes first, so an onset is kept for the next one;
+                // of those the pump last, so an event that meant the flash is named.
+                if best == nil || rank(cause, rule) < rank(best!.cause, best!.rule) {
                     best = (index, cause, rule, strobe)
                 }
             }
@@ -129,7 +171,14 @@ enum FlickerTest {
                             + ($0.cause.detail.isEmpty ? "" : " \($0.cause.detail)")
                     }))
         }
-        return Result(matches: matches, failures: failures(matches))
+        return Result(
+            matches: matches, failures: failures(matches),
+            timers: timers(matches.filter { $0.cause == nil }.map(\.flash)))
+    }
+
+    /// The order causes are preferred in, lowest first.
+    static func rank(_ cause: Cause, _ rule: Rule) -> Int {
+        cause.kind == .pump ? 1 : rule.once ? 2 : 0
     }
 
     static func failures(_ matches: [Match]) -> [Failure] {

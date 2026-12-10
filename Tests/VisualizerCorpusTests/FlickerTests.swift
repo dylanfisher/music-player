@@ -119,6 +119,34 @@ struct FlickerTests {
         #expect(FlickerTest.run([Self.flash(30.5)], causes: [takeover]).uncaused.isEmpty)
     }
 
+    /// Round 1's track 10 at 5:04: the frame lit on each beat and falling between, while the
+    /// pump drives the brightness. Each flash is the pump's, a cut's still the cut's, and one
+    /// off the beat stays uncaused.
+    @Test func thePumpCoversItsBeatsFlashesAndNothingElse() {
+        let ticks = stride(from: 1.0, through: 5.0, by: 0.5).map {
+            Self.cause(.pump, $0, nil, "0.45")
+        }
+        let cut = Self.cause(.camera, 3)
+        let flashes = stride(from: 1.0, through: 5.0, by: 0.5).flatMap {
+            [Self.flash($0 + 0.017, share: 0.45), Self.flash($0 + 0.27, share: 0.4)]
+        }
+        let result = FlickerTest.run(flashes + [Self.flash(6)], causes: ticks + [cut])
+        #expect(result.uncaused.map(\.peak) == [6])
+        #expect(result.pumped.count == flashes.count - 1)
+        #expect(result.matches.first { $0.flash.peak == 3.017 }?.cause?.hasPrefix("camera") == true)
+    }
+
+    /// Uncaused flashes evenly spaced, as on a timer (round 1: 12, 14 and 16 s on track 10's
+    /// clip), are named apart and stay uncaused; uneven ones aren't on a timer.
+    @Test func evenlySpacedUncausedFlashesAreOnATimer() {
+        let timed = [1.27, 3.17, 5.08, 6.98, 8.88].map { Self.flash($0) }
+        let loose = [10.0, 10.9, 12.4, 12.9].map { Self.flash($0) }
+        let result = FlickerTest.run(timed + loose, causes: [])
+        #expect(result.timers.map(\.peak) == timed.map(\.peak))
+        #expect(result.uncaused.count == timed.count + loose.count)
+        #expect(FlickerTest.run(Array(timed.prefix(3)), causes: []).timers.isEmpty)
+    }
+
     @Test func aLookEasingInCoversNothing() {
         let look = Self.cause(.look, 1, 4, "rings/tracer")
         #expect(FlickerTest.run([Self.flash(2)], causes: [look]).uncaused.count == 1)

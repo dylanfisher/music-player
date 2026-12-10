@@ -97,6 +97,34 @@ struct DirectorTimelineTests {
         #expect(try FlaggedMoments.parse(FlaggedMoments.text(moments)) == moments)
     }
 
+    /// Each tick of the locked beat clock is a pump while the pump moves the light enough; not
+    /// when the clock isn't locked, nor when the kick's share is too small to pump.
+    @Test func theBeatClocksTicksArePumpsWhileThePumpDrivesTheLight() {
+        func pumps(locked: Bool, kick: Float) -> [Cause] {
+            var causes = CauseRecorder(framesPerSecond: Self.framesPerSecond)
+            for frame in 1...40 {
+                var direction = Direction(base: TuningValues())
+                direction.kick = kick
+                direction.lowOnset = locked ? 0.5 : nil
+                // Two beats a second, so a tick every fifth frame.
+                let trace = DirectorTrace(
+                    formation: .sphere, palette: .hues, lookProgress: 1, intensity: 0.8,
+                    fast: 0, traits: .neutral, isBreakdown: false, bpm: 120, isLocked: locked,
+                    mids: 0, spinRate: 0, keyPull: 0, beatPhase: Float(frame % 5) / 5)
+                causes.record(
+                    seconds: Double(frame) / Self.framesPerSecond, features: .untapped,
+                    direction: direction, trace: trace, lookStarted: nil)
+            }
+            causes.finish(at: 4)
+            return causes.causes.filter { $0.kind == .pump }
+        }
+        let pumped = pumps(locked: true, kick: 1)
+        #expect(pumped.map(\.start) == stride(from: 0.5, through: 4, by: 0.5).map { $0 })
+        #expect(pumped.first?.detail == "0.45")
+        #expect(pumps(locked: false, kick: 1).isEmpty)
+        #expect(pumps(locked: true, kick: 0.1).isEmpty)
+    }
+
     @Test func theCausesNameTheBurstAndEachLook() throws {
         let causes = Self.recorded().1.causes
         #expect(causes.filter { $0.kind == .burst }.map(\.start) == [5])

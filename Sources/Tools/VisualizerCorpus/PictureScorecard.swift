@@ -24,6 +24,10 @@ extension Scorecard {
         Definition(figure: .flashes, side: .picture, band: always(nil)),
         Definition(figure: .uncausedFlashes, side: .picture, band: always(0...1)),
         Definition(figure: .uncausedRuns, side: .picture, band: always(0...0)),
+        Definition(figure: .pumpFlashes, side: .picture, band: always(nil)),
+        // A main part's beat may move up to a quarter of the frame (round 1).
+        Definition(figure: .pumpShare, side: .picture, band: always(0...0.25)),
+        Definition(figure: .timerFlashes, side: .picture, band: always(0...0)),
         Definition(figure: .motion, side: .picture, band: always(nil)),
         Definition(figure: .stuck, side: .picture, band: calm(0...0.2, else: 0...0.05)),
         Definition(figure: .jumps, side: .picture, band: always(0...1)),

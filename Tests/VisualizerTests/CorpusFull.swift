@@ -88,6 +88,16 @@ enum CorpusFull {
         for (kind, count) in byCause.sorted(by: { $0.value > $1.value }) {
             text += "  \(kind): \(count)\n"
         }
+        let pumped = flicker.pumped
+        if !pumped.isEmpty {
+            let shares = pumped.map(\.share)
+            text += String(
+                format: "\npump flashes: %d, share of the frame mean %.3f, most %.3f\n",
+                pumped.count, shares.reduce(0, +) / Double(shares.count), shares.max()!)
+        }
+        text += "\nuncaused flashes on a timer (\(flicker.timers.count)): "
+        let timers = flicker.timers.prefix(40).map { ContactSheet.clock($0.peak) }
+        text += timers.joined(separator: ", ") + "\n"
         text += "\nuncaused flashes (\(flicker.uncaused.count)):\n"
         for flash in flicker.uncaused.prefix(60) {
             text += String(
