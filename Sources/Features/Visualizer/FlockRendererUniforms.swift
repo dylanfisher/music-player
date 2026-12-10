@@ -46,6 +46,7 @@ extension FlockRenderer {
                 if let songMap { director.useMap(songMap) }
             }
             director.cameraAlong = cameraAlong
+            director.speciesAllowed = device.supportsFamily(.apple1)
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)

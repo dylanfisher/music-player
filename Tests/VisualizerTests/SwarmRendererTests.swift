@@ -1,3 +1,4 @@
+import Foundation
 import Metal
 import Testing
 import simd
@@ -136,11 +137,40 @@ extension TuningValues {
         #expect(uniforms().macro.x == 0)
     }
 
+    /// With the director on, the swarm's uniforms are the values its markers show, and a
+    /// calm part keeps its planets' pull (ADR 0259): more than a main part's.
+    @Test func theSwarmUniformsAreTheMarkersAndACalmPartKeepsItsGravity() throws {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        made.follow(track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
+        var shaping = AudioShaping()
+        var made60: FlockUniforms?
+        for frame in 0..<(60 * 30) {
+            let features = shaping.features(
+                live: DirectorTests.ambient(Double(frame) / 60), mode: .live, smoothingSeconds: 0,
+                dt: 1.0 / 60)
+            made60 = made.makeUniforms(features, dt: Self.dt, headroom: 1, width: 64, height: 64)
+        }
+        let uniforms = try #require(made60)
+        let direction = try #require(made.direction)
+        #expect(direction.swarm.mood == .calm)
+        #expect(uniforms.orbit.x == direction.planetGravity)
+        #expect(uniforms.wave.z == direction.slimeTrails)
+        #expect(uniforms.order.x == direction.swarmJitter)
+        #expect(uniforms.cells.x == direction.cellEscape)
+        #expect(uniforms.species.x == direction.speciesLife * FlockRenderer.speciesScale)
+        let main = SwarmPhysics.Mood.main.target.gravity
+        #expect(
+            direction.planetGravity > Tune.planetGravity.initial * main,
+            "calm gravity \(direction.planetGravity)")
+    }
+
     // MARK: Jitter
 
-    /// With every other force off, the mean change of velocity in a step is the noise's.
+    /// With every other force off, the noise moves each velocity in a step by its share of the
+    /// top speed: two flocks that start alike, one with noise and one without, differ by it.
     @Test func theJitterMovesVelocitiesByAShareOfTheTopSpeed() throws {
-        func change(_ jitter: Double) throws -> Float {
+        func velocities(_ jitter: Double) throws -> [SIMD4<Float>] {
             let renderer = try renderer {
                 $0[.swarmJitter] = jitter
                 $0[.alignment] = 0
@@ -151,21 +181,84 @@ extension TuningValues {
                 $0[.orbForces] = 0
                 $0[.lowestSpeed] = 0
             }
-            try step(renderer, 60)
-            let before = try renderer.readVelocities()
             try step(renderer, 1)
-            let after = try renderer.readVelocities()
-            let changes = zip(before, after).map {
+            return try renderer.readVelocities()
+        }
+        func change(_ jitter: Double) throws -> Float {
+            let changes = zip(try velocities(0), try velocities(jitter)).map {
                 simd_length(SIMD3($1.x - $0.x, $1.y - $0.y, $1.z - $0.z))
             }
             return changes.reduce(0, +) / Float(changes.count)
         }
-        let none = try change(0)
+        #expect(try change(0) < 1e-6)
         let some = try change(1)
-        #expect(none < 1e-3, "\(none)")
-        // At 1: 0.8 of the top speed a second, a step of 1/60 s.
-        let expected = 0.8 * Tune.topSpeed.initial * Self.dt
+        // At 1: the noise's share of the top speed a second, a step of 1/60 s.
+        let expected = FlockRenderer.noiseShare * Tune.topSpeed.initial * Self.dt
         #expect(abs(some - expected) < 0.3 * expected, "\(some) against \(expected)")
+    }
+
+    /// How aligned the flock is where it is: in each of 16³ cells holding a few particles,
+    /// the length of their summed velocity over the sum of their speeds, weighted by count.
+    static func polarisation(_ renderer: FlockRenderer) throws -> Float {
+        let positions = try renderer.readPositions()
+        let velocities = try renderer.readVelocities()
+        let side = 16
+        var sums = [SIMD3<Float>](repeating: .zero, count: side * side * side)
+        var speeds = [Float](repeating: 0, count: sums.count)
+        var counts = [Int](repeating: 0, count: sums.count)
+        let half = FlockRenderer.gridHalfWidth
+        for (p, v) in zip(positions, velocities) {
+            let cell = (SIMD3(p.x, p.y, p.z) / half + 1) / 2 * Float(side)
+            let x = min(max(Int(cell.x), 0), side - 1)
+            let y = min(max(Int(cell.y), 0), side - 1)
+            let z = min(max(Int(cell.z), 0), side - 1)
+            let index = (z * side + y) * side + x
+            let velocity = SIMD3(v.x, v.y, v.z)
+            sums[index] += velocity
+            speeds[index] += simd_length(velocity)
+            counts[index] += 1
+        }
+        var weighted: Float = 0
+        var total = 0
+        for index in sums.indices where counts[index] >= 4 && speeds[index] > 0 {
+            weighted += Float(counts[index]) * simd_length(sums[index]) / speeds[index]
+            total += counts[index]
+        }
+        return weighted / Float(max(total, 1))
+    }
+
+    /// The order against the noise (ADR 0259): the flock's polarisation falls through its
+    /// transition as Swarm Jitter rises, with the default at its knee, and the moods order it,
+    /// a build most and a breakdown least.
+    @Test func theNoiseTipsTheFlockThroughItsTransition() throws {
+        let asked = ProcessInfo.processInfo.environment["VISUALIZER_ORDER_PARTICLES"]
+        let count = asked.flatMap { Int($0) } ?? 65536
+        func order(jitter: Double, _ frame: SwarmPhysics.Frame = .neutral) throws -> Float {
+            let made = try renderer(particles: count) { $0[.swarmJitter] = jitter }
+            made.swarm = frame
+            try step(made, 300, features: FlockRendererTests.loud)
+            return try Self.polarisation(made)
+        }
+        let jitters = [0, 0.25, 0.5, 0.75, 1, 1.5, 2]
+        let sweep = try jitters.map { try order(jitter: $0) }
+        let line = zip(jitters, sweep).map { String(format: "%.2f:%.3f", $0, $1) }
+        print("order sweep \(count): \(line.joined(separator: " "))")
+        let jitter = Tune.swarmJitter.defaultValue
+        let build = try order(jitter: jitter, SwarmPhysics.Mood.build.target)
+        let main = try order(jitter: jitter, SwarmPhysics.Mood.main.target)
+        let breakdown = try order(jitter: jitter, SwarmPhysics.Mood.breakdown.target)
+        print(
+            String(
+                format: "order by mood: build %.3f main %.3f breakdown %.3f", build, main,
+                breakdown))
+        // Ordered with no noise, disordered at the most, and the default at the knee, about
+        // half way, where the order falls fastest.
+        #expect(sweep.first! > 0.9 && sweep.last! < 0.25, "\(line)")
+        #expect(zip(sweep, sweep.dropFirst()).allSatisfy { $1 <= $0 + 0.01 }, "\(line)")
+        let knee = sweep[jitters.firstIndex(of: jitter)!]
+        let middle = (sweep.first! + sweep.last!) / 2
+        #expect(abs(knee - middle) < 0.15, "default \(knee) against the middle \(middle)")
+        #expect(build > main + 0.2 && main > breakdown + 0.2, "\(build) \(main) \(breakdown)")
     }
 
     // MARK: Macro-events
@@ -190,10 +283,14 @@ extension TuningValues {
         lattice.kind = .grid
         lattice.radius = MacroEvents.latticeExtent
         let spread = try extent(lattice)
-        // The lattice reaches to its far corner, 0.4 along each axis, and a small sphere past it.
-        let corner = 0.4 * Float(3).squareRoot() + 0.2
+        // The lattice reaches to its far corner, its extent along each axis, and a small sphere
+        // past it, and spreads the flock about as wide as it was.
+        let extent = MacroEvents.latticeExtent
+        let corner = extent * Float(3).squareRoot() + 0.25 * extent
         #expect(spread.farthest < corner + 0.1, "\(spread)")
+        #expect(spread.farthest > extent * Float(3).squareRoot() * 0.9, "\(spread)")
         #expect(spread.mean > gathered.mean, "\(spread) against \(gathered)")
+        #expect(spread.mean >= 0.8 * none.mean, "\(spread) against \(none)")
     }
 
     // MARK: Cells, slime, gravity and the species

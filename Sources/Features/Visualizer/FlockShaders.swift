@@ -658,18 +658,15 @@ enum FlockShaders {
             if (u.order.x > 0.0) steered += jitterOf(id, u);
             // What the swarm's own physics lights, which joins the hit below.
             float glowed = 0.0;
+            float4 cellState = u.wave.x > 0.0 || u.lightning.x > 0.0 ? gridAt(q, swarm, u) : 0.0;
             if (u.wave.x > 0.0) {
-                // A front pushes along its way, a little aside, and lights what it passes.
-                float excite = gridAt(q, swarm, u).x;
-                float3 slope = gridAt(q, waveSlope, u).rgb;
-                float3 ahead = -slope / (length(slope) + 1e-3);
-                steered += u.wave.x * excite * u.motion.y * 5.0
-                    * (ahead + 0.5 * cross(ahead, float3(0.2, 1.0, 0.1)));
-                glowed = max(glowed, u.wave.x * excite);
+                float4 front = waveFront(cellState.x, gridAt(q, waveSlope, u).rgb, u);
+                steered += front.xyz;
+                glowed = max(glowed, front.w);
             }
             float boltFlash = 0.0;
             if (u.lightning.x > 0.0) {
-                float bolt = gridAt(q, swarm, u).w;
+                float bolt = cellState.w;
                 if (bolt > 0.02) {
                     float step = 2.0 * u.grid.z / u.grid.x;
                     float3 boltSlope = float3(
@@ -705,9 +702,7 @@ enum FlockShaders {
                 steered += u.cells.x * excess * u.motion.y * 3.0 * swim;
                 if (u.cells.z > 0.0 && density > 2.0 * settle * u.cells.w) {
                     float blast = saturate(density / (2.0 * settle * u.cells.w) - 1.0);
-                    uint tick = uint(u.motion.w * 60.0);
-                    steered += u.cells.z * blast * u.motion.y * 12.0
-                        * randomDirection(hash(id) + tick * 2654435761u);
+                    steered += u.cells.z * blast * u.motion.y * 12.0 * blastWay(gradient, id);
                     glowed = max(glowed, u.cells.z * blast);
                 }
             }
@@ -718,9 +713,12 @@ enum FlockShaders {
             }
             steered += pull * crowding * gradient / (density + 1.0);
             steered += u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
+            // The planets' pull gives way where a cell is already past its settling density, so
+            // it gathers a sparse haze into rings without crushing it onto the orbs.
+            float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
                 steered += orbAcceleration(q, orbs[orb], u);
-                if (u.orbit.x > 0.0) steered += gravityAt(q, w, orbs[orb], u);
+                if (u.orbit.x > 0.0) steered += orbitRoom * gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
@@ -859,11 +857,7 @@ enum FlockShaders {
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
-            if (boltFlash > 0.0) {
-                float3 violet = float3(0.75, 0.55, 1.0);
-                float3 flashColor = mix(violet, float3(1.0), smoothstep(0.3, 0.9, boltFlash));
-                light = mix(light, flashColor * max(brightest * 2.5, 2.5), boltFlash);
-            }
+            if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             lights[id] = half4(half3(light), half(struck));
         }
         """ + drawing

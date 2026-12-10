@@ -32,11 +32,51 @@ enum SwarmShaders {
 
     /// The functions the steer pass calls and the kernels, after the haze's banks.
     static let source = """
-        // The noise a particle's steering gets this step: a random direction that changes
-        // every sixtieth of a second, at a share of the top speed.
+        // The noise a particle's steering gets this step: a random heading of its own that
+        // turns to the next over `noiseSeconds`, at `FlockRenderer.noiseShare` of the top speed
+        // a second. A heading drawn anew each frame only shook a particle in place: the flock
+        // lost its order by stalling, and a calm frame went dark.
+        constant float noiseShare = \(FlockRenderer.noiseShare);
+        constant float noiseSeconds = \(FlockRenderer.noiseSeconds);
+
         static float3 jitterOf(uint id, constant FlockUniforms &u) {
-            uint tick = uint(u.motion.w * 60.0);
-            return u.order.x * 0.8 * u.motion.y * randomDirection(hash(id) + tick * 2654435761u);
+            float ticks = u.motion.w / noiseSeconds;
+            uint tick = uint(ticks);
+            float3 from = randomDirection(hash(id) + tick * 2654435761u);
+            float3 to = randomDirection(hash(id) + (tick + 1u) * 2654435761u);
+            float3 way = mix(from, to, smoothstep(0.0, 1.0, fract(ticks)));
+            return u.order.x * noiseShare * u.motion.y * way / (length(way) + 1e-3);
+        }
+
+        // A front pushes particles on along its way, a little aside, and lights them, at its
+        // edge alone: the cells it has just reached, not the tail it leaves fading behind it.
+        // The push in xyz, the light in w.
+        static float4 waveFront(float excite, float3 onward, constant FlockUniforms &u) {
+            float edge = excite * smoothstep(0.6, 1.0, excite);
+            float3 ahead = onward / (length(onward) + 1e-3);
+            float3 push = u.wave.x * edge * u.motion.y * 5.0
+                * (ahead + 0.5 * cross(ahead, float3(0.2, 1.0, 0.1)));
+            return float4(push, u.wave.x * edge);
+        }
+
+        // The way a particle of a bursting cell flies: out of the cell, down its density's
+        // slope, turned by its own number, the same way each step, so the cell is thrown
+        // apart rather than stirred.
+        static float3 blastWay(float3 gradient, uint id) {
+            float3 out = -gradient / (length(gradient) + 1e-3);
+            return normalize(out + 0.5 * randomDirection(hash(id)));
+        }
+
+        // A strike's flash (ADR 0266): the particle's light toward a hot white-violet, brighter
+        // with the flash, whitened at most halfway and that white turned to color by Heat to
+        // Color, as a hit's is, so it stays under the white ceiling's rule.
+        static float3 boltLight(float3 light, float brightest, float flash,
+                                constant FlockUniforms &u) {
+            float level = max(brightest, 0.05);
+            float3 violet = float3(0.75, 0.55, 1.0) * level;
+            float3 hot = washed(violet, 0.5 * smoothstep(0.3, 0.9, flash), u.tint.x,
+                                float3(level), false);
+            return mix(light, hot * (1.0 + flash), flash);
         }
 
         // The planets' gravity (ADR 0259): pulled toward the orb, held to the speed of a circle
@@ -91,8 +131,7 @@ enum SwarmShaders {
                 uint index = min(uint(fract(number * 53.7) * 27.0), 26u);
                 float3 at = float3(float(index % 3u), float((index / 3u) % 3u), float(index / 9u))
                     - 1.0;
-                float spacing = 0.5 * radius;
-                return at * spacing + 0.3 * spacing * inBall(a, b, c);
+                return at * radius + 0.25 * radius * inBall(a, b, c);
             }
             return radius * inBall(a, b, c);
         }
@@ -185,6 +224,17 @@ enum SwarmShaders {
                                     cell.z / columns * cells + cell.y));
         }
 
+        // A front's excitation falls to 1/e in this many seconds, and the slime spreads
+        // to its neighbors over this many.
+        constant float waveSeconds = 0.25;
+        constant float slimeSpread = 0.07;
+
+        // How much earlier a front reached a neighbor of excitation `there` than this cell of
+        // `here`, as their difference: 0 for a neighbor it reached later or never, or long ago.
+        static float behind(float here, float there) {
+            return there > 0.01 ? max(here - there, 0.0) : 0.0;
+        }
+
         // The excitation waves and the slime, one thread a cell (ADR 0259). In a cell, x is its
         // excitation, y how long it rests after one and z its slime. A front crosses to a dense
         // neighbor at `u.wave.y` cells a second unless the cell rests, so it travels through
@@ -199,6 +249,7 @@ enum SwarmShaders {
                                texture2d<float, access::write> waveSlope [[texture(4)]],
                                constant FlockUniforms &u [[buffer(0)]],
                                constant Orb *orbs [[buffer(1)]],
+                               device atomic_uint *densest [[buffer(2)]],
                                uint2 pixel [[thread_position_in_grid]]) {
             int cells = int(u.grid.x);
             int columns = int(u.grid.y);
@@ -219,21 +270,28 @@ enum SwarmShaders {
             float slime = here.z;
             float bolt = here.w;
             if (u.wave.x > 0.0) {
+                // A front reaches a dense, rested cell a crossing, 1 / u.wave.y s, after it
+                // reached the youngest lit neighbor, whose excitation tells its age: the cell
+                // takes the excitation it would have had, had it been reached on time, so the
+                // front keeps the Ripple Speed at any frame rate, up to a cell a step. All or
+                // none, so a front keeps its height across dense cells and stops at thin ones.
                 float occupied = max(u.hits.w, 1e-3);
-                float gate = smoothstep(0.5 * occupied, 1.5 * occupied, density);
                 float high = max(max(max(east.x, west.x), max(up.x, down.x)), max(near.x, far.x));
-                // All or none, so a front keeps its height across dense cells and loses it in thin ones.
-                float carried = smoothstep(0.08, 0.25, high) * gate
-                    * smoothstep(0.5, 0.8, 1.0 - rest);
-                wave = max(wave * exp(-dt / 0.25),
-                           mix(wave, carried, saturate(u.wave.y * dt)));
+                float crossing = 1.0 / max(u.wave.y, 1e-3);
+                float arrived = high * exp((crossing - dt) / waveSeconds);
+                wave *= exp(-dt / waveSeconds);
+                if (high > 0.08 && arrived <= 1.002 && density >= occupied && rest < 0.35) {
+                    wave = max(wave, min(arrived, 1.0));
+                }
                 float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
                 for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
                     if (orbs[orb].ripple.x > dt + 1e-4 || orbs[orb].ripple.y <= 0.0) continue;
                     float reach = 2.5 * max(orbs[orb].center.w, 0.04);
                     float3 offset = center - orbs[orb].center.xyz;
-                    wave = max(wave, saturate(orbs[orb].ripple.y)
-                               * exp(-dot(offset, offset) / (reach * reach)));
+                    // A front starts where the kick is strong enough, at its full height.
+                    float kick = saturate(orbs[orb].ripple.y)
+                        * exp(-dot(offset, offset) / (reach * reach));
+                    if (kick > 0.3) wave = 1.0;
                 }
                 rest = max(rest * exp(-dt / max(u.waveGrid.x, 0.05)), wave);
             }
@@ -251,19 +309,31 @@ enum SwarmShaders {
                 float carried = step(0.35, neighborBolt) * boltGate * branchMask;
                 float advance = mix(bolt, carried, saturate(u.lightning.y * dt));
                 bolt = max(bolt * exp(-dt / 0.14), bolt < 0.15 ? advance : 0.0);
-                if (u.lightning.w > 0.5 && boltGate > 0.5) {
+                // A strike starts at the densest cell near its origin: its first step finds it,
+                // u.lightning.w the reach (far past the grid with no orb), and the next lights
+                // it and the dense cells within two of it.
+                uint index = uint(cell.x) + uint(cells) * (uint(cell.y) + uint(cells) * uint(cell.z));
+                if (u.lightning.w > 0.0 && boltGate > 0.5) {
                     float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
-                    float cellWidth = 2.0 * u.grid.z / u.grid.x;
-                    if (length(center - u.lightningOrigin.xyz) <= 4.0 * cellWidth) {
-                        bolt = 1.0;
+                    float away = length(center - u.lightningOrigin.xyz) / u.lightning.w;
+                    float score = density / occupied * exp(-away * away);
+                    uint rank = uint(min(score * 64.0, 16383.0));
+                    if (rank > 0u) {
+                        atomic_fetch_max_explicit(densest, (rank << 18) | index,
+                                                  memory_order_relaxed);
                     }
+                } else if (u.lightning.w < 0.0 && boltGate > 0.5) {
+                    uint found = atomic_load_explicit(densest, memory_order_relaxed);
+                    int place = int(found & 0x3FFFFu);
+                    int3 seed = int3(place % cells, place / cells % cells, place / (cells * cells));
+                    if (found != 0u && length(float3(cell - seed)) <= 2.0) bolt = 1.0;
                 }
             } else {
                 bolt = 0.0;
             }
             if (u.wave.z > 0.0) {
                 float around = (east.z + west.z + up.z + down.z + near.z + far.z) * (1.0 / 6.0);
-                slime = mix(slime, around, 0.25) * u.wave.w
+                slime = mix(slime, around, 1.0 - exp(-dt / slimeSpread)) * u.wave.w
                     + min(density / max(u.steer.z, 1e-3), 2.0) * u.waveGrid.z * dt;
                 slime = min(slime, 4.0);
             }
@@ -271,8 +341,15 @@ enum SwarmShaders {
             float across = 2.0 * 2.0 * u.grid.z / u.grid.x;
             slimeSlope.write(float4(east.z - west.z, up.z - down.z, near.z - far.z, 0.0) / across,
                              pixel);
-            waveSlope.write(float4(east.x - west.x, up.x - down.x, near.x - far.x, 0.0) / across,
-                            pixel);
+            // The way a front goes: from the neighbors it reached before this cell toward it,
+            // which points on, out from the orb, behind the front and at its edge alike.
+            // The neighbors' last values are faded by a step, to compare them with this one's.
+            float faded = exp(-dt / waveSeconds);
+            float3 onward = float3(
+                behind(wave, west.x * faded) - behind(wave, east.x * faded),
+                behind(wave, down.x * faded) - behind(wave, up.x * faded),
+                behind(wave, far.x * faded) - behind(wave, near.x * faded));
+            waveSlope.write(float4(onward, 0.0), pixel);
         }
 
         """

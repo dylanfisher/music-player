@@ -368,6 +368,29 @@ import simd
             })
     }
 
+    /// A strike's flash fades out to nothing at its end, never dropping in a frame, and its
+    /// seed is found on the strike's first frame and lit on the next: near an orb's shell, or
+    /// anywhere with no orb showing.
+    @Test func aStrikeFadesOutAndSeedsItsDensestCell() {
+        for orbs in [Self.orbs(), []] {
+            var bolt = ChainLightning(seed: 1)
+            var last: Float = 0
+            var steepest: Float = 0
+            var stages: [Float] = []
+            for frame in 0..<120 {
+                bolt.step(
+                    dt: 1.0 / 60, weight: 1, burst: frame == 10 ? 2 : 0, accent: 0, pulse: 0,
+                    orbs: orbs, accentsAllowed: true)
+                steepest = max(steepest, last - bolt.strength)
+                last = bolt.strength
+                if bolt.seedStage != 0 { stages.append(bolt.seedStage) }
+            }
+            #expect(steepest < 0.08, "the flash fell \(steepest) in a frame")
+            let reach = orbs.isEmpty ? ChainLightning.anywhere : ChainLightning.nearReach
+            #expect(stages == [reach, -1], "\(stages)")
+        }
+    }
+
     @Test func aChangeOfTrackEndsAStrikeAndItsRest() throws {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 1000)

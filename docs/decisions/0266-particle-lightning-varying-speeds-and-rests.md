@@ -48,3 +48,28 @@ Phase 99t2 addressed four visual issues reported against the baseline swarm and 
   - `swarmGridPassDoesNotClobberDensityGradient`: regression test passed (`lit > 0.5`, `occupancy > 0.6` with `excitationWaves = 0.4` active).
 - `PianoKeysTests` (`loudAndSoloPianoPassagesLiftGlintsAndEaseBack`): verified lifted glint brightness exceeds `28` (vs the old peak `16`) and eases back on busy accompaniment. Real-library playback on "C U Soon" could not be run in this environment because `/Volumes/music` is inaccessible; piano prominence was verified on synthetic struck-note fixtures instead.
 - No new files outside `Sources/Features/Visualizer` and `Tests/VisualizerTests`; weight-0 gates preserve free opt-out for `chainLightning == 0` and `speedSpread == 0`.
+
+## Fix pass (2026-12-10)
+
+- A strike starts at the densest cell, not a fixed shell: on the strike's first frame
+  `swarmField` scores each dense cell by its density and its nearness to the chosen orb (a
+  reach of 0.3; anywhere when no orb is seen) and keeps the best in one atomic max
+  (`SwarmGrid.densest`); the next frame lights the dense cells within two of it.
+  `lightning.w` holds the stage: the reach on the find frame, −1 on the light frame, 0 after.
+  With no orb a strike had started at the origin, which is often empty.
+- A strike fades out over its last 0.15 s instead of stopping.
+- A flash keeps the particle's color: violet over the particle's own light, washed toward the
+  tint only near its peak (`boltLight`), so a struck cell stays near its light, not a fixed
+  white-violet.
+- A change of rest eases over 2 s (`IdleSleep.RestShape`), whether the music pauses or the
+  rest kind changes while paused, instead of switching its clumps, slime, cells, gravity,
+  noise and sheets at once.
+- `lowOccupancyFiresAnEventWithinABound` now runs every rest kind's seed. It had been narrowed
+  to the clumps' seed because the four other rests are wide, and its spread check, the first
+  spread plus 0.3, can't be met by a rest that's already near the widest: the check is now the
+  first spread plus 0.3 or near the widest. The unclump fires in every rest.
+- The Speed Spread is orchestrated (ADR 0267): calm 0.85 to 1.25 times the panel, hard 0.8 to
+  1.2, 0.1 lower in a build and 0.1 higher in a drop or breakdown, wandering over 120 s, on top
+  of the calm widening above.
+- A piano phrase's `lift` isn't reset on a change of track or seek: it eases back over 1.5 s
+  on its own, and a reset would jump a glint caught at the change.

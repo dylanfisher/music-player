@@ -39,6 +39,28 @@ struct SwarmHarness {
             out[id] = float4(macroTarget(random01(id * 7919u + 13u), u), 0.0);
         }
 
+        kernel void probeWave(constant FlockUniforms &u [[buffer(0)]],
+                              constant float4 *cells [[buffer(1)]],
+                              device float4 *out [[buffer(2)]],
+                              uint id [[thread_position_in_grid]]) {
+            out[id] = waveFront(cells[id].w, cells[id].xyz, u);
+        }
+
+        kernel void probeBlast(constant float4 *gradients [[buffer(0)]],
+                               device float4 *out [[buffer(1)]],
+                               uint id [[thread_position_in_grid]]) {
+            out[id] = float4(blastWay(gradients[id].xyz, uint(gradients[id].w)), 0.0);
+        }
+
+        kernel void probeBolt(constant FlockUniforms &u [[buffer(0)]],
+                              constant float4 *lights [[buffer(1)]],
+                              device float4 *out [[buffer(2)]],
+                              uint id [[thread_position_in_grid]]) {
+            float3 light = lights[id].xyz;
+            out[id] = float4(boltLight(light, max(light.r, max(light.g, light.b)), lights[id].w, u),
+                             0.0);
+        }
+
         kernel void probeSpecies(constant FlockUniforms &u [[buffer(0)]],
                                  device uint *out [[buffer(1)]],
                                  uint id [[thread_position_in_grid]]) {
@@ -300,11 +322,11 @@ struct SwarmHarness {
             }
             #expect(centers.count >= 2)
         case .grid:
-            // 27 small spheres: the cells at the lattice's points hold the particles.
-            let spacing = 0.5 * radius
+            // 27 small spheres, their centers out to the extent along each axis.
+            let spacing = radius
             let held = targets.filter { target in
                 let nearest = Self.rounded(target / spacing) * spacing
-                return simd_length(target - nearest) <= 0.3 * spacing + 1e-4
+                return simd_length(target - nearest) <= 0.25 * spacing + 1e-4
             }.count
             #expect(held == count, "\(held) of \(count) on a lattice point")
             let occupied = Set(
@@ -314,6 +336,47 @@ struct SwarmHarness {
                 })
             #expect(occupied.count == 27, "\(occupied.count) lattice points")
         }
+    }
+
+    /// A bursting cell throws its particles out, down its density's slope, each its own way
+    /// but none back into the cell.
+    @Test func aBurstThrowsParticlesOutOfTheirCell() throws {
+        let harness = try SwarmHarness()
+        let gradients = (0..<500).map { SIMD4<Float>(4, 0, 0, Float($0)) }
+        let input = try harness.buffer(gradients)
+        let ways = try harness.vectors(gradients.count, kernel: "probeBlast") { encoder, out in
+            encoder.setBuffer(input, offset: 0, index: 0)
+            encoder.setBuffer(out, offset: 0, index: 1)
+        }
+        #expect(ways.allSatisfy { $0.x < -0.4 }, "\(ways.map(\.x).max()!)")
+        let aside = Set(ways.map { ($0.y * 4).rounded() })
+        #expect(aside.count > 2, "each its own way: \(aside)")
+    }
+
+    /// A strike's flash leans to white-violet and brightens, but keeps half its color and
+    /// stays within twice the particle's light.
+    @Test func aFlashKeepsColorAndStaysNearTheParticlesLight() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.tint.x = 0
+        let lights: [SIMD4<Float>] = [
+            SIMD4(0.2, 0.4, 0.8, 1), SIMD4(0.05, 0.1, 0.2, 1), SIMD4(0.2, 0.4, 0.8, 0),
+        ]
+        let input = try harness.buffer(lights)
+        let out = try harness.vectors(lights.count, kernel: "probeBolt") { encoder, out in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(input, offset: 0, index: 1)
+            encoder.setBuffer(out, offset: 0, index: 2)
+        }
+        for (light, flashed) in zip(lights.prefix(2), out) {
+            let top = max(light.x, light.y, light.z)
+            let high = max(flashed.x, flashed.y, flashed.z)
+            let low = min(flashed.x, flashed.y, flashed.z)
+            #expect(high > top * 1.3 && high <= 2 * top + 1e-4, "\(light) to \(flashed)")
+            #expect(low < 0.85 * high, "not white: \(flashed)")
+            #expect(flashed.z >= flashed.x && flashed.x >= flashed.y, "violet: \(flashed)")
+        }
+        #expect(abs(out[2].x - 0.2) < 1e-5 && abs(out[2].z - 0.8) < 1e-5, "no flash: \(out[2])")
     }
 
     @Test func aSplitMovesItsDaughtersApartAsItDivides() throws {
@@ -370,6 +433,7 @@ struct SwarmHarness {
             function: FlockRenderer.function("swarmField", in: harness.library))
         var orb = orb
         var uniforms = base
+        let densest = try harness.buffer([UInt32(0)])
         for step in 0..<steps {
             uniforms.waveGrid.y = step == 0 ? 1 : 0
             let orbs = try harness.buffer([orb])
@@ -383,6 +447,7 @@ struct SwarmHarness {
             encoder.setTexture(wave, index: 4)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             encoder.setBuffer(orbs, offset: 0, index: 1)
+            encoder.setBuffer(densest, offset: 0, index: 2)
             encoder.dispatchThreads(
                 MTLSize(width: atlas.width, height: atlas.height, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
@@ -447,6 +512,78 @@ struct SwarmHarness {
         #expect(lit.isEmpty, "still lit after the front passed: \(lit)")
     }
 
+    /// How far a front from an orb at x 6 has gone along a line of dense cells after `seconds`
+    /// in steps of `dt`, at `cellsPerSecond`.
+    func frontReach(cellsPerSecond: Float, dt: Float, seconds: Float) throws -> Int {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms(dt: dt)
+        uniforms.wave = SIMD4(1, cellsPerSecond, 0, 1)
+        uniforms.waveGrid = SIMD4(FlockRenderer.restSeconds, 0, 0, 0)
+        uniforms.hits.w = 1
+        uniforms.orbShape.z = 1
+        let orb = SwarmHarness.orb(at: SwarmHarness.world(6, 32, 32), ripple: SIMD4(0, 1, 0, 0))
+        var farthest = 0
+        _ = try stepWaves(
+            harness, uniforms: uniforms, steps: Int((seconds / dt).rounded()),
+            density: { x, y, z in y == 32 && z == 32 && (2...62).contains(x) ? 3 : 0 }, orb: orb,
+            each: { _, state in
+                farthest = (6...62).last { state($0, 32, 32).x > 0.3 } ?? farthest
+            })
+        return farthest
+    }
+
+    /// A front keeps the Ripple Speed whatever the frame rate: it had gone a cell a step at
+    /// any speed past about 15 cells a second.
+    @Test func aFrontTravelsAtTheRippleSpeedAtAnyFrameRate() throws {
+        let slow60 = try frontReach(cellsPerSecond: 20, dt: 1 / 60, seconds: 0.5)
+        let slow120 = try frontReach(cellsPerSecond: 20, dt: 1 / 120, seconds: 0.5)
+        let fast60 = try frontReach(cellsPerSecond: 40, dt: 1 / 60, seconds: 0.5)
+        let fast120 = try frontReach(cellsPerSecond: 40, dt: 1 / 120, seconds: 0.5)
+        #expect(abs(slow60 - slow120) <= 1, "20 cells/s: \(slow60) at 60 Hz, \(slow120) at 120")
+        #expect(abs(fast60 - fast120) <= 1, "40 cells/s: \(fast60) at 60 Hz, \(fast120) at 120")
+        // From the orb's excited cells, about 10 and 20 cells on.
+        #expect(abs(Float(slow60 - 6) - 10) <= 3, "\(slow60)")
+        #expect(fast60 - slow60 >= 8, "twice the speed: \(slow60) against \(fast60)")
+    }
+
+    /// Behind a front and at its edge, the push points on, out from the orb, and the light is
+    /// only at the edge: the cells it reached a third of a second ago are dark.
+    @Test func aFrontPushesOutwardAndLightsOnlyItsEdge() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.wave = SIMD4(1, 30, 0, 1)
+        uniforms.waveGrid = SIMD4(FlockRenderer.restSeconds, 0, 0, 0)
+        uniforms.hits.w = 1
+        uniforms.orbShape.z = 1
+        let orb = SwarmHarness.orb(at: SwarmHarness.world(6, 32, 32), ripple: SIMD4(0, 1, 0, 0))
+        var excite = [Float](repeating: 0, count: SwarmHarness.cells)
+        let result = try stepWaves(
+            harness, uniforms: uniforms, steps: 40,
+            density: { x, y, z in y == 32 && z == 32 && (2...62).contains(x) ? 3 : 0 }, orb: orb,
+            each: { step, state in
+                if step == 39 { excite = (0..<SwarmHarness.cells).map { state($0, 32, 32).x } }
+            })
+        let front = try #require((6...62).last { excite[$0] > 0.3 })
+        let tail = Array(12...front)
+        let cells = tail.map { x in
+            let onward = result.wave(x, 32, 32)
+            return SIMD4(onward.x, onward.y, onward.z, excite[x])
+        }
+        let input = try harness.buffer(cells)
+        let fronts = try harness.vectors(cells.count, kernel: "probeWave") { encoder, out in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(input, offset: 0, index: 1)
+            encoder.setBuffer(out, offset: 0, index: 2)
+        }
+        for (x, push) in zip(tail, fronts) where push.w > 1e-3 {
+            #expect(push.x > 0, "cell \(x) of a front at \(front) pushes \(push)")
+        }
+        #expect(fronts.last!.w > 0.5, "the edge lights: \(fronts.last!)")
+        // 0.33 s behind, at 30 cells a second, 10 cells back.
+        let behind = fronts[tail.firstIndex(of: front - 10)!]
+        #expect(behind.w < 0.05, "the tail is dark: \(behind)")
+    }
+
     @Test func theSlimeRisesWithTheDensityAndFadesAfterItWithTheSlopeTowardIt() throws {
         let harness = try SwarmHarness()
         var uniforms = harness.uniforms()
@@ -479,6 +616,42 @@ struct SwarmHarness {
             density: { _, _, _ in 0 },
             orb: SwarmHarness.orb(), each: observe)
         #expect(faded < 1e-3, "\(faded)")
+    }
+
+    /// The slime spreads to its neighbors by the second, not by the step: at 120 Hz it reaches
+    /// as far past a dense box as at 60 Hz.
+    @Test func theSlimeSpreadsAsFarAtAnyFrameRate() throws {
+        func spread(dt: Float) throws -> (inside: Float, outside: Float) {
+            let harness = try SwarmHarness()
+            var uniforms = harness.uniforms(dt: dt)
+            uniforms.wave = SIMD4(0, 0, 1, exp(-dt / 2))
+            uniforms.waveGrid = SIMD4(1, 0, 0.5, 0)
+            uniforms.steer.z = 2
+            uniforms.orbShape.z = 0
+            var inside: Float = 0
+            var outside: Float = 0
+            let steps = Int((0.5 / dt).rounded())
+            _ = try stepWaves(
+                harness, uniforms: uniforms, steps: steps,
+                density: { x, y, z in
+                    (28...36).contains(x) && (28...36).contains(y) && (28...36).contains(z)
+                        ? 2 : 0
+                },
+                orb: SwarmHarness.orb(),
+                each: { step, state in
+                    if step == steps - 1 {
+                        inside = state(32, 32, 32).z
+                        outside = state(39, 32, 32).z
+                    }
+                })
+            return (inside, outside)
+        }
+        let at60 = try spread(dt: 1 / 60)
+        let at120 = try spread(dt: 1 / 120)
+        let share60 = at60.outside / at60.inside
+        let share120 = at120.outside / at120.inside
+        #expect(share60 > 0.01, "it spreads: \(at60)")
+        #expect(abs(share120 / share60 - 1) < 0.2, "60 Hz \(at60), 120 Hz \(at120)")
     }
 
     @Test func aSpeciesChasesTheOneAheadAndFleesTheOneBehind() throws {
@@ -537,29 +710,28 @@ struct SwarmHarness {
         #expect(abs(try force(0, 4).x) < 1e-3)
     }
 
-    @Test func lightningFrontReachesCellsInDistanceOrderAndStopsAtAGap() throws {
-        let harness = try SwarmHarness()
+    /// Steps `swarmField` `steps` times from clear with a strike from `origin` looking `reach`
+    /// for its densest cell over `density(x, y, z)`, and gives each step's states to `each`.
+    func strike(
+        _ harness: SwarmHarness, origin: SIMD3<Float>, reach: Float, steps: Int,
+        density: (Int, Int, Int) -> Float,
+        each: (Int, (Int, Int, Int) -> SIMD4<Float>) throws -> Void
+    ) throws {
         var uniforms = harness.uniforms()
         uniforms.hits.w = 1
-        uniforms.lightning = SIMD4(1, 56, 0.25, 1)
-        uniforms.lightningOrigin = SIMD4(SwarmHarness.world(8, 32, 32), 0.7)
-        // Dense slab 6...30 (y 30...34, z 30...34) and separated slab 45...60 across an empty gap.
-        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
-            (30...34).contains(y) && (30...34).contains(z)
-                && ((6...30).contains(x) || (45...60).contains(x)) ? 3 : 0
-        }
+        uniforms.lightning = SIMD4(1, ChainLightning.frontCellsPerSecond, 0.25, 0)
+        uniforms.lightningOrigin = SIMD4(origin, 0.7)
         let atlas = try harness.atlas()
         harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
         var states = [try harness.atlas(), try harness.atlas()]
         let slime = try harness.atlas()
         let wave = try harness.atlas()
+        let densest = try harness.buffer([UInt32(0)])
         let pipeline = try harness.device.makeComputePipelineState(
             function: FlockRenderer.function("swarmField", in: harness.library))
-        var peakStep = [Int: Int]()
-        var beyond: Float = 0
-        for step in 0..<45 {
+        for step in 0..<steps {
             uniforms.waveGrid.y = step == 0 ? 1 : 0
-            uniforms.lightning.w = step == 0 ? 1 : 0
+            uniforms.lightning.w = step == 0 ? reach : (step == 1 ? -1 : 0)
             let orbs = try harness.buffer([SwarmHarness.orb()])
             let commands = try #require(harness.queue.makeCommandBuffer())
             let encoder = try #require(commands.makeComputeCommandEncoder())
@@ -571,6 +743,7 @@ struct SwarmHarness {
             encoder.setTexture(wave, index: 4)
             encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             encoder.setBuffer(orbs, offset: 0, index: 1)
+            encoder.setBuffer(densest, offset: 0, index: 2)
             encoder.dispatchThreads(
                 MTLSize(width: atlas.width, height: atlas.height, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
@@ -578,7 +751,23 @@ struct SwarmHarness {
             commands.commit()
             commands.waitUntilCompleted()
             states.swapAt(0, 1)
-            let state = try harness.read(states[0])
+            try each(step, try harness.read(states[0]))
+        }
+    }
+
+    @Test func lightningFrontReachesCellsInDistanceOrderAndStopsAtAGap() throws {
+        let harness = try SwarmHarness()
+        // Dense slab 6...30 (y 30...34, z 30...34) and separated slab 45...60 across an empty gap.
+        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            (30...34).contains(y) && (30...34).contains(z)
+                && ((6...30).contains(x) || (45...60).contains(x)) ? 3 : 0
+        }
+        var peakStep = [Int: Int]()
+        var beyond: Float = 0
+        try strike(
+            harness, origin: SwarmHarness.world(8, 32, 32), reach: ChainLightning.nearReach,
+            steps: 45, density: density
+        ) { step, state in
             for x in [10, 14, 18, 22] where peakStep[x] == nil {
                 if (30...34).contains(where: { y in state(x, y, 32).w > 0.2 }) {
                     peakStep[x] = step
@@ -594,5 +783,30 @@ struct SwarmHarness {
         let s22 = try #require(peakStep[22])
         #expect(s10 <= s14 && s14 <= s18 && s18 <= s22 && s10 < s22, "\(peakStep)")
         #expect(beyond == 0, "lightning crossed an empty gap: \(beyond)")
+    }
+
+    /// With no orb showing, a strike from an empty middle still starts: at the densest cell,
+    /// wherever it is, which lights the step after the strike begins.
+    @Test func aStrikeWithNoOrbStartsAtTheDensestCell() throws {
+        let harness = try SwarmHarness()
+        // A thin slab at x 40...51 and a denser knot at x 52...54, nothing near the middle.
+        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            guard (30...34).contains(y), (30...34).contains(z) else { return 0 }
+            if (52...54).contains(x) { return 6 }
+            return (40...51).contains(x) ? 2 : 0
+        }
+        var firstLit: [Int] = []
+        var reached = 60
+        try strike(
+            harness, origin: .zero, reach: ChainLightning.anywhere, steps: 12, density: density
+        ) { step, state in
+            let lit = (36...60).filter { x in
+                (30...34).contains { y in (30...34).contains { z in state(x, y, z).w > 0.5 } }
+            }
+            if step == 1 { firstLit = lit }
+            reached = min(reached, lit.min() ?? reached)
+        }
+        #expect(!firstLit.isEmpty && firstLit.allSatisfy { (51...56).contains($0) }, "\(firstLit)")
+        #expect(reached <= 46, "the front went on from it into the slab: \(reached)")
     }
 }

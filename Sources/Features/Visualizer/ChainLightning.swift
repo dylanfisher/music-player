@@ -18,6 +18,11 @@ struct ChainLightning {
     static let maxDuration: Float = 1.05
     /// Propagation speed across the 64³ grid in cells per second.
     static let frontCellsPerSecond: Float = 56
+    /// The seconds the flash fades out over at a strike's end, so it never drops in a frame.
+    static let tailSeconds: Float = 0.15
+    /// How far from an orb's shell a strike looks for its densest cell, and with no orb.
+    static let nearReach: Float = 0.3
+    static let anywhere: Float = 100
     /// The least seconds between strikes after a drop's and after an accent's.
     static let restAfterDrop: Float = 3
     static let restAfterAccent: Float = 6
@@ -30,8 +35,16 @@ struct ChainLightning {
     private(set) var strength: Float = 0
     private(set) var duration: Float = 0.6
     private(set) var branchSeed: Float = 0
-    /// 1 on the first frame the strike seeds the grid, 0 thereafter.
+    /// 1 on the first frame of a strike, 0 thereafter.
     private(set) var seedPulse: Float = 0
+    /// How far from `origin` the strike's first frame looks for its densest cell, in world
+    /// units: near the orb it starts by, anywhere with none.
+    private(set) var seedReach: Float = 0
+    /// Whether this frame lights the cell the last one found.
+    private(set) var seedLights = false
+    /// What the swarm kernel reads of the seed: the reach on the first frame, -1 on the next,
+    /// when the cell found lights, 0 otherwise.
+    var seedStage: Float { seedPulse > 0 ? seedReach : (seedLights ? -1 : 0) }
 
     private var random: SeededRandom
     private var wait: Float?
@@ -51,6 +64,7 @@ struct ChainLightning {
         dt: Float, weight: Float, burst: Float, accent: Float, pulse: Float, orbs: [Orb],
         accentsAllowed: Bool
     ) {
+        seedLights = seedPulse > 0
         seedPulse = 0
         guard weight > 0 else {
             if wait != nil || age != nil || isActive { reset() }
@@ -82,7 +96,7 @@ struct ChainLightning {
                 duration =
                     Self.minDuration
                     + (Self.maxDuration - Self.minDuration) * (0.35 + 0.65 * random.next())
-                origin = Self.pickOrigin(orbs: orbs, random: &random)
+                (origin, seedReach) = Self.pickOrigin(orbs: orbs, random: &random)
             }
         }
         guard var currentAge = age else { return }
@@ -94,17 +108,22 @@ struct ChainLightning {
         age = currentAge
         isActive = true
         let fade = 1 - currentAge / duration
-        strength = weight * (isDrop ? 1.0 : 0.75) * (0.35 + 0.65 * fade)
+        let tail = min((duration - currentAge) / Self.tailSeconds, 1)
+        strength = weight * (isDrop ? 1.0 : 0.75) * (0.35 + 0.65 * fade) * tail
     }
 
-    private static func pickOrigin(orbs: [Orb], random: inout SeededRandom) -> SIMD3<Float> {
+    /// Where a strike starts and how far from there it looks for its densest cell: by an orb's
+    /// shell, or with no orb showing anywhere in the grid.
+    private static func pickOrigin(orbs: [Orb], random: inout SeededRandom) -> (
+        SIMD3<Float>, Float
+    ) {
         let visible = orbs.filter { $0.axis.w > 0.05 }
-        guard !visible.isEmpty else { return .zero }
+        guard !visible.isEmpty else { return (.zero, anywhere) }
         let idx = min(Int(random.next() * Float(visible.count)), visible.count - 1)
         let pos = visible[idx].position
         let dist = simd_length(pos)
         let shell = min(2.4 * max(visible[idx].center.w, 0.07), dist)
-        return dist > 1e-4 ? pos - (pos / dist) * shell : pos
+        return (dist > 1e-4 ? pos - (pos / dist) * shell : pos, nearReach)
     }
 
     mutating func reset() {
@@ -114,5 +133,6 @@ struct ChainLightning {
         origin = .zero
         strength = 0
         seedPulse = 0
+        seedLights = false
     }
 }

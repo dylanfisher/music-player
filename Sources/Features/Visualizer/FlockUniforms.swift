@@ -158,7 +158,7 @@ struct FlockUniforms {
     /// A macro-event's pull: x its weight, y its shape (`MacroEvents.Kind`), z how far its
     /// daughters have moved apart, w its radius in world units.
     var macro = SIMD4<Float>.zero
-    /// x: its daughters, yzw unused.
+    /// x: its daughters; y: the Speed Spread (ADR 0266); zw unused.
     var macroAt = SIMD4<Float>.zero
     /// The shape library (ADR 0260): x the first shape's kind (`ShapeKind`), y its variant, z
     /// the second's kind, w its variant.

@@ -22,6 +22,8 @@ final class SwarmGrid {
     private var waveSlope: MTLTexture?
     private var speciesAtlas: MTLTexture?
     private var speciesForces: MTLTexture?
+    /// The densest cell a strike found, as its rank and index, for the next step to light.
+    private let densest: MTLBuffer
     /// Whether the waves' and slime's grids hold nothing a step may read: the first, and after
     /// the effects were off.
     private(set) var isClear = true
@@ -46,6 +48,11 @@ final class SwarmGrid {
         color.destinationRGBBlendFactor = .one
         color.destinationAlphaBlendFactor = .one
         speciesSplatPipeline = try device.makeRenderPipelineState(descriptor: descriptor)
+        guard
+            let densest = device.makeBuffer(
+                length: MemoryLayout<UInt32>.size, options: .storageModeShared)
+        else { throw VisualizerError(description: "The GPU couldn't hold the strike's seed.") }
+        self.densest = densest
         speciesPass.colorAttachments[0].loadAction = .clear
         speciesPass.colorAttachments[0].clearColor = MTLClearColor(
             red: 0, green: 0, blue: 0, alpha: 0)
@@ -105,6 +112,9 @@ final class SwarmGrid {
         dispatch: (MTLComputeCommandEncoder) -> Void
     ) {
         uniforms.waveGrid.y = isClear ? 1 : 0
+        // A strike's first step finds its densest cell from nothing; nothing reads it until
+        // then, the step after the last strike's.
+        if uniforms.lightning.w > 0 { densest.contents().storeBytes(of: 0, as: UInt32.self) }
         encoder.setComputePipelineState(wavePipeline)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(states[latest], index: 1)
@@ -113,6 +123,7 @@ final class SwarmGrid {
         encoder.setTexture(waveSlope, index: 4)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         setOrbs(encoder.setBytes, 1)
+        encoder.setBuffer(densest, offset: 0, index: 2)
         dispatch(encoder)
         latest = 1 - latest
         isClear = false
@@ -159,6 +170,13 @@ final class SwarmGrid {
 }
 
 extension FlockRenderer {
+    /// The swarm's noise at Swarm Jitter 1 and a part's noise of 1, in top speeds a second.
+    /// At this share the panel's default and a main part sit at the knee of the flock's order,
+    /// its polarisation half way between ordered and not (ADR 0259); 0.8, as first built,
+    /// moved it by nothing a measure could see.
+    static let noiseShare: Float = 14
+    /// The seconds over which a particle's noise turns from one heading to the next.
+    static let noiseSeconds: Float = 0.5
     /// How far a front crosses a cell's width in the time a ripple does, and the rest after it.
     static let restSeconds: Float = 1.2
     /// The density past which a cell escapes, in the settling density.
@@ -180,35 +198,32 @@ extension FlockRenderer {
     ) {
         let swarm = direction?.swarm ?? self.swarm
         let macro = direction?.macro ?? macroFrame
-        let ambience = direction?.ambience ?? self.ambience
-        let directed = direction != nil
-        let waveWeight = directed ? swarm.wave : 1
-        // Species life runs only on Apple GPUs when the director drives it, until the Intel
-        // hardware checkpoint; with the director off, an explicit panel value still runs.
-        let speciesWeight = directed ? (device.supportsFamily(.apple1) ? swarm.species : 0) : 1
-        let calmGive = directed ? max(1 - ambience.fill, 0) : 1
-        let calmSlime =
-            directed ? calmGive * min(ambience.formationPull, 1) * max(1 - ambience.sparse, 0) : 1
-        let jitter = tuning.float(.swarmJitter)
+        // The director's values, which its markers show, or with it off the panel's times the
+        // swarm's frame (ADR 0259).
+        func directed(_ tune: Tune, _ share: Float) -> Float {
+            direction != nil ? t.float(tune) : tuning.float(tune) * share
+        }
         uniforms.order = SIMD4(
-            jitter * swarm.noise, jitter * (swarm.alignment - 1), t.float(.kickRipples),
+            directed(.swarmJitter, swarm.noise), swarm.alignment - 1, t.float(.kickRipples),
             t.float(.rippleSpeed))
         let cellWidth = 2 * Self.gridHalfWidth / Float(Self.gridCells)
         let slimeSeconds = max(swarm.slimeSeconds, 0.05)
         uniforms.wave = SIMD4(
-            tuning.float(.excitationWaves) * waveWeight, t.float(.rippleSpeed) / cellWidth,
-            tuning.float(.slimeTrails) * swarm.slime * calmSlime,
-            dt > 0 ? exp(-dt / slimeSeconds) : 1)
+            directed(.excitationWaves, 1), t.float(.rippleSpeed) / cellWidth,
+            directed(.slimeTrails, swarm.slime), dt > 0 ? exp(-dt / slimeSeconds) : 1)
         uniforms.waveGrid = SIMD4(Self.restSeconds, 0, 1 / slimeSeconds, 0)
         uniforms.cells = SIMD4(
-            tuning.float(.cellEscape) * swarm.cells, t.float(.cellBranch),
-            tuning.float(.cellExplode) * swarm.cells, Self.escapeDensity)
+            directed(.cellEscape, swarm.cells), t.float(.cellBranch),
+            directed(.cellExplode, swarm.cells), Self.escapeDensity)
+        // The planets keep their pull and orbit in a calm haze, but flatten it into disks and
+        // rings only as far as the frame needs no filling, so they never crush it onto the orbs.
+        let flat = direction.map { max(1 - $0.ambience.fill, 0) } ?? 1
         uniforms.orbit = SIMD4(
-            tuning.float(.planetGravity) * swarm.gravity * calmGive, Self.ringSpacing,
-            Self.planetFlatten, Self.ringPull)
+            directed(.planetGravity, swarm.gravity), Self.ringSpacing, Self.planetFlatten * flat,
+            Self.ringPull * flat)
         uniforms.species = SIMD4(
-            tuning.float(.speciesLife) * Self.speciesScale * speciesWeight, Self.speciesCount,
-            Self.speciesChase, Self.speciesSelf)
+            directed(.speciesLife, 1) * Self.speciesScale, Self.speciesCount, Self.speciesChase,
+            Self.speciesSelf)
         // Each species follows a band group: the lows, the mids, the highs.
         var band = SIMD4<Float>.zero
         for (index, group) in Orbs.groups.enumerated() {

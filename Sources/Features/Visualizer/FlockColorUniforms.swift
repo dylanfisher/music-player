@@ -30,7 +30,7 @@ extension FlockRenderer {
             orbs: orbs.orbs, accentsAllowed: direction.map { director.lightsAccents($0) } ?? true)
         uniforms.lightning = SIMD4(
             lightning.strength, ChainLightning.frontCellsPerSecond, lightning.branchSeed,
-            lightning.seedPulse)
+            lightning.seedStage)
         uniforms.lightningOrigin = SIMD4(lightning.origin, lightning.duration)
     }
 }
