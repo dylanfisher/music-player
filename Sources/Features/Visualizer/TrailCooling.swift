@@ -6,19 +6,21 @@ import simd
 /// A channel's time is the trails' fade time times its scale, and its keep over a step
 /// `exp(-dt / time)`, so a second of trail fades the same at any frame rate.
 enum TrailCooling {
-    /// How much longer than the fade time the channel that lasts keeps its light, and how much
-    /// shorter the others take, at full amount.
+    /// How the channels' times differ at full amount, before the longest is scaled to 1.
     static let embers = SIMD3<Float>(0.8, 0, -0.75)
     static let violet = SIMD3<Float>(-0.5, -0.7, 0.8)
     /// The least a channel's time is, as a share of the fade time.
     static let least: Float = 0.15
 
     /// Each channel's fade time as a multiple of the trails', for `amount` 0 to 1 of the
-    /// shift and music `warmth`, 0 (cool) to 1 (warm).
+    /// shift and music `warmth`, 0 (cool) to 1 (warm). The channel that lasts keeps the
+    /// trails' own time, scale 1, so the shift only has the others cool sooner: the light
+    /// ceiling's operating point and the track-change flush are the panel's whatever the shift.
     static func scales(amount: Float, warmth: Float) -> SIMD3<Float> {
         let share = min(max(warmth, 0), 1)
         let shift = (violet + (embers - violet) * share) * min(max(amount, 0), 1)
-        return simd_max(SIMD3(repeating: 1) + shift, SIMD3(repeating: least))
+        let raw = SIMD3<Float>(repeating: 1) + shift
+        return simd_max(raw / raw.max(), SIMD3(repeating: least))
     }
 
     /// What each channel of the trails, and the dark trails' darkness, keeps over `dt`

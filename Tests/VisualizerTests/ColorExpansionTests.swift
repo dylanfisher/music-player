@@ -194,6 +194,18 @@ import simd
                 < 1e-6)
     }
 
+    @Test func noChannelOutlastsThePanelsFadeSoTheFlushKeepsItsWindow() {
+        for warmth in stride(from: Float(0), through: 1, by: 0.25) {
+            for amount in stride(from: Float(0), through: 1, by: 0.25) {
+                let scales = TrailCooling.scales(amount: amount, warmth: warmth)
+                #expect(scales.max() == 1 && scales.min() > 0, "\(scales) at \(warmth), \(amount)")
+                // A flush fades the trails within `flushFade`; no channel takes longer.
+                let times = FlockRenderer.flushFade * scales
+                #expect(times.max() <= FlockRenderer.flushFade, "\(times)")
+            }
+        }
+    }
+
     @Test func theTrailsTilesFadeEachChannelOnItsOwnClock() throws {
         let harness = try TileHarness(width: 64, height: 64)
         let scales = TrailCooling.scales(amount: 1, warmth: 1)

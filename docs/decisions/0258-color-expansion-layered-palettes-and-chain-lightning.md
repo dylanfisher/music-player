@@ -34,8 +34,10 @@ Three panel values read in the shaders (`FlockUniforms.tint`):
 The light's three channels each fade on their own clock, `exp(-dt / (fade * scale))`, so a
 second of trail fades the same at any frame rate; the dark trails' plane keeps the fade
 itself. The scales run from embers (red 1.8, blue 0.25 at full amount) for warm music to
-violet (blue 1.8, green 0.3, red 0.5) for cool, by `Colorist.Frame.warmth`; Trails Cool in
-Color (0.5) is the amount. `FlockUniforms.fadeKeep` replaces `raster.z` in the trails' tile
+violet (blue 1.8, green 0.3, red 0.5) for cool, by `Colorist.Frame.warmth`, then divided by
+the largest, so the channel that lasts keeps the panel's fade time and the others cool
+sooner: the white ceiling's operating point and the track-change flush (0.3 s) are the
+same at any shift. Trails Cool in Color (0.5) is the amount. `FlockUniforms.fadeKeep` replaces `raster.z` in the trails' tile
 kernel, and the texture path sets the blend color per channel. The trails stop being lit
 after ten fade times of the slowest channel.
 

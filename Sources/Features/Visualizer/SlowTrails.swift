@@ -29,9 +29,9 @@ extension FlockRenderer {
         return flushed(ambience.trailSeconds * ceilingFrame.fade * drawn)
     }
 
-    /// How much longer than the fade time each channel of the trails takes to fade
-    /// (ADR 0258): the panel's Trails Cool in Color, toward embers for warm music and toward
-    /// blue and violet for cool.
+    /// How long each channel of the trails takes to fade, as a share of the fade time
+    /// (ADR 0258), the slowest's 1: the panel's Trails Cool in Color, toward embers for warm
+    /// music and toward blue and violet for cool.
     var trailScales: SIMD3<Float> {
         TrailCooling.scales(
             amount: tuning.float(.trailCooling), warmth: (direction?.color ?? colors).warmth)
@@ -101,8 +101,8 @@ extension FlockRenderer {
     }
 
     /// The slow trails drawn by the rasterizer into their own accumulator, which the last
-    /// pass fades by `uniforms.fadeKeep` (ADR 0251, ADR 0258). False when the GPU couldn't make what it
-    /// needs, when the trails are drawn as lines instead.
+    /// pass fades by `uniforms.fadeKeep` (ADR 0251, ADR 0258). False when the GPU couldn't make
+    /// what it needs, when the trails are drawn as lines instead.
     private func encodeTrailRaster(
         _ uniforms: inout FlockUniforms, scene: MTLTexture, ambience: Ambience.Frame, dt: Float,
         draws: Bool, trailing: Int, on commands: MTLCommandBuffer

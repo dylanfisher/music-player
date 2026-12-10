@@ -311,8 +311,8 @@ extension FlockShaders {
 
         // One threadgroup a tile of the slow trails' counts, four planes the size of the
         // scene that hold the trails from frame to frame, the light's three and the dark
-        // trails' darkness: the tile's counts faded by u.fadeKeep, a channel's own, its new segments added, and
-        // written back for the last pass to read.
+        // trails' darkness: the tile's counts faded by u.fadeKeep, a channel's own, its new
+        // segments added, and written back for the last pass to read.
         kernel void trailRaster(const device TileLine *lines [[buffer(6)]],
                                 const device uint *cursors [[buffer(7)]],
                                 const device uint *list [[buffer(8)]],
