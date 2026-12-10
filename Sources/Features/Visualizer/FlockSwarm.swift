@@ -157,10 +157,9 @@ final class SwarmGrid {
         dispatch(encoder)
     }
 
-    /// Binds what the steer pass reads as textures 3 to 6; `fallback` stands in for what isn't
+    /// Binds what the steer pass reads as textures 4 to 6; `fallback` stands in for what isn't
     /// made, which the shader doesn't read at weight 0.
     func bind(to encoder: MTLComputeCommandEncoder, fallback: MTLTexture) {
-        encoder.setTexture(holdsWaves ? states[latest] : fallback, index: 3)
         encoder.setTexture(slimeSlope ?? fallback, index: 4)
         encoder.setTexture(waveSlope ?? fallback, index: 5)
         encoder.setTexture(speciesForces ?? fallback, index: 6)

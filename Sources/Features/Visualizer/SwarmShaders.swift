@@ -368,8 +368,10 @@ enum SwarmShaders {
             }
             after.write(float4(wave, rest, slime, bolt), pixel);
             float across = 2.0 * 2.0 * u.grid.z / u.grid.x;
-            slimeSlope.write(float4(east.z - west.z, up.z - down.z, near.z - far.z, 0.0) / across,
-                             pixel);
+            // Each slope carries what the steer pass reads beside it, the bolt and the
+            // excitation, so it samples two textures where it would sample three.
+            slimeSlope.write(float4(float3(east.z - west.z, up.z - down.z, near.z - far.z) / across,
+                                    bolt), pixel);
             // The way a front goes: from the neighbors it reached before this cell toward it,
             // which points on, out from the orb, behind the front and at its edge alike.
             // The neighbors' last values are faded by a step, to compare them with this one's.
@@ -378,7 +380,7 @@ enum SwarmShaders {
                 behind(wave, west.x * faded) - behind(wave, east.x * faded),
                 behind(wave, down.x * faded) - behind(wave, up.x * faded),
                 behind(wave, far.x * faded) - behind(wave, near.x * faded));
-            waveSlope.write(float4(onward, 0.0), pixel);
+            waveSlope.write(float4(onward, wave), pixel);
         }
 
         """

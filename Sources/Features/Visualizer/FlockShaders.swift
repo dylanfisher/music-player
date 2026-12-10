@@ -621,7 +621,6 @@ enum FlockShaders {
                                    texture2d<float, access::sample> atlas [[texture(0)]],
                                    texture2d<float, access::sample> field [[texture(1)]],
                                    texture2d<float, access::sample> curl [[texture(2)]],
-                                   texture2d<float, access::sample> swarm [[texture(3)]],
                                    texture2d<float, access::sample> slimeSlope [[texture(4)]],
                                    texture2d<float, access::sample> waveSlope [[texture(5)]],
                                    texture2d<float, access::sample> speciesForces [[texture(6)]],
@@ -660,24 +659,27 @@ enum FlockShaders {
             if (u.order.x > 0.0) steered += jitterOf(id, u);
             // What the swarm's own physics lights, which joins the hit below.
             float glowed = 0.0;
-            float4 cellState = u.wave.x > 0.0 || u.lightning.x > 0.0 ? gridAt(q, swarm, u) : 0.0;
+            // The slime's slope with the bolt in w, the front's way with its excitation in w.
+            float4 slimeCell = u.wave.z > 0.0 || u.lightning.x > 0.0
+                ? gridAt(q, slimeSlope, u) : 0.0;
             if (u.wave.x > 0.0) {
-                float4 front = waveFront(cellState.x, gridAt(q, waveSlope, u).rgb, u);
+                float4 waveCell = gridAt(q, waveSlope, u);
+                float4 front = waveFront(waveCell.w, waveCell.xyz, u);
                 steered += front.xyz;
                 glowed = max(glowed, front.w);
             }
             float boltFlash = 0.0;
             if (u.lightning.x > 0.0) {
-                float bolt = cellState.w;
+                float bolt = slimeCell.w;
                 if (bolt > 0.02) {
                     float step = 2.0 * u.grid.z / u.grid.x;
                     float3 boltSlope = float3(
-                        gridAt(q + float3(step, 0.0, 0.0), swarm, u).w
-                            - gridAt(q - float3(step, 0.0, 0.0), swarm, u).w,
-                        gridAt(q + float3(0.0, step, 0.0), swarm, u).w
-                            - gridAt(q - float3(0.0, step, 0.0), swarm, u).w,
-                        gridAt(q + float3(0.0, 0.0, step), swarm, u).w
-                            - gridAt(q - float3(0.0, 0.0, step), swarm, u).w);
+                        gridAt(q + float3(step, 0.0, 0.0), slimeSlope, u).w
+                            - gridAt(q - float3(step, 0.0, 0.0), slimeSlope, u).w,
+                        gridAt(q + float3(0.0, step, 0.0), slimeSlope, u).w
+                            - gridAt(q - float3(0.0, step, 0.0), slimeSlope, u).w,
+                        gridAt(q + float3(0.0, 0.0, step), slimeSlope, u).w
+                            - gridAt(q - float3(0.0, 0.0, step), slimeSlope, u).w);
                     float3 filament = boltSlope / (length(boltSlope) + 1e-3);
                     steered += u.lightning.x * bolt * u.motion.y * 6.0 * filament;
                     boltFlash = saturate(bolt * u.lightning.x);
@@ -687,7 +689,7 @@ enum FlockShaders {
             if (u.wave.z > 0.0) {
                 // Particles follow the slime up its slope toward veins, easing off once a cell
                 // nears settling density so slow music never collapses into dense pinprick knots.
-                float3 slope = gridAt(q, slimeSlope, u).rgb;
+                float3 slope = slimeCell.rgb;
                 float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
