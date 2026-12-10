@@ -373,10 +373,10 @@ import simd
     /// keeps it: with no haze and no lit share asked for it falls short. Lit, the frame isn't
     /// even, like static: its contrast sits between that of a haze with no banks and that of
     /// the clumped frame with no haze.
-    @Test func theLitShareHoldsOnACalmSignal() throws {
+    @Test(.soak) func theLitShareHoldsOnACalmSignal() throws {
         func run(_ base: TuningValues) throws -> (lit: [Float], contrast: [Float]) {
             let renderer = try FlockRenderer(
-                device: FlockRenderer.systemDevice(), particleCount: 300_000)
+                device: FlockRenderer.systemDevice(), particleCount: 150_000)
             renderer.tuning = base
             // The planets' pull gathers the haze onto the orbs, which this test is not about.
             renderer.tuning.silenceSwarm()

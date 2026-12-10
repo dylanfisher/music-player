@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Checks scripts/test's soak-target and GPU-target pickers and its GPU lock: VisualizerTests is
+# picked for both and LogTests for neither, a live holder blocks a second caller until it
+# finishes, and a lock left by an exited PID is cleared.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+problems=0
+
+fail() {
+  printf 'test-test: %s\n' "$1" >&2
+  problems=$((problems + 1))
+}
+
+soaks=$(./scripts/test --soak-targets)
+grep -qx VisualizerTests <<<"$soaks" || fail "--soak-targets missed VisualizerTests: $soaks"
+! grep -qx LogTests <<<"$soaks" || fail "--soak-targets included LogTests: $soaks"
+
+gpus=$(./scripts/test --gpu-targets)
+grep -qx VisualizerTests <<<"$gpus" || fail "--gpu-targets missed VisualizerTests: $gpus"
+! grep -qx LogTests <<<"$gpus" || fail "--gpu-targets included LogTests: $gpus"
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+lock=$scratch/gpu.lock
+order=$scratch/order
+
+# A live holder blocks a second caller until it exits.
+./scripts/test --gpu-lock "$lock" bash -c "echo first >> '$order'; sleep 1; echo first-done >> '$order'" &
+holder=$!
+# Wait until the holder has taken the lock before starting the waiter.
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -f "$lock/pid" ] && break; sleep 0.1; done
+out=$(./scripts/test --gpu-lock "$lock" bash -c "echo second >> '$order'")
+wait "$holder"
+got=$(paste -sd' ' "$order")
+[ "$got" = "first first-done second" ] || fail "GPU lock did not serialize callers: $got"
+grep -q "waiting for another run's GPU tests" <<<"$out" || fail "waiter did not report waiting: $out"
+[ ! -e "$lock" ] || fail "lock directory was not removed after release"
+
+# A lock whose PID has exited is cleared automatically.
+(exit 0) &
+dead=$!
+wait "$dead"
+mkdir "$lock"
+printf '%s\n' "$dead" >"$lock/pid"
+./scripts/test --gpu-lock "$lock" true || fail "could not clear a stale lock"
+[ ! -e "$lock" ] || fail "stale lock was not removed after re-acquisition and release"
+
+[ "$problems" = 0 ] && echo "test picks soak and GPU targets and serializes GPU locks"
+exit "$problems"

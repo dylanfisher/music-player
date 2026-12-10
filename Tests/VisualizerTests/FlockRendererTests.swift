@@ -679,6 +679,7 @@ import simd
     /// pick, each held from the panel, and as the director picks them, and the unclump rule
     /// fires rarely (ADR 0247, ADR 0248).
     @Test(
+        .soak,
         arguments: [Formation.director]
             + Formation.picks.filter {
                 LookDirector.weight($0, GenreFamily.hardTechno.prior) > 0

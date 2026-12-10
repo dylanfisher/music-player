@@ -129,7 +129,7 @@ import Testing
     /// The calm haze's banks at a million, the field's sample thinned as the frames' time
     /// thins it: the whole frame's light doesn't pulse. Splatted every second step instead,
     /// it pulsed about ten times as much as at full rate.
-    @Test func aThinnedFieldDoesNotPulseTheFrame() throws {
+    @Test(.soak) func aThinnedFieldDoesNotPulseTheFrame() throws {
         let full = try Self.measure("banks", count: 1_000_000, every: 1)
         let thinned = try Self.measure("banks", count: 1_000_000, every: 2)
         #expect(thinned.global < 3 * max(full.global, 2e-4), "\(thinned) against \(full)")

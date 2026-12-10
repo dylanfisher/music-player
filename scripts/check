@@ -62,11 +62,12 @@ steps() {
       scripts/try-allow.txt) echo trycomment ;;
       scripts/arch-test | scripts/dupes-test | scripts/surface-test | scripts/size-test \
         | scripts/trycomment-test | scripts/unchecked-test | scripts/affected-test \
-        | scripts/check-test | scripts/post-merge-test)
+        | scripts/check-test | scripts/post-merge-test | scripts/test-test)
         echo "${p#scripts/}"
         ;;
       scripts/affected.swift) echo affected-test ;;
       scripts/post-merge) echo post-merge-test ;;
+      scripts/test) echo test-test ;;
       scripts/check-signature*) echo signature-test ;;
     esac
     case "$p" in *.md) echo links ;; Sources/*.swift | Tests/*.swift) echo format ;; esac
@@ -213,6 +214,7 @@ run affected-test ./scripts/affected-test
 # The --changed picker, on paths whose steps are known; and the hook that carries the test stamp.
 run check-test ./scripts/check-test
 run post-merge-test ./scripts/post-merge-test
+run test-test ./scripts/test-test
 run test      "${test_step[@]}"
 
 for name in ${chosen[@]+"${chosen[@]}"}; do

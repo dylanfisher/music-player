@@ -21,7 +21,7 @@ Instructions for AI coding agents working in this repo. Humans: see [README.md](
 | **Check what you changed** (each commit) | `./scripts/check --changed [ref]` |
 | **Full gate** (see Definition of done) | `./scripts/check` |
 
-**Iterate and commit with `./scripts/check --changed [ref]`** (ref defaults to HEAD; a branch uses `main`): it runs only the steps that read the files changed since ref, and only the test targets they affect. Run it in the foreground with a 10-minute timeout, never backgrounded with a polling loop. After a failure, rerun only the steps that failed, `./scripts/check <step>…`. The full gate, no arguments, runs once, by whoever lands a branch on main, just before it lands, and when asked.
+**Iterate on one suite with `./scripts/test --filter <Suite>`, and commit with `./scripts/check --changed [ref]`** (ref defaults to HEAD; a branch uses `main`): it runs only the steps that read the files changed since ref, and only the test targets they affect, skipping `.soak` tests ([ADR 0270](docs/decisions/0270-soak-tests-and-gpu-test-lock.md)). Run it in the foreground with a 10-minute timeout, never backgrounded with a polling loop. After a failure, rerun only the steps that failed, `./scripts/check <step>…`. The full gate, no arguments, runs once, by whoever lands a branch on main, just before it lands, and when asked (including `.soak` tests).
 
 ## Principles
 
