@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 import Metal
 
@@ -18,10 +19,15 @@ final class OccupancyCount: @unchecked Sendable {
     static let screenRows = 18
     static var screenCells: Int { screenColumns * screenRows }
     static let litOfMean: Float = 0.25
+    /// The bins of the flock's light by distance from the center, out to the grid's half width,
+    /// from which the camera's floor takes the flock's reach (`CameraFloor`).
+    static let reachBins = 32
 
     let buffer: MTLBuffer
     /// The particles in each frame cell, as the GPU adds the grid's cells into them.
     let screen: MTLBuffer
+    /// The flock's light in each of `reachBins` shells about the center.
+    let radii: MTLBuffer
     /// The cells whose centers lie inside the sphere, the count's whole.
     let sphereCells: Int
     private let lock = NSLock()
@@ -29,6 +35,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var last: Float?
     private var lastLit: Float?
     private var lastContrast: Float?
+    private var lastReach: Float?
     private weak var carrier: MTLCommandBuffer?
     /// The number of the last count begun.
     private var generation = 0
@@ -42,8 +49,13 @@ final class OccupancyCount: @unchecked Sendable {
             let screen = device.makeBuffer(
                 length: Self.screenCells * MemoryLayout<UInt32>.size, options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the lit share's count.") }
+        guard
+            let radii = device.makeBuffer(
+                length: Self.reachBins * MemoryLayout<UInt32>.size, options: .storageModeShared)
+        else { throw VisualizerError(description: "The GPU couldn't hold the flock's reach.") }
         self.buffer = buffer
         self.screen = screen
+        self.radii = radii
         self.sphereCells = sphereCells
     }
 
@@ -61,6 +73,7 @@ final class OccupancyCount: @unchecked Sendable {
         generation += 1
         buffer.contents().storeBytes(of: 0, as: UInt32.self)
         memset(screen.contents(), 0, screen.length)
+        memset(radii.contents(), 0, radii.length)
         return generation
     }
 
@@ -88,12 +101,17 @@ final class OccupancyCount: @unchecked Sendable {
             squares += off * off
         }
         let contrast = total > 0 ? (squares / Float(Self.screenCells)).squareRoot() / mean : 0
+        let shells = radii.contents().bindMemory(to: UInt32.self, capacity: Self.reachBins)
+        let reach = CameraFloor.reach(
+            of: Array(UnsafeBufferPointer(start: shells, count: Self.reachBins)),
+            width: FlockSpace.gridHalfWidth / Float(Self.reachBins))
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastContrast = contrast
+        lastReach = reach
         pending = false
     }
 
@@ -111,6 +129,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastContrast
+    }
+
+    /// The last count's reach of the flock, the radius holding `CameraFloor.reachShare` of its
+    /// light, or nil before the first is read or for an empty grid.
+    var reach: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastReach
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

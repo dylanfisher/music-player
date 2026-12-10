@@ -158,7 +158,13 @@ extension FlockRenderer {
             with: shape.framing, min(max(ambience.formationPull, 0), 1))
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
-        let distance = eyeDistance ?? framed.distance
+        // The camera stays outside the flock unless the formation is seen from inside or a
+        // takeover zooms into its field.
+        cameraFloor.follow(flockReach, dt: dt)
+        let floored = cameraFloor.distance(
+            framed.distance, fieldOfView: t.float(.fieldOfView),
+            outside: (1 - shape.within) * (1 - takeover))
+        let distance = eyeDistance ?? floored
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
         cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
         let viewProjection = camera.viewProjection(
@@ -219,11 +225,12 @@ extension FlockRenderer {
             look: SIMD4(
                 t.float(.brightness) * share
                     * (1 + t.float(.beatPulse) * kick * beat * look.strobe)
-                    * (direction?.light ?? 1) * occupancyLight, streak,
+                    * (direction?.light ?? 1) * occupancyLight
+                    * CameraFloor.light(look: framed.distance, floored: floored), streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, framed.distance - Self.sphereRadius,
-                framed.distance + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, floored - Self.sphereRadius,
+                floored + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
@@ -248,9 +255,11 @@ extension FlockRenderer {
             draw: SIMD4(
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
                 base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
+                // From the look's camera, never nearer than the floored one: the floor follows
+                // a count the GPU returns when it's done, and the flock's motion mustn't.
                 Self.thumpShare(
                     thump: t.float(.thump), kick: kick, beat: beat,
-                    distance: distance)),
+                    distance: eyeDistance ?? framed.distance)),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? whiteness),

@@ -187,6 +187,45 @@ import simd
         #expect(field <= 1)
     }
 
+    /// The count measures the flock's reach: a spread field's light reaches farther from the
+    /// center than the ribbons', about the sphere's radius, and the camera stands back from it
+    /// past the floor, so the field is a form with black around it (quality round 1); seen
+    /// from inside, as the tunnel is, the camera stays where the look put it.
+    @Test func theCameraStandsBackFromASpreadField() throws {
+        func run(spread: Double, formation: Formation = .ribbons) throws -> (
+            reach: Float, eye: Float
+        ) {
+            var tuning = TuningValues()
+            tuning[.spread] = spread
+            tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            let renderer = try renderer(particles: Self.fieldParticles, tuning)
+            // The first step's count waits for its buffer's end; the next buffer's first step
+            // counts the field as it is.
+            try step(renderer, 600)
+            try step(renderer, 1)
+            let reach = try #require(try renderer.readCounts().reach)
+            // The completion handler runs on a Metal thread, at most a little after the wait.
+            for _ in 0..<100 where renderer.flockReach.map({ abs($0 - reach) > 0.05 }) ?? true {
+                Thread.sleep(forTimeInterval: 0.01)
+            }
+            // Taken at once, as the first count is, not eased from the seed's.
+            renderer.cameraFloor = CameraFloor()
+            let u = renderer.makeUniforms(
+                Self.quiet, dt: Self.step, headroom: 1, width: 96, height: 54)
+            return (reach, u.view.z + FlockRenderer.sphereRadius)
+        }
+        let ribbons = try run(spread: 0)
+        let field = try run(spread: 1)
+        #expect(field.reach > ribbons.reach, "\(field.reach) against \(ribbons.reach)")
+        #expect(field.reach > 0.8 && field.reach < FlockSpace.gridHalfWidth, "\(field.reach)")
+        let fieldOfView = Float(Tune.fieldOfView.defaultValue)
+        let least = CameraFloor.least(reach: field.reach, fieldOfView: fieldOfView)
+        #expect(field.eye > Float(Tune.cameraDistance.defaultValue) * 1.2, "eye \(field.eye)")
+        #expect(abs(field.eye - least) < 0.15, "eye \(field.eye), floor \(least)")
+        let tunnel = try run(spread: 1, formation: .tunnel)
+        #expect(tunnel.eye < Float(Tune.cameraDistance.defaultValue), "tunnel's eye \(tunnel.eye)")
+    }
+
     /// The lit share sees the frame: the seed's few clumps leave most of it black, a full
     /// field lights most of it, and none of it is lit with the flock behind the camera.
     @Test func theLitShareIsTheFrameTheFlockCovers() throws {

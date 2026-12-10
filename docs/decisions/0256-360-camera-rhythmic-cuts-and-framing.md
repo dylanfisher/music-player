@@ -133,3 +133,30 @@ an orthonormal 360-degree basis. Future formations (such as phase 99u) only add 
   (`axisBiasStrength`, `elevationBiasStrength`) stay fixed because 99v2 replaces the bias with
   shots given relative to the formation's axis, and 99u's views that read. A panel row now
   would be removed then.
+
+## Quality round 1: the camera's floor (2026-12-10)
+
+Fog, grain from edge to edge with no form and no black, was on 55% of the corpus's stills. It
+was the camera inside or against the flock: the panel's nearest distance (1.5) frames a flock
+filling the unit sphere at 69% of the frame, a spread flock with the haze's reach reaches 1.3
+to 1.6, the formations' distance scales go to 0.85, and the inside move put the camera at 0.6
+of the distance on any formation (vortex, helix, rings), not only the tunnel.
+
+- **The GPU measures the flock's reach.** The occupancy count, twice a second, also adds each
+  grid cell's light into 32 shells about the center; the reach is the radius holding 80% of it
+  (`CameraFloor.reach`). It costs one atomic add per occupied cell in a pass that runs every
+  half second, nothing per frame or per pixel.
+- **The camera stands no nearer than where that reach takes 0.9 of the frame's half height**
+  (`CameraFloor.least`), eased over 1.5 s so it never jumps. A farther look is left alone.
+- **Only a formation seen from inside lowers the floor**: the tunnel (`LookShape.within`) and
+  a takeover, whose zoom into the field the owner asked for (ADR 0248). The inside move alone
+  comes as close as the floor lets it, which still moves it in on a gathered flock.
+- **The particles' light falls by the square of the distance the floor adds** past the
+  panel's nearest (`CameraFloor.light`): a flock seen from farther covers fewer pixels, each
+  holding more of its light, which would otherwise clip.
+
+On tracks 05, 06, 08 and 09 the stills' fog fell from a median 0.47 (37 of 47 over the band)
+to 0.00 (8 over), the 8 being takeovers and the tunnel. A spread vortex now draws as a ball
+with a swirl and the free particles round a held shape as a halo with black beyond. A first
+build at 85% and 0.8 drew the held shapes small inside their halo; 70% and 0.95 brought the
+halo back over the frame's edges; 80% and 0.9 sit between.

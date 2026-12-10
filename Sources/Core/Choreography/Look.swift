@@ -170,6 +170,10 @@ package struct LookShape: Equatable {
     package var shapes = ShapeMix()
     package var exponent: Float = BrightnessLaw.bright.exponent
     package var inside: Float = 0
+    /// How much the formation itself is seen from inside the flock (the tunnel): the share of
+    /// the look the camera's floor lets in (`CameraFloor`). The inside move alone doesn't: it
+    /// comes as close as the floor lets it.
+    package var within: Float = 0
     package var push: Float = 0
     package var above: Float = 0
     package var framing = CameraFraming.neutral
@@ -245,6 +249,7 @@ package struct LookShape: Equatable {
             shape.flow = 0.5
             // Flown through, so paired with the inside camera.
             shape.inside = 1
+            shape.within = 1
         case .cymatics:
             shape.spread = 0.3
             shape.flow = 0.4
@@ -290,7 +295,8 @@ package struct LookShape: Equatable {
             mirror: mix(mirror, other.mirror), takeover: mix(takeover, other.takeover),
             shapes: shapes.mixed(with: other.shapes, share),
             exponent: mix(exponent, other.exponent), inside: mix(inside, other.inside),
-            push: mix(push, other.push), above: mix(above, other.above),
+            within: mix(within, other.within), push: mix(push, other.push),
+            above: mix(above, other.above),
             framing: framing.mixed(with: other.framing, share))
     }
 

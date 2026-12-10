@@ -73,14 +73,6 @@ final class FlockRenderer {
         sprites ? width + (takeoverWidth - width) * takeover : takeoverWidth
     }
 
-    /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
-    /// what keeps the farthest particle it pushes out in front of the near plane for a camera
-    /// at `distance`, which an eye on its circle is never nearer than.
-    static func thumpShare(thump: Float, kick: Float, beat: Float, distance: Float) -> Float {
-        let room = (distance - FlockCamera.nearPlane) / (particleReach * sphereRadius) - 1
-        return min(thump * kick * beat, max(room, 0))
-    }
-
     /// How often, in simulated seconds, the GPU counts the occupancy.
     static let occupancySeconds: Float = 0.5
     /// The grid's cells whose centers lie inside the sphere, as `countOccupied` finds them.
@@ -257,6 +249,8 @@ final class FlockRenderer {
     /// Replaces the camera's distance, so a test can put the eye where the tuning's range never
     /// does, past an orb.
     var eyeDistance: Float?
+    /// The nearest the camera comes to the flock, by its reach as last counted.
+    var cameraFloor = CameraFloor()
     /// The values the next frame uses (ADR 0245), and the director's base.
     var tuning = TuningValues()
     /// The occupancy of the ribbons at the defaults, over which the light rises.
@@ -863,6 +857,7 @@ final class FlockRenderer {
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
         encoder.setBuffer(count.buffer, offset: 0, index: 1)
         encoder.setBuffer(count.screen, offset: 0, index: 2)
+        encoder.setBuffer(count.radii, offset: 0, index: 3)
         dispatchOverAtlas(encoder)
     }
 
@@ -875,14 +870,16 @@ final class FlockRenderer {
     var litShare: Float? { occupancyCount.litShare }
     /// The last contrast of the frame counted, nil before the first count.
     var contrast: Float? { occupancyCount.contrast }
+    /// The flock's reach at the last count, nil before the first.
+    var flockReach: Float? { occupancyCount.reach }
 
     /// The occupancy of the grid the last step filled, counted now and waited for; for the
     /// tests.
     func readOccupancy() throws -> Float { try readCounts().occupancy }
 
-    /// The occupancy, the lit share, and the contrast of the grid the last step filled, counted
-    /// now and waited for; for the tests.
-    func readCounts() throws -> (occupancy: Float, lit: Float, contrast: Float) {
+    /// The occupancy, the lit share, the contrast and the reach of the grid the last step filled,
+    /// counted now and waited for; for the tests.
+    func readCounts() throws -> (occupancy: Float, lit: Float, contrast: Float, reach: Float?) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands),
             let encoder = commands.makeComputeCommandEncoder()
@@ -899,7 +896,7 @@ final class FlockRenderer {
         else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }
-        return (share, lit, contrast)
+        return (share, lit, contrast, count.reach)
     }
 
     func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {

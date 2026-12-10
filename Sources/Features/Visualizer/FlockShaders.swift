@@ -94,6 +94,7 @@ enum FlockShaders {
         constant uint cometCount = \(FlockEvents.cometCount);
         constant uint screenColumns = \(OccupancyCount.screenColumns);
         constant uint screenRows = \(OccupancyCount.screenRows);
+        constant uint reachBins = \(OccupancyCount.reachBins);
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -236,6 +237,7 @@ enum FlockShaders {
                                   constant FlockUniforms &u [[buffer(0)]],
                                   device atomic_uint *occupied [[buffer(1)]],
                                   device atomic_uint *screen [[buffer(2)]],
+                                  device atomic_uint *radii [[buffer(3)]],
                                   uint2 pixel [[thread_position_in_grid]]) {
             uint cells = uint(u.grid.x);
             uint columns = uint(u.grid.y);
@@ -244,6 +246,13 @@ enum FlockShaders {
             float3 center = ((cell + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
             float density = atlas.read(pixel).a;
             float4 clip = u.viewProjection * float4(center, 1.0);
+            if (density > 0.0) {
+                // The flock's light by its distance from the center, out to the grid's half
+                // width, for the camera's floor; the grid's corners count in the last bin.
+                uint bin = min(uint(length(center) / u.grid.z * float(reachBins)), reachBins - 1);
+                atomic_fetch_add_explicit(&radii[bin], uint(density * 16.0 + 0.5),
+                                          memory_order_relaxed);
+            }
             if (density > 0.0 && clip.w > 0.1) {
                 float2 at = clip.xy / clip.w * 0.5 + 0.5;
                 if (all(at >= 0.0) && all(at < 1.0)) {
