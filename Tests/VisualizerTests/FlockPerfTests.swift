@@ -236,6 +236,11 @@ struct FlockPerfTests {
         var report: [String] = [
             "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | passes, GPU mean p95 worst"
         ]
+        // The steer kernel's threads a group can hold, which falls as its registers grow.
+        let steer = try FlockPipelines.forDevice(FlockRenderer.systemDevice()).steerPipeline
+        report.append(
+            "# steer kernel: \(steer.maxTotalThreadsPerThreadgroup) threads a group at most, "
+                + "SIMD width \(steer.threadExecutionWidth)")
         for count in matrix.counts {
             for state in matrix.states {
                 let (renderer, source) = try Self.warmed(state, count: count)
