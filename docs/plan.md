@@ -458,6 +458,60 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
+**Where the run stands, and the rules from 99t2 on (2026-12-09).** The owner paused the run
+after 99t to continue with another model. Done since 99q: 99r, 99s and 99z (reviewed and
+fixed), 99t (built, not reviewed). 99o is skipped at the owner's word. Next, in this order:
+99t's review and fixes (check its tests that were tuned or silenced to pass, rule 10, and that
+nothing pairwise slipped into the species or waves, rule 9), 99t2, 99t3, 99u in two waves
+(its spec is under it), 99v's part 2 with the riff bullet, 99v2, 99w's part 2, 99x, 99y, then a
+retrospective. The owner asked, on 2026-12-09, for each part to be built by a Sonnet subagent
+(whatever the plan's step 2 says), reviewed by a Sonnet subagent, and specified in writing by
+the orchestrator before it is built, in parts small enough for one builder. Every builder and
+reviewer reads these rules, which the code already follows but nowhere states:
+
+These are rules the code already follows but doesn't state in one place. The reviews of 99r and
+99s found a breach of one of them each time. Break one only if your spec says so, and then say
+so in the ADR.
+
+1. **Everything is particles.** No effect is drawn over the simulation: no lines, arcs, shapes
+   or overlays in the tone pass or anywhere else. An effect emerges from the particles
+   themselves: where they go (forces, pulls, grid channels), how fast they move, and their
+   light and color in the steer or draw pass.
+2. **Weight 0 is the old picture.** A new effect at weight 0 changes no pixel and costs no
+   measurable GPU time (an early-out on a uniform). New defaults may change the first-run look
+   only if the spec says so, and the ADR then says what changed.
+3. **Never evict, never shrink a planned event.** Bursts, shocks, comets and drops from the
+   director and `SongPlan` win. Anything new that shares `FlockEvents` slots takes only a free
+   slot or one of its own kind (see `startShake` and `startPart`), and it never resets a running
+   burst's age or size.
+4. **Everything eases.** No value jumps from one frame to the next. That includes a track change,
+   a seek, a pause, a rebuild and a reseed: in-progress effects ease out and new ones ease in.
+   On a track change, reset every per-track state (as `restartMelody` and `FlockRenderer.follow`
+   do), and decide on purpose what a seek resets.
+5. **Seeded, deterministic, per track.** Randomness comes from the track's seed (`SeededRandom`),
+   drawn at fixed moments, so the same track gives the same picture.
+6. **Calm and hard are separate worlds.** An effect meant for one is gated by the calm gate,
+   hardness or drive, so it never leaks into the other. Check both a calm and a hard signal in
+   the tests.
+7. **The director drives every value.** A new tuning value is a panel value that the director
+   moves: it wanders within a range, follows the music, morphs over time and shows as a marker
+   on its panel row through `Direction.value(of:)`. A value the director leaves fixed needs a
+   reason in the ADR.
+8. **Respect the event cadence.** Nothing new fires on top of a burst or comet, within
+   `CameraCuts.afterBurstBeats` of one, or while the flock gathers for a planned event, unless
+   the spec says it belongs there.
+9. **Linear in the count, inside the budget.** No neighbour search; a grid channel costs memory
+   and bandwidth, so measure it. 2M particles at 1920×1080 stay under 8.33 ms of GPU time, and
+   the Intel 150k tier still builds and runs.
+10. **Don't cut scope to make a test pass.** If a test that existed before you fights the spec,
+    work out why. If the spec is wrong, stop and say so in your reply rather than removing the
+    feature or weakening the test.
+11. **Test on real music where the spec asks.** `FlockTrackTests` (`VISUALIZER_TRACK=<file>`,
+    plus `VISUALIZER_RENDER`, `VISUALIZER_STILLS` and so on, documented at the top of
+    Tests/VisualizerTests/FlockTrackTests.swift) runs the director over a real file. It only
+    reads, and writes its timeline and summary under `.build/visualizer-track/`. Run it only on
+    the tracks the spec names, and report the numbers from its summary.
+
 - [x] **99a. The tap and the live analysis** (ADR 0243). While a consumer asks for it, the
       producer in `HALOutput` copies the PCM it queues for the device, downmixed to mono
       Float32, into a second `RingBuffer`, and tells the reader which of it has played
@@ -1299,7 +1353,7 @@ Decided up front, each recorded in its part's ADR:
       - `ChainLightning`: seeded jagged arcs between orbs on big bursts and accents, a
         cooldown, drawn by the tone pass as distance to short segments only while active.
       - Tests for each, ADR 0258, and GPU timings at 1M and 2M before and after.
-- [ ] **99t. Emergent swarm physics, escaping cells, planetary gravity and rare macro-events**
+- [x] **99t. Emergent swarm physics, escaping cells, planetary gravity and rare macro-events**
       (ADR 0259).
       - **Order vs. disorder tipping point**: add a steering jitter term kept near the
         flocking phase transition during main sections, pushed toward chaos in breakdowns and
@@ -1363,6 +1417,66 @@ Decided up front, each recorded in its part's ADR:
         particle to a target from its own number: a sphere, a block, daughter spheres or a lattice
         of small spheres.
       - Tunes, panel rows, help for each, tests for each, ADR 0259, GPU times at 1M and 2M.
+- [ ] **99t2. Lightning made of particles, cells that vary, the piano brighter** (ADR 0266).
+      The owner, on 2026-12-09: "the lightning effect needs work ... it needs to spread and chain
+      quickly throughout ... we should never be drawing on top of the simulation. everything we
+      do is with particles"; the "snake/sperm-like" cells "often moving quickly" in slow music,
+      and the flock "revert[ing] to this sperm like dense stage" on a pause or a track change;
+      and the piano's notes "a bit more prominent, at least at some points".
+      - **Lightning from the particles.** Remove 99s's tone-pass arcs (`ChainLightning`'s
+        drawing and its `bolt` uniform). A strike is a front of excitement that starts at a
+        dense cell near an orb (or the densest cell when no orb shows) and jumps from cell to
+        cell through the grid, only where particles are, in about 0.3 to 1.2 s, with branches.
+        It travels on 99t's excitement channel, faster and with a sharper front than a kick's
+        ripple. A cell the front reaches flashes its particles toward a hot white-violet (held
+        to the white ceiling as 99s's heat is) and briefly pulls them along the front's way,
+        into filaments, and the flash decays as the front moves on. So the bolt is the
+        particles lighting up and lining up, slower and spreading, never a line drawn over
+        them. Same triggers, rest and Chain Lightning weight as 99s, and weight 0 is free.
+        Tested: the front reaches cells in order of distance over time, never crosses an empty
+        gap wider than one cell, and lights no pixel that has no particle.
+      - **Cells that vary in speed.** Find what makes the small, fast, dense streaming cells
+        (likely the density steer's pull toward the crowd with separation and alignment at a
+        high top speed). Give each particle a speed character from its own number, eased, so
+        in one frame some cells crawl and some race. The spread of speeds widens on calm music,
+        where the median speed comes down, and the director moves it (see 99t3). Measured: the
+        spread of particle speeds (p10 to p90 over the median) on a calm and a hard signal,
+        before and after.
+      - **No collapse into the dense stage on a pause or a track change.** `IdleSleep`, the
+        track-change transition and the resting spread (99p) should not all end in the same
+        tight streaming clumps. The resting state draws from a few seeded rests: haze, slow
+        sheets of drift, sparse veins (99t's slime trail), a loose sphere, a few slow clumps.
+        Clumps are one choice among them, not the floor every state sinks to. Measured: the
+        clump measure (the 32×18 cells' spread over their mean, as in 99j) 10 s into a pause
+        over 20 seeds, with no more than a third reading as clumped.
+      - **The piano, brighter at times.** Raise the struck note's glint and the push's light
+        (`PianoKeys`), and let the director lift them further on its own, for a loud passage
+        of the piece or a phrase where the piano is alone, then ease back. Tested on "C U Soon"
+        with `FlockTrackTests`: report the share of struck notes whose glint passes the old
+        peak.
+- [ ] **99t3. Every value orchestrated** (ADR 0267). The owner, on 2026-12-09: "a lot of
+      parameters weren't getting changed with the orchestrator (spread and events, etc).
+      confirm that all relevant parameters are orchestrated, changed, and morph over time".
+      - **The audit.** List every `Tune` case in the ADR as a table, with these columns: what
+        drives it today (fixed panel value, a wanderer, the look, the music's character, a
+        section, an event), its range of motion, and how fast it moves. Read it from the code,
+        not from memory: `Direction`, `Ambience`, `Look`/`LookShape`, `LookDirector`,
+        `TrailGradation`, `AmbientVariety`, `FieldTakeover`, `Colorist` and the renderer's
+        uniforms.
+      - **Wire the ones left fixed.** Spread, the event values (burst size and reach, shock
+        strength, comet length and rate, event odds), the orb forces and the flock's steer
+        values each get a director motion: a slow seeded wander within a range set by the
+        track's character, a lift or drop by section kind, and a morph over minutes so a long
+        track is not one look's values for its whole length. Each shows as a marker on its
+        row. Values that should stay fixed (frame budget, quality, debugging) stay fixed and
+        are named in the table with the reason.
+      - **One mechanism, not twenty.** Extend the existing wanderers and `Direction` instead of
+        adding one-off code per value. If one table of (value, range by character, section
+        lift, wander period) drives most of them, that's the shape.
+      - Tested: over a 10-minute synthetic calm track and a hard one, every wired value moves,
+        no value jumps between frames, every value stays in its row's range, and the panel's
+        values are where each starts. Run `FlockTrackTests` on the hard track and "Breathe"
+        (paths in ADRs 0248 and 0249), and report each value's range over the track.
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):
@@ -1375,6 +1489,97 @@ Decided up front, each recorded in its part's ADR:
         bands), strange attractors (Lorenz, Aizawa, Thomas drifting with intensity), nova
         (burst outward and fall back), rain/fountain (gravity streams, density from onset
         rate), and sub-flocks (3 to 6 chasing/merging swarms, count from arrangement busyness).
+      Implementation plan (the orchestrator's spec, 2026-12-09):
+
+      The orchestrator wrote this spec. The plan text is in docs/plan.md ("99u."). It is built in two
+      waves, one builder each: wave 1 builds the machinery and the 7 geometric shapes, and wave 2 the
+      7 audio-reactive ones on wave 1's machinery.
+
+      **The machinery (wave 1)**
+
+      Today the 4 spring formations are weights in `u.form` (sheets, lattice, rings, columns), and
+      `Formation` cases map to them in `LookShape.of`. Adding 14 more weights to the uniform and the
+      shader doesn't scale, so the new shapes go through one generic path.
+
+      - **`Formation` gains the 14 cases.** Every existing switch over `Formation` handles them:
+        `picks`, `framing`, `hard`, `LookShape.of`, `cameraFraming`, the panel's choice, TuneHelp, and
+        `LookDirector`'s weights. The director picks a shape by the track's character, as the plan
+        says for each: for example Möbius on slow and calm tracks, tunnel with drive, nova and
+        fountain with onsets. Each shape is in the calm set, the hard set or both, on purpose.
+      - **Two shape slots.** `LookShape` carries a `ShapeMix`: up to two (kind, variant, weight)
+        entries. `mixed(with:_:)` crossfades them: the outgoing shape's weight falls as the incoming
+        one rises, keeping the two strongest. The renderer passes them as one float4 of kinds and
+        variants and one of weights, plus one float4 of shape parameters (phase, twist, pump, spin)
+        that the director sets each frame. Wave 2 adds what it needs (see below).
+      - **One shader function, `shapePull(p, id, u)`.** It early-outs when both weights are 0
+        (invariant 2). Otherwise, for each slot, a `switch (kind)` gives the particle's target point
+        or flow from its own number (a hash of its index, so each particle has a fixed place on the
+        shape). It returns a spring toward that point, by the weight, and it works in the frame of
+        the formations' axis `u.axis` and spacing, like `formationPull`. Shapes that are flows rather
+        than places (attractors, rain) return an acceleration along the flow instead of a spring.
+        Put it in a new `FlockFormationShaders.swift` source string, interpolated into `FlockShaders`
+        as `SwarmShaders.source` is.
+      - **The variant field lets a shape change form without a jump.** A torus knot's (p, q), the
+        sphere's lobes and the attractor's type are each a variant. A change of variant on a phrase
+        ("retying on phrases") is a crossfade from slot (kind, v1) to slot (kind, v2) over a beat or
+        two, through the same two slots.
+      - **Framing.** Each new case gets its `cameraFraming`, the rule being down the axis for things
+        with a hole (torus, tunnel, rings of the galaxy) and side-on for sheets and terrains. The
+        tunnel's look pairs it with the inside camera.
+      - **The pull's strength.** The pull follows the Formation Pull panel value and 99r's ambient
+        variety looseness, as the old four do, so calm haze loosens a shape the same way.
+
+      **Wave 1 shapes: geometric and flowing**
+
+      1. **Helix or braid:** 2 or 3 strands, the twist's speed from the tempo (one turn per phrase,
+         say).
+      2. **Torus knot (p, q):** retied on phrases, by the variant crossfade.
+      3. **Spiral galaxy:** 2 to 4 arms, wound tighter as a build's intensity rises.
+      4. **Pulsing sphere:** a shell whose radius pumps with the kick (the low band's pulse).
+      5. **Torus:** spins about its axis at a rate from the mids.
+      6. **Möbius strip:** slow, for calm tracks.
+      7. **Tunnel:** rings along the axis that scroll toward the camera, fly-through speed from the
+         drive, paired with the inside camera.
+
+      **Wave 2: audio-reactive and dynamical**
+
+      On wave 1's machinery, with no new mechanism unless the spec below says so.
+
+      8. **Cymatics:** Chladni nodal lines on a plate square to the axis, `cos(nπx)cos(mπy) −
+         cos(mπx)cos(nπy) = 0`. The particle is pulled down the gradient of f². n and m come from the
+         melody's pitch class and octave (`Melody`), and a change of note crossfades the modes as a
+         variant.
+      9. **Wave terrain:** a height field over a plane, rippled by the low band.
+      10. **Spectrum landscape:** a height field whose rows are the live bands. This needs the bands
+          in the shader: add one small array of float4s (8 to 16 band levels, smoothed) to the
+          uniforms or a buffer, filled from what `LiveAnalysis` already gives the director.
+      11. **Strange attractors:** Lorenz, Aizawa and Thomas as variants. The particle follows the
+          attractor's vector field, scaled into the bounding sphere, at a speed set by the intensity.
+          It is a flow, not a spring.
+      12. **Nova:** a shell that bursts outward and falls back, the radius driven by a CPU-side timer
+          started on an onset or accent. It must respect invariant 3, so it is the shape's own
+          motion and not a `FlockEvents` burst.
+      13. **Rain or fountain:** streams under gravity along the axis, their density from the onset
+          rate. A particle that leaves the bottom re-enters at the top (or the fountain's mouth). That
+          is a respawn, which the draw path already skips as a jump.
+      14. **Sub-flocks:** 3 to 6 centres that chase and merge. The CPU moves them; the uniform carries
+          up to 6 centres (float4 each), and a particle belongs to one by its own number. How many
+          there are comes from how busy the arrangement is (onset rate, active layers from 99s's
+          `ElementLayers`).
+
+      **Tests and measures (both waves)**
+
+      - **A GPU shape test for each shape:** start from noise, step N frames at weight 1, and check
+        that the mean distance to the shape falls below a bound.
+      - **The audio drives are wired:** the helix's twist follows the tempo, the sphere pumps on a
+        kick, the cymatics mode follows the note, the landscape follows the bands, and so on.
+      - **The crossfade is smooth:** a change of variant or shape has no per-frame jump in the mean
+        particle position past a bound.
+      - **Zero cost when unused:** GPU ms with no shape is unchanged at 2M, measured.
+      - **GPU ms at 1M and 2M** for each wave's heaviest shape.
+      - **The director picks them:** over 200 seeds of calm and hard characters, each new shape is
+        picked at least once in its intended world and never in the other.
+      - `FlockTrackTests` on the hard track and "Breathe": which shapes the director chose and when.
 - [ ] **99v. Deep song structure, musical cues and acid/synth/drop directing** (ADR 0261).
       - **Recognize repeats (A/B/A/C) and chorus recall**: expose `SongSection.returnOf` from
         `Analysis`, strengthen section-similarity matching for verse/chorus structure (like
@@ -1400,6 +1605,67 @@ Decided up front, each recorded in its part's ADR:
         or orb following frequency and resonance.
       - **Melody as a spatial path**: map the active melody pitch to a 3D moving target chased
         by a subset of particles to trace a visible line through the flock.
+      - **A riff that changes every few beats drives a few values all the time.** The owner,
+        on 2026-12-09, of Manuel Göttsching's "... Und Mittelspiel"
+        (`/Volumes/music/library/Manuel Göttsching/E2–E4/03 ... Und Mittelspiel.flac`): "a
+        very repetitive synthesizer that changes every 4 beats ... the pitch of that high
+        frequency synthesizer is the driving force and the most interesting element of the
+        song". When the `SynthMotifTracker`'s motif is confident, the motif's pitch and its
+        changes on its cycle (measured in beats from the beat clock) drive a small set of
+        values continuously, eased to the beat. For example: the formation's twist or the
+        axis's tilt follows the pitch, a step to a new note nudges the orbs' arrangement, and
+        the hue moves with the pitch class. Listening for changes in pitch and tone, not only
+        in loudness, is how this track's sections are told apart, so a change in the motif's
+        register or timbre also counts as a cue for the director. Tested with `FlockTrackTests`
+        on that track: report how often the motif is confident, its detected cycle in beats
+        (expected 4), and the range those values move over; they should step at the riff's
+        changes and not drift at random.
+- [ ] **99v2. Camera choreography across the song** (ADR 0268). The owner, on 2026-12-09: "the
+      fast cutting camera in techno songs that hits every N beats is really cool ... there's so
+      much that can be done with how camera cuts are sequenced and i want this to be a big
+      factor in how the orchestrator works. big song-level orchestration of camera cutting has
+      a big impact"; and of ambient music, a move "over about 1-2 seconds ... feels too abrupt.
+      camera position should move over longer periods of time, like 5, 10, 30 second
+      transition".
+      - **Moves as a vocabulary.** `CameraCuts` grows from two jump patterns and one tween into
+        a small set of moves, each beat-locked:
+        - an instant jump;
+        - a smooth beat-locked rotation (the same every-N-beats rhythm as the jumps, but each
+          move eased over most of the N beats);
+        - a stutter zoom (2 to 4 quick zoom steps on 16th or 8th notes), then back to where it
+          started by a jump or an ease;
+        - a push or pull;
+        - a long drift.
+        A **sequence** strings moves together by a pattern. Examples:
+        - jumps every 4 beats for 16 bars, then smooth rotations creep in until they replace
+          the jumps;
+        - jump, ease, jump, ease;
+        - a stutter, then a snap back;
+        - a quick burst of 4 to 8 jumps as a fill.
+        Patterns are data (a list of steps with move kind, beat length and size), not code per
+        pattern, so new ones are a table entry.
+      - **Chosen by the song, not by the bar.** A `CameraPlan`, beside `SongPlan`, lays out the
+        song's camera from the map: which sequence each section gets, by its kind, intensity
+        and hardness, how it evolves over the song (sparse early, denser toward the top
+        section, a different family after the peak), and where the fills go: at a breakdown,
+        at a change of rhythm after a long stretch without one, before a drop, at a section
+        that returns. Without a map it chooses live, by the same rules, from the section
+        finder. The ADR says how much of the variety is seeded and how much follows the music.
+      - **Hard, medium and calm.**
+        - Hard music gets the full vocabulary.
+        - Medium music gets smooth rotations on the beat and rare jumps at section changes.
+        - Calm music never jumps. Its moves take 5 to 30 s or more, the length drawn per move
+          from the track's character and moved by the director, and the 0.35 to 0.75 s tween
+          is kept only for hard music.
+        - Every rule of the cadence holds: nothing on a burst, comet or planned event, and
+          nothing within `afterBurstBeats` of one, unless the move is part of the drop's own
+          sequence.
+      - **Trails.** A jump clears the trails as today. An ease doesn't, and a stutter zoom keeps
+        them so the zoom smears.
+      - Tested: sequences land on the beat; a calm track's moves are all over 5 s; the plan for
+        a mapped hard track has fills at its breakdowns; the same seed gives the same plan.
+        Run `FlockTrackTests` on Caspa's "Louder" (path in ADR 0255) and "Breathe", and report
+        the count of each move kind per section and the calm moves' length distribution.
 - [ ] **99w. Stereo audio tap, stereo visuals and live vocal modeling** (ADR 0262).
       - **Part 1 — Stereo live tap and analysis**: add an optional stereo path to `PlayedAudio`,
         `LiveTap` (control thread only; the C IO proc stays untouched), `LiveAnalysis` and
@@ -1770,6 +2036,22 @@ on real music (bass against kick is the weakest); the key misses bass notes (200
 only); lightning needs two orbs on screen, finds no clusters, and survives a seek; the first
 run looks different, by design. Cost: Sonnet 268k tokens, 99 calls, 25 min; review 93k;
 fixer 79k, 32 calls, 12 min.
+
+**Result (99t, not reviewed):** a section's kind sets the swarm's mood: main near the edge of
+order, a breakdown toward chaos, a build toward order so the drop snaps. Each orb's kick reaches
+the flock delayed by distance; an excitable grid channel carries fronts through dense cells
+that stop at gaps; the density's decaying sum makes slime trails, lasting 6 to 8 s in calm and
+0.8 s in a drop; dense cells escape, branch and explode; orbs pull with planetary gravity into
+rings; 3 species from a particle's number chase by a matrix, each by its band (off by default,
+its cost not measured). Rare macro-events in intros and pre-drops condense the flock into a
+sphere, a block, daughter spheres or a grid of shapes, released through the director's burst.
+GPU ms a frame at 2 million and 1920×1080, before and after: hard 3.70 to 4.52, calm 4.07 to
+5.28, burst 3.32 to 4.40; the steer pass 0.36 to 1.33 ms. 424 `VisualizerTests` pass. Weak:
+defaults were set so existing tests pass, not by eye; `theLitShareHoldsOnACalmSignal` fails
+with the planetary gravity or the waves on and now silences the swarm, so the gravity may pull
+calm haze onto the orbs; `hardTechnoStaysTightWithoutCollapsing` needed the kick's reach cut;
+the Intel tier wasn't built; `Director.swift` is at 993 lines. Cost: Sonnet 152k tokens, 200
+calls, 2 h 27 min (much of it waiting on its own test runs).
 
 ### 13. Release readiness
 
