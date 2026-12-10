@@ -1,6 +1,6 @@
 # 0260. The formation library
 
-- **Date:** 2026-12-10
+- **Date:** 2026-12-10 (amended the same day)
 - **Status:** accepted (wave 1 of 99u; wave 2 adds its seven audio-reactive shapes here)
 
 ## Context
@@ -194,3 +194,101 @@ strength is Formation Pull, which the director already moves.
 - Wave 2 adds `ShapeKind` cases after `tunnel`, a branch each to `shapeDelta` (whose `h` is
   `shapeNumbers(id)`: x, y the R2 pair, z, w hashes), a row each to `ShapeDrive.variants(of:)`
   if it has variants, and drives through `shapeWeights.w`, the one unused slot.
+
+## Amendment, 2026-12-10 (99u Legibility on wave 1)
+
+The shapes measured well against their own places but read poorly from the camera: from each
+shape's framing camera, 65,536 particles, only 10% (tunnel) to 72% (sphere) of the light the
+held particles gave fell inside the shape's silhouette, the helix and galaxy left 55 to 59% of
+it unfilled, the near half was 1.3 to 1.55 times as bright as the far, and a crossfade was a
+blur of the two (1.7% of the light nearer one shape than between them).
+`ShapeLegibilityTests` measures all this.
+
+- **Shape Share** (`.shapeShare`, Look, 0.1 to 1, default 0.5, orchestrated, rule 7): only the
+  first share of the identities take a place, `shapeWeights.w`, and the rest flock. The R2
+  places of any first run of indices cover a shape evenly, so a share holds it whole, thinner.
+  This settles the conflict above: a held particle's separation eases as the shape comes in,
+  `flock.x * (1 - bound * shapeLook.x)`, with `shapeLook.x = min(weight, 1) * free` and
+  `free = clamp((1 - share) / 0.2, 0, 1)`. At Shape Share 1, then, the separation stays whole
+  (rule 2: no free flock is left to hold the occupancy). The shapes sit 0.028 to 0.051 R off,
+  and `hardTechnoStaysTightWithoutCollapsing` passes for all 17 formations (shape occupancy
+  0.23 to 0.26). The shape test's bound is back at 0.15 R.
+- A held particle also gives up 85% of its other steering (`shapeGive`) as a macro-event's
+  does: under the jitter's default a torus sits 0.07 R off, not 0.14. Its floor speed stays,
+  or the strands stop drawing and a helix fills 74% of its silhouette.
+- **Light by crowding:** a held particle's light is multiplied by
+  `min(1, cover / (share * 0.12))` (`ShapeKind.light(share:)`), where `cover` is the shape's
+  measured share of the frame (helix 0.025 up to sphere 0.109). A thin curve crowds its light
+  onto few pixels, and it went white.
+- **The wipe:** with two shapes up, each held particle is on one of them and switches at its
+  own moment, `0.85 h.x + 0.15 h.w` (its place along the shape's parameter, plus a hash),
+  over an edge of 0.15 of the fade. The wipe runs toward the shape with the larger code
+  (kind × 16 + variant), because `ShapeMix` swaps its slots as the weights cross.
+- **Shading:** `shapeDelta` gives each kind a normal. The galaxy's and the Möbius strip's turn
+  to the camera, so the strip shows no seam. `shapeShade` lights a held particle by
+  `2 * mix(1, |n·view|, 0.75) * mix(0.25, 1, max(n·light, 0)) * exp(-0.6 depth / R)`.
+  The light (`shapeLight`) is the camera's back, turned 0.7 rad toward its upper left. The
+  shading weight `shapeLook.w` is fixed at 1: it is no panel value, since a shape without it
+  reads flat (rule 2).
+- **Framing and views:** the knot, the galaxy, the torus and the Möbius strip are framed
+  30 to 45 degrees off their axis, a cone around it (`CameraFraming.axisAngle`), tapered
+  where the axis is singular. The Möbius strip is no longer side-on. `Formation.views` lists
+  each shape's views as data, the framing's first; `ShapeView.reading` is π/6 to π/4.
+- **Spin cap:** `ShapeDrive.spinPerMid` 1.2 → 0.7, so the fastest spin is 0.8 rad/s. At
+  1.3 rad/s the knot sat 0.20 R off, the torus 0.24 and the galaxy 0.38. At 0.8 they sit
+  within 0.045 R (the Möbius strip keeps a quarter).
+- **Time on shape:** a showing of a shape counts once it has held 8 beats. For 9 beats from a
+  library shape's look (`Director.shapeFloorBeats`), live bursts, comets, macro-events,
+  takeovers, camera cuts, look changes and the map's section comet wait for it or pick a
+  gentle event. A planned drop, a hand's pick and a new track still come at once (rule 3).
+  No look starts while a macro-event or field takeover holds the picture
+  (`Director.takenOver`, past `hidingWeight` 0.5, which the timeline recorder reads too), or
+  on a macro-event's release. The timeline counts a shape formed at weight 0.9. The track
+  harness counts it formed when every sixteenth held particle sits, on the GPU, within the
+  mean 0.15 R, and reports each showing's seconds to form, seconds formed and median
+  distance.
+
+Figures, 65,536 particles, 320x180, the framing camera, 0.35 elevation (placed: the held
+particles' light inside the silhouette; filled: the silhouette lit; depth: near half over far):
+
+| shape | placed | filled | holes | depth | off axis |
+|---|---|---|---|---|---|
+| helix | 0.92 | 0.96 | 0 | 3.54 | 78° |
+| torus knot | 0.97 | 0.98 | 0 | 2.47 | 53° |
+| galaxy | 0.96 | 0.98 | 0 | 1.83 | 48° |
+| sphere | 0.99 | 0.99 | - | 4.86 | 70° |
+| torus | 0.99 | 0.98 | 0 | 2.58 | 53° |
+| Möbius strip | 0.99 | 0.98 | 0 | 1.30 | 54° |
+| tunnel | 0.12 | 0.02 | 0.88 | - | 24° |
+
+- Two fail and stay known issues in `eachShapeReadsFromItsFramingCamera`. The Möbius strip's
+  depth is 1.30 against 1.6: a strip a fifth as wide as it is round has little near and far
+  to shade. The tunnel, seen from inside, has no silhouette to measure.
+- A crossfade reads as one shape or the other: 0.945 of the held light sits nearer one of
+  its two places. At 2 million and 1080p the white share is 0.004 to 0.018 (it was 0.032 to
+  0.038), against the 0.10 ceiling, with no stops.
+- GPU ms, the hard state, 1920x1080, mean of 240 frames, before 99u Legibility → after:
+
+  | | 1M | 2M |
+  |---|---|---|
+  | this Mac (Mac17,6), no formation | 2.51 → 2.50 | 3.66 → 3.62 |
+  | this Mac (Mac17,6), torus knot | 2.55 → 2.49 | 3.73 → 3.67 |
+  | this Mac (Mac17,6), galaxy | 2.43 → 2.33 | 3.58 → 3.39 |
+  | mbp2021 (M1), no formation | 4.96 → 5.02 | 7.52 → 7.63 |
+  | mbp2021 (M1), torus knot | 5.16 → 5.05 | 8.04 → 7.82 |
+  | mbp2021 (M1), galaxy | 5.09 → 4.95 | 7.85 → 7.57 |
+
+- On real tracks, rendering at 300k: the Liebing remix showed a galaxy at 4:53 (to form
+  5.3 s, formed 9.8 s, 0.18 R) and a tunnel at 8:07 (2.6 s, 7.3 s, 0.08 R). "Breathe" showed
+  a torus knot at 0:00 (4.0 s, 27.7 s, 0.07 R), helices at 2:14 (5.0 s, 26.9 s, 0.15 R) and
+  4:11 (5.9 s, 7.6 s, 0.17 R), and a galaxy at 5:28 (7.6 s, 3.4 s, 0.18 R). Its Möbius strip
+  at 4:25, broken by the map's comet 1.7 s in, is what led to holding that comet too. Under
+  hard music, held particles sit 0.15 to 0.5 R off, mostly from the kick's pump: the low
+  onset alone takes a silent torus from 0.05 to 0.16 R. The pump is meant to move the shape,
+  so the 0.15 R measure is strict there.
+- Across the corpus timeline, the share of showings that count rose on every track but one
+  (Black Dog, 0.80 → 0.78). The 2D-3D remix went 0.31 → 0.58 and Higher State 0.24 → 0.33.
+  Both fall short of the 0.6 band, from older formations broken by their 18 and 29 cuts a
+  minute. The median showing forms in 0 to 3 s and holds formed 4.7 to 160 s. Holding the
+  older formations too would lift these, but it moves the drift test's steepest step past
+  its bound (Rotation 3.15 spans a second against 3), so it is left open.
