@@ -462,7 +462,10 @@ Decided up front, each recorded in its part's ADR:
 after 99t to continue with another model. Done since 99q: 99r, 99s and 99z (reviewed and
 fixed), 99t (built, not reviewed). 99o is skipped at the owner's word. Next, in this order:
 99t's review and fixes (check its tests that were tuned or silenced to pass, rule 10, and that
-nothing pairwise slipped into the species or waves, rule 9), 99t2, 99t3, 99u in two waves
+nothing pairwise slipped into the species or waves, rule 9; and Species Life, which is a fixed
+panel value at 0 that the director never moves, so species never appear: time it at 2 million,
+then let the director bring it in for busy sections with distinct bands on Apple GPUs, off on
+the Intel tier until the checkpoint, each species tinted while it shows), 99t2, 99t3, 99u in two waves
 (its spec is under it), 99v's part 2 with the riff bullet, 99v2, 99w's part 2, 99x, 99y, then a
 retrospective. The owner asked, on 2026-12-09, for each part to be built by a Sonnet subagent
 (whatever the plan's step 2 says), reviewed by a Sonnet subagent, and specified in writing by
