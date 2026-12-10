@@ -46,6 +46,39 @@ extension FlockShaders {
             }
         }
 
+        // A SIMD group's runs of lanes in the same one tile, as particles sorted by cell lie,
+        // so a run takes one atomic: `first` and `last` are the run's lanes. The tiles run on
+        // Apple GPUs only, 32 lanes a SIMD group.
+        struct TileRun {
+            uint tile;
+            uint first;
+            uint last;
+        };
+
+        constant uint noTile = 0xFFFFFFFFu;
+
+        // The run `lane` is in, of the lines whose span is the one tile `tile`, or `noTile`.
+        static TileRun tileRun(uint tile, ushort lane) {
+            uint before = simd_shuffle_up(tile, 1);
+            bool head = lane == 0 || before != tile;
+            uint heads = uint(static_cast<simd_vote::vote_t>(simd_ballot(head)));
+            TileRun run;
+            run.tile = tile;
+            run.first = 31u - clz(heads & ((2u << lane) - 1u));
+            uint later = lane == 31 ? 0u : heads >> (lane + 1u);
+            run.last = later == 0u ? 31u : uint(lane) + ctz(later);
+            return run;
+        }
+
+        // The one tile `line`'s span covers, or `noTile` when it covers none or more.
+        static uint oneTile(TileLine line, bool drawn, constant FlockUniforms &u) {
+            if (!drawn) return noTile;
+            uint2 tiles = tilesOf(u);
+            int4 span = tileSpan(line, tiles);
+            if (span.x != span.z || span.y != span.w) return noTile;
+            return uint(span.y) * tiles.x + uint(span.x);
+        }
+
         // A point in clip space as pixels from the scene's top left.
         static float2 scenePixel(float4 clip, constant FlockUniforms &u) {
             return float2(clip.x / clip.w * 0.5 + 0.5, 0.5 - clip.y / clip.w * 0.5) * u.view.xy;
@@ -69,29 +102,38 @@ extension FlockShaders {
                               device TileLine *lines [[buffer(6)]],
                               device atomic_uint *counts [[buffer(7)]],
                               constant uint &lineCount [[buffer(13)]],
-                              uint index [[thread_position_in_grid]]) {
-            if (index >= lineCount) return;
+                              uint index [[thread_position_in_grid]],
+                              ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
-            if (range.x > 0u && uint(previous[id].w) < range.x) {
-                lines[index].color = half4(0.0h);
-                return;
-            }
-            Streak streak = streakOf(id, positions, velocities, previous, lights, u);
             TileLine line;
             line.color = half4(0.0h);
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
-            if (streak.drawn && any(streak.color != 0.0h)) {
-                line.head = scenePixel(streak.head, u);
-                line.tail = streak.still ? line.head : scenePixel(streak.tail, u);
-                // A short line that passes no pixel's center lights its head's pixel, as the
-                // hardware's does.
-                int2 passed = centersPassed(line);
-                if (passed.y < passed.x) line.tail = line.head;
-                line.color = half4(streak.color, 1.0h);
+            bool drawn = false;
+            if (index < lineCount && (range.x == 0u || uint(previous[id].w) >= range.x)) {
+                Streak streak = streakOf(id, positions, velocities, previous, lights, u);
+                if (streak.drawn && any(streak.color != 0.0h)) {
+                    line.head = scenePixel(streak.head, u);
+                    line.tail = streak.still ? line.head : scenePixel(streak.tail, u);
+                    // A short line that passes no pixel's center lights its head's pixel, as
+                    // the hardware's does.
+                    int2 passed = centersPassed(line);
+                    if (passed.y < passed.x) line.tail = line.head;
+                    line.color = half4(streak.color, 1.0h);
+                    drawn = true;
+                }
+            }
+            if (index < lineCount) lines[index] = line;
+            // A run of lines in one tile counts at once, by its last lane.
+            TileRun run = tileRun(oneTile(line, drawn, u), lane);
+            if (run.tile != noTile) {
+                if (lane == run.last) {
+                    atomic_fetch_add_explicit(&counts[run.tile], run.last - run.first + 1u,
+                                              memory_order_relaxed);
+                }
+            } else if (drawn) {
                 countLine(line, counts, u);
             }
-            lines[index] = line;
         }
 
         // A slow trail's segment, as `trailVertex` draws it, from where the particle was last
@@ -221,10 +263,26 @@ extension FlockShaders {
                                 device uint *list [[buffer(8)]],
                                 const device uint *starts [[buffer(10)]],
                                 constant uint &lineCount [[buffer(13)]],
-                                uint id [[thread_position_in_grid]]) {
-            if (id >= lineCount) return;
-            TileLine line = lines[id];
-            if (line.color.w == 0.0h) return;
+                                uint id [[thread_position_in_grid]],
+                                ushort lane [[thread_index_in_simdgroup]]) {
+            TileLine line;
+            line.color = half4(0.0h);
+            if (id < lineCount) line = lines[id];
+            bool drawn = line.color.w != 0.0h;
+            // A run of lines in one tile takes its places at once, by its last lane.
+            TileRun run = tileRun(oneTile(line, drawn, u), lane);
+            uint base = 0u;
+            if (run.tile != noTile && lane == run.last) {
+                base = atomic_fetch_add_explicit(&cursors[run.tile], run.last - run.first + 1u,
+                                                 memory_order_relaxed);
+            }
+            base = simd_shuffle(base, ushort(run.last));
+            if (run.tile != noTile) {
+                uint slot = base + (uint(lane) - run.first);
+                if (slot < starts[run.tile + 1u]) list[slot] = id;
+                return;
+            }
+            if (!drawn) return;
             uint2 tiles = tilesOf(u);
             int4 span = tileSpan(line, tiles);
             for (int y = span.y; y <= span.w; y++) {

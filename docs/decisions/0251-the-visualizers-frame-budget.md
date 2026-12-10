@@ -825,6 +825,16 @@ Against the baseline, three runs, GPU mean ms (3456×2234, 5120×2880): hard -0.
 -0.14, -0.26; lightning -0.14, -0.28; macro -0.12, -0.24; takeover -0.06, -0.14; calm -0.03,
 -0.05. The last pass in hard is 0.49 and 0.88 ms.
 
+**Kept: a run of lines in one tile takes one atomic.** In the bin and the list, a SIMD group's
+lines that fall in a single tile and sit side by side in it (sorted particles mostly do) are
+found by a ballot; the run's last lane adds the run's count to the tile's count or cursor, and
+each lane takes its place from that by its distance in the run. A line over several tiles goes
+on as before. The tiles add whole numbers and the raster reads a tile's list in any order, so
+the picture is the same: `aTightClumpIsTheSameInBothPaths`, `aRendererWithoutTilesDrawsLines`
+and `aSortedFlockStepsAndDrawsAsAnUnsortedOne` each fail if a run's lanes share one place.
+Against the three earlier changes, three runs, GPU mean ms (3456×2234, 5120×2880): macro
+-0.27, -0.21 (its bin -0.06, its list -0.09); calm -0.09, -0.06; the others within 0.02.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
