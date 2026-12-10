@@ -92,7 +92,7 @@ New tuning values, saved with the others: `heatColor`, `trailCooling`, `depthHue
   4.02, burst 3.28 / 3.31; at 1M: 2.25 / 2.28, 2.58 / 2.54, 2.03 / 2.08 (noise is about
   0.1 ms). A frame at 2M with a strike showing measured 3.39 ms against 3.51 without. CPU in
   `encodeFrame` rose about 0.05 ms for the `Colorist`.
-- `Director.swift` is 965 lines; `FlockRenderer.swift` 905.
+- `Director.swift` is 962 lines; `FlockRenderer.swift` 907.
 - The pitch classes cover 200 Hz to 2 kHz, so a bass line's notes are not in the key estimate.
 - The layers' thresholds are set from the analysis's scales and synthetic signals, and are not
   yet tuned on real tracks.
