@@ -1283,6 +1283,22 @@ Decided up front, each recorded in its part's ADR:
         "Delay Offset").
       - **Chain lightning**: add an emergent high-energy arc effect jumping between dense
         clusters or orbs on big accents and drops, gated by a tuning parameter.
+      Implementation plan:
+      - `Palette` gains complement, triad and shadows (cool shadows, warm highlights) at the end
+        of its order; `LookDirector` weighs them. Heat to Color, Depth Hue Shift and Density
+        Color Ramp are panel values read in the particle and tone shaders; Heat to Color turns
+        the heat's and a hit's wash to white into a saturated, brighter version of the hue.
+      - `TrailCooling`: per-channel keeps `exp(-dt / (fade * scale))`, embers for warm music and
+        deep blue or violet for cool, in a new uniform that replaces `raster.z` in the trails'
+        tile kernel and the blend color of the texture path.
+      - `KeyHue` (key and chord from the pitch classes, circle of fifths), timbre warmth from
+        the bands' centroid, both gathered in `Colorist` and pulling the director's base hue.
+      - `ElementLayers`: kick, hats, bass and mids from the live band groups, `AccentTracker`
+        and `SynthMotifTracker` (their features made public); `Colorist` turns them into a
+        richness (a bare kick holds one hue) and an accent hue share per entering element.
+      - `ChainLightning`: seeded jagged arcs between orbs on big bursts and accents, a
+        cooldown, drawn by the tone pass as distance to short segments only while active.
+      - Tests for each, ADR 0258, and GPU timings at 1M and 2M before and after.
 - [ ] **99t. Emergent swarm physics, escaping cells, planetary gravity and rare macro-events**
       (ADR 0259).
       - **Order vs. disorder tipping point**: add a steering jitter term kept near the
