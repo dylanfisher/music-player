@@ -1730,7 +1730,7 @@ review's four findings are fixed. 388 `VisualizerTests` pass. Not known: the lay
 on real music (bass against kick is the weakest); the key misses bass notes (200 Hz to 2 kHz
 only); lightning needs two orbs on screen, finds no clusters, and survives a seek; the first
 run looks different, by design. Cost: Sonnet 268k tokens, 99 calls, 25 min; review 93k;
-fixer.
+fixer 79k, 32 calls, 12 min.
 
 ### 13. Release readiness
 
