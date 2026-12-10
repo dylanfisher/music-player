@@ -86,6 +86,14 @@ Phase 99t2 addressed four visual issues reported against the baseline swarm and 
   40 cells a second along a slab.
 - A strike keeps the Chain Lightning weight it struck with: the orchestrated weight (ADR 0267)
   wandering under a flash on its way had brightened or dimmed it.
+- The speed spread with the director on, on real music (`FlockTrackTests` with
+  `VISUALIZER_RENDER`, 300,000 particles, the spread from the 10th to the 90th percentile of
+  the particles' speeds over their median, read every 2 s; the p10, p50 and p90 of those
+  reads): the Liebing remix (hard 0.90, calm 0.03) 0.62, 0.94, 1.14; Vapourspace's "Breathe"
+  (calm 0.17) 0.56, 0.66, 0.98. The director asks "Breathe" for the wider trait (the panel's value
+  times 0.65 + 0.9 · calm, 0.80 against the hard track's 0.68), but the hard track's measured spread is wider all
+  the same: its bursts, drops and formations move its speeds too, and this run doesn't
+  separate them from the trait.
 - A wave front doesn't keep the Ripple Speed it started with: it would need a fifth channel in
   the swarm's grid, per cell, for a speed the orchestrator moves by a few percent over a
   front's second (a section's lift of up to 20% eases in over 6 s).

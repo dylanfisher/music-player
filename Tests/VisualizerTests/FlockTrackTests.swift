@@ -186,6 +186,9 @@ struct FlockTrackTests {
         var map: SongMap?
         /// The struck notes the analysis heard (ADR 0253).
         var notes: [(seconds: Double, key: Int, strength: Float)] = []
+        /// A rendered run's particle speeds every 2 s: the spread from the 10th to the 90th
+        /// percentile over the median (ADR 0266).
+        var speedSpreads: [Float] = []
     }
 
     /// The tests' generated stand-ins, by the name `VISUALIZER_TRACK` gives instead of a file.
@@ -306,6 +309,15 @@ struct FlockTrackTests {
                     renderer, features: features, frame: frame, still: stills?.contains(frame),
                     into: target, commands: &commands)
                 director = renderer.director
+                if frame % 240 == 0, stills?.contains(frame) != true, !drawsAll {
+                    let speeds = try renderer.readVelocities().map {
+                        ($0.x * $0.x + $0.y * $0.y + $0.z * $0.z).squareRoot()
+                    }.sorted()
+                    let median = speeds[speeds.count / 2]
+                    run.speedSpreads.append(
+                        (speeds[speeds.count * 9 / 10] - speeds[speeds.count / 10])
+                            / max(median, 1e-5))
+                }
             } else {
                 direction = director.step(
                     features: features, occupancy: nil, dt: Float(1 / fps), base: base,
@@ -553,6 +565,14 @@ struct FlockTrackTests {
                 / Float(max(settled.count, 1)) * 100,
             Float(settled.filter { $0.glint > 0 }.count) / Float(max(settled.count, 1)) * 100)
         text += Self.colorSummary(samples, settled: settled)
+        let spreads = run.speedSpreads.sorted()
+        if !spreads.isEmpty {
+            text += String(
+                format:
+                    "speed spread (p10 to p90 over the median, every 2 s): p10 %.2f p50 %.2f p90 %.2f\n",
+                spreads[spreads.count / 10], spreads[spreads.count / 2],
+                spreads[spreads.count * 9 / 10])
+        }
         let cuts = samples.filter(\.cut).map(\.time)
         text +=
             "camera cuts \(cuts.count): "

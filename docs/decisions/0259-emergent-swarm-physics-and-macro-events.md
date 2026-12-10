@@ -215,3 +215,18 @@ rose from 3.36 to 4.78 ms: the noise now disorders the flock before the field co
 the scattered particles read the grid less coherently (with the old noise share it's 2.15 ms
 on the M5 Max, 3.45 with the new; taking the noise out during the takeover leaves it at 3.45).
 With Swarm Jitter at 0 the steer pass skips the noise.
+
+The circling noise (2026-12-10), `FlockPerfTests` on the M5 Max at 1920x1080, GPU ms per
+frame (mean), and the steer pass, before and after:
+
+| State | 1M before | 1M after | 2M before | 2M after | Steer 2M before | Steer 2M after |
+|---|---|---|---|---|---|---|
+| hard | 3.06 | 2.99 | 4.60 | 4.43 | 2.47 | 2.18 |
+| calm | 3.90 | 3.79 | 5.93 | 5.96 | 3.08 | 3.16 |
+
+On hard music the noise had been held to none, so the steer pass skipped it; it now runs the
+circle, two random directions a particle, about what the wandering heading costs, and the
+difference is inside the runs' spread. `scripts/perf-lane run fixpass-circling` on mbp2021,
+2M, GPU mean ms at 3456x2234 against the recorded lane: hard 9.50 (8.77), calm 11.15 (10.97),
+burst 9.72 (8.39), takeover 10.42 (9.25), lightning 9.79 (9.66), macro 7.89 (8.06); the hard
+steer pass 3.45 ms. At Swarm Jitter 0 the steer pass skips the noise, circling or not.
