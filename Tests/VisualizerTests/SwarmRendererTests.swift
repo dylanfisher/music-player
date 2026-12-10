@@ -36,7 +36,7 @@ extension TuningValues {
 
     static let swarm: [Tune] = [
         .swarmJitter, .slimeTrails, .cellEscape, .cellBranch, .cellExplode, .speciesLife,
-        .planetGravity, .kickRipples, .excitationWaves, .macroEvents,
+        .planetGravity, .kickRipples, .excitationWaves, .macroEvents, .speedSpread,
     ]
 
     func step(
@@ -342,6 +342,66 @@ extension TuningValues {
         try step(renderer, 2, features: beat)
         let excited = try peak()
         #expect(excited > 0.5, "\(excited)")
+    }
+
+    @Test func cellsVaryInSpeedWithSpeedSpread() throws {
+        func speedRatio(spread: Double, calm: Bool) throws -> Float {
+            let renderer = try renderer(particles: 8192) {
+                $0[.speedSpread] = spread
+                $0[.topSpeed] = calm ? 0.12 : 0.45
+                $0[.lowestSpeed] = calm ? 0.02 : 0.15
+                $0[.softLimits] = 0
+            }
+            try step(renderer, 90, features: calm ? Self.quiet : FlockRendererTests.loud)
+            let speeds = try renderer.readVelocities().map {
+                simd_length(SIMD3($0.x, $0.y, $0.z))
+            }.sorted()
+            let p10 = speeds[speeds.count / 10]
+            let p50 = speeds[speeds.count / 2]
+            let p90 = speeds[speeds.count * 9 / 10]
+            return (p90 - p10) / max(p50, 1e-5)
+        }
+        let calmBefore = try speedRatio(spread: 0, calm: true)
+        let calmAfter = try speedRatio(spread: 1.2, calm: true)
+        let hardBefore = try speedRatio(spread: 0, calm: false)
+        let hardAfter = try speedRatio(spread: 0.5, calm: false)
+        #expect(calmAfter > calmBefore + 0.3, "calm \(calmBefore) -> \(calmAfter)")
+        #expect(hardAfter > hardBefore + 0.15, "hard \(hardBefore) -> \(hardAfter)")
+    }
+
+    @Test func pausesAcrossSeedsDoNotCollapseIntoClumps() throws {
+        var clumped = 0
+        var details: [String] = []
+        for seed in UInt32(1)...20 {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: FlockEventsTests.fieldParticles
+            )
+            renderer.follow(
+                track: VisualizedTrack(title: "Track \(seed)", artist: nil, genre: nil), seed: seed)
+            // 2 seconds of active music, then 10 seconds paused/idle.
+            try step(renderer, 120, features: FlockRendererTests.loud)
+            try step(renderer, 600, features: Self.quiet)
+            let counts = try renderer.readCounts()
+            let kind = IdleSleep.restKind(for: seed)
+            details.append(
+                "\(seed):\(kind)(lit=\(String(format: "%.2f", counts.lit)),c=\(String(format: "%.2f", counts.contrast)))"
+            )
+            if counts.contrast > 1.55 { clumped += 1 }
+        }
+        #expect(
+            clumped <= 6,
+            "\(clumped) of 20 seeds collapsed into clumps: \(details.joined(separator: " "))")
+    }
+
+    @Test func swarmGridPassDoesNotClobberDensityGradient() throws {
+        let made = try renderer(particles: FlockEventsTests.fieldParticles) {
+            $0[.spread] = 1
+            $0[.excitationWaves] = 0.4
+        }
+        try step(made, 600, features: Self.quiet)
+        let counts = try made.readCounts()
+        #expect(
+            counts.lit > 0.5 && counts.occupancy > 0.6, "lit=\(counts.lit) occ=\(counts.occupancy)")
     }
 
     /// The largest excitation in the swarm state texture, its half floats read back.

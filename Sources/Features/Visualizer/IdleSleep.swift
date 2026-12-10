@@ -2,11 +2,16 @@ import Foundation
 import simd
 
 /// Mellow, living sleep state while playback is paused or idle, plus per-track resting spread
-/// and smooth haze dissolves on track changes (ADR 0255): instead of freezing dead or continuing
-/// a paused hard track's aggressive motion, eases into slow breathing drift and subtle layered
-/// currents, waking smoothly on the first audible note. Track seeds vary the resting/opening
-/// spread between loose structure and wide sand/haze/fog pixel spread. Values in, values out.
+/// and smooth haze dissolves on track changes (ADR 0255, ADR 0266): instead of freezing dead or
+/// collapsing every pause and track change into tight streaming clumps, picks deterministically per
+/// seed among five resting archetypes (haze, slow drifting sheets, sparse slime veins, loose
+/// sphere, and slow clumps) and eases smoothly into it, waking on the first audible note.
 struct IdleSleep {
+    /// Five seeded resting archetypes so pauses and track transitions vary instead of collapsing.
+    enum RestKind: Int, CaseIterable {
+        case haze, sheets, veins, looseSphere, clumps
+    }
+
     /// One frame's sleep and track-transition values applied to `Direction`.
     struct Frame: Equatable {
         /// How deeply asleep the visualizer is, 0 (awake) to 1 (resting sleep).
@@ -15,6 +20,8 @@ struct IdleSleep {
         var speedScale: Float = 1
         /// Track-seeded resting spread, smoothly eased across track changes.
         var restingSpread: Float = 0.35
+        /// Resting archetype for this track.
+        var restKind: RestKind = .haze
         /// Slow breathing modulation (-1...1) so the resting flock stays visibly alive.
         var breath: Float = 0
         /// Gentle light multiplier while sleeping so the flock stays softly luminous.
@@ -43,17 +50,35 @@ struct IdleSleep {
     /// Minimum light level while sleeping so pausing a dark passage stays softly visible.
     static let sleepLightFloor: Float = 1.35
 
-    /// Resting spread for `seed`: roughly half of track seeds settle into wide sand/haze/fog
-    /// pixel spread (0.68...0.95) and half into looser structured clumps/ribbons (0.20...0.45).
+    /// Picks one of the five resting archetypes deterministically for `seed`.
+    static func restKind(for seed: UInt32) -> RestKind {
+        var random = SeededRandom(seed: seed ^ 0x51EE_9001)
+        let index = min(
+            Int(random.next() * Float(RestKind.allCases.count)), RestKind.allCases.count - 1)
+        return RestKind.allCases[index]
+    }
+
+    /// Resting spread for `seed`: wide haze/sheets/loose sphere/veins stay open while only
+    /// `.clumps` (1 in 5) settles tighter.
     static func restingSpread(for seed: UInt32) -> Float {
         var random = SeededRandom(seed: seed ^ 0x51EE_9001)
-        let wide = random.next() >= 0.5
-        return wide ? 0.68 + 0.27 * random.next() : 0.20 + 0.25 * random.next()
+        let kindIndex = min(
+            Int(random.next() * Float(RestKind.allCases.count)), RestKind.allCases.count - 1)
+        let kind = RestKind.allCases[kindIndex]
+        let t = random.next()
+        switch kind {
+        case .haze: return 0.92 + 0.06 * t
+        case .looseSphere: return 0.88 + 0.08 * t
+        case .sheets: return 0.82 + 0.10 * t
+        case .veins: return 0.80 + 0.10 * t
+        case .clumps: return 0.22 + 0.16 * t
+        }
     }
 
     private(set) var depth: Float = 0
     private var breathPhase: Float = 0
     private var swayPhase: Float = 0
+    private var restKindTarget: RestKind
     private var restingSpreadTarget: Float
     private var restingSpread: Float
     private var dissolveElapsed: Float = dissolveSeconds
@@ -64,6 +89,7 @@ struct IdleSleep {
     var prefersWideOpening: Bool { restingSpreadTarget >= 0.65 }
 
     init(seed: UInt32 = 1) {
+        restKindTarget = Self.restKind(for: seed)
         let initial = Self.restingSpread(for: seed)
         restingSpreadTarget = initial
         restingSpread = initial
@@ -73,6 +99,7 @@ struct IdleSleep {
     /// and eases into the new seed's resting/opening spread.
     mutating func trackChanged(seed: UInt32?, hadTrack: Bool) {
         if let seed {
+            restKindTarget = Self.restKind(for: seed)
             restingSpreadTarget = Self.restingSpread(for: seed)
         }
         openingSpreadTarget = max(restingSpreadTarget - 0.35, 0)
@@ -107,16 +134,24 @@ struct IdleSleep {
         let lightScale = 1 + depth * 0.12 * breath
         let dissolveProgress = min(dissolveElapsed / Self.dissolveSeconds, 1)
         let dissolve = dissolveProgress < 1 ? Self.dissolvePeak * sin(.pi * dissolveProgress) : 0
-        let hazeSteer = max(0.35 * depth, 0.4 * dissolve)
+        let restSteer: Float =
+            switch restKindTarget {
+            case .haze: 0.24
+            case .looseSphere: 0.20
+            case .sheets: 0.22
+            case .veins: 0.18
+            case .clumps: 0.16
+            }
+        let hazeSteer = max(restSteer * depth, 0.4 * dissolve)
         let sway =
             depth
             * SIMD4<Float>(
                 0.008 * sin(swayPhase * 0.21), 0.008 * sin(swayPhase * 0.17),
                 0.010 * sin(swayPhase * 0.13), 0.015 * (0.5 + 0.5 * breath))
         return Frame(
-            depth: depth, speedScale: speedScale, restingSpread: restingSpread, breath: breath,
-            lightScale: lightScale, hazeSteer: hazeSteer, sway: sway, dissolve: dissolve,
-            openingSpread: openingSpread)
+            depth: depth, speedScale: speedScale, restingSpread: restingSpread,
+            restKind: restKindTarget, breath: breath, lightScale: lightScale,
+            hazeSteer: hazeSteer, sway: sway, dissolve: dissolve, openingSpread: openingSpread)
     }
 
     /// Applies `frame`'s sleep and track-dissolve shaping onto `direction` smoothly within each
@@ -140,9 +175,22 @@ struct IdleSleep {
         }
         guard frame.depth > 0 else { return }
         let d = frame.depth
-        direction.topSpeed = clamped(.topSpeed, direction.topSpeed * frame.speedScale)
+        let clear = min(d * 1.6, 1)
+        let open = 4 * d * (1 - d)
+        let baseTop = Float(base.float(.topSpeed))
+        let driftFloor = frame.restKind == .clumps ? 0 : baseTop * (0.22 * d + 0.90 * open)
+        direction.topSpeed = clamped(
+            .topSpeed, max(direction.topSpeed * frame.speedScale, driftFloor))
+        if frame.hazeSteer > 0 {
+            direction.ambience.windSpeed = max(
+                direction.ambience.windSpeed,
+                max(frame.depth, frame.dissolve) * direction.topSpeed)
+        }
         direction.lowestSpeed = clamped(.lowestSpeed, direction.lowestSpeed * frame.speedScale)
-        direction.flowSpeed = clamped(.flowSpeed, direction.flowSpeed * frame.speedScale)
+        let baseFlowSpeed = Float(base.float(.flowSpeed))
+        let flowFloor = frame.restKind == .clumps ? 0 : baseFlowSpeed * (0.25 * d + 0.90 * open)
+        direction.flowSpeed = clamped(
+            .flowSpeed, max(direction.flowSpeed * frame.speedScale, flowFloor))
         direction.pathSpeed = clamped(.pathSpeed, direction.pathSpeed * frame.speedScale)
         direction.orbitSpeed = clamped(.orbitSpeed, direction.orbitSpeed * frame.speedScale)
         direction.ambience.elevationSpeed *= frame.speedScale
@@ -156,5 +204,63 @@ struct IdleSleep {
         direction.kick *= 1 - d
         direction.whiteness *= 1 - d
         direction.ambience.sway += frame.sway * base.float(.sway)
+        // Shape the resting swarm physics and ease out tight formations so pauses vary cleanly.
+        let targetSlime: Float
+        let targetCells: Float
+        let targetGravity: Float
+        let targetNoise: Float
+        if frame.restKind == .clumps {
+            direction.look.shape.sheets *= 1 - 0.5 * d
+            direction.look.shape.lattice *= 1 - 0.5 * d
+            direction.look.shape.rings *= 1 - 0.5 * d
+            direction.look.shape.columns *= 1 - 0.5 * d
+            direction.swarm.wave *= 1 - 0.5 * d
+            (targetSlime, targetCells, targetGravity, targetNoise) = (0.25, 0.4, 0.3, 0.5)
+        } else {
+            direction.orbAttraction = clamped(
+                .orbAttraction, direction.orbAttraction * (1 - clear))
+            direction.orbSpin = clamped(.orbSpin, direction.orbSpin * (1 - 0.85 * d))
+            direction.flowStrength = clamped(
+                .flowStrength,
+                direction.flowStrength + (base.float(.flowStrength) - direction.flowStrength)
+                    * clear)
+            direction.flowScale = clamped(
+                .flowScale,
+                direction.flowScale + (base.float(.flowScale) - direction.flowScale) * clear)
+            direction.look.shape = direction.look.shape.mixed(with: LookShape(), clear)
+            direction.ambience.bank *= 1 - clear
+            direction.swarm.wave *= 1 - clear
+            direction.cameraDistance += (1.50 - direction.cameraDistance) * clear
+            switch frame.restKind {
+            case .haze:
+                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0, 0, 0.3)
+            case .looseSphere:
+                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0.05, 0, 0.4)
+            case .sheets:
+                direction.look.shape.sheets = max(direction.look.shape.sheets, 0.15 * d)
+                (targetSlime, targetCells, targetGravity, targetNoise) = (0, 0.05, 0, 0.3)
+            case .veins:
+                (targetSlime, targetCells, targetGravity, targetNoise) = (0.12, 0, 0, 0.3)
+                direction.swarm.slimeSeconds = max(direction.swarm.slimeSeconds, 6)
+            case .clumps:
+                (targetSlime, targetCells, targetGravity, targetNoise) = (0.25, 0.4, 0.3, 0.5)
+            }
+        }
+        direction.cameraDistance = clamped(.cameraDistance, direction.cameraDistance)
+        direction.swarm.noise += (targetNoise - direction.swarm.noise) * d
+        direction.swarm.slime += (targetSlime - direction.swarm.slime) * d
+        direction.swarm.cells += (targetCells - direction.swarm.cells) * d
+        direction.swarm.gravity += (targetGravity - direction.swarm.gravity) * d
+        direction.swarmJitter = clamped(
+            .swarmJitter, base.float(.swarmJitter) * direction.swarm.noise)
+        direction.slimeTrails = clamped(
+            .slimeTrails, base.float(.slimeTrails) * direction.swarm.slime)
+        direction.cellEscape = clamped(.cellEscape, base.float(.cellEscape) * direction.swarm.cells)
+        direction.cellExplode = clamped(
+            .cellExplode, base.float(.cellExplode) * direction.swarm.cells)
+        direction.planetGravity = clamped(
+            .planetGravity, base.float(.planetGravity) * direction.swarm.gravity)
+        direction.excitationWaves = clamped(
+            .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
     }
 }

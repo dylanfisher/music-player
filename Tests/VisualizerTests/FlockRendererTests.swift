@@ -553,7 +553,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 54 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 55 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 

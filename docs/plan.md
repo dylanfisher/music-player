@@ -1427,7 +1427,7 @@ so in the ADR.
         particle to a target from its own number: a sphere, a block, daughter spheres or a lattice
         of small spheres.
       - Tunes, panel rows, help for each, tests for each, ADR 0259, GPU times at 1M and 2M.
-- [ ] **99t2. Lightning made of particles, cells that vary, the piano brighter** (ADR 0266).
+- [x] **99t2. Lightning made of particles, cells that vary, the piano brighter** (ADR 0266).
       The owner, on 2026-12-09: "the lightning effect needs work ... it needs to spread and chain
       quickly throughout ... we should never be drawing on top of the simulation. everything we
       do is with particles"; the "snake/sperm-like" cells "often moving quickly" in slow music,
@@ -1464,6 +1464,19 @@ so in the ADR.
         of the piece or a phrase where the piano is alone, then ease back. Tested on "C U Soon"
         with `FlockTrackTests`: report the share of struck notes whose glint passes the old
         peak.
+
+      **Result (99t2):** Removed `FlockUniforms.bolt` and tone-pass `boltLight`, replacing them
+      with particle-grid chain lightning (`SwarmShaders.swarmField` `.w` channel branching front
+      seeded on an orb's dense shell + `steerParticles` filament pull and white-violet flash,
+      costing one branch at weight 0). Added `Tune.speedSpread` (`0...1.5`, default `0.65`)
+      with director calm scaling, five deterministic `IdleSleep.RestKind` resting states
+      (`.haze`, `.looseSphere`, `.sheets`, `.veins`, `.clumps`) plus track-change dissolve, and
+      brighter `PianoKeys` glints (`noteLight` `24`, `notePush` `0.9`, eased solo/loud `lift`).
+      Also fixed a bug in `FlockRenderer.encodeSteer` where `atlas`, `field`, and `curl` were
+      overwritten by `swarmField` before steering. `ColorExpansionTests`, `ColorShaderTests`,
+      `SwarmShaderTests`, `SwarmPhysicsTests`, `SwarmRendererTests`, `IdleSleepTests`,
+      `PianoKeysTests`, `DirectorTests`, `FlockRendererTests`, and `AmbienceGPUTests` all pass
+      (synthetic struck-note fixtures used for piano lift as `/Volumes/music` is inaccessible).
 - [ ] **99t3. Every value orchestrated** (ADR 0267). The owner, on 2026-12-09: "a lot of
       parameters weren't getting changed with the orchestrator (spread and events, etc).
       confirm that all relevant parameters are orchestrated, changed, and morph over time".

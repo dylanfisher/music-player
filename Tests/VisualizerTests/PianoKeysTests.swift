@@ -112,4 +112,22 @@ import simd
         #expect(there > 2, "the note's place is \(there) times as bright")
         #expect(abs(far - 1) < 0.2, "the opposite place is \(far) times as bright")
     }
+
+    @Test func loudAndSoloPianoPassagesLiftGlintsAndEaseBack() {
+        var keys = PianoKeys()
+        let dt: Float = 1.0 / 60
+        let solo = LiveFeatures(
+            bands: .zero, level: 0.35, onsets: SIMD3(0.05, 0, 0), isTapped: true,
+            notes: SIMD8(60, 1, 0, 0, 0, 0, 0, 0), piano: 0.9)
+        let quietBusy = LiveFeatures(
+            bands: .zero, level: 0.25, onsets: SIMD3(0.8, 0.4, 0.2), isTapped: true,
+            notes: SIMD8(60, 1, 0, 0, 0, 0, 0, 0), piano: 0.55)
+        var glints = SIMD16<Float>.zero
+        for _ in 0..<240 { glints = keys.step(solo, dt: dt, amount: 1) }
+        let lifted = glints[2] * FlockRenderer.noteLight
+        #expect(lifted > 28, "lifted note brightness \(lifted) should exceed old peak 16")
+        for _ in 0..<300 { glints = keys.step(quietBusy, dt: dt, amount: 1) }
+        let easedBack = glints[2] * FlockRenderer.noteLight
+        #expect(easedBack < lifted * 0.75, "eased back \(easedBack) from \(lifted)")
+    }
 }

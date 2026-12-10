@@ -217,6 +217,7 @@ enum SwarmShaders {
             float wave = here.x;
             float rest = here.y;
             float slime = here.z;
+            float bolt = here.w;
             if (u.wave.x > 0.0) {
                 float occupied = max(u.hits.w, 1e-3);
                 float gate = smoothstep(0.5 * occupied, 1.5 * occupied, density);
@@ -236,13 +237,37 @@ enum SwarmShaders {
                 }
                 rest = max(rest * exp(-dt / max(u.waveGrid.x, 0.05)), wave);
             }
+            if (u.lightning.x > 0.0) {
+                // Particle chain lightning front: jumps only between adjacent dense cells with
+                // deterministic branching so it never crosses empty gaps wider than one cell.
+                float occupied = max(u.hits.w, 1e-3);
+                float boltGate = density >= 0.20 * occupied ? 1.0 : 0.0;
+                uint branchHash = hash(uint(cell.x) * 73856093u ^ uint(cell.y) * 19349663u
+                                       ^ uint(cell.z) * 83492791u
+                                       ^ uint(u.lightning.z * 65535.0));
+                float branchMask = (float(branchHash & 0xFFFFu) / 65535.0) < 0.72 ? 1.0 : 0.0;
+                float neighborBolt = max(max(max(east.w, west.w), max(up.w, down.w)),
+                                         max(near.w, far.w));
+                float carried = step(0.35, neighborBolt) * boltGate * branchMask;
+                float advance = mix(bolt, carried, saturate(u.lightning.y * dt));
+                bolt = max(bolt * exp(-dt / 0.14), bolt < 0.15 ? advance : 0.0);
+                if (u.lightning.w > 0.5 && boltGate > 0.5) {
+                    float3 center = ((float3(cell) + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+                    float cellWidth = 2.0 * u.grid.z / u.grid.x;
+                    if (length(center - u.lightningOrigin.xyz) <= 4.0 * cellWidth) {
+                        bolt = 1.0;
+                    }
+                }
+            } else {
+                bolt = 0.0;
+            }
             if (u.wave.z > 0.0) {
                 float around = (east.z + west.z + up.z + down.z + near.z + far.z) * (1.0 / 6.0);
                 slime = mix(slime, around, 0.25) * u.wave.w
                     + min(density / max(u.steer.z, 1e-3), 2.0) * u.waveGrid.z * dt;
                 slime = min(slime, 4.0);
             }
-            after.write(float4(wave, rest, slime, 0.0), pixel);
+            after.write(float4(wave, rest, slime, bolt), pixel);
             float across = 2.0 * 2.0 * u.grid.z / u.grid.x;
             slimeSlope.write(float4(east.z - west.z, up.z - down.z, near.z - far.z, 0.0) / across,
                              pixel);

@@ -13,7 +13,7 @@ enum Tune: String, CaseIterable {
     case audio, audioSmoothing
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
-    case centerPull, boundPull, topSpeed, lowestSpeed, speedDrag, levelPace
+    case centerPull, boundPull, topSpeed, lowestSpeed, speedDrag, levelPace, speedSpread
     // The swarm's own physics (ADR 0259).
     case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
     case planetGravity
@@ -190,6 +190,7 @@ enum Tune: String, CaseIterable {
         // How fast the soft limits pull a particle's speed back within them.
         case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 7.83, "1/s")
         case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.4, "×")
+        case .speedSpread: Self.number("Speed spread", .flock, 0...1.5, 0.65)
         // The swarm's own physics (ADR 0259), each 0 for none and then free: noise against the
         // alignment around the flocking phase transition, the slime trail particles follow,
         // dense cells that swim off, branch and burst, species that chase each other, and

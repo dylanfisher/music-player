@@ -176,8 +176,9 @@ final class FlockRenderer {
     private let scenePass = MTLRenderPassDescriptor()
     private let tonePass = MTLRenderPassDescriptor()
     var orbs = Orbs()
-    /// The arcs between the orbs on a drop or a big accent (ADR 0258).
+    /// Particle lightning propagating through the grid on a drop or big accent (ADR 0266).
     var lightning = ChainLightning()
+    var lastLightningSeeks = 0
     /// The shocks, bursts and comets hitting the flock; the window's keys and the director
     /// start them (ADR 0246).
     var events = FlockEvents()
@@ -630,9 +631,6 @@ final class FlockRenderer {
             encoder.setFragmentTexture(tiled ?? scene, index: 2)
             encoder.setFragmentBuffer(trailRaster ?? positions, offset: 0, index: 3)
             encoder.setFragmentBuffer(whiteCount.buffer, offset: 0, index: 4)
-            lightning.packed.withUnsafeBytes {
-                encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 5)
-            }
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
@@ -708,6 +706,9 @@ final class FlockRenderer {
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
             encoder.setBuffer(lights, offset: 0, index: 5)
+            encoder.setTexture(atlas, index: 0)
+            encoder.setTexture(field, index: 1)
+            encoder.setTexture(curl, index: 2)
             swarmGrid.bind(to: encoder, fallback: atlas)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
@@ -778,9 +779,9 @@ final class FlockRenderer {
     /// tests.
     func readOccupancy() throws -> Float { try readCounts().occupancy }
 
-    /// The occupancy and the lit share of the grid the last step filled, counted now and
-    /// waited for; for the tests.
-    func readCounts() throws -> (occupancy: Float, lit: Float) {
+    /// The occupancy, the lit share, and the contrast of the grid the last step filled, counted
+    /// now and waited for; for the tests.
+    func readCounts() throws -> (occupancy: Float, lit: Float, contrast: Float) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands),
             let encoder = commands.makeComputeCommandEncoder()
@@ -793,10 +794,11 @@ final class FlockRenderer {
         commands.commit()
         commands.waitUntilCompleted()
         count.finish(number)
-        guard let share = count.share, let lit = count.litShare else {
+        guard let share = count.share, let lit = count.litShare, let contrast = count.contrast
+        else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }
-        return (share, lit)
+        return (share, lit, contrast)
     }
 
     func setOrbs(_ set: (UnsafeRawPointer, Int, Int) -> Void, index: Int) {

@@ -217,7 +217,7 @@ extension FlockRenderer {
         uniforms.speciesBand = band
         uniforms.macro = SIMD4(
             macro.weight, Float(macro.kind.rawValue), macro.divide, macro.radius)
-        uniforms.macroAt = SIMD4(macro.daughters, 0, 0, 0)
+        uniforms.macroAt = SIMD4(macro.daughters, t.float(.speedSpread), 0, 0)
     }
 
     /// Steps the waves and slime and makes the species' forces, after the grid's gradient, for
@@ -225,7 +225,7 @@ extension FlockRenderer {
     /// effect is off for the step.
     func encodeSwarmGrids(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         let side = Self.gridCells * Self.atlasColumns
-        if uniforms.wave.x > 0 || uniforms.wave.z > 0 {
+        if uniforms.wave.x > 0 || uniforms.wave.z > 0 || uniforms.lightning.x > 0 {
             if swarmGrid.makeWaves(side: side) {
                 pass("swarm", commands) { commands in
                     guard let encoder = commands.makeComputeCommandEncoder() else { return }

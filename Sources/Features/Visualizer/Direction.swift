@@ -14,6 +14,7 @@ struct Direction: Equatable {
     var spread: Float
     var topSpeed: Float
     var lowestSpeed: Float
+    var speedSpread: Float
     var flowSpeed: Float
     var pathSpeed: Float
     var orbAttraction: Float
@@ -93,6 +94,7 @@ struct Direction: Equatable {
         spread = base.float(.spread)
         topSpeed = base.float(.topSpeed)
         lowestSpeed = base.float(.lowestSpeed)
+        speedSpread = base.float(.speedSpread)
         flowSpeed = base.float(.flowSpeed)
         pathSpeed = base.float(.pathSpeed)
         orbAttraction = base.float(.orbAttraction)
@@ -130,6 +132,7 @@ struct Direction: Equatable {
         case .spread: spread
         case .topSpeed: topSpeed
         case .lowestSpeed: lowestSpeed
+        case .speedSpread: speedSpread
         case .flowSpeed: flowSpeed
         case .pathSpeed: pathSpeed
         case .orbAttraction: orbAttraction

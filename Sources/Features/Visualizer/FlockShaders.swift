@@ -47,7 +47,8 @@ enum FlockShaders {
             float4 fadeKeep;
             float4 layerShare;
             float4 layerHue;
-            float4 bolt;
+            float4 lightning;
+            float4 lightningOrigin;
             float4 order;
             float4 wave;
             float4 waveGrid;
@@ -656,6 +657,24 @@ enum FlockShaders {
                     * (ahead + 0.5 * cross(ahead, float3(0.2, 1.0, 0.1)));
                 glowed = max(glowed, u.wave.x * excite);
             }
+            float boltFlash = 0.0;
+            if (u.lightning.x > 0.0) {
+                float bolt = gridAt(q, swarm, u).w;
+                if (bolt > 0.02) {
+                    float step = 2.0 * u.grid.z / u.grid.x;
+                    float3 boltSlope = float3(
+                        gridAt(q + float3(step, 0.0, 0.0), swarm, u).w
+                            - gridAt(q - float3(step, 0.0, 0.0), swarm, u).w,
+                        gridAt(q + float3(0.0, step, 0.0), swarm, u).w
+                            - gridAt(q - float3(0.0, step, 0.0), swarm, u).w,
+                        gridAt(q + float3(0.0, 0.0, step), swarm, u).w
+                            - gridAt(q - float3(0.0, 0.0, step), swarm, u).w);
+                    float3 filament = boltSlope / (length(boltSlope) + 1e-3);
+                    steered += u.lightning.x * bolt * u.motion.y * 6.0 * filament;
+                    boltFlash = saturate(bolt * u.lightning.x);
+                    glowed = max(glowed, boltFlash);
+                }
+            }
             if (u.wave.z > 0.0) {
                 // Particles follow the slime up its slope toward veins, easing off once a cell
                 // nears settling density so slow music never collapses into dense pinprick knots.
@@ -781,7 +800,14 @@ enum FlockShaders {
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
-            float top = u.motion.y * (1.0 + u.hits.y * struck);
+            float speedFactor = 1.0;
+            if (u.macroAt.y > 0.0) {
+                float phase = fract(stored.w * 1973.0) * 6.2831853 + u.motion.w * 0.18;
+                float trait = sin(phase) * 0.65 + sin(phase * 1.73 + stored.w * 37.0) * 0.35;
+                speedFactor = exp2(u.macroAt.y * trait);
+            }
+            float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
+            float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x;
 
             float speed = length(v);
@@ -791,7 +817,7 @@ enum FlockShaders {
                 // grows with the shortfall below the lowest, so a change of either limit eases
                 // the flock to it instead of rescaling every velocity in one frame.
                 if (speed > top) acceleration -= u.limits.x * (speed - top) * v / speed;
-                else if (speed < u.motion.z) acceleration += u.limits.x * (u.motion.z - speed) * v / speed;
+                else if (speed < floorSpeed) acceleration += u.limits.x * (floorSpeed - speed) * v / speed;
             }
             v += acceleration * dt;
             speed = length(v);
@@ -800,8 +826,8 @@ enum FlockShaders {
                 float guard = 4.0 * top;
                 if (speed > guard) v *= guard / speed;
             } else if (speed > top) v *= top / speed;
-            else if (speed < u.motion.z) v = speed > 1e-6 ? v * (u.motion.z / speed)
-                                                          : float3(0, 0, u.motion.z);
+            else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
+                                                          : float3(0, 0, floorSpeed);
             p += v * dt;
             // A hit at the top speeds can carry a particle several units in a step, past the
             // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
@@ -822,6 +848,11 @@ enum FlockShaders {
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)
                 * (1.0 + u.hits.z * struck + glow);
+            if (boltFlash > 0.0) {
+                float3 violet = float3(0.75, 0.55, 1.0);
+                float3 flashColor = mix(violet, float3(1.0), smoothstep(0.3, 0.9, boltFlash));
+                light = mix(light, flashColor * max(brightest * 2.5, 2.5), boltFlash);
+            }
             lights[id] = half4(half3(light), half(struck));
         }
         """ + drawing

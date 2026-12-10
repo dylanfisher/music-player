@@ -262,10 +262,11 @@ import simd
         }
     }
 
-    @Test func lightningShowsOnABigAccentAndAddsLight() throws {
-        func frame(weight: Double) throws -> (drawn: Bool, pixels: [Float]) {
+    @Test func lightningShowsOnABigAccentAndLightsOnlyParticles() throws {
+        func frame(weight: Double) throws -> (active: Bool, pixels: [Float], lights: [SIMD4<Float>])
+        {
             let renderer = try FlockRenderer(
-                device: FlockRenderer.systemDevice(), particleCount: 4096)
+                device: FlockRenderer.systemDevice(), particleCount: 16_384)
             renderer.tuning[.director] = 0
             renderer.tuning.silenceSwarm()
             renderer.tuning[.chainLightning] = weight
@@ -275,7 +276,7 @@ import simd
             features.accents.hiHatPulse = 1
             let target = try renderer.makeTarget(width: 320, height: 180)
             var pixels: [Float] = []
-            for _ in 0..<15 {
+            for _ in 0..<20 {
                 let commands = try #require(renderer.makeCommandBuffer())
                 renderer.encodeFrame(
                     into: target, features: features, dt: 1.0 / 60, headroom: 1, on: commands)
@@ -283,16 +284,30 @@ import simd
                 commands.waitUntilCompleted()
                 pixels = try renderer.pixels(of: target)
             }
-            return (renderer.lightning.isDrawn, pixels)
+            return (renderer.lightning.isActive, pixels, try renderer.readLights())
         }
         let off = try frame(weight: 0)
         let on = try frame(weight: 1)
-        #expect(!off.drawn && on.drawn)
-        // Along the arcs, a few hundred pixels are much brighter; elsewhere nothing changes.
-        let brighter = zip(on.pixels, off.pixels).filter { $0 - $1 > 0.3 }.count / 3
-        #expect(brighter > 100, "\(brighter) pixels brighter")
-        let changed = zip(on.pixels, off.pixels).filter { abs($0 - $1) > 1e-3 }.count / 3
-        #expect(changed < 320 * 180 / 4, "\(changed) pixels changed")
+        #expect(!off.active && on.active)
+        // Particles along the grid front flash much brighter; pixels with no particle stay dark.
+        var litParticles = 0
+        for (a, b) in zip(on.lights, off.lights) {
+            let sumA = a.x + a.y + a.z
+            let sumB = b.x + b.y + b.z
+            if sumA - sumB > 0.5 { litParticles += 1 }
+        }
+        #expect(litParticles > 20, "\(litParticles) particles flashed")
+        let brighter = zip(on.pixels, off.pixels).filter { $0 - $1 > 0.1 }.count / 3
+        #expect(brighter > 10, "\(brighter) pixels brighter")
+        // Verify no empty pixel outside particles was drawn over: any pixel that was black in
+        // `off` stays near black unless a moving particle landed on it.
+        var emptyLit = 0
+        for index in stride(from: 0, to: off.pixels.count, by: 4) {
+            let wasBlack = off.pixels[index] + off.pixels[index + 1] + off.pixels[index + 2] < 1e-4
+            let nowLit = on.pixels[index] + on.pixels[index + 1] + on.pixels[index + 2] > 0.05
+            if wasBlack && nowLit { emptyLit += 1 }
+        }
+        #expect(emptyLit < 320 * 180 / 10, "\(emptyLit) empty pixels lit")
     }
 
     @Test func theHarmoniesAreAmongTheLooksTheDirectorPicks() {

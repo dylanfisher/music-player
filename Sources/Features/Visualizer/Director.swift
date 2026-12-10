@@ -758,6 +758,8 @@ struct Director {
                 * (1 - Self.windDownSpeed * wind)
                 * exp2(DynamicContrast.surgeSpeedStops * contrastFrame.surge))
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
+        let spreadScale = 1 + fade * ((0.65 + 0.9 * shown.calm) - 1)
+        direction.speedSpread = clamped(.speedSpread, base.float(.speedSpread) * spreadScale)
         direction.flowSpeed = clamped(.flowSpeed, base.float(.flowSpeed) * pace)
         direction.pathSpeed = clamped(
             .pathSpeed, base.float(.pathSpeed) * shaped.pace * octaves(2, 0.7) * pace)

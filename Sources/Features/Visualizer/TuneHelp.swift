@@ -68,6 +68,9 @@ extension Tune {
             "With soft limits, how quickly a particle past a limit comes back within it."
         case .levelPace:
             "How much the music's loudness raises the top speed."
+        case .speedSpread:
+            "How widely particles vary in speed from cell to cell: 0 moves all at one pace, "
+                + "higher lets some cells crawl while others race, widened on calm music."
         case .orbAttraction:
             "How strongly each orb pulls particles in from beyond its shell."
         case .orbRepulsion:
@@ -439,8 +442,8 @@ extension Tune {
                 + "and each element that comes in (hats, bass, synths and mids) unlocks an "
                 + "accent color of its own. Needs the director; 0 leaves the color as it is."
         case .chainLightning:
-            "How often and how bright an arc jumps between the orbs on a big accent or a drop. "
-                + "0 draws none."
+            "How often and how bright particle lightning spreads through dense cells on a big "
+                + "accent or drop. 0 draws none."
         case .saturation:
             "How saturated the colors are. Lower is paler."
         case .orbitSpeed:

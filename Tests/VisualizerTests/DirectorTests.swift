@@ -247,7 +247,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 31)
+        #expect(moved.count == 32)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -365,8 +365,10 @@ import Testing
     @Test(arguments: [true, false])
     func lowOccupancyFiresAnEventWithinABound(_ tapped: Bool) throws {
         let clumpedFrom = 20.0
+        let idleSeed = (UInt32(1)...).first { IdleSleep.restKind(for: $0) == .clumps }!
         let frames = Self.run(
-            seconds: 40, occupancy: { $0 < clumpedFrom ? 0.3 : 0.02 },
+            seconds: 40, director: tapped ? Director() : Director(seed: idleSeed),
+            occupancy: { $0 < clumpedFrom ? 0.3 : 0.02 },
             source: tapped ? Self.pattern : { _ in .untapped })
         let unclumps = frames.filter {
             if case .unclump = $0.direction.event { true } else { false }

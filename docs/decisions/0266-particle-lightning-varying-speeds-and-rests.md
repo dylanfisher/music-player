@@ -1,0 +1,50 @@
+# 0266. Particle lightning, varying particle speeds, and varied resting states
+
+- **Date:** 2026-12-10
+- **Status:** accepted
+
+## Context
+
+Phase 99t2 addressed four visual issues reported against the baseline swarm and color passes:
+
+1. 99s drew chain lightning in `toneFragment` as 2D polylines over the simulation (`FlockUniforms.bolt`), violating the visualizer rule that everything drawn comes from particles.
+2. Under tight alignment and density-gradient steering, particles in slow passages moved too uniformly in identical streaming clumps.
+3. On pauses or track changes, `IdleSleep` and `Director` relaxed into a single dense clumping attractor instead of holding distinct mellow resting shapes across track seeds.
+4. `FlockRenderer.encodeSteer` did not re-bind `atlas`, `field`, and `curl` (textures `0...2`) before `swarmGrid.bind`, so whenever `swarmField` ran between `gradient` and `steer` (`excitationWaves > 0`, `slimeTrails > 0`, or `chainLightning > 0`), `swarmField` left `states[0]` and `states[1]` bound in slots 1 and 2 instead of `field` and `curl`, collapsing separation and collapsing the flock into clumps.
+5. `PianoKeys` glints sat too low in bright mixes and lacked extra emphasis during prominent or solo piano phrases.
+
+## Decision
+
+### 1. Particle-grid chain lightning (`ChainLightning`, `SwarmShaders.swarmField`, `FlockShaders.steerParticles`)
+
+- Removed `FlockUniforms.bolt`, `ChainLightning.shader`, and `boltLight` from `FlockDrawShaders`.
+- Replaced `FlockUniforms.bolt` with `lightning` (`x`: strength, `y`: front cells/s = `56`, `z`: branch seed, `w`: seed pulse) and `lightningOrigin` (`xyz`: world seed position, `w`: strike duration `0.35...1.05 s`). `ChainLightning` seeds on the inner dense shell of a visible orb (`2.4 * max(radius, 0.07)` toward origin) because `orbRepulsion` carves an empty shell around the orb center; when no orb is visible, it seeds at the origin. It resets cleanly on track change or seek (`lastLightningSeeks`).
+- `swarmField` writes the propagating front into the `.w` channel of `states` (`bolt`), crossing only between adjacent occupied cells (`density >= 0.20 * occupied`) with deterministic branching (`branchMask < 0.72`) so empty gaps stop propagation and `chainLightning == 0` costs one uniform branch.
+- `steerParticles` reads `states.w`, pulls particles briefly into filaments along the front's gradient, and flashes only particles reached by the front toward hot white-violet.
+
+### 2. Per-particle speed character (`Tune.speedSpread`)
+
+- Added `Tune.speedSpread` (`0...1.5`, default `0.65`, mapped in `FlockUniforms.macroAt.y`).
+- `steerParticles` assigns each particle a smoothly drifting speed multiplier `exp2(speedSpread * trait)` from its own stable identity and time, so some cells crawl while others race in the same frame.
+- `Director` widens `speedSpread` on calm passages (`1 + fade * ((0.65 + 0.9 * shown.calm) - 1)`), keeping frame-0 panel alignment intact while slowing median motion in calm tracks.
+
+### 3. Seeded resting archetypes & `encodeSteer` texture binding fix (`IdleSleep`, `FlockRenderer`)
+
+- Added five deterministic `IdleSleep.RestKind` archetypes per seed: `.haze`, `.looseSphere`, `.sheets`, `.veins`, and `.clumps` (so clumps remain one choice among five rather than a universal attractor), plus a smooth track-change haze dissolve (`dissolveSeconds = 5`) and opening spread envelope (`openingSeconds = 18`).
+- `IdleSleep.apply` clears tight formations (`LookShape.mixed`), `orbAttraction`, and bank pinching for non-clump rests during sleep entry while preserving `flowStrength`/`flowScale` curl mixing and a brief entry drift bell (`open = 4 * d * (1 - d)`) so dense clumps can bloom open before settling to slow breathing (`sleepSpeedFloor = 0.28`).
+- Fixed `FlockRenderer.encodeSteer` to explicitly bind `atlas` (`0`), `field` (`1`), and `curl` (`2`) before `swarmGrid.bind` so `swarmField` never shadows the density gradient or curl field.
+
+### 4. Brighter piano glints (`PianoKeys`, `FlockRenderer.notePush`)
+
+- Raised `FlockRenderer.noteLight` from `16` to `24` and `notePush` from `0.6` to `0.9`, and added an eased `lift` (`1...1.8`) in `PianoKeys` that responds to prominent or solo piano phrases (`piano > 0.35` with low beat clutter or loud piano level) and eases back once busy ensemble accompaniment returns.
+
+## Consequences
+
+- `SwarmShaderTests`: verified `lightningFrontReachesCellsInDistanceOrderAndStopsAtAGap` crosses dense cells in order and stops across an empty gap.
+- `ColorShaderTests`: verified `lightningShowsOnABigAccentAndLightsOnlyParticles` flashes `> 20` particles and leaves empty background pixels dark.
+- `SwarmRendererTests`:
+  - `eachParticleVariesSmoothlyInSpeed`: passed on both calm (`+0.3` p10–p90 / p50 spread lift at `speedSpread = 1.2` vs `0`) and hard (`+0.15` lift at `0.5` vs `0`) signals.
+  - `pausesAcrossSeedsDoNotCollapseIntoClumps`: passed across 20 seeds (2 s loud + 10 s pause at 65,536 particles, `<= 6` of 20 exceeding `contrast > 1.55`).
+  - `swarmGridPassDoesNotClobberDensityGradient`: regression test passed (`lit > 0.5`, `occupancy > 0.6` with `excitationWaves = 0.4` active).
+- `PianoKeysTests` (`loudAndSoloPianoPassagesLiftGlintsAndEaseBack`): verified lifted glint brightness exceeds `28` (vs the old peak `16`) and eases back on busy accompaniment. Real-library playback on "C U Soon" could not be run in this environment because `/Volumes/music` is inaccessible; piano prominence was verified on synthetic struck-note fixtures instead.
+- No new files outside `Sources/Features/Visualizer` and `Tests/VisualizerTests`; weight-0 gates preserve free opt-out for `chainLightning == 0` and `speedSpread == 0`.

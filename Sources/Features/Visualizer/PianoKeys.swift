@@ -2,12 +2,12 @@ import Analysis
 import Foundation
 import simd
 
-/// A piano's struck notes as glints in the flock (ADR 0253): each of the analysis's last
-/// four notes lights and gently pushes the particles around a place on the frame, low keys
-/// left and high keys right, each key at its own height, as bright as the note was struck
-/// and fading as it decays. They come in only once the analysis has held the track
-/// piano-like for `enterSeconds`, and go once it hasn't for `leaveSeconds`, easing over
-/// `fadeSeconds`. Values in, values out.
+/// A piano's struck notes as glints in the flock (ADR 0253, ADR 0266): each of the analysis's
+/// last four notes lights and gently pushes the particles around a place on the frame, low keys
+/// left and high keys right, each key at its own height, as bright as the note was struck and
+/// fading as it decays. They come in only once the analysis has held the track piano-like for
+/// `enterSeconds`, and go once it hasn't for `leaveSeconds`, easing over `fadeSeconds`, and lift
+/// smoothly during loud or solo-piano phrases. Values in, values out.
 struct PianoKeys {
     /// The piano confidence over which the track counts as piano-like, and under which it
     /// doesn't.
@@ -16,6 +16,9 @@ struct PianoKeys {
     static let enterSeconds: Float = 2
     static let leaveSeconds: Float = 2
     static let fadeSeconds: Float = 1
+    static let liftSeconds: Float = 1.5
+    /// Peak extra glint multiplier during loud or solo piano passages.
+    static let maxLift: Float = 1.8
     /// How far across the frame the lowest and highest keys sit, as a share of its half
     /// width, and how far up or down a key sits at most, of its half height.
     static let across: Float = 0.85
@@ -23,6 +26,8 @@ struct PianoKeys {
 
     /// How far the glints are in, 0 to 1, eased.
     private(set) var weight: Float = 0
+    /// Dynamic brightness lift during loud or solo piano passages, 1 to `maxLift`, eased.
+    private(set) var lift: Float = 1
     private var on = false
     private var sureFor: Float = 0
     private var unsureFor: Float = 0
@@ -46,6 +51,12 @@ struct PianoKeys {
         if on && unsureFor >= Self.leaveSeconds { on = false }
         let target: Float = on && amount > 0 ? 1 : 0
         weight += (target - weight) * SongCues.share(dt, Self.fadeSeconds)
+        // Lift piano glints further on loud passages or sparse solo-piano phrases, easing back.
+        let loudLift = TrackCharacter.smooth(features.level, 0.5...0.9)
+        let soloLift =
+            on && features.piano >= 0.7 && features.onsets.x < 0.25 ? Float(1) : Float(0)
+        let liftTarget = 1 + (Self.maxLift - 1) * max(loudLift, soloLift)
+        lift += (liftTarget - lift) * SongCues.share(dt, Self.liftSeconds)
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }
         for lane in 0..<4 {
@@ -55,7 +66,7 @@ struct PianoKeys {
             glints[4 * lane] = place.x
             glints[4 * lane + 1] = place.y
             // Squared, so a soft note is a faint glint and a hard one stands out.
-            glints[4 * lane + 2] = amount * weight * strength * strength
+            glints[4 * lane + 2] = amount * weight * lift * strength * strength
         }
         return glints
     }
@@ -66,10 +77,10 @@ extension FlockRenderer {
     /// how hard it pushes the particles away from that line at its full light, in u/s²: a
     /// soft push, so the flock parts a little around it.
     static let noteReach: Float = 0.12
-    static let notePush: Float = 0.6
+    static let notePush: Float = 0.9
     /// A glint's light at full strength, on the light a particle has: the steer pass makes
     /// a particle `1 + glint` times as bright.
-    static let noteLight: Float = 16
+    static let noteLight: Float = 24
 
     /// The way the camera looks, unit length: from the eye through the flock's center.
     static func lookWay(_ viewProjection: simd_float4x4) -> SIMD3<Float> {

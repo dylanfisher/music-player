@@ -7,14 +7,18 @@ import Testing
 /// Living idle/paused sleep state, track-seeded resting spread, and track-change haze dissolves
 /// (ADR 0255).
 @Suite struct IdleSleepTests {
-    /// Track seeds vary between structured resting spread and wide sand/haze/fog pixel spread,
+    /// Track seeds vary across all five resting archetypes instead of collapsing into clumps,
     /// and repeat deterministically for the same seed.
     @Test func trackSeedsVaryRestingSpreadBetweenStructuredAndWideHaze() {
+        let kinds = (UInt32(0)..<64).map { IdleSleep.restKind(for: $0) }
+        for kind in IdleSleep.RestKind.allCases {
+            let count = kinds.filter { $0 == kind }.count
+            #expect(count >= 5, "only \(count) of \(kind)")
+        }
+        let clumps = kinds.filter { $0 == .clumps }.count
+        #expect(clumps <= 21, "too many clumps: \(clumps)")
         let spreads = (UInt32(0)..<64).map { IdleSleep.restingSpread(for: $0) }
-        let structured = spreads.filter { $0 < 0.48 }
-        let wide = spreads.filter { $0 > 0.65 }
-        #expect(structured.count >= 16, "only \(structured.count) structured seeds")
-        #expect(wide.count >= 16, "only \(wide.count) wide haze seeds")
+        #expect(spreads.min()! < 0.4 && spreads.max()! > 0.8)
         #expect(IdleSleep.restingSpread(for: 42) == IdleSleep.restingSpread(for: 42))
     }
 

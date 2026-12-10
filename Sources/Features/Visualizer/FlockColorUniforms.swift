@@ -19,11 +19,18 @@ extension FlockRenderer {
         uniforms.layerShare = SIMD4(color.accents, accented ? 1 : 0)
         let hues = uniforms.stir.z + Colorist.accentHues
         uniforms.layerHue = SIMD4(hues, 0)
+        let seeks = songPosition?.seeks ?? 0
+        if seeks != lastLightningSeeks {
+            lastLightningSeeks = seeks
+            lightning.reset()
+        }
         lightning.step(
             dt: dt, weight: t.float(.chainLightning), burst: direction?.burst ?? 0,
             accent: features.accents.accentStrength, pulse: features.accents.hiHatPulse,
-            orbs: orbs.orbs, height: Float(height),
-            color: SIMD3(orbs.orbs[0].color.x, orbs.orbs[0].color.y, orbs.orbs[0].color.z))
-        uniforms.bolt = SIMD4(lightning.isDrawn ? 1 : 0, 0, 0, 0)
+            orbs: orbs.orbs)
+        uniforms.lightning = SIMD4(
+            lightning.strength, ChainLightning.frontCellsPerSecond, lightning.branchSeed,
+            lightning.seedPulse)
+        uniforms.lightningOrigin = SIMD4(lightning.origin, lightning.duration)
     }
 }

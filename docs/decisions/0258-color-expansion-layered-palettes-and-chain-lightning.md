@@ -1,7 +1,7 @@
 # 0258. Color expansion, element-layered palettes and chain lightning
 
 - **Date:** 2026-12-09
-- **Status:** accepted
+- **Status:** accepted (amended 2026-12-10: ADR 0266 replaced the tone-pass `bolt` polyline arcs with particle-grid chain lightning)
 
 ## Context
 

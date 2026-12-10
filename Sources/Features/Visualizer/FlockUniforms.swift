@@ -128,8 +128,11 @@ struct FlockUniforms {
     var layerShare = SIMD4<Float>.zero
     /// Those accents' hues.
     var layerHue = SIMD4<Float>.zero
-    /// Chain lightning: x the arcs showing, 0 for none, which the last pass tests.
-    var bolt = SIMD4<Float>.zero
+    /// Particle chain lightning (ADR 0266): x active strength, y front speed in cells/s,
+    /// z branch seed, w 1 on the strike's seed frame.
+    var lightning = SIMD4<Float>.zero
+    /// xyz: strike seed origin in world units; w: strike duration in seconds.
+    var lightningOrigin = SIMD4<Float>.zero
     /// The swarm's physics (ADR 0259), each effect 0 at weight 0 and then skipped. The noise
     /// against the alignment: x the steering's noise as a share of the top speed, y the extra
     /// alignment as a share of it, z the kick ripples' weight, w their speed in u/s.

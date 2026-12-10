@@ -536,4 +536,63 @@ struct SwarmHarness {
         // Far from any block, a species feels nothing.
         #expect(abs(try force(0, 4).x) < 1e-3)
     }
+
+    @Test func lightningFrontReachesCellsInDistanceOrderAndStopsAtAGap() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.hits.w = 1
+        uniforms.lightning = SIMD4(1, 56, 0.25, 1)
+        uniforms.lightningOrigin = SIMD4(SwarmHarness.world(8, 32, 32), 0.7)
+        // Dense slab 6...30 (y 30...34, z 30...34) and separated slab 45...60 across an empty gap.
+        func density(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            (30...34).contains(y) && (30...34).contains(z)
+                && ((6...30).contains(x) || (45...60).contains(x)) ? 3 : 0
+        }
+        let atlas = try harness.atlas()
+        harness.fill(atlas) { SIMD4(0, 0, 0, density($0, $1, $2)) }
+        var states = [try harness.atlas(), try harness.atlas()]
+        let slime = try harness.atlas()
+        let wave = try harness.atlas()
+        let pipeline = try harness.device.makeComputePipelineState(
+            function: FlockRenderer.function("swarmField", in: harness.library))
+        var peakStep = [Int: Int]()
+        var beyond: Float = 0
+        for step in 0..<45 {
+            uniforms.waveGrid.y = step == 0 ? 1 : 0
+            uniforms.lightning.w = step == 0 ? 1 : 0
+            let orbs = try harness.buffer([SwarmHarness.orb()])
+            let commands = try #require(harness.queue.makeCommandBuffer())
+            let encoder = try #require(commands.makeComputeCommandEncoder())
+            encoder.setComputePipelineState(pipeline)
+            encoder.setTexture(atlas, index: 0)
+            encoder.setTexture(states[0], index: 1)
+            encoder.setTexture(states[1], index: 2)
+            encoder.setTexture(slime, index: 3)
+            encoder.setTexture(wave, index: 4)
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(orbs, offset: 0, index: 1)
+            encoder.dispatchThreads(
+                MTLSize(width: atlas.width, height: atlas.height, depth: 1),
+                threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+            encoder.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+            states.swapAt(0, 1)
+            let state = try harness.read(states[0])
+            for x in [10, 14, 18, 22] where peakStep[x] == nil {
+                if (30...34).contains(where: { y in state(x, y, 32).w > 0.2 }) {
+                    peakStep[x] = step
+                }
+            }
+            for x in 45...60 {
+                for y in 30...34 { beyond = max(beyond, state(x, y, 32).w) }
+            }
+        }
+        let s10 = try #require(peakStep[10])
+        let s14 = try #require(peakStep[14])
+        let s18 = try #require(peakStep[18])
+        let s22 = try #require(peakStep[22])
+        #expect(s10 <= s14 && s14 <= s18 && s18 <= s22 && s10 < s22, "\(peakStep)")
+        #expect(beyond == 0, "lightning crossed an empty gap: \(beyond)")
+    }
 }

@@ -234,43 +234,41 @@ import simd
 
     static func orbs() -> [Orb] {
         [
-            SIMD4<Float>(100, 100, 20, 0), SIMD4<Float>(500, 120, 12, 0),
-            SIMD4<Float>(300, 400, 15, 0), SIMD4<Float>(900, 600, 10, 0),
-        ].map { Orb(center: .zero, axis: .zero, color: .zero, screen: $0) }
+            SIMD3<Float>(0.2, 0.1, 0), SIMD3<Float>(-0.3, 0.2, 0),
+            SIMD3<Float>(0, -0.4, 0.1), SIMD3<Float>(0.4, -0.2, -0.1),
+        ].map { Orb(center: SIMD4($0, 0.07), axis: SIMD4(0, 1, 0, 1), color: .zero, screen: .zero) }
     }
 
-    @Test func lightningStrikesBetweenOrbsOnADropThenRests() {
+    @Test func lightningStrikesNearOrbsOnADropThenRests() {
         var bolt = ChainLightning()
-        var drawn: [Float] = []
+        var active: [Float] = []
+        var seedPulses = 0
         var time: Float = 0
         for frame in 0..<600 {
             bolt.step(
                 dt: 1.0 / 60, weight: 1, burst: frame == 10 || frame == 40 ? 2 : 0, accent: 0,
-                pulse: 0, orbs: Self.orbs(), height: 1080, color: SIMD3(1, 1, 1))
+                pulse: 0, orbs: Self.orbs())
             time += 1.0 / 60
-            if bolt.isDrawn { drawn.append(time) }
+            if bolt.isActive { active.append(time) }
+            if bolt.seedPulse > 0.5 { seedPulses += 1 }
         }
-        let first = drawn.first ?? 0
-        let last = drawn.last { $0 < 3 } ?? 0
+        let first = active.first ?? 0
+        let last = active.last { $0 < 3 } ?? 0
         #expect(first > 10.0 / 60 + ChainLightning.delay - 0.03 && first < 0.4, "\(first)")
-        #expect(last - first <= ChainLightning.duration + 0.03, "\(last - first)")
+        #expect(last - first >= 0.3 && last - first <= 1.2, "\(last - first)")
+        #expect(seedPulses == 1, "one strike seeded: \(seedPulses)")
         // The drop at frame 40 is inside the rest; the next strike is not before it ends.
-        #expect(drawn.filter { $0 > 1 && $0 < 3 }.isEmpty)
-        // The arcs start at the largest orb and go to its nearest neighbors.
+        #expect(active.filter { $0 > 1.5 && $0 < 3 }.isEmpty)
+        // Its seed origin lies on the dense shell near one of the visible orbs.
         var line = ChainLightning()
         for _ in 0..<12 {
-            line.step(
-                dt: 1.0 / 60, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: Self.orbs(),
-                height: 1080, color: .zero)
+            line.step(dt: 1.0 / 60, weight: 1, burst: 2, accent: 0, pulse: 0, orbs: Self.orbs())
         }
-        #expect(line.isDrawn && line.packed[0].x == 3)
-        let start = line.packed[ChainLightning.pointAt]
-        #expect(SIMD2(start.x, start.y) == SIMD2(100, 100))
-        let end = line.packed[ChainLightning.pointAt + ChainLightning.points - 1]
-        #expect(SIMD2(end.x, end.y) == SIMD2(300, 400))
-        // Jagged: a point is off the straight line.
-        let middle = line.packed[ChainLightning.pointAt + 3]
-        #expect(abs(middle.y - (100 + (middle.x - 100) * 300 / 200)) > 1)
+        #expect(line.isActive && line.strength > 0)
+        #expect(
+            Self.orbs().contains {
+                simd_distance($0.position, line.origin) <= 2.4 * max($0.center.w, 0.07) + 1e-4
+            })
     }
 
     @Test func aChangeOfTrackEndsAStrikeAndItsRest() throws {
@@ -280,7 +278,7 @@ import simd
             for _ in 0..<frames {
                 renderer.lightning.step(
                     dt: 1.0 / 60, weight: 1, burst: burst, accent: 0, pulse: 0,
-                    orbs: Self.orbs(), height: 1080, color: .zero)
+                    orbs: Self.orbs())
             }
         }
         func track(_ title: String) -> VisualizedTrack {
@@ -288,25 +286,24 @@ import simd
         }
         renderer.follow(track: track("one"), seed: 1)
         steps(12, burst: 2)
-        #expect(renderer.lightning.isDrawn)
+        #expect(renderer.lightning.isActive)
         renderer.follow(track: track("two"), seed: 2)
-        #expect(!renderer.lightning.isDrawn)
+        #expect(!renderer.lightning.isActive)
         // A strike that has ended starts a rest, which a change of track also ends.
         steps(12, burst: 2)
-        steps(40, burst: 0)
-        #expect(!renderer.lightning.isDrawn)
+        steps(80, burst: 0)
+        #expect(!renderer.lightning.isActive)
         renderer.follow(track: track("three"), seed: 3)
         steps(12, burst: 2)
-        #expect(renderer.lightning.isDrawn)
+        #expect(renderer.lightning.isActive)
     }
 
     @Test func lightningAtWeightZeroDrawsAndKeepsNothing() {
         var bolt = ChainLightning()
         for _ in 0..<600 {
             bolt.step(
-                dt: 1.0 / 60, weight: 0, burst: 2, accent: 1, pulse: 1, orbs: Self.orbs(),
-                height: 1080, color: .zero)
-            #expect(!bolt.isDrawn && bolt.packed.allSatisfy { $0 == .zero })
+                dt: 1.0 / 60, weight: 0, burst: 2, accent: 1, pulse: 1, orbs: Self.orbs())
+            #expect(!bolt.isActive && bolt.strength == 0 && bolt.seedPulse == 0)
         }
     }
 
@@ -320,15 +317,15 @@ import simd
                 let hit: Float = frame % 60 < 5 ? 1 : 0
                 bolt.step(
                     dt: 1.0 / 60, weight: weight, burst: 0, accent: hit, pulse: hit,
-                    orbs: Self.orbs(), height: 1080, color: .zero)
-                if bolt.isDrawn && !was { count += 1 }
-                was = bolt.isDrawn
+                    orbs: Self.orbs())
+                if bolt.isActive && !was { count += 1 }
+                was = bolt.isActive
             }
             return count
         }
         let always = strikes(weight: 1, seconds: 60)
         // About one in six seconds at most.
-        #expect(always >= 8 && always <= 11, "\(always)")
+        #expect(always >= 7 && always <= 11, "\(always)")
         #expect(strikes(weight: 0.2, seconds: 60) < always)
     }
 }

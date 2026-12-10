@@ -343,8 +343,6 @@ extension FlockShaders {
         constexpr sampler sceneSampler(coord::pixel, filter::linear, address::clamp_to_edge);
         constexpr sampler sharpSampler(coord::pixel, filter::nearest, address::clamp_to_edge);
 
-        \(ChainLightning.shader)
-
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
@@ -356,8 +354,7 @@ extension FlockShaders {
                                      constant Orb *orbs [[buffer(1)]],
                                      texture2d<float, access::read> tiled [[texture(2)]],
                                      const device uint *trails [[buffer(3)]],
-                                     device atomic_uint *whites [[buffer(4)]],
-                                     constant float4 *bolt [[buffer(5)]]) {
+                                     device atomic_uint *whites [[buffer(4)]]) {
             // The sway moves the composed frame as a whole, so the trails and the flock move
             // together and nothing is resampled into the trails' accumulators. The nearest
             // pixel is read, so a line stays one pixel wide.
@@ -451,7 +448,6 @@ extension FlockShaders {
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
-            if (u.bolt.x > 0.0) light += boltLight(pixel, bolt);
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float brightest = max(light.r, max(light.g, light.b));
