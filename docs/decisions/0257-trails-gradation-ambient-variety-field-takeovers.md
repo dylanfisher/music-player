@@ -43,7 +43,9 @@ Each track's seed draws a push (the haze's steer and the sphere's widening), a p
 formations' pull and the banks), a spread added to the director's, a pace multiplier and a
 looseness of formations, each within a few tenths of an octave of neutral. Calm Variety scales
 them from neutral (0) to full (1). They ease in over 20 seconds on a track change, and apply
-only as the calm gate opens. `LookDirector` multiplies a calm track's formation weights by the
+only as the calm gate opens: push and pull are blended toward neutral by the larger of the
+gate and a field takeover's weight, spread and pace by the gate. The formation pull's old
+clamp at 1.3 is gone, since with the pull it flattened the top of calm tracks' range. `LookDirector` multiplies a calm track's formation weights by the
 looseness: ribbons, field, sheets and shells for a loose track, vortex, rings, mirror and
 takeover for a tight one.
 

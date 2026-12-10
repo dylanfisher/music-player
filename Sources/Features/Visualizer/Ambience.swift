@@ -265,7 +265,9 @@ struct Ambience {
         let hazed = max(gate, take)
         gradation.step(dt: dt)
         variety.step(dt: dt, amount: base.float(.ambientVariety))
-        let temper = variety.shown
+        // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
+        let temper = AmbientVariety.Values().mixed(with: variety.shown, hazed)
+        let calmTemper = variety.shown
         let target = base.float(.litShare)
 
         // The push that keeps the frame lit, slowly, and only for calm music.
@@ -332,7 +334,7 @@ struct Ambience {
         frame.reach = 1 + Self.widest * gate * frame.fill * min(temper.push, 1.5)
         frame.distance = 1 - Self.closer * gate * frame.fill
         frame.formationPull =
-            min((1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull)) * temper.pull, 1.3)
+            (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull)) * temper.pull
         frame.light = exp2(Self.sparseLight * gate * max(frame.sparse, frame.fill))
 
         // Slow trails come in while the flock is slower than the speed they end at.
@@ -375,8 +377,8 @@ struct Ambience {
         frame.elevationSpeed =
             base.float(.orbitSpeed) * Self.elevationDriftShare * w(.elevationDrift)
             * (0.4 + 0.6 * gate)
-        frame.spread = gate * temper.spread
-        frame.pace = 1 + gate * (temper.pace - 1)
+        frame.spread = gate * calmTemper.spread
+        frame.pace = 1 + gate * (calmTemper.pace - 1)
         return frame
     }
 }

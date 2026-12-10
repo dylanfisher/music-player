@@ -120,6 +120,25 @@ import Testing
         #expect(frame.spread == 0 && frame.pace == 1)
     }
 
+    /// The track's push and pull leave music that isn't calm and has no takeover alone, and
+    /// act on a calm one.
+    @Test func varietyActsOnlyWhereTheHazeDoes() {
+        func settled(calm: Float, variety: Double) -> Ambience.Frame {
+            var base = TuningValues()
+            base[.ambientVariety] = variety
+            var ambience = Ambience(seed: 9)
+            var frame = Ambience.Frame()
+            for _ in 0..<600 {
+                frame = ambience.step(dt: 0.5, calm: calm, topSpeed: 0.3, lit: 0.9, base: base)
+            }
+            return frame
+        }
+        let fast = (settled(calm: 0, variety: 1), settled(calm: 0, variety: 0))
+        #expect(fast.0.formationPull == fast.1.formationPull && fast.0.bank == fast.1.bank)
+        let calm = (settled(calm: 0.9, variety: 1), settled(calm: 0.9, variety: 0))
+        #expect(calm.0.formationPull != calm.1.formationPull && calm.0.bank != calm.1.bank)
+    }
+
     /// A loose track weighs loose formations over tight ones for calm music, a tight one the
     /// other way, and neither changes music that isn't calm.
     @Test func looseTracksWeighLooseFormations() {
