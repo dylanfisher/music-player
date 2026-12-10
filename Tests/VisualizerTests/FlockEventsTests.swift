@@ -168,7 +168,8 @@ import simd
         alone.advance(dt: 0, tuning: tuning)
         alone.startShake(size: 0.3)
         #expect(alone.scatter == 0.3)
-        // Once the burst's scatter has ended, a shake still evicts no one else's shock.
+        // Once the burst's scatter has ended, a shake evicts no one else's shock; its scatter
+        // still shakes the flock.
         var full = FlockEvents()
         full.advance(dt: 0, tuning: tuning)
         full.startBurst(size: 0.2)
@@ -179,7 +180,7 @@ import simd
         let held = full.shapes.shocks
         #expect(held.allSatisfy { $0 != .none }, "a shock ended before the shake")
         full.startShake(size: 0.3)
-        #expect(full.shapes.shocks == held && full.scatter == 0)
+        #expect(full.shapes.shocks == held && full.scatter == 0.3)
     }
 
     /// A parting shock takes only free slots and other parting shocks' slots.

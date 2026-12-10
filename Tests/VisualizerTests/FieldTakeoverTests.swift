@@ -15,7 +15,7 @@ import simd
     static func run(
         _ takeover: inout FieldTakeover, beats: Int, calm: Float = 0.05, drive: Float = 0.8,
         kicked: Bool = true, chance: Float = 1, excitement: Float = 1, from first: Int = 0,
-        blocked: Bool = false
+        blocked: (Int) -> Bool = { _ in false }
     ) -> [(beat: Int, frame: FieldTakeover.Frame, note: String?)] {
         var out: [(Int, FieldTakeover.Frame, String?)] = []
         let steps = Int(beat / dt)
@@ -25,7 +25,7 @@ import simd
                     FieldTakeover.Moment(
                         beatBegan: step == 0, beats: count, phraseBeats: 16, beatSeconds: beat,
                         kicked: kicked, calm: calm, drive: drive, hardness: 0.7, isIdle: false,
-                        blocked: blocked, dt: dt),
+                        blocked: blocked(count), dt: dt),
                     chance: chance, excitement: excitement)
                 if step == 0 || step == steps - 1 || result.note != nil {
                     out.append((count, result.frame, result.note))
@@ -112,13 +112,24 @@ import simd
     /// and a takeover in progress parts the field on kicks but doesn't shake it on its bars.
     @Test func aBlockedStepStartsNoTakeoverAndNoShake() {
         var blocked = FieldTakeover(seed: 5)
-        let run = Self.run(&blocked, beats: 16 * 60, blocked: true)
+        let run = Self.run(&blocked, beats: 16 * 60, blocked: { _ in true })
         #expect(run.allSatisfy { $0.frame.weight == 0 && $0.note == nil })
         var takeover = FieldTakeover(seed: 5)
         let now = Self.bringIn(&takeover, from: 0)
-        let inside = Self.run(&takeover, beats: 8, from: now - 16 + 1, blocked: true)
+        let inside = Self.run(&takeover, beats: 8, from: now - 16 + 1, blocked: { _ in true })
         #expect(inside.contains { $0.frame.part > 0 })
         #expect(inside.allSatisfy { $0.frame.shake == 0 })
+        // A phrase's takeover held at its downbeat starts on the first bar the hold lets it,
+        // so the takeovers keep their rate.
+        var late = FieldTakeover(seed: 5)
+        let held = Self.run(&late, beats: 16 * 60, blocked: { $0 % 16 < 6 })
+        let starts = held.filter { $0.note?.hasPrefix("field takeover:") == true }
+        var free = FieldTakeover(seed: 5)
+        let unheld = Self.run(&free, beats: 16 * 60).filter {
+            $0.note?.hasPrefix("field takeover:") == true
+        }
+        #expect(!starts.isEmpty && starts.allSatisfy { $0.beat % 16 == 8 })
+        #expect(starts.count >= unheld.count * 3 / 4, "\(starts.count) of \(unheld.count)")
     }
 
     /// The director starts no takeover and shakes no field on a burst or comet or within

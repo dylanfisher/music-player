@@ -64,10 +64,24 @@ extension Director {
 }
 
 extension Director {
-    /// Steps the field takeover (ADR 0257) and writes its frame to `direction`. Rule 8: none
-    /// starts, and none shakes on its bars, on a burst or comet, within
-    /// `CameraCuts.afterBurstBeats` of a burst, or while the flock gathers for a planned event;
-    /// a macro-event takes its chance.
+    /// Rule 8: whether something new holds off now, on a burst or comet in `direction`, within
+    /// `CameraCuts.afterBurstBeats` of a burst, or while the flock gathers for a planned event,
+    /// the moments a camera cut waits out too.
+    func holdsCadence(_ direction: Direction) -> Bool {
+        direction.burst > 0 || direction.comet > 0
+            || sinceBurst < CameraCuts.afterBurstBeats * clock.beatSeconds
+            || build.value >= CameraCuts.preparing
+    }
+
+    /// Whether a big accent may strike chain lightning (ADR 0258): not in calm music, which
+    /// the strike was never meant for (rule 6), nor when the cadence holds (rule 8). A drop's
+    /// strike belongs on its burst and isn't asked.
+    func lightsAccents(_ direction: Direction) -> Bool {
+        shown.calm < LookDirector.calmLooks && !holdsCadence(direction)
+    }
+
+    /// Steps the field takeover (ADR 0257) and writes its frame to `direction`. None starts,
+    /// and none shakes on its bars, while the cadence holds; a macro-event takes its chance.
     mutating func stepField(
         _ direction: inout Direction, began: Bool, kicked: Bool, beat: Float, dt: Float,
         base: TuningValues
@@ -76,11 +90,7 @@ extension Director {
             FieldTakeover.Moment(
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
-                isIdle: isIdle,
-                blocked: direction.burst > 0 || direction.comet > 0
-                    || sinceBurst < CameraCuts.afterBurstBeats * beat
-                    || build.value >= CameraCuts.preparing,
-                dt: dt),
+                isIdle: isIdle, blocked: holdsCadence(direction), dt: dt),
             chance: macro.isActive ? 0 : base.float(.fieldTakeovers),
             excitement: base.float(.fieldExcitement))
         if let text = excited.note { note(text) }

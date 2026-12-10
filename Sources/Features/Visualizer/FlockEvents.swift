@@ -100,16 +100,16 @@ struct FlockEvents {
     /// Starts the burst of a field takeover's bar (ADR 0257), which shakes the flock but never
     /// replaces a burst the director or a drop has running, nor one starting this step: it
     /// is skipped then. A running shake of its own is restarted. Its shock takes a free slot
-    /// or a takeover's own, never a shock of the director's, a drop's or an orb's, and with
-    /// none it is skipped.
+    /// or a takeover's own, never a shock of the director's, a drop's or an orb's; with none,
+    /// only its scatter shakes the flock.
     mutating func startShake(size: Float) {
         guard size > 0 else { return }
         if let burst, !burst.isShake { return }
-        guard let slot = takeoverSlot() else { return }
+        burst = (0, size, true)
         let center = randomInBall() * tuning.float(.eventAim)
+        guard let slot = takeoverSlot() else { return }
         shocks[slot] = RunningShock(
             center: center, age: 0, size: size, isBurst: true, isShake: true)
-        burst = (0, size, true)
     }
 
     /// Starts a shock at a random place near the center, which parts the particles there:

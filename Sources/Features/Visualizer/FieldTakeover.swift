@@ -115,6 +115,9 @@ struct FieldTakeover {
     private var startBeat = 0
     private var phrases = 1
     private var resting = 0
+    /// A takeover the phrase's roll won while the cadence held it: its kind and phrases, to
+    /// start on the phrase's first bar downbeat the cadence allows.
+    private var held: (kind: Kind, phrases: Int)?
 
     init(seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0257_F1E1)
@@ -160,6 +163,7 @@ struct FieldTakeover {
             note = "field takeover ends"
         }
         if downbeat {
+            held = nil
             if active {
                 if moment.beats - startBeat >= phrases * moment.phraseBeats || eligible < 0.5 {
                     active = false
@@ -178,17 +182,24 @@ struct FieldTakeover {
                 let roll = random.next()
                 let kind = pick(moment)
                 let phrases = 1 + min(Int(random.next() * Float(Self.longest)), Self.longest - 1)
-                if roll < odds && moment.drive >= Self.leastDrive && !moment.isIdle
-                    && !moment.blocked
-                {
-                    active = true
-                    opened = true
-                    startBeat = moment.beats
-                    self.phrases = phrases
-                    frame.kind = kind
-                    note = "field takeover: \(kind.name), \(phrases) phrases"
+                if roll < odds && moment.drive >= Self.leastDrive && !moment.isIdle {
+                    held = (kind, phrases)
                 }
             }
+        }
+        // Rule 8: a phrase's takeover held by the director's burst, comet or gathering starts
+        // on the first bar downbeat after, inside the phrase, so the takeovers keep their rate.
+        let bar = moment.beatBegan && moment.beats % Director.barBeats == 0 && moment.dt > 0
+        if let won = held, bar, !moment.blocked, !moment.isIdle,
+            moment.drive >= Self.leastDrive
+        {
+            held = nil
+            active = true
+            opened = true
+            startBeat = moment.beats
+            phrases = won.phrases
+            frame.kind = won.kind
+            note = "field takeover: \(won.kind.name), \(won.phrases) phrases"
         }
         if moment.isIdle && active { active = false }
         let seconds =

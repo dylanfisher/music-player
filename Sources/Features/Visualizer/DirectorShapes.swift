@@ -17,9 +17,7 @@ extension Director {
                 formation: looks.look.formation,
                 // Rule 8: no retie on a burst or comet, after a burst, in a macro-event or
                 // while the flock gathers for a planned event.
-                busy: direction.burst > 0 || direction.comet > 0 || macro.isActive
-                    || build.value >= CameraCuts.preparing
-                    || sinceBurst < CameraCuts.afterBurstBeats * beat,
+                busy: holdsCadence(direction) || macro.isActive,
                 cameraAlong: cameraAlong),
             look: look)
         (direction.shapeParams, look) = (driven.params, driven.mix)
