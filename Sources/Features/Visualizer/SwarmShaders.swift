@@ -262,6 +262,9 @@ enum SwarmShaders {
         // excites the cells around it. The slime is the density's average over its memory,
         // `u.wave.w` kept a step. The slopes of both go into their own atlases, from the last
         // step's values.
+        // The seconds a lightning cell's flash falls to 1/e over.
+        constant float boltSeconds = 0.14;
+
         kernel void swarmField(texture2d<float, access::read> atlas [[texture(0)]],
                                texture2d<float, access::read> before [[texture(1)]],
                                texture2d<float, access::write> after [[texture(2)]],
@@ -318,6 +321,9 @@ enum SwarmShaders {
             if (u.lightning.x > 0.0) {
                 // Particle chain lightning front: jumps only between adjacent dense cells with
                 // deterministic branching so it never crosses empty gaps wider than one cell.
+                // As the waves' front, a dark cell takes the flash it would have had, had it
+                // been reached a crossing after its youngest lit neighbor, so the front keeps
+                // its speed at any frame rate, up to a cell a step.
                 float occupied = max(u.hits.w, 1e-3);
                 float boltGate = density >= 0.20 * occupied ? 1.0 : 0.0;
                 uint branchHash = hash(uint(cell.x) * 73856093u ^ uint(cell.y) * 19349663u
@@ -326,9 +332,12 @@ enum SwarmShaders {
                 float branchMask = (float(branchHash & 0xFFFFu) / 65535.0) < 0.72 ? 1.0 : 0.0;
                 float neighborBolt = max(max(max(east.w, west.w), max(up.w, down.w)),
                                          max(near.w, far.w));
-                float carried = step(0.35, neighborBolt) * boltGate * branchMask;
-                float advance = mix(bolt, carried, saturate(u.lightning.y * dt));
-                bolt = max(bolt * exp(-dt / 0.14), bolt < 0.15 ? advance : 0.0);
+                float crossing = 1.0 / max(u.lightning.y, 1e-3);
+                float arrived = neighborBolt * exp((crossing - dt) / boltSeconds);
+                bool carried = neighborBolt >= 0.35 && arrived <= 1.002 && boltGate > 0.5
+                    && branchMask > 0.5 && bolt < 0.15;
+                bolt *= exp(-dt / boltSeconds);
+                if (carried) bolt = max(bolt, min(arrived, 1.0));
                 // A strike starts at the densest cell near its origin: its first step finds it,
                 // u.lightning.w the reach (far past the grid with no orb), and the next lights
                 // it and the dense cells within two of it.

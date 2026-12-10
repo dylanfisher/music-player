@@ -715,10 +715,10 @@ struct SwarmHarness {
     /// for its densest cell over `density(x, y, z)`, and gives each step's states to `each`.
     func strike(
         _ harness: SwarmHarness, origin: SIMD3<Float>, reach: Float, steps: Int,
-        density: (Int, Int, Int) -> Float,
+        dt: Float = 1 / 60, density: (Int, Int, Int) -> Float,
         each: (Int, (Int, Int, Int) -> SIMD4<Float>) throws -> Void
     ) throws {
-        var uniforms = harness.uniforms()
+        var uniforms = harness.uniforms(dt: dt)
         uniforms.hits.w = 1
         uniforms.lightning = SIMD4(1, ChainLightning.frontCellsPerSecond, 0.25, 0)
         uniforms.lightningOrigin = SIMD4(origin, 0.7)
@@ -784,6 +784,37 @@ struct SwarmHarness {
         let s22 = try #require(peakStep[22])
         #expect(s10 <= s14 && s14 <= s18 && s18 <= s22 && s10 < s22, "\(peakStep)")
         #expect(beyond == 0, "lightning crossed an empty gap: \(beyond)")
+    }
+
+    /// A strike's front crosses cells at `ChainLightning.frontCellsPerSecond` whatever the
+    /// frame rate: it had gone a cell a step, 60 cells a second at 60 Hz and 120 at 120.
+    @Test func aStrikeTravelsAtItsSpeedAtAnyFrameRate() throws {
+        func slab(_ x: Int, _ y: Int, _ z: Int) -> Float {
+            (30...34).contains(y) && (30...34).contains(z) && (2...62).contains(x) ? 3 : 0
+        }
+        func reach(dt: Float) throws -> Int {
+            let harness = try SwarmHarness()
+            var farthest = 0
+            try strike(
+                harness, origin: SwarmHarness.world(6, 32, 32), reach: ChainLightning.nearReach,
+                steps: Int((0.3 / dt).rounded()), dt: dt, density: slab
+            ) { _, state in
+                farthest = max(
+                    farthest,
+                    (2...62).last { x in (30...34).contains { y in state(x, y, 32).w > 0.2 } }
+                        ?? 0)
+            }
+            return farthest
+        }
+        let at60 = try reach(dt: 1 / 60)
+        let at120 = try reach(dt: 1 / 120)
+        print("strike reach in 0.3 s: \(at60) at 60 Hz, \(at120) at 120")
+        #expect(abs(at60 - at120) <= 2, "\(at60) at 60 Hz, \(at120) at 120")
+        // From the seed's cells, 0.28 s at the front's speed at most, less the way round the
+        // cells its branching leaves dark.
+        let most = ChainLightning.frontCellsPerSecond * (0.3 - 1.0 / 60)
+        let share = Float(at60 - 8) / most
+        #expect(share > 0.6 && share < 1.05, "\(at60 - 8) cells against \(most)")
     }
 
     /// With no orb showing, a strike from an empty middle still starts: at the densest cell,

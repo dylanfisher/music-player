@@ -73,3 +73,19 @@ Phase 99t2 addressed four visual issues reported against the baseline swarm and 
   of the calm widening above.
 - A piano phrase's `lift` isn't reset on a change of track or seek: it eases back over 1.5 s
   on its own, and a reset would jump a glint caught at the change.
+
+## Second fix pass (2026-12-10)
+
+- A strike's front crosses cells at its 56 a second at any frame rate. It had gone a cell a
+  step (60 cells a second at 60 Hz, 120 at 120 Hz): a dark cell took a share of `56 · dt` of
+  its lit neighbor's, which passed the next cell's threshold in one step. As the waves' front
+  does (ADR 0259), a dark cell now takes the flash it would have had, had it been reached
+  1/56 s after its youngest lit neighbor, whose flash, falling over 0.14 s, tells its age. In
+  0.3 s it reaches 19 cells along a slab at 60 Hz and 20 at 120 (`aStrikeTravelsAtItsSpeed…`),
+  against 21 and 35 before; the branching's dark cells make it go round, so it averages about
+  40 cells a second along a slab.
+- A strike keeps the Chain Lightning weight it struck with: the orchestrated weight (ADR 0267)
+  wandering under a flash on its way had brightened or dimmed it.
+- A wave front doesn't keep the Ripple Speed it started with: it would need a fifth channel in
+  the swarm's grid, per cell, for a speed the orchestrator moves by a few percent over a
+  front's second (a section's lift of up to 20% eases in over 6 s).
