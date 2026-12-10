@@ -1250,6 +1250,21 @@ Decided up front, each recorded in its part's ADR:
         takeovers into medium and fast tracks, with beat-locked excitement inside the fog:
         pulsing cores, bursts and shockwaves that violently part or shake particles on kicks
         and accents.
+      Implementation plan:
+      - `TrailGradation` (new file): a per-track seeded appetite, led by the calm, gives one
+        trail level 0 to 1; from it the weight, share, length, end speed, tail fade and dark
+        share, each blended to the old ambient/fast split by a new Trail Variety value. Calm
+        tracks sometimes land at zero trails, fast ones sometimes at short, thin trails.
+        `Ambience` applies it; Trail Variety and Trail Bias are panel values, and the director's
+        trail values show as markers on their rows.
+      - `AmbientVariety` (new file): per-track seeded push, pull, spread, pace and a loose/tight
+        formation mix for calm tracks, eased across a track change; `LookDirector` weighs the
+        calm formations by it.
+      - `FieldTakeover` (new file): on medium and fast music a phrase downbeat may start a sand,
+        cloud, fog or haze takeover for one to three phrases, sharing `Ambience`'s haze forces
+        with the calm; its beat-locked excitement (a core pulse each beat, a parting shock at a
+        random place on kicks, a burst on bars and the opening) goes through `FlockEvents`.
+      - Tests for each, ADR 0257, and GPU timings at 1M and 2M before and after.
 - [ ] **99s. Color expansion, element-layered palettes and chain lightning** (ADR 0258).
       - **Heat to color**: add a "color vs. white heat" parameter so hits, speed and intensity
         push particles toward brighter saturated hues rather than washing to white.
