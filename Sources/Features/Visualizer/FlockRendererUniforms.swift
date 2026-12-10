@@ -18,6 +18,12 @@ extension FlockRenderer {
         min(share * headroom, 1)
     }
 
+    /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
+    static let fieldPulse: Float = 2
+
+    /// A core's `light` at a field takeover's `pulse`, 0 to 1.
+    static func pulsed(_ light: Float, pulse: Float) -> Float { light * (1 + fieldPulse * pulse) }
+
     /// The orbs and the uniforms for a step of `dt` drawn into a `width` by `height` target.
     func makeUniforms(
         _ heard: LiveFeatures, dt: Float, headroom: Float, width: Int, height: Int
@@ -90,6 +96,8 @@ extension FlockRenderer {
             events.startBurst(size: direction.burst)
             events.startComet(size: direction.comet)
             events.startShock(at: orbs.orbs[0].position, size: direction.shock)
+            events.startPart(size: direction.field.part)
+            events.startBurst(size: direction.field.shake)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
@@ -187,7 +195,8 @@ extension FlockRenderer {
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
                 t.float(.centerPull) * loose),
             orbLook: SIMD4(
-                t.float(.coreLight) * drawsOrbs, t.float(.coreSize),
+                Self.pulsed(t.float(.coreLight) * drawsOrbs, pulse: direction?.field.pulse ?? 0),
+                t.float(.coreSize),
                 t.float(.haloLight) * drawsOrbs, t.float(.haloReach)),
             burst: SIMD4(
                 t.float(.ringLight) * drawsOrbs, t.float(.ringTravel), t.float(.ringWidth),
@@ -237,7 +246,9 @@ extension FlockRenderer {
             reach: SIMD4(
                 Self.sphereRadius * ambience.reach, ambience.cloudSeconds, ambience.tracerLength,
                 ambience.tracerReach),
-            trail: SIMD4(ambience.trail, t.float(.trailSpeed), ambience.trailSpread, 0),
+            trail: SIMD4(
+                ambience.trail, t.float(.trailSpeed) * ambience.trailEndScale,
+                ambience.trailSpread, 0),
             tracer: SIMD4(
                 Self.tracerShare(look), ambience.white, Ambience.colored,
                 direction?.melodyHue ?? 0),

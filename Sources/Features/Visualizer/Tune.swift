@@ -34,6 +34,7 @@ enum Tune: String, CaseIterable {
         calmLightCeiling
     case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor, melodyOrder
     case sway, pianoNotes
+    case ambientVariety, fieldTakeovers, fieldExcitement
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
@@ -41,7 +42,7 @@ enum Tune: String, CaseIterable {
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
-    case darkTrails
+    case darkTrails, trailVariety, trailBias
     // The orbs' light and lens.
     case coreLight, coreSize, coreWhite, haloLight, haloReach, ringLight, ringWidth, ringTravel
     case ringRays, lensStrength, lensReach, lensTwist
@@ -296,6 +297,11 @@ enum Tune: String, CaseIterable {
         case .ambientWind: Self.number("Calm haze drift", .director, 0...4, 1.2, "1/s")
         case .hazeLayers: Self.number("Haze layers", .director, 1...6, 3)
         case .hazeBanks: Self.number("Haze banks", .director, 0...3, 1.5)
+        // How much calm tracks differ from each other, and the medium and fast tracks' field
+        // takeovers (ADR 0257).
+        case .ambientVariety: Self.number("Calm variety", .director, 0...1, 1)
+        case .fieldTakeovers: Self.number("Field takeovers", .director, 0...2, 1)
+        case .fieldExcitement: Self.number("Field excitement", .director, 0...2, 1)
         case .ambientHold: Self.number("Calm look's longest hold", .director, 20...600, 210, "s")
         case .ambientFade: Self.number("Calm look's crossfade", .director, 2...60, 30, "s")
         case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)
@@ -357,6 +363,9 @@ enum Tune: String, CaseIterable {
         // The ceiling on white and what keeps the trails from filling the frame (ADR 0252).
         case .tailFade: Self.number("Tails fade when full", .particles, 0...6, 3, "stops")
         case .darkTrails: Self.number("Dark trails", .particles, 0...1, 0.35)
+        // How far each track's trails differ from the old split, and where they lean (ADR 0257).
+        case .trailVariety: Self.number("Trail variety", .particles, 0...1, 1)
+        case .trailBias: Self.number("Trail bias", .particles, -1...1, 0)
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
         case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 3.19)

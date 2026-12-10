@@ -56,6 +56,8 @@ struct LookDirector {
     private var paletteSeconds: Float = 2
     private var heldPalette: Palette?
     private(set) var geometry = Geometry()
+    /// How the track's calm formations are weighed against each other (ADR 0257).
+    var ambient = AmbientVariety(seed: 1)
 
     /// The shape now, partway through a change.
     var shape: LookShape {
@@ -110,6 +112,7 @@ struct LookDirector {
         takeover allowed: Bool? = nil, random: inout SeededRandom
     ) -> Look {
         let now = shape
+        let ambient = self.ambient
         // A palette still easing keeps the one it eases to, so no color jumps.
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
         fromShape = now
@@ -130,7 +133,7 @@ struct LookDirector {
             next.formation = Self.pick(
                 Formation.framing, avoiding: [look.formation, lastFormation] + avoided,
                 random: &random
-            ) { Self.weight($0, traits) }
+            ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
             next.camera = .orbit
         case .drift:
             switch Int(random.next() * 6) {
@@ -138,7 +141,7 @@ struct LookDirector {
                 next.formation = Self.pick(
                     Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
                     random: &random
-                ) { Self.weight($0, traits) }
+                ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
             case 2: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
             case 3: next.camera = pickCamera(traits, &random)
             case 4: next.law = pickLaw(traits, &random)
@@ -159,7 +162,7 @@ struct LookDirector {
                     Formation.picks,
                     avoiding: [look.formation, lastFormation] + avoided + trackAvoid,
                     random: &random
-                ) { Self.weight($0, traits) }
+                ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)

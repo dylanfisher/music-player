@@ -35,7 +35,8 @@ extension FlockRenderer {
         let ambience = direction?.ambience ?? self.ambience
         ceilingFrame = lightCeiling.step(
             dt: dt, white: whiteCount.white, trails: whiteCount.trails,
-            ceiling: tuning.float(.whiteCeiling), tailFade: tuning.float(.tailFade))
+            ceiling: tuning.float(.whiteCeiling),
+            tailFade: tuning.float(.tailFade) * ambience.tailFadeScale)
         uniforms.ceiling.x = ceilingFrame.trails
         uniforms.ceiling.y = ceilingFrame.picture
         uniforms.ceiling.w = ambience.darkShare * ceilingFrame.fullness

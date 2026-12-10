@@ -29,6 +29,8 @@ struct Director {
     private(set) var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
     private(set) var ambience = Ambience(seed: 1)
+    /// The sand, cloud, fog or haze a medium or fast track sometimes takes over with (ADR 0257).
+    private(set) var field = FieldTakeover(seed: 1)
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private var cuts = CameraCuts(seed: 1)
     private(set) var melody = Melody()
@@ -139,6 +141,7 @@ struct Director {
     init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
         random = SeededRandom(seed: seed)
         ambience = Ambience(seed: seed)
+        field = FieldTakeover(seed: seed)
         cuts = CameraCuts(seed: seed)
         sleep = IdleSleep(seed: seed)
         self.log = log
@@ -157,6 +160,7 @@ struct Director {
         if let seed {
             random = SeededRandom(seed: seed)
             ambience.reseed(seed)
+            field.reseed(seed)
             cuts.reseed(seed)
         }
         intensity.startTrack()
@@ -627,7 +631,7 @@ struct Director {
 
         // What the dynamics read: the swell, or after a comeback the fast intensity.
         drive = intensity.swell + (max(fast, intensity.swell) - intensity.swell) * comeback
-        let pace = character.paceScale
+        let pace = character.paceScale * ambience.frame.pace
 
         // The drift.
         let quiet: Float = cues.isBreakdown ? 0.4 : 1
@@ -728,6 +732,7 @@ struct Director {
         let rawSpread = clamped(
             .spread,
             base.float(.spread) + shaped.spread + spreadShift.value + loosen.value
+                + ambience.frame.spread
                 + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
                 - Self.buildGather * build.value + Self.swellSpread * swell
                 + Self.windDownSpread * wind)
@@ -783,8 +788,16 @@ struct Director {
         // `calmLight`: the owner wants it to lean bright.
         // The calm lift and the ambience's together are capped, since a frame that never
         // reaches its lit share would hold the ambience's at its most.
+        let excited = field.step(
+            FieldTakeover.Moment(
+                beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
+                calm: shown.calm, drive: drive, hardness: shown.hardness, isIdle: isIdle, dt: dt),
+            chance: base.float(.fieldTakeovers), excitement: base.float(.fieldExcitement))
+        if let text = excited.note { note(text) }
+        direction.field = excited.frame
         direction.ambience = ambience.step(
-            dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base)
+            dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
+            field: excited.frame)
         direction.orbitSpeed = clamped(
             .orbitSpeed,
             base.float(.orbitSpeed) * octaves(10, 1.2) * pace * direction.ambience.orbitSpeed)
@@ -850,6 +863,7 @@ struct Director {
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil
     ) {
+        looks.ambient = ambience.variety
         looks.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), random: &random)

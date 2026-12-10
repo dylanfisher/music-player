@@ -91,6 +91,16 @@ struct FlockEvents {
         burst = (0, size)
     }
 
+    /// Starts a shock at a random place near the center, which parts the particles there:
+    /// what a kick does inside a field takeover (ADR 0257). `size` as for `startShock`.
+    mutating func startPart(size: Float) {
+        guard size > 0 else { return }
+        place(
+            RunningShock(
+                center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
+                isBurst: false))
+    }
+
     /// Starts a comet across the volume through a point near the center, in a random
     /// direction; `size` scales its kick and, up to 1, its light.
     mutating func startComet(size: Float) {

@@ -325,6 +325,23 @@ extension Tune {
             "The most of the trailing particles that draw dark, cutting thin black lines into "
                 + "the lit trails. It comes in as the trails fill the frame and wanders; 0 "
                 + "turns it off."
+        case .trailVariety:
+            "How far each track's trails differ from the old split of full trails for calm "
+                + "music and none for the rest. At 1 a calm track sometimes has none and a fast "
+                + "one sometimes thin trails; 0 is the old split."
+        case .trailBias:
+            "Moves every track's trail level, down at -1 so more tracks have none and up at 1 so "
+                + "more have full trails, on top of the calm's lean and the track's own appetite."
+        case .ambientVariety:
+            "How far calm tracks differ from each other in how hard the haze pushes and the "
+                + "formations pull, their spread, pace and how loose their shapes are. 0 gives "
+                + "all of them the same."
+        case .fieldTakeovers:
+            "How often medium and fast music brings in a sand, cloud, fog or haze for a few "
+                + "phrases, on a phrase's downbeat. 0 turns it off."
+        case .fieldExcitement:
+            "How hard the beat excites a field takeover: the cores pulse, kicks part the "
+                + "particles and bars shake them. 0 leaves the field still."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

@@ -62,6 +62,11 @@ struct Ambience {
         var trailStart: Float = 0
         var trailSeconds: Float = 4
         var trailSpread: Float = 2
+        /// What the speed the trails end at and the tails' fade (ADR 0252) are multiplied by,
+        /// and the trail level the gradation gave, 0 to 1 (ADR 0257).
+        var trailEndScale: Float = 1
+        var tailFadeScale: Float = 1
+        var trailLevel: Float = 1
         /// The share of the trailing particles that draw dark at a frame full of trails
         /// (ADR 0252).
         var darkShare: Float = 0
@@ -82,6 +87,9 @@ struct Ambience {
         var orbitSpeed: Float = 1
         /// Gentle elevation drift speed in radians per second, wandering freely across 360°.
         var elevationSpeed: Float = 0
+        /// What a calm track's own spread and pace add and multiply (ADR 0257).
+        var spread: Float = 0
+        var pace: Float = 1
     }
 
     /// Each value that wanders, one wanderer each.
@@ -158,6 +166,9 @@ struct Ambience {
     static let stillAt: ClosedRange<Float> = -0.4...0.2
     /// Calm camera orbit speed wander: octaves of swing around a mild lift, plus the peak
     /// gentle elevation drift as a share of base orbit speed (ADR 0256).
+    /// The push a field takeover's haze has at full weight, against the calm's resting push and
+    /// full push (ADR 0257).
+    static let fieldPush: Float = 0.8
     static let calmOrbitOctaves: Float = 1.5
     static let calmOrbitLift: Float = 0.35
     static let elevationDriftShare: Float = 0.35
@@ -172,6 +183,9 @@ struct Ambience {
     private var phases2: [Float] = []
     private var seconds: Float = 0
     private var trailRamp: Float = 0
+    private var gradation: TrailGradation
+    /// How this track differs from other calm ones (ADR 0257).
+    private(set) var variety: AmbientVariety
     /// The wanderers' values when the last track's seed gave way, which a new one's take over
     /// from by `reseeded`, 0 to 1.
     private var old: [Float]?
@@ -179,6 +193,8 @@ struct Ambience {
 
     init(seed: UInt32) {
         (rates, rates2, phases, phases2) = Self.wanderers(seed)
+        gradation = TrailGradation(seed: seed)
+        variety = AmbientVariety(seed: seed)
     }
 
     /// The wanderers' rates and phases for `seed`.
@@ -202,6 +218,8 @@ struct Ambience {
     mutating func reseed(_ seed: UInt32) {
         old = Wander.allCases.map(wander)
         (rates, rates2, phases, phases2) = Self.wanderers(seed)
+        gradation.reseed(seed)
+        variety.reseed(seed)
         reseeded = 0
     }
 
@@ -232,7 +250,8 @@ struct Ambience {
     /// The frame for a step of `dt` with the track's `calm` as shown, the directed top speed,
     /// the `lit` share of the frame the GPU last counted, and the panel's values.
     mutating func step(
-        dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues
+        dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues,
+        field: FieldTakeover.Frame = .none
     ) -> Frame {
         seconds += dt
         reseeded = min(reseeded + dt / Self.reseedSeconds, 1)
@@ -240,6 +259,13 @@ struct Ambience {
         func w(_ value: Wander) -> Float { depth * wander(value) }
         func share(_ seconds: Float) -> Float { SongCues.share(dt, seconds) }
         let gate = TrackCharacter.smooth(calm, Self.calmRange)
+        // A field takeover brings the haze's forces to music that isn't calm (ADR 0257).
+        let take = field.weight
+        let profile = field.profile
+        let hazed = max(gate, take)
+        gradation.step(dt: dt)
+        variety.step(dt: dt, amount: base.float(.ambientVariety))
+        let temper = variety.shown
         let target = base.float(.litShare)
 
         // The push that keeps the frame lit, slowly, and only for calm music.
@@ -256,7 +282,10 @@ struct Ambience {
         }
         let sparse = lit.map { min(max((target - $0) / max(target, 1e-3), 0), 1) } ?? 0
         frame.sparse += (sparse - frame.sparse) * share(Self.sparseSeconds)
-        let push = gate * (Self.restingPush + (1 - Self.restingPush) * frame.fill)
+        let push =
+            max(
+                gate * (Self.restingPush + (1 - Self.restingPush) * frame.fill),
+                take * Self.fieldPush * profile.steer)
 
         // The haze: layers that drift past each other, stacked square to the wind, and a
         // cloud's large curl, the way and the count turning over minutes.
@@ -268,14 +297,17 @@ struct Ambience {
         let turn = Float.pi * w(.layerAngle)
         frame.windAxis = wind
         frame.layerAxis = cos(turn) * side + sin(turn) * over
-        frame.steer = base.float(.ambientWind) * push * exp2(0.4 * w(.steer))
+        frame.steer = base.float(.ambientWind) * push * exp2(0.4 * w(.steer)) * temper.push
         frame.windSpeed = topSpeed * (0.8 + 0.2 * w(.windStrength))
-        frame.layers = min(max(base.float(.hazeLayers) * exp2(0.6 * w(.layers)), 1), 8)
+        frame.layers = min(
+            max(
+                base.float(.hazeLayers) * exp2(0.6 * w(.layers))
+                    * (1 + take * (profile.layers - 1)), 1), 8)
         let slide = 0.05 * exp2(0.8 * w(.layerSpeed)) * dt
         frame.layerPhase += SIMD2(slide, -0.7 * slide)
         frame.layerPhase -= (frame.layerPhase / (2 * .pi)).rounded(.down) * 2 * .pi
-        frame.cloud = 0.5 + 0.4 * w(.cloud)
-        frame.cloudScale = 0.8 * exp2(0.5 * w(.cloudScale))
+        frame.cloud = 0.5 + 0.4 * w(.cloud) + take * (profile.cloud - 0.5)
+        frame.cloudScale = 0.8 * exp2(0.5 * w(.cloudScale)) * (1 + take * (profile.cloud - 0.5))
         frame.cloudSeconds += dt * 0.3
         // The banks: a few cells across the sphere, sliding at a share of the calm top speed,
         // each wave its own way, so fronts form and dissolve.
@@ -283,34 +315,42 @@ struct Ambience {
         let loosened = Self.loosened(sparse: frame.sparse)
         frame.mirror =
             1 - gate * TrackCharacter.smooth(frame.sparse, Self.bankSparse...Self.bankEmpty)
-        frame.bank = base.float(.hazeBanks) * exp2(0.5 * w(.bank)) * loosened
-        frame.bankScale = Self.bankWaves * exp2(0.4 * w(.bankScale))
+        frame.bank =
+            base.float(.hazeBanks) * exp2(0.5 * w(.bank)) * loosened * temper.pull
+            * (1 + take * (profile.bank - 1))
+        frame.bankScale =
+            Self.bankWaves * exp2(0.4 * w(.bankScale)) * (1 + take * (profile.bankScale - 1))
         frame.bankLevel = 0.15 * w(.bankLevel)
         let bankSlide =
             Self.bankSlide * topSpeed * frame.bankScale * exp2(0.6 * w(.bankSlide)) * dt
         frame.bankPhase += bankSlide * Self.bankRates
         frame.bankPhase -= (frame.bankPhase / (2 * .pi)).rounded(.down) * 2 * .pi
-        let banked = gate * min(base.float(.hazeBanks), 1) * loosened
+        let banked = hazed * min(base.float(.hazeBanks), 1) * loosened
         frame.settle = 1 + (Self.bankSettle - 1) * banked
         frame.separation = 1 - Self.bankParting * banked
-        frame.white = Self.calmWhite * gate
-        frame.reach = 1 + Self.widest * gate * frame.fill
+        frame.white = Self.calmWhite * max(gate, take * profile.white)
+        frame.reach = 1 + Self.widest * gate * frame.fill * min(temper.push, 1.5)
         frame.distance = 1 - Self.closer * gate * frame.fill
         frame.formationPull =
-            (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull))
+            min((1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull)) * temper.pull, 1.3)
         frame.light = exp2(Self.sparseLight * gate * max(frame.sparse, frame.fill))
 
         // Slow trails come in while the flock is slower than the speed they end at.
-        let slow =
-            1
-            - TrackCharacter.smooth(
-                topSpeed, 0.6 * base.float(.trailSpeed)...base.float(.trailSpeed))
+        // The gradation (ADR 0257) sets how much trail the track has, what speed it ends at,
+        // how long it lasts and how thick it is.
+        let graded = gradation.frame(calm: calm, wander: wander(.trail), base: base)
+        let end = base.float(.trailSpeed) * graded.endSpeed
+        let slow = 1 - TrackCharacter.smooth(topSpeed, 0.6 * end...end)
         trailRamp += (slow - trailRamp) * share(slow > trailRamp ? Self.trailRise : Self.trailFall)
-        frame.trail = Self.trailLight * trailRamp * exp2(0.5 * w(.trail))
-        frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare))
-        frame.trailSeconds = base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds))
+        frame.trail = Self.trailLight * trailRamp * exp2(0.5 * w(.trail)) * graded.weight
+        frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare)) * graded.share
+        frame.trailSeconds =
+            base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds)) * graded.seconds
         frame.trailSpread = 2 + 1.5 * w(.trailSpread)
-        frame.darkShare = base.float(.darkTrails) * (0.6 + 0.4 * w(.darkShare))
+        frame.darkShare = base.float(.darkTrails) * (0.6 + 0.4 * w(.darkShare)) * graded.dark
+        frame.trailEndScale = graded.endSpeed
+        frame.tailFadeScale = graded.fade
+        frame.trailLevel = graded.level
         frame.trailStart += dt / Self.trailTurnSeconds * (0.6 + 0.4 * w(.trailTurn))
         frame.trailStart -= frame.trailStart.rounded(.down)
 
@@ -335,6 +375,8 @@ struct Ambience {
         frame.elevationSpeed =
             base.float(.orbitSpeed) * Self.elevationDriftShare * w(.elevationDrift)
             * (0.4 + 0.6 * gate)
+        frame.spread = gate * temper.spread
+        frame.pace = 1 + gate * (temper.pace - 1)
         return frame
     }
 }

@@ -111,7 +111,11 @@ import simd
     /// Each slow value moves over half an hour and stays in its range; the same seed repeats
     /// the run, another seed doesn't.
     @Test func eachSlowValueWandersInItsRange() {
-        let base = TuningValues()
+        // The old split of trails and the same look for every calm track: the gradation and the
+        // variety have their own tests.
+        var base = TuningValues()
+        base[.trailVariety] = 0
+        base[.ambientVariety] = 0
         func run(seed: UInt32) -> [Ambience.Frame] {
             var ambience = Ambience(seed: seed)
             return (0..<3600).map { _ in
@@ -196,10 +200,13 @@ import simd
 
     /// Hard music leaves no trail and gets no haze; calm music's trails come in slowly.
     @Test func aHardSignalGetsNoTrailAndACalmOneDoes() {
-        let hard = Self.direct(90, source: DirectorTests.hard).frames
+        var old = TuningValues()
+        old[.trailVariety] = 0
+        old[.fieldTakeovers] = 0
+        let hard = Self.direct(90, base: old, source: DirectorTests.hard).frames
         #expect(!hard.contains { $0.direction.ambience.trail > 0 })
         #expect(!hard.dropFirst(Int(10 * Self.fps)).contains { $0.direction.ambience.steer > 0 })
-        let calm = Self.direct(120, source: DirectorTests.ambient).frames
+        let calm = Self.direct(120, base: old, source: DirectorTests.ambient).frames
         let trail = calm.map(\.direction.ambience.trail)
         #expect(trail.last! > 0.3, "\(trail.last!)")
         #expect(zip(trail, trail.dropFirst()).allSatisfy { abs($1 - $0) < 0.01 })
@@ -244,34 +251,43 @@ import simd
 
     /// A slow particle leaves a trail in the trail's picture and a fast one leaves none, and
     /// none is drawn for particles outside the trailing share.
-    @Test func onlySlowChosenParticlesLeaveATrail() throws {
-        func trail(speed: Float, share: Float) throws -> Float {
-            let renderer = try FlockRenderer(
-                device: FlockRenderer.systemDevice(), particleCount: 4096)
-            renderer.tuning[.director] = 0
-            renderer.tuning[.topSpeed] = Double(speed * 1.2)
-            renderer.tuning[.lowestSpeed] = Double(speed)
-            var ambience = Ambience.Frame()
-            ambience.trail = 1
-            ambience.trailShare = share
-            ambience.trailSpread = 0
-            renderer.ambience = ambience
-            let target = try renderer.makeTarget(width: 320, height: 180)
-            let commands = try #require(renderer.makeCommandBuffer())
-            for _ in 0..<30 {
-                renderer.encodeFrame(
-                    into: target, features: FlockRendererTests.quiet, dt: 1 / Self.fps,
-                    headroom: 1, on: commands)
-            }
-            commands.commit()
-            commands.waitUntilCompleted()
-            let pixels = try renderer.readSlowTrails()
-            return pixels.reduce(0, +)
+    /// The light in the slow trails' picture after half a second of a flock at `speed`, with
+    /// the trailing `share` and the trails' end speed multiplied by `endScale`.
+    static func trail(speed: Float, share: Float, endScale: Float = 1) throws -> Float {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.tuning[.director] = 0
+        renderer.tuning[.topSpeed] = Double(speed * 1.2)
+        renderer.tuning[.lowestSpeed] = Double(speed)
+        var ambience = Ambience.Frame()
+        ambience.trail = 1
+        ambience.trailShare = share
+        ambience.trailSpread = 0
+        ambience.trailEndScale = endScale
+        renderer.ambience = ambience
+        let target = try renderer.makeTarget(width: 320, height: 180)
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<30 {
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.quiet, dt: 1 / Self.fps,
+                headroom: 1, on: commands)
         }
-        let slow = try trail(speed: 0.04, share: 1)
+        commands.commit()
+        commands.waitUntilCompleted()
+        return try renderer.readSlowTrails().reduce(0, +)
+    }
+
+    @Test func onlySlowChosenParticlesLeaveATrail() throws {
+        let slow = try Self.trail(speed: 0.04, share: 1)
         #expect(slow > 1, "a slow flock's trails hold \(slow)")
-        #expect(try trail(speed: 0.6, share: 1) == 0)
-        #expect(try trail(speed: 0.04, share: 0) == 0)
+        #expect(try Self.trail(speed: 0.6, share: 1) == 0)
+        #expect(try Self.trail(speed: 0.04, share: 0) == 0)
+    }
+
+    /// A trail end speed the director lifts (ADR 0257) lets a fast flock leave trails too.
+    @Test func aLiftedEndSpeedLetsAFastFlockLeaveATrail() throws {
+        #expect(try Self.trail(speed: 0.6, share: 1, endScale: 1) == 0)
+        #expect(try Self.trail(speed: 0.6, share: 1, endScale: 8) > 1)
     }
 
     /// A change of the particle count leaves none of the old particles' trails in the picture.

@@ -1,0 +1,160 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Visualizer
+
+/// The field takeovers of medium and fast music and their beat-locked excitement (ADR 0257).
+@Suite struct FieldTakeoverTests {
+    static let dt: Float = 1 / 60
+    static let beat: Float = 60.0 / 138
+
+    /// Runs `takeover` over `beats` beats of music that isn't calm, returning each beat's frame.
+    static func run(
+        _ takeover: inout FieldTakeover, beats: Int, calm: Float = 0.05, drive: Float = 0.8,
+        chance: Float = 1, excitement: Float = 1
+    ) -> [(beat: Int, frame: FieldTakeover.Frame, note: String?)] {
+        var out: [(Int, FieldTakeover.Frame, String?)] = []
+        let steps = Int(beat / dt)
+        for count in 0..<beats {
+            for step in 0..<steps {
+                let result = takeover.step(
+                    FieldTakeover.Moment(
+                        beatBegan: step == 0, beats: count, phraseBeats: 16, beatSeconds: beat,
+                        calm: calm, drive: drive, hardness: 0.7, isIdle: false, dt: dt),
+                    chance: chance, excitement: excitement)
+                if step == 0 || step == steps - 1 || result.note != nil {
+                    out.append((count, result.frame, result.note))
+                }
+            }
+        }
+        return out
+    }
+
+    /// A takeover starts only on a phrase's downbeat, lasts a whole number of phrases, and the
+    /// weight comes in and goes out smoothly.
+    @Test func aTakeoverStartsAndEndsOnPhraseDownbeats() {
+        var takeover = FieldTakeover(seed: 5)
+        let run = Self.run(&takeover, beats: 16 * 60)
+        let starts = run.filter { $0.note?.hasPrefix("field takeover:") == true }
+        let ends = run.filter { $0.note == "field takeover ends" }
+        #expect(starts.count >= 3, "\(starts.count) takeovers in 60 phrases")
+        #expect(starts.allSatisfy { $0.beat % 16 == 0 } && ends.allSatisfy { $0.beat % 16 == 0 })
+        let weights = run.map(\.frame.weight)
+        #expect(weights.max()! > 0.95 && weights.min()! == 0)
+        #expect(zip(weights, weights.dropFirst()).allSatisfy { abs($1 - $0) < 0.6 })
+        for (start, end) in zip(starts, ends) {
+            let phrases = (end.beat - start.beat) / 16
+            #expect((1...3).contains(phrases), "\(phrases) phrases")
+        }
+        // They rest between: no start within two phrases of an end.
+        for end in ends {
+            #expect(!starts.contains { $0.beat > end.beat && $0.beat - end.beat <= 16 * 2 })
+        }
+    }
+
+    /// Calm music, a quiet part and a panel at zero get no takeover; the same seed repeats.
+    @Test func calmQuietOrSwitchedOffMusicGetsNone() {
+        func peak(calm: Float, drive: Float, chance: Float) -> Float {
+            var takeover = FieldTakeover(seed: 5)
+            return Self.run(
+                &takeover, beats: 16 * 60, calm: calm, drive: drive, chance: chance
+            ).map(\.frame.weight).max()!
+        }
+        #expect(peak(calm: 0.95, drive: 0.8, chance: 1) == 0)
+        #expect(peak(calm: 0.05, drive: 0.1, chance: 1) == 0)
+        #expect(peak(calm: 0.05, drive: 0.8, chance: 0) == 0)
+        var again = FieldTakeover(seed: 5)
+        var first = FieldTakeover(seed: 5)
+        #expect(
+            Self.run(&first, beats: 400).map(\.frame) == Self.run(&again, beats: 400).map(\.frame))
+    }
+
+    /// Inside a takeover each beat pulses the cores and parts the particles, each bar shakes
+    /// them and the opening is the largest; outside one nothing fires.
+    @Test func theBeatExcitesTheField() {
+        var takeover = FieldTakeover(seed: 5)
+        let run = Self.run(&takeover, beats: 16 * 60)
+        let inside = run.filter { $0.frame.weight > 0.9 }
+        #expect(inside.contains { $0.frame.part > 0 } && inside.contains { $0.frame.pulse > 0.3 })
+        let shakes = inside.filter { $0.frame.shake > 0 }
+        #expect(!shakes.isEmpty && shakes.allSatisfy { $0.beat % 4 == 0 })
+        let opening = run.filter { $0.note?.hasPrefix("field takeover:") == true }
+        #expect(opening.allSatisfy { $0.frame.shake >= FieldTakeover.openSize * 0.99 })
+        #expect(
+            run.filter { $0.frame.weight == 0 }.allSatisfy {
+                $0.frame.part == 0 && $0.frame.shake == 0 && $0.frame.pulse < 0.01
+            })
+        var still = FieldTakeover(seed: 5)
+        let quiet = Self.run(&still, beats: 16 * 60, excitement: 0)
+        #expect(quiet.allSatisfy { $0.frame.part == 0 && $0.frame.shake == 0 })
+    }
+
+    /// A takeover brings the calm's haze to music that isn't calm: the haze steers, banks
+    /// and whitens at full weight, differently for each kind, and not at weight 0.
+    @Test func aTakeoverBringsTheHazeToFastMusic() {
+        let base = TuningValues()
+        func settled(_ kind: FieldTakeover.Kind, weight: Float) -> Ambience.Frame {
+            var ambience = Ambience(seed: 4)
+            var field = FieldTakeover.Frame()
+            field.weight = weight
+            field.kind = kind
+            var frame = Ambience.Frame()
+            for _ in 0..<200 {
+                frame = ambience.step(
+                    dt: 0.5, calm: 0, topSpeed: 0.5, lit: 0.9, base: base, field: field)
+            }
+            return frame
+        }
+        #expect(settled(.haze, weight: 0).steer == 0 && settled(.haze, weight: 0).white == 0)
+        let fog = settled(.fog, weight: 1)
+        let sand = settled(.sand, weight: 1)
+        let cloud = settled(.cloud, weight: 1)
+        #expect(fog.steer > 0.5 && fog.bank > 0 && fog.white > 0.4)
+        #expect(sand.bank > fog.bank && sand.bankScale > fog.bankScale)
+        #expect(cloud.cloud > fog.cloud && fog.white > sand.white)
+        #expect(fog.settle > 1.5, "the banks hold the flock")
+    }
+
+    /// A parting shock starts at a random place near the center, as a shock at an orb does,
+    /// and none starts for size 0.
+    @Test func aPartingShockStartsAtARandomPlace() {
+        let tuning = TuningValues()
+        var events = FlockEvents()
+        events.advance(dt: 0, tuning: tuning)
+        events.startPart(size: 0)
+        #expect(events.shapes.shocks.allSatisfy { $0 == .none })
+        for _ in 0..<4 { events.startPart(size: 1) }
+        let centers = events.shapes.shocks.filter { $0 != .none }.map(\.center)
+        #expect(centers.count == 4 && Set(centers.map(\.x)).count == 4)
+        #expect(
+            centers.allSatisfy {
+                simd_length(SIMD3($0.x, $0.y, $0.z)) <= tuning.float(.eventAim) + 1e-5
+            })
+    }
+
+    /// The director brings in takeovers on hard music, with excitement on its beats, and none
+    /// on calm music or with the panel at zero.
+    @Test func theDirectorBringsInTakeoversOnHardMusic() {
+        let frames = DirectorTests.run(seconds: 240, source: DirectorTests.hard)
+        let inside = frames.filter { $0.direction.field.weight > 0.9 }
+        #expect(!inside.isEmpty, "no takeover in 240 s of hard music")
+        #expect(frames.contains { $0.direction.field.part > 0 })
+        #expect(frames.contains { $0.direction.field.shake > 0 })
+        #expect(inside.contains { $0.direction.ambience.steer > 0 })
+        var off = TuningValues()
+        off[.fieldTakeovers] = 0
+        let none = DirectorTests.run(seconds: 240, base: off, source: DirectorTests.hard)
+        #expect(none.allSatisfy { $0.direction.field.weight == 0 })
+        let calm = DirectorTests.run(seconds: 240, source: DirectorTests.ambient)
+        #expect(calm.allSatisfy { $0.direction.field.weight == 0 })
+    }
+
+    /// A core is brighter at the top of a field takeover's pulse and as it was at its rest.
+    @Test func theCoresPulse() {
+        #expect(FlockRenderer.pulsed(3, pulse: 0) == 3)
+        #expect(FlockRenderer.pulsed(3, pulse: 1) == 3 * (1 + FlockRenderer.fieldPulse))
+    }
+}

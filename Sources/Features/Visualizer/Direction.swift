@@ -38,6 +38,8 @@ struct Direction: Equatable {
     var look = LookFrame()
     /// The slow forces, trails and tracers (ADR 0248, 99i3).
     var ambience = Ambience.Frame()
+    /// The field takeover's weight, kind and beat-locked excitement (ADR 0257).
+    var field = FieldTakeover.Frame()
     /// The camera's cut and push, and the melody palette's hue, 0 to 1 (ADR 0250).
     var camera = CameraCuts.Frame()
     var melodyHue: Float = 0
