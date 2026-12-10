@@ -365,10 +365,14 @@ extension ShapeLegibilityTests {
 
     /// The particles a torus holds give up most of the swarm's jitter, which would shake them
     /// off their places: with the jitter at its default they sit within 0.1 R (0.07; 0.14 when
-    /// they kept it whole, 0.05 with no jitter). 16384 particles, 240 frames.
-    @Test func theJitterDoesntShakeAHeldShape() throws {
+    /// they kept it whole, 0.05 with no jitter), and at a Shape Share of 1, where they keep
+    /// their separation, too (0.09; 0.17 when the give went with the separation's ease).
+    /// 16384 particles, 240 frames.
+    @Test(arguments: [0.5, 1.0])
+    func theJitterDoesntShakeAHeldShape(share: Double) throws {
         let renderer = try FlockShapeTests.live(.torus, frames: 240, particles: 16384) {
             $0.tuning[.swarmJitter] = TuningValues()[.swarmJitter]
+            $0.tuning[.shapeShare] = share
         }
         let step = try #require(renderer.lastStep)
         let off = FlockShapeTests.offShape(try renderer.readPositions(), step) / step.shapeWeights.z

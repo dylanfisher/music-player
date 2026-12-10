@@ -214,7 +214,9 @@ blur of the two (1.7% of the light nearer one shape than between them).
   and `hardTechnoStaysTightWithoutCollapsing` passes for all 17 formations (shape occupancy
   0.23 to 0.26). The shape test's bound is back at 0.15 R.
 - A held particle also gives up 85% of its other steering (`shapeGive`) as a macro-event's
-  does: under the jitter's default a torus sits 0.07 R off, not 0.14. Its floor speed stays,
+  does, by the shape's weight alone, not the separation's ease, which goes at Shape Share 1:
+  under the jitter's default a torus sits 0.07 R off, not 0.14, and at Shape Share 1 0.09,
+  not 0.17. Its floor speed stays,
   or the strands stop drawing and a helix fills 74% of its silhouette.
 - **Light by crowding:** a held particle's light is multiplied by
   `min(1, cover / (share * 0.12))` (`ShapeKind.light(share:)`), where `cover` is the shape's
