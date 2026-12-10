@@ -14,17 +14,18 @@ import simd
     /// Runs `takeover` over `beats` beats of music that isn't calm, returning each beat's frame.
     static func run(
         _ takeover: inout FieldTakeover, beats: Int, calm: Float = 0.05, drive: Float = 0.8,
-        kicked: Bool = true, chance: Float = 1, excitement: Float = 1
+        kicked: Bool = true, chance: Float = 1, excitement: Float = 1, from first: Int = 0,
+        blocked: Bool = false
     ) -> [(beat: Int, frame: FieldTakeover.Frame, note: String?)] {
         var out: [(Int, FieldTakeover.Frame, String?)] = []
         let steps = Int(beat / dt)
-        for count in 0..<beats {
+        for count in first..<(first + beats) {
             for step in 0..<steps {
                 let result = takeover.step(
                     FieldTakeover.Moment(
                         beatBegan: step == 0, beats: count, phraseBeats: 16, beatSeconds: beat,
                         kicked: kicked, calm: calm, drive: drive, hardness: 0.7, isIdle: false,
-                        dt: dt),
+                        blocked: blocked, dt: dt),
                     chance: chance, excitement: excitement)
                 if step == 0 || step == steps - 1 || result.note != nil {
                     out.append((count, result.frame, result.note))
@@ -72,8 +73,77 @@ import simd
             #expect(inside > 0, "no takeover")
             return Set(beats).sorted()
         }
-        #expect(parts(kicked: true).contains { $0 % 16 != 0 })
-        #expect(parts(kicked: false).allSatisfy { $0 % 16 == 0 })
+        #expect(parts(kicked: true).contains { $0 % Director.barBeats != 0 })
+        let accents = parts(kicked: false)
+        #expect(accents.allSatisfy { $0 % Director.barBeats == 0 })
+        #expect(accents.contains { $0 % 16 != 0 }, "no bar's downbeat inside a phrase parts it")
+    }
+
+    /// Runs `takeover` phrase by phrase from beat `from` until a field is fully in, returning
+    /// the beat after it.
+    static func bringIn(_ takeover: inout FieldTakeover, from first: Int) -> Int {
+        var beat = first
+        while takeover.frame.weight < 0.95 && beat < first + 16 * 200 {
+            _ = run(&takeover, beats: 16, from: beat)
+            beat += 16
+        }
+        return beat
+    }
+
+    /// A seek back with the map puts the beat count before the takeover's start: the field
+    /// goes out over its beats instead of holding until the count comes round again, and so
+    /// does it on a seek the director reports.
+    @Test func aSeekBackEndsATakeover() {
+        var takeover = FieldTakeover(seed: 5)
+        let now = Self.bringIn(&takeover, from: 800)
+        #expect(takeover.frame.weight > 0.9, "never came in")
+        let back = Self.run(&takeover, beats: 6, from: now - 500)
+        #expect(back.last!.frame.weight < 0.3, "the field held at \(back.last!.frame.weight)")
+        #expect(
+            zip(back, back.dropFirst()).allSatisfy { abs($1.frame.weight - $0.frame.weight) < 0.3 })
+        var sought = FieldTakeover(seed: 5)
+        let at = Self.bringIn(&sought, from: 0)
+        sought.sought()
+        let after = Self.run(&sought, beats: 6, from: at + 3)
+        #expect(after.last!.frame.weight < 0.3 && after.first!.frame.weight > 0.8)
+    }
+
+    /// Rule 8: no takeover starts while the director's burst, comet or a gathering blocks it,
+    /// and a takeover in progress parts the field on kicks but doesn't shake it on its bars.
+    @Test func aBlockedStepStartsNoTakeoverAndNoShake() {
+        var blocked = FieldTakeover(seed: 5)
+        let run = Self.run(&blocked, beats: 16 * 60, blocked: true)
+        #expect(run.allSatisfy { $0.frame.weight == 0 && $0.note == nil })
+        var takeover = FieldTakeover(seed: 5)
+        let now = Self.bringIn(&takeover, from: 0)
+        let inside = Self.run(&takeover, beats: 8, from: now - 16 + 1, blocked: true)
+        #expect(inside.contains { $0.frame.part > 0 })
+        #expect(inside.allSatisfy { $0.frame.shake == 0 })
+    }
+
+    /// The director starts no takeover and shakes no field on a burst or comet or within
+    /// `CameraCuts.afterBurstBeats` of a burst (rule 8), as a camera cut doesn't.
+    @Test func theDirectorsTakeoversKeepTheEventCadence() {
+        let frames = DirectorTests.run(seconds: 240, source: DirectorTests.hard)
+        var lastBurst: Int?
+        var opened = 0
+        var shook = 0
+        var near = 0
+        for frame in frames {
+            let event = frame.direction.burst > 0 || frame.direction.comet > 0
+            if frame.direction.burst > 0 { lastBurst = frame.beats }
+            if frame.direction.field.shake >= FieldTakeover.openSize * 0.99 { opened += 1 }
+            guard frame.direction.field.shake > 0 else { continue }
+            shook += 1
+            if event
+                || lastBurst.map({ Float(frame.beats - $0) < CameraCuts.afterBurstBeats })
+                    == true
+            {
+                near += 1
+            }
+        }
+        #expect(opened > 0 && shook > 0, "no takeover to judge")
+        #expect(near == 0, "\(near) of \(shook) shakes on or just after a burst")
     }
 
     /// A change of track eases a field that's in out over its beats, not in one step.
@@ -89,7 +159,7 @@ import simd
         let moment = FieldTakeover.Moment(
             beatBegan: false, beats: 1, phraseBeats: 16, beatSeconds: Self.beat, kicked: false,
             calm: 0.05,
-            drive: 0.8, hardness: 0.7, isIdle: false, dt: Self.dt)
+            drive: 0.8, hardness: 0.7, isIdle: false, blocked: false, dt: Self.dt)
         let first = takeover.step(moment, chance: 1, excitement: 1).frame
         #expect(first.weight > 0.8, "the field was cut to \(first.weight)")
         var frame = first

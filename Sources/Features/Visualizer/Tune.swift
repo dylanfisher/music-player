@@ -46,7 +46,7 @@ enum Tune: String, CaseIterable {
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
-    case darkTrails, trailVariety, trailBias
+    case darkTrails, trailVariety, trailBias, slowTrailLight, slowTrailSpread
     // The orbs' light and lens.
     case coreLight, coreSize, coreWhite, haloLight, haloReach, ringLight, ringWidth, ringTravel
     case ringRays, lensStrength, lensReach, lensTwist
@@ -396,6 +396,9 @@ enum Tune: String, CaseIterable {
         // How far each track's trails differ from the old split, and where they lean (ADR 0257).
         case .trailVariety: Self.number("Trail variety", .particles, 0...1, 1)
         case .trailBias: Self.number("Trail bias", .particles, -1...1, 0)
+        case .slowTrailLight: Self.number("Slow trail light", .particles, 0...2, 0.8)
+        case .slowTrailSpread:
+            Self.number("Slow trail spread", .particles, 0...4, 2, "octaves")
 
         // A core's peak at strength 1, past SDR white so it uses the headroom.
         case .coreLight: Self.number("Core brightness", .orbLight, 0...20, 3.19)

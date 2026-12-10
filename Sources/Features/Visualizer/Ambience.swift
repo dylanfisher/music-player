@@ -147,10 +147,9 @@ struct Ambience {
     /// seed moves no value in one frame.
     static let reseedSeconds: Float = 20
     /// Trails come in over `trailRise` seconds once the flock is slow enough, and go over
-    /// `trailFall`. A trail's light against its particle's.
+    /// `trailFall`.
     static let trailRise: Float = 20
     static let trailFall: Float = 3
-    static let trailLight: Float = 0.8
     /// The fastest the trailing share slides through the particles: once around in this many
     /// seconds.
     static let trailTurnSeconds: Float = 600
@@ -344,11 +343,12 @@ struct Ambience {
         let end = base.float(.trailSpeed) * graded.endSpeed
         let slow = 1 - TrackCharacter.smooth(topSpeed, 0.6 * end...end)
         trailRamp += (slow - trailRamp) * share(slow > trailRamp ? Self.trailRise : Self.trailFall)
-        frame.trail = Self.trailLight * trailRamp * exp2(0.5 * w(.trail)) * graded.weight
+        frame.trail =
+            base.float(.slowTrailLight) * trailRamp * exp2(0.5 * w(.trail)) * graded.weight
         frame.trailShare = base.float(.slowTrails) * (0.6 + 0.4 * w(.trailShare)) * graded.share
         frame.trailSeconds =
             base.float(.slowTrailSeconds) * exp2(0.7 * w(.trailSeconds)) * graded.seconds
-        frame.trailSpread = 2 + 1.5 * w(.trailSpread)
+        frame.trailSpread = base.float(.slowTrailSpread) * (1 + 0.75 * w(.trailSpread))
         frame.darkShare = base.float(.darkTrails) * (0.6 + 0.4 * w(.darkShare)) * graded.dark
         frame.trailEndScale = graded.endSpeed
         frame.tailFadeScale = graded.fade

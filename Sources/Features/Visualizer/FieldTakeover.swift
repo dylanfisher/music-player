@@ -4,7 +4,7 @@ import Foundation
 /// in the calm's pixel field, a sand, a cloud, a fog or a haze, for one to three phrases, using
 /// the haze forces `Ambience` gives calm music. Inside it the beat excites the field: each beat
 /// pulses the orbs' cores, each kick, or bar's downbeat, parts the particles with a shock at a random place, each
-/// bar's downbeat shakes them with a burst, and the takeover's first beat opens with a larger
+/// bar's downbeat shakes them with a burst (none on or just after a director's burst), and the takeover's first beat opens with a larger
 /// one. The events go through `FlockEvents`. Values in, values out: the director gives it each
 /// step's beat and the seed's random.
 struct FieldTakeover {
@@ -85,6 +85,9 @@ struct FieldTakeover {
         var drive: Float
         var hardness: Float
         var isIdle: Bool
+        /// Rule 8: a burst or comet this step, a burst within `CameraCuts.afterBurstBeats`, or
+        /// the flock gathering for a planned event. No takeover starts and no bar shakes then.
+        var blocked: Bool
         var dt: Float
     }
 
@@ -131,6 +134,14 @@ struct FieldTakeover {
 
     var isActive: Bool { active }
 
+    /// A seek: the music under a takeover has gone, so the field goes out over its usual
+    /// beats and the run rests the usual phrases.
+    mutating func sought() {
+        guard active else { return }
+        active = false
+        resting = Self.rest
+    }
+
     /// The frame for `moment`, the panel's `chance` multiplier and `excitement` multiplier of the
     /// beat's events, and a note of what began or ended.
     mutating func step(
@@ -141,6 +152,13 @@ struct FieldTakeover {
         let downbeat =
             moment.beatBegan && moment.beats % moment.phraseBeats == 0 && moment.dt > 0
         var opened = false
+        // A seek back with the map puts the beat before the start, where the phrases counted
+        // would hold the field until the beat came round again.
+        if active && moment.beats < startBeat {
+            active = false
+            resting = Self.rest
+            note = "field takeover ends"
+        }
         if downbeat {
             if active {
                 if moment.beats - startBeat >= phrases * moment.phraseBeats || eligible < 0.5 {
@@ -160,7 +178,9 @@ struct FieldTakeover {
                 let roll = random.next()
                 let kind = pick(moment)
                 let phrases = 1 + min(Int(random.next() * Float(Self.longest)), Self.longest - 1)
-                if roll < odds && moment.drive >= Self.leastDrive && !moment.isIdle {
+                if roll < odds && moment.drive >= Self.leastDrive && !moment.isIdle
+                    && !moment.blocked
+                {
                     active = true
                     opened = true
                     startBeat = moment.beats
@@ -185,10 +205,10 @@ struct FieldTakeover {
             let strength = excitement * frame.weight
             frame.pulse = max(frame.pulse, min(profile.pulse * strength * 1.5, 1))
             // A kick parts the field, and so does a bar's downbeat, an accent without one.
-            if moment.kicked || moment.beats % moment.phraseBeats == 0 {
+            if moment.kicked || moment.beats % Director.barBeats == 0 {
                 frame.part = Self.partSize * profile.part * strength * hard
             }
-            if moment.beats % 4 == 0 {
+            if moment.beats % Director.barBeats == 0 && !moment.blocked {
                 frame.shake = Self.shakeSize * profile.shake * strength * hard
             }
             if opened { frame.shake = max(frame.shake, Self.openSize * excitement) }

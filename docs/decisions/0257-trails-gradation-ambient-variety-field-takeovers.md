@@ -71,12 +71,32 @@ Inside it the beat excites the field, scaled by Field Excitement and the kind's 
   skipped while a director or drop burst runs or starts that step, so it never shrinks or
   restarts one (both land on phrase downbeats); only another shake is replaced.
 
-A parting shock takes only a free shock slot or another parting shock's, never a director or
-drop shock's.
+A parting shock and a shake's shock take only a free shock slot or one of the takeover's own,
+never a director's, drop's or orb's shock; with none free, they are skipped.
+
+The event cadence (rule 8): no takeover starts, and no bar shakes, on a step with a director's
+burst or comet, within `CameraCuts.afterBurstBeats` of a burst, or while the flock gathers for
+a planned event (`build` at `CameraCuts.preparing` or more), the moments a camera cut waits out
+too. The roll, kind and length are still drawn then, so a run repeats from its seed. A kick
+inside a takeover still parts the field, as the spec asks.
+
+A seek ends a takeover: the field goes out over its four beats and the run rests two phrases,
+since the music it came in for is gone. A seek back with the map, which puts the beat count
+before the takeover's start, ends it the same way.
 
 These ride on `Direction.field` (`part`, `shake`, `pulse`), not on `Direction.burst`, so the
 director's burst timing, which the plan and its tests count, doesn't change. New tuning values:
-`trailVariety`, `trailBias`, `ambientVariety`, `fieldTakeovers`, `fieldExcitement`.
+`trailVariety`, `trailBias`, `ambientVariety`, `fieldTakeovers`, `fieldExcitement`. The
+director leaves these five fixed: each scales how far the director's own draws go (the trail
+level's spread, the calm tracks' variety, a takeover's odds and its events' sizes), so moving
+them would wander the wanderers.
+
+Every slow-trail value is a panel row the director moves: Slow Trails (share), Slow Trail
+Length, Trails End at Speed, Tails Fade When Full, Dark Trails, and from the 2026-12-10 review
+Slow Trail Light (a trail's light against its particle's, 0.8, until then a constant) and Slow
+Trail Spread (how many octaves shorter the shortest trail is than the longest, 2, the
+wanderer moving it by up to three quarters of itself). Each shows its marker through
+`Direction.value(of:)`.
 
 ## Consequences
 

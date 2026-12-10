@@ -57,6 +57,9 @@ struct FlockEvents {
         /// A parting shock of a field takeover's kick (ADR 0257), which may only take a free
         /// slot or another parting shock's.
         var isParting = false
+        /// The shock of a field takeover's bar shake, which may only take what a parting shock
+        /// may.
+        var isShake = false
     }
 
     private struct RunningComet {
@@ -96,12 +99,16 @@ struct FlockEvents {
 
     /// Starts the burst of a field takeover's bar (ADR 0257), which shakes the flock but never
     /// replaces a burst the director or a drop has running, nor one starting this step: it
-    /// is skipped then. A running shake of its own is restarted.
+    /// is skipped then. A running shake of its own is restarted. Its shock takes a free slot
+    /// or a takeover's own, never a shock of the director's, a drop's or an orb's, and with
+    /// none it is skipped.
     mutating func startShake(size: Float) {
         guard size > 0 else { return }
         if let burst, !burst.isShake { return }
+        guard let slot = takeoverSlot() else { return }
         let center = randomInBall() * tuning.float(.eventAim)
-        place(RunningShock(center: center, age: 0, size: size, isBurst: true))
+        shocks[slot] = RunningShock(
+            center: center, age: 0, size: size, isBurst: true, isShake: true)
         burst = (0, size, true)
     }
 
@@ -110,16 +117,24 @@ struct FlockEvents {
     /// It takes a free slot or a parting shock's, never a shock of the director's or a drop's.
     mutating func startPart(size: Float) {
         guard size > 0 else { return }
-        let shock = RunningShock(
+        guard let slot = takeoverSlot() else { return }
+        shocks[slot] = RunningShock(
             center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
             isBurst: false, isParting: true)
-        let slot =
-            shocks.firstIndex { $0 == nil }
-            ?? shocks.indices.filter { shocks[$0]!.isParting }.min {
-                left(shocks[$0]!) < left(shocks[$1]!)
-            }
-        guard let slot else { return }
-        shocks[slot] = shock
+    }
+
+    /// A free slot, or else the field takeover's own shock with least left, nil if every slot
+    /// holds someone else's. A loop, so a kick inside a takeover allocates nothing.
+    private func takeoverSlot() -> Int? {
+        var slot: Int?
+        var least = Float.infinity
+        for index in shocks.indices {
+            guard let shock = shocks[index] else { return index }
+            guard shock.isParting || shock.isShake else { continue }
+            let rest = left(shock)
+            if rest < least { (slot, least) = (index, rest) }
+        }
+        return slot
     }
 
     /// Starts a comet across the volume through a point near the center, in a random

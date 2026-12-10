@@ -335,6 +335,12 @@ extension Tune {
         case .trailBias:
             "Moves every track's trail level, down at -1 so more tracks have none and up at 1 so "
                 + "more have full trails, on top of the calm's lean and the track's own appetite. It does nothing at Trail Variety 0, the old split."
+        case .slowTrailLight:
+            "How bright a slow trail is against its particle, before the track's trail level "
+                + "and the wanderer scale it."
+        case .slowTrailSpread:
+            "How many octaves shorter the shortest slow trail is than the longest, around "
+                + "which the spread wanders; 0 gives every trailing particle the same length."
         case .ambientVariety:
             "How far calm tracks differ from each other in how hard the haze pushes and the "
                 + "formations pull, their spread, pace and how loose their shapes are. 0 gives "

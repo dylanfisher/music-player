@@ -217,4 +217,33 @@ import Testing
         let live = try #require(TuningPanelModel.live(.trailSpeed, in: direction))
         #expect(live.value == Double(3 * base.float(.trailSpeed)))
     }
+
+    /// The slow trails' light and the spread between the shortest and longest are panel
+    /// values the director scales, and their rows' markers show what the trails use.
+    @Test func theTrailsLightAndSpreadArePanelValues() {
+        func settled(_ values: TuningValues) -> Ambience.Frame {
+            var ambience = Ambience(seed: 4)
+            var frame = Ambience.Frame()
+            for _ in 0..<200 {
+                frame = ambience.step(dt: 0.5, calm: 1, topSpeed: 0.01, lit: 0.5, base: values)
+            }
+            return frame
+        }
+        var base = TuningValues()
+        base[.trailVariety] = 0
+        let usual = settled(base)
+        #expect(usual.trail > 0.1 && usual.trailSpread > 0.1)
+        var changed = base
+        changed[.slowTrailLight] = 2 * Tune.slowTrailLight.defaultValue
+        changed[.slowTrailSpread] = 2 * Tune.slowTrailSpread.defaultValue
+        let doubled = settled(changed)
+        #expect(abs(doubled.trail / usual.trail - 2) < 1e-3)
+        #expect(abs(doubled.trailSpread / usual.trailSpread - 2) < 1e-3)
+        var direction = Direction(base: changed)
+        #expect(direction.value(of: .slowTrailLight) == changed.float(.slowTrailLight))
+        #expect(direction.value(of: .slowTrailSpread) == changed.float(.slowTrailSpread))
+        direction.ambience = usual
+        #expect(direction.value(of: .slowTrailLight) == usual.trail)
+        #expect(direction.value(of: .slowTrailSpread) == usual.trailSpread)
+    }
 }

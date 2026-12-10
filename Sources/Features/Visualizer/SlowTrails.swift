@@ -25,7 +25,8 @@ extension FlockRenderer {
     /// How long the slow trails take to fade now: the ambience's time, shorter as the trails
     /// fill the frame and as their light goes, and short after a change of track.
     func fadeSeconds(_ ambience: Ambience.Frame) -> Float {
-        let drawn = min(max(ambience.trail / Ambience.trailLight, Self.stoppedFade), 1)
+        let light = max(tuning.float(.slowTrailLight), 1e-3)
+        let drawn = min(max(ambience.trail / light, Self.stoppedFade), 1)
         return flushed(ambience.trailSeconds * ceilingFrame.fade * drawn)
     }
 

@@ -30,7 +30,7 @@ struct Director {
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
     private(set) var ambience = Ambience(seed: 1)
     /// The sand, cloud, fog or haze a medium or fast track sometimes takes over with (ADR 0257).
-    private(set) var field = FieldTakeover(seed: 1)
+    var field = FieldTakeover(seed: 1)
     /// The rare macro-events, where the flock gathers into one shape and lets go, and the
     /// swarm's physics by the kind of part (ADR 0259).
     private(set) var macro = MacroEvents(seed: 1)
@@ -241,6 +241,7 @@ struct Director {
             gridNudge = 0
             restartMelody()
             cuts.endSequence()
+            field.sought()
         }
         var features = live
         if let heard {
@@ -816,15 +817,7 @@ struct Director {
         // `calmLight`: the owner wants it to lean bright.
         // The calm lift and the ambience's together are capped, since a frame that never
         // reaches its lit share would hold the ambience's at its most.
-        let excited = field.step(
-            FieldTakeover.Moment(
-                beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
-                kicked: kicked, calm: shown.calm, drive: drive, hardness: shown.hardness,
-                isIdle: isIdle, dt: dt),
-            chance: macro.isActive ? 0 : base.float(.fieldTakeovers),
-            excitement: base.float(.fieldExcitement))
-        if let text = excited.note { note(text) }
-        direction.field = excited.frame
+        stepField(&direction, began: began, kicked: kicked, beat: beat, dt: dt, base: base)
         // A macro-event's release is the only live burst while it runs, and a drop it ends on
         // brings its own (ADR 0259).
         let outlook =
@@ -884,7 +877,7 @@ struct Director {
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
-            field: excited.frame,
+            field: direction.field,
             trailMoment: TrailGradation.Moment(
                 calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
                 isGestural: gesturalPassage, sectionKind: outlook?.kind))

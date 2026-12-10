@@ -211,7 +211,8 @@ import Testing
     static let comebackWindow = 2.0
     static let comebackValues: Set<Tune> = [.topSpeed, .spread]
     static let trailRows: Set<Tune> = [
-        .slowTrails, .slowTrailSeconds, .trailSpeed, .tailFade, .darkTrails,
+        .slowTrails, .slowTrailSeconds, .trailSpeed, .tailFade, .darkTrails, .slowTrailLight,
+        .slowTrailSpread,
     ]
 
     /// The steepest step of `tune` over `frames`, in spans a frame, outside the comeback's
@@ -247,7 +248,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 32 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 34 + ParameterOrchestrator.specs.count)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
