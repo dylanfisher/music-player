@@ -374,6 +374,9 @@ struct Ambience {
         frame.sway = reach * Self.swayReach * (wave + SIMD4(0, 0, 0, 1)) * SIMD4(1, 1, 1, 0.5)
         frame.orbitSpeed =
             1 + gate * (exp2(Self.calmOrbitOctaves * w(.orbitSpeed) + Self.calmOrbitLift) - 1)
+        // The slow trails lie in the screen, so a faster orbit would smear them across it:
+        // they shorten by as much as the orbit speeds up, and stay crisp.
+        frame.trailSeconds /= max(frame.orbitSpeed, 1)
         frame.elevationSpeed =
             base.float(.orbitSpeed) * Self.elevationDriftShare * w(.elevationDrift)
             * (0.4 + 0.6 * gate)

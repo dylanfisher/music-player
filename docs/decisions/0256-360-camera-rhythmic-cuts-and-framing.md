@@ -100,3 +100,36 @@ an orthonormal 360-degree basis. Future formations (such as phase 99u) only add 
 - Unit tests in `FlockCameraTests`, `CameraCutsTests`, `CameraFramingTests`, `AmbienceTests`,
   and `CutsAndMelodyTests` cover pole crossings, beat-locked sequences, eased tweens, ambient
   orbit speed variation, and shape-aware framing crossfades.
+
+## Fix pass after the 99q review (2026-12-10)
+
+- **The elevation bias follows the sine of the way, not the wrapped way.**
+  `CameraFraming.apply` added `wrapAngle(preferred - elevation) × weight`, which flips from π
+  to -π when the camera is opposite the preferred elevation: a snap of 2π × weight (1.7 rad
+  for `field`) in one frame, with no cut to clear the trails. It now adds
+  `sin(preferred - elevation) × weight`: the same pull near the preference, 0 opposite it, and
+  with a weight under 1 the biased elevation never turns back against the orbit's. A smoothstep
+  taper near the flip, as the review suggested, would also remove the snap but leaves a slope
+  steep enough to turn the camera backwards over the taper's band.
+- **Easing to the overhead view picks its way once.** A look's `above` eased the orbit's
+  elevation by `wrapAngle(π/2 - elevation) × above`, which snaps by 2π × `above` when the
+  camera passes straight under the flock mid-ease. `OverheadView` picks the way to the top
+  while `above` is under `OverheadView.picking` and keeps it until it is back there, and
+  unwraps the orbit's elevation against the last frame's.
+- **Calm section changes turn slowly (rule 6).** Outside hard music a section change still
+  starts an eased tween, but the calm gate (`Ambience.calmRange`) stretches it up to
+  `calmTweenStretch` (10) times as long and cuts its turn to `calmTurn` (0.4) of the way, so a
+  calm track's camera turns at most about 0.5 rad/s instead of whipping at about 11. Music
+  that isn't calm keeps the 0.35–0.75 s tween.
+- **The trails stay crisp while the calm orbit speeds up**, which the first build didn't do:
+  `Ambience.Frame.trailSeconds` is divided by the calm orbit multiplier where it is over 1, so
+  a slow trail spans no more of the orbit than at the orbit's own speed.
+- **A new track and a seek end a running sequence**, easing back to the front view
+  (`CameraCuts.endSequence`). A new track held the last sequence's elevation and distance
+  until the next sequence; after a seek the sequence's beats landed off the bar.
+- **`Frame.tweening` is gone**: nothing but tests read it.
+- **Framing has no panel value, on purpose.** The framing's pull is the formation's own,
+  crossfaded with the look, and scaled by the director's `formationPull`; its strengths
+  (`axisBiasStrength`, `elevationBiasStrength`) stay fixed because 99v2 replaces the bias with
+  shots given relative to the formation's axis, and 99u's views that read. A panel row now
+  would be removed then.

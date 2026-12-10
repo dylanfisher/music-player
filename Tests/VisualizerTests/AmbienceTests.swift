@@ -142,7 +142,10 @@ import simd
         check("cloud", \.cloud, in: 0.1...0.9, moves: 0.3)
         check("formation pull", \.formationPull, in: 0.1...1.3, moves: 0.1)
         check("trail share", \.trailShare, in: 0...base.float(.slowTrails), moves: 0.15)
-        check("trail length", \.trailSeconds, in: (trails / 1.7)...(trails * 1.7), moves: 2)
+        // The wanderer's length, before a faster orbit shortens it.
+        check(
+            "trail length", { $0.trailSeconds * max($0.orbitSpeed, 1) },
+            in: (trails / 1.7)...(trails * 1.7), moves: 2)
         check("trail spread", \.trailSpread, in: 0.5...3.5, moves: 1)
         check("trail start", \.trailStart, in: 0...1, moves: 0.5)
         check("tracer share", \.tracerShare, in: 0.4...2.4, moves: 0.8)
@@ -242,6 +245,25 @@ import simd
         var hard = Ambience(seed: 7)
         let hardFrame = hard.step(dt: dt, calm: 0.1, topSpeed: 0.6, lit: 0.4, base: base)
         #expect(hardFrame.orbitSpeed == 1)
+    }
+
+    /// While the calm orbit speeds up, the slow trails shorten by as much, so a trail spans no
+    /// more of the orbit than it would at the orbit's own speed and stays crisp.
+    @Test func aFasterCalmOrbitShortensTheSlowTrails() {
+        var base = TuningValues()
+        // The gradation's length at 1, so the trail's seconds move only by their wanderer.
+        base[.trailVariety] = 0
+        let longest = base.float(.slowTrailSeconds) * exp2(0.7 * base.float(.slowDrift))
+        var calm = Ambience(seed: 7)
+        var fastest: Float = 0
+        var reach: Float = 0
+        for _ in 0..<(600 * 30) {
+            let frame = calm.step(dt: 1 / 30, calm: 0.9, topSpeed: 0.08, lit: 0.4, base: base)
+            fastest = max(fastest, frame.orbitSpeed)
+            reach = max(reach, frame.trailSeconds * max(frame.orbitSpeed, 1))
+        }
+        #expect(reach <= longest * 1.0001, "a trail spanned \(reach) s of orbit, over \(longest)")
+        #expect(fastest > 1.8, "the calm orbit never sped up: \(fastest)")
     }
 }
 
