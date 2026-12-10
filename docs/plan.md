@@ -476,10 +476,11 @@ audio-reactive formations, with its amendments of 2026-12-10); 99u2 (`LeadVoice`
 `TrackCast` and the focus figure, ADR 0271, rules 12 to 16); 99v0 (understanding a track: the
 reading sheet and the owner's marks, knowing a track as it starts, the deep map, reading by
 kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
-99v's part 2 (song-map cues,
+99v's part 2, now 99v-a to 99v-c with the trackers rebuilt first (song-map cues,
 `returnOf`, song arc, `peakStretches`, `MelodyPath`, and the repeating-riff `RiffDriver`, ADR
-0261); 99v2 (camera choreography and `CameraPlan`, ADR 0268); 99w's part 2 (stereo tap and
-visuals, vocal visuals, ADR 0262); then the full `VisualizerTests` (including `.soak`),
+0261); 99v2 (camera choreography in parts a to e: `CameraRig`, shots and moves, patterns,
+calm paths and `CameraPlan`, ADR 0268; a to d may build earlier, see its Order); 99w2 to 99w4
+(the vocal detector measured and fixed before its visuals, ADR 0262); then the full `VisualizerTests` (including `.soak`),
 `./scripts/check --changed main`, and the Phase 99 retrospective. 99x (`CursorOrb`,
 `PerformanceControls`, `?` key overlay, ADR 0263) and the rest of 99y (`DisplayLayout`,
 `AirPlayRouting`, ADR 0264) are deferred until after the performance passes, because they don't
@@ -508,6 +509,65 @@ XDR display.
   process (identify, plan, review, build, measure) by agents in a fresh context that have not
   read the first pass's findings or plan, only the code and the numbers as they then stand, so
   that it finds what the first missed.
+
+**Where to look first, and how to measure** (from research on 2026-12-10, read against
+Apple's documentation and WWDC sessions; sources in ADR 0251's next amendment). The lane and
+the passes start from this list, each still measured alone and kept only above the set gain.
+Gains marked unknown are unknown.
+
+- **Fix the baseline before any experiment.**
+  - Per-pass times come from `MTLCounterSampleBuffer` timestamps on each pass of the one
+    real command buffer. Today each pass is timed on a command buffer of its own, which
+    removes the overlap: ADR 0251's pass columns sum to about 5.3 ms of a 6.87 ms frame.
+    Apple Silicon samples at stage boundaries and the Intel GPUs between commands, so the
+    timing has both branches.
+  - `FlockPerfTests` is offscreen and sees no present, no compositor and no pacing. On
+    screen, the Metal HUD's log (`MTL_HUD_ENABLED`, `MTL_HUD_LOG_ENABLED`) gives each
+    frame's present interval and GPU time, and Instruments' Metal System Trace gives
+    bandwidth, partial renders and compression warnings. "Present" is in the list of timed
+    passes above and nothing measures it yet.
+  - The matrix adds the scenes where the tile path is off (trails on, the lens on, the
+    scene cap on, sprites, mid-takeover), which ADR 0251 measured at 14 to 22 ms at 2
+    million and which are the real worst cases; the display's native size; full screen
+    against a window; the stats label on and off; a release build for the CPU times.
+  - Name the numbers: the target display's resolution and that it runs at 120 Hz (ADR 0251
+    says 5120 by 2880, this plan says XDR), the ratchet's threshold and percentile, the
+    set gain, and the run-to-run noise they are read against. Add a visualizer GPU row to
+    Performance budgets. 8.33 ms is the GPU's budget only if the frame goes direct to the
+    display.
+  - "A gain there is a gain here" doesn't hold for bandwidth: ADR 0251's own finding was a
+    buffer missing the M1 Max's cache. A gain on `mbp2021` is confirmed on the primary Mac
+    before it is kept, as the lane already says for the budget.
+- **Experiments, most promising first.**
+  1. **Direct to display.** Full screen with an opaque layer and nothing over it skips the
+     compositor's copy, which ADR 0251 blames for missed frames at 5K. The stats label and
+     the still image view sit over the layer and its opacity is never set; whether they
+     force compositing is to be read off the HUD. No risk; first.
+  2. **Halve the tile output.** `tileRaster` writes every pixel of an rgba16Float texture
+     (118 MB at 5K) that the tone pass reads back, and a texture a shader writes isn't
+     compressed. Try RG11B10Float or RGB9E5Float. Risk: banding on faint single-pixel
+     particles; `OnePixelTests` judges.
+  3. **The compute splat again.** ADR 0251 measured 1.5 to 0.7 ms and about 1.5 ms off the
+     frame, and dropped it because the calm haze needed retuning. It is the largest
+     measured gain here; retune the haze under a quality round.
+  4. **`tileLines` merged into the steer pass**, saving a dispatch over 2 million and a
+     second read of 112 MB. Under about 0.5 ms, and it may go the other way; measure both.
+  5. **Half precision** in the steer and tile kernels where positions aren't involved, and
+     fewer threadgroup atomics in `addTileLines`.
+  6. **A 32-bit drawable** (bgr10a2 with PQ). It may cost more than it saves.
+  7. **Pacing.** `CAMetalDisplayLink` behind `#available(macOS 14)`, `MTKView` kept below;
+     the animation stepped by the display's target time, not the callback's;
+     `present(afterMinimumDuration:)`. Fewer missed frames, no GPU time.
+  8. **A guard that keeps the tiles.** The scene cap turns the tile path off, so as a guard
+     it likely makes the worst case worse. Shrink the drawable and let the display scale
+     instead, for the worst scenes only, since it gives up the one crisp pixel.
+  9. **A 3D texture for the grid**, halving the steer pass's samples. Medium risk.
+- **Not worth trying:** MetalFX (spatial wants a clean, anti-aliased picture; temporal needs
+  depth and motion vectors), rasterization rate maps (render passes only; the tile path is
+  compute) and memoryless targets (every target is read later).
+- **The 2015 Mac** always takes the drawn path, and macOS 12 has neither
+  `CAMetalDisplayLink` nor MetalFX. Whether RGB9E5Float can be rendered to on its GPUs
+  wasn't confirmed.
 
 **Quality rounds** (the owner, on 2026-12-10, from a review of this plan). Builders pass
 numeric tests, and most Results say "not known: how it looks". Nothing judges the picture, so
@@ -540,6 +600,36 @@ an index. The owner marks each keep, kill or more of this, with a line of why wh
 The marks are added to the rubric as text, and the kept stills become the critics' reference
 of what good looks like. A round never waits for the marks: it takes whatever is there when
 it starts, and the list of unmarked clips goes in Waiting on the owner.
+
+**What the rounds can and can't see** (from research on 2026-12-10; sources in ADR 0273 and
+under 99t5). The loop above measures less than it claims in three places, and each has a
+numeric replacement, which 99t5 builds.
+
+- **Critics judge stills, and only what a still shows.** Models that read images are weak on
+  fine and overlapping detail, on counting, and on the order of frames in a strip, and a
+  strip at 8 frames a second can't show a strobe at all. Critics are no longer asked about
+  strobing or flicker, whether motion is smooth, whether a change follows the music (they
+  hear nothing), counts, banding on a reduced sheet, or whether two tracks look alike: the
+  scorecard answers those. They keep: does the shape read, the focal point and the dark, a
+  white frame, a blob. They get the full stills at no more than about 1456 px on the long
+  edge, not only the sheet, and score each point on a fixed scale with "cannot tell" allowed.
+- **The judge votes in both orders.** One judge shown one pair in a random order is close to
+  a biased coin when the two differ little, which a fix's before and after do. Each pair goes
+  to fresh agents in both orders, three votes an order. The new one wins only with a
+  majority in both orders; anything else is a tie, and a tie doesn't land. Every round also
+  judges pairs that are the same picture twice and pairs with a planted defect, and reports
+  how often the judge flips. The pair is the same seed and the same moments.
+- **The noise floor first.** The same build rendered twice, and with two seeds, gives how
+  far each scorecard figure and each verdict moves with nothing changed. Bands and wins are
+  read against that.
+- **The refuter shares the critic's blind spots.** It removes noise, not what neither can
+  see. So the stop rule also needs every scorecard figure in its band and the flash test
+  passing, not only two rounds of minor findings.
+- **The owner's marks are pictures, and they are checked.** Kept and killed stills go to the
+  critics as images, both kinds. Each round reports how often the judge agrees with the
+  owner's marks on clips it wasn't shown. Until that passes a bar on 30 to 50 marks, a
+  judge's win lands only with the scorecard also better. A round fails if the corpus's
+  tracks grow more alike (the scorecard's least distance between two tracks falls).
 
 **The build's own upkeep** (the owner, on 2026-12-10). Phase 99 has run about 30 parts with no
 retrospective, and Results stopped giving costs around 99p.
@@ -669,6 +759,32 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
       - Checked at 1 and 2 million particles, in mono and in the hues, with and without
         trails: stills from the front, the side and the back, a recording, and the GPU's
         time against the field without the bust (budget: under 0.5 ms more at 2 million).
+      - **From the research, 2026-12-10: a Roman scan under CC0 exists.** The Musée
+        Saint-Raymond in Toulouse publishes its Roman busts on its own Sketchfab account as
+        "CC0 Public Domain". First choice: the Buste de Septime Sévère, marble, 195-200, Inv.
+        Ra 66 a, 125,481 vertices
+        (sketchfab.com/3d-models/buste-de-septime-severe-b6509b567aad4e99b6c555ff7302a852),
+        a full bust with shoulders and drapery. Alternates: the same museum's Marc Aurèle,
+        Auguste and Trajan; the Rijksmuseum van Oudheden's "Julius Caesar?" and Germanicus;
+        the Cleveland Museum of Art's Claudia Octavia (1925.943) and Vespasian (1929.998),
+        all CC0 in Sketchfab's license field. Ruled out: the British Museum's (CC BY-NC-SA),
+        Cleveland's older uploads (the field says CC BY), the Uffizi's (not downloadable),
+        and re-uploads on Zenodo, whose labels contradict their descriptions. Not verified:
+        the file format of the original upload (a download needs a free login), and SMK's
+        Roman casts on MyMiniFactory. CC0 asks nothing, so the owner's license decision
+        above falls away for these; the bundled asset still needs the owner's yes. Record
+        beside the asset and in the ADR: the object, the museum, the inventory number, "3D
+        scan by IMA Solutions", CC0 1.0, the URL and the date fetched. The Hayes bust is no
+        longer needed.
+      - **Which points, from the research** (line-drawing work: Ohtake et al. 2004, DeCarlo
+        et al. 2003, Cole et al. 2008; named from memory by the researcher, to be read
+        before building). Stored per point: the normal, the two principal curvatures and one
+        principal direction, with the curvature smoothed over a few scales so the marble's
+        scan noise doesn't read as speckle. Ridges and valleys from those give the brow, the
+        nose, the lips and the hair from any side. At run time: the outline, where the
+        normal is square to the view, and suggestive contours, where the curvature along the
+        view crosses zero, which are what make a face read from the front, where the outline
+        says little.
 - [ ] **99t4. Faster loops: the director's own module, per-test timing, a second GPU lane**
       (ADR 0272). The owner, on 2026-12-10. No change to the picture. The test tooling already
       runs only affected targets, skips `.soak` in `--changed`, locks the GPU across worktrees
@@ -745,6 +861,55 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         for each flagged moment; a strip's frames are consecutive; the scorecard flags a
         planted figure outside its band. Measured: the time of each depth of run over the
         corpus, and the first round's baseline.
+      - **Added from the research, 2026-12-10** (see "What the rounds can and can't see").
+        - **A flash test, which fails the run.** On a 64 by 36 grid of relative luminance
+          read back from every frame of the full run: a flash is a pair of opposing changes
+          of 0.10 or more with the darker state under 0.80 (WCAG 2.3.1, the same rule as
+          ITU-R BT.1702). No one-second window may have more than three flashes over more
+          than a quarter of the cells, and the same for saturated red (R/(R+G+B) of 0.8 or
+          more). The run reports the worst window's time. Full screen fills more of the eye
+          than the rule assumes, so the ADR says whether a tenth of the cells is the bound.
+          The strobe and the hit light are tested against it at their panel maxima.
+        - **A motion curve** m(t), the mean absolute change of luminance between consecutive
+          frames on that grid, and from it: the share of the track the picture is stuck (m
+          under a floor for more than a few seconds), jumps (m far over its median with no
+          director event within 100 ms), and flicker (the share of the mean luminance's
+          spectrum between 3 and 30 Hz).
+        - **Picture follows music, as a number.** The peak of the cross-correlation of m(t)
+          with the analysis's onset curve within ±250 ms and its lag, banded near 0 to 100 ms
+          with the picture after the sound; the share of onsets with a motion peak within
+          50 ms and the share of motion peaks with an onset; and the same against another
+          track's onsets as a null, reporting the margin over it. No published measure of
+          this is validated (the nearest, AV-Align, is called the weakest of its kind), so it
+          is a band and an alarm, never a target: with the flash test and the null it can't
+          be won by making everything pulse.
+        - **Descriptors, banded only against collapse:** colorfulness (Hasler and Süsstrunk;
+          take the formula from the paper), luminance entropy, edge density, RMS contrast,
+          dark share, left-right mirror correlation, and the offset of the center of light.
+          The distance between two tracks' vectors of these, and the least such distance
+          over the corpus, is the measure of "two tracks look unlike each other".
+        - **Strips:** beside each 8-frame strip, 8 consecutive frames and a small chart of
+          m(t) around the moment, so a jump shows.
+        - **The noise floor and the judge's controls** are part of the first baseline.
+        - **Clips, in two formats**, through `AVAssetWriter`'s pixel buffer pool and a
+          `CVMetalTextureCache`, never `getBytes`: SDR as H.264 rendered at headroom 1, on
+          every Mac; HDR as HEVC Main10, BT.2020, HLG, 10-bit 4:2:0, the conversion from
+          linear light in a shader of our own. HLG is relative to the scene and needs no
+          mastering metadata, which fits a picture with a relative headroom better than
+          HDR10. The 2015 Mac has no hardware HEVC and encodes in software, slowly, which is
+          acceptable offline. The profile's key is a VideoToolbox constant, so the HDR clip
+          needs the owner's yes to importing VideoToolbox, or the ADR finds the key another
+          way. ProRes 4444 XQ needs macOS 15 and isn't used. The adaptor is deprecated in
+          macOS 27 and its replacement needs macOS 26; with a macOS 12 target it stays.
+        - Sources: [VLMs are blind](https://arxiv.org/html/2407.06581v4),
+          [Claude's vision limits](https://platform.claude.com/docs/en/build-with-claude/vision),
+          [position bias in judges](https://arxiv.org/abs/2406.07791),
+          [WCAG 2.3.1](https://www.w3.org/WAI/WCAG22/Understanding/three-flashes-or-below-threshold.html),
+          [AV-Align](https://arxiv.org/pdf/2309.16429),
+          [aesthetic statistics](https://pmc.ncbi.nlm.nih.gov/articles/PMC4873502),
+          [personal taste from few labels](https://arxiv.org/html/2407.07176v1),
+          [tagging video color](https://developer.apple.com/documentation/avfoundation/tagging-media-with-video-color-information).
+          Several were read as abstracts or snippets only; the ADR says which.
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):
@@ -895,6 +1060,62 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
       - **The director picks them:** over 200 seeds of calm and hard characters, each new shape is
         picked at least once in its intended world and never in the other.
       - `FlockTrackTests` on the hard track and "Breathe": which shapes the director chose and when.
+      **Legibility, amended from the research (2026-12-10)**
+
+      What is known of reading a shape from points with no occlusion: motion is the strongest
+      cue (dots on a turning surface are told from noise in well under a second), fog and
+      color by depth add little alone, and nothing published tests rim light under additive
+      blending. Sources at the end. Changes to the section above:
+
+      - **Even places.** `shapePull` places particles by independent hashes
+        (`fract(number * k)`), which clump like noise, and by angle, not by area: the torus's
+        inner side is about twice as dense as its outer, and the knot is even in its
+        parameter, not along its length. Places come from a low-discrepancy sequence (R2) of
+        the particle's index, mapped evenly by area or by arc length. Check first that the
+        particle's number keeps its bits: if it is a raw index up to 2 million,
+        `fract(number * 1091.3)` has none left in a 32-bit float.
+      - **Light by density, with the share.** Each on-shape particle's light is divided by
+        the share times the count over the shape's projected area, one uniform a shape, so 2
+        million on a thin surface don't stack to white.
+      - **The crossfade is a wipe, not a scatter.** Particles switching at random moments
+        show two shapes at half density, one over the other. The moment each switches comes
+        mostly from where it is (along the axis or the shape's own parameter) with a little
+        of its own number, and each one's own switch is short against the whole fade.
+      - **The depth cue changes: no brighter rim.** An evenly covered additive surface is
+        already brightest at its rim, since the light in a pixel goes as 1 over how squarely
+        the surface faces the eye, so a rim boost adds light where it whites out. Instead:
+        flatten the rim (the light times a mix toward how squarely it faces), light from off
+        the camera's axis so the near and far faces differ, and a mild dimming with
+        distance, which also stops a turning see-through shape from flipping front to back.
+        The normal is worked out in the steer pass and handed to the draw pass as one value.
+        Motion along the surface stays, as the main cue.
+      - **Views that turn.** Looking straight down the axis of a torus or a tunnel gives the
+        best outline and no depth, since its spin is then in the plane of the screen. The
+        views that read are 30° to 45° off the axis, or carry a slow orbit. "A steady camera"
+        in Time on shape means no jump; a slow turn is allowed and wanted. A shape's spin of
+        up to 1.3 rad/s at loud mids may be too fast to read: test it and cap it.
+      - **Tested in depth too.** Overlap with the outline is flat: a ring passes as a torus.
+        Add the frame's change under a small orbit, or the light of the near half against
+        the far half. "Holes dark" is measured against the on-shape light only, since the
+        free share flies through the hole. The tests are built first, as the harness the
+        fixes are measured with.
+      - **Time on shape, two figures.** A viewer knows a formed, turning shape in under a
+        second; forming is what takes time. Report the seconds to form apart from the
+        seconds formed. The 8 beats stand as the floor for a showing.
+      - **Wave 2.** Attractors: the density goes as 1 over the speed, so slow parts go white
+        and fast lobes thin; steer the velocity toward the flow (`a = k(s·f(p) − v)`), even
+        the speed out partly, and keep the step small. Cymatics: particles stall at the
+        plate's still points as well as on its lines, so add a jitter by the plate's motion
+        there, as sand gets; `m == n` gives no figure; lines hold little, so it takes the
+        lowest share. Terrains: random points side-on read as haze; snap one coordinate to
+        rows so ridgelines show.
+      - **Order:** the tests; even places, light by density and Shape Share; the wipe; the
+        normal, the light and the views; time on shape and the director's hold.
+      - Sources: [Hildreth et al. 1995](https://www.vis.caltech.edu/documents/9341/hildreth_95_v35_p117.pdf)
+        (read in full), [3D scatterplots and depth cues](https://arxiv.org/abs/2406.06146),
+        [attractors on the GPU](https://rreusser.github.io/notebooks/strange-attractors-in-webgpu),
+        [Chladni figures](https://github.com/luciopaiva/chladni). The rim, the wipe and the
+        terrain rows are the researcher's reasoning, not published results.
 - [ ] **99u2. A lead voice, one meaning for pitch, a cast for each track, a focal point**
       (ADR 0271). From a review of this plan on 2026-12-10, at the owner's word. It builds what
       rules 12 to 15 need, over the drivers that exist, before 99v and 99w add more.
@@ -940,6 +1161,59 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         over a 10-minute track stay inside the cast; the focus figure holds in its band on a
         calm and a hard signal. `FlockTrackTests` on "C U Soon", "Breathe" and the hard track:
         who led each channel and for how long, the cast, and the focus figure over the track.
+      - **Amended from the research, 2026-12-10.** What studies of matching sound to sight
+        support, and what they don't (sources at the end; most were read as abstracts):
+        - **Pitch is height.** High pitch goes with high up, small and bright, automatically
+          and without training; left to right is weaker and mostly a musician's. Today
+          `PianoKeys.place` puts pitch across the frame and scatters the height by
+          `sin(key * 2.399963)`, so a higher note can sit lower. `PitchMap`'s place rises
+          with pitch, keeps low-left to high-right as its second axis (a rising diagonal),
+          and the scatter becomes a small jitter or depth. `PitchMap` also gives a lightness
+          and a size from the pitch's height: higher is lighter and smaller. Tested: the
+          place's height, the lightness and the size are each monotone in the key.
+        - **Pitch class to hue is a convention.** No mapping of key or note to color holds
+          outside synesthetes, who disagree with each other. The order of fifths stays,
+          because near keys get near hues, and it stops being a panel choice between two
+          orders (rule 14). The ADR says it carries no meaning a viewer will read.
+        - **The home hue comes from the mood, then the key.** What listeners agree on is by
+          way of emotion: faster and major go with lighter, more saturated, yellower colors,
+          slower and minor with darker and bluer, and louder, punchier music with more
+          saturated and redder. So the mode and the tempo set the arc the home hue is in
+          (warm or cool) and its lightness, the energy sets the saturation, and the key and
+          the seed place the hue inside the arc so two tracks of one character differ. The
+          two palettes are the home and a contrast for the peaks. `KeyHue.hue` gives a minor
+          key its relative major's hue, which removes the mode: it keeps it. `Colorist`
+          takes a bright, thin sound toward blue, and the evidence, which is thin, leans the
+          other way (harsh and loud toward red and yellow): judge both by eye before
+          keeping either. Tested: over 200 seeds a fast major character's home hues fall in
+          the warm arc and a slow minor one's in the cool; saturation is monotone in energy.
+        - **The focus figure is three numbers** from the 32 by 18 cells: the Gini index of
+          the cells' light (the one measure of concentration that doesn't change with scale
+          or with the number of cells; "the brightest tenth" was one point on its curve),
+          the dark share as specified, and how compact the light is, the share within a
+          fixed radius of the brightest cell after a 3 by 3 blur, since Gini doesn't know
+          where the light is. Tested: an even field gives 0, one lit cell near 1, doubling
+          the light changes nothing, and clumped and scattered cells with one histogram
+          differ only in compactness. The calm target of 0.8 of the frame lit fights any
+          focus band and comes down.
+        - **Confidences are put on one scale.** The key's is a correlation and the melody's a
+          ratio, so "the most confident" compares unlike numbers. Each driver's confidence is
+          calibrated to one meaning, or the lead is chosen by a fixed order with a floor
+          each; the ADR says which.
+        - **One channel at a time follows the fast events.** The evidence for rule 12 is
+          indirect: by synchrony, viewers bind about one thing at a time, more at slow
+          rates. So of the four channels, only one at a time follows onsets; the others
+          move slowly.
+        - **In six steps:** `PitchMap` with the height; the focus figures, measured and
+          charted only; `LeadVoice` on the hue with rule 13's holds; `TrackCast` and the
+          home hue; the director holding the focus in its band; `LeadVoice` on the other
+          three channels. The first two are independent and change no behavior.
+        - Sources: [Evans and Treisman 2010](https://pmc.ncbi.nlm.nih.gov/articles/PMC2920420),
+          [Spence 2011](https://www.doi.org/10.3758/S13414-010-0073-7),
+          [Palmer et al. 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC3670360),
+          [Whiteford et al. 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6240980) (read in
+          full), [Hurley and Rickard on sparsity](https://ar5iv.arxiv.org/html/0811.4706)
+          (read in full), [Van der Burg et al. 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4476285).
 - [ ] **99v0. Understanding a track: at once, then deeply, then as a score** (ADR 0274). The
       owner, on 2026-12-10: "a distinct step for focusing on refining director behavior:
       overall shape and song structure ahead of time, making sure we identify the first part
@@ -1129,57 +1403,252 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         `MelodyPath`'s target read `PitchMap`. The song's arc opens up inside the track's
         cast, and a return brings back a look from the cast. Add to the Göttsching test: while
         the motif leads, the values it drives follow it past rule 13's bound.
+      - **Amended from the research, 2026-12-10: the trackers aren't what the bullets
+        assume.** Read from the code, though ADR 0261 calls its Part 1 complete:
+        - `Melody` is the strongest of 12 pitch classes folded from a 1024-point FFT, which
+          must lead for 4 s. A drone wins exactly that, which is why it held one C through
+          "Breathe". It has no pitch, no octave and no test that the tune moves.
+        - `SynthMotifTracker`'s motif is the strongest held peak, and its confidence is how
+          tonal the peak is. It finds no cycle and no pitch per step, which the riff needs.
+          Its acid sweep is any prominent partial: a sine lead or a slide reads as a sweep.
+        - `AccentTracker` finds no pattern of 4, 8 or 16 beats, and fires on snares, claps
+          and sibilants.
+        - `BeatClock` locks from low onsets only, so a riff with no kick (the Göttsching
+          track) may never have beats to count its cycle in.
+
+        **In three parts.**
+        - [ ] **99v-a. Structure and the arc** (the first three bullets above). Needs 99v0c
+              and 99v0e, and is built with 99v0e's score where they overlap.
+        - [ ] **99v-b. The trackers**, in `Core/Analysis`, with no GPU, each taking one
+              hop's spectrum so 99v0c runs the same code over a whole file. In this order:
+              - **A melody that follows the tune.** Salience by harmonic summation
+                (Salamon and Gómez): from `StruckNotes`' 4096-point spectrum, the 30 or so
+                strongest peaks, their frequencies corrected, summed with about 8 weighted
+                harmonics into 10-cent bins from 55 Hz to 1.76 kHz, after an equal-loudness
+                weighting, which is what keeps the bass out; peaks joined into contours. A
+                slow mean of each bin's salience (10 to 30 s) is taken off, and a contour
+                still for more than a few beats earns no more, so a drone loses. The
+                confidence is the contour's salience over the frame's, times its motion,
+                times its continuity. The best published systems get 65 to 75% right on
+                mostly sung melodies and fewer on instruments, so it leads only when
+                confident. `Melody` reads it. Tested: a drone and a quieter stepping
+                sawtooth follow the sawtooth; the drone alone is near 0; a bass with a lead
+                above it doesn't report the bass's harmonic.
+              - **The riff's two numbers.** A ring of sixteenth-note steps of the melody's
+                pitch and the chroma over 64 beats, autocorrelated at 1, 2, 3, 4, 6, 8 and
+                16 beats (as REPET does). It reports the figure's length and how often the
+                figure changes, apart: on the Göttsching track "every 4 beats" is likely
+                the change, so the test's "expected 4" names which. Trusted only after three
+                cycles. With no kick it counts in seconds and its onsets seed the clock.
+              - **The acid sweep, from the bass.** No published tracker was found. The
+                bass's pitch from the salience, the levels at its harmonics, and the
+                resonance as the peak of that envelope: a resonance moves across the
+                harmonics while the pitch holds, and a pitch moves them all by one ratio.
+                Its rate is counted in beats. Tested: a sawtooth through a swept filter at
+                one pitch is a sweep; a fixed filter with a gliding pitch isn't; a sine
+                isn't.
+              - **Drums and patterns.** The kick from low-band flux with the sustained bass
+                masked out (a median over time), the hats as now, a snare or clap from a
+                mid body with a 2 to 8 kHz burst together, at low confidence (the snare is
+                the hard one). The accent pattern by folding the hits' strengths by beat
+                modulo 4, 8 and 16, trusted after three cycles. The kick's entrance as four
+                on the floor (6 of the last 8 beats) arriving while a riff or sweep leads.
+                Accuracy on dance music isn't published, so measure it on the corpus.
+        - [ ] **99v-c. The drivers**, into `LeadVoice`: the riff, `MelodyPath`, the sweep,
+              the accents and the surge, as the bullets above say, each leading only after
+              its warm-up. `ElementLayers`' synth layer, which fires on any held tone, reads
+              the new confidences.
+        - Sources: [Salamon et al. 2014](https://www.ee.columbia.edu/~dpwe/pubs/SalGER14-melody.pdf),
+          [Salamon and Gómez 2011](https://www.dafx.de/paper-archive/2011/Papers/14_e.pdf),
+          [REPET](https://users.cs.northwestern.edu/~zra446/doc/Rafii-Pardo%20-%20REpeating%20Pattern%20Extraction%20Technique%20%28REPET%29%20A%20Simple%20Method%20for%20Music-Voice%20Separation%20-%20TALSP%202013.pdf),
+          [FitzGerald 2010](https://www.audiolabs-erlangen.com/resources/aps-w23/papers/2010_FitzGerald_HarmonicPercussiveSep_DAFx.pdf),
+          [Wu et al. 2018](https://musicinformatics.gatech.edu/wp-content_nondefault/uploads/2018/05/Wu-et-al.-2018-A-review-of-automatic-drum-transcription.pdf),
+          all read in full. Costs are the researcher's estimates, to be measured.
 - [ ] **99v2. Camera choreography across the song** (ADR 0268). The owner, on 2026-12-09: "the
       fast cutting camera in techno songs that hits every N beats is really cool ... there's so
       much that can be done with how camera cuts are sequenced and i want this to be a big
       factor in how the orchestrator works. big song-level orchestration of camera cutting has
       a big impact"; and of ambient music, a move "over about 1-2 seconds ... feels too abrupt.
       camera position should move over longer periods of time, like 5, 10, 30 second
-      transition".
-      - **Moves as a vocabulary.** `CameraCuts` grows from two jump patterns and one tween into
-        a small set of moves, each beat-locked:
-        - an instant jump;
-        - a smooth beat-locked rotation (the same every-N-beats rhythm as the jumps, but each
-          move eased over most of the N beats);
-        - a stutter zoom (2 to 4 quick zoom steps on 16th or 8th notes), then back to where it
-          started by a jump or an ease;
-        - a push or pull;
-        - a long drift.
-        A **sequence** strings moves together by a pattern. Examples:
-        - jumps every 4 beats for 16 bars, then smooth rotations creep in until they replace
-          the jumps;
-        - jump, ease, jump, ease;
-        - a stutter, then a snap back;
-        - a quick burst of 4 to 8 jumps as a fill.
-        Patterns are data (a list of steps with move kind, beat length and size), not code per
-        pattern, so new ones are a table entry.
-      - **Chosen by the song, not by the bar.** A `CameraPlan`, beside `SongPlan`, lays out the
-        song's camera from the map: which sequence each section gets, by its kind, intensity
-        and hardness, how it evolves over the song (sparse early, denser toward the top
-        section, a different family after the peak), and where the fills go: at a breakdown,
-        at a change of rhythm after a long stretch without one, before a drop, at a section
-        that returns. Without a map it chooses live, by the same rules, from the section
-        finder. The ADR says how much of the variety is seeded and how much follows the music.
-      - **Hard, medium and calm.**
-        - Hard music gets the full vocabulary.
-        - Medium music gets smooth rotations on the beat and rare jumps at section changes.
-        - Calm music never jumps. Its moves take 5 to 30 s or more, the length drawn per move
-          from the track's character and moved by the director, and the 0.35 to 0.75 s tween
-          is kept only for hard music.
-        - Every rule of the cadence holds: nothing on a burst, comet or planned event, and
-          nothing within `afterBurstBeats` of one, unless the move is part of the drop's own
-          sequence.
-      - **Trails.** A jump clears the trails as today. An ease doesn't, and a stutter zoom keeps
-        them so the zoom smears.
-      - Tested: sequences land on the beat; a calm track's moves are all over 5 s; the plan for
-        a mapped hard track has fills at its breakdowns; the same seed gives the same plan.
-        Run `FlockTrackTests` on Caspa's "Louder" (path in ADR 0255) and "Breathe", and report
-        the count of each move kind per section and the calm moves' length distribution.
-      - **Amended 2026-12-10 (rule 16).** While a shape shows, a jump or a rotation lands on
-        one of that shape's views that read (99u's Legibility), not anywhere on the sphere, and
-        a sequence leaves the shape its time on shape: no fill inside a showing's first 8
-        beats. The camera family comes from the track's cast. Add to the test: the share of a
-        shape's showings whose every jump landed on a listed view.
+      transition". And on 2026-12-10: "the camera choreography plays such a big role in the
+      overall composition and look and feel. i really want to push this and make it engaging
+      and interesting with the song as a whole". Expanded that day, after a review of the code
+      and of outside work, from one part into five and a round of its own.
+
+      **Where it stands.** The camera has no pose of its own. Its view is summed each frame in
+      `FlockRenderer.uniforms` from five places: the orbit's angle and a fixed bob, the look's
+      `above`, `inside` and `push` weights, `CameraFraming`'s bias, `CameraCuts`' offsets and
+      the beat's punch on the field of view. So a jump can't land on a named view: it adds an
+      offset to an orbit that keeps turning. The camera always looks at the center with a fixed
+      up, from 0.7 to 1.3 of one distance: no roll, no looking at anything but the center, no
+      passing through the flock, no move of the lens but the punch. `CameraCuts` draws one of
+      two patterns and one of three lengths by chance at a phrase's downbeat, reacts to the
+      beat it hears instead of the beat it expects, and after each sequence eases back to the
+      same front view in 0.55 s. Nothing knows the song: the first chorus and the last get the
+      same odds. A jump clears the trails, so a sequence that jumps every beat shows a picture
+      without trails for its whole length; nobody has measured what that does to the light.
+
+      **From the research** (sources in ADR 0268; the links are under this part).
+      - **Keyframes, then poses, then curves.** The work on cameras for dance to music
+        (DanceCamera3D, DanceCamAnimator) got steadier, more controllable cameras by splitting
+        the job as animators do: when a keyframe falls, what the camera's pose is there, and
+        which curve joins two keyframes. That is this part's split: the plan says when, a shot
+        says where, a move says how.
+      - **Pace follows pace, and a cut's size follows the change in the music.** audeosynth
+        (SIGGRAPH 2015) cut to significant onsets, not to every beat, and matched the picture's
+        speed and its rate of change to the music's pace and salience. Editors say the same: a
+        cut on every beat tires fast; the strong cuts go to phrases, entrances and drops, and
+        the beats between break the pattern up.
+      - **Early is safe, late is seen.** Picture ahead of sound goes unnoticed up to roughly
+        190 ms, picture behind sound only to roughly 75 ms, and less for drums than for
+        speech. A jump must never land after its beat, and an eased move reads as on the beat
+        when its arrival or its fastest point is on the beat, not its start.
+      - **A cut must change enough to read as a cut.** Film's 30-degree rule: a cut that
+        changes the angle by less than about 30° at the same shot size reads as a glitch. A
+        run of small jumps is a style (the jump cut), to be chosen, not fallen into.
+      - **Motion in layers.** Cinemachine and the demoscene build a camera as a pose, then a
+        damped move toward it, then noise on its rotation for a hand-held feel, then impulses
+        for single hits, each scaled apart.
+      - **Comfort.** Full screen at a wide field of view, long fast turns and rolls give a
+        sense of self-motion that some viewers find sickening. The papers found give no single
+        limit in degrees per second, so the caps here are set by the owner's eye, as panel
+        values.
+
+      **What it fixes or cuts** (prune as you go): the five-way sum becomes one pose; the fixed
+      `0.29 * sin` bob, the return to the front view after every sequence, and the look's
+      separate `inside`, `push` and `above` camera weights go, each becoming a shot or a move;
+      `nudgeAndFlip` and `everyFourBeats` become two rows of the pattern table.
+
+      - [ ] **99v2a. One camera, one pose.** A `CameraRig` owns the whole pose: where the eye
+            is, what it looks at, its roll and its field of view. Everything that moves the
+            camera goes through it, in layers: the shot (a pose given relative to the
+            formation's axis, so "side-on, a little above, close" means the same for every
+            shape), the move toward or within the shot, then the small additive layers (the
+            beat's punch, a hand-held noise on the rotation, an impulse on a hit). New in the
+            pose, each at 0 by default: a point to look at other than the center, a roll, a
+            position inside or through the flock with the near plane's bound kept, and a move
+            of the lens with the distance so the subject holds its size while the depth
+            changes. Poses blend as quaternions, so a pass over a pole doesn't flip. A refactor
+            first: with the new values at 0 the picture is the old one (rule 2), tested frame
+            against frame on the existing camera tests. No GPU work; it can build beside 99u2.
+      - [ ] **99v2b. Shots, moves and timing.**
+            - **Shots.** A shot is a subject, a size and an angle. Sizes: far (the whole
+              flock small in the dark), full, close, and inside. Subjects: the formation, and
+              from 99u2 the focus figure and the lead orb, so the camera looks at what leads
+              the place in the frame (rule 12). While a shape shows, angles come from that
+              shape's views that read (rule 16). Two shots in a row differ by at least 30° or
+              by a size, unless the pattern asks for a jump cut.
+            - **Moves**, each a row with its curve, its length in beats or seconds and what it
+              does to the trails: a jump; a whip (most of the turn in the first eighth of the
+              move, then a settle); an arrival (eased so it lands on the beat); a rotation
+              over N beats; a stutter zoom (2 to 4 steps on 8ths or 16ths) and its snap back;
+              a push or pull; a roll; a pass through the flock; a hold (the camera stops; a
+              stop is a move); a long drift.
+            - **Timing.** Moves are scheduled on the beats the clock or the map expects, a
+              frame early at worst and never late, and an eased move puts its arrival or its
+              fastest point on the beat. Report the offset of each jump from its beat on the
+              corpus.
+            - **Motion.** Moves chain with their speed carried over (rule 4), on a damped
+              spring or a minimum-jerk curve in place of the one smoothstep. Turn and roll
+              speeds held over a bar have ceilings, as panel values.
+            - **Trails.** A jump clears them, an ease doesn't, a stutter keeps them so the zoom
+              smears. Measure the frame's light in the bar after a jump against the bar
+              before; if a run of jumps dims the picture past a bound, the trails come back
+              faster after a jump.
+            - Tested: each move lands on its beat within a frame at 60 and 120 fps; no pair of
+              shots breaks the 30° rule unasked; speeds stay under the ceilings; a chain of
+              moves has no jump in speed; a calm signal gets no jump, whip or stutter (rule 6).
+      - [ ] **99v2c. Patterns: the camera plays like a drum part.** A pattern is data: steps of
+            move, length and size over a phrase, with a form over several bars (three bars the
+            same and a fourth that answers; a call and a reply; a pattern that thins or
+            thickens by a step each phrase). The table starts with:
+            - the two that exist; jumps every 4 beats that rotations creep into until they
+              replace them; jump, ease, jump, ease; a stutter and a snap back; a fill of 4 to
+              8 jumps;
+            - **the build:** a push that quickens with the riser while the gap between jumps
+              halves with the roll (4 beats, 2, 1, a half), a hold on the rest, then the
+              drop: one jump to a far shot with the punch. The drop's own sequence is the one
+              exception to rule 8, as before;
+            - **the backbeat:** moves on 2 and 4 while the kick keeps 1 and 3 for the flock;
+            - **the riff:** a move each time the riff changes (99v's `RiffDriver`), so on the
+              Göttsching track the camera turns with the 4-beat cycle.
+            What the pattern locks to is a lead (rule 12): the kick, the backbeat, the riff or
+            the phrase, the most confident one, and it isn't summed with another.
+            **The owner auditions them.** A key in the visualizer window steps through the
+            patterns on the playing track and another marks the one showing as kept or cut; the
+            marks go to a file beside the corpus, and the table ships with what was kept.
+            Tested: every pattern's steps land on the beat; a pattern's form repeats as
+            written; the build's gaps halve; the same seed gives the same sequence.
+      - [ ] **99v2d. Medium and calm.**
+            - **Medium** music gets rotations and arrivals on the beat, jumps only at a
+              section's start, and no stutter or fill.
+            - **Calm** music never jumps. Its camera is one continuous path: arcs, rises, a
+              push, a slow roll, and a look-at point that drifts so the shape crosses the
+              frame, each leg 5 to 30 s or more, the length drawn from the track's character
+              and moved by the director. The legs join without a stop. The 0.35 to 0.75 s
+              tween is kept only for hard music.
+            - **A change of view without a move**, to try and to keep only if the owner likes
+              it: at a calm section's boundary the light dips to dark over a second or two,
+              the camera changes shot in the dark, and the light comes back. Exposure only, so
+              rule 1 holds.
+            - Every rule of the cadence holds in all three: nothing on a burst, comet or
+              planned event, and nothing within `afterBurstBeats` of one.
+            - Tested: a calm track's legs are all over 5 s and its speed never reaches 0
+              between them; a medium track has no jump outside a section's start.
+      - [ ] **99v2e. The camera's score.** `CameraPlan` is laid out with 99v0e's score, before
+            the song plays:
+            - **A pattern for each section**, from its role in the arc, its kind, intensity,
+              hardness and rhythm (a breakbeat and four on the floor get different
+              patterns), and from the layers: the jumps start when the kick enters, the
+              16ths when the hats do.
+            - **Held back, then opened.** Early sections use few moves and the full and far
+              sizes. Density and the close and inside sizes open toward the top section; a
+              different family follows the peak. The track's cast (rule 15) names the camera
+              family and 2 or 3 patterns, and the plan doesn't reach outside them but at the
+              peak.
+            - **A budget for the large moves.** The pass through the flock, the turn over the
+              pole, the roll and the lens move are each spent once or twice a song, on the
+              moments the score ranks highest. A fake drop gets none.
+            - **A return brings its camera back.** A section that returns (`returnOf`, the
+              deep map's letters) gets its first showing's pattern and opening shot, changed
+              a little: a size closer, or the mirrored side.
+            - **Contrast is planned.** A breakdown gets a hold or one long drift. The bar
+              before a drop gets the build's hold. After a long stretch on one pattern, a
+              fill marks the change. The size of a jump follows the deep map's surprise.
+            - **The ending:** a fade gets a slow pull to far; a cold stop gets a hold.
+            - **Without a map** it chooses live by the same rules from the section finder,
+              and the plan is reconciled with what is heard as the score is. The ADR says
+              how much is seeded and how much follows the music.
+            Tested on generated songs: fills at the breakdowns; the budgeted moves land on the
+            highest-ranked moments and nowhere else; a returning section's pattern matches its
+            first showing's; the moves per bar rise from the first section to the top one; the
+            same seed gives the same plan. `FlockTrackTests` on Caspa's "Louder" (path in ADR
+            0255), "Breathe" and the Göttsching track: the count of each move per section, the
+            lengths of the shots, the calm legs' lengths, and the share of a shape's showings
+            whose every jump landed on a listed view, with no fill inside a showing's first
+            8 beats.
+      - **Camera rounds.** After 99v2e, beside the quality rounds. The reading sheet (99v0a)
+        gets a camera lane: each shot's bounds, its size, the moves, and the turn speed, over
+        the spectrogram. A critic reads the lane and the renders (99t5) for a pattern run too
+        long, a jump where nothing changes, a change in the music the camera ignores, a shot
+        that hides its shape; a second agent tries to refute each finding; the top few are
+        fixed. Reported per track: the share of the owner's marks with a camera event within
+        a bar, the share of jumps on a phrase's or section's first beat, and the longest
+        stretch on one unchanged pattern. For each corpus track the owner gets two renders of
+        its top section, today's camera and the planned one, and says which is better; the
+        part isn't done on a track where today's wins.
+      - **Order.** 99v2a to 99v2d need only the beat clock, the section finder, 99u's views and
+        99u2, so they can build before 99v0e and 99v's part 2. 99v2e needs both. One builder
+        per part.
+      - Sources: [DanceCamera3D](https://arxiv.org/abs/2403.13667),
+        [DanceCamAnimator](https://arxiv.org/abs/2409.14925),
+        [audeosynth](https://i.cs.hku.hk/%7Eyzyu/publication/audeosynth-sig2015.pdf),
+        [on-beat and off-beat cuts](https://katalog.lib.cas.cz/KNAV/EdsRecord/edb,149872035)
+        (abstract only read),
+        [the synchrony window](https://pmc.ncbi.nlm.nih.gov/articles/PMC4451240),
+        [the 30-degree rule](https://en.wikipedia.org/wiki/30-degree_rule),
+        [Cinemachine's noise](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachineNoiseProfiles.html),
+        [vection and sickness](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5381945/).
 - [ ] **99w. Stereo audio tap, stereo visuals and live vocal modeling** (ADR 0262).
       - **Part 1 — Stereo live tap and analysis**: add an optional stereo path to `PlayedAudio`,
         `LiveTap` (control thread only; the C IO proc stays untouched), `LiveAnalysis` and
@@ -1198,6 +1667,51 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         frame, and the melody, the piano and the key let go of them. Its pitch reads
         `PitchMap`, so "vocal pitch to height" becomes the one place a pitch has. Pan moves the
         orbs only while no pitched driver leads the place in the frame.
+      - **Amended from the research, 2026-12-10: Part 1 is built and unproven.** ADR 0262
+        records Part 1 as complete, and `Core/Analysis/VocalDetector.swift` exists, with
+        four cues multiplied together. What the published record says of such a detector:
+        - No detector without a trained model is reported above about 77% of frames right,
+          and trained ones on hand-made features reach 82 to 88% with about a second of
+          context. Their false alarms cluster on a saxophone, a lead guitar, a cello or a
+          lead synth with vibrato of 5.5 to 8 Hz, which is the cue ours rewards.
+        - The center holds the voice, the bass, the kick and the snare, so the center alone
+          doesn't find a voice; early stereo often panned the lead hard, a doubled voice is
+          wide, and on a mono track everything is center.
+        - The syllable cue's 4 to 8 Hz is eighth notes at 120 to 240 BPM: a centered
+          arpeggio or a gated synth passes. This is read from the code, not measured.
+        - A 1024-point FFT has 43 Hz bins, so the harmonics of a voice under about 170 Hz
+          aren't apart and a vibrato is a fraction of a bin: low voices likely lose their
+          pitch. Sung pitch from a mix jumps octaves in the best systems.
+        - The tests' stand-ins lack the cues by construction: no centered instrument with
+          vibrato, no tremolo, no centered arpeggio.
+
+        **In four steps**, in place of two parts:
+        - **99w1, done:** the stereo tap and its features (Part 1).
+        - **99w2, measure.** A tool only the owner runs, as the survey of ADR 0128 is run,
+          over tracks the owner picks with the sung spans marked by hand, read only,
+          reporting under `.build/` the frames right, the precision, the recall and the
+          false alarms on passages with no voice, after a 0.8 s median. The gate: false
+          alarms under 15% on those passages (the trained systems' figure). The tests gain
+          generated stand-ins that should fail: a centered sawtooth with 6 Hz vibrato, a
+          tremolo tone, a centered 8 Hz arpeggio, a hard-panned voice, a voice at 110 Hz.
+        - **99w3, fix or gate.** A center mask per frequency bin (Avendano's panning index,
+          one multiply a bin on the two FFTs already taken) before the band and harmonic
+          cues; pitch from 99v-b's salience on the centered signal; a confidence that comes
+          on slowly and holds through gaps. If 99w2's gate still fails, the owner is asked
+          for `SoundAnalysis`: its built-in classifier is on macOS 12, has labels for
+          singing, rapping, humming, speech and the instruments that fool us, runs live and
+          over a file, and with a window of 0.5 to 3 s can say a voice is in the passage
+          but can't time a syllable. It would gate our detector, which still gives the
+          timing and the pitch, and it suits 99v0c's voice layer per bar first. Its
+          accuracy on music and its cost on the 2015 Mac aren't published and would be
+          measured.
+        - **99w4, visuals.** The stereo visuals first, since they need no voice. The voice
+          figure, and the voice leading the hue and the place, only after the gate.
+        - Sources: [Lee, Choi and Nam 2018](https://ar5iv.labs.arxiv.org/html/1806.01180),
+          [Lehner et al. 2013](https://archives.ismir.net/ismir2013/paper/000089.pdf),
+          [Avendano 2003](https://www.ee.columbia.edu/~dpwe/papers/Aven03-unmix.pdf),
+          [ADRess](https://mural.maynoothuniversity.ie/id/eprint/9761/1/BL-Real-time-2003.pdf),
+          [SNClassifySoundRequest](https://developer.apple.com/documentation/soundanalysis/snclassifysoundrequest).
 - [ ] **99x. Interactive cursor orb and live performance mode** (ADR 0263).
       - **Pointer as interactive orb**: map cursor/trackpad position to a 3D orb that pushes or
         pulls the flock; clicking fires a comet along the cursor ray.
@@ -1217,6 +1731,27 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         across all connected displays using their screen layout.
       - **AirPlay output**: support routing/streaming the visualizer to AirPlay displays
         (record the macOS 12+ display-routing/AirPlay mechanism and trade-offs in ADR 0264).
+      - **Amended from the research, 2026-12-10** (Apple's documentation and SDK headers;
+        sources in ADR 0264). In three steps:
+        - **99y1, the live recorder.** 99t5's writer with `expectsMediaDataInRealTime`: the
+          tone-mapped frame at headroom 1, every second frame at 120 Hz, reduced, blitted
+          into a buffer from the writer's pool, and frames dropped when the input isn't
+          ready. SDR H.264, with the sound from the app's own played-audio tap. HDR live is
+          Apple Silicon only, if at all: the 2015 Mac has no hardware HEVC. Apple documents
+          nothing on recording a 120 Hz Metal view, so the frame-time bound is measured, on
+          both Macs. ScreenCaptureKit was weighed and isn't used: a new framework, a Screen
+          Recording prompt, and no sound before macOS 13.
+        - **99y2, a display each, and spanning.** A borderless window per `NSScreen`, one
+          simulation and renderer, one view a screen with that screen's own headroom and
+          refresh rate, which both differ by display. Spanning gives each view its part of
+          the union of the screens' frames as its camera's sub-rectangle, which works
+          whatever "Displays have separate Spaces" is set to.
+        - **99y3, AirPlay.** No public API starts AirPlay from an app. The user picks the
+          receiver under Screen Mirroring and extends the desktop to it, after which it is
+          expected to be an `NSScreen` like any other (not confirmed in the documentation),
+          so 99y2 covers it. The step is a line of help and a check on a real receiver, a
+          hardware checkpoint. `AVRoutePickerView` routes player items, not a Metal view, so
+          AVKit isn't needed.
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
