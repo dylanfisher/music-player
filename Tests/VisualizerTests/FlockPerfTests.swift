@@ -246,6 +246,18 @@ struct FlockPerfTests {
                     let line = Self.line(state: state, count: count, size: size, row)
                     print("visualizer perf " + line)
                     report.append(line)
+                    let off = Self.list("VISUALIZER_PERF_STEER_OFF", [])
+                    guard !off.isEmpty, size == matrix.sizes[0] else { continue }
+                    let active = renderer.lastStep.map(FlockPerfLane.steerActive) ?? []
+                    let costs = try FlockPerfLane.steerCosts(
+                        off, renderer: renderer, state: state, source: source, into: target,
+                        headroom: matrix.headroom, time: &time, shaping: &shaping)
+                    let steer =
+                        "steer \(state) on: \(active.joined(separator: ",")) | "
+                        + costs.map { String(format: "%@ %.3f", $0.name, $0.ms) }
+                        .joined(separator: " | ")
+                    print("visualizer perf " + steer)
+                    report.append(steer)
                 }
             }
         }

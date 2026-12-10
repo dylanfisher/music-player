@@ -89,6 +89,147 @@ enum FlockPerfLane {
             orbs: renderer.orbs.orbs, accentsAllowed: true)
     }
 
+    // MARK: The steer pass's features
+
+    /// The steer kernel's features, each switched off through its uniforms in the steer pass
+    /// alone, for `VISUALIZER_PERF_STEER_OFF` (ADR 0251); `all` is every one of them.
+    static let steerFeatures: [(name: String, off: @Sendable (inout FlockUniforms) -> Void)] = [
+        ("align", { $0.steer.x = 0 }),
+        ("crowd", { ($0.steer.y, $0.flock.x) = (0, 0) }),
+        ("flow", { $0.steer.w = 0 }),
+        ("noise", { $0.order.x = 0 }),
+        ("wave", { $0.wave.x = 0 }),
+        ("lightning", { $0.lightning.x = 0 }),
+        ("slime", { $0.wave.z = 0 }),
+        ("cells", { ($0.cells.x, $0.cells.z) = (0, 0) }),
+        ("species", { $0.species.x = 0 }),
+        ("orbs", { $0.orbShape.z = 0 }),
+        ("planets", { $0.orbit.x = 0 }),
+        ("stir", { $0.stir.x = 0 }),
+        ("formation", { $0.form = .zero }),
+        ("shape", { ($0.shapeWeights.x, $0.shapeWeights.y) = (0, 0) }),
+        ("macro", { ($0.macro.x, $0.macroAt.y) = (0, 0) }),
+        ("haze", { $0.wind.w = 0 }),
+        ("banks", { $0.bank.x = 0 }),
+        ("fold", { $0.fold.x = 0 }),
+        ("notes", { $0.notes = (.zero, .zero, .zero, .zero) }),
+        ("layers", { ($0.tint.w, $0.layerShare) = (1, .zero) }),
+    ]
+
+    static func steerOff(_ name: String) -> ((inout FlockUniforms) -> Void)? {
+        if name == "none" || name == "sorted" { return { _ in } }
+        if name == "all" { return { u in for feature in steerFeatures { feature.off(&u) } } }
+        return steerFeatures.first { $0.name == name }?.off
+    }
+
+    /// The features whose uniforms are on in `uniforms`: those switching off changes.
+    static func steerActive(_ uniforms: FlockUniforms) -> [String] {
+        steerFeatures.filter { feature in
+            var off = uniforms
+            feature.off(&off)
+            return withUnsafeBytes(of: uniforms) { a in
+                withUnsafeBytes(of: off) { a.elementsEqual($0) }
+            }
+                == false
+        }.map(\.name)
+    }
+
+    static let steerFrames = 120
+
+    /// The steer pass's mean GPU ms over `steerFrames` frames with each of `names` switched
+    /// off, and with nothing off first and last, each from the same particles: their buffers
+    /// are copied before and put back after each. `sorted` lays the particles out in the
+    /// order of their grid cells first.
+    static func steerCosts(
+        _ names: [String], renderer: FlockRenderer, state: String,
+        source: (Double) -> LiveFeatures, into target: MTLTexture, headroom: Float,
+        time: inout Double, shaping: inout AudioShaping
+    ) throws -> [(name: String, ms: Double)] {
+        let buffers = [renderer.positions, renderer.velocities, renderer.previous, renderer.lights]
+        let copies = try buffers.map {
+            try #require(renderer.device.makeBuffer(length: $0.length, options: .storageModeShared))
+        }
+        func blit(_ from: [MTLBuffer], _ to: [MTLBuffer]) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            for (a, b) in zip(from, to) {
+                blit.copy(from: a, sourceOffset: 0, to: b, destinationOffset: 0, size: a.length)
+            }
+            blit.endEncoding()
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        try blit(buffers, copies)
+        var costs: [(name: String, ms: Double)] = []
+        for name in ["none"] + names + ["none"] {
+            let off = try #require(steerOff(name), "no steer feature \(name)")
+            if name == "sorted" {
+                try sort(
+                    copies, count: renderer.particleCount, capacity: renderer.capacity,
+                    into: buffers)
+            }
+            renderer.steerUniforms = off
+            renderer.passTimes = PassTimes()
+            for index in 0..<steerFrames {
+                if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
+                var features = shaping.features(
+                    live: source(time), mode: .live, smoothingSeconds: 0,
+                    dt: 1 / FlockPerfTests.fps)
+                excite(state, frame: index, features: &features, on: renderer)
+                time += 1 / FlockPerfTests.fps
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / FlockPerfTests.fps),
+                    headroom: headroom, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let steer = renderer.passTimes?.drain()["steer"] ?? []
+            renderer.passTimes = nil
+            renderer.steerUniforms = nil
+            costs.append((name, steer.reduce(0, +) / Double(max(steer.count, 1)) * 1000))
+            try blit(copies, buffers)
+        }
+        return costs
+    }
+
+    /// The particles in `copies` laid out by their grid cells into `buffers`.
+    static func sort(
+        _ copies: [MTLBuffer], count: Int, capacity: Int, into buffers: [MTLBuffer]
+    ) throws {
+        let positions = copies[0].contents().bindMemory(to: SIMD4<Float>.self, capacity: count)
+        let cells = Float(FlockRenderer.gridCells)
+        func cell(_ p: SIMD4<Float>) -> Int {
+            let c = (SIMD3(p.x, p.y, p.z) / FlockSpace.gridHalfWidth * 0.5 + 0.5) * cells
+            let i = SIMD3<Int>(
+                Int(min(max(c.x, 0), cells - 1)), Int(min(max(c.y, 0), cells - 1)),
+                Int(min(max(c.z, 0), cells - 1)))
+            return (i.z * Int(cells) + i.y) * Int(cells) + i.x
+        }
+        let order = (0..<count).sorted { cell(positions[$0]) < cell(positions[$1]) }
+        let device = copies[0].device
+        let sorted = try copies.map { copy in
+            let size = copy.length / capacity
+            let out = try #require(
+                device.makeBuffer(length: copy.length, options: .storageModeShared))
+            let from = copy.contents()
+            let to = out.contents()
+            for (index, id) in order.enumerated() {
+                (to + index * size).copyMemory(from: from + id * size, byteCount: size)
+            }
+            return out
+        }
+        let queue = try #require(device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        for (a, b) in zip(sorted, buffers) {
+            blit.copy(from: a, sourceOffset: 0, to: b, destinationOffset: 0, size: a.length)
+        }
+        blit.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+    }
+
     // MARK: The ratchet
 
     /// How much slower than its recorded mean a row's mean GPU frame may be before the ratchet
