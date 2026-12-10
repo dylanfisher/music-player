@@ -1266,7 +1266,7 @@ Decided up front, each recorded in its part's ADR:
         with the calm; its beat-locked excitement (a core pulse each beat, a parting shock at a
         random place on kicks, a burst on bars and the opening) goes through `FlockEvents`.
       - Tests for each, ADR 0257, and GPU timings at 1M and 2M before and after.
-- [ ] **99s. Color expansion, element-layered palettes and chain lightning** (ADR 0258).
+- [x] **99s. Color expansion, element-layered palettes and chain lightning** (ADR 0258).
       - **Heat to color**: add a "color vs. white heat" parameter so hits, speed and intensity
         push particles toward brighter saturated hues rather than washing to white.
       - **Color-shifting trail fades**: replace uniform RGB trail fade with per-channel RGB
@@ -1713,6 +1713,24 @@ Cost: Sonnet 192k tokens, 58 calls, 27 min; review 63k; fixer 119k, 53 calls, 31
 **Result (99z):** the visualizer window holds a display-sleep assertion while it is open and
 showing and lets it go when closed, minimised or covered; `SleepAssertion` moved to a core
 module of its own to be shared with UPnP (ADR 0265). Cost: Sonnet 71k tokens, 32 calls, 14 min.
+
+**Result (99s, reviewed):** heat and hits now turn particles toward their hue, held to the
+plain wash's peak so no more of the frame reaches white (Heat to Color 0.6); each trail channel
+fades at its own rate, the slowest at the panel's fade, so warm music's trails cool to embers
+and cool music's to blue or violet; near particles warm and far ones cool, and the tone pass
+runs stacked bright pixels along a violet-to-orange ramp. Three palettes join (complement,
+triad, cool shadows with warm highlights). The key, from the 24 Krumhansl-Kessler profiles on
+the circle of fifths (a minor key and chord take their relative major's hue), and the bands'
+warmth pull the director's hue, easing in over 8 s. Over a kick, a bare kick holds one hue and
+each layer that enters (hats, bass, synths) recolours up to 12% of the particles. Chain
+lightning strikes up to 3 jagged arcs between the nearest orbs on a drop or a big accent,
+drawn in the tone pass. GPU ms a frame at 2 million and 1920×1080, before and after: hard
+3.63 to 3.65, calm 4.09 to 4.02, burst 3.28 to 3.31 (a quieter Mac than 99r's run). The
+review's four findings are fixed. 388 `VisualizerTests` pass. Not known: the layer thresholds
+on real music (bass against kick is the weakest); the key misses bass notes (200 Hz to 2 kHz
+only); lightning needs two orbs on screen, finds no clusters, and survives a seek; the first
+run looks different, by design. Cost: Sonnet 268k tokens, 99 calls, 25 min; review 93k;
+fixer.
 
 ### 13. Release readiness
 
