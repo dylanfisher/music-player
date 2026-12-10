@@ -23,11 +23,14 @@ package enum ShapeKind: Int {
         case .waveTerrain: 0.2
         case .landscape: 0.2
         case .attractor: 0.06
-        case .nova: 0.1
+        case .nova: 0.36
         case .fountain: 0.1
         case .subFlocks: 0.08
         }
     }
+
+    /// The shapes' radius R as a share of the flock's bounding sphere.
+    package static let radiusShare: Float = 0.6
 
     /// The share of the flock's disc the held particles may crowd into before their light is
     /// divided down (99u's Legibility): a shape stays brighter than the free flock around it,
@@ -36,8 +39,11 @@ package enum ShapeKind: Int {
 
     /// What the light of a particle held to this shape is multiplied by, with `share` of the
     /// flock held: 1 until the share's light over the shape's cover passes `crowdedCover`'s.
-    package func light(share: Float) -> Float {
-        min(1, cover / (max(share, 1e-3) * Self.crowdedCover))
+    /// A nova's cover follows its shell, `nova` 0 to 1, as a sphere's would.
+    package func light(share: Float, nova: Float = 1) -> Float {
+        let radius = (0.12 + 0.88 * nova) * Self.radiusShare
+        let covered = self == .nova ? radius * radius : cover
+        return min(1, covered / (max(share, 1e-3) * Self.crowdedCover))
     }
 }
 

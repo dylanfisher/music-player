@@ -178,4 +178,15 @@ struct FlockUniforms {
     /// xyz: the way the light that shades a held particle comes from, unit length, off the
     /// camera's axis; w: unused.
     var shapeLight = SIMD4<Float>.zero
+    /// The audio-reactive shapes (ADR 0260, wave 2), all 0 while none is up: x the nova's
+    /// shell, 0 to 1, y the flows' speed in shape radii a second, z the streams' share of the
+    /// held particles, w the low band, eased.
+    var shapeExtra = SIMD4<Float>.zero
+    /// The 16 live bands, eased, for the spectrum landscape.
+    var shapeBands = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// The six sub-flocks' centers: xyz in shape radii, w their radius in shape radii.
+    var shapeCenters = (
+        SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
+        SIMD4<Float>.zero, SIMD4<Float>.zero
+    )
 }

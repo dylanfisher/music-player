@@ -105,10 +105,12 @@ extension FlockRenderer {
         }
         var look = direction?.look ?? LookFrame.undirected(base)
         var shapeParams = direction?.shapeParams ?? .zero
+        var shapeMusic = direction?.shapeMusic ?? ShapeMusic.Frame()
         if direction == nil {
             // With the director off, the panel's shape still turns, slowly.
             let resting = restingShapes.rest(base: base, dt: dt, cameraAlong: cameraAlong)
-            (look.shape.shapes, shapeParams) = (resting.mix, resting.params)
+            (look.shape.shapes, shapeParams, shapeMusic) =
+                (resting.mix, resting.params, resting.music)
         }
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
@@ -293,9 +295,11 @@ extension FlockRenderer {
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
         let held = t.float(.shapeShare)
         uniforms.shapeWeights = SIMD4(
-            shapeWeights.x, shapeWeights.y, 0.6 * Self.sphereRadius, held)
+            shapeWeights.x, shapeWeights.y, ShapeKind.radiusShare * Self.sphereRadius, held)
         uniforms.shapeParams = shapeParams
-        uniforms.shapeLook = Self.shapeLook(look.shape.shapes, share: held)
+        uniforms.shapeLook = Self.shapeLook(
+            look.shape.shapes, share: held, nova: shapeMusic.extra.x)
+        Self.encodeShapeMusic(&uniforms, shapeMusic)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
@@ -306,12 +310,23 @@ extension FlockRenderer {
     /// up their separation as the shape comes in, unless every one is held: then none is free
     /// to keep the flock from emptying the frame (ADR 0260). Their light and shading come in
     /// with the shape too, so neither jumps on the first or the last frame of a fade.
-    static func shapeLook(_ shapes: ShapeMix, share: Float) -> SIMD4<Float> {
+    static func shapeLook(_ shapes: ShapeMix, share: Float, nova: Float = 1) -> SIMD4<Float> {
         let free = min(max((1 - share) / freeToEase, 0), 1)
         let weight = min(shapes.weights.sum(), 1)
         return SIMD4(
-            weight * free, shapes.first.kind.light(share: share),
-            shapes.second.kind.light(share: share), weight)
+            weight * free, shapes.first.kind.light(share: share, nova: nova),
+            shapes.second.kind.light(share: share, nova: nova), weight)
+    }
+
+    /// The audio-reactive shapes' music in the shader's uniforms (ADR 0260, wave 2).
+    static func encodeShapeMusic(_ uniforms: inout FlockUniforms, _ music: ShapeMusic.Frame) {
+        let b = music.bands
+        let c = music.centers
+        uniforms.shapeExtra = music.extra
+        uniforms.shapeBands = (
+            b.lowHalf.lowHalf, b.lowHalf.highHalf, b.highHalf.lowHalf, b.highHalf.highHalf
+        )
+        uniforms.shapeCenters = (c[0], c[1], c[2], c[3], c[4], c[5])
     }
 
     /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's

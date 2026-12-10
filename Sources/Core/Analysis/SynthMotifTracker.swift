@@ -12,7 +12,7 @@ public struct SynthFeatures: Sendable, Equatable {
     /// Confidence (0 to 1) that a persistent narrowband synth motif is present.
     public var motifConfidence: Float
     /// Log-scaled frequency (0 to 1 over 150 Hz–5 kHz) of the persistent synth motif.
-    var motifFrequency: Float
+    public var motifFrequency: Float
     /// Tonal prominence / sharpness (0 to 1) of the persistent synth motif.
     var motifResonance: Float
     /// Pulse (0 to 1) firing when the persistent synth shifts cleanly to a new note/frequency.

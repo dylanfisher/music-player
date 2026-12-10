@@ -1,0 +1,121 @@
+import Foundation
+import simd
+
+/// What the music gives the audio-reactive shapes (ADR 0260, wave 2) beyond the phase, twist,
+/// pump and spin: the nova's shell, the flows' speed, the streams' share, the low band, the
+/// live bands and the sub-flocks' centers. `ShapeDrive` owns one and steps it each frame;
+/// the frame it gives is all zero while no wave-2 shape that reads it is in the mix (rule 2),
+/// though its own state goes on, so a shape coming in finds it eased.
+package struct ShapeMusic {
+    /// What the shader reads: `extra` x the nova's shell, 0 to 1, y the flows' speed in R a
+    /// second, z the streams' share of the held particles, w the low band, eased; the 16 bands,
+    /// eased; and the six sub-flocks' centers in R, w their radius.
+    package struct Frame: Equatable {
+        package var extra = SIMD4<Float>.zero
+        package var bands = SIMD16<Float>.zero
+        package var centers = [SIMD4<Float>](repeating: .zero, count: SubFlocks.slots)
+
+        package init() {}
+    }
+
+    /// The bands' rise and fall, in seconds.
+    static let bandRise: Float = 0.08
+    static let bandFall: Float = 0.25
+    /// The nova's rise to its full shell, its fall back to rest, and its shell at rest.
+    static let novaRise: Float = 0.35
+    static let novaFall: Float = 1.6
+    static let novaRest: Float = 0.1
+    /// The beats a nova waits after the last, and the drive under which none starts.
+    static let novaBeats: Float = 2
+    static let novaDrive: Float = 0.2
+    /// The streams' share at no onsets and its growth to `streamOnsets` onsets a second,
+    /// eased over `streamSeconds`.
+    static let streamShare: Float = 0.3
+    static let streamOnsets: Float = 6
+    static let streamSeconds: Float = 2
+    /// The flows' speeds in R a second: the attractor's at no intensity and the intensity's
+    /// addition, the rain's at no drive and the drive's.
+    static let attractorSpeed: Float = 0.15
+    static let attractorPerIntensity: Float = 0.6
+    static let rainSpeed: Float = 0.4
+    static let rainPerDrive: Float = 0.8
+
+    private(set) var bands = SIMD16<Float>.zero
+    private(set) var low: Float = 0
+    private(set) var nova = ShapeMusic.novaRest
+    /// Seconds since the last nova started, and the shell it started from.
+    private var sinceNova = Float.infinity
+    private var novaFrom = ShapeMusic.novaRest
+    private(set) var streams = ShapeMusic.streamShare
+    private(set) var speed = ShapeMusic.rainSpeed
+    private(set) var subFlocks: SubFlocks
+
+    init(seed: UInt32 = 1) {
+        subFlocks = SubFlocks(seed: seed)
+    }
+
+    /// A new track: the sub-flocks' loop reseeds once none shows, as a shape's variant does;
+    /// nothing else resets, since what shows would jump.
+    mutating func reseed(_ seed: UInt32, showing: Bool) {
+        guard !showing else { return }
+        subFlocks = SubFlocks(seed: seed)
+    }
+
+    /// The nova's shell `seconds` after one started from `from`: out to 1 in `novaRise`,
+    /// slowing, then back to rest over `novaFall`, quickening, and at rest after.
+    static func shell(_ seconds: Float, from: Float) -> Float {
+        if seconds < novaRise {
+            let x = 1 - seconds / novaRise
+            return from + (1 - from) * (1 - x * x)
+        }
+        let x = min((seconds - novaRise) / novaFall, 1)
+        return 1 - (1 - novaRest) * x * x
+    }
+
+    /// Steps a frame of `moment` with `mix` shown.
+    mutating func advance(_ moment: ShapeDrive.Moment, mix: ShapeMix) -> Frame {
+        let dt = moment.dt
+        let kinds = [mix.first, mix.second].filter { $0.weight > 0 }.map(\.kind)
+        let beat = moment.isLocked ? moment.beatSeconds : 0.5
+        if dt > 0 {
+            let rising = moment.bands - bands
+            let share = SongCues.share(dt, Self.bandRise)
+            let falling = SongCues.share(dt, Self.bandFall)
+            for band in 0..<16 {
+                bands[band] += rising[band] * (rising[band] > 0 ? share : falling)
+            }
+            var level: Float = 0
+            for band in Orbs.lowBands { level += bands[band] }
+            low = level / Float(Orbs.lowBands.count)
+            sinceNova += dt
+            // A nova starts on a kick, and only as the shape's own motion, never an event's
+            // slot (rule 3): not within two beats of the last, nor on a burst, a comet or a
+            // gather, nor in quiet music (rule 8).
+            if kinds.contains(.nova), moment.kicked, moment.drive > Self.novaDrive,
+                !moment.busy, sinceNova >= Self.novaBeats * beat
+            {
+                (sinceNova, novaFrom) = (0, nova)
+            }
+            nova = Self.shell(sinceNova, from: novaFrom)
+            let onsets = min(max(moment.onsetRate / Self.streamOnsets, 0), 1)
+            streams +=
+                (Self.streamShare + (1 - Self.streamShare) * onsets - streams)
+                * SongCues.share(dt, Self.streamSeconds)
+            let aim =
+                moment.formation == .attractor
+                ? Self.attractorSpeed + Self.attractorPerIntensity * moment.intensity
+                : Self.rainSpeed + Self.rainPerDrive * moment.drive
+            speed += (aim - speed) * SongCues.share(dt, ShapeDrive.rateSeconds)
+        }
+        subFlocks.advance(
+            dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
+        var frame = Frame()
+        if kinds.contains(.nova) { frame.extra.x = nova }
+        if kinds.contains(.attractor) || kinds.contains(.fountain) { frame.extra.y = speed }
+        if kinds.contains(.fountain) { frame.extra.z = streams }
+        if kinds.contains(.waveTerrain) { frame.extra.w = low }
+        if kinds.contains(.landscape) { frame.bands = bands }
+        if kinds.contains(.subFlocks) { frame.centers = subFlocks.centers }
+        return frame
+    }
+}

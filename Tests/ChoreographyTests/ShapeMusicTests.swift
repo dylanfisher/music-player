@@ -1,0 +1,253 @@
+import Analysis
+import Testing
+import simd
+
+@testable import Choreography
+
+/// What the music does to the audio-reactive shapes (ADR 0260, wave 2): cymatics' mode, the
+/// terrains' bands and low band, the flows' speed, the nova's timer, the streams' share and
+/// the sub-flocks.
+@Suite struct ShapeMusicTests {
+    static let dt: Float = 1.0 / 60
+
+    /// `formation` held, stepped `frames` frames of `moment` as `configure` changes it by
+    /// frame; returns each frame.
+    static func run(
+        _ formation: Formation, frames: Int, seed: UInt32 = 1,
+        _ configure: (Int, inout ShapeDrive.Moment) -> Void = { _, _ in }
+    ) -> (frames: [ShapeDrive.Frame], drive: ShapeDrive) {
+        var drive = ShapeDrive(seed: seed)
+        var out: [ShapeDrive.Frame] = []
+        for frame in 0..<frames {
+            var moment = ShapeDrive.Moment(dt: dt, formation: formation)
+            moment.bpm = 120
+            moment.isLocked = true
+            configure(frame, &moment)
+            out.append(drive.advance(moment, look: ShapeMix(formation.shapeKind)))
+        }
+        return (out, drive)
+    }
+
+    /// The variants of `kind` in a frame's mix, with their weights.
+    static func variants(_ frame: ShapeDrive.Frame, _ kind: ShapeKind) -> [Float: Float] {
+        var found: [Float: Float] = [:]
+        for entry in [frame.mix.first, frame.mix.second] where entry.kind == kind {
+            found[entry.variant, default: 0] += entry.weight
+        }
+        return found
+    }
+
+    /// Cymatics takes the lead voice's note as its mode, crossfading over a beat, and holds
+    /// the last mode while no note is clear.
+    @Test func cymaticsFollowsTheNoteAndHoldsWithoutOne() {
+        let (frames, drive) = Self.run(.cymatics, frames: 240) { frame, moment in
+            moment.note = frame < 60 ? 4 : (frame < 120 ? 9 : nil)
+        }
+        #expect(Self.variants(frames[59], .cymatics) == [4: 1])
+        #expect(drive.variant(of: .cymatics) == 9)
+        #expect(Self.variants(frames[239], .cymatics) == [9: 1])
+        // The change from 4 to 9 shares the weight for at least a beat, 30 frames at 120 bpm.
+        let fading = frames[60..<120].filter { Self.variants($0, .cymatics).count == 2 }.count
+        #expect(fading >= 29, "\(fading) frames of crossfade")
+        // No step of either weight is over 0.05 a frame.
+        for (before, after) in zip(frames[59..<119], frames[60..<120]) {
+            let now = Self.variants(after, .cymatics)[9] ?? 0
+            let step = abs(now - (Self.variants(before, .cymatics)[9] ?? 0))
+            #expect(step < 0.06)
+        }
+    }
+
+    /// A new note waits a beat after the last change.
+    @Test func cymaticsChangesAtMostOnceABeat() {
+        let (frames, _) = Self.run(.cymatics, frames: 120) { frame, moment in
+            moment.note = [1, 2, 3, 4][min(frame / 5, 3)]
+        }
+        var changes = 0
+        var last: Set<Float> = []
+        for frame in frames {
+            let now = Set(Self.variants(frame, .cymatics).keys)
+            if !last.isEmpty && !now.isSubset(of: last) { changes += 1 }
+            last = now
+        }
+        // Two changes over two seconds, four beats: each fade takes a beat and the next waits.
+        #expect(changes <= 3, "\(changes)")
+    }
+
+    /// The landscape reads the bands, rising fast and falling slower; the wave terrain reads
+    /// the low band; neither shows in a mix without them.
+    @Test func theTerrainsFollowTheBands() {
+        var bands = SIMD16<Float>.zero
+        bands[3] = 0.8
+        bands[12] = 0.4
+        let (landscape, _) = Self.run(.landscape, frames: 60) { _, moment in moment.bands = bands }
+        let last = landscape.last!.music
+        #expect(abs(last.bands[3] - 0.8) < 0.01 && abs(last.bands[12] - 0.4) < 0.01)
+        #expect(landscape[4].music.bands[3] > 0.5, "rises in 80 ms")
+        #expect(last.extra == .zero)
+        let (terrain, _) = Self.run(.waveTerrain, frames: 60) { _, moment in
+            moment.bands = SIMD16(repeating: 0.6)
+        }
+        #expect(abs(terrain.last!.music.extra.w - 0.6) < 0.01)
+        #expect(terrain.last!.music.bands == .zero)
+        let (quiet, _) = Self.run(.waveTerrain, frames: 60)
+        #expect(quiet.last!.music.extra.w == 0)
+    }
+
+    /// The attractor's speed rises with the intensity.
+    @Test func theAttractorQuickensWithTheIntensity() {
+        func speed(_ intensity: Float) -> Float {
+            Self.run(.attractor, frames: 300) { _, moment in moment.intensity = intensity }
+                .frames.last!.music.extra.y
+        }
+        #expect(abs(speed(0) - ShapeMusic.attractorSpeed) < 0.01)
+        #expect(speed(1) > 0.7 && speed(1) > 3 * speed(0))
+    }
+
+    /// The attractor drifts to another type on a section's start.
+    @Test func theAttractorDriftsOnASection() {
+        let (frames, drive) = Self.run(.attractor, frames: 120) { frame, moment in
+            moment.sectionStart = frame == 30
+        }
+        let first = Self.variants(frames[29], .attractor)
+        #expect(first.count == 1)
+        #expect(Self.variants(frames[45], .attractor).count == 2)
+        #expect(drive.variant(of: .attractor) != first.keys.first)
+    }
+
+    /// The streams' share follows the onset rate, eased.
+    @Test func theStreamsFollowTheOnsetRate() {
+        func share(_ rate: Float) -> Float {
+            Self.run(.fountain, frames: 900) { _, moment in moment.onsetRate = rate }
+                .frames.last!.music.extra.z
+        }
+        #expect(abs(share(0) - ShapeMusic.streamShare) < 0.01)
+        #expect(share(3) > 0.6 && share(6) > 0.95)
+    }
+
+    /// Rain for a calm track, a fountain otherwise.
+    @Test func calmMusicGetsRain() {
+        let calm = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.8 }.drive
+        let hard = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.1 }.drive
+        #expect(calm.variant(of: .fountain) == 0 && hard.variant(of: .fountain) == 1)
+    }
+
+    /// A nova starts on a kick, rises to its full shell and falls back to rest; a second kick
+    /// within two beats starts none; a busy moment or quiet music starts none.
+    @Test func aNovaFiresOnAKickNotTooOftenNorWhenBusy() {
+        let kicks: Set<Int> = [10, 30, 150]
+        let (frames, _) = Self.run(.nova, frames: 300) { frame, moment in
+            moment.kicked = kicks.contains(frame)
+            moment.drive = 0.8
+        }
+        let shell = frames.map(\.music.extra.x)
+        let rest = ShapeMusic.novaRest
+        #expect(abs(shell[9] - rest) < 1e-4)
+        #expect(shell[10 + 21] > 0.95, "full in 0.35 s")
+        // The kick at frame 30 is within two beats (60 frames) and starts nothing: it falls.
+        #expect(shell[60] < shell[40])
+        #expect(abs(shell[140] - rest) < 1e-4)
+        #expect(shell[171] > 0.95)
+        for (before, after) in zip(shell, shell.dropFirst()) { #expect(abs(after - before) < 0.1) }
+        let busy = Self.run(.nova, frames: 60) { frame, moment in
+            moment.kicked = frame == 10
+            moment.drive = 0.8
+            moment.busy = true
+        }
+        #expect(busy.frames.allSatisfy { abs($0.music.extra.x - rest) < 1e-4 })
+        let quiet = Self.run(.nova, frames: 60) { frame, moment in moment.kicked = frame == 10 }
+        #expect(quiet.frames.allSatisfy { abs($0.music.extra.x - rest) < 1e-4 })
+    }
+
+    /// The sub-flocks' count follows the arrangement's busyness, changes only on a bar's
+    /// first beat, and no center moves 0.05 R in a frame across a merge or split.
+    @Test func theSubFlocksFollowTheBusynessAndMergeSmoothly() {
+        var flocks = SubFlocks(seed: 4)
+        #expect(flocks.count == 3)
+        var last = flocks.centers
+        var counts: [Int] = []
+        for frame in 0..<1200 {
+            let busy: Float = frame < 400 ? 1 : (frame < 800 ? 0.5 : 0)
+            let bar = frame % 120 == 0
+            let before = flocks.count
+            flocks.advance(dt: Self.dt, drive: 1, busy: busy, barBegan: bar)
+            if flocks.count != before { #expect(bar) }
+            counts.append(flocks.count)
+            for (a, b) in zip(last, flocks.centers) {
+                #expect(simd_distance(a, b) < 0.05, "frame \(frame)")
+                #expect(simd_length(SIMD3(b.x, b.y, b.z)) < 0.7)
+            }
+            last = flocks.centers
+        }
+        #expect(counts[399] == 6 && counts[799] == 5, "\(counts[399]) \(counts[799])")
+        #expect(counts[1199] == 3)
+        // Merged: every slot sits on an active one once the merge is done.
+        let centers = flocks.centers
+        for slot in 3..<6 {
+            #expect(centers[0..<3].contains { simd_distance($0, centers[slot]) < 1e-3 })
+        }
+    }
+
+    /// The hysteresis holds a count at the edge of the next.
+    @Test func theCountHoldsInsideItsHysteresis() {
+        #expect(SubFlocks.count(for: 0.5, from: 4) == 4)
+        #expect(SubFlocks.count(for: 0.55, from: 4) == 4)
+        #expect(SubFlocks.count(for: 0.75, from: 4) == 5)
+        #expect(SubFlocks.count(for: 0.2, from: 4) == 4)
+        #expect(SubFlocks.count(for: 0.05, from: 4) == 3)
+    }
+
+    /// The same seed gives the same shapes' music and variants.
+    @Test func theSameSeedGivesTheSame() {
+        func run(_ seed: UInt32) -> [ShapeDrive.Frame] {
+            Self.run(.subFlocks, frames: 600, seed: seed) { frame, moment in
+                moment.arrangement = Float(frame % 300) / 300
+                moment.barBegan = frame % 120 == 0
+                moment.drive = 0.5
+            }.frames
+        }
+        #expect(run(3) == run(3))
+        #expect(run(3) != run(4))
+    }
+
+    /// The lead pitched voice is the piano's newest note while its glints are in, else a clear
+    /// melody's; none with neither.
+    @Test func theLeadNoteComesFromTheClearestVoice() {
+        let director = Director()
+        var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
+        #expect(director.leadNote(features) == nil)
+        features.synth.motifConfidence = 0.9
+        // 440 Hz, an A, on the motif's log scale from 150 Hz to 5 kHz.
+        features.synth.motifFrequency = log(440 / 150) / log(5000 / 150)
+        #expect(director.leadNote(features) == 9)
+        #expect(director.leadNote(.untapped) == nil)
+    }
+
+    /// A nova is the shape's own motion, never an event's (rule 3): on hard techno a held nova
+    /// bursts on kicks, and the director's bursts, comets and shocks are the same as under a
+    /// held sphere.
+    @Test func aNovaTouchesNoEvent() {
+        func run(_ formation: Formation) -> (events: [SIMD3<Float>], shell: Float) {
+            var director = Director()
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            var shaping = AudioShaping()
+            var events: [SIMD3<Float>] = []
+            var shell: Float = 0
+            for index in 0..<1200 {
+                let features = shaping.features(
+                    live: DirectorTests.hard(Double(index) / 60), mode: .live,
+                    smoothingSeconds: 0.3, dt: 1.0 / 60)
+                let direction = director.step(
+                    features: features, occupancy: 0.15, dt: 1.0 / 60, base: base)
+                events.append(SIMD3(direction.burst, direction.comet, direction.shock))
+                shell = max(shell, direction.shapeMusic.extra.x)
+            }
+            return (events, shell)
+        }
+        let nova = run(.nova)
+        let sphere = run(.sphere)
+        #expect(nova.shell > 0.9, "no nova fired: \(nova.shell)")
+        #expect(sphere.shell == 0)
+        #expect(nova.events == sphere.events)
+    }
+}

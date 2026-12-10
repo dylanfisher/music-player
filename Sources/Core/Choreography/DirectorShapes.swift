@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// The shape library's drive for `Director` (ADR 0260), apart so the director's step stays
@@ -27,22 +28,51 @@ extension Director {
     }
 
     /// Steps `shapes` a frame on what the director heard and planned, writes the shapes'
-    /// phase, twist, pump and spin to `direction`, and `look` with the variants it drew.
+    /// phase, twist, pump and spin and the audio-reactive shapes' music to `direction`, and
+    /// `look` with the variants it drew.
     mutating func driveShapes(
-        _ direction: inout Direction, _ look: inout ShapeMix, dt: Float, beat: Float,
-        began: Bool, lowOnset: Float
+        _ direction: inout Direction, _ look: inout ShapeMix, features: LiveFeatures, dt: Float,
+        beat: Float, began: Bool, kicked: Bool, section: Bool, lowOnset: Float
     ) {
+        let tapped = features.isTapped
+        let presence = colorist.layers.presence
+        let onsets = min(intensity.onsetRate / ShapeMusic.streamOnsets, 1)
         let driven = shapes.advance(
             ShapeDrive.Moment(
                 dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
                 phraseDownbeat: began && clock.beats % phraseBeats == 0, lowOnset: lowOnset,
                 mids: mids.target, drive: drive, build: build.value, calm: shown.calm,
                 formation: looks.look.formation,
-                // Rule 8: no retie on a burst or comet, after a burst, in a macro-event or
-                // while the flock gathers for a planned event.
+                // Rule 8: no retie or nova on a burst or comet, after a burst, in a
+                // macro-event or while the flock gathers for a planned event.
                 busy: holdsCadence(direction) || macro.isActive,
-                cameraAlong: cameraAlong),
+                cameraAlong: cameraAlong, bands: tapped ? features.bands : .zero,
+                kicked: kicked, onsetRate: intensity.onsetRate, intensity: intensity.value,
+                arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
+                barBegan: began && clock.beats % Self.barBeats == 0,
+                sectionStart: section || began && clock.beats % Self.sectionBeats == 0,
+                note: leadNote(features)),
             look: look)
-        (direction.shapeParams, look) = (driven.params, driven.mix)
+        (direction.shapeParams, direction.shapeMusic, look) =
+            (driven.params, driven.music, driven.mix)
+    }
+
+    /// The lead pitched voice's pitch class for cymatics (rule 12): the newest struck note
+    /// while the piano's glints are in, the synth motif's while it is clear, the melody's
+    /// last; nil with none of them clear. The octave isn't used: the twelve modes are indexed
+    /// by the class alone.
+    func leadNote(_ features: LiveFeatures) -> Int? {
+        guard features.isTapped else { return nil }
+        if piano.weight > PianoKeys.sure, features.notes[1] > 0 {
+            return Int(features.notes[0].rounded()) % 12
+        }
+        let synth = features.synth
+        if synth.motifConfidence > Melody.clear {
+            // Its frequency is log-scaled from 150 Hz to 5 kHz.
+            let hertz = 150 * pow(5000 / 150, synth.motifFrequency)
+            let key = Int((69 + 12 * log2(hertz / 440)).rounded())
+            return (key % 12 + 12) % 12
+        }
+        return melody.confidence > Melody.clear ? melody.note : nil
     }
 }

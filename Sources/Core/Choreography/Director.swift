@@ -923,7 +923,8 @@ package struct Director {
         direction.orbCount =
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
         driveShapes(
-            &direction, &lookShape.shapes, dt: dt, beat: beat, began: began,
+            &direction, &lookShape.shapes, features: features, dt: dt, beat: beat, began: began,
+            kicked: lowRose, section: planned.entered != nil,
             lowOnset: direction.lowOnset ?? onsets[0])
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,

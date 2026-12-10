@@ -34,11 +34,24 @@ package struct ShapeDrive {
         /// The camera's side of the formations' axis: the dot of its way back from the center
         /// with the axis, -1 to 1. The tunnel's rings come toward it.
         package var cameraAlong: Float = 1
+        /// For the audio-reactive shapes (wave 2): the 16 live bands, 0 to 1; a new low onset,
+        /// a kick; the onsets a second; the intensity; how busy the arrangement is, 0 to 1;
+        /// the first beat of a bar; a section's start; and the lead pitched voice's pitch
+        /// class, 0 for C to 11 for B, nil with none clear.
+        package var bands = SIMD16<Float>.zero
+        var kicked = false
+        var onsetRate: Float = 0
+        var intensity: Float = 0
+        package var arrangement: Float = 0
+        var barBegan = false
+        var sectionStart = false
+        package var note: Int?
     }
 
     package struct Frame: Equatable {
         package var params = SIMD4<Float>.zero
         package var mix = ShapeMix()
+        package var music = ShapeMusic.Frame()
     }
 
     /// A phrase's beats, over which the phase turns once.
@@ -102,9 +115,14 @@ package struct ShapeDrive {
     /// three entries would drop one at once.
     private var cap: Float = 1
     private var exempt: ShapeKind?
+    /// Seconds since the last variant crossfade started, which a melody's note waits a beat
+    /// after.
+    private var sinceFade = Float.infinity
+    private(set) var music: ShapeMusic
 
     package init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0260_5EED)
+        music = ShapeMusic(seed: seed)
     }
 
     /// A new track: the draws start over from `seed`, or with none go on, as the director's
@@ -112,7 +130,11 @@ package struct ShapeDrive {
     /// spin, twist and rates ease on from where they are, a retie finishes, and a shape keeps
     /// its variant until it is gone; the next look of a shape not showing draws its own.
     package mutating func startTrack(seed: UInt32?) {
-        if let seed { random = SeededRandom(seed: seed ^ 0x0260_5EED) }
+        if let seed {
+            random = SeededRandom(seed: seed ^ 0x0260_5EED)
+            let showing = [shown.first, shown.second].contains { $0.kind == .subFlocks }
+            music.reseed(seed, showing: showing)
+        }
         formation = nil
     }
 
@@ -154,8 +176,9 @@ package struct ShapeDrive {
         let started = moment.formation != formation
         if started {
             formation = moment.formation
-            drawVariant(for: moment.formation.shapeKind)
+            drawVariant(for: moment.formation.shapeKind, moment)
         }
+        sinceFade += dt
         retie(moment, started: started, look: look)
         let others = [look.first, look.second].contains {
             $0.kind != .none && $0.weight > 0 && $0.kind != fade?.kind
@@ -202,7 +225,7 @@ package struct ShapeDrive {
             params: SIMD4(
                 Float(phase.truncatingRemainder(dividingBy: 2 * .pi)), twist, pump,
                 Float(spin.truncatingRemainder(dividingBy: 4 * .pi))),
-            mix: shown)
+            mix: shown, music: music.advance(moment, mix: shown))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the
@@ -222,28 +245,63 @@ package struct ShapeDrive {
 
     /// Draws `kind`'s variant for a look that starts, unless the shape is still showing, from
     /// the last look or the last track, or a retie of it is running, which ends on its own.
-    private mutating func drawVariant(for kind: ShapeKind) {
+    /// Cymatics takes the lead voice's note when there is one, and rain or a fountain is rain
+    /// for a calm track; the rest draw from the seed.
+    private mutating func drawVariant(for kind: ShapeKind, _ moment: Moment) {
         let choices = Self.variants(of: kind)
         guard !choices.isEmpty, fade?.kind != kind,
             !(shown.first.kind == kind || shown.second.kind == kind)
         else { return }
-        variants[kind] = random.pick(from: choices, avoiding: nil)
+        variants[kind] =
+            switch kind {
+            case .cymatics: moment.note.map(Float.init) ?? random.pick(from: choices, avoiding: nil)
+            case .fountain: moment.calm > Self.rainCalm ? 0 : 1
+            default: random.pick(from: choices, avoiding: nil)
+            }
     }
 
-    /// On a phrase's downbeat while a torus knot or a sphere is up, starts a crossfade to another
-    /// of its variants; not on the look's first frame, while the look still eases in from
-    /// another shape (the shader has two slots), with a fade already running, or while a
-    /// burst, a comet or a gather is (rule 8: that phrase is skipped).
+    /// The calm over which a track's streams are rain, not a fountain.
+    static let rainCalm: Float = 0.5
+
+    /// Starts a crossfade to another of the shape's variants: a torus knot or a sphere on a
+    /// phrase's downbeat; cymatics a beat after the last change on the lead voice's new note,
+    /// or on a phrase's downbeat to a seeded mode with no note clear; an attractor on a
+    /// section's start. Not on the look's first frame, while the look still eases in from
+    /// another shape (the shader has two slots) or with a fade already running, and the
+    /// phrase's reties not while a burst, a comet or a gather is (rule 8: that phrase is
+    /// skipped).
     private mutating func retie(_ moment: Moment, started: Bool, look: ShapeMix) {
         let kind = moment.formation.shapeKind
-        guard moment.phraseDownbeat, !started, !moment.busy, fade == nil, look.second.weight == 0,
-            kind == .torusKnot || kind == .sphere
-        else { return }
+        guard !started, fade == nil, look.second.weight == 0 else { return }
+        let beat = moment.isLocked ? moment.beatSeconds : 0.5
         let current = variants[kind] ?? 0
-        let next = random.pick(from: Self.variants(of: kind), avoiding: current)
+        let phrase = moment.phraseDownbeat && !moment.busy
+        let next: Float
+        let beats: Float
+        switch kind {
+        case .torusKnot, .sphere:
+            guard phrase else { return }
+            (next, beats) = (random.pick(from: Self.variants(of: kind), avoiding: current), 2)
+        case .cymatics:
+            if let note = moment.note {
+                guard Float(note) != current, sinceFade >= beat else { return }
+                next = Float(note)
+            } else {
+                guard phrase else { return }
+                next = random.pick(from: Self.variants(of: kind), avoiding: current)
+            }
+            beats = 1
+        case .attractor:
+            guard moment.sectionStart else { return }
+            (next, beats) = (random.pick(from: Self.variants(of: kind), avoiding: current), 2)
+        default:
+            return
+        }
+        sinceFade = 0
         fade = Fade(
             kind: kind, from: current, to: next,
-            seconds: moment.isLocked ? Self.fadeBeats * moment.beatSeconds : Self.fadeSeconds)
+            seconds: moment.isLocked
+                ? beats * moment.beatSeconds : beats / Self.fadeBeats * Self.fadeSeconds)
     }
 }
 

@@ -65,6 +65,9 @@ enum FlockShaders {
             float4 shapeParams;
             float4 shapeLook;
             float4 shapeLight;
+            float4 shapeExtra;
+            float4 shapeBands[4];
+            float4 shapeCenters[6];
         };
 
         struct Orb {
