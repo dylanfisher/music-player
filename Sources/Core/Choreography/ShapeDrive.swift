@@ -60,10 +60,13 @@ package struct ShapeDrive {
     static let finishSeconds: Float = 0.8
     static let riseRate: Float = 2.4
     /// The spin's rate at rest and the mids' addition, in radians a second, and the share of it
-    /// a Möbius strip keeps.
+    /// a Möbius strip keeps. Past about 0.8 radians a second a galaxy's rim outruns the
+    /// flock's top speed and smears (99u's Legibility), so the loudest mids stop there.
     static let restingSpin: Float = 0.1
-    static let spinPerMid: Float = 1.2
+    static let spinPerMid: Float = 0.7
     static let mobiusSpin: Float = 0.25
+    /// The fastest the loudest mids spin a shape, which a held shape still keeps up with.
+    static var fastestSpin: Float { restingSpin + spinPerMid }
     /// The tunnel's scroll in radians a second at rest and the drive's addition.
     static let tunnelRate: Float = 0.3
     static let tunnelPerDrive: Float = 1.5

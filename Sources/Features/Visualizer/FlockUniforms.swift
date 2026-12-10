@@ -171,6 +171,10 @@ struct FlockUniforms {
     /// x: the shapes' phase in radians, y: the twist, z: the pump, 0 to 1, w: the spin in radians.
     var shapeParams = SIMD4<Float>.zero
     /// x: how much of its separation a particle held to a shape gives up, 0 to 1; y, z: what the
-    /// light of a particle on the first and on the second shape is multiplied by; w: unused.
+    /// light of a particle on the first and on the second shape is multiplied by; w: the weight
+    /// of the shading that gives a held particle's light depth, 0 for none.
     var shapeLook = SIMD4<Float>(0, 1, 1, 0)
+    /// xyz: the way the light that shades a held particle comes from, unit length, off the
+    /// camera's axis; w: unused.
+    var shapeLight = SIMD4<Float>.zero
 }

@@ -35,21 +35,25 @@ enum FlockFormationShaders {
 
         // How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
         // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
-        // radius, `u.shapeParams` the phase, twist, pump and spin the music moves.
+        // radius, `u.shapeParams` the phase, twist, pump and spin the music moves. `normal`
+        // takes the shape's unit normal at the place, outward where the shape has an outside.
         static float3 shapeDelta(uint kind, float variant, float3 p, float4 h, float3 a,
-                                 float3 b, float3 c, constant FlockUniforms &u) {
+                                 float3 b, float3 c, constant FlockUniforms &u,
+                                 thread float3 &normal) {
             float R = u.shapeWeights.z;
             float4 P = u.shapeParams;
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
             float3 target = local;
+            float3 n = float3(1.0, 0.0, 0.0);
             if (kind == 1u) {
                 // Helix: strands wound about the axis, the twist's turns along its length.
-                float n = max(round(variant), 1.0);
-                float strand = floor(h.x * n);
+                float strands = max(round(variant), 1.0);
+                float strand = floor(h.x * strands);
                 float x = (2.0 * h.y - 1.0) * 1.1 * R;
-                float angle = shapeTau * strand / n + P.y * shapeTau * (x / (2.2 * R)) + P.x;
+                float angle = shapeTau * strand / strands + P.y * shapeTau * (x / (2.2 * R)) + P.x;
                 float r = 0.32 * R + 0.04 * R * (h.z - 0.5);
                 target = float3(x, r * cos(angle), r * sin(angle));
+                n = float3(0.0, cos(angle), sin(angle));
             } else if (kind == 2u) {
                 // Torus knot: the (p, q) the variant indexes, on a tube about the torus's core,
                 // even along its length, whose speed goes nearly as s0 + s1 cos(q t).
@@ -61,12 +65,15 @@ enum FlockFormationShaders {
                 float turn = knot.x * along + P.w;
                 target = float3(0.22 * R * sin(knot.y * along), rho * cos(turn), rho * sin(turn))
                     + 0.04 * R * float3(h.y - 0.5, h.z - 0.5, h.w - 0.5);
+                // Out from the tube's core, the torus the knot winds on.
+                float tube = cos(knot.y * along);
+                n = float3(sin(knot.y * along), tube * cos(turn), tube * sin(turn));
             } else if (kind == 3u) {
                 // Galaxy: arms winding out from the center, the twist's turns by the radius,
                 // even by area.
-                float n = max(round(variant), 1.0);
+                float arms = max(round(variant), 1.0);
                 float s = sqrt(h.y);
-                float angle = shapeTau * floor(h.x * n) / n + P.y * shapeTau * s + P.w
+                float angle = shapeTau * floor(h.x * arms) / arms + P.y * shapeTau * s + P.w
                     + 0.35 * (h.w - 0.5) * (1.0 - 0.5 * s);
                 float r = R * s;
                 target = float3(0.08 * R * (1.0 - s) * (h.z - 0.5), r * cos(angle), r * sin(angle));
@@ -78,12 +85,14 @@ enum FlockFormationShaders {
                 float lobes = variant > 0.5 ? 1.0 + 0.15 * cos(variant * phi) * s : 1.0;
                 float radius = R * (0.55 + 0.3 * P.z) * lobes;
                 target = radius * float3(z, s * cos(phi), s * sin(phi));
+                n = float3(z, s * cos(phi), s * sin(phi));
             } else if (kind == 5u) {
                 // Torus, turning by the spin, even by area: the outer side is longer.
                 float angle = shapeTau * h.x + P.w;
                 float phi = shapeEven(h.y, 0.2 / 0.55, 1.0);
                 float ring = 0.55 * R + 0.2 * R * cos(phi);
                 target = float3(0.2 * R * sin(phi), ring * cos(angle), ring * sin(angle));
+                n = float3(sin(phi), cos(phi) * cos(angle), cos(phi) * sin(angle));
             } else if (kind == 6u) {
                 // Möbius strip, turning by the spin, even by area: across its width the
                 // density goes as 1 + k w, the edge farther out longer.
@@ -94,6 +103,9 @@ enum FlockFormationShaders {
                 float width = -2.0 * rest / (1.0 + sqrt(max(1.0 - 2.0 * k * rest, 0.0)));
                 float ring = 0.55 * R + width * cos(0.5 * angle);
                 target = float3(width * sin(0.5 * angle), ring * cos(angle), ring * sin(angle));
+                // Square to the way across the strip and the way along it.
+                n = float3(cos(0.5 * angle), -sin(0.5 * angle) * cos(angle),
+                           -sin(0.5 * angle) * sin(angle));
             } else if (kind == 7u) {
                 // Tunnel: held to a radius about the axis, at the angle the particle is at, and
                 // to the nearest of rings a spacing apart that the phase scrolls along the
@@ -104,9 +116,15 @@ enum FlockFormationShaders {
                 float scroll = P.x / shapeTau * spacing;
                 float x = spacing * rint((local.x - scroll) / spacing) + scroll;
                 target = float3(x, 0.45 * R * out);
+                // Its wall faces in, toward the camera flying through it.
+                n = float3(0.0, -out);
             } else {
                 return float3(0.0);
             }
+            normal = n.x * a + n.y * b + n.z * c;
+            // A disk has no outside, and a Möbius strip has no side it keeps: their normal turns
+            // to the camera, or the strip's seam would show where its normal flips.
+            if ((kind == 3u || kind == 6u) && dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
             float3 d = target - local;
             return d.x * a + d.y * b + d.z * c;
         }
@@ -118,6 +136,8 @@ enum FlockFormationShaders {
             float3 pull;
             float bound;
             float light;
+            // The shape's normal at the particle's place, for its light.
+            float3 normal;
         };
 
         // How much of the fade a particle's own switch from one shape to the other takes.
@@ -131,7 +151,7 @@ enum FlockFormationShaders {
         // and a little by its own number, so one shape wipes away while the other wipes in,
         // where two springs would hold it at their mean, a blob between the two.
         static ShapeHold shapeHold(float3 p, uint id, constant FlockUniforms &u) {
-            ShapeHold hold = {float3(0.0), 0.0, 1.0};
+            ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0)};
             float2 weights = u.shapeWeights.xy;
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
             if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
@@ -149,17 +169,46 @@ enum FlockFormationShaders {
             float onLater = smoothstep(0.0, 1.0,
                                        (later * (1.0 + shapeWipeEdge) - moment) / shapeWipeEdge);
             float second = secondLater ? onLater : 1.0 - onLater;
+            float3 normal = float3(0.0);
             if (second < 1.0) {
                 hold.pull += total * (1.0 - second) * shapeDelta(uint(u.shapeKinds.x + 0.5),
-                                                                 u.shapeKinds.y, p, h, a, b, c, u);
+                                                                 u.shapeKinds.y, p, h, a, b, c, u,
+                                                                 normal);
+                hold.normal = normal;
             }
             if (second > 0.0) {
                 hold.pull += total * second * shapeDelta(uint(u.shapeKinds.z + 0.5),
-                                                         u.shapeKinds.w, p, h, a, b, c, u);
+                                                         u.shapeKinds.w, p, h, a, b, c, u, normal);
+                hold.normal = second < 0.5 ? hold.normal : normal;
             }
             hold.bound = 1.0;
             hold.light = mix(u.shapeLook.y, u.shapeLook.z, second);
             return hold;
+        }
+
+        // How much of the rim's extra light the shading takes away: an evenly covered additive
+        // surface is brightest where it turns from the eye, its light in a pixel going as 1
+        // over how squarely it faces.
+        constant float shapeRimFlattening = 0.75;
+        // The light a face turned from the light keeps.
+        constant float shapeShadow = 0.25;
+        // How fast the light falls with distance past the shape's center, per radius.
+        constant float shapeDimming = 0.6;
+        // What the shading is multiplied by, so a shape keeps about the light it had.
+        constant float shapeShadeGain = 2.0;
+
+        // How a held particle is lit, for depth (99u's Legibility): its rim flattened; lit
+        // from off the camera's axis, `u.shapeLight`, so the near and far faces of a
+        // see-through shape differ; and a little dimmer with distance, which also keeps a
+        // turning shape from flipping front to back. At `u.shapeLook.w` 0 it changes nothing.
+        static float shapeShade(float3 normal, float depth, constant FlockUniforms &u) {
+            if (u.shapeLook.w == 0.0) return 1.0;
+            float toward = -dot(normal, u.noteShape.xyz);
+            float rim = mix(1.0, abs(toward), shapeRimFlattening);
+            float lit = mix(shapeShadow, 1.0, max(dot(normal, u.shapeLight.xyz), 0.0));
+            float center = u.viewProjection[3].w;
+            float dim = exp(-shapeDimming * (depth - center) / u.shapeWeights.z);
+            return mix(1.0, shapeShadeGain * rim * lit * dim, u.shapeLook.w);
         }
 
         """

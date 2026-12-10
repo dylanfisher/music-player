@@ -27,6 +27,17 @@ extension FlockRenderer {
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
 
+    /// The way the light that shades a shape's held particles comes from (99u's Legibility):
+    /// from behind the camera, turned `shapeLightTurn` up and to the left, so the faces near
+    /// the camera are lit and the far ones, turned from it, are not.
+    static func shapeLightWay(_ camera: FlockCamera) -> SIMD3<Float> {
+        let aside = simd_normalize(0.8 * camera.up - 0.6 * camera.right)
+        return simd_normalize(cos(shapeLightTurn) * camera.back + sin(shapeLightTurn) * aside)
+    }
+
+    /// How far off the camera's axis the shapes' light comes from, in radians.
+    static let shapeLightTurn: Float = 0.7
+
     /// The free share of the flock over which held particles' separation eases in whole: with
     /// every particle held there is none, and the separation stays (ADR 0260).
     static let freeToEase: Float = 0.2
@@ -290,7 +301,8 @@ extension FlockRenderer {
         uniforms.shapeLook = SIMD4(
             min(look.shape.shapes.weights.sum(), 1) * free,
             look.shape.shapes.first.kind.light(share: held),
-            look.shape.shapes.second.kind.light(share: held), 0)
+            look.shape.shapes.second.kind.light(share: held), 1)
+        uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
         return uniforms

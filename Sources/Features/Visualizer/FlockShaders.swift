@@ -64,6 +64,7 @@ enum FlockShaders {
             float4 shapeWeights;
             float4 shapeParams;
             float4 shapeLook;
+            float4 shapeLight;
         };
 
         struct Orb {
@@ -898,6 +899,7 @@ enum FlockShaders {
             // Its light, worked out once here rather than at each vertex that draws it.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light;
+            if (hold.bound > 0.0) light *= shapeShade(hold.normal, depth, u);
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)

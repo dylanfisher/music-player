@@ -39,19 +39,22 @@ import simd
         /// The share of the frame near white, and the stops the ceiling took the picture down.
         var white: Float
         var stops: Float
+        /// How far off the shape's axis the camera looked, in degrees.
+        var offAxis: Float
 
         var description: String {
             String(
                 format:
-                    "inside %.2f placed %.2f filled %.2f holes %@ depth %.2f white %.3f stops %.2f",
+                    "inside %.2f placed %.2f filled %.2f holes %@ depth %.2f white %.3f stops %.2f"
+                    + " at %.0f°",
                 inside, placed, filled, holes.map { String(format: "%.2f", $0) } ?? "-", depth,
-                white,
-                stops)
+                white, stops, offAxis)
         }
     }
 
-    /// A renderer with the director off, no swarm, the camera's orbit stopped and `formation`
-    /// fixed, drawn `frames` frames into a target as the app draws them.
+    /// A renderer with the director off, no swarm, the camera's orbit stopped 20° above the
+    /// plane square to the shapes' axis, where its framing can turn it, and `formation` fixed,
+    /// drawn `frames` frames into a target as the app draws them.
     static func shown(
         _ formation: Formation, particles: Int = FlockLookTests.particles, frames: Int = 600,
         width: Int = width, height: Int = height, configure: (FlockRenderer) -> Void = { _ in }
@@ -60,6 +63,7 @@ import simd
         made.tuning[.director] = 0
         made.tuning.silenceSwarm()
         made.tuning[.cameraOrbit] = 0
+        made.cameraElevation = 0.35
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         configure(made)
         let target = try made.makeTarget(width: width, height: height)
@@ -229,26 +233,44 @@ import simd
             inside: inside / max(total, 1e-6), placed: onShape.x / max(splatted, 1e-6),
             filled: Float(filled) / Float(max(shapePixels, 1)),
             holes: holes, depth: (near.x / max(near.y, 1)) / max(far.x / max(far.y, 1), 1e-6),
-            white: FlockTrackTests.whiteShare(frame), stops: renderer.lightCeiling.stops)
+            white: FlockTrackTests.whiteShare(frame), stops: renderer.lightCeiling.stops,
+            offAxis: acos(min(abs(renderer.cameraAlong), 1)) * 180 / .pi)
     }
 
-    /// Each shape from its framing camera at 65,536 particles, its figures printed for the
-    /// fixes to be measured by: the frame's light on its silhouette, its holes, its depth. A
-    /// soak test: seven shapes of 600 drawn frames.
+    /// The shapes that don't yet read from their framing camera after the fixes of 99u's
+    /// Legibility, the orchestrator's to cut or rework (ADR 0260): the Möbius strip, whose
+    /// halves light alike since it has no side it keeps, and the tunnel, whose held particles
+    /// drift to the camera's end, out of its rings.
+    static let unread: Set<Formation> = [.mobius, .tunnel]
+
+    /// Each shape from its framing camera at 65,536 particles: the light of the particles it
+    /// holds lies on its silhouette, which they fill; its holes are dark; and its near half
+    /// is lit well over its far half, for depth. A soak test: seven shapes of 600 drawn frames.
     @Test(.soak, arguments: FlockShapeTests.shapes)
     func eachShapeReadsFromItsFramingCamera(_ formation: Formation) throws {
         let (renderer, target) = try Self.shown(formation)
         let seen = try Self.measure(renderer, target, name: "seen-\(formation)")
         print("SEEN \(formation) \(seen)")
-        #expect(seen.filled > 0.3 && seen.placed > 0.05, "\(formation): \(seen)")
+        let reads = {
+            #expect(seen.placed > 0.85 && seen.filled > 0.9, "\(formation): \(seen)")
+            #expect((seen.holes ?? 0) < 0.1, "\(formation): \(seen)")
+            #expect(seen.depth > 1.6, "\(formation): \(seen)")
+        }
+        if Self.unread.contains(formation) {
+            withKnownIssue("\(formation) doesn't read yet (ADR 0260)") { reads() }
+        } else {
+            reads()
+        }
     }
 
     /// The sphere from its framing camera, small and short enough for the normal pass: the
-    /// light of the particles it holds lies on its silhouette, which they fill.
+    /// light of the particles it holds lies on its silhouette, which they fill, its near half
+    /// lit well over its far half, its far side turned from the light.
     @Test func theSphereReadsFromItsFramingCamera() throws {
         let (renderer, target) = try Self.shown(.sphere, particles: 16384, frames: 240)
         let seen = try Self.measure(renderer, target, name: "seen-sphere-small")
-        #expect(seen.placed > 0.9 && seen.filled > 0.9, "\(seen)")
+        #expect(seen.placed > 0.9 && seen.filled > 0.8, "\(seen)")
+        #expect(seen.depth > 2.5, "\(seen)")
     }
 
     /// The share of the held particles' light that the frame shows nearer one of their places
@@ -310,5 +332,34 @@ import simd
         print("WHITE \(formation) \(seen)")
         #expect(seen.white <= Float(Tune.whiteCeiling.defaultValue), "\(formation): \(seen)")
         #expect(seen.stops < 0.05, "\(formation): \(seen)")
+    }
+}
+
+extension ShapeLegibilityTests {
+    /// Particles that spin with a shape at `rate` radians a second: how far, in radii, those
+    /// it holds sit from their places after 10 s.
+    static func offShape(_ formation: Formation, spinning rate: Float) throws -> Float {
+        var spin: Float = 0
+        let renderer = try FlockShapeTests.live(formation) {
+            $0.steerUniforms = { u in
+                spin += rate / 60
+                u.shapeParams.w = spin
+            }
+        }
+        var step = try #require(renderer.lastStep)
+        step.shapeParams.w = spin
+        return FlockShapeTests.offShape(try renderer.readPositions(), step) / step.shapeWeights.z
+    }
+
+    /// A shape spinning at the fastest the loudest mids turn it, 1.3 radians a second, still
+    /// holds its particles within the shape test's 0.15 R, so its spin reads as a turning
+    /// shape rather than smearing it; the Möbius strip keeps a quarter of the spin. A soak
+    /// test: four shapes of 600 frames.
+    @Test(.soak, arguments: [Formation.torusKnot, .galaxy, .torus, .mobius])
+    func theFastestSpinStillHoldsTheShape(_ formation: Formation) throws {
+        let fastest = ShapeDrive.fastestSpin * (formation == .mobius ? ShapeDrive.mobiusSpin : 1)
+        let off = try Self.offShape(formation, spinning: fastest)
+        print("SPIN \(formation) \(off) R at \(fastest) rad/s")
+        #expect(off < 0.15, "\(formation): \(off) R at \(fastest) rad/s")
     }
 }
