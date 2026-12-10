@@ -1324,6 +1324,45 @@ Decided up front, each recorded in its part's ADR:
         pre-drops) such as condensing the entire flock into a tight sphere or block before
         exploding or subdividing into daughter spheres, or slowly self-aligning into an even
         grid of dense shapes across the frame before bursting back into an organic swarm.
+      Implementation plan:
+      - `SwarmPhysics` (director side): the section's kind, from the map or, live, the cues and
+        the build, sets an order-against-noise ratio (main at the phase transition, wandering
+        around it; a breakdown toward chaos; a build toward order, so the drop snaps), the slime
+        trail's memory (long in calm, short in a drop), and how much the dense cells and the
+        gravity act. The steer shader adds the jitter, the alignment gain and the rest by
+        `FlockUniforms.order`, `swarm` and `cells`, each skipped at weight 0.
+      - Orb-delayed kick ripples: each `Orb` keeps the seconds since its last onset and its size
+        (`ripple`); the kick of `orbAcceleration` arrives after distance over Ripple Speed, with
+        no per-particle state.
+      - `SwarmGrid` (renderer side), built on first use: a per-cell kernel after the gradient
+        pass keeps excitation, refractory time and slime in one half-float atlas (two,
+        ping-ponged) and writes the gradients of the excitation and of the slime into two more.
+        Excitation is seeded at an orb on its onset, spreads to a dense neighbor and is held back
+        by its refractory time, so a front crosses dense parts and dies at a gap; the slime is
+        the density's decaying integral. Nothing here depends on the particles but through the
+        density already splatted, so it is linear in them. Skipped, and the textures unread, at
+        weight 0.
+      - Escaping cells in the steer shader, from the grid alone: a particle in a cell far past
+        the settling density swims along its cell's mean velocity bent outward, half the cell by
+        the particle's own number turned aside to branch, and a cell past a second threshold
+        scatters, which spends the density that caused it.
+      - Species by `fract(number * k)`; a second splat of one-hot weights into its own atlas,
+        a per-cell kernel that turns the three densities' gradients through a chase matrix into
+        three force fields stacked in one atlas, and each band scaling its species' force. Built
+        only when Species Life is above 0, which is its default; measured at 1M and 2M.
+      - Planetary gravity in the steer shader: for each orb with strength, a pull to its center,
+        a speed toward the circular one about its axis, the height above its equator and the
+        radius's distance from the nearest of a few rings pulled out. The director gives it
+        more in a breakdown and a calm part and none in a build or a drop.
+      - `MacroEvents`: a phase machine of gathering, holding, dividing, aligning and releasing,
+        started on a phrase's downbeat with Macro Events as the chance, only in an intro or so
+        far ahead of a planned drop that its release is the drop's own burst; with no plan it
+        starts only in the track's opening. It starts nowhere near a planned event otherwise,
+        holds off the field takeover and the live bursts while it runs, and its own release
+        goes through `direction.burst`, so it never evicts a drop's shock. The shader pulls each
+        particle to a target from its own number: a sphere, a block, daughter spheres or a lattice
+        of small spheres.
+      - Tunes, panel rows, help for each, tests for each, ADR 0259, GPU times at 1M and 2M.
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):
