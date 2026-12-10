@@ -37,9 +37,38 @@ soak's frame went dark. The turning heading crosses it while particles still tra
 | Polarisation | 0.97 | 0.88 | 0.52 | 0.32 | 0.26 | 0.22 | 0.20 |
 
 The panel's default, 0.5, sits at the knee; a build reads 0.97, a main part 0.52, a breakdown
-0.23. Hard music holds its noise back in every part but a breakdown, none at hardness 0.5 to
-all at 0.8 (`SwarmPhysics.hardHold`), so hard techno stays tight (ADR 0247): at the knee it
-filled half the frame in every formation the hard soak holds.
+0.23.
+
+Hard music keeps the same noise in every part, so its main part sits at the transition too,
+but the noise circles (`SwarmPhysics.Frame.circling`, none at hardness 0.5 to all at 0.8,
+`circlingHardness`, eased; not in a breakdown, which loosens with the wandering heading). A
+wandering heading walks each particle away from where it was, so at the knee hard techno
+filled 40 to 53% of the sphere against ADR 0247's tight ribbons (the hard soak's bound is
+30%). A circling heading turns about a plane of the particle's own, four turns a second
+(`FlockRenderer.circleTurn`), at 2.4 times the noise (`circleGain`): each particle loops
+back every quarter second, so the disorder is in the headings, not in the flock's size.
+Raising the cohesion ninefold with the noise instead left the sphere 46% full, the centre
+pull made it fuller (it draws particles back inside the sphere the count looks at), the
+settling density did nothing, and small eddies of the ABC flow left it 49 to 54% full. As
+first built (2026-12-10) hard music held its noise back to none instead, so a hard main
+part, build and drop never left the ordered side and the drop's snap never showed.
+
+Polarisation with the director on, 250,000 particles, over `DirectorTests.hard` with a map
+(main, build, drop, breakdown; each part from 6 s in), hard 0.9, after against the noise
+held back:
+
+| Part | Main | Build | Drop | Breakdown |
+|---|---|---|---|---|
+| Held back (before) | 0.81 | 0.82 | 0.80 | 0.15 |
+| Circling | 0.50 | 0.69 | 0.67 | 0.14 |
+| Middling track, 0.65 | 0.43 | 0.70 | 0.66 | 0.14 |
+
+The director-on knee on hard music, a main part throughout, against Swarm Jitter: 0 gives
+0.91, 0.25 0.79, 0.5 0.59, 1 0.31, 2 0.24, so the default sits half way. The hard soak
+(`hardTechnoStaysTightWithoutCollapsing`, live cues, so a main part) reads an order of 0.39
+to 0.70 by formation, 0.56 as the director picks, and fills 16 to 26% of the sphere (the
+director's picks 24%, rings the most). The middling track's main part fills 56%: ADR 0247's
+tightness is hard techno's, and a track at 0.65 circles half its noise.
 
 ### Kick ripples and excitation waves
 

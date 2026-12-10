@@ -854,7 +854,7 @@ package struct Director {
             gravity: easeIn(rawSwarm.gravity),
             wave: easeIn(rawSwarm.wave),
             species: rawSwarm.species * fade,
-            mood: rawSwarm.mood)
+            circling: rawSwarm.circling * fade, mood: rawSwarm.mood)
         direction.orchestrated = orchestrator.step(
             base: base,
             moment: ParameterOrchestrator.Moment(

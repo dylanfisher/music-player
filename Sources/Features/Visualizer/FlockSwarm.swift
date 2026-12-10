@@ -178,6 +178,12 @@ extension FlockRenderer {
     static let noiseShare: Float = 14
     /// The seconds over which a particle's noise turns from one heading to the next.
     static let noiseSeconds: Float = 0.5
+    /// How fast a circling noise turns, in radians a second (four turns), and how much
+    /// stronger it is than the wandering one (ADR 0259). A particle's circle is its speed over
+    /// the turn across, so the faster the turn, the tighter the flock stays for one disorder:
+    /// at three turns and twice the noise the hard soak's rings filled 31% of the sphere.
+    static let circleTurn: Float = 8 * .pi
+    static let circleGain: Float = 2.4
     /// How far a front crosses a cell's width in the time a ripple does, and the rest after it.
     static let restSeconds: Float = 1.2
     /// The density past which a cell escapes, in the settling density.
@@ -235,7 +241,7 @@ extension FlockRenderer {
         uniforms.speciesBand = band
         uniforms.macro = SIMD4(
             macro.weight, Float(macro.kind.rawValue), macro.divide, macro.radius)
-        uniforms.macroAt = SIMD4(macro.daughters, t.float(.speedSpread), 0, 0)
+        uniforms.macroAt = SIMD4(macro.daughters, t.float(.speedSpread), swarm.circling, 0)
     }
 
     /// Steps the waves and slime and makes the species' forces, after the grid's gradient, for

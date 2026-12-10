@@ -678,7 +678,7 @@ import simd
     /// Hard techno at full intensity, with the director on, stays tight but doesn't collapse: its
     /// occupancy stays near the ribbons' (12 to 20%) in every formation the hard character can
     /// pick, each held from the panel, and as the director picks them, and the unclump rule
-    /// fires rarely (ADR 0247, ADR 0248).
+    /// fires rarely (ADR 0247, ADR 0248), while its order sits near the transition (ADR 0259).
     @Test(
         .soak,
         arguments: [Formation.director]
@@ -693,6 +693,8 @@ import simd
         var samples: [Float] = []
         // The samples while no takeover is in the picture, the director's picks' too.
         var framed: [Float] = []
+        // The flock's order then, every 2 s.
+        var orders: [Float] = []
         let fps = 60.0
         // Past two sections of 64 beats at 138 BPM, so each mood is seen.
         for batch in 0..<Int(150 * fps / 30) {
@@ -709,11 +711,21 @@ import simd
             if Double(batch * 30) / fps > 20 {
                 let occupancy = try made.readOccupancy()
                 samples.append(occupancy)
-                if made.director.looks.shape.takeover == 0 { framed.append(occupancy) }
+                if made.director.looks.shape.takeover == 0 {
+                    framed.append(occupancy)
+                    if batch % 4 == 0 { orders.append(try SwarmRendererTests.polarisation(made)) }
+                }
             }
         }
         let mean = samples.reduce(0, +) / Float(samples.count)
         let framedMean = framed.reduce(0, +) / Float(max(framed.count, 1))
+        // Its noise sits at the flock's transition all the same, circling (ADR 0259): the
+        // order is about half way, not held to the ordered side.
+        let order = orders.reduce(0, +) / Float(max(orders.count, 1))
+        print("hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)")
+        #expect(
+            formation == .takeover || (order > 0.3 && order < 0.75),
+            "\(formation): order \(order)")
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12 && (formation == .takeover || framedMean < 0.3), "\(mean)")

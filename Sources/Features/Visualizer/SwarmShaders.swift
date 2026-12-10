@@ -37,17 +37,35 @@ enum SwarmShaders {
         // The noise a particle's steering gets this step: a random heading of its own that
         // turns to the next over `noiseSeconds`, at `FlockRenderer.noiseShare` of the top speed
         // a second. A heading drawn anew each frame only shook a particle in place: the flock
-        // lost its order by stalling, and a calm frame went dark.
+        // lost its order by stalling, and a calm frame went dark. On hard music, by
+        // `u.macroAt.z`, the heading instead circles in a plane of the particle's own, four
+        // turns a second: each particle loops back to where it was, so the flock loses its
+        // order without spreading (ADR 0259), where a wandering heading walks it apart.
         constant float noiseShare = \(FlockRenderer.noiseShare);
         constant float noiseSeconds = \(FlockRenderer.noiseSeconds);
+        constant float circleTurn = \(FlockRenderer.circleTurn);
+        constant float circleGain = \(FlockRenderer.circleGain);
 
         static float3 jitterOf(uint id, constant FlockUniforms &u) {
-            float ticks = u.motion.w / noiseSeconds;
-            uint tick = uint(ticks);
-            float3 from = randomDirection(hash(id) + tick * 2654435761u);
-            float3 to = randomDirection(hash(id) + (tick + 1u) * 2654435761u);
-            float3 way = mix(from, to, smoothstep(0.0, 1.0, fract(ticks)));
-            return u.order.x * noiseShare * u.motion.y * way / (length(way) + 1e-3);
+            float circling = u.macroAt.z;
+            float3 way = float3(0.0);
+            if (circling < 1.0) {
+                float ticks = u.motion.w / noiseSeconds;
+                uint tick = uint(ticks);
+                float3 from = randomDirection(hash(id) + tick * 2654435761u);
+                float3 to = randomDirection(hash(id) + (tick + 1u) * 2654435761u);
+                float3 wander = mix(from, to, smoothstep(0.0, 1.0, fract(ticks)));
+                way = (1.0 - circling) * wander / (length(wander) + 1e-3);
+            }
+            if (circling > 0.0) {
+                uint seed = hash(id ^ 0x5bd1e995u);
+                float3 across = randomDirection(seed);
+                float3 along = cross(across, randomDirection(seed + 1u));
+                along /= length(along) + 1e-3;
+                float phase = u.motion.w * circleTurn + 6.2831853 * random01(seed ^ 0x27d4eb2fu);
+                way += circling * circleGain * (cos(phase) * across + sin(phase) * along);
+            }
+            return u.order.x * noiseShare * u.motion.y * way;
         }
 
         // A front pushes particles on along its way, a little aside, and lights them, at its

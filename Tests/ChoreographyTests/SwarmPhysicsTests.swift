@@ -72,25 +72,43 @@ import simd
         #expect(Self.frames(&physics, Self.moment(.build), seconds: 10).last!.gravity < 0.05)
     }
 
-    /// Hard music holds to the ordered side of the transition in its loud parts, tight as hard
-    /// techno is asked to be (ADR 0247); its breakdown, and a softer track's main part, still
-    /// loosen.
-    @Test func hardMusicHoldsItsOrder() {
-        for kind in [SongSection.Kind.main, .drop] {
-            var physics = SwarmPhysics()
-            var moment = Self.moment(kind)
-            moment.hardness = 1
-            let hard = Self.frames(&physics, moment, seconds: 20).last!
-            #expect(hard.noise < 0.1, "\(kind) \(hard)")
-        }
+    /// Hard music sits at the transition as every other does, its main part wandering around
+    /// it, but its noise circles, so the flock stays tight (ADR 0247, ADR 0259); its breakdown
+    /// goes past it with a wandering noise, and a softer track's noise never circles.
+    @Test func hardMusicKeepsItsNoiseAndCirclesIt() {
         var physics = SwarmPhysics()
-        var moment = Self.moment(.breakdown)
+        var moment = Self.moment(.main)
         moment.hardness = 1
-        #expect(Self.frames(&physics, moment, seconds: 20).last!.noise > 2)
-        moment = Self.moment(.main)
-        moment.hardness = 0.4
-        let noises = Self.frames(&physics, moment, seconds: 60).dropFirst(120).map(\.noise)
+        let main = Self.frames(&physics, moment, seconds: 60).dropFirst(120)
+        let noises = main.map(\.noise)
         #expect(abs(noises.reduce(0, +) / Float(noises.count) - 1) < 0.1)
+        #expect(noises.min()! < 0.8 && noises.max()! > 1.2, "\(noises.min()!) \(noises.max()!)")
+        #expect(main.dropFirst(480).allSatisfy { $0.circling > 0.99 }, "\(main.last!)")
+        moment = Self.moment(.drop)
+        moment.hardness = 1
+        let drop = Self.frames(&physics, moment, seconds: 10).last!
+        #expect(abs(drop.noise - 0.6) < 0.05 && drop.circling > 0.99, "\(drop)")
+        moment = Self.moment(.breakdown)
+        moment.hardness = 1
+        let breakdown = Self.frames(&physics, moment, seconds: 10).last!
+        #expect(breakdown.noise > 2 && breakdown.circling < 0.01, "\(breakdown)")
+        // Techno, 0.65, circles half its noise; a track not yet heard, 0.4, none.
+        moment = Self.moment(.main)
+        moment.hardness = 0.65
+        let techno = Self.frames(&physics, moment, seconds: 10).last!
+        #expect(abs(techno.circling - 0.5) < 0.05, "\(techno)")
+        moment.hardness = 0.4
+        #expect(Self.frames(&physics, moment, seconds: 10).last!.circling < 0.01)
+    }
+
+    /// A change of hardness or of mood eases the circling, as every other value.
+    @Test func theCirclingEases() {
+        var physics = SwarmPhysics()
+        var moment = Self.moment(.main)
+        moment.hardness = 1
+        let circling = Self.frames(&physics, moment, seconds: 3).map(\.circling)
+        #expect(circling.first! < 0.1 && circling.last! > 0.9, "\(circling.last!)")
+        #expect(zip(circling, circling.dropFirst()).allSatisfy { abs($1 - $0) < 0.05 })
     }
 
     @Test func withNothingPlayingThePhysicsRestsAtTheTransition() {
@@ -125,28 +143,54 @@ import simd
         #expect(SwarmPhysics.distinctBands(flat, isTapped: true) > 0.7)
     }
 
-    /// With the director on and a map, the frame follows the section: the breakdown's noise
-    /// past the transition and the build's under it. This track is heard as hard, 0.9, so its
-    /// main part holds to the ordered side (a softer track's main part sits at the transition,
-    /// `aMainPartWandersAroundTheTransition…` above).
-    @Test func theDirectorGivesEachSectionsPhysics() {
-        let map = SongPlanTests.map(
+    /// The map of `theDirectorGivesEachSectionsPhysics…`, in the character `calm`.
+    static func partsMap(calm: Float = 0.1) -> SongMap {
+        SongPlanTests.map(
             duration: 120,
             [
                 SongPlanTests.Part(start: 0, kind: .main, intensity: 0.8),
                 SongPlanTests.Part(start: 30, kind: .breakdown, intensity: 0.15),
                 SongPlanTests.Part(start: 60, kind: .build, intensity: 0.5),
                 SongPlanTests.Part(start: 80, kind: .drop, intensity: 0.95, dropRank: 1),
-            ])
-        let run = SongPlanTests.run(seconds: 79, map: map, source: SongPlanTests.lull)
+            ], calm: calm)
+    }
+
+    /// With the director on and a map, the frame follows the section: the main part's noise
+    /// near the transition, the breakdown's past it, and the build's under it. This track is
+    /// hard, 0.9, and keeps all of it: its noise circles, but for the breakdown's.
+    @Test func theDirectorGivesEachSectionsPhysics() {
+        let run = SongPlanTests.run(seconds: 79, map: Self.partsMap(), source: SongPlanTests.lull)
         func swarm(_ seconds: Double) -> SwarmPhysics.Frame {
             run.frames[Int(seconds * SongPlanTests.fps)].direction.swarm
         }
-        #expect(run.director.character.traits.hardness > SwarmPhysics.hardHold.upperBound)
-        #expect(swarm(25).mood == .main && swarm(25).noise < 0.1, "\(swarm(25))")
+        #expect(run.director.character.traits.hardness > SwarmPhysics.circlingHardness.upperBound)
+        #expect(swarm(25).mood == .main && abs(swarm(25).noise - 1) < 0.5, "\(swarm(25))")
+        #expect(swarm(25).circling > 0.9, "\(swarm(25))")
         #expect(swarm(55).mood == .breakdown && swarm(55).noise > 2, "\(swarm(55))")
+        #expect(swarm(55).circling < 0.1, "\(swarm(55))")
         #expect(swarm(78).mood == .build && swarm(78).noise < 0.4, "\(swarm(78))")
         #expect(swarm(78).alignment > 3, "the build aligns: \(swarm(78))")
+        #expect(swarm(78).circling > 0.9, "\(swarm(78))")
+    }
+
+    /// A track of middling hardness gets the same parts' noise, half of it circling, and its
+    /// main part wanders around the transition.
+    @Test func aMiddlingTrackGetsEachSectionsPhysicsToo() {
+        let run = SongPlanTests.run(
+            seconds: 79, map: Self.partsMap(calm: 0.35), source: SongPlanTests.lull)
+        let hardness = run.director.character.traits.hardness
+        #expect(SwarmPhysics.circlingHardness.contains(hardness), "\(hardness)")
+        let main = run.frames[Int(5 * SongPlanTests.fps)..<Int(29 * SongPlanTests.fps)].map {
+            $0.direction.swarm
+        }
+        #expect(main.allSatisfy { $0.mood == .main })
+        let noises = main.map(\.noise)
+        #expect(abs(noises.reduce(0, +) / Float(noises.count) - 1) < 0.2, "\(noises)")
+        #expect(noises.min()! < 0.9 && noises.max()! > 1.1, "\(noises.min()!) \(noises.max()!)")
+        let circling = main.last!.circling
+        #expect(circling > 0.1 && circling < 0.9, "\(circling)")
+        let build = run.frames[Int(78 * SongPlanTests.fps)].direction.swarm
+        #expect(build.mood == .build && build.noise < 0.4 && build.alignment > 3, "\(build)")
     }
 
     // MARK: Macro-events

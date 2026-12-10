@@ -66,6 +66,10 @@ package struct SwarmPhysics {
         /// eased.
         package var wave: Float = 1
         package var species: Float = 0
+        /// The share of the noise that circles, 0 to 1, eased: a particle's heading turning
+        /// about a circle of its own, which disorders the flock without spreading it, for hard
+        /// music, where a wandering heading walks it apart.
+        package var circling: Float = 0
         package var mood = Mood.main
 
         package static let neutral = Frame()
@@ -100,10 +104,9 @@ package struct SwarmPhysics {
     /// How far a main part's waves wander, and over how many seconds.
     static let waveWander: Float = 0.3
     static let waveWanderSeconds: Float = 37
-    /// The hardness over which music holds its noise back, none at the bottom to all at the
-    /// top: techno, 0.75, keeps a little, hard techno none, and a track not yet heard, 0.4,
-    /// all of it.
-    static let hardHold: ClosedRange<Float> = 0.5...0.8
+    /// The hardness over which the noise comes to circle, none at the bottom to all at the
+    /// top: techno, 0.75, nearly all, hard techno all, and a track not yet heard, 0.4, none.
+    static let circlingHardness: ClosedRange<Float> = 0.5...0.8
     /// The beats a change of mood eases over, and the fewest seconds.
     static let easeBeats: Float = 2
     static let easeLeast: Float = 1
@@ -166,11 +169,11 @@ package struct SwarmPhysics {
                 TrackCharacter.smooth(moment.drive, 0.4...0.75)
                 * TrackCharacter.smooth(moment.distinctBands, 0.3...0.7)
         }
-        // Hard music holds to the ordered side of the transition, tight as its owner asked
-        // (ADR 0247): its noise is held back, more the harder it is, in every part but a
-        // breakdown, which still loosens past the transition.
+        // Hard music sits at the transition too, but tight, as its owner asked (ADR 0247):
+        // its noise circles, more the harder it is, so the flock loses its order without
+        // spreading, in every part but a breakdown, which loosens past the transition.
         if mood != .breakdown {
-            aim.noise *= 1 - TrackCharacter.smooth(moment.hardness, Self.hardHold)
+            aim.circling = TrackCharacter.smooth(moment.hardness, Self.circlingHardness)
         }
         // With nothing playing the physics rests at the transition.
         if moment.isIdle { aim = Mood.main.target }
@@ -184,6 +187,7 @@ package struct SwarmPhysics {
         frame.gravity += (aim.gravity - frame.gravity) * share
         frame.wave += (aim.wave - frame.wave) * share
         frame.species += (aim.species - frame.species) * share
+        frame.circling += (aim.circling - frame.circling) * share
         frame.mood = mood
         return frame
     }

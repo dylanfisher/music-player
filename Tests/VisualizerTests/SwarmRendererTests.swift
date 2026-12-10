@@ -262,6 +262,28 @@ extension TuningValues {
         #expect(build > main + 0.2 && main > breakdown + 0.2, "\(build) \(main) \(breakdown)")
     }
 
+    /// Hard music's noise circles (ADR 0259): at the panel's default it takes the flock well
+    /// away from order, as a wandering noise does, but the flock fills far less of the sphere,
+    /// since each particle loops back to where it was instead of walking off.
+    @Test func aCirclingNoiseDisordersTheFlockWithoutSpreadingIt() throws {
+        func run(circling: Float) throws -> (order: Float, occupancy: Float) {
+            let made = try renderer(particles: 32768) {
+                $0[.swarmJitter] = Tune.swarmJitter.defaultValue
+            }
+            made.swarm.circling = circling
+            try step(made, 240, features: FlockRendererTests.loud)
+            return (try Self.polarisation(made), try made.readOccupancy())
+        }
+        let still = try renderer(particles: 32768)
+        try step(still, 240, features: FlockRendererTests.loud)
+        let none = (order: try Self.polarisation(still), occupancy: try still.readOccupancy())
+        let wandering = try run(circling: 0)
+        let circling = try run(circling: 1)
+        print("circling: none \(none) wandering \(wandering) circling \(circling)")
+        #expect(circling.order < none.order - 0.2, "\(circling) against \(none)")
+        #expect(circling.occupancy < 0.6 * wandering.occupancy, "\(circling) against \(wandering)")
+    }
+
     // MARK: Macro-events
 
     @Test func aMacroSphereGathersTheWholeFlockAndALatticeSpreadsItOverTheGrid() throws {
