@@ -175,14 +175,22 @@ strength is Formation Pull, which the director already moves.
   | wave 1, no formation fixed | 3.17 (3.34) ms | 4.88 (5.18) ms |
   | torus knot fixed | 2.60 (2.81) ms | 3.93 (4.18) ms |
   | galaxy fixed | 2.51 (2.71) ms | 3.91 (4.29) ms |
+  | after the review: no formation fixed | 3.17 (3.29) ms | 4.91 (5.09) ms |
+  | after the review: torus knot fixed | 2.58 (2.81) ms | 3.98 (4.25) ms |
+  | after the review: galaxy fixed | 2.52 (2.81) ms | 3.82 (4.14) ms |
 
   The difference without a fixed formation is the looks the seed now picks, not the shapes'
-  path: the steer pass at 2M is 2.58 ms against 2.81 before. A held shape costs less than the
-  free flock, its particles crowding fewer cells. All stay under 8.33 ms.
+  path: the steer pass at 2M is 2.58 ms against 2.81 before (2.70 after the review). A held
+  shape costs less than the free flock, its particles crowding fewer cells, and the even
+  places' Newton steps and hashes don't show (steer at 2M: knot 1.53 ms, galaxy 1.59). All stay
+  under 8.33 ms.
 - On real tracks (`FlockTrackTests`), the Liebing remix of "Where 2D Meets 3D" (hard 0.90) got a
   sphere at 4:53 among 14 looks, mostly mirror; Vapourspace's "Breathe" (calm 0.17, hard 0.23)
   got a torus knot at 0:00, helices at 2:14 and 4:11, a Möbius strip at 4:25 and a galaxy at
   5:28.
-- Wave 2 adds `ShapeKind` cases after `tunnel`, a branch each to `shapeDelta`, a row each to
-  `ShapeDrive.variants(of:)` if it has variants, and drives through `shapeWeights.w`, the one
-  unused slot.
+- On real tracks, rerun after the review with the same picks: the Liebing remix a sphere at
+  4:53; "Breathe" a torus knot at 0:00, helices at 2:14 and 4:11, a Möbius strip at 4:25 and a
+  galaxy at 5:28.
+- Wave 2 adds `ShapeKind` cases after `tunnel`, a branch each to `shapeDelta` (whose `h` is
+  `shapeNumbers(id)`: x, y the R2 pair, z, w hashes), a row each to `ShapeDrive.variants(of:)`
+  if it has variants, and drives through `shapeWeights.w`, the one unused slot.
