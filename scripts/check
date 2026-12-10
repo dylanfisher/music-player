@@ -67,7 +67,8 @@ steps() {
         ;;
       scripts/affected.swift) echo affected-test ;;
       scripts/post-merge) echo post-merge-test ;;
-      scripts/test) echo test-test ;;
+      scripts/test) printf '%s\n' test-test remote-test ;;
+      scripts/remote | scripts/remote-test) echo remote-test ;;
       scripts/check-signature*) echo signature-test ;;
     esac
     case "$p" in *.md) echo links ;; Sources/*.swift | Tests/*.swift) echo format ;; esac
@@ -215,6 +216,8 @@ run affected-test ./scripts/affected-test
 run check-test ./scripts/check-test
 run post-merge-test ./scripts/post-merge-test
 run test-test ./scripts/test-test
+# scripts/remote syncs, runs and copies back, on localhost as the stand-in host.
+run remote-test ./scripts/remote-test
 run test      "${test_step[@]}"
 
 for name in ${chosen[@]+"${chosen[@]}"}; do

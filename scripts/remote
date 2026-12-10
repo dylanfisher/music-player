@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Run a command on another Mac, such as mbp2021, in a copy of this checkout (docs/plan.md 99t4).
+#   ./scripts/remote [--back <path>]... <host> <command...>
+#
+# Syncs the checkout's tracked and untracked-but-not-ignored files, as they are now, to
+# ~/remote-worktrees/<checkout folder> on the host (REMOTE_ROOT moves it), without .build,
+# which the host keeps between runs, and without .git. Then runs the command there under the
+# host's GPU lock, the one scripts/test takes for this repo's checkout on that host (ADR 0270),
+# and copies each --back path, relative to the copy's .build, to .build/remote/<host>/<path>.
+# The command's own status is the script's.
+#
+# The copy has no .git, so a command that reads git (scripts/check, scripts/test without
+# arguments) can't run there; `./scripts/test --filter <Suite>` and plain swift commands can.
+# Env assignments go first: `./scripts/remote mbp2021 VISUALIZER_PERF=x ./scripts/test ...`.
+# A music file is never sent: the sync stops if the list holds one. REMOTE_SSH replaces ssh, for
+# scripts/remote-test; REMOTE_GPU_LOCK replaces the lock's path.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+backs=()
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --back) backs+=("$2"); shift 2 ;;
+    *) break ;;
+  esac
+done
+if [ $# -lt 2 ]; then
+  echo "usage: ./scripts/remote [--back <path>]... <host> <command...>" >&2
+  exit 2
+fi
+host=$1; shift
+ssh=${REMOTE_SSH:-ssh}
+root=${REMOTE_ROOT:-remote-worktrees}
+folder=$root/$(basename "$(pwd)")
+
+# The files to send: what git tracks or would track, as they are in the working tree.
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' f; do
+  if [ -e "$f" ]; then printf '/%s\n' "$f"; fi
+done >"$list"
+music=$(grep -iE '\.(flac|mp3|m4a|mp4|aac|alac|wav|aiff?|ogg|oga|opus|wv|ape|dsf|dff|wma)$' "$list" || true)
+if [ -n "$music" ]; then
+  printf 'remote: not sending music files to %s:\n%s\n' "$host" "$music" >&2
+  exit 1
+fi
+
+# Each listed file and the folders above it; everything else in the copy but .build goes.
+$ssh "$host" "mkdir -p $(printf %q "$folder")"
+rsync -a --delete --delete-excluded --prune-empty-dirs -e "$ssh" \
+  --filter='P /.build/' --exclude=/.build/ --exclude=/.git --include='*/' --include-from="$list" --exclude='*' \
+  ./ "$host:$folder/"
+
+# The host's lock: scripts/test keys it on the git folder of the host's own checkout.
+if [ -n "${REMOTE_GPU_LOCK:-}" ]; then
+  lock=$(printf %q "$REMOTE_GPU_LOCK")
+else
+  lock='/tmp/music-player-gpu-$( (git -C "$HOME/projects/music-player" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || pwd) | shasum | cut -c1-12).lock'
+fi
+command=$(printf '%q ' "$@")
+status=0
+$ssh "$host" "cd $(printf %q "$folder") && ./scripts/test --gpu-lock \"$lock\" bash -c $(printf %q "$command")" ||
+  status=$?
+
+for back in ${backs[@]+"${backs[@]}"}; do
+  mkdir -p ".build/remote/$host/$(dirname "$back")"
+  rsync -a -e "$ssh" "$host:$folder/.build/$back" ".build/remote/$host/$(dirname "$back")/" ||
+    { echo "remote: couldn't copy back .build/$back" >&2; status=1; }
+done
+exit "$status"

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Checks scripts/remote on a stand-in host, localhost: it syncs the checkout without .git or
+# .build, removes what the checkout no longer has but keeps the host's .build, runs a command
+# with its env under the lock and passes on its status, copies a --back path home, and refuses
+# to send a music file. With no key login to localhost, a stand-in ssh runs each command here.
+# ./scripts/check runs it.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+root=$(mktemp -d)
+copy=$root/$(basename "$(pwd)")
+planted=remote-test-planted.flac
+trap 'rm -rf "$root" .build/remote/localhost "$planted"' EXIT
+problems=0
+
+fail() {
+  echo "remote-test: $*" >&2
+  problems=$((problems + 1))
+}
+
+export REMOTE_ROOT=$root REMOTE_GPU_LOCK=$root/gpu.lock
+if ! ssh -o BatchMode=yes -o ConnectTimeout=5 localhost true 2>/dev/null; then
+  printf '#!/usr/bin/env bash\n# A stand-in ssh: drops the host and runs the rest here.\nshift\nexec bash -c "$*"\n' \
+    >"$root/ssh"
+  chmod +x "$root/ssh"
+  export REMOTE_SSH=$root/ssh
+  echo "no key login to localhost: a stand-in ssh runs the commands here"
+fi
+
+out=$(./scripts/remote localhost true 2>&1) || fail "the first sync failed: $out"
+[ -x "$copy/scripts/remote" ] || fail "the copy has no scripts/remote"
+[ -f "$copy/AGENTS.md" ] || fail "the copy has no AGENTS.md"
+[ ! -e "$copy/.git" ] || fail "the copy has a .git"
+[ ! -e "$copy/.build/debug" ] || fail "the checkout's .build was sent"
+
+mkdir -p "$copy/.build/kept" "$copy/docs/stale"
+touch "$copy/.build/kept/file" "$copy/docs/stale/file"
+out=$(./scripts/remote --back out/said.txt localhost \
+  REMOTE_TEST_WORD=sent bash -c 'test -d "$1" && mkdir -p .build/out && echo "$REMOTE_TEST_WORD" >.build/out/said.txt' \
+  _ "$REMOTE_GPU_LOCK" 2>&1) || fail "the run failed: $out"
+[ -e "$copy/.build/kept/file" ] || fail "the sync removed the host's .build"
+[ ! -e "$copy/docs/stale" ] || fail "the sync kept a file the checkout doesn't have"
+[ "$(cat .build/remote/localhost/out/said.txt 2>/dev/null)" = sent ] ||
+  fail "the --back file didn't come home with the command's env: $out"
+[ ! -e "$REMOTE_GPU_LOCK" ] || fail "the lock outlived the run"
+
+./scripts/remote localhost exit 3 >/dev/null 2>&1
+status=$?
+[ "$status" = 3 ] || fail "a command's status 3 came back as $status"
+
+touch "$planted"
+if out=$(./scripts/remote localhost true 2>&1); then
+  fail "a music file was sent"
+elif ! grep -q "$planted" <<<"$out"; then
+  fail "the music refusal didn't name the file: $out"
+fi
+[ ! -e "$copy/$planted" ] || fail "the music file reached the host"
+
+if [ "$problems" -gt 0 ]; then exit 1; fi
+echo "remote: syncs, runs under the lock, copies back, refuses music"
