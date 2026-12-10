@@ -1,0 +1,6 @@
+# The seconds each GPU test target takes in a `./scripts/test --changed` pass, holding the GPU
+# lock and running by itself, on each Mac model (`sysctl -n hw.model`). The pass fails when a
+# target takes over a quarter more; a model with no line isn't checked (ADR 0272). Record a
+# new figure only for time a part means to add, with the date.
+# <hw.model> <test target> <seconds> <date recorded>
+Mac17,6 VisualizerTests 8 2026-12-10

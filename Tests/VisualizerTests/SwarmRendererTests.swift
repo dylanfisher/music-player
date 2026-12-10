@@ -467,7 +467,11 @@ extension TuningValues {
         #expect(hardAfter > hardBefore + 0.15, "hard \(hardBefore) -> \(hardAfter)")
     }
 
-    @Test func pausesAcrossSeedsDoNotCollapseIntoClumps() throws {
+    /// Twenty seeds' rests, each on a renderer of its own after 2 s of music, mostly don't
+    /// collapse into clumps. A soak test: 5 s on a quiet machine, most of it the director's
+    /// steps, and fewer seeds or particles would loosen the bound across the five rest kinds or
+    /// change the contrast it reads (ADR 0272).
+    @Test(.soak) func pausesAcrossSeedsDoNotCollapseIntoClumps() throws {
         var clumped = 0
         var details: [String] = []
         for seed in UInt32(1)...20 {

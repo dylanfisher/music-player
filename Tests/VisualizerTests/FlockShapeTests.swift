@@ -135,7 +135,9 @@ import simd
     /// the helix, knot, galaxy and Möbius strip sit 0.16 to 0.19 R off, and under 0.06 R with
     /// separation eased by the shape's weight, which empties the occupancy the hard-techno
     /// soak test asks of every formation (ADR 0260). Until that is settled the bound is 0.2 R.
-    @Test(arguments: shapes)
+    /// A soak test: seven formations of 600 frames, each waiting for the GPU, take 3.6 s on a
+    /// quiet machine, and the galaxy is still at 0.19 R of the 0.2 R after them (ADR 0272).
+    @Test(.soak, arguments: shapes)
     func eachShapeTakesTheFlockToItsPlace(_ formation: Formation) throws {
         let renderer = try Self.live(formation)
         let step = try #require(renderer.lastStep)
@@ -293,9 +295,13 @@ import simd
     /// particles' mean speed changes in a frame by under half what a swap at once makes. (The
     /// flock's center, which the spec named, barely moves either way on a shape this
     /// symmetric, so it can't tell the two apart.)
-    @Test func aVariantCrossfadeDoesNotJumpTheFlock() throws {
-        let faded = try Self.retied(instant: false)
-        let swapped = try Self.retied(instant: true)
+    ///
+    /// The two runs go at once: reading back and adding up the velocities each frame on the
+    /// CPU is most of their time.
+    @Test func aVariantCrossfadeDoesNotJumpTheFlock() async throws {
+        async let fading = Self.retied(instant: false)
+        async let swapping = Self.retied(instant: true)
+        let (faded, swapped) = try await (fading, swapping)
         #expect(faded < 0.5 * swapped, "\(faded) against \(swapped)")
     }
 

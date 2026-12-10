@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks scripts/test's soak-target and GPU-target pickers and its GPU lock: VisualizerTests is
 # picked for both and LogTests for neither, a live holder blocks a second caller until it
-# finishes, and a lock left by an exited PID is cleared.
+# finishes, and a lock left by an exited PID is cleared. And its per-test times, read from a
+# stand-in log, and its GPU budget, against a stand-in figure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,5 +47,27 @@ printf '%s\n' "$dead" >"$lock/pid"
 ./scripts/test --gpu-lock "$lock" true || fail "could not clear a stale lock"
 [ ! -e "$lock" ] || fail "stale lock was not removed after re-acquisition and release"
 
-[ "$problems" = 0 ] && echo "test picks soak and GPU targets and serializes GPU locks"
+# Each test's time from a stand-in log: a plain test, a parameterized one, a failure with issues,
+# and neither the skipped test nor the run's summary.
+cat >"$scratch/log" <<'LOG'
+✔ Test aPlainTest() passed after 1.250 seconds.
+✔ Test aParameterizedTest(_:) with 3 test cases passed after 2.500 seconds.
+✘ Test aFailingTest(rasterizes:) failed after 0.125 seconds with 2 issues.
+↷ Test aSoakTest() skipped.
+✔ Test run with 3 tests in 1 suite passed after 4.000 seconds.
+LOG
+times=$(./scripts/test --test-times FakeTests "$scratch/log")
+want=$'1.250 FakeTests/aPlainTest()\n2.500 FakeTests/aParameterizedTest(_:)\n0.125 FakeTests/aFailingTest(rasterizes:)'
+[ "$times" = "$want" ] || fail "--test-times read the log as: $times"
+
+# The budget: a quarter over the figure passes, past it fails, and a target with no figure for
+# this Mac isn't checked.
+printf '# a comment\n%s FakeTests 20 2026-12-10\n' "$(sysctl -n hw.model)" >"$scratch/budget"
+export TEST_GPU_BUDGETS=$scratch/budget
+./scripts/test --gpu-budget FakeTests 25 >/dev/null || fail "25 s failed a 20 s budget"
+if out=$(./scripts/test --gpu-budget FakeTests 26); then fail "26 s passed a 20 s budget: $out"; fi
+grep -q "over a quarter past its 20 s" <<<"$out" || fail "the budget's failure didn't say why: $out"
+./scripts/test --gpu-budget OtherTests 999 >/dev/null || fail "a target with no figure failed"
+
+[ "$problems" = 0 ] && echo "test picks soak and GPU targets, serializes GPU locks, times GPU tests and holds them to a budget"
 exit "$problems"

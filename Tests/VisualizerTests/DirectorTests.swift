@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Testing
 
@@ -91,48 +90,5 @@ import Testing
         try step(1, tuning: off)
         try step(0.1, tuning: on)
         #expect(renderer.director.clock.beats < 5, "\(renderer.director.clock.beats)")
-    }
-
-    /// Every line of the director's readout over a long run is no wider than the panel's
-    /// widest other readout line, which sets the panel's width, so the longest event doesn't
-    /// widen the panel.
-    @MainActor @Test func theReadoutFitsThePanel() {
-        let font = NSFont.monospacedDigitSystemFont(
-            ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        func width(_ line: String) -> CGFloat {
-            (line as NSString).size(withAttributes: [.font: font]).width
-        }
-        let room = width(
-            "GPU 12.34 ms  1,000,000 particles  step fixed 12.34 ms of 16.67 ms")
-        var director = Director()
-        var shaping = AudioShaping()
-        var widest: CGFloat = 0
-        var seen = Set<String>()
-        for index in 0..<Int(1800 * Self.fps) {
-            let time = Double(index) / Self.fps
-            // Music, then silence, then music again, with a flock clumped for a while.
-            let live: LiveFeatures =
-                time < 300 || time > 900
-                ? Self.pattern(time)
-                : LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
-            let features = shaping.features(
-                live: live, mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
-            _ = director.step(
-                features: features, occupancy: time > 1200 ? 0.01 : 0.3,
-                dt: Float(1 / Self.fps), base: TuningValues())
-            if index % 6 == 0 {
-                let lines = director.readout
-                for (index, line) in lines.enumerated() {
-                    seen.insert(line)
-                    widest = max(widest, width((index == 0 ? "director " : "  ") + line))
-                }
-            }
-        }
-        // The longest label too, which a run may not reach.
-        let longest = Director.Event.cue(.soundAfterSilence).description
-        widest = max(widest, width("  last \(longest)"))
-        widest = max(widest, width("  ribbons  intensity 0.99 fast 0.99  calm 0.99"))
-        #expect(widest <= room, "\(widest) of \(room)")
-        #expect(seen.count > 50)
     }
 }

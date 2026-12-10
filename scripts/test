@@ -7,10 +7,9 @@
 #                                   HEAD) can affect, uncommitted and untracked files included,
 #                                   without their soak tests (`.soak`, ADR 0270), and without
 #                                   VisualizerTests for a change to Choreography alone (ADR 0272).
-#                                   A pass that
-#                                   covers every target the plain form would run, none of them
-#                                   with soak tests, updates its stamp, so the plain form then
-#                                   skips them.
+#                                   A pass that covers every target the plain form would run,
+#                                   none of them with soak tests, updates its stamp, so the plain
+#                                   form then skips them.
 #   ./scripts/test <args>           passes args to `swift test`, e.g. --filter RingBufferTests
 #
 # scripts/affected.swift says which paths a test reads and which test targets a changed path
@@ -20,14 +19,22 @@
 # the performance cores), with every window clear (scripts/clear-windows.m). `swift test` runs
 # the bundles one after another (ADR 0182). A target's output goes to .build/test-logs. A target
 # whose tests import Metal waits for any other worktree's to finish first: they share one GPU
-# (ADR 0270).
+# (ADR 0270). For those targets it records each test's time too and prints the ten slowest. A
+# `--changed` pass runs them first and by themselves, and fails when one takes over a quarter
+# more than its figure in scripts/gpu-budget.txt, timed holding the lock (ADR 0272). Their tests
+# run side by side, so a test's time includes waiting for the others; TEST_GPU_ALONE=1 runs them
+# one at a time, each test's time its own, which for a GPU test that isn't `.soak` stays under
+# 2 s, and checks no budget.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 stamp=.build/test-pass
 logs=.build/test-logs
-# Each target's seconds in its last run, so the longest start first.
+# Each target's seconds in its last run, so the longest start first, and each test's of the
+# targets that import Metal, as `<seconds> <target>/<test>`.
 durations=.build/test-durations
+# Each GPU test target's seconds holding the lock in a --changed pass, by Mac model.
+budgets=${TEST_GPU_BUDGETS:-scripts/gpu-budget.txt}
 
 # soak_targets — test targets that contain a `.soak` test (ADR 0270), one per line.
 soak_targets() {
@@ -37,6 +44,34 @@ soak_targets() {
 # gpu_targets — test targets that import Metal or MetalKit, one per line.
 gpu_targets() {
   (git grep --untracked -lE '^import Metal(Kit)?$' -- Tests || true) | cut -d/ -f2 | sort -u
+}
+
+# test_times <test target> <log> — each test's seconds in a target's log, one
+# `<seconds> <target>/<test>` line each; a parameterized test's are its cases' together, and a
+# skipped test has none.
+test_times() {
+  sed -nE '/^[✔✘] Test run with /d; s/ with [0-9]+ test cases? (passed|failed) after / \1 after /
+    s/^[✔✘] Test (.+) (passed|failed) after ([0-9.]+) seconds.*/\3 \1/p' "$2" |
+    awk -v target="$1" '{ seconds = $1; sub(/^[^ ]+ /, ""); print seconds, target "/" $0 }'
+}
+
+# gpu_budget <test target> <seconds> — fails, saying so, when a GPU target's seconds holding the
+# lock pass its figure in $budgets for this Mac's model by more than a quarter (ADR 0272). A
+# model with no figure isn't checked.
+gpu_budget() {
+  local model figure
+  model=$(sysctl -n hw.model)
+  figure=$(awk -v model="$model" -v target="$1" '$1 == model && $2 == target { print $3 }' "$budgets")
+  if [ -z "$figure" ]; then
+    echo "… $1: no figure for $model in $budgets, so its time isn't checked"
+    return 0
+  fi
+  if [ $(($2 * 4)) -gt $((figure * 5)) ]; then
+    echo "✘ $1: $2 s holding the GPU lock, over a quarter past its $figure s for $model in $budgets:" \
+      "make its slowest tests smaller or tag them .soak (ADR 0272)"
+    return 1
+  fi
+  echo "✔ $1: $2 s holding the GPU lock, within a quarter of its $figure s"
 }
 
 # acquire_gpu_lock <lockdir> [label] — takes an atomic directory lock, clearing it if its owner
@@ -68,6 +103,8 @@ while [ $# -gt 0 ]; do
       ;;
     --soak-targets) soak_targets; exit 0 ;;
     --gpu-targets) gpu_targets; exit 0 ;;
+    --test-times) test_times "$2" "$3"; exit 0 ;;
+    --gpu-budget) gpu_budget "$2" "$3"; exit $? ;;
     --gpu-lock)
       lock=$2; shift 2
       acquire_gpu_lock "$lock"
@@ -113,8 +150,9 @@ test_target() {
 # TEST_TARGET_SECONDS, when it's killed and the tests it never finished are named (ADR 0213).
 # Run by xargs, so it reads its settings from exported variables.
 run_target() {
-  local target=$1 start=$SECONDS status=0 executable log started ended summary pid watch
+  local target=$1 start=$SECONDS status=0 executable log started ended summary pid watch alone=()
   executable=$bin/$target.xctest/Contents/MacOS/$target
+  if [ -n "${TEST_GPU_ALONE:-}" ] && [[ " $gpu_targets " == *" $target "* ]]; then alone=(--no-parallel); fi
   log=$logs/$target.log
   # Set here rather than exported: /usr/bin/xargs is protected by SIP, which drops DYLD_ variables
   # from what it runs. That's also why the time limit is a watcher here and not a wrapper such as
@@ -122,7 +160,7 @@ run_target() {
   DYLD_INSERT_LIBRARIES=$clear DYLD_FRAMEWORK_PATH=$platform/Library/Frameworks \
     DYLD_LIBRARY_PATH=$platform/usr/lib NO_COLOR=1 TEST_SKIP_SOAK=$skip_soak \
     "$helper" --test-bundle-path "$executable" "$executable" --testing-library swift-testing \
-    >"$log" 2>&1 &
+    ${alone[@]+"${alone[@]}"} >"$log" 2>&1 &
   pid=$!
   (
     sleep "$limit" &
@@ -139,6 +177,7 @@ run_target() {
   kill "$watch" 2>/dev/null || true
   wait "$watch" 2>/dev/null || true
   echo "$((SECONDS - start)) $target" >>"$logs/durations"
+  if [[ " $gpu_targets " == *" $target "* ]]; then test_times "$target" "$log" >>"$logs/test-durations"; fi
   if [ -e "$logs/$target.timedout" ]; then
     echo "✘ $target: killed after $limit s (TEST_TARGET_SECONDS), still running:"
     # Each test that started and never passed or failed.
@@ -190,22 +229,53 @@ test_targets() {
   gpu_lock=/tmp/music-player-gpu-$(git rev-parse --path-format=absolute --git-common-dir | shasum | cut -c1-12).lock
   gpu_targets=$(gpu_targets | tr '\n' ' ')
   export bin helper platform clear logs limit gpu_lock gpu_targets skip_soak
-  export -f acquire_gpu_lock test_target run_target
+  export -f acquire_gpu_lock test_target run_target test_times
   rm -rf "$logs"
   mkdir -p "$logs"
+  touch "$logs/test-durations"
   # An Intel Mac has no performance cores to count.
   local jobs=${TEST_JOBS:-$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu)}
   local start=$SECONDS failed
   echo "running $(wc -l <<<"$1" | tr -d ' ') test targets, $jobs at a time"
   touch "$durations"
   # A target with no time yet sorts as 0 seconds, after the timed ones.
-  awk 'FILENAME == ARGV[1] { seconds[$2] = $1; next } { print seconds[$0] + 0, $0 }' \
-    "$durations" <(printf '%s\n' "$1") | sort -rn | cut -d' ' -f2 |
-    xargs -P "$jobs" -n 1 bash -c 'test_target "$0"'
-  # This run's times, and the last run's for the targets this one skipped.
-  awk '{ seconds[$2] = $1 } END { for (t in seconds) print seconds[t], t }' \
-    "$durations" "$logs/durations" >"$durations.new"
+  local ordered first="" rest
+  ordered=$(awk 'FILENAME == ARGV[1] { seconds[$2] = $1; next } { print seconds[$0] + 0, $0 }' \
+    "$durations" <(printf '%s\n' "$1") | sort -rn | cut -d' ' -f2)
+  rest=$ordered
+  # A --changed pass runs the GPU targets first and by themselves, so the time held to their
+  # budget is theirs alone, not shared with the other targets' CPU (ADR 0272).
+  if [ -n "$skip_soak" ]; then
+    first=$(awk -v gpu=" $gpu_targets " 'index(gpu, " " $0 " ")' <<<"$ordered")
+    rest=$(awk -v gpu=" $gpu_targets " '!index(gpu, " " $0 " ")' <<<"$ordered")
+  fi
+  for batch in "$first" "$rest"; do
+    if [ -n "$batch" ]; then xargs -P "$jobs" -n 1 bash -c 'test_target "$0"' <<<"$batch"; fi
+  done
+  # This run's times, and the last run's for the targets this one skipped: each target's, and
+  # each test's, keyed `<target>/<test>`, of those that import Metal.
+  awk 'FNR == 1 { file++ }
+    { key = substr($0, index($0, " ") + 1); target = key; sub(/\/.*/, "", target) }
+    file == 1 { old[key] = $1; of[key] = target; next }
+    { now[key] = $1; ran[target] = 1 }
+    END {
+      for (key in old) if (!(of[key] in ran)) print old[key], key
+      for (key in now) print now[key], key
+    }' "$durations" "$logs/durations" "$logs/test-durations" >"$durations.new"
   mv "$durations.new" "$durations"
+  if [ -s "$logs/test-durations" ]; then
+    echo "the ten slowest GPU tests, in seconds beside the rest of their target:"
+    sort -rn "$logs/test-durations" | head -10 | sed 's/^/  /'
+  fi
+  # A --changed pass, which skips the soak tests, holds each GPU target to its figure.
+  local over="" target seconds
+  if [ -n "$skip_soak" ] && [ -z "${TEST_GPU_ALONE:-}" ]; then
+    for target in $gpu_targets; do
+      seconds=$(awk -v target="$target" '$2 == target { print $1 }' "$logs/durations")
+      if [ -z "$seconds" ] || [ -e "$logs/$target.failed" ]; then continue; fi
+      gpu_budget "$target" "$seconds" || over="$over $target"
+    done
+  fi
   failed=$(find "$logs" -name '*.failed' -exec basename {} .failed \; | sort)
   for target in $failed; do
     printf '\n\033[1m%s\033[0m (%s)\n' "$target" "$logs/$target.log"
@@ -216,6 +286,10 @@ test_targets() {
   echo "$((SECONDS - start)) s"
   if [ -n "$failed" ]; then
     echo "failed: $(tr '\n' ' ' <<<"$failed")" >&2
+    return 1
+  fi
+  if [ -n "$over" ]; then
+    echo "over the GPU budget:$over" >&2
     return 1
   fi
 }
