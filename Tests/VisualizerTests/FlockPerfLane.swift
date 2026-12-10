@@ -98,6 +98,7 @@ enum FlockPerfLane {
         ("crowd", { ($0.steer.y, $0.flock.x) = (0, 0) }),
         ("flow", { $0.steer.w = 0 }),
         ("noise", { $0.order.x = 0 }),
+        ("circling", { $0.macroAt.z = 0 }),
         ("wave", { $0.wave.x = 0 }),
         ("lightning", { $0.lightning.x = 0 }),
         ("slime", { $0.wave.z = 0 }),
