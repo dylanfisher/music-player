@@ -378,8 +378,6 @@ import simd
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 150_000)
             renderer.tuning = base
-            // The planets' pull gathers the haze onto the orbs, which this test is not about.
-            renderer.tuning.silenceSwarm()
             renderer.follow(
                 track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
             var shaping = AudioShaping()

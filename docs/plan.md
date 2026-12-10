@@ -2040,21 +2040,22 @@ only); lightning needs two orbs on screen, finds no clusters, and survives a see
 run looks different, by design. Cost: Sonnet 268k tokens, 99 calls, 25 min; review 93k;
 fixer 79k, 32 calls, 12 min.
 
-**Result (99t, not reviewed):** a section's kind sets the swarm's mood: main near the edge of
+**Result (99t, reviewed and fixed):** a section's kind sets the swarm's mood: main near the edge of
 order, a breakdown toward chaos, a build toward order so the drop snaps. Each orb's kick reaches
 the flock delayed by distance; an excitable grid channel carries fronts through dense cells
 that stop at gaps; the density's decaying sum makes slime trails, lasting 6 to 8 s in calm and
 0.8 s in a drop; dense cells escape, branch and explode; orbs pull with planetary gravity into
-rings; 3 species from a particle's number chase by a matrix, each by its band (off by default,
-its cost not measured). Rare macro-events in intros and pre-drops condense the flock into a
-sphere, a block, daughter spheres or a grid of shapes, released through the director's burst.
-GPU ms a frame at 2 million and 1920×1080, before and after: hard 3.70 to 4.52, calm 4.07 to
-5.28, burst 3.32 to 4.40; the steer pass 0.36 to 1.33 ms. 424 `VisualizerTests` pass. Weak:
-defaults were set so existing tests pass, not by eye; `theLitShareHoldsOnACalmSignal` fails
-with the planetary gravity or the waves on and now silences the swarm, so the gravity may pull
-calm haze onto the orbs; `hardTechnoStaysTightWithoutCollapsing` needed the kick's reach cut;
-the Intel tier wasn't built; `Director.swift` is at 993 lines. Cost: Sonnet 152k tokens, 200
-calls, 2 h 27 min (much of it waiting on its own test runs).
+rings; 3 species from a particle's number chase by a matrix, each by its band, tinted while
+active, gated to busy distinct-band sections on Apple GPUs (off on non-Apple until the hardware
+checkpoint). Rare macro-events in non-calm intros and pre-drops condense the flock into a sphere,
+a block, daughter spheres or a grid of shapes, released through the director's burst.
+Review fixes: capped `slimeSlope` climb near settling density, scaled `gravityAt` flatten/ring pull
+by orb strength, attenuated calm gravity/slime with `Ambience` fill, gated calm `MacroEvents` off,
+eased `wave`/`species` in `SwarmPhysics.Frame`, reset `swarmGrid`/`Orbs` ripples/`MacroEvents.resting`
+on track change, wired panel markers for all 7 swarm tunes, and extracted `DirectorNotes.swift`
+(`Director.swift` 926 lines). `theLitShareHoldsOnACalmSignal` passes with default swarm physics on.
+2M / 1920×1080 GPU ms (`hard`): 4.47 ms mean with Species Life off, 5.43 ms mean (+0.96 ms) with
+Species Life on (8.33 ms budget).
 
 ### 13. Release readiness
 

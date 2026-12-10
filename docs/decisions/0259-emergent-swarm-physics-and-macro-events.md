@@ -54,16 +54,19 @@ density bursts, and what it lights joins the hit that raises the top speed.
 
 Each orb pulls a particle in (falling with distance), holds it to the speed of a circle about
 the orb's axis, flattens it toward the equator and draws it to the nearest of a few rings,
-the first at 3 radii. Strongest in a breakdown and calm. With it on, a four-minute calm signal's frame
-loses its lit share (`theLitShareHoldsOnACalmSignal` silences the swarm for that reason);
-the haze is pulled onto the orbs. Left as a visual-tuning question for the owner.
+the first at 3 radii. Strongest in a breakdown (1.0) and gentler in calm (0.15), with flatten,
+ring pull, and velocity damping scaled by the orb's strength and eased back when calm haze fills
+the frame so it never crushes calm haze onto the orbs (`theLitShareHoldsOnACalmSignal` runs and
+passes with the swarm at defaults).
 
-### Multi-species particle life (off by default)
+### Multi-species particle life
 
 Three species by `fract(number * 3571)`. A second splat of species into a 3-tall atlas gives
 each a force from the others, as a chase matrix (A chases B chases C chases A, with a self
-pull), driven by the bands. It is off by default (Species Life 0): it adds a second splat,
-which costs about as much as the first. Measurements are below.
+pull), driven by the bands, and shifts each species' hue while active. Default is 0.5, gated by
+the director to busy sections (`main`/`drop`) with distinct energy across low/mid/high bands on
+Apple GPUs (`supportsFamily(.apple1)`), and held at 0 on non-Apple GPUs until the hardware
+checkpoint. At weight 0 it skips all passes and shader branches. Measurements are below.
 
 ### Macro-events (`MacroEvents`)
 
@@ -95,9 +98,15 @@ damping 5.3; sphere radius 0.32, daughters 0.2, grid extent 0.8; chance 0.08 per
   tightness check moved the constants: the kick's reach widens by 0.5 of the tune, because
   a wider reach clumped the flock.
   Slime follows hard only in breakdowns and calm (0.1 to 0.3 in a drop and main).
-- Tests that check the panel's values with nothing else moving the flock turn the swarm
-  tunes off with `TuningValues.silenceSwarm()`.
-- Visual tuning of the constants is not done; they were set by the tests and the numbers.
+- Tests that check the panel's own values with `director = 0` turn the swarm tunes off with
+  `TuningValues.silenceSwarm()`.
+- Review fixes (2026-12-10): capped `slimeSlope` climb near settling density (`slimeRoom`), scaled
+  `gravityAt` flattening/ring pull by `min(orb.axis.w, 1)`, attenuated calm gravity and slime
+  with `Ambience` fill/sparse gates, lowered `Ambience.fillRise` to 15 s, gated `MacroEvents` off
+  when `calm >= calmLooks`, eased `wave` and `species` through `SwarmPhysics.Frame`, reset
+  `swarmGrid`, `Orbs` ripples, and `MacroEvents.resting` on track/rebuild transitions, extracted
+  `DirectorNotes.swift` so `Director.swift` stays under 1,000 lines, and exposed panel markers for
+  the 7 directed swarm tunes.
 
 ## Performance
 
@@ -112,5 +121,12 @@ their defaults (species off):
 
 The budget is 8.33 ms at 2M. The cost is the steer pass (hard, 2M: 0.36 to 1.33 ms), which
 reads three more textures and runs the new forces, and the swarm kernel on the 64-cube grid.
-Species Life was not timed on its own: it adds a second splat of up to a million points, so
-about the splat's 0.9 ms at 2M plus the species kernel; it stays off by default.
+
+Measured Species Life at 2M / 1920x1080 (`hard`, M5 Max, `FlockPerfTests`):
+
+| Configuration | Mean GPU ms | p95 GPU ms | Worst GPU ms | `species` pass | `steer` pass |
+|---|---|---|---|---|---|
+| Species Life 0 | 4.47 | 4.67 | 5.09 | – | 1.33 |
+| Species Life 1 | 5.43 | 5.72 | 6.11 | 0.73 | 1.84 |
+
+Species Life adds 0.96 ms mean (total 5.43 ms vs 8.33 ms 120 Hz budget) with zero pairwise work.

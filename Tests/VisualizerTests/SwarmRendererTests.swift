@@ -69,14 +69,35 @@ extension TuningValues {
         #expect(!names.contains("swarm") && !names.contains("species"), "\(names)")
     }
 
-    @Test func theDefaultsRunTheWavesAndSlimeButNotTheSpecies() throws {
+    @Test func theDefaultsRunWavesAndGateSpeciesOnBusyDistinctBands() throws {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
-        made.tuning[.director] = 0
-        try step(made, 5)
+        // Calm music holds species off and builds no species atlas.
+        try step(made, 5, features: Self.quiet)
         #expect(made.swarmGrid.holdsWaves)
-        #expect(!made.swarmGrid.holdsSpecies, "species are off by default")
-        #expect(Tune.speciesLife.defaultValue == 0)
+        #expect(!made.swarmGrid.holdsSpecies, "quiet/idle starts with no species")
+        #expect(Tune.speciesLife.defaultValue == 0.5)
+        // Busy music with distinct bands brings species in on Apple GPUs, never on non-Apple.
+        var shaping = AudioShaping()
+        let commands = try #require(made.makeCommandBuffer())
+        for frame in 0..<480 {
+            let time = Double(frame) / 60
+            var live = DirectorTests.hard(time)
+            live.bands[12] = 0.05
+            live.bands[13] = 0.05
+            live.bands[14] = 0.05
+            live.bands[15] = 0.05
+            let features = shaping.features(
+                live: live, mode: .live, smoothingSeconds: 0, dt: 1.0 / 60)
+            made.encodeStep(features: features, dt: Self.dt, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        if made.device.supportsFamily(.apple1) {
+            #expect(made.swarmGrid.holdsSpecies)
+        } else {
+            #expect(!made.swarmGrid.holdsSpecies)
+        }
     }
 
     @Test func eachEffectIsBuiltOnlyWhenItsWeightIsAboveZero() throws {
@@ -261,6 +282,40 @@ extension TuningValues {
         let mixed = try purity(0)
         let sorted = try purity(1)
         #expect(sorted > mixed + 0.05, "\(sorted) against \(mixed)")
+    }
+
+    @Test func activeSpeciesTakeDistinctTintsWhileOffChangesNothing() throws {
+        func speciesMeans(life: Double) throws -> [SIMD3<Float>] {
+            let renderer = try renderer(particles: 8192) {
+                $0[.speciesLife] = life
+                $0[.speciesBands] = 0
+                $0[.palette] = Double(Palette.allCases.firstIndex(of: .hues)!)
+                $0[.saturation] = 1
+            }
+            try step(renderer, 4)
+            let positions = try renderer.readPositions()
+            let lights = try renderer.readLights()
+            var sums = [SIMD3<Float>](repeating: .zero, count: 3)
+            var counts = [Float](repeating: 0, count: 3)
+            for (point, light) in zip(positions, lights) {
+                let species = min(
+                    Int(Float(point.w * 3571).truncatingRemainder(dividingBy: 1) * 3), 2)
+                sums[species] += SIMD3(light.x, light.y, light.z)
+                counts[species] += 1
+            }
+            return zip(sums, counts).map { $0 / max($1, 1) }
+        }
+        let off = try speciesMeans(life: 0)
+        let on = try speciesMeans(life: 1)
+        func norm(_ c: SIMD3<Float>) -> SIMD3<Float> { c / max(c.max(), 1e-5) }
+        let offSpread =
+            simd_distance(norm(off[0]), norm(off[1]))
+            + simd_distance(norm(off[1]), norm(off[2]))
+        let onSpread =
+            simd_distance(norm(on[0]), norm(on[1]))
+            + simd_distance(norm(on[1]), norm(on[2]))
+        #expect(offSpread < 0.15, "no species tint at 0: \(off)")
+        #expect(onSpread > offSpread + 0.3, "distinct tints when active: \(on) vs \(off)")
     }
 
     // MARK: Waves

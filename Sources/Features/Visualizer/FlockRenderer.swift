@@ -400,6 +400,7 @@ final class FlockRenderer {
             // The slow trails' lines were the old particles'.
             slowTrailsClear = true
             sinceTrail = .infinity
+            swarmGrid.rest()
         } catch {
             // A failed rebuild leaves the particles it had, so the caller's count still fits.
             (positions, velocities, previous, lights, capacity, particleCount, trailWeight) = kept
@@ -478,6 +479,8 @@ final class FlockRenderer {
         songMap = nil
         trailFlush = Self.flushSeconds
         lightning = ChainLightning()
+        swarmGrid.rest()
+        orbs.resetRipples()
         director.startTrack(track, seed: seed)
     }
 
@@ -486,6 +489,8 @@ final class FlockRenderer {
     func restartTrack() {
         guard let trackSeed else { return }
         lightning = ChainLightning()
+        swarmGrid.rest()
+        orbs.resetRipples()
         director.startTrack(track, seed: trackSeed)
         if let songMap { director.useMap(songMap) }
     }

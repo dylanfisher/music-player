@@ -26,7 +26,7 @@ struct Director {
     private(set) var intensity = Intensity()
     private(set) var character = TrackCharacter()
     private(set) var log: DirectorLog
-    private(set) var looks = LookDirector()
+    var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
     private(set) var ambience = Ambience(seed: 1)
     /// The sand, cloud, fog or haze a medium or fast track sometimes takes over with (ADR 0257).
@@ -37,9 +37,9 @@ struct Director {
     private var swarm = SwarmPhysics()
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private var cuts = CameraCuts(seed: 1)
-    private(set) var melody = Melody()
+    var melody = Melody()
     /// The key, timbre and layers' color (ADR 0258).
-    private var colorist = Colorist()
+    var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
     private(set) var piano = PianoKeys()
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
@@ -48,7 +48,7 @@ struct Director {
     private var sleep = IdleSleep(seed: 1)
     private var pendingTrackLook = false
     /// The palette the melody's took over from, to go back to.
-    private var beforeMelody = Palette.hues
+    var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
     private(set) var plan: SongPlan?
     /// Whether the last step planned from the map, for the log.
@@ -109,7 +109,7 @@ struct Director {
     /// Drops heard on this track, for the character.
     private var drops = 0
     /// The character as last logged.
-    private var loggedTraits = TrackCharacter.Traits.neutral
+    var loggedTraits = TrackCharacter.Traits.neutral
     private var comeback: Float = 0
     private var comebackAim: Float = 0
     /// The fast intensity a beat apart over the last `lullBeats`, newest first, for a return.
@@ -131,11 +131,11 @@ struct Director {
     /// Seconds since the log last said the map held a live burst back.
     private var sinceHeldBurst = Float.infinity
     private var wasTapped = false
-    private var wasLocked = false
-    private var wasBreakdown = false
+    var wasLocked = false
+    var wasBreakdown = false
     /// -1 quiet, 0 between, 1 loud, as last logged.
-    private var zone = 0
-    private var wasCalm = false
+    var zone = 0
+    var wasCalm = false
     private var random: SeededRandom
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
@@ -818,7 +818,7 @@ struct Director {
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
                 fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
-            chance: base.float(.macroEvents))
+            chance: shown.calm >= LookDirector.calmLooks ? 0 : base.float(.macroEvents))
         if let text = gathered.note { note(text) }
         direction.macro = gathered.frame
         if gathered.frame.release > 0, direction.burst == 0 {
@@ -826,10 +826,37 @@ struct Director {
             direction.event = event
             lastEvent = event
         }
-        direction.swarm = swarm.step(
+        let rawSwarm = swarm.step(
             SwarmPhysics.Moment(
                 kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
-                calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt))
+                calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt, drive: drive,
+                distinctBands: SwarmPhysics.distinctBands(features.bands, isTapped: tapped),
+                macroActive: macro.isActive))
+        func easeIn(_ value: Float) -> Float { 1 + fade * (value - 1) }
+        direction.swarm = SwarmPhysics.Frame(
+            noise: easeIn(rawSwarm.noise),
+            alignment: easeIn(rawSwarm.alignment),
+            slimeSeconds: rawSwarm.slimeSeconds,
+            slime: easeIn(rawSwarm.slime),
+            cells: easeIn(rawSwarm.cells),
+            gravity: easeIn(rawSwarm.gravity),
+            wave: easeIn(rawSwarm.wave),
+            species: rawSwarm.species * fade,
+            mood: rawSwarm.mood)
+        direction.swarmJitter = clamped(
+            .swarmJitter, base.float(.swarmJitter) * direction.swarm.noise)
+        direction.slimeTrails = clamped(
+            .slimeTrails, base.float(.slimeTrails) * direction.swarm.slime)
+        direction.cellEscape = clamped(
+            .cellEscape, base.float(.cellEscape) * direction.swarm.cells)
+        direction.cellExplode = clamped(
+            .cellExplode, base.float(.cellExplode) * direction.swarm.cells)
+        direction.planetGravity = clamped(
+            .planetGravity, base.float(.planetGravity) * direction.swarm.gravity)
+        direction.excitationWaves = clamped(
+            .excitationWaves, base.float(.excitationWaves) * direction.swarm.wave)
+        direction.speciesLife = clamped(
+            .speciesLife, base.float(.speciesLife) * direction.swarm.species)
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
             field: excited.frame)
@@ -911,78 +938,9 @@ struct Director {
         note("look: \(looks.look.description), \(reason.rawValue)")
     }
 
-    /// Hears the melody, and brings its palette in or takes it out as `Melody` asks, unless
-    /// the panel fixes the palette.
-    private mutating func followMelody(_ features: LiveFeatures, dt: Float, base: TuningValues) {
-        let inUse = looks.look.palette == .melody
-        // A palette the panel fixes takes no turn of the melody's, which it would refuse.
-        let free = LookFrame.fixedLook(base).palette == .director
-        let change = melody.step(
-            features, dt: dt, order: base.choice(.melodyOrder, as: Melody.Order.self),
-            inUse: inUse, perHour: free ? base.float(.melodyColor) : 0)
-        guard let change, free else { return }
-        if change == .enter {
-            beforeMelody = looks.look.palette
-            looks.usePalette(.melody, over: Self.melodyFade)
-        } else {
-            looks.usePalette(beforeMelody, over: Self.melodyFade)
-        }
-        note(
-            String(
-                format: "melody palette %@, confidence %.2f", change == .enter ? "in" : "out",
-                melody.confidence))
-    }
-
-    /// The note heard so far says nothing after a change of track or a seek: the melody starts
-    /// over, and its palette, if in play, goes. So do the key and the layers.
-    private mutating func restartMelody() {
-        melody = Melody()
-        colorist = Colorist()
-        if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
-    }
-
     /// N in the window: the next look, every axis the director picks, over a beat.
     mutating func nextLook(base: TuningValues) {
         changeLook(.hand, over: clock.beatSeconds, base: base)
-    }
-
-    /// Logs what changed since the last step: the tempo lock, a breakdown, the intensity
-    /// crossing into or out of quiet and loud, and the calm.
-    private mutating func noteChanges() {
-        if clock.isLocked != wasLocked {
-            wasLocked = clock.isLocked
-            note(
-                wasLocked ? String(format: "tempo locked at %.1f BPM", clock.bpm) : "tempo unlocked"
-            )
-        }
-        if cues.isBreakdown != wasBreakdown {
-            wasBreakdown = cues.isBreakdown
-            note(wasBreakdown ? "breakdown starts" : "breakdown ends")
-        }
-        let value = drive
-        let now =
-            switch zone {
-            case -1: value > Self.quietIntensity + Self.zoneMargin ? 0 : -1
-            case 1: value < Self.loudIntensity - Self.zoneMargin ? 0 : 1
-            default: value < Self.quietIntensity ? -1 : value > Self.loudIntensity ? 1 : 0
-            }
-        if now != zone {
-            if zone == -1 { note("out of quiet") }
-            if zone == 1 { note("out of loud") }
-            if now == -1 { note(String(format: "quiet, intensity %.2f", value)) }
-            if now == 1 { note(String(format: "loud, intensity %.2f", value)) }
-            zone = now
-        }
-        if character.traits.distance(to: loggedTraits) >= Self.characterLogged {
-            loggedTraits = character.traits
-            note("character from the sound: \(loggedTraits.description)")
-        }
-        let isCalm =
-            character.calm > LookDirector.calmLooks - (wasCalm ? Self.calmLeaving : 0)
-        if isCalm != wasCalm {
-            wasCalm = isCalm
-            note(String(format: isCalm ? "calm %.2f, slowing" : "calm over, %.2f", character.calm))
-        }
     }
 
     /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.

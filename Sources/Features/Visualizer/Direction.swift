@@ -35,6 +35,14 @@ struct Direction: Equatable {
     /// multiply for the live markers (ADR 0257).
     var trailSpeed: Float
     var tailFade: Float
+    /// The swarm's physics values the director moves (ADR 0259).
+    var swarmJitter: Float
+    var slimeTrails: Float
+    var cellEscape: Float
+    var cellExplode: Float
+    var planetGravity: Float
+    var excitationWaves: Float
+    var speciesLife: Float
     /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
     /// isn't one of the values the panel's markers follow.
     var orbCount: Float
@@ -106,6 +114,13 @@ struct Direction: Equatable {
         ambience.trailShare = base.float(.slowTrails)
         ambience.trailSeconds = base.float(.slowTrailSeconds)
         ambience.darkShare = base.float(.darkTrails)
+        swarmJitter = base.float(.swarmJitter)
+        slimeTrails = base.float(.slimeTrails)
+        cellEscape = base.float(.cellEscape)
+        cellExplode = base.float(.cellExplode)
+        planetGravity = base.float(.planetGravity)
+        excitationWaves = base.float(.excitationWaves)
+        speciesLife = 0
         orbCount = base.float(.orbCount)
     }
 
@@ -136,6 +151,13 @@ struct Direction: Equatable {
         case .trailSpeed: kept(trailSpeed * ambience.trailEndScale, in: tune)
         case .tailFade: kept(tailFade * ambience.tailFadeScale, in: tune)
         case .darkTrails: kept(ambience.darkShare, in: tune)
+        case .swarmJitter: kept(swarmJitter, in: tune)
+        case .slimeTrails: kept(slimeTrails, in: tune)
+        case .cellEscape: kept(cellEscape, in: tune)
+        case .cellExplode: kept(cellExplode, in: tune)
+        case .planetGravity: kept(planetGravity, in: tune)
+        case .excitationWaves: kept(excitationWaves, in: tune)
+        case .speciesLife: kept(speciesLife, in: tune)
         default: nil
         }
     }

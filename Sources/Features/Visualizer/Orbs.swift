@@ -176,6 +176,14 @@ struct Orbs {
         orbs[index].screen = SIMD4(place, orbs[index].screen.w)
     }
 
+    /// Clears the onset ripple ages on a track change so no ripple carries over.
+    mutating func resetRipples() {
+        rawPulses = Array(repeating: 0, count: Self.most)
+        onsetAges = Array(repeating: Self.longestRipple, count: Self.most)
+        onsetSizes = Array(repeating: 0, count: Self.most)
+        for index in orbs.indices { orbs[index].ripple = SIMD4(Self.longestRipple, 0, 0, 0) }
+    }
+
     /// Makes the active arrays as long as the slots in the picture, only when that changes.
     private mutating func resizeActive() {
         let lit = presence.lastIndex { $0 > 0 }.map { $0 + 1 } ?? 0

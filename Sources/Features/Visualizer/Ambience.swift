@@ -109,7 +109,7 @@ struct Ambience {
     /// under its share and goes over `fillFall` once it is `litMargin` over; with no count yet
     /// (no GPU, as in a run of the director alone) it holds at `blindFill`. Some push is always
     /// on for calm music: `restingPush` of it.
-    static let fillRise: Float = 40
+    static let fillRise: Float = 15
     static let fillFall: Float = 90
     static let litMargin: Float = 0.08
     static let blindFill: Float = 0.5

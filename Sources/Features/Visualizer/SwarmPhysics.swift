@@ -24,17 +24,25 @@ struct SwarmPhysics {
         var target: Frame {
             switch self {
             case .main:
-                Frame(noise: 1, alignment: 1, slimeSeconds: 3, slime: 0.3, cells: 1, gravity: 0.4)
+                Frame(
+                    noise: 1, alignment: 1, slimeSeconds: 3, slime: 0.3, cells: 1, gravity: 0.4,
+                    wave: 1)
             case .drop:
                 Frame(
-                    noise: 0.6, alignment: 1, slimeSeconds: 0.8, slime: 0.1, cells: 1.2, gravity: 0)
+                    noise: 0.6, alignment: 1, slimeSeconds: 0.8, slime: 0.1, cells: 1.2, gravity: 0,
+                    wave: 1)
             case .breakdown:
-                Frame(noise: 2.5, alignment: 0.4, slimeSeconds: 6, slime: 1, cells: 0.3, gravity: 1)
+                Frame(
+                    noise: 2.5, alignment: 0.4, slimeSeconds: 6, slime: 0.5, cells: 0.3, gravity: 1,
+                    wave: 1)
             case .build:
-                Frame(noise: 0.15, alignment: 6, slimeSeconds: 4, slime: 0.2, cells: 0, gravity: 0)
+                Frame(
+                    noise: 0.15, alignment: 6, slimeSeconds: 4, slime: 0.2, cells: 0, gravity: 0,
+                    wave: 1)
             case .calm:
                 Frame(
-                    noise: 1.6, alignment: 0.8, slimeSeconds: 8, slime: 1, cells: 0.2, gravity: 0.8)
+                    noise: 1.6, alignment: 0.8, slimeSeconds: 8, slime: 0.2, cells: 0.2,
+                    gravity: 0.15, wave: 0)
             }
         }
     }
@@ -54,6 +62,9 @@ struct SwarmPhysics {
         /// values, 0 to 1.2.
         var cells: Float = 1
         var gravity: Float = 0.4
+        /// How much the excitation waves and the multi-species life are in, 0 to 1, eased.
+        var wave: Float = 1
+        var species: Float = 0
         var mood = Mood.main
 
         static let neutral = Frame()
@@ -71,6 +82,11 @@ struct SwarmPhysics {
         var isIdle: Bool
         var beatSeconds: Float
         var dt: Float
+        /// Current intensity/drive, 0 to 1, distinct-band richness across low/mid/high, and
+        /// whether a macro-event holds the flock.
+        var drive: Float = 0
+        var distinctBands: Float = 0
+        var macroActive: Bool = false
     }
 
     /// The share of the build's preparation from which the live build counts as a build.
@@ -89,6 +105,24 @@ struct SwarmPhysics {
 
     /// Starts over for a new track: the values ease from where they were.
     mutating func reset() { seconds = 0 }
+
+    /// How distinct the three band groups (low, mid, high) are in `bands`, 0 to 1: high when at
+    /// least two groups carry strong energy with clear contrast between groups.
+    static func distinctBands(_ bands: SIMD16<Float>, isTapped: Bool) -> Float {
+        guard isTapped else { return 0 }
+        var means: [Float] = []
+        means.reserveCapacity(Orbs.groups.count)
+        for group in Orbs.groups {
+            var sum: Float = 0
+            for index in group { sum += min(max(bands[index], 0), 1) }
+            means.append(sum / Float(group.count))
+        }
+        let sorted = means.sorted()
+        let second = sorted[1]
+        let spread = sorted[2] - sorted[0]
+        return TrackCharacter.smooth(second, 0.12...0.45)
+            * TrackCharacter.smooth(spread, 0.06...0.28)
+    }
 
     /// The mood of `moment`: the map's kind where it has one, the cues' where it has none.
     static func mood(of moment: Moment) -> Mood {
@@ -115,6 +149,12 @@ struct SwarmPhysics {
         if mood == .main {
             aim.noise *= 1 + Self.wander * sin(2 * .pi * seconds / Self.wanderSeconds)
         }
+        // Species life comes in only for busy sections with distinct bands.
+        if mood == .main || mood == .drop, !moment.isIdle, !moment.macroActive {
+            aim.species =
+                TrackCharacter.smooth(moment.drive, 0.4...0.75)
+                * TrackCharacter.smooth(moment.distinctBands, 0.3...0.7)
+        }
         // With nothing playing the physics rests at the transition.
         if moment.isIdle { aim = Mood.main.target }
         let share = SongCues.share(
@@ -125,6 +165,8 @@ struct SwarmPhysics {
         frame.slime += (aim.slime - frame.slime) * share
         frame.cells += (aim.cells - frame.cells) * share
         frame.gravity += (aim.gravity - frame.gravity) * share
+        frame.wave += (aim.wave - frame.wave) * share
+        frame.species += (aim.species - frame.species) * share
         frame.mood = mood
         return frame
     }

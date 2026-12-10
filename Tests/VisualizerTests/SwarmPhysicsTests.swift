@@ -79,6 +79,31 @@ import simd
         #expect(abs(idle.noise - 1) < 0.5 && idle.alignment > 0.9, "\(idle)")
     }
 
+    @Test func wavesAndSpeciesEaseWithCalmAndBusyDistinctBands() {
+        var physics = SwarmPhysics()
+        let busy = SwarmPhysics.Moment(
+            kind: .main, isBreakdown: false, build: 0, calm: 0, isIdle: false,
+            beatSeconds: Self.beat, dt: Self.dt, drive: 0.9, distinctBands: 0.9, macroActive: false)
+        let afterBusy = Self.frames(&physics, busy, seconds: 3).last!
+        #expect(afterBusy.wave > 0.9 && afterBusy.species > 0.85, "\(afterBusy)")
+        // A macro-event, calm track, or flat/single band drops species smoothly to 0.
+        let calm = SwarmPhysics.Moment(
+            kind: .main, isBreakdown: false, build: 0, calm: 0.9, isIdle: false,
+            beatSeconds: Self.beat, dt: Self.dt, drive: 0.9, distinctBands: 0.9, macroActive: false)
+        let afterCalm = Self.frames(&physics, calm, seconds: 4).last!
+        #expect(afterCalm.wave < 0.05 && afterCalm.species < 0.05, "\(afterCalm)")
+        // Distinct bands distinguish multi-group contrast from flat noise or silence.
+        var flat = SIMD16<Float>(repeating: 0.5)
+        #expect(SwarmPhysics.distinctBands(flat, isTapped: true) < 0.05)
+        #expect(SwarmPhysics.distinctBands(flat, isTapped: false) == 0)
+        flat[0] = 0.9
+        flat[1] = 0.85
+        flat[6] = 0.5
+        flat[7] = 0.45
+        flat[14] = 0.05
+        #expect(SwarmPhysics.distinctBands(flat, isTapped: true) > 0.7)
+    }
+
     /// With the director on and a map, the frame follows the section: the main part's noise
     /// near the transition, the breakdown's past it, and the build's under it.
     @Test func theDirectorGivesEachSectionsPhysics() {

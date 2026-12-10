@@ -69,7 +69,21 @@ struct FlockPerfTests {
             renderer.ambience = ambience
             source = { _ in .untapped }
         } else {
-            source = DirectorTests.hard
+            let baseSource = DirectorTests.hard
+            if let species = environment["VISUALIZER_PERF_SPECIES"].flatMap(Double.init),
+                species > 0
+            {
+                source = { t in
+                    var live = baseSource(t)
+                    for band in Orbs.groups[2] { live.bands[band] = 0.15 }
+                    return live
+                }
+            } else {
+                source = baseSource
+            }
+        }
+        if let species = environment["VISUALIZER_PERF_SPECIES"].flatMap(Double.init) {
+            renderer.tuning[.speciesLife] = species
         }
         var shaping = AudioShaping()
         var commands = try #require(renderer.makeCommandBuffer())
@@ -129,8 +143,8 @@ struct FlockPerfTests {
                     let passes = renderer.passTimes?.drain() ?? [:]
                     renderer.passTimes = nil
                     let order = [
-                        "splat", "gradient", "count", "steer", "slow trails", "particles",
-                        "sprites", "tone",
+                        "splat", "gradient", "swarm", "species", "count", "steer", "slow trails",
+                        "particles", "sprites", "tone",
                     ]
                     let passText = order.compactMap { name in
                         passes[name].map { "\(name) \(Self.spread($0))" }

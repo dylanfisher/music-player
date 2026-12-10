@@ -199,7 +199,7 @@ enum Tune: String, CaseIterable {
         case .cellEscape: Self.number("Escaping cells", .flock, 0...1, 0.3)
         case .cellBranch: Self.number("Cell branching", .flock, 0...1, 0.5)
         case .cellExplode: Self.number("Cell explosions", .flock, 0...1, 0.4)
-        case .speciesLife: Self.number("Species life", .flock, 0...1, 0)
+        case .speciesLife: Self.number("Species life", .flock, 0...1, 0.5)
         case .speciesBands: Self.number("Species follow bands", .flock, 0...2, 0.5)
         case .planetGravity: Self.number("Planetary gravity", .flock, 0...1, 0.3)
 

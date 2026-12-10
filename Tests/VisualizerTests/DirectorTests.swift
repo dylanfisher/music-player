@@ -247,7 +247,7 @@ import Testing
         let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
-        #expect(moved.count == 24)
+        #expect(moved.count == 31)
         for tune in moved {
             let range = tune.range
             let span = Float(range.upperBound - range.lowerBound)
@@ -267,7 +267,7 @@ import Testing
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
             // And everything moved, but what only the calm moves: the pattern isn't calm.
-            if tune != .lowestSpeed && tune != .flowSpeed {
+            if tune != .lowestSpeed && tune != .flowSpeed && tune != .excitationWaves {
                 #expect(
                     values.max()! - values.min()! > span * 0.02, "\(tune.rawValue) held still")
             }

@@ -134,6 +134,7 @@ struct MacroEvents {
     mutating func startTrack(seed: UInt32?) {
         active = false
         letting = false
+        resting = 0
         usedInIntro = false
         endsOnDrop = false
         frame.release = 0

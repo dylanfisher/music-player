@@ -452,6 +452,14 @@ enum FlockShaders {
                 color *= max(float3(1.0 - 0.45 * cool, 1.0, 1.0 + 0.45 * cool), 0.0);
             }
             if (u.tint.w < 1.0 || u.layerShare.w > 0.0) color = layered(color, stored.w, u);
+            // Each species takes a distinct tint while active; skipped when species are off.
+            if (u.species.x > 0.0) {
+                uint species = speciesOf(stored.w, u);
+                float speciesHue = fract(u.stir.z + float(species) / max(u.species.y, 1.0));
+                float luma = max(max(color.r, max(color.g, color.b)), 0.05);
+                float share = saturate(u.species.x / 0.15) * 0.45;
+                color = mix(color, hueColor(speciesHue, max(u.stir.w, 0.7)) * luma, share);
+            }
             // The brightness law: (k + 1) xᵏ of the particle's own number, whose mean is 1.
             float k = u.palette.w;
             float law = (k + 1.0) * pow(max(stored.w, 1e-3), k);
@@ -649,9 +657,11 @@ enum FlockShaders {
                 glowed = max(glowed, u.wave.x * excite);
             }
             if (u.wave.z > 0.0) {
-                // Particles follow the slime up its slope, toward the veins.
+                // Particles follow the slime up its slope toward veins, easing off once a cell
+                // nears settling density so slow music never collapses into dense pinprick knots.
                 float3 slope = gridAt(q, slimeSlope, u).rgb;
-                steered += u.wave.z * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
+                float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
+                steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
             if ((u.cells.x > 0.0 || u.cells.z > 0.0) && density > settle * u.cells.w) {
                 // A cell far past the settling density swims off along its mean velocity, bent

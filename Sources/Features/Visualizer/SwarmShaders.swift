@@ -23,6 +23,11 @@ enum SwarmShaders {
             return mix(now, arrived, u.order.z);
         }
 
+        // Which species a particle is, by its own number.
+        static uint speciesOf(float number, constant FlockUniforms &u) {
+            return min(uint(fract(number * 3571.0) * u.species.y), uint(u.species.y) - 1u);
+        }
+
         """
 
     /// The functions the steer pass calls and the kernels, after the haze's banks.
@@ -46,15 +51,16 @@ enum SwarmShaders {
             float reach = exp(-(x / 12.0) * (x / 12.0));
             float3 away = offset / r;
             float3 axis = orb.axis.xyz;
+            float strength = min(orb.axis.w, 1.0);
             float pull = 0.35 * orb.axis.w * radius / (r * r + radius * radius);
             float3 around = normalize(cross(axis, away) + 1e-5);
             float3 acceleration = -pull * away;
             float3 sideways = v - dot(v, away) * away;
-            acceleration += 1.5 * (around * sqrt(pull * r) - sideways);
-            acceleration -= dot(v, away) * away;
-            acceleration -= u.orbit.z * dot(offset, axis) * axis;
+            acceleration += strength * (1.5 * (around * sqrt(pull * r) - sideways)
+                                        - dot(v, away) * away
+                                        - u.orbit.z * dot(offset, axis) * axis);
             float ring = 3.0 + u.orbit.y * max(rint((x - 3.0) / u.orbit.y), 0.0);
-            acceleration += u.orbit.w * (ring - x) * radius * away;
+            acceleration += strength * u.orbit.w * (ring - x) * radius * away;
             return u.orbit.x * reach * acceleration;
         }
 
@@ -89,11 +95,6 @@ enum SwarmShaders {
                 return at * spacing + 0.3 * spacing * inBall(a, b, c);
             }
             return radius * inBall(a, b, c);
-        }
-
-        // Which species a particle is, by its own number.
-        static uint speciesOf(float number, constant FlockUniforms &u) {
-            return min(uint(fract(number * 3571.0) * u.species.y), uint(u.species.y) - 1u);
         }
 
         // The species' force at a point: the grid's, in the species' own band of rows.
