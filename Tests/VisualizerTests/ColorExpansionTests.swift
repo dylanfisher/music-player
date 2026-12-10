@@ -73,7 +73,19 @@ import simd
         }
         #expect(abs(chordHue([0, 4, 7]) - Melody.hue(of: 0, order: .fifths)) < 0.01)
         #expect(abs(chordHue([7, 11, 2]) - Melody.hue(of: 7, order: .fifths)) < 0.01)
-        #expect(abs(chordHue([2, 5, 9]) - Melody.hue(of: 2, order: .fifths)) < 0.01)
+        // A minor chord takes its relative major's hue, as a minor key does.
+        #expect(abs(chordHue([2, 5, 9]) - Melody.hue(of: 5, order: .fifths)) < 0.01)
+    }
+
+    @Test func theTonicChordOfAMinorKeyBendsNothing() {
+        for (tonic, minor) in [(0, false), (9, true), (2, true)] {
+            var key = KeyHue()
+            let heard = Self.features(classes: Self.classes(tonic: tonic, minor: minor))
+            for _ in 0..<1200 { key.step(heard, dt: Self.step) }
+            let bend = KeyHue.wrapped(key.chordHue - key.hue)
+            #expect(key.tonic == tonic && key.isMinor == minor)
+            #expect(abs(bend) < 0.01, "tonic \(tonic) minor \(minor): \(bend)")
+        }
     }
 
     // MARK: Timbre and the pull

@@ -76,24 +76,26 @@ struct KeyHue {
         return best
     }
 
-    /// The root of the triad `classes` hold most, and how far it stands over the mean triad,
-    /// 0 to 1.
-    static func chord(of classes: SIMD16<Float>) -> (root: Int, standing: Float)? {
+    /// The root of the triad `classes` hold most, whether it is minor, and how far it stands
+    /// over the mean triad, 0 to 1.
+    static func chord(of classes: SIMD16<Float>) -> (root: Int, isMinor: Bool, standing: Float)? {
         var total: Float = 0
-        var best = (root: 0, sum: Float(0))
+        var best = (root: 0, isMinor: false, sum: Float(0))
         var sums: Float = 0
         for root in 0..<12 {
             total += classes[root]
             let fifth = classes[(root + 7) % 12]
-            let sum =
-                classes[root] + fifth + max(classes[(root + 4) % 12], classes[(root + 3) % 12])
+            let third = max(classes[(root + 4) % 12], classes[(root + 3) % 12])
+            let sum = classes[root] + fifth + third
             sums += sum
-            if sum > best.sum { best = (root, sum) }
+            if sum > best.sum {
+                best = (root, classes[(root + 3) % 12] > classes[(root + 4) % 12], sum)
+            }
         }
         guard total > 0 else { return nil }
         let mean = sums / 12
         let ratio = best.sum / max(mean, 1e-6)
-        return (best.root, min(max((ratio - 1.2) / 1.0, 0), 1))
+        return (best.root, best.isMinor, min(max((ratio - 1.2) / 1.0, 0), 1))
     }
 
     /// Hears a frame of `dt` with `features`.
@@ -121,7 +123,7 @@ struct KeyHue {
         var standing: Float = 0
         if let chord = Self.chord(of: fast) {
             chordHue = Self.glide(
-                chordHue, toward: Melody.hue(of: chord.root, order: .fifths),
+                chordHue, toward: Self.hue(tonic: chord.root, isMinor: chord.isMinor),
                 share: SongCues.share(dt, Self.chordGlideSeconds))
             standing = chord.standing
         }

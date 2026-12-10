@@ -39,10 +39,10 @@ second of trail fades the same at any frame rate; the dark trails' plane keeps t
 itself. The scales run from embers (red 1.8, blue 0.25 at full amount) for warm music to
 violet (blue 1.8, green 0.3, red 0.5) for cool, by `Colorist.Frame.warmth`, then divided by
 the largest, so the channel that lasts keeps the panel's fade time and the others cool
-sooner: the white ceiling's operating point and the track-change flush (0.3 s) are the
-same at any shift. Trails Cool in Color (0.5) is the amount. `FlockUniforms.fadeKeep` replaces `raster.z` in the trails' tile
-kernel, and the texture path sets the blend color per channel. The trails stop being lit
-after ten fade times of the slowest channel.
+sooner: the white ceiling's operating point and the track-change flush (0.3 s) are the same
+at any shift. Trails Cool in Color (0.5) is the amount. `FlockUniforms.fadeKeep` replaces
+`raster.z` in the trails' tile kernel, and the texture path sets the blend color per
+channel. The trails stop being lit after ten fade times of the slowest channel.
 
 ### Palettes, key and chord hue, timbre (`KeyHue`, `Colorist`)
 
@@ -53,15 +53,15 @@ the others stay. `LookDirector` gives them occasional picks.
 `KeyHue` averages the analysis's 12 pitch classes over 12 seconds, takes the best of the 24
 Krumhansl-Kessler major and minor profiles by correlation, and gives its tonic's hue on the
 circle of fifths; a minor key takes its relative major's hue, so relative keys share one. A
-1.2-second average matched against the 24 triads gives the chord, whose root's hue bends the
-palettes' hue by up to a quarter of its distance from the key's. Timbre warmth is the bands'
-energy centroid, smoothed over 3 seconds, mapped from fully warm at a quarter of the bands to
-fully cool at 65%, plus or minus 0.15 for the key's mode. `Colorist.Frame.pulled` moves the
-director's base hue toward the key's (Key and Chord Hue, up to 50%) and toward the warm or
-cool hue (Timbre Warmth, up to 35%) by the sine of the gap, so a hue crossing the far side
-of the wheel never jumps. The pulls come in over the first 8 seconds heard, so a track starts
-from the panel's hue. Nothing in `Analysis` was added for them; they read `pitchClasses` and
-`bands`.
+1.2-second average matched against the 24 triads gives the chord, whose root's hue, a minor
+chord's relative major's like a minor key's, bends the palettes' hue by up to a quarter of
+its distance from the key's. Timbre warmth is the bands' energy centroid, smoothed over 3
+seconds, mapped from fully warm at a quarter of the bands to fully cool at 65%, plus or
+minus 0.15 for the key's mode. `Colorist.Frame.pulled` moves the director's base hue toward
+the key's (Key and Chord Hue, up to 50%) and toward the warm or cool hue (Timbre Warmth, up
+to 35%) by the sine of the gap, so a hue crossing the far side of the wheel never jumps. The
+pulls come in over the first 8 seconds heard, so a track starts from the panel's hue.
+Nothing in `Analysis` was added for them; they read `pitchClasses` and `bands`.
 
 ### Element layers (`ElementLayers`)
 
