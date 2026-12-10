@@ -419,7 +419,7 @@ covers. The fix pass's noise spreads the takeover's flock over more of the grid:
 **The experiments**, each against the one before it, three runs a side, all of VisualizerTests
 passing on mbp2021 for each kept one:
 
-1. Kept, 9785de3a: the bolt in the slime slope's w and the excitation in the wave slope's w,
+1. Kept, 7944cd0c: the bolt in the slime slope's w and the excitation in the wave slope's w,
    which the swarm kernel writes beside its own state, so the steer pass samples two of the
    swarm's textures where it sampled three. The picture to the bit. 0.21 to 0.49 ms off every
    row (hard 9.01 to 8.60, takeover 10.48 to 10.01, macro 7.84 to 7.60 at 3456×2234).
@@ -427,12 +427,16 @@ passing on mbp2021 for each kept one:
    to 1.10 ms off, but the filter's weights are 8 bits (257 levels, measured), so the steering
    moved by up to 1/256 of a slice's difference, and `denseCellsEscapeAndBurstBackIntoTheField`
    failed (occupancy 0.609 against 0.610 wanted). It was also slower than the next one.
-3. Kept, 4c2289f6: the grids as 3D textures, read in the same two slices at their centers and
+3. Kept, 109c2ab8: the grids as 3D textures, read in the same two slices at their centers and
    mixed as before. A cell's slices were a 64-pixel tile apart in the atlas, and the texture
    cache missed each separately; in a 3D texture they're close. 0.25 to 1.17 ms off every row
    (hard 8.60 to 8.20, calm 10.73 to 9.72, takeover 10.01 to 8.89 at 3456×2234); the steer
-   pass 2.95 to 2.53 in hard, 4.00 to 3.01 in calm, 4.31 to 3.22 in takeover.
-4. Kept, 64e60344: the species splatted by the flock's own splat into a second target, in place
+   pass 2.95 to 2.53 in hard, 4.00 to 3.01 in calm, 4.31 to 3.22 in takeover. Its reads
+   differ from the atlas's in the last bits (the 2D and 3D filters are the same, 8-bit
+   weights, measured), and the flock is chaotic: on the M5 Max
+   `denseCellsEscapeAndBurstBackIntoTheField` then filled 2.6% more of the sphere where it
+   asked 3% (3.4% the commit before), so it asks 2% now (452d5b74).
+4. Kept, 0642f98a: the species splatted by the flock's own splat into a second target, in place
    of a second draw of the same million points. The same sums in the same order. Calm 9.72 to
    8.69, takeover 8.89 to 8.12, macro 7.36 to 6.96 at 3456×2234 (0.4 to 1.0 ms at both sizes);
    the species pass 1.2 to 1.8 ms to 0.06, the splat 0.05 longer. The other states don't run
@@ -453,7 +457,7 @@ The steer kernel's pipeline holds at most 640 threads a group on the M1 Max (102
 Max): its registers limit it. Cutting the cells, the species, the orbs, the macro pull, the
 haze and the events all at once only raises it to 896, so no one feature holds the registers.
 
-The baseline after them, at 64e60344, the means of three runs (at most 0.04 ms apart), ms:
+The baseline after them, at 0642f98a, the means of three runs (at most 0.04 ms apart), ms:
 
 | State | Size | GPU mean before | after | Steer before | after | Species before | after |
 |---|---|---|---|---|---|---|---|
@@ -470,7 +474,7 @@ The baseline after them, at 64e60344, the means of three runs (at most 0.04 ms a
 | macro | 3456×2234 | 7.84 | 6.96 | 2.66 | 2.23 | 1.81 | 0.06 |
 | macro | 5120×2880 | 8.81 | 7.67 | 2.71 | 2.26 | 1.68 | 0.06 |
 
-On the primary Mac (M5 Max) at 5120×2880 and 2M, one run each of 92a0179c and 64e60344: hard
+On the primary Mac (M5 Max) at 5120×2880 and 2M, one run each of e9d91a80 and 0642f98a: hard
 5.39 to 5.20 ms, calm 7.22 to 6.20, takeover 6.41 to 5.70 (its steer pass 3.45 to 3.14, the
 species 0.83 to 0.02). Its caches are larger and the steer kernel's registers don't limit it
 (1024 threads a group); the gains there are smaller.
@@ -480,7 +484,7 @@ lightning are 0.2 to 0.4 ms over. Two runs during this round had one row 0.9 ms 
 something else ran on mbp2021; a row whose three runs disagree by more than the noise floor is
 run again.
 
-The same switches at 64e60344, ms saved, the rows that changed most:
+The same switches at 0642f98a, ms saved, the rows that changed most:
 
 | Feature off | hard | calm | burst | takeover | lightning | macro |
 |---|---|---|---|---|---|---|
@@ -503,6 +507,44 @@ gain measured here, but each particle would need an identity of its own, since i
 place on a shape, the sprites' share and the trailing share are chosen by its index), the
 on-screen experiments (direct to display, pacing, the HUD's log), and per-pass times from
 `MTLCounterSampleBuffer`.
+
+**Rebased on the circling noise.** The round was rebased on the director's own module, hard
+music's circling noise (ADR 0259) and the lightning front's carry at any frame rate. The bolt
+the slime slope carries in its w is the one the carry leaves in the swarm's state, written
+after it, so the packing holds; `aStrikeTravelsAtItsSpeedAtAnyFrameRate`,
+`aCirclingNoiseDisordersTheFlockWithoutSpreadingIt` and the soak tests pass on both Macs. The
+baseline at 3afedd5e, the means of three runs (at most 0.04 ms apart), against the round's
+own and the fix pass's measure before the round:
+
+| State | Size | Round, before the fixes | Fix pass, before the round | Rebased | Steer, round | rebased |
+|---|---|---|---|---|---|---|
+| hard | 3456×2234 | 8.20 | 9.50 | 8.76 | 2.54 | 2.63 |
+| hard | 5120×2880 | 9.51 | – | 10.01 | 2.48 | 2.56 |
+| calm | 3456×2234 | 8.69 | – | 8.76 | 2.99 | 3.08 |
+| calm | 5120×2880 | 10.30 | – | 10.33 | 3.00 | 3.11 |
+| burst | 3456×2234 | 7.57 | 9.72 | 8.44 | 2.78 | 2.89 |
+| burst | 5120×2880 | 8.85 | – | 10.17 | 2.82 | 2.90 |
+| takeover | 3456×2234 | 8.12 | 10.42 | 8.25 | 3.17 | 3.29 |
+| takeover | 5120×2880 | 9.27 | – | 9.41 | 3.18 | 3.30 |
+| lightning | 3456×2234 | 8.50 | – | 9.00 | 2.82 | 2.87 |
+| lightning | 5120×2880 | 9.74 | – | 10.16 | 2.85 | 2.83 |
+| macro | 3456×2234 | 6.96 | – | 6.97 | 2.23 | 2.24 |
+| macro | 5120×2880 | 7.67 | – | 7.71 | 2.26 | 2.27 |
+
+The circling costs the steer pass about 0.1 ms: 0.09 in hard, 0.11 in burst, 0.04 in
+lightning, the states it runs in. Most of what the fixes added to hard, burst and lightning is
+in the tiles: the bin, the list and the raster take 0.34 ms more in hard and 0.95 more in
+burst at 3456×2234, the disordered flock's particles covering more of the screen. Against the
+wandering noise it replaced, the circling is cheaper: with it kept off from the warm-up on, so
+the noise wanders, the hard flock fills 65% of the grid's cells against 22% and its steer pass
+takes 3.14 ms against 2.6 to 2.9. Switched off for 120 frames alone, the circling's own
+arithmetic measured within the run's drift, 0.15 ms either way.
+
+A cheaper form with the same motion exists: one random direction as the circle's axis and a
+basis of its plane made from it without a square root, in place of two random directions, a
+cross product and its length, the same uniform planes and phases. It would save two hashes, a
+sine and cosine and two square roots a particle, a few hundredths of a ms where all of the
+noise measures 0.11 to 0.21 in the states that circle, under the lane's 0.2 ms or 2%, so it wasn't made.
 
 ## Consequences
 
