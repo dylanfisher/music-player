@@ -83,10 +83,12 @@ steps() {
 
 # format_changed — formats in place the paths on standard input, one per line, that the format
 # step lints and that still exist, with the same .swift-format, and adds each it rewrote to
-# `formatted` (ADR 0180).
+# `formatted` (ADR 0180). Fails when swift-format does, on a file it can't parse, after naming
+# the files it rewrote anyway, and when a rewritten file has changes staged, whose staged copy
+# is then the unformatted one.
 formatted=()
 format_changed() {
-  local p s files=() before after
+  local p s files=() before after status=0 unstaged=()
   while IFS= read -r p; do
     [ -f "$p" ] || continue
     case "$p" in
@@ -96,23 +98,34 @@ format_changed() {
   done
   if [ ${#files[@]} -eq 0 ]; then echo "no changed Swift files to format"; return 0; fi
   before=$(shasum "${files[@]}")
-  swift format format --in-place --parallel "${files[@]}" || return 1
+  swift format format --in-place --parallel "${files[@]}" || status=$?
   after=$(shasum "${files[@]}")
   # shasum puts two spaces after the hash.
   while IFS= read -r p; do formatted+=("$p"); done < <(diff <(echo "$before") <(echo "$after") |
     sed -n 's/^> [0-9a-f]*  //p')
   if [ ${#formatted[@]} -eq 0 ]; then
     echo "${#files[@]} changed Swift files, none needed formatting"
-    return 0
+    return "$status"
   fi
   printf 'formatted in place: %s\n' "${formatted[@]}"
+  if [ "$status" != 0 ]; then return "$status"; fi
+  for p in "${formatted[@]}"; do
+    if ! git diff --cached --quiet -- "$p" && ! git diff --quiet -- "$p"; then unstaged+=("$p"); fi
+  done
+  if [ ${#unstaged[@]} -gt 0 ]; then
+    echo "staged copy is unformatted: git add ${unstaged[*]}" >&2
+    return 1
+  fi
 }
 
 # format_step — swift-format checks layout and its lint rules (.swift-format) in one pass, after
 # formatting the changed files under --changed.
 format_step() {
-  if [ -n "${changed_files+x}" ]; then format_changed <<<"$changed_files" || return 1; fi
-  swift format lint --strict --recursive --parallel Package.swift Sources Tests "${format_scripts[@]}"
+  local status=0
+  if [ -n "${changed_files+x}" ]; then format_changed <<<"$changed_files" || status=1; fi
+  swift format lint --strict --recursive --parallel Package.swift Sources Tests "${format_scripts[@]}" ||
+    status=1
+  return "$status"
 }
 
 failures=()
@@ -121,6 +134,8 @@ ran=()
 test_step=(./scripts/test)
 # The full gate needs a quiet Mac: its tests get no leniency for load (ADR 0272).
 if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; fi
+# A stand-in load is for scripts/test-test alone.
+unset TEST_LOAD
 case "${1-}" in
   --which) ref="${2:-HEAD}" && steps; exit ;;
   --format-changed) format_changed; exit ;;
@@ -268,12 +283,22 @@ if [ ${#formatted[@]} -gt 0 ]; then
   printf '\n\033[1mformatted in place, so stage them: %s\033[0m\n' "${formatted[*]}"
 fi
 
+# The GPU targets whose budget the test step didn't check, because the Mac was busy (ADR 0272).
+unchecked=""
+if [[ " ${ran[*]-} " == *" test "* ]]; then unchecked=$(./scripts/test --budget-unchecked | paste -sd' ' -); fi
+
 if [ ${#failures[@]} -gt 0 ]; then
+  if [ -n "$unchecked" ]; then
+    printf '\n\033[33m! the GPU budget was NOT checked for %s: the Mac was busy\033[0m\n' "$unchecked"
+  fi
   printf '\n\033[31m✗ failed: %s\033[0m\n' "${failures[*]}" >&2
   exit 1
 fi
 
-if [ ${#chosen[@]} -gt 0 ]; then
+if [ -n "$unchecked" ]; then
+  printf '\n\033[33m! passed, but with the GPU budget NOT checked for %s because the Mac was busy: %s (not the full gate)\033[0m\n' \
+    "$unchecked" "${ran[*]}"
+elif [ ${#chosen[@]} -gt 0 ]; then
   printf '\n\033[32m✓ passed: %s (not the full gate)\033[0m\n' "${ran[*]}"
 else
   printf '\n\033[32m✓ all checks passed\033[0m\n'

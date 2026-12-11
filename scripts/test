@@ -29,9 +29,11 @@
 #
 # Every form prints the 1-minute load average when it starts and when it ends, and one that runs
 # test targets on a busy Mac first says what the load does to timing tests (ADR 0272). TEST_LOAD
-# stands in for the load, for scripts/test-test. On a busy Mac a --changed pass reports a GPU
-# target over its budget as not checked instead of failing it; under TEST_FULL_GATE, which the
-# full gate sets, it still fails.
+# stands in for the load under --load, for scripts/test-test. On a busy Mac a --changed pass
+# reports a GPU target over its budget as not checked instead of failing it. Under
+# TEST_FULL_GATE, which the full gate sets, the plain form times the GPU targets a second time
+# without their soak tests and fails one over its budget at any load. The <args> form takes the
+# GPU lock when its arguments name a GPU target.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The most memory a test process may take, in MB, before it's killed: a quarter of this Mac's,
@@ -49,12 +51,14 @@ budgets=${TEST_GPU_BUDGETS:-scripts/gpu-budget.txt}
 # One agent's build and tests stay under it, and the GPU budget failures of 2026-12-10 came
 # above it.
 busy_per_core=2
+# Only --load reads TEST_LOAD, so one leaked into the environment can't change a real run.
+if [ "${1-}" != --load ]; then unset TEST_LOAD; fi
 if [ -n "${TEST_LOAD:-}" ] && ! [[ "$TEST_LOAD" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
   echo "TEST_LOAD is $TEST_LOAD, not a load average" >&2
   exit 2
 fi
 
-# load — the 1-minute load average, or TEST_LOAD.
+# load — the 1-minute load average, or TEST_LOAD under --load.
 load() {
   if [ -n "${TEST_LOAD:-}" ]; then echo "$TEST_LOAD"; else sysctl -n vm.loadavg | awk '{ print $2 }'; fi
 }
@@ -63,6 +67,11 @@ load() {
 busy() {
   awk -v load="$1" -v cores="$(sysctl -n hw.ncpu)" -v per="$busy_per_core" \
     'BEGIN { exit !(load > cores * per) }'
+}
+
+# higher <load> <load> — the higher of two loads.
+higher() {
+  awk -v a="$1" -v b="$2" 'BEGIN { print (a > b ? a : b) }'
 }
 
 # load_line <when> — the load and this Mac's cores, and whether that's busy.
@@ -93,8 +102,9 @@ EOF
   are unreliable now. The GPU targets, which wait for one another across worktrees:
   $(gpu_targets | paste -sd' ' -).
   A failure in a test that doesn't read what you changed: rerun it once alone with
-  ./scripts/test --filter <Suite>. If it passes alone, it was the load: say so in your report,
-  with both results. If it fails alone, it is real.
+  ./scripts/test --filter '^<Target>\.' or --filter '<testName>'. If it passes alone, it was
+  the load: say so in your report, with both results. If it fails alone, it is real. A filter
+  takes the GPU lock only when it names a GPU target. (docs/testing.md)
 EOF
 }
 
@@ -147,6 +157,39 @@ gpu_budget() {
   echo "✔ $1: $2 s holding the GPU lock, within a quarter of its $figure s"
 }
 
+# check_budgets <logs> <GPU targets> — gpu_budget for each target that ran and passed with its
+# output in <logs>, at the higher of the two loads in its .load file. Lists the ones not checked
+# in <logs>/gpu-budget-unchecked, which --budget-unchecked prints for scripts/check, and fails
+# when any is over.
+check_budgets() {
+  local target seconds status over="" unchecked=""
+  for target in $2; do
+    seconds=$(awk -v target="$target" '$2 == target { print $1 }' "$1/durations")
+    if [ -z "$seconds" ] || [ -e "$1/$target.failed" ]; then continue; fi
+    status=0
+    # shellcheck disable=SC2046 # the file holds two loads
+    gpu_budget "$target" "$seconds" "$(higher $(cat "$1/$target.load"))" || status=$?
+    case "$status" in
+      0) ;;
+      2) unchecked="$unchecked $target" ;;
+      *) over="$over $target" ;;
+    esac
+  done
+  if [ -n "$unchecked" ]; then
+    tr ' ' '\n' <<<"${unchecked# }" >"$1/gpu-budget-unchecked"
+    echo "! GPU budget not checked:$unchecked: the Mac was busy; rerun on a quiet Mac" >&2
+  fi
+  if [ -n "$over" ]; then
+    echo "over the GPU budget:$over" >&2
+    return 1
+  fi
+}
+
+# gpu_lock_path — the GPU lock, one for every worktree of this repo.
+gpu_lock_path() {
+  echo "/tmp/music-player-gpu-$(git rev-parse --path-format=absolute --git-common-dir | shasum | cut -c1-12).lock"
+}
+
 # acquire_gpu_lock <lockdir> [label] — takes an atomic directory lock, clearing it if its owner
 # exited, so a killed run doesn't hold it.
 acquire_gpu_lock() {
@@ -179,6 +222,8 @@ while [ $# -gt 0 ]; do
     --load) load_line "at the start"; busy_notice; exit 0 ;;
     --test-times) test_times "$2" "$3"; exit 0 ;;
     --gpu-budget) gpu_budget "$2" "$3" "$4"; exit $? ;;
+    --check-budgets) check_budgets "$2" "$3"; exit $? ;;
+    --budget-unchecked) cat "$logs/gpu-budget-unchecked" 2>/dev/null || true; exit 0 ;;
     --gpu-lock)
       lock=$2; shift 2
       acquire_gpu_lock "$lock"
@@ -226,8 +271,21 @@ swift_test() {
   return "$status"
 }
 
+# A run that tests nothing leaves no list from an earlier one for scripts/check to read.
+rm -f "$logs/gpu-budget-unchecked"
+
 if [ "${#args[@]}" -gt 0 ]; then
   load_line "at the start"
+  # Arguments that name a GPU target take the GPU lock, as a run of the target does (ADR 0270);
+  # a filter that names only a test or suite doesn't.
+  for target in $(gpu_targets); do
+    if [[ " ${args[*]} " == *"$target"* ]]; then
+      gpu_lock=$(gpu_lock_path)
+      acquire_gpu_lock "$gpu_lock" "$target"
+      trap 'rm -rf "$gpu_lock"' EXIT
+      break
+    fi
+  done
   status=0
   swift_test "${args[@]}" || status=$?
   load_line "at the end"
@@ -243,8 +301,8 @@ test_target() {
   local before
   before=$(load)
   run_target "$target"
-  # The higher of the load when it took the lock and when it ended, for its budget.
-  awk -v a="$before" -v b="$(load)" 'BEGIN { print (a > b ? a : b) }' >"$logs/$target.load"
+  # The load when it took the lock and when it ended, for its budget.
+  echo "$before $(load)" >"$logs/$target.load"
 }
 
 # run_target <test target> — runs the target's bundle with the helper `swift test` uses, its
@@ -354,8 +412,7 @@ test_targets() {
   # Ten minutes is about twenty times the slowest target's time on a quiet machine, so only a
   # test that waits forever reaches it, not one slowed by load.
   limit=${TEST_TARGET_SECONDS:-600}
-  # One lock for every worktree of this repo.
-  gpu_lock=/tmp/music-player-gpu-$(git rev-parse --path-format=absolute --git-common-dir | shasum | cut -c1-12).lock
+  gpu_lock=$(gpu_lock_path)
   gpu_targets=$(gpu_targets | tr '\n' ' ')
   export bin helper platform clear logs limit memory gpu_lock gpu_targets skip_soak
   export -f acquire_gpu_lock test_target run_target test_times load
@@ -396,22 +453,23 @@ test_targets() {
     echo "the ten slowest GPU tests, in seconds beside the rest of their target:"
     sort -rn "$logs/test-durations" | head -10 | sed 's/^/  /'
   fi
-  # A --changed pass, which skips the soak tests, holds each GPU target to its figure.
-  local over="" unchecked="" target seconds status
+  # A --changed pass, which skips the soak tests, holds each GPU target to its figure. The full
+  # gate's pass runs them with their soak tests, so it times them again without, by themselves,
+  # and holds them to it at any load (ADR 0272).
+  local budget=0 timed
   if [ -n "$skip_soak" ] && [ -z "${TEST_GPU_ALONE:-}" ]; then
-    for target in $gpu_targets; do
-      seconds=$(awk -v target="$target" '$2 == target { print $1 }' "$logs/durations")
-      if [ -z "$seconds" ] || [ -e "$logs/$target.failed" ]; then continue; fi
-      status=0
-      gpu_budget "$target" "$seconds" "$(cat "$logs/$target.load")" || status=$?
-      case "$status" in
-        0) ;;
-        2) unchecked="$unchecked $target" ;;
-        *) over="$over $target" ;;
-      esac
-    done
+    check_budgets "$logs" "$gpu_targets" || budget=1
+  elif [ -n "${TEST_FULL_GATE:-}" ] && [ -z "${TEST_GPU_ALONE:-}" ]; then
+    timed=$(awk -v gpu=" $gpu_targets " 'index(gpu, " " $0 " ")' <<<"$ordered")
+    if [ -n "$timed" ]; then
+      echo "timing the GPU targets again without their soak tests, for their budget"
+      mkdir -p "$logs/budget"
+      logs=$logs/budget skip_soak=1 xargs -n 1 bash -c 'test_target "$0"' <<<"$timed"
+      check_budgets "$logs/budget" "$gpu_targets" || budget=1
+    fi
   fi
-  failed=$(find "$logs" -name '*.failed' -exec basename {} .failed \; | sort)
+  # A target that failed in the budget's pass too is one failure.
+  failed=$(find "$logs" -name '*.failed' -exec basename {} .failed \; | sort -u)
   for target in $failed; do
     printf '\n\033[1m%s\033[0m (%s)\n' "$target" "$logs/$target.log"
     # Each issue with the values under it, or the end of the log when the process died.
@@ -420,17 +478,11 @@ test_targets() {
   done
   echo "$((SECONDS - start)) s"
   load_line "at the end"
-  if [ -n "$unchecked" ]; then
-    echo "! GPU budget not checked:$unchecked: the Mac was busy; rerun on a quiet Mac" >&2
-  fi
   if [ -n "$failed" ]; then
     echo "failed: $(tr '\n' ' ' <<<"$failed")" >&2
     return 1
   fi
-  if [ -n "$over" ]; then
-    echo "over the GPU budget:$over" >&2
-    return 1
-  fi
+  return "$budget"
 }
 
 # run <test targets, one per line, or `all`> — the bundles of just those targets.

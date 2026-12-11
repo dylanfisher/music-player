@@ -3,7 +3,8 @@
 # script no step reads, the doc checks for Markdown, the build and source checks for Sources and
 # Tests, a checker and its own test for a checker, map and links for a deleted path, map for a
 # new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
-# files --changed formats in place.
+# files --changed formats in place, what each form passes the test step, and the last line of a
+# pass whose GPU budget wasn't checked.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -47,36 +48,86 @@ expect 'Sources/Core/Snapshot/GzipFile.swift' \
   'arch dupes format map size surface trycomment typecheck unchecked' "$first"
 expect $'README.md\nscripts/check' 'all links residue'
 
-# --format-changed formats a changed Swift file the lint reads and names it, and leaves alone a
-# deleted path, a Swift file outside the lint's folders and one already formatted. A copy of
-# this script in a scratch folder formats that folder's files.
+# The rest runs a copy of this script in a scratch repository, with a stand-in scripts/test that
+# records what the test step was given and plays back a list of GPU targets not checked. The
+# gate's other steps find nothing there and fail at once.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/scripts" "$scratch/Sources/A" "$scratch/docs"
 cp scripts/check "$scratch/scripts/"
 cp .swift-format "$scratch/"
-printf 'let  a = 1\n' >"$scratch/Sources/A/Bad.swift"
+cat >"$scratch/scripts/test" <<'EOF'
+#!/usr/bin/env bash
+cd "$(dirname "$0")/.."
+if [ "${1-}" = --budget-unchecked ]; then cat unchecked 2>/dev/null; exit 0; fi
+echo "TEST_FULL_GATE=${TEST_FULL_GATE-unset} TEST_LOAD=${TEST_LOAD-unset} $*" >test-env
+EOF
+chmod +x "$scratch/scripts/test"
 printf 'let b = 2\n' >"$scratch/Sources/A/Good.swift"
-printf 'let  c = 3\n' >"$scratch/docs/Outside.swift"
-# format <paths, one per line> <expected output>
-format() {
-  local out
-  out=$(printf '%s\n' "$1" | "$scratch/scripts/check" --format-changed 2>&1)
-  if [ "$out" != "$2" ]; then
-    printf 'check-test: --format-changed %s printed "%s", expected "%s"\n' "$1" "$out" "$2" >&2
-    problems=$((problems + 1))
-  fi
-}
-format $'Sources/A/Bad.swift\nSources/A/Good.swift\nSources/A/Gone.swift\ndocs/Outside.swift' \
-  'formatted in place: Sources/A/Bad.swift'
-format 'Sources/A/Bad.swift' '1 changed Swift files, none needed formatting'
-format $'README.md\nSources/A/Gone.swift' 'no changed Swift files to format'
-for f in Sources/A/Bad.swift:'let a = 1' docs/Outside.swift:'let  c = 3'; do
-  if [ "$(cat "$scratch/${f%%:*}")" != "${f#*:}" ]; then
-    printf 'check-test: %s is "%s" after --format-changed\n' "${f%%:*}" "$(cat "$scratch/${f%%:*}")" >&2
-    problems=$((problems + 1))
-  fi
-done
+printf 'let c = 3\n' >"$scratch/Sources/A/Staged.swift"
+sgit() { git -C "$scratch" -c user.name=check-test -c user.email=check-test@localhost -c core.hooksPath=/dev/null "$@"; }
+sgit init -q
+sgit add .
+sgit commit -qm scratch
 
-[ "$problems" = 0 ] && echo "check picks each planted case's steps and formats the changed files"
+problem() {
+  printf 'check-test: %s\n' "$1" >&2
+  problems=$((problems + 1))
+}
+
+# format <paths, one per line> <expected status> <expected output>
+format() {
+  local out status
+  out=$(printf '%s\n' "$1" | "$scratch/scripts/check" --format-changed 2>&1)
+  status=$?
+  [ "$out" = "$3" ] || problem "--format-changed $1 printed \"$out\", expected \"$3\""
+  [ "$status" = "$2" ] || problem "--format-changed $1 exited $status, expected $2"
+}
+# It formats a changed Swift file the lint reads and names it, and leaves alone a deleted path, a
+# Swift file outside the lint's folders and one already formatted.
+printf 'let  a = 1\n' >"$scratch/Sources/A/Bad.swift"
+printf 'let  c = 3\n' >"$scratch/docs/Outside.swift"
+format $'Sources/A/Bad.swift\nSources/A/Good.swift\nSources/A/Gone.swift\ndocs/Outside.swift' 0 \
+  'formatted in place: Sources/A/Bad.swift'
+format 'Sources/A/Bad.swift' 0 '1 changed Swift files, none needed formatting'
+format $'README.md\nSources/A/Gone.swift' 0 'no changed Swift files to format'
+for f in Sources/A/Bad.swift:'let a = 1' docs/Outside.swift:'let  c = 3'; do
+  [ "$(cat "$scratch/${f%%:*}")" = "${f#*:}" ] ||
+    problem "${f%%:*} is \"$(cat "$scratch/${f%%:*}")\" after --format-changed"
+done
+# A rewritten file with changes staged fails, since its staged copy is the unformatted one.
+printf 'let  c = 4\n' >"$scratch/Sources/A/Staged.swift"
+sgit add Sources/A/Staged.swift
+format 'Sources/A/Staged.swift' 1 $'formatted in place: Sources/A/Staged.swift\nstaged copy is unformatted: git add Sources/A/Staged.swift'
+# A file it can't parse fails the step, and the files it rewrote are still named.
+printf 'let  d = 5\n' >"$scratch/Sources/A/Second.swift"
+printf 'let = (\n' >"$scratch/Sources/A/Broken.swift"
+out=$(printf '%s\n' Sources/A/Second.swift Sources/A/Broken.swift | "$scratch/scripts/check" --format-changed 2>&1) &&
+  problem "--format-changed passed a file it can't parse: $out"
+grep -qx 'formatted in place: Sources/A/Second.swift' <<<"$out" ||
+  problem "--format-changed didn't name the file it rewrote beside one it can't parse: $out"
+rm "$scratch/Sources/A/Broken.swift"
+sgit add .
+sgit commit -qm formatted
+
+# --changed formats a changed file in its format step, and passes scripts/test no stand-in load.
+printf 'let  e = 6\n' >"$scratch/Sources/A/Late.swift"
+out=$(cd "$scratch" && TEST_LOAD=1000 ./scripts/check --changed 2>&1)
+grep -qx 'formatted in place: Sources/A/Late.swift' <<<"$out" ||
+  problem "--changed didn't format Sources/A/Late.swift: $out"
+[ "$(cat "$scratch/Sources/A/Late.swift")" = 'let e = 6' ] || problem "--changed left Late.swift unformatted"
+[ "$(cat "$scratch/test-env")" = 'TEST_FULL_GATE=unset TEST_LOAD=unset --changed HEAD' ] ||
+  problem "--changed ran the test step as: $(cat "$scratch/test-env")"
+# The full gate sets TEST_FULL_GATE for the test step.
+(cd "$scratch" && TEST_LOAD=1000 ./scripts/check >/dev/null 2>&1)
+[ "$(cat "$scratch/test-env")" = 'TEST_FULL_GATE=1 TEST_LOAD=unset ' ] ||
+  problem "the full gate ran the test step as: $(cat "$scratch/test-env")"
+# A pass with a GPU budget not checked says so on its last line, not as a plain pass.
+echo VisualizerTests >"$scratch/unchecked"
+last=$(cd "$scratch" && ./scripts/check test 2>&1 | tail -1)
+grep -q 'passed, but with the GPU budget NOT checked for VisualizerTests because the Mac was busy' <<<"$last" ||
+  problem "a pass with an unchecked budget ended: $last"
+grep -q '32m' <<<"$last" && problem "a pass with an unchecked budget ended in green: $last"
+
+[ "$problems" = 0 ] && echo "check picks each planted case's steps, formats the changed files and reports the test step"
 exit "$problems"

@@ -3,7 +3,8 @@
 # picked for both and LogTests for neither, a live holder blocks a second caller until it
 # finishes, and a lock left by an exited PID is cleared. And its load line and busy notice, at a
 # stand-in load, its per-test times, read from a stand-in log, and its GPU budget, against a
-# stand-in figure, which on a busy Mac lets an overrun off outside the full gate.
+# stand-in figure, which on a busy Mac lets an overrun off outside the full gate, and the run's
+# check of it on a stand-in log folder.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -100,6 +101,33 @@ grep -q "the full gate needs a quiet Mac" <<<"$out" || fail "the full gate's ove
 out=$(TEST_FULL_GATE=1 TEST_LOAD=1000 ./scripts/test --load)
 grep -q "the full gate needs a quiet Mac" <<<"$out" || fail "the full gate's busy notice didn't say so: $out"
 ! grep -q "rerun it once alone" <<<"$out" || fail "the full gate's busy notice offered a rerun: $out"
+
+# The run's budget check, on a stand-in log folder: an overrun busy at either end of the
+# target's run is listed as not checked and passes, one quiet at both ends fails, and a target
+# that failed its tests isn't timed.
+run=$scratch/logs
+mkdir "$run"
+echo "26 FakeTests" >"$run/durations"
+for loads in "1000 0" "0 1000"; do
+  rm -f "$run/gpu-budget-unchecked"
+  echo "$loads" >"$run/FakeTests.load"
+  out=$(./scripts/test --check-budgets "$run" FakeTests 2>&1)
+  status=$?
+  [ "$status" = 0 ] || fail "26 s at loads $loads failed the run, not left unchecked: $out"
+  [ "$(cat "$run/gpu-budget-unchecked" 2>/dev/null)" = FakeTests ] ||
+    fail "26 s at loads $loads wasn't listed as not checked: $out"
+done
+echo "0 0" >"$run/FakeTests.load"
+rm -f "$run/gpu-budget-unchecked"
+if out=$(./scripts/test --check-budgets "$run" FakeTests 2>&1); then
+  fail "26 s at loads 0 0 passed a 20 s budget: $out"
+fi
+grep -q "over the GPU budget: FakeTests" <<<"$out" || fail "the run's overrun didn't say so: $out"
+[ ! -e "$run/gpu-budget-unchecked" ] || fail "a quiet overrun was listed as not checked"
+touch "$run/FakeTests.failed"
+./scripts/test --check-budgets "$run" FakeTests >/dev/null 2>&1 || fail "a failed target was timed"
+# A stand-in load leaked into the environment changes nothing but --load.
+[ "$(TEST_LOAD=high ./scripts/test --gpu-targets)" = "$gpus" ] || fail "TEST_LOAD=high changed --gpu-targets"
 
 [ "$problems" = 0 ] && echo "test picks soak and GPU targets, serializes GPU locks, times GPU tests and holds them to a budget"
 exit "$problems"
