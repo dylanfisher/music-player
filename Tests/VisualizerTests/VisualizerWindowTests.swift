@@ -141,10 +141,13 @@ import Testing
         // The frame's report reaches main in a block of its own, which runs while this waits.
         await drawn.wait()
         #expect(frames > 0)
-        let starts = link.starts
+        #expect(link.isRunning)
+        let before = link.calls.count
         NSWorkspace.shared.notificationCenter.post(
             name: NSWorkspace.screensDidWakeNotification, object: NSWorkspace.shared)
-        #expect(link.starts == starts + 1)
+        // A start while the link runs does nothing, so the restart has to stop it first.
+        #expect(Array(link.calls.dropFirst(before)) == [.stop, .start])
+        #expect(link.isRunning)
         #expect(link.tick != nil)
     }
 
@@ -220,15 +223,31 @@ final class StandInDisplays {
     }
 }
 
-/// A display link that ticks only when the test calls its `tick`.
+/// A display link that ticks only when the test calls its `tick`. Like `CoreVideoLink`, a
+/// start while it runs takes the new tick and starts nothing.
 final class StandInLink: DisplayLink {
+    enum Call: Equatable {
+        /// A start that started the link.
+        case start
+        /// A start while the link was running, which started nothing.
+        case startWhileRunning
+        case stop
+    }
+
     private(set) var tick: (@Sendable () -> Void)?
-    private(set) var starts = 0
+    private(set) var isRunning = false
+    /// Each start and stop, in order.
+    private(set) var calls: [Call] = []
 
     func follow(display: CGDirectDisplayID) {}
     func start(_ tick: @escaping @Sendable () -> Void) {
-        starts += 1
         self.tick = tick
+        calls.append(isRunning ? .startWhileRunning : .start)
+        isRunning = true
     }
-    func stop() { tick = nil }
+    func stop() {
+        tick = nil
+        isRunning = false
+        calls.append(.stop)
+    }
 }
