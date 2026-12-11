@@ -491,7 +491,7 @@ which a quality round follows every part; 99u's Legibility section on Wave 1; Wa
 audio-reactive formations, with its amendments of 2026-12-10); 99u2 (`LeadVoice`, `PitchMap`,
 `TrackCast` and the focus figure, ADR 0271, rules 12 to 16); 99v0 (understanding a track: the
 reading sheet and the owner's marks, knowing a track as it starts, the deep map, Apple's
-Music Understanding beside it, reading by kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
+Music Understanding and `SoundAnalysis` beside it, reading by kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
 99v's part 2, now 99v-a to 99v-c with the trackers rebuilt first (song-map cues,
 `returnOf`, song arc, `peakStretches`, `MelodyPath`, and the repeating-riff `RiffDriver`, ADR
 0261); 99v2 (camera choreography in parts a to e: `CameraRig`, shots and moves, patterns,
@@ -1640,13 +1640,53 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               Tests of the code that reads its results use recorded JSON; a test that calls
               the framework skips below macOS 27 and never reads a real library.
             - **Then what it lacks, each asked for first as a new dependency.** Notes and
-              pitch from basic-pitch, which ships as Core ML; `SoundAnalysis` for the voice
-              below macOS 27 (99w3); and stem separation only if instrument activity falls
-              short. That starts as a two-day spike with a Core ML conversion someone else
-              has made (HTDemucs or Mini-BS-RoFormer), on `cpuAndNeuralEngine` so it never
-              takes the GPU the visualizer draws on, and stops unless most of it runs on
-              the Neural Engine and a four-minute track takes under about 30 s on
-              `mbp2021`.
+              pitch from basic-pitch, which ships as Core ML; and stem separation only if
+              instrument activity falls short. That starts as a two-day spike with a Core
+              ML conversion someone else has made (HTDemucs or Mini-BS-RoFormer), on
+              `cpuAndNeuralEngine` so it never takes the GPU the visualizer draws on, and
+              stops unless most of it runs on the Neural Engine and a four-minute track
+              takes under about 30 s on `mbp2021`. What is playing, by name, is 99v0c3.
+      - [ ] **99v0c3. `SoundAnalysis`: what is playing, named.** The owner, on 2026-12-11,
+            asked for it beside Music Understanding. Its built-in classifier
+            (`SNClassifySoundRequest(classifierIdentifier: .version1)`) is on macOS 12, so
+            unlike 99v0c2 it reaches every Mac the app runs on. It takes a window of 0.5 to
+            15 s (3 s by default) and scores 303 labels at once; read from the framework on
+            `mbp2026`, the ones music uses:
+            - **Voice:** singing, choir_singing, rapping, humming, whistling, yodeling,
+              speech.
+            - **Instruments:** piano, electric_piano, synthesizer, hammond_organ, organ,
+              electric_guitar, acoustic_guitar, bass_guitar, double_bass, drum_kit,
+              bass_drum, snare_drum, hi_hat, cymbal, tabla, violin_fiddle, cello,
+              orchestra, brass_instrument, saxophone, flute, harp, sitar, steelpan,
+              vibraphone, marimba_xylophone, timpani, gong, theremin, among others.
+            - **A room and a crowd:** applause, cheering, crowd, booing, laughter.
+            - **Field sounds:** rain, thunder, sea_waves, wind, bird, fire_crackle.
+            - **Others:** disc_scratching, silence.
+            Music Understanding times things: its bars, sections and per-instrument
+            activity curves. `SoundAnalysis` names things, a few seconds at a time. Together
+            they give:
+            - **The deep map's layers per bar with names:** a curve saying a layer enters
+              on a downbeat, and a label saying it is a piano, a synthesizer or a guitar,
+              for 99u2's `TrackCast` and `LeadVoice` and the colors each instrument takes.
+            - **99v0d's reading by kind:** orchestra, strings and timpani point to the
+              classical reading; saxophone, double bass and applause to the jazz and live
+              one; a single piano to the solo-instrument one; synthesizer and drum kit to
+              the dance ones. It sits beside the tags and the deep map as one more source
+              with a confidence.
+            - **The deep map's single moments:** applause, a crowd, a spoken interlude, a
+              scratch, field sounds on an ambient track, each a moment the director can
+              leave alone or answer.
+            - **The voice:** below macOS 27 it gates the 99w3 detector over the file ahead,
+              if 99w2's gate fails there; on macOS 27 it is a second opinion beside Music
+              Understanding's vocals activity.
+            Run over the file ahead, in the library pass and the map made ahead, at a 1 s
+            hop, and stored compactly: a fixed list of about 40 of the labels above, each in
+            8 bits a second. Its accuracy on full mixes isn't published, nor its cost, so it
+            is first measured in the same corpus command as 99v0c2, with the labels drawn on
+            the reading sheet: the labels against the tracks' known instruments, seconds a
+            track on `mbp2026`, `mbp2021` and the 2015 MacBook Pro. If it is too slow there,
+            the 2015 Mac goes without, an enhancement as 99v0c2 is: every item it adds
+            already has a deep map value, and the director runs without it.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
@@ -2038,8 +2078,8 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           accuracy on music and its cost on the 2015 Mac aren't published and would be
           measured. Amended 2026-12-11: on macOS 27, Music Understanding's vocals activity
           (99v0c2) gates the detector over the file ahead, measured against 99w2's passages;
-          the 99w3 detector stays the voice on every older macOS, with `SoundAnalysis` asked
-          for below macOS 27 only if the gate fails there.
+          the 99w3 detector stays the voice on every older macOS, gated there by
+          `SoundAnalysis`'s singing and rapping labels (99v0c3) if 99w2's gate fails.
         - **99w4, visuals.** The stereo visuals first, since they need no voice. The voice
           figure, and the voice leading the hue and the place, only after the gate.
         - Sources: [Lee, Choi and Nam 2018](https://ar5iv.labs.arxiv.org/html/1806.01180),
