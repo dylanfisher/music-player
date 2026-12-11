@@ -222,3 +222,62 @@ haze close up, fog by the figure (0.4 to 0.6 in the stills), with the form sense
 lighter and darker regions. `eachShapeHasNoFogAndNoWhiteCore` (soak) bounds fog at 0.2 for
 the shapes on calm music; see the handover for its result.
 
+
+## Amendment: the form as a body (2026-12-11)
+
+The owner's fourteenth note: "it seems like theres a higher tendency of creating these hard
+edged spheres. i like that this can happen sometimes, but it seems quite prevalent now." "i do
+like the more soft and organic edged spheres, but want to enable both soft and hard edged".
+"one thing to be wary of with the spheres (or any defined shape) is making sure it's not always
+directly centerd in the frame. this should be able to happen sometimes, but it's a very
+distinct and strong position. we should allow movement outside of it, too, so it's not always
+centerd (but it should probably be mostly in the frame in most situations)." "that center shape
+that we want to avoid… i don't want it to look like one part of the visualization independently
+moves from the rest of it".
+
+**Where the ball comes from.** Measured over the corpus, a frame a second
+(`./scripts/visualizer-corpus prevalence`, `Ball`, 131,072 particles, 480 by 270): a ball
+(one round lit object holding most of the light, black round it) showed 32.8% of the time, 88%
+of it with the camera at the camera floor and 75% of it within a tenth of the frame's center.
+It is not the sphere form (6% of its own time) nor the cells look (18%): it is the free flock
+and every older formation and shape of places seen from the floor (43.9% of the older
+formations' time, 53.5% of the free flock's). The flock fills its bound, a stiff spring past
+`reach.x` (`FlockShaders`, `boundPull` 8), the floor stands the camera back until that reach
+takes 0.9 of the frame's half height (`CameraFloor.fill`), and the camera looks at the flock's
+center. The bound's wall makes the edge hard, the floor makes it whole on black, and the camera
+makes it centered.
+
+**Decision** (`FormBody`, drawn from a seed stream of its own so the director's draws keep
+their order):
+
+- **The aim**: the whole picture shifts in clip space by up to 0.4 of the frame's half width
+  and 0.2 of its half height (`FlockRenderer.aimed`, a translation left of the view
+  projection), on two slow waves of 40 to 75 s drawn a track. Every particle moves alike, so no
+  part moves apart from the rest; a ball framed whole keeps over 90% of itself in the frame;
+  the center is passed through, within a tenth 4.8% of the time.
+- **The fill**: each showing of a look draws how much of the half height the floor frames the
+  reach at, evenly from 0.9 to 2, eased over 4 s. Under about 1.15 the ball is whole on black,
+  about a fifth of the showings; above it the flock runs past the frame's top and bottom, as the
+  owner's preferred fill stills on calm music (1.3 to 2.2). The floor still acts as before, at
+  that fill.
+- **The edge**: each showing draws the bound's softness evenly from 0 to 1, eased over 4 s
+  (`uniforms.body.x`). At 1 the spring starts 35% inside the reach and pulls 30% as hard, so
+  the flock thins over a wide shell; at 0 it is the old wall. Under 0.3, 30% of the showings,
+  the edge reads hard. Three more ALU operations a particle in the steer kernel; at 4 million
+  particles and 1920 by 1080 the steer pass measured 1.13/1.22/1.23 ms (mean, p95, worst) hard
+  and 1.01/1.11/1.30 calm before, 1.12/1.21/1.24 and 1.04/1.28/1.89 after (a rerun of calm,
+  1.34/3.76/4.44, at the same frame GPU time, shows calm's spread is the Mac's load), the
+  frame's GPU time 4.28/6.14/6.88 and 3.67/5.16/5.97 before, 4.27/6.09/6.83 and 3.62/5.17/5.37
+  after.
+
+**Measured after** (the same run): balls 20.1% of the time (was 32.8%), hard balls 5.6% (was
+17.6%), hard 27.9% of the balls (was 53.5%), centered 9.1% of them (was 75.1%), at the old
+floor 21.6% (was 87.8%). Older formations 21.6% balls (43.9%), free flock 30.4% (53.6%),
+cells look 14.2% (17.9%), sphere form 8.0% (6.4%). Edge width of the balls, in their radii:
+over 0.25 on 72% of ball time (was 46%). The fog rose: over 0.2 on 12.7% of the frames (was
+8.9%), median 0.040 (was 0.000). The tables are in `.build/organic/body/prevalence.md`.
+
+Not done here: a sphere that moves, bounces or squashes as a soft body; several bands; particles
+escaping the bound; the older formations' own organic treatment. The cells look's ball (a
+shell of cells swimming outward, seen from the floor) is left to the camera: a camera nearer
+to the cells, as `CameraFraming`'s cells distance, is the next proposal.
