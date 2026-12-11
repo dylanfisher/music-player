@@ -406,9 +406,13 @@ package struct Director {
             // of hue, and it stands for the next section's change. A section's downbeat that
             // just changed the look has done it. The orbs may change count at once under it.
             if let planned {
+                if !planned.takesOver {
+                    let why = planned.buildUp == nil ? "nothing built up to it" : "no sure bar"
+                    note("\(planned.description): no takeover, \(why)")
+                }
                 changeLook(
                     .burst, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base,
-                    takeover: planned.size >= 1 ? true : nil)
+                    takeover: Self.takeover(for: planned))
                 orbsAtOnce = true
             } else if clock.beats - lookBeat >= Self.barBeats {
                 // A macro-event's release keeps a look from starting under its fade.

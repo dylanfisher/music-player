@@ -449,7 +449,7 @@ extension DeepMap {
     package struct Moment: Sendable, Equatable, Codable {
         package var kind: Kind
         package var seconds: Double
-        var endSeconds: Double?
+        package var endSeconds: Double?
         package var confidence: Float
 
         package enum Kind: String, Sendable, Codable, CaseIterable {

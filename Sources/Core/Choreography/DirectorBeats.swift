@@ -24,6 +24,14 @@ extension Director {
         var orchestrated: ParameterOrchestrator.Values
     }
 
+    /// Whether a planned drop's look takes the picture over: the largest does, a lesser one
+    /// by the look's own chance, and one nothing built up to, or on a track whose bar isn't
+    /// sure, never (`SongPlan.takesOver`). The drop's other moves would be picked here.
+    static func takeover(for drop: SongPlan.Event) -> Bool? {
+        guard drop.takesOver else { return false }
+        return drop.size >= 1 ? true : nil
+    }
+
     /// Fires the phrase's event `kind`, for `why`, into `direction`.
     mutating func fire(
         _ kind: PhraseEvent, why: String, into direction: inout Direction,

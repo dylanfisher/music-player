@@ -298,3 +298,36 @@ were with the phrases alone. Their free flock's band already changed on the phra
 calm track has sure bars, and where a deep change of letter is sure it falls on the first
 part's own boundary, since that one kept its place (ADR 0274). The waits are for the tracks to
 come; hand-built maps prove each.
+
+## When a drop fires, and which drops take over (99v-a)
+
+**A drop out of a rest fires where the music comes back.** A drop's boundary can fall before
+the rest the drop hits out of (ADR 0274): on Chubrub (27) the map's drop starts at 1:07.05 and
+the deep map's stop runs from 1:08.8 to 1:11.3, so its burst and takeover landed 4.2 s early,
+before the rest and inside the build. Where a stop sure from 0.5 starts within 4 s of a drop's
+first beat and ends after it, the drop fires at the stop's end, on the beat of the bars' grid
+(or else the felt grid) within a quarter beat of it, else at the end itself. The section still
+starts at its boundary, so its preparation runs through the rest, and its look is the drop's.
+The stop's end and the letter's confidence became `package` for the plan.
+
+**Only a drop something built up to takes over.** The map reads a hip-hop, rock or jazz
+entrance as a drop: Coolio (09) and A Tribe Called Quest (13) after their intros, Black Dog
+(11) and So What (15) on tracks with no bars, and each took the picture over. A drop takes over
+only where a breakdown or build comes before it, or a rest (a stop at its start, or the map's
+rest before it), and on a track whose bar is sure: its meter's confidence from 0.5, not its
+downbeat's, since the takeover needs a beat that bars, not where the bar starts. The rest still
+burst, at the same size, into a new look whose pick may not be a takeover, and the log says why
+("drop #1: no takeover, nothing built up to it"). `SongPlan.BuildUp` keeps what built up and
+for how long, and `Director.takeover(for:)` is where a drop's moves will be picked (99v-a's
+next part).
+
+On the survey of 2026-12-11, Chubrub's burst and takeover come at 1:11.4, 0.1 s after the deep
+map's return at 1:11.3, against 4.2 s before it at the boundary. Of the 24 drops, 7 take over,
+against 17: Caspa's two (06, after a 55 s intro and after a main part), Coolio's (09), Black
+Dog's first (11), A Tribe Called Quest's (13), So What's (15), two of Higher State's (17, after
+a drop and after a main part), Inner City Life's first (18, after a main part) and Quadrant Dub's
+(26, after an intro) no longer do. The drops' camera's least distance over two bars, against
+the bar before, went from a median 0.44 to 0.76, and the share under 0.6 from 71% to 33%.
+Caspa's and Higher State's are drops a listener hears built up to, over a part the first map
+calls intro or main: the build-up the rule reads is the map's, and it is the next thing to read
+better.
