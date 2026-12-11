@@ -441,6 +441,11 @@ let package = Package(
             swiftSettings: strictSwift
         ),
         .testTarget(
+            name: "AnalysisTimingTests",
+            dependencies: ["Analysis", "Fixtures", "Library", "Metadata", "Settings"],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
             name: "AnalysisTrackerTests",
             dependencies: ["Analysis", "Fixtures"],
             swiftSettings: strictSwift

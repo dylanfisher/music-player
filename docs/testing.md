@@ -29,8 +29,8 @@ took 11 to 28 s.
 poll until `waitLimit`, a semaphore with a timeout), that sleep a fixed time and then assert what
 has or hasn't happened, or that talk over a local socket. Under load the other side gets less
 CPU and misses the deadline. On 2026-12-10 tests in the `AnalysisTests` target (the file
-`LibraryAnalysisTests.swift`), `LibraryBrowserTests` and `UPnPOutputTests`, among others, failed
-under load and passed alone.
+`LibraryAnalysisTests.swift`, since moved to `AnalysisTimingTests`), `LibraryBrowserTests` and
+`UPnPOutputTests`, among others, failed under load and passed alone.
 
 **What the runner prints.** A run prints the 1-minute load average and the cores when it starts
 and ends. A run that tests nothing, because no test reads what changed or the inputs match the

@@ -64,7 +64,7 @@ expect_changed() {
 expect 'Sources/Core/Choreography/Director.swift' 0 '+ChoreographyTests +VisualizerTests'
 expect_changed 'Sources/Core/Choreography/Director.swift' '+ChoreographyTests -VisualizerTests -MusicPlayerTests'
 expect_changed 'Sources/Features/Visualizer/FlockShaders.swift' '+VisualizerTests -ChoreographyTests -MusicPlayerTests'
-expect_changed 'Sources/Core/Analysis/LiveFeatures.swift' '+ChoreographyTests +VisualizerTests +MusicPlayerTests'
+expect_changed 'Sources/Core/Analysis/LiveFeatures.swift' '+AnalysisTests +AnalysisTimingTests +AnalysisTrackerTests +ChoreographyTests +VisualizerTests +MusicPlayerTests'
 expect 'Sources/Core/NoSuchModule/A.swift' 1 'affected: Sources/Core/NoSuchModule/A.swift is in no target'"'"'s folder in Package.swift'
 
 out=$(swift scripts/affected.swift --inputs)
