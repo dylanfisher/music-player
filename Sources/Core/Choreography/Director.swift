@@ -142,6 +142,10 @@ package struct Director {
     private var seeks = 0
     /// The beats the grid's phase is moved by, toward the live low onsets.
     private(set) var gridNudge = 0.0
+    /// A drop out of a rest waiting for the music, and the quietest level since a drop was
+    /// last announced (`due(_:level:at:)`).
+    var restWait: SongPlan.Event?
+    var restLevel = Float.infinity
     /// Seconds since the log last said the map held a live burst back.
     private var sinceHeldBurst = Float.infinity
     private var wasTapped = false
@@ -191,7 +195,7 @@ package struct Director {
         swarm.reset()
         intensity.startTrack()
         cues = SongCues()
-        plan = nil
+        (plan, restWait) = (nil, nil)
         // The last track's tempo, onsets and lulls say nothing of this one.
         clock = BeatClock()
         lookBeat = Int.min / 2
@@ -523,7 +527,7 @@ package struct Director {
             kickRate = 0
         case nil: break
         }
-        if let fired = planned.fired, !isIdle {
+        if let fired = due(planned, level: features.level, at: mappedPosition) {
             comebackAim = 1
             switch fired.kind {
             case .drop: burst(.drop, planned: fired)

@@ -1,0 +1,30 @@
+/// When a planned event fires (99v-a), apart so the director's step stays short: a drop out of
+/// a rest waits for the music to come back.
+extension Director {
+    /// The planned event that fires this step, of `planned`, with the heard level at `level`
+    /// and the map's position at `position`. An event fires when the position reaches it and
+    /// the director isn't idle. A drop timed from a rest's end waits for the music instead:
+    /// the stop's end is snapped up to a quarter beat early, and a rest of 2.7 s or more makes
+    /// the director idle, so it would burst into the silence or not at all. Where the level
+    /// since the drop was announced fell silent, it fires once the level is over its quietest
+    /// by `SongCues.silentLevel`, or a beat past its time, whichever is first; where it never
+    /// did, a stop the map reads over a held sound, it fires on time. A seek drops it.
+    mutating func due(_ planned: SongPlan.Step, level: Float, at position: Double?)
+        -> SongPlan.Event?
+    {
+        restLevel = planned.announced != nil ? level : min(restLevel, level)
+        if planned.sought { restWait = nil }
+        if let fired = planned.fired {
+            guard fired.restTimed else { return isIdle ? nil : fired }
+            restWait = fired
+        }
+        guard let waiting = restWait, let plan else { return nil }
+        let heard =
+            !isIdle
+            && (restLevel >= SongCues.silentLevel || level >= restLevel + SongCues.silentLevel)
+        let late = position.map { $0 >= waiting.seconds + plan.seconds(ofBeats: 1) } == true
+        guard heard || late else { return nil }
+        restWait = nil
+        return waiting
+    }
+}

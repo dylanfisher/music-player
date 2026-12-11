@@ -27,6 +27,8 @@ package struct SongPlan {
         /// the picture over (`takesOver(after:drop:deep:)`).
         var buildUp: BuildUp? = nil
         var takesOver = true
+        /// Whether it fires where the music comes back after a rest (`dropSeconds(of:map:)`).
+        var restTimed = false
 
         var isDrop: Bool { if case .drop = kind { true } else { false } }
 
@@ -151,7 +153,8 @@ package struct SongPlan {
                 return Event(
                     kind: .drop(rank: rank), seconds: Self.dropSeconds(of: section, map: map),
                     section: index, size: rank == 1 ? 1 : Self.lesserSize, buildUp: buildUp,
-                    takesOver: Self.takesOver(after: buildUp, drop: section, deep: map.deep))
+                    takesOver: Self.takesOver(after: buildUp, drop: section, deep: map.deep),
+                    restTimed: stop != nil)
             }
             if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
                 return Event(
