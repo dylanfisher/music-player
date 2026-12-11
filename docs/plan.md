@@ -608,7 +608,9 @@ starts from this section and that folder. The branch tip is 5d037e7e.
   loaded, most of it two window tests; and the full gate has not run on this branch.
 
 **How the rest is run** (the owner, on 2026-12-10). At most three builders at once on the
-primary Mac, one of them using the GPU; soak and performance runs go to `mbp2021`. A builder
+primary Mac, one of them using the GPU; soak and performance runs go to `mbp2021`. `mbp2021`
+is never idle: a standing performance lane runs there round after round, and its backlog and
+figures are in `.build/orchestrator/perf-lane/`, so a new lane agent can take over from them. A builder
 takes one slice the size of a commit, with a test or stills as its exit, and it is reviewed
 before the next. A slice lands only on `./scripts/check --changed` passing on a quiet Mac, and
 the full gate runs at the end of each part. This section is brought up to date at the end of
