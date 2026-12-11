@@ -2,11 +2,10 @@ import Choreography
 
 /// The shapes' organic treatment in Metal (ADR 0276), which `FlockFormationShaders` puts beside
 /// the shape library's pull. For the curves `shapeHold` hands the whole hold to
-/// `organicField`, a force field the flock moves through; the other shapes keep their places
-/// untreated. `organicFormation` passes the older formations' pull to `organicHold`, which
-/// bends the form, varies the pull over it and uncovers part of it. The steer kernel lights a
-/// particle through `organicLight`. With `organicA.x`, the prominence, at 0 each
-/// returns at once and the shapes are as they were.
+/// `organicField`, a force field the flock moves through; the other shapes and the older
+/// formations keep their places untreated. The steer kernel lights a particle through
+/// `organicLight`. With `organicA.x`, the prominence, at 0 each returns at once and the shapes
+/// are as they were.
 enum FlockOrganicShaders {
     /// Whether each kind is drawn as a field, from `ShapeKind.organicField`.
     static let fieldTable: String = ShapeKind.allCases.map {
@@ -32,10 +31,6 @@ enum FlockOrganicShaders {
         // How many buckets the skeleton's particles fall into: two keep to the backbone, the
         // rest each follow a line of their own.
         constant float organicLines = 7.0;
-        // How many strands a formation's loose particles hang on, and how far, in shape radii,
-        // each particle sits from its strand's line.
-        constant float organicStrands = 9.0;
-        constant float organicBead = 0.02;
         // The field's skeleton well's width in shape radii, the funnel's width, and the swirl
         // round the guide.
         constant float organicSkeleton = 0.012;
@@ -105,76 +100,6 @@ enum FlockOrganicShaders {
             // Most near the form and a few far out, so it frays raggedly.
             float loose = pow(organicNumber(id, 2u), 2.0);
             return organicWhole(id, u) ? loose : 0.5 + 0.5 * loose;
-        }
-
-        // The treatment on a formation's pull `hold.pull`, `total` times the way to the
-        // particle's place: the place moved by slow noise, which bends the form; a loose
-        // particle's place spread from it on its strand, by the thickness there and the kick's
-        // shedding; the pull varied over the form and by the bass on its low half; and the
-        // particle let go where the cover has left that part of the form. On a curve the same
-        // spread drew fog, so a curve is a field instead (`organicField`).
-        static void organicHold(thread ShapeHold &hold, float3 p, float3 v, float total, uint id,
-                                float3 a, float3 b, float3 c, constant FlockUniforms &u) {
-            if (u.organicA.x == 0.0 || total == 0.0) return;
-            float R = u.shapeWeights.z;
-            float4 A = u.organicA;
-            float4 B = u.organicB;
-            float4 C = u.organicC;
-            float4 D = u.organicD;
-            float3 place = p + hold.pull / total + R * u.organicF.xyz;
-            float3 x = float3(dot(place, a), dot(place, b), dot(place, c)) / R;
-            bool tight = organicTight(id, u);
-            float loose = organicLoose(id, u);
-            float3 moved = B.z * organicWave3(x * B.w, D.z);
-            if (!tight) {
-                // A loose particle hangs on one of a few strands, each a copy of the form
-                // offset by its own slow field, which peels it off the form and back. All a
-                // strand's particles share the field, so it draws a line with black between it
-                // and the next, where each particle's own offset would draw fog. The strands
-                // also keep a gathered formation from packing into clumps.
-                float strand = floor(organicNumber(id, 3u) * organicStrands);
-                float reach = 0.3 + 0.7 * fract(strand * 0.618);
-                float3 peel = organicWave3(x * 0.9 + strand * float3(1.7, 2.3, 0.9), D.z + strand);
-                // Each strand hangs free of the form only along part of it.
-                float hangs = smoothstep(-0.2, 0.8, organicWave(x * 0.8, D.z, 1.3 * strand));
-                float thick = max(1.0 + C.z * organicWave(x * 1.7, D.y, 5.0), 0.1);
-                // Between the form and its strand by the particle's own looseness: a web.
-                moved += (A.z + A.w * hangs) * reach * (0.3 + 0.7 * loose) * thick
-                    * (1.0 + 1.5 * C.w) * peel;
-                float3 own = float3(organicNumber(id, 4u), organicNumber(id, 5u),
-                                    organicNumber(id, 9u)) - 0.5;
-                moved += organicBead * own;
-            }
-            // How much of the identities' spread of pull the looseness lets in: none at 0, so
-            // a field at the crisp end of its ranges holds as it did before the treatment.
-            float spread = saturate(A.z / 0.05);
-            float pull = 1.0 - B.x * (0.5 + 0.5 * clamp(organicWave(x * 1.3, -D.y, 3.0), -1.0, 1.0));
-            pull *= 1.0 + B.y * saturate(-x.x);
-            float lean = dot(x, float3(0.86, 0.45, 0.24));
-            // Large patches the cover travels over, and small gaps inside the form.
-            // The patches fade as the cover nears whole, so a field can be crisp.
-            float cover = C.x + 0.1 + saturate((1.05 - C.x) * 5.0)
-                * (0.45 * organicWave(x * 1.1, D.y, 7.0) + 0.2 * organicWave(x * 2.6, D.y, 11.0)
-                   + 0.35 * C.y * clamp(lean, -1.0, 1.0));
-            float threshold = organicNumber(id, 6u) * (tight ? 0.7 : 1.0);
-            float member = smoothstep(threshold - 0.1, threshold + 0.1, cover);
-            float strength = member * pull * mix(1.0, tight ? 1.5 : mix(1.0, 0.3, loose), spread)
-                * mix(0.35, 1.0, A.x);
-            // Across the form only, the way the formation pulls: along it the offset only
-            // slid the particle over the form, a standing drift, not a bend.
-            float3 offset = R * (moved.x * a + moved.y * b + moved.z * c);
-            float inward = length(hold.pull);
-            offset = inward > 1e-6 ? dot(offset, hold.pull / inward) * hold.pull / inward
-                                   : float3(0.0);
-            float3 target = place + offset;
-            // Damped at half the critical rate, so a loose particle trails its place instead of
-            // ringing round it, which the streaks would draw as hair.
-            // Only along the way to its place: the flock's own motion along the form stays.
-            float spring = total * strength;
-            float3 way = target - p;
-            float3 toward = way * (dot(v, way) / max(dot(way, way), 1e-8));
-            hold.pull = spring * way - spring / sqrt(max(spring, 1e-4)) * toward;
-            hold.organic = member;
         }
 
         // Whether shape `kind` is drawn as a field the flock moves through (`organicField`):
@@ -350,20 +275,6 @@ enum FlockOrganicShaders {
             // carry, swirl and fall back.
             hold.top = R * organicTop * max(inFlesh, inWide);
             return hold;
-        }
-
-        // The organic treatment on the older formations' springs, `pull` from
-        // `formationPull` (ADR 0276): every particle, with the sheets', lattice's, rings' and
-        // columns' summed weight as the spring.
-        static float3 organicFormation(float3 pull, float3 p, float3 v, uint id,
-                                       constant FlockUniforms &u) {
-            float total = u.form.x + u.form.y + u.form.z + u.form.w;
-            if (u.organicA.x == 0.0 || total == 0.0) return pull;
-            ShapeHold hold = {pull, 1.0, 1.0, float3(0.0), 0.0, 0.0, 1.0};
-            float3 a = u.axis.xyz;
-            float3 b = sideOf(a);
-            organicHold(hold, p, v, total, id, a, b, cross(a, b), u);
-            return hold.pull;
         }
 
         // A particle's light under the treatment: dimmed away from a focus plane near the
