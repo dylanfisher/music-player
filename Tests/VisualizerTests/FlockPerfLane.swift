@@ -18,7 +18,8 @@ enum FlockPerfLane {
     /// last pass's same branches: no SDR compensation, and the knee at 1.
     static let headroom: Float = 4
     static let states = [
-        "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape",
+        "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape", "helix",
+        "cells",
     ]
 
     /// The device tier of the Mac it runs on, which the app draws by default, and 2M.
@@ -76,6 +77,12 @@ enum FlockPerfLane {
             // audio-reactive kinds' too.
             renderer.tuning[.director] = 0
             let formation: Formation = state == "shape" ? .torusKnot : .landscape
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        case "helix", "cells":
+            // Held under the director, over hard music: the helix, a field form (ADR 0276),
+            // runs the shapes' steer kernel with its field; the cells look (ADR 0275) gathers
+            // the flock into the clumps the density grid's splat reads.
+            let formation: Formation = state == "helix" ? .helix : .cells
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         default:
             break
