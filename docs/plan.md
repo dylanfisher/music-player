@@ -622,7 +622,10 @@ spec names what it fixes or cuts, and the part's Result says what went.
 
 **Performance, three ways** (the owner, on 2026-12-10: "no optimization is too small if it gets
 us better overall FPS"). The goal is 120 fps at 120 Hz, full screen, HDR, on the primary Mac's
-XDR display.
+XDR display. Every experiment, pass and ratchet is judged on the slow frames as well as the
+mean (the owner, on 2026-12-10): the 95th-percentile frame, the worst frame, and the count of
+frames over 8.33 ms. A frame over budget is a dropped frame whatever the mean says, and a
+change that lowers the mean and worsens the worst frame is not a gain.
 
 - **A parallel lane on `mbp2021`**, running while the parts above are built, so it doesn't
   contend with the builders' tests and quality renders for the primary Mac's GPU. Its baseline
