@@ -1031,10 +1031,32 @@ from a change of behavior here. Two tests stand in for it.
 particles at prominence 0 and holds them within 1e-6 (0.21 s). `theKernelSwitchIsInvisibleInAFade` fades from the knot into the
 helix and back, the helix entering and leaving its slot at a weight above 0, beside the same
 fade on the fields' kernel throughout: the particles stay within 1e-6 and no frame's change of
-velocity stands out from its neighbours' (0.32 s). A pick a frame late put a particle 0.066
+velocity stands out from its neighbors' (0.32 s). A pick a frame late put a particle 0.066
 apart in the frame the helix entered; a pick keyed to the first slot alone did too, and jumped
-2.7 times its neighbours as the helix left the first slot. The lane's base digests are
+2.7 times its neighbors as the helix left the first slot. The lane's base digests are
 recorded again at this commit; they aren't checked in.
+
+**The other rows moved, and why.** At the tip the ratchet failed hard, calm, burst, takeover,
+lightning and macro as well: p95 0.35 to 0.9 ms over the fixture, means up to 0.5. The host
+had not drifted this time: 4186d36f, run again, matched its own fixture within 0.16 ms in each
+of those rows. One lane run at each commit since puts the move on two:
+
+- 6c89c992, the density grid moved a fraction of a cell each step (ADR 0277): p95 0.2 to 0.6
+  ms slower in every row, means 0.03 to 0.33, all of it in the splat (calm's 0.52 to 0.84 ms,
+  macro's 0.95 to 1.20). The splat sums a SIMD group's runs of lanes in one cell as the sort
+  lays them, and the sort's cells are the unmoved ones, so each step's shift splits a sorted
+  cell's particles over up to eight cells, interleaved, and the runs fall apart into lone
+  lanes, an atomic each.
+- 8c7eea19, the cells look: the director picks other looks, burst 0.48 and 0.17 ms slower,
+  hard at 3456×2234 and lightning about 0.3 faster. It also makes the ratchet's rows at
+  5120×2880 for the director's states over hard music read 0.3 to 0.45 ms above the lane's
+  matrix, which reaches that size later in the music: the two draw different moments.
+
+Summing each distinct cell of a SIMD group once (its lowest pixel first, a SIMD sum, one
+atomic) drew the same picture to the bit but cost 0.5 to 1.5 ms more in most rows, where a
+spread flock gives a group up to 32 cells and the loop as many rounds; only macro, the densest,
+gained 0.34. It was dropped. The fixture is recorded again at the tip, every row by the
+ratchet itself, so each row is the moment the ratchet draws.
 
 ## Consequences
 
