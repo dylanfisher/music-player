@@ -497,19 +497,28 @@ import Testing
         #expect(fakeDrop < 0.5, "\(Self.describe(map))")
     }
 
-    /// A drop whose section starts 1.6 s before a rest of 2.4 s, as Ed Rush & Optical's Chubrub
-    /// has at 1:07, modeled on what the file holds: mastered loud, the build as loud as the
-    /// drop, and the rest, the bass out under a roll, only 10 dB down. The drop is read from
-    /// where the music comes back and is no fake, as its intensity climbs; the rest is a stop.
-    @Test func aRestBeforeADropIsAStopAndTheDropIsReal() throws {
+    /// A build to 20 s and a drop from there to 44 s whose section starts 1.6 s before a rest
+    /// from 21.6 to 24 s: the drop's fake reading and the rests, from each frame's level, low
+    /// bands and onsets a second at its time, and its intensity, given or else mixed from those
+    /// as the map mixes it.
+    static func restBeforeADrop(
+        _ frame: (Double) -> (level: Float, low: Float, onsets: Float),
+        intensity given: ((Double) -> Float)? = nil
+    ) -> (sectionFakes: [Float?], rests: [DeepMap.Moment]) {
         let frameSeconds = SongMap.frameSeconds
-        let count = 440
-        let seconds = (0..<count).map { Double($0) * frameSeconds }
-        let energy = seconds.map { $0 >= 21.6 && $0 < 24.0 ? Float(0.76) : 0.9 }
-        let intensity = seconds.map { $0 < 24.0 ? Float(0.45) : 0.75 }
+        let values = (0..<440).map { frame(Double($0) * frameSeconds) }
+        let level = values.map(\.level)
+        let mixes = values.map {
+            IntensityMix.mix(level: $0.level, low: $0.low, onsetRate: $0.onsets)
+        }
+        let range = SongMapBuilder.mixRange(mixes, level: level)
+        let intensity =
+            given.map { given in values.indices.map { given(Double($0) * frameSeconds) } }
+            ?? mixes.map { IntensityMix.scaled($0, lowest: range.lowest, highest: range.highest) }
         let frames = MomentFinder.Frames(
-            level: energy, low: energy, intensity: intensity, onsetRate: energy,
-            bands: Array(repeating: 0, count: count * LiveAnalyzer.bandCount),
+            level: level, low: values.map(\.low), intensity: intensity,
+            onsetRate: values.map(\.onsets),
+            bands: Array(repeating: 0, count: values.count * LiveAnalyzer.bandCount),
             frameSeconds: frameSeconds)
         let found = MomentFinder.fakeDrops(
             frames,
@@ -519,11 +528,38 @@ import Testing
                 SongSection(
                     startSeconds: 20, endSeconds: 44, kind: .drop, intensity: 0.75, rise: 0.3),
             ])
+        return (found.sectionFakes, found.rests)
+    }
+
+    /// A drop whose section starts 1.6 s before a rest of 2.4 s, as Ed Rush & Optical's Chubrub
+    /// has at 1:07, modeled on what the file holds: mastered loud, the build as loud as the
+    /// drop, and the rest, the bass out under a roll, only 10 dB down. The drop is read from
+    /// where the music comes back and is no fake, as its intensity climbs; the rest is a stop.
+    @Test func aRestBeforeADropIsAStopAndTheDropIsReal() throws {
+        let found = Self.restBeforeADrop(
+            { seconds in
+                let energy: Float = seconds >= 21.6 && seconds < 24.0 ? 0.76 : 0.9
+                return (energy, energy, energy)
+            }, intensity: { $0 < 24.0 ? 0.45 : 0.75 })
         let fake = try #require(found.sectionFakes[1])
         #expect(fake < 0.5)
         let rest = try #require(found.rests.first)
         #expect(abs(rest.seconds - 21.6) < 0.15 && abs((rest.endSeconds ?? 0) - 24.0) < 0.15)
         #expect(rest.confidence >= 0.4)
+    }
+
+    /// The same build and rest, the music coming back as loud and busy as the build, or
+    /// quieter, or quieter but busier, the drums back twice as dense without the bass, whose
+    /// low bands stay 7 dB under the build's: nothing stands over the build, so the drop is a
+    /// fake.
+    @Test(arguments: [(Float(0.9), Float(0.9), Float(4)), (0.84, 0.84, 4), (0.9, 0.8, 8)])
+    func aDropNoLouderThanItsBuildIsAFake(level: Float, low: Float, onsets: Float) throws {
+        let found = Self.restBeforeADrop { seconds in
+            if seconds >= 21.6 && seconds < 24.0 { return (0.76, 0.76, 2) }
+            return seconds < 24.0 ? (0.9, 0.9, 4) : (level, low, onsets)
+        }
+        let fake = try #require(found.sectionFakes[1])
+        #expect(fake >= 0.5, "\(fake)")
     }
 
     /// An outro whose beat cuts out every other bar, each return a jump in energy that falls

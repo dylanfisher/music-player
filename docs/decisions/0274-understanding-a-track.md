@@ -212,7 +212,10 @@ the rest to fall under half the build's energy and the drop to be louder than th
 on the file it read the drop a fake (1.00) with no stop: the energy is on the level's dB scale
 and the track is mastered loud, so the build is as loud as the drop (0.91 and 0.90), and the
 rest, the bass out under a roll, falls only 10 dB (to 0.76), while the intensity climbs from
-0.45 to about 0.7. Now it reads no fake (0.00) and a stop at 68.8 s.
+0.45 to about 0.7. Now it reads no fake (0.00) and a stop at 68.8 s. The intensity counts only
+where the low bands come back to within the rest's 6 dB of the build's: drums back without the
+bass are busier than the build, so its intensity climbs, but they are a fake drop, and read
+0.00 before this rule.
 
 **Harmony**: the chroma is read from its own 4,096-point FFT every 2,048 samples, peaks from
 110 Hz to 2 kHz each to its nearest pitch class. The live analyzer's 1,024 points give 43 Hz

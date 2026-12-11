@@ -237,8 +237,8 @@ enum MomentFinder {
 
     /// Jumps into energy out of a build that fall back within `fakeWithinSeconds`; for each
     /// drop of `sections` how likely it is a fake, as likely as neither the energy nor the
-    /// intensity after it is more than the build's before it; and the rests before the drops,
-    /// as stops. A drop's boundary can fall before its rest, so what follows it is read from
+    /// intensity after it is more than the build's before it, the intensity only where the low
+    /// bands come back; and the rests before the drops, as stops. A drop's boundary can fall before its rest, so what follows it is read from
     /// where the music comes back. A mastered track's build can be as loud as its drop, so the
     /// intensity, which hears the drums and the bass come in, counts too.
     static func fakeDrops(_ frames: Frames, sections: [SongSection]) -> (
@@ -323,10 +323,18 @@ enum MomentFinder {
             }
             let afterRange =
                 min(start, frames.count - 1)..<min(frames.count, start + frames.frames(8))
-            let rise = max(
-                DeepMath.mean(energy[afterRange]) - build,
-                DeepMath.mean(frames.intensity[afterRange])
-                    - DeepMath.mean(frames.intensity[buildRange]))
+            // The intensity hears drums come back without the bass too, which is no drop: it
+            // counts only where the low bands are back within a rest's fall of the build's.
+            let bassBack =
+                DeepMath.mean(frames.low[afterRange])
+                >= DeepMath.mean(frames.low[buildRange]) - restFallDB / -LiveAnalyzer.floorDB
+            let energyRise = DeepMath.mean(energy[afterRange]) - build
+            let rise =
+                bassBack
+                ? max(
+                    energyRise,
+                    DeepMath.mean(frames.intensity[afterRange])
+                        - DeepMath.mean(frames.intensity[buildRange])) : energyRise
             return DeepMath.clamp(1 - rise / jumpEnergy)
         }
         return (moments, fakes, rests)
