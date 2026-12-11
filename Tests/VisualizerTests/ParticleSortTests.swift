@@ -99,6 +99,28 @@ import Testing
         #expect(bits(try sorted.readLights()) == bits(try unsorted.readLights()))
     }
 
+    /// A sort's step moves the particles in the splat, from the ranks the step before made:
+    /// no pass of its own, and the particles lie sorted after it.
+    @Test func theSplatMovesTheParticlesOnASortsStep() throws {
+        let renderer = try renderer(sortSteps: 2)
+        let passTimes = PassTimes()
+        renderer.passTimes = passTimes
+        let target = try renderer.makeTarget(width: 64, height: 36)
+        var passes: [Set<String>] = []
+        for _ in 0..<2 {
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.loud, dt: 1.0 / 60, headroom: 1,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            passes.append(Set(passTimes.drain().keys))
+        }
+        #expect(passes[0].contains("cell rank"))
+        #expect(!passes[1].contains("cell sort"))
+        #expect(renderer.particlesSorted)
+    }
+
     /// One sort of particles spread over every block of cells the scan adds up, a quarter of
     /// them crowded into a few cells, and a quarter not drawn: they come out in order of cell,
     /// the ones not drawn last, and none lost or doubled.

@@ -115,6 +115,9 @@ final class FlockRenderer {
     private(set) var gridShift = SIMD4<Float>.zero
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
     private var sortDue = false
+    /// Set when this step's splat moves the particles to the places the step before ranked,
+    /// with whether their previous positions move too.
+    private var scattersInSplat: Bool?
     let queue: MTLCommandQueue
     /// The splat of the particles into the atlas, in compute.
     private let splat: GridSplat
@@ -716,26 +719,31 @@ final class FlockRenderer {
     }
 
     /// Sorts the particles by cell every `sortSteps` steps, from the ranks the step before made
-    /// (`encodeRanks`), and at once after a change of the count drawn; with the sort off, such
-    /// a change puts them back in identity order. A step that moves the flock writes every
+    /// (`encodeRanks`), in the splat, which moves each as it reads it, and at once after a
+    /// change of the count drawn; with the sort off, such a change puts them back in identity
+    /// order. A step that moves the flock writes every
     /// drawn particle's previous position anew, so the sort needn't move them.
     private func encodeOrder(movesPrevious: Bool, on commands: MTLCommandBuffer) {
         sinceSort += 1
         let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortSteps)
         guard sorts || sortDue else { return }
+        defer {
+            sinceSort = 0
+            sortDue = false
+        }
+        if sorts && sorter.ranked == particleCount && !sortDue {
+            scattersInSplat = movesPrevious
+            return
+        }
         let particles = (positions, velocities, previous, lights)
         pass("cell sort", commands) { commands in
             let made =
                 !sorts
                 ? sorter.encodeRestore(particles, on: commands)
-                : sorter.ranked == particleCount && !sortDue
-                    ? sorter.encodeScatter(particles, previous: movesPrevious, on: commands)
-                    : sorter.encodeSort(
-                        particles, drawn: particleCount, previous: movesPrevious, on: commands)
+                : sorter.encodeSort(
+                    particles, drawn: particleCount, previous: movesPrevious, on: commands)
             if let made { (positions, velocities, previous, lights) = made }
         }
-        sinceSort = 0
-        sortDue = false
     }
 
     /// Puts the particles back in identity order, waited for, for a test to read or write.
@@ -757,10 +765,21 @@ final class FlockRenderer {
             uniforms.species.x > 0
             && swarmGrid.makeSpecies(side: Self.gridCells * Self.atlasColumns)
         pass("splat", commands) { commands in
-            splat.encode(
+            let particles = (positions, velocities, previous, lights)
+            let scatters = scattersInSplat
+            let encoded = splat.encode(
                 positions: positions, velocities: velocities, identities: identities,
-                drawn: particleCount, uniforms: &uniforms, atlas: atlas,
-                species: kinds ? swarmGrid.speciesAtlas : nil, on: commands)
+                drawn: particleCount, threads: scatters == nil ? particleCount : capacity,
+                uniforms: &uniforms, atlas: atlas, species: kinds ? swarmGrid.speciesAtlas : nil,
+                sort: { [sorter] encoder in
+                    sorter.bindSplat(
+                        encoder, particles, scatters: scatters != nil,
+                        previous: scatters ?? false)
+                }, on: commands)
+            if scatters != nil && encoded {
+                (positions, velocities, previous, lights) = sorter.scattered(particles)
+            }
+            scattersInSplat = nil
         }
         pass("gradient", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }

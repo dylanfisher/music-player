@@ -153,14 +153,23 @@ import Testing
             return try #require(device.makeTexture(descriptor: descriptor))
         }
         let (grid, species) = (try atlas(), try atlas())
-        let splat = try GridSplat(
-            device: device, pipelines: FlockPipelines.forDevice(device).splat)
+        let pipelines = try FlockPipelines.forDevice(device)
+        let splat = try GridSplat(device: device, pipelines: pipelines.splat)
+        // The sort the splat would make on a sort's step, not made here.
+        let sort = try ParticleSort(
+            device: device, pipelines: pipelines.sort, capacity: flock.count)
+        let lights = try buffer([SIMD2<UInt32>](repeating: .zero, count: flock.count))
         var uniforms = uniforms
         let commands = try #require(renderer.makeCommandBuffer())
         splat.encode(
             positions: positions, velocities: velocities, identities: identities,
-            drawn: flock.count, uniforms: &uniforms, atlas: grid, species: kinds ? species : nil,
-            on: commands)
+            drawn: flock.count, threads: flock.count, uniforms: &uniforms, atlas: grid,
+            species: kinds ? species : nil,
+            sort: {
+                sort.bindSplat(
+                    $0, (positions, velocities, positions, lights), scatters: false,
+                    previous: false)
+            }, on: commands)
         commands.commit()
         commands.waitUntilCompleted()
         return (try renderer.pixels(of: grid), kinds ? try renderer.pixels(of: species) : [])

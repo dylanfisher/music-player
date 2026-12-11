@@ -56,16 +56,20 @@ final class GridSplat {
     }
 
     /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
-    /// `atlas`, and with `species` their weights into it, on `commands`.
+    /// `atlas`, and with `species` their weights into it, on `commands`, with `sort` binding
+    /// the sort the splat makes on its way (`ParticleSort.bindSplat`), over `threads`
+    /// particles. Gives whether it was encoded.
+    @discardableResult
     func encode(
         positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer, drawn: Int,
-        uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
-        on commands: MTLCommandBuffer
-    ) {
-        guard let blit = commands.makeBlitCommandEncoder() else { return }
+        threads: Int, uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
+        sort: (MTLComputeCommandEncoder) -> Void, on commands: MTLCommandBuffer
+    ) -> Bool {
+        guard let blit = commands.makeBlitCommandEncoder() else { return false }
         blit.fill(buffer: sums, range: 0..<sums.length, value: 0)
         blit.endEncoding()
-        guard let encoder = commands.makeComputeCommandEncoder() else { return }
+        guard let encoder = commands.makeComputeCommandEncoder() else { return false }
+        sort(encoder)
         var kinds: UInt32 = species == nil ? 0 : 1
         encoder.setBuffer(positions, offset: 0, index: 0)
         encoder.setBuffer(velocities, offset: 0, index: 1)
@@ -78,7 +82,7 @@ final class GridSplat {
         let width = min(256, pipelines.add.maxTotalThreadsPerThreadgroup)
         encoder.setComputePipelineState(pipelines.add)
         encoder.dispatchThreadgroups(
-            MTLSize(width: (drawn + width - 1) / width, height: 1, depth: 1),
+            MTLSize(width: (threads + width - 1) / width, height: 1, depth: 1),
             threadsPerThreadgroup: MTLSize(width: width, height: 1, depth: 1))
         encoder.setComputePipelineState(pipelines.write)
         let group = MTLSize(width: 16, height: 16, depth: 1)
@@ -87,6 +91,7 @@ final class GridSplat {
                 width: atlas.width / group.width, height: atlas.height / group.height, depth: 1),
             threadsPerThreadgroup: group)
         encoder.endEncoding()
+        return true
     }
 }
 
@@ -105,16 +110,33 @@ extension GridSplat {
         // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
         // as the sort lays them, adds up first, so the run's last takes the one atomic a value;
         // a particle outside the sample adds nothing but stays in its cell's run, so the sample
-        // doesn't break the runs into lone particles.
+        // doesn't break the runs into lone particles. On a sort's step each particle also goes
+        // to its sorted place (`ParticleSort.bindSplat`), the steer then reading them sorted.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
                              constant uint &kinds [[buffer(3)]],
                              const device uint *identities [[buffer(4)]],
                              device atomic_int *sums [[buffer(5)]],
+                             const device float4 *previous [[buffer(\(ParticleSort.splatPreviousIndex))]],
+                             const device half4 *lights [[buffer(\(ParticleSort.splatLightsIndex))]],
+                             const device uint *starts [[buffer(8)]],
+                             constant uint4 &sizes [[buffer(9)]],
+                             device float4 *toPositions [[buffer(10)]],
+                             device float4 *toVelocities [[buffer(11)]],
+                             device float4 *toPrevious [[buffer(12)]],
+                             device half4 *toLights [[buffer(13)]],
+                             device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
+                             device uint *toIdentities [[buffer(\(ParticleSort.spareIdentitiesIndex))]],
+                             const device uint2 *ranks [[buffer(\(ParticleSort.ranksIndex))]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
                              ushort width [[threads_per_simdgroup]]) {
+            if (sizes.w != 0u && id < sizes.y) {
+                sortScatterOne(id, positions, velocities, previous, lights, starts, sizes,
+                               toPositions, toVelocities, toPrevious, toLights, slots,
+                               identities, toIdentities, ranks);
+            }
             uint pixel = splatEmpty;
             int4 add = int4(0);
             int4 species = int4(0);

@@ -29,6 +29,11 @@ final class ParticleSort {
     static let spareIdentitiesIndex = 18
     /// The buffer index the sort's kernels read the particles' ranks at.
     static let ranksIndex = 19
+    /// The buffer indices the splat reads the previous positions and the lights at, for the
+    /// sort it makes on its way (`bindSplat`): its own take the indices the sort's kernels
+    /// read them at.
+    static let splatPreviousIndex = 20
+    static let splatLightsIndex = 21
 
     typealias Particles = (
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
@@ -72,7 +77,7 @@ final class ParticleSort {
     /// where its first goes.
     private let counts: MTLBuffer
     /// Each particle's cell and its place among the cell's particles, as `encodeRanks` counted
-    /// them, which `encodeScatter` moves it by.
+    /// them, which the scatter moves it by.
     private let ranks: MTLBuffer
     private let capacity: Int
     /// Whether the particles are out of identity order.
@@ -132,8 +137,8 @@ final class ParticleSort {
 
     /// Encodes the first half of a sort on `commands`: each particle's cell and its place among
     /// the cell's, and where each cell starts. Nothing but the sort reads them, so one frame
-    /// can end with this half and the next start with `encodeScatter`, each a part of the
-    /// sort's time. Should the particles move between, they still lie where they did, so the
+    /// can end with this half and the next make the other in its splat (`bindSplat`), each a
+    /// part of the sort's time. Should the particles move between, they still lie where they did, so the
     /// places still make a permutation, ordered by where they were ranked.
     func encodeRanks(_ particles: Particles, drawn: Int, on commands: MTLCommandBuffer) -> Bool {
         guard let encoder = commands.makeComputeCommandEncoder() else { return false }
@@ -186,6 +191,38 @@ final class ParticleSort {
         dispatch(encoder, pipelines.restore)
         encoder.endEncoding()
         sorted = false
+        ranked = nil
+        return swap(particles)
+    }
+
+    /// Binds on the splat's `encoder` the sort's second half, made on its way from the ranks
+    /// `encodeRanks` made for `particles` as they lie, with `scatters`, dispatched over all
+    /// the particles the buffers hold (then `scattered(_:)`); without, the splat moves nothing.
+    /// `previous` as in `encodeScatter`.
+    func bindSplat(
+        _ encoder: MTLComputeCommandEncoder, _ particles: Particles, scatters: Bool,
+        previous: Bool
+    ) {
+        let drawn = scatters ? ranked ?? 0 : 0
+        var sizes = SIMD4(
+            UInt32(drawn), UInt32(capacity), previous ? 1 : 0, scatters && ranked != nil ? 1 : 0)
+        encoder.setBuffer(particles.previous, offset: 0, index: Self.splatPreviousIndex)
+        encoder.setBuffer(particles.lights, offset: 0, index: Self.splatLightsIndex)
+        encoder.setBuffer(counts, offset: 0, index: 8)
+        encoder.setBytes(&sizes, length: MemoryLayout<SIMD4<UInt32>>.size, index: 9)
+        encoder.setBuffer(spare.positions, offset: 0, index: 10)
+        encoder.setBuffer(spare.velocities, offset: 0, index: 11)
+        encoder.setBuffer(spare.previous, offset: 0, index: 12)
+        encoder.setBuffer(spare.lights, offset: 0, index: 13)
+        encoder.setBuffer(slots, offset: 0, index: Self.slotsIndex)
+        encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
+        encoder.setBuffer(ranks, offset: 0, index: Self.ranksIndex)
+    }
+
+    /// The buffers the splat moved `particles` into, sorted, after `bindSplat` with
+    /// `scatters`; `particles` become the spare.
+    func scattered(_ particles: Particles) -> Particles {
+        sorted = true
         ranked = nil
         return swap(particles)
     }
@@ -343,9 +380,30 @@ extension ParticleSort {
             }
         }
 
-        // Moves each particle to its place in its cell, as `sortCount` ranked it, and notes
+        // Moves particle `id` to its place in its cell, as `sortCount` ranked it, and notes
         // where its identity went. A drawn particle's previous position moves only when the
         // step won't write it anew from its position.
+        static void sortScatterOne(uint id, const device float4 *positions,
+                                   const device float4 *velocities,
+                                   const device float4 *previous, const device half4 *lights,
+                                   const device uint *starts, constant uint4 &sizes,
+                                   device float4 *toPositions, device float4 *toVelocities,
+                                   device float4 *toPrevious, device half4 *toLights,
+                                   device uint *slots, const device uint *identities,
+                                   device uint *toIdentities, const device uint2 *ranks) {
+            uint identity = identities[id];
+            uint2 rank = ranks[id];
+            // Held inside the buffers, should the ranks be left from a frame that failed.
+            uint at = min(starts[min(rank.x, sortCells)] + rank.y, sizes.y - 1u);
+            toPositions[at] = positions[id];
+            toVelocities[at] = velocities[id];
+            if (sizes.z != 0u || identity >= sizes.x) toPrevious[at] = previous[id];
+            toLights[at] = lights[id];
+            toIdentities[at] = identity;
+            slots[identity] = at;
+        }
+
+        // The sort's second half, a thread a particle (`sortScatterOne`).
         kernel void sortScatter(const device float4 *positions [[buffer(0)]],
                                 const device float4 *velocities [[buffer(1)]],
                                 const device float4 *previous [[buffer(4)]],
@@ -362,16 +420,9 @@ extension ParticleSort {
                                 const device uint2 *ranks [[buffer(\(ranksIndex))]],
                                 uint id [[thread_position_in_grid]]) {
             if (id >= sizes.y) return;
-            uint identity = identities[id];
-            uint2 rank = ranks[id];
-            // Held inside the buffers, should the ranks be left from a frame that failed.
-            uint at = min(starts[min(rank.x, sortCells)] + rank.y, sizes.y - 1u);
-            toPositions[at] = positions[id];
-            toVelocities[at] = velocities[id];
-            if (sizes.z != 0u || identity >= sizes.x) toPrevious[at] = previous[id];
-            toLights[at] = lights[id];
-            toIdentities[at] = identity;
-            slots[identity] = at;
+            sortScatterOne(id, positions, velocities, previous, lights, starts, sizes,
+                           toPositions, toVelocities, toPrevious, toLights, slots, identities,
+                           toIdentities, ranks);
         }
 
         // Moves each particle back to the index of its identity.
