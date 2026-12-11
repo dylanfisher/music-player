@@ -83,39 +83,45 @@ struct BallTally {
         return counts.map { balls.isEmpty ? 0 : $0 / Double(balls.count) }
     }
 
+    /// A markdown table's line of `cells`, and its head of `titles` with the line under it.
+    static func line(_ cells: [String]) -> String { "| " + cells.joined(separator: " | ") + " |\n" }
+    static func head(_ titles: [String]) -> String {
+        line(titles) + String(repeating: "|---", count: titles.count) + "|\n"
+    }
+
     /// The markdown tables: by source, by formation, the edge widths and the offsets.
     func markdown(secondsApart: Double) -> String {
         func percent(_ part: Int, of whole: Int) -> String {
             whole > 0 ? String(format: "%.1f", 100 * Double(part) / Double(whole)) : "-"
         }
         func table(_ title: String, _ rows: [(String, Row)]) -> String {
-            var text = "| \(title) | seconds | compact % | ball % | hard ball % "
-            text += "| hard % of balls | centered % of balls | at floor % of balls "
-            text += "| cut ball % | hard cut ball % | mean fog |\n"
-            text += "|---|---|---|---|---|---|---|---|---|---|---|\n"
+            var text = Self.head([
+                title, "time, s", "compact %", "ball %", "hard ball %", "hard % of balls",
+                "centered % of balls", "at floor % of balls", "cut ball %", "hard cut ball %",
+                "mean fog",
+            ])
             for (name, row) in rows + [("all", total)] {
-                text += "| \(name) | \(Int((Double(row.samples) * secondsApart).rounded())) "
-                text += "| \(percent(row.compact, of: row.samples)) "
-                text += "| \(percent(row.balls, of: row.samples)) "
-                text += "| \(percent(row.hard, of: row.samples)) "
-                text += "| \(percent(row.hard, of: row.balls)) "
-                text += "| \(percent(row.centered, of: row.balls)) "
-                text += "| \(percent(row.floored, of: row.balls)) "
-                text += "| \(percent(row.clipped, of: row.samples)) "
-                text += "| \(percent(row.clippedHard, of: row.samples)) "
-                text += String(format: "| %.3f |\n", row.fog / Double(max(row.samples, 1)))
+                text += Self.line([
+                    name, "\(Int((Double(row.samples) * secondsApart).rounded()))",
+                    percent(row.compact, of: row.samples), percent(row.balls, of: row.samples),
+                    percent(row.hard, of: row.samples), percent(row.hard, of: row.balls),
+                    percent(row.centered, of: row.balls), percent(row.floored, of: row.balls),
+                    percent(row.clipped, of: row.samples),
+                    percent(row.clippedHard, of: row.samples),
+                    String(format: "%.3f", row.fog / Double(max(row.samples, 1))),
+                ])
             }
             return text
         }
         func bands(_ title: String, _ bins: [Double], _ shares: [Double]) -> String {
-            var text = "| \(title) | share of ball time % |\n|---|---|\n"
+            var text = Self.head([title, "share of ball time %"])
             var lower = 0.0
             for (upper, share) in zip(bins, shares) {
                 let name =
                     upper.isFinite
                     ? String(format: "%.2f to %.2f", lower, upper)
                     : String(format: "%.2f and over", lower)
-                text += "| \(name) | " + String(format: "%.1f", 100 * share) + " |\n"
+                text += Self.line([name, String(format: "%.1f", 100 * share)])
                 lower = upper
             }
             return text
@@ -144,15 +150,18 @@ struct BallTally {
             let share = Double(values.filter { $0 > bound }.count) / Double(values.count)
             return String(format: "%.1f", 100 * share)
         }
-        var text = "| music | seconds | fog over 0.2 % | over 0.4 % | median | 90th "
-        text += "| count's fog median | count's 90th |\n|---|---|---|---|---|---|---|---|\n"
+        var text = Self.head([
+            "the music", "time, s", "fog over 0.2 %", "over 0.4 %", "median", "90th",
+            "count's fog median", "count's 90th",
+        ])
         for (name, calm) in [("calm", true), ("not calm", false)] {
             let group = samples.filter { $0.calm == calm }
             let fog = group.map(\.fog)
             let count = group.compactMap(\.countFog)
-            text += "| \(name) | \(group.count) | \(over(fog, 0.2)) | \(over(fog, 0.4)) "
-            text += "| \(quantile(fog, 0.5)) | \(quantile(fog, 0.9)) "
-            text += "| \(quantile(count, 0.5)) | \(quantile(count, 0.9)) |\n"
+            text += Self.line([
+                name, "\(group.count)", over(fog, 0.2), over(fog, 0.4), quantile(fog, 0.5),
+                quantile(fog, 0.9), quantile(count, 0.5), quantile(count, 0.9),
+            ])
         }
         return text
     }
