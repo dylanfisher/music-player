@@ -182,29 +182,44 @@ struct OrganicStills {
                     $0.steerUniforms = set
                 }, frame: write(name + ".png"))
         }
-        // Each field form close, from outside at the oblique view's radii, and from inside,
-        // over both musics; and on calm music the camera's slow path through and around it,
-        // a frame every 10 s.
+        // Each field form on hard music from outside at the oblique view's radii, from inside
+        // and, a helix, from among its strands; and on calm music its journey through one
+        // showing, a frame every 5 s, named by the second and the camera's distance in the
+        // form's radii. `framing-clip` also writes a galaxy's calm journey, 10 frames a second
+        // from 10 s to 60 s.
+        func radii(_ step: FlockUniforms) -> Float {
+            step.viewProjection.columns.3.w / max(step.shapeWeights.z, 1e-3)
+        }
         for formation in [Formation.helix, .galaxy, .sphere, .torus] where wanted("framing") {
-            for music in Self.musics where musics?.contains(music) ?? true {
-                for view in [ShapeOrganic.View.oblique, .inside] {
-                    let held = formation == .helix && view == .inside ? .among : view
-                    try Self.render(
-                        formation, music: music, until: Self.written[0], frames: first,
-                        configure: { $0.restingShapes.organic.heldView = held },
-                        frame: write("framing-\(formation)-\(music)-\(held).png"))
-                }
+            let views: [ShapeOrganic.View] =
+                formation == .helix ? [.oblique, .inside, .among] : [.oblique, .inside]
+            for view in views where musics?.contains("hard") ?? true {
+                try Self.render(
+                    formation, music: "hard", until: Self.written[0], frames: first,
+                    configure: { $0.restingShapes.organic.heldView = view },
+                    frame: write("framing-\(formation)-hard-\(view).png"))
             }
             guard musics?.contains("calm") ?? true else { continue }
-            let travel = Set(
-                stride(from: 15, through: 55, by: 10).map { Int(Double($0) * Self.fps) })
+            let strip = Set(stride(from: 5, through: 95, by: 5).map { Int(Double($0) * Self.fps) })
+            var shown: Float = 0
             try Self.render(
-                formation, music: "calm", until: 55, frames: travel,
+                formation, music: "calm", until: 95, frames: strip,
                 frame: { index, pixels in
                     let name = String(
-                        format: "framing-%@-travel-%02.0fs.png", formation.rawValue,
-                        Double(index) / Self.fps)
+                        format: "framing-%@-calm-%03.0fs-r%.2f.png", formation.rawValue,
+                        Double(index) / Self.fps, shown)
                     try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))
+                }, capture: { shown = radii($0) })
+        }
+        if wanted("framing-clip") {
+            let clip = folder.appendingPathComponent("clip-galaxy-calm", isDirectory: true)
+            try FileManager.default.createDirectory(at: clip, withIntermediateDirectories: true)
+            let frames = Set(stride(from: 10 * Int(Self.fps), through: 60 * Int(Self.fps), by: 6))
+            try Self.render(
+                .galaxy, music: "calm", until: 60, frames: frames,
+                frame: { index, pixels in
+                    let name = String(format: "frame-%03d.png", (index - 10 * Int(Self.fps)) / 6)
+                    try FlockClipTests.writePNG(pixels, to: clip.appendingPathComponent(name))
                 })
         }
         // The helix with the director off, from each view, so the camera is the view's.
