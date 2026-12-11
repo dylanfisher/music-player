@@ -3,7 +3,8 @@
 # which test targets it picks: the direct and transitive dependents of a changed target, only
 # the target of a changed test file, the reader of a file outside the targets, nothing for a
 # path no test reads, `all` for a shared input, a failure for a path in no target's folder, and
-# with --changed, VisualizerTests left out for a change to Choreography alone.
+# with --changed, VisualizerTests left out for a change to Choreography alone, and
+# MusicPlayerTests for a change to Choreography or Visualizer alone.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -61,9 +62,9 @@ expect_changed() {
   done
 }
 expect 'Sources/Core/Choreography/Director.swift' 0 '+ChoreographyTests +VisualizerTests'
-expect_changed 'Sources/Core/Choreography/Director.swift' '+ChoreographyTests -VisualizerTests'
-expect_changed 'Sources/Features/Visualizer/FlockShaders.swift' '+VisualizerTests -ChoreographyTests'
-expect_changed 'Sources/Core/Analysis/LiveFeatures.swift' '+ChoreographyTests +VisualizerTests'
+expect_changed 'Sources/Core/Choreography/Director.swift' '+ChoreographyTests -VisualizerTests -MusicPlayerTests'
+expect_changed 'Sources/Features/Visualizer/FlockShaders.swift' '+VisualizerTests -ChoreographyTests -MusicPlayerTests'
+expect_changed 'Sources/Core/Analysis/LiveFeatures.swift' '+ChoreographyTests +VisualizerTests +MusicPlayerTests'
 expect 'Sources/Core/NoSuchModule/A.swift' 1 'affected: Sources/Core/NoSuchModule/A.swift is in no target'"'"'s folder in Package.swift'
 
 out=$(swift scripts/affected.swift --inputs)

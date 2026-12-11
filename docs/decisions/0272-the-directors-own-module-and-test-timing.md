@@ -63,6 +63,12 @@ next to the AppKit rule, and `scripts/arch-test` plants each import.
 `Visualizer` reads Choreography's values, but `ChoreographyTests` checks them, and the type
 checker catches a broken API. The plain form, and so the full gate, still runs both.
 
+**`--changed` leaves `MusicPlayerTests` out when only Choreography or Visualizer changed**
+(amended 2026-12-10). The app reaches both only through the window that hosts the visualizer,
+and its suite of about 140 tests ran on every visualizer commit and flaked under load. Their own
+test targets cover the change, the build still type-checks the app against it, and the full gate
+runs the app's suite before a branch lands. A change to Analysis still picks it.
+
 ### Timing and the budget
 
 **`scripts/test` records each GPU test's seconds** in `.build/test-logs/test-durations`, as

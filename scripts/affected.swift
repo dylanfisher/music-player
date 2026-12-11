@@ -24,9 +24,13 @@ let shared: Set<String> = [
 let readByTests: [String: String] = ["docs/plan.md": "BenchTests"]
 
 /// With `--changed`, a test target here isn't picked for a change it reaches only through the
-/// targets named: its tests wait for the GPU lock, and the change's own test target covers it
-/// until the full gate runs them all (ADR 0272).
-let changedSkips: [String: Set<String>] = ["VisualizerTests": ["Choreography"]]
+/// targets named: the change's own test target covers it until the full gate runs them all
+/// (ADR 0272). VisualizerTests' tests wait for the GPU lock, and MusicPlayerTests is the app's
+/// whole suite, which a visualizer change reaches only through the window that hosts it.
+let changedSkips: [String: Set<String>] = [
+    "VisualizerTests": ["Choreography"],
+    "MusicPlayerTests": ["Choreography", "Visualizer"],
+]
 
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write("affected: \(message)\n".data(using: .utf8)!)
