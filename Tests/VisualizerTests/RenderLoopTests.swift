@@ -61,9 +61,13 @@ final class CountingBody: RenderBody, @unchecked Sendable {
         while !done() && Date() < deadline { try await Task.sleep(for: .milliseconds(1)) }
     }
 
+    /// Holds main for `seconds` without letting it run anything else.
+    func blockMain(seconds: Double) {
+        Thread.sleep(forTimeInterval: seconds)
+    }
+
     func running(_ body: CountingBody) -> (RenderLoop<CountingBody>, TimerTicks) {
-        // A queue of the test's own: the main queue is the window tests' too.
-        let loop = RenderLoop(body: body, queue: DispatchQueue(label: "RenderLoopTests")) { _ in }
+        let loop = RenderLoop(body: body) { _ in }
         let ticks = TimerTicks(seconds: 0.002)
         loop.open()
         ticks.start { loop.tick() }
@@ -83,6 +87,20 @@ final class CountingBody: RenderBody, @unchecked Sendable {
         try await Task.sleep(for: .milliseconds(30))
         #expect(body.counts.frames == closed)
         #expect(closed >= 3)
+    }
+
+    /// Mutation: frames on the main queue, which the blocked main holds back.
+    @Test func framesKeepComingWhileMainIsBlocked() async throws {
+        let body = CountingBody()
+        let (loop, ticks) = running(body)
+        defer {
+            ticks.stop()
+            loop.close()
+        }
+        try await wait { body.counts.frames >= 1 }
+        let before = body.counts.frames
+        blockMain(seconds: 0.05)
+        #expect(body.counts.frames - before >= 5)
     }
 
     /// Mutation: `send` running its work on a concurrent queue tears frames and reorders values.

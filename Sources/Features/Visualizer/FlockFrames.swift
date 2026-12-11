@@ -109,8 +109,10 @@ final class FlockFrames: RenderBody {
         for report in inputs.positions { position.take(report) }
     }
 
-    /// What the window shows; the tap is on while it's open.
+    /// What the window shows; the tap is on while it's open. Closed, it lets go of the layer,
+    /// so the view, on main, frees it.
     func window(open: Bool, visible: Bool, miniaturized: Bool) {
+        if !open { layer = nil }
         model.isOpen = open
         model.isVisible = visible
         model.isMiniaturized = miniaturized

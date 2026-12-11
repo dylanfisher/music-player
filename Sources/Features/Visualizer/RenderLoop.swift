@@ -9,7 +9,9 @@ protocol RenderBody: AnyObject, SendableMetatype {
 }
 
 /// Runs a body's frames, and the work main sends it, one at a time in the order they were
-/// asked for, on `queue` (ADR 0278). A frame is asked for by `tick`, from any thread, while the
+/// asked for, on a serial queue of its own at user-interactive quality of service (ADR 0278).
+/// Nothing on the main thread can hold a frame back, and a frame waiting for a drawable never
+/// holds main. A frame is asked for by `tick`, from any thread, while the
 /// loop is open; a tick while a frame waits to start is dropped, so a slow frame skips a
 /// refresh rather than queueing behind it. Each frame's report waits in a slot until main
 /// takes it; a busy main takes only the latest.
@@ -27,12 +29,9 @@ final class RenderLoop<Body: RenderBody>: @unchecked Sendable {
     private var reportQueued = false
 
     /// `delivered` hears each report main takes, on main.
-    init(
-        body: Body, queue: DispatchQueue = .main,
-        delivered: @escaping @MainActor (Body.Report) -> Void
-    ) {
+    init(body: Body, delivered: @escaping @MainActor (Body.Report) -> Void) {
         self.body = body
-        self.queue = queue
+        queue = DispatchQueue(label: "Visualizer.frames", qos: .userInteractive)
         self.delivered = delivered
     }
 
@@ -82,19 +81,12 @@ final class RenderLoop<Body: RenderBody>: @unchecked Sendable {
 
     /// Runs `work` on the body after everything asked for before it, and returns at once.
     func send(_ work: @escaping @Sendable (Body) -> Void) {
-        // On main, the main queue's frames have all run, so the work runs now, in order with
-        // `sync`'s.
-        if queue === DispatchQueue.main, Thread.isMainThread { return work(body) }
         queue.async { work(self.body) }
     }
 
     /// Runs `work` on the body after everything asked for before it, and waits for it: for
     /// opening and closing the window and for the snapshot's still.
     func sync<T>(_ work: (Body) throws -> T) rethrows -> T {
-        if queue === DispatchQueue.main {
-            dispatchPrecondition(condition: .onQueue(.main))
-            return try work(body)
-        }
-        return try queue.sync { try work(body) }
+        try queue.sync { try work(body) }
     }
 }
