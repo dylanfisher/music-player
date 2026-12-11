@@ -414,7 +414,12 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - A nova is a shell, not an event: it fires only on a kick when it is in the mix, the
   director isn't busy, and 2 beats have passed, and touches no burst, comet or shock. Its
   kick is a low onset as `FlockEvents.isOnset` counts one, the threshold `ElementLayers`
-  uses too. Its shell is lit outward, so the far side is turned from the light.
+  uses too. Its shell is lit outward, so the far side is turned from the light. It goes
+  out to 0.85 R, the sphere's radius at its fullest pump, and is as thin, 0.95 to 1.05 of
+  it, not the spec's 1.0 R at 0.9 to 1.1: hard music's kicks hold the shell out most of the
+  time, and at the spec's size the flock's occupancy on hard techno was 0.32 (0.354 held
+  full), past the 0.3 a hard track keeps (`hardTechnoStaysTightWithoutCollapsing`); now
+  0.28.
 - Until the track's character is measured (12 s of sound, or a map), the director picks no
   hard formation or palette: the neutral guess's calm is low enough to let an ambient
   track open on one.

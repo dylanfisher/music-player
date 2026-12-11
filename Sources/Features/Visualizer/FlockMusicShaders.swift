@@ -1,3 +1,5 @@
+import Choreography
+
 /// The shape library's audio-reactive formations in Metal (ADR 0260, wave 2), which
 /// `FlockFormationShaders` puts before its own source: `shapeDelta` hands every kind from 8 up
 /// to `shapeMusicDelta`, so the wave-1 kinds and no shape at all never reach this code. Places
@@ -162,12 +164,15 @@ enum FlockMusicShaders {
                 return perPull * (shapeFlowRate * (speed * t - v)
                                   - shapeInside * out * p / max(length(p), 1e-4));
             } else if (kind == 12u) {
-                // The nova: a shell at the radius its timer sets.
+                // The nova: a shell at the radius its timer sets (`ShapeKind.novaRadius`), as
+                // thin as the sphere's.
                 float z = 2.0 * h.x - 1.0;
                 float phi = shapeTau * h.y;
                 float s = sqrt(max(1.0 - z * z, 0.0));
                 n = float3(z, s * cos(phi), s * sin(phi));
-                target = R * (0.12 + 0.88 * u.shapeExtra.x) * (0.9 + 0.2 * h.z) * n;
+                float shell = \(ShapeKind.novaRadii.rest)
+                    + \(ShapeKind.novaRadii.full - ShapeKind.novaRadii.rest) * u.shapeExtra.x;
+                target = R * shell * (0.95 + 0.1 * h.z) * n;
             } else if (kind == 13u) {
                 // Rain or a fountain: a share falls in streams, the rest hovers in a disc, the
                 // rain's cloud or the fountain's pool.
