@@ -186,6 +186,41 @@ import Testing
         #expect(restless > 0.02, "music that isn't calm lost its fast tween: \(restless) rad")
     }
 
+    /// Hard music at 170 BPM, a sequence drawn at every phrase: each rests by the cuts it made,
+    /// longer as the track has cut more, so the cuts settle near 45 a minute, not the 64 to 77
+    /// they come to with no rest.
+    @Test func aSequenceRestsByTheCutsItMade() {
+        let dt: Float = 1 / 60
+        let beat: Float = 60 / 170
+        func cutsAMinute(_ cuts: inout CameraCuts, minutes: Float) -> Float {
+            var count = 0
+            var beats = 0
+            var sinceBeat: Float = 0
+            for _ in 0..<Int(minutes * 60 / dt) {
+                sinceBeat += dt
+                let began = sinceBeat >= beat
+                if began {
+                    sinceBeat -= beat
+                    beats += 1
+                }
+                let downbeat = began && beats % 16 == 0
+                let frame = cuts.step(
+                    dt: dt,
+                    moment: CameraCuts.Moment(
+                        beatBegan: began, barLine: began && beats % 4 == 0, downbeat: downbeat,
+                        sectionStart: downbeat, hardness: 0.9, calm: 0.1),
+                    rate: 1)
+                if frame.cut { count += 1 }
+            }
+            return Float(count) / minutes
+        }
+        for seed in UInt32(1)...4 {
+            var cuts = CameraCuts(seed: seed)
+            let settled = cutsAMinute(&cuts, minutes: 10)
+            #expect(settled > 30 && settled < 60, "seed \(seed): \(settled) cuts a minute")
+        }
+    }
+
     /// A new track ends a running sequence the way a burst does: the camera eases back to the
     /// front view instead of holding the sequence's elevation and distance.
     @Test func aNewTrackEasesASequenceBack() throws {

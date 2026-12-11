@@ -10,6 +10,9 @@ import Foundation
 /// the flock gathers for a planned event; while a look's showing is younger than it needs to
 /// count, a sequence ends and one due to start waits for it. A sequence starts only on the
 /// clock's bar line, so a section that starts off the bar starts its sequence on the next one.
+/// After a sequence the camera rests for the cuts it made before it draws another, longer as
+/// the track has cut more, so a track whose sequences cut on every beat rests longer than one
+/// whose cut every bar, and one that has cut little rests less.
 /// Values in, values out; seeded by the track.
 package struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
@@ -94,6 +97,11 @@ package struct CameraCuts {
     static let distances: ClosedRange<Float> = 0.7...1.3
     /// Rhythmic sequence lengths in beats.
     static let sequenceLengths = [16, 32, 64]
+    /// The beats of rest after a sequence, for each cut it made, at `aimedCuts` a minute; the
+    /// rest scales with the track's cuts a minute, measured over `densitySeconds`.
+    static let restPerCut: Float = 1
+    static let aimedCuts: Float = 20
+    static let densitySeconds: Float = 120
     /// Duration range for fast eased camera tweens, in seconds.
     static let tweenSeconds: ClosedRange<Float> = 0.35...0.75
     /// At full calm a section change's tween lasts this many times as long and turns this
@@ -122,6 +130,11 @@ package struct CameraCuts {
     /// A downbeat drew a sequence off the bar or while a showing held, and it starts on the
     /// first bar line that nothing blocks.
     private var waiting = false
+    /// The running sequence's cuts so far, and the beats left of the rest after the last one.
+    private var sequenceCuts = 0
+    private var restBeats = 0
+    /// The track's cuts a second, eased over `densitySeconds`.
+    private var density: Float = 0
     static let cuttingSeconds: Float = 10
 
     init(seed: UInt32) {
@@ -138,13 +151,23 @@ package struct CameraCuts {
         random = Self.random(seed)
         waiting = false
         endSequence()
+        restBeats = 0
+        density = 0
     }
 
     /// Ends a running sequence, easing back to the front view: on a new track, and on a seek,
     /// after which the sequence's beats would land off the bar.
     mutating func endSequence() {
         guard activeSequence != nil else { return }
+        finishSequence()
+    }
+
+    /// Ends the running sequence, easing back, and starts the rest its cuts earned.
+    private mutating func finishSequence() {
         activeSequence = nil
+        let dense = 60 * density / Self.aimedCuts
+        restBeats = Int((Float(sequenceCuts) * Self.restPerCut * dense).rounded())
+        sequenceCuts = 0
         startReturnTween()
     }
 
@@ -172,6 +195,8 @@ package struct CameraCuts {
             cutDistance = 1
             activeSequence = nil
             waiting = false
+            sequenceCuts = 0
+            restBeats = 0
             tween = nil
             return frame
         }
@@ -184,6 +209,8 @@ package struct CameraCuts {
 
         if blocked || !isHard { endSequence() }
         if !isHard || cadence { waiting = false }
+        if moment.beatBegan, restBeats > 0 { restBeats -= 1 }
+        let rested = restBeats == 0
 
         if !isHard {
             if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
@@ -194,7 +221,7 @@ package struct CameraCuts {
                 frame.elevation -= frame.elevation * share
             }
         } else if moment.holding {
-            if moment.downbeat, !cadence, !waiting,
+            if moment.downbeat, !cadence, !waiting, rested,
                 random.next() < (moment.sectionStart ? rate : 0.5 * rate)
             {
                 waiting = true
@@ -209,15 +236,14 @@ package struct CameraCuts {
                 if moment.beatBegan {
                     sequence.beatIndex += 1
                     if sequence.beatIndex >= sequence.totalBeats {
-                        activeSequence = nil
-                        startReturnTween()
+                        finishSequence()
                     } else {
                         applySequenceBeat(sequence)
                         activeSequence = sequence
                     }
                 }
             } else if moment.downbeat {
-                if random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
+                if rested, random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
                     if moment.barLine { startSequence() } else { waiting = true }
                 } else if moment.sectionStart {
                     startGentleTween(calm: moment.calm)
@@ -225,6 +251,8 @@ package struct CameraCuts {
             }
         }
 
+        if frame.cut { sequenceCuts += 1 }
+        density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
 
         // Between cuts the camera closes in, eased out over the push; music that doesn't cut

@@ -338,6 +338,18 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   sequence run on through the hold with its jumps waiting took Full Force to 31 to 36 cuts a
   minute and Release Your Body's time on shape to 0.14, both out of band, so it ends.
   Release Your Body and Mystery Machine were over the 30-a-minute band before this change.
+- Their cuts came from nudge-and-flip sequences, which cut on every beat: Release Your Body
+  drew three of 64 beats, 64 cuts each in 30 s, and a sequence drawn during a hold now waits
+  where it was dropped. A rest of a beat for each cut after a sequence, as such, changed
+  little (39.3 and 40.1 a minute), as the phrases' draws already left gaps that long. So the
+  rest follows the track's own cuts a minute, eased over 120 s (`CameraCuts.density`): a
+  beat a cut at 20 a minute, two at 40. A track that has cut little rests less. Sequences
+  drawn at every phrase at 170 BPM settle at 42 to 47 cuts a minute, not 64 to 77
+  (`CameraCutsTests.aSequenceRestsByTheCutsItMade`). Across the corpus timeline, cuts a
+  minute: 2D-3D 26.5 → 15.7, Higher State 22.3 → 21.5, Mystery Machine 38.3 → 26.6,
+  Release Your Body 40.7 → 28.7, Full Force 26.0 → 20.1, Chubrub 5.3 → 5.3; the share of
+  showings that count is unchanged on every track (2D-3D 0.92, Louder 0.62, Higher State
+  0.85), and no other figure changes band.
 - A live drop's burst comes through the hold. Held, hard music whose drops land 8 beats
   after a phrase's change of look lost every burst (`DirectorTests.burstsAre32RealBeatsApart`).
   An entrance's burst still waits. The showing a drop's burst breaks doesn't count: a burst a
