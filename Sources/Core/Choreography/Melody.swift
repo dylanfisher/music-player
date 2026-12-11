@@ -41,8 +41,6 @@ package struct Melody {
 
     /// The melody's pitch class now, 0 for C to 11 for B, nil with nothing heard.
     package private(set) var note: Int?
-    /// The melody's pitch now as a fractional MIDI key, 0 with nothing heard.
-    package private(set) var key: Float = 0
     /// 0 to 1, eased.
     package private(set) var confidence: Float = 0
     /// The hue, 0 to 1 around the wheel, eased toward the note's.
@@ -82,7 +80,6 @@ package struct Melody {
     ) -> Change? {
         let heard = features.isTapped ? features.melody : .none
         note = heard.pitchClass
-        key = heard.key
         confidence += (heard.confidence - confidence) * SongCues.share(dt, Self.confidenceSeconds)
         if let note, heard.confidence >= Self.followed {
             // Along the shorter way around the wheel.
