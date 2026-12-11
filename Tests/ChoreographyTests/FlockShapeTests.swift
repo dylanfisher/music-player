@@ -236,7 +236,7 @@ import simd
         for formation in both {
             #expect(calm.contains(formation) && hard.contains(formation), "\(formation)")
         }
-        for formation in [Formation.torusKnot, .tunnel, .nova, .subFlocks] {
+        for formation in [Formation.torusKnot, .tunnel, .subFlocks] {
             #expect(hard.contains(formation), "\(formation): \(hard)")
         }
         for formation in [Formation.mobius, .waveTerrain, .fountain] {
@@ -244,8 +244,10 @@ import simd
         }
         // The spectrum landscape waits for the owner's word.
         #expect(!calm.contains(.landscape) && !hard.contains(.landscape))
-        // The attractor waits for the organic pass.
-        #expect(!calm.contains(.attractor) && !hard.contains(.attractor))
+        // The attractor and the nova wait for the organic pass.
+        for formation in Formation.awaitingOrganicPass {
+            #expect(!calm.contains(formation) && !hard.contains(formation), "\(formation)")
+        }
     }
 }
 

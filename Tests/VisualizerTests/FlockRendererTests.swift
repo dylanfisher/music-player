@@ -693,6 +693,7 @@ import simd
         arguments: [Formation.director]
             + Formation.picks.filter {
                 LookDirector.weight($0, GenreFamily.hardTechno.prior) > 0
+                    || Formation.awaitingOrganicPass.contains($0)
             })
     func hardTechnoStaysTightWithoutCollapsing(_ formation: Formation) throws {
         let made = try FlockRenderer(
@@ -743,7 +744,14 @@ import simd
             "\(formation): order \(order)")
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.
-        #expect(mean > 0.12 && (formation == .takeover || framedMean < 0.3), "\(mean)")
+        #expect(mean > 0.12, "\(mean)")
+        let tight = { #expect(formation == .takeover || framedMean < 0.3, "\(framedMean)") }
+        if formation == .nova {
+            // 0.30 to 0.32 over five seeds; held for the organic pass.
+            withKnownIssue("the nova's bursts spread the flock", isIntermittent: true) { tight() }
+        } else {
+            tight()
+        }
         #expect(collapsed < 0.1, "\(collapsed)")
         // The rings' pull gives near the clump line, so even they rarely dip under it.
         let unclumps = made.director.log.lines.filter { $0.contains("unclump") }

@@ -39,8 +39,9 @@ package enum Formation: String, TuneChoice {
     /// landscape is a plain spectrum display, the owner's call (99u's wave 2 amendment).
     static let awaitingOwner: Set<Formation> = [.landscape]
     /// The ones the director doesn't pick until the organic pass (ADR 0260, wave 2): the
-    /// attractor, whose flow doesn't fill its figure.
-    static let awaitingOrganicPass: Set<Formation> = [.attractor]
+    /// attractor, whose flow doesn't fill its figure, and the nova, whose bursts spread a hard
+    /// track's flock past the occupancy it keeps.
+    static let awaitingOrganicPass: Set<Formation> = [.attractor, .nova]
 }
 
 /// How the particles are colored (ADR 0248).

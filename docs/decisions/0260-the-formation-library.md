@@ -407,6 +407,11 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   its framing camera, under the as-seen bar of 0.9, and the owner asked for organic shapes
   over tuning toward that bar. Its as-seen test keeps the filled bar as a known issue
   until the organic measures replace it; its placed bar still holds.
+- Nor the nova (`Formation.awaitingOrganicPass`): its bursts spread a hard track's flock to
+  an occupancy of 0.30 to 0.32 over five seeds, past the 0.3
+  `hardTechnoStaysTightWithoutCollapsing` holds a hard track to, with its reach at 0.85 R
+  or its fall eased out as much as with the spec's. That test keeps the nova's case, its
+  occupancy bound a known issue, until the organic pass rebuilds the nova.
 - Each shape's fog figure stays in the scorecard's band, 0 to 0.2, on hard and calm music,
   and its frame has no white core (`eachShapeHasNoFogAndNoWhiteCore`), with the palette
   fixed to the orbs' hues so the director's draw of palette doesn't move the figures: its
