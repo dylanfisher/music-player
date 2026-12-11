@@ -77,10 +77,13 @@ extension SongPlan {
     /// breakdown, build or rest before it is enough; else its own rise must be large and come
     /// a few bars in, since the map can label the quiet before a drop part of an intro or a
     /// main part. A hip-hop, rock or jazz entrance the map reads as a drop has neither.
-    static func takesOver(after buildUp: BuildUp?, drop: SongSection, bars: DeepMap.Bars?)
-        -> Bool
-    {
-        guard let bars, bars.meterConfidence >= Phrases.leastMeter else { return false }
+    /// Before the deep map is made (`deep` nil, a first play's first seconds) nothing says
+    /// either way, so every drop may, as before the deep map was read.
+    static func takesOver(after buildUp: BuildUp?, drop: SongSection, deep: DeepMap?) -> Bool {
+        guard let deep else { return true }
+        guard let bars = deep.bars, bars.meterConfidence >= Phrases.leastMeter else {
+            return false
+        }
         let bar = bars.grid.beatSeconds * Double(bars.beatsPerBar)
         return buildUp != nil
             || (drop.rise >= leastRise && drop.startSeconds >= leastBars * bar)

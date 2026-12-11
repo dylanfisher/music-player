@@ -83,4 +83,14 @@ import Testing
             #expect(drop.formation != .takeover, "\(drop)")
         }
     }
+
+    /// Before the deep map is made, as in a first play's first seconds, nothing says whether
+    /// a drop was built up to, so the largest takes over as it did before the deep map.
+    @Test func theLargestDropTakesOverBeforeTheDeepMap() throws {
+        var map = Self.map(before: .intro)
+        map.deep = nil
+        let drop = try Self.drop(map)
+        #expect(abs(drop.seconds - 10) <= 2 / 20, "\(drop)")
+        #expect(drop.formation == .takeover, "\(drop)")
+    }
 }

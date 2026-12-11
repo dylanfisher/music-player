@@ -24,7 +24,7 @@ package struct SongPlan {
         /// Its size, 1 for the largest.
         package var size: Float
         /// For a drop, what built up to it, nil for none (`BuildUp`), and whether it may take
-        /// the picture over (`takesOver(after:bars:)`).
+        /// the picture over (`takesOver(after:drop:deep:)`).
         var buildUp: BuildUp? = nil
         var takesOver = true
 
@@ -143,8 +143,7 @@ package struct SongPlan {
                 return Event(
                     kind: .drop(rank: rank), seconds: Self.dropSeconds(of: section, map: map),
                     section: index, size: rank == 1 ? 1 : Self.lesserSize, buildUp: buildUp,
-                    takesOver: Self.takesOver(
-                        after: buildUp, drop: section, bars: map.deep?.bars))
+                    takesOver: Self.takesOver(after: buildUp, drop: section, deep: map.deep))
             }
             if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
                 return Event(
