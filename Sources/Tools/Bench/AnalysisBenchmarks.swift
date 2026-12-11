@@ -85,11 +85,13 @@ func waited<T: Sendable>(_ body: @escaping @Sendable () async throws -> T) throw
 private let songMapSeconds = 600
 
 /// One map of a fresh fixture of `fixture` at `songMapSeconds`, with no map kept, and the
-/// footprint it added at its peak.
+/// footprint it added at its peak; and the seconds from the map's first part to the whole,
+/// the deep map's stage (ADR 0274).
 private struct SongMapRun {
     var seconds: Double
     var addedMB: Double
     var mapBytes: Int
+    var deepSeconds: Double
 }
 
 private func songMapRun(_ fixture: AnalysisFixture, latency: FileLatency? = nil) throws
@@ -105,13 +107,43 @@ private func songMapRun(_ fixture: AnalysisFixture, latency: FileLatency? = nil)
         let before = try footprintMB()
         let peak = PeakFootprint()
         var map: SongMap?
-        let elapsed = try seconds { map = try waited { try await mapper.map(of: url.path) } }
+        let firstAt = FirstArrival()
+        let elapsed = try seconds {
+            map = try waited {
+                try await mapper.map(of: url.path, first: { _ in firstAt.mark() })
+            }
+        }
+        let finished = Date()
         let added = try peak.stop() - before
         let encoded = try PropertyListEncoder().encode(map)
         guard map?.sections.isEmpty == false else {
             throw BenchError.expected("a map with sections")
         }
-        return SongMapRun(seconds: elapsed, addedMB: added, mapBytes: encoded.count)
+        guard let arrived = firstAt.date else {
+            throw BenchError.expected("the map's first part handed on")
+        }
+        return SongMapRun(
+            seconds: elapsed, addedMB: added, mapBytes: encoded.count,
+            deepSeconds: finished.timeIntervalSince(arrived))
+    }
+}
+
+/// When the map's first part was handed on, from the mapping's thread.
+/// `arrived` is guarded by `lock`.
+private final class FirstArrival: @unchecked Sendable {
+    private let lock = NSLock()
+    private var arrived: Date?
+
+    func mark() {
+        lock.lock()
+        defer { lock.unlock() }
+        arrived = Date()
+    }
+
+    var date: Date? {
+        lock.lock()
+        defer { lock.unlock() }
+        return arrived
     }
 }
 
@@ -197,6 +229,15 @@ let analysisBenchmarks = [
     ) {
         let run = try songMap44.get()
         return Measured(value: run.seconds, notes: songMapNotes(run))
+    },
+    Benchmark(
+        name: "analysis: the deep map of a 10-minute 16/44.1 FLAC, after the map's first part",
+        budget: Budget(appleSilicon: 0.5, oldMac: 3, unit: .seconds)
+    ) {
+        let run = try songMap44.get()
+        return Measured(
+            value: run.deepSeconds,
+            notes: [String(format: "of %.2f s for the whole map", run.seconds)])
     },
     Benchmark(
         name: "analysis: the song's map of a 10-minute 24/96 FLAC, local",
