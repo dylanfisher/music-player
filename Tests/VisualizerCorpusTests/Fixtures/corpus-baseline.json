@@ -1,5 +1,5 @@
 {
-  "commit" : "6b90b56f",
+  "commit" : "dca92790",
   "recorded" : "2026-12-10",
   "tracks" : {
     "01-wormhole-2d-3d" : {
@@ -2448,6 +2448,68 @@
         "seconds to form by weight" : 0,
         "showings" : 1,
         "showings counted share" : 0.016483516483516425,
+        "strobe share" : 0
+      }
+    },
+    "31-beethoven-op74-presto" : {
+      "figures" : {
+        "bursts a minute" : 0,
+        "comets a minute" : 0,
+        "cuts a minute" : 0,
+        "formations shown" : 9,
+        "hue key share" : 0,
+        "hue look share" : 1,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 64.74999999999997,
+        "looks a minute" : 2.0974131903985085,
+        "on shape share" : 0.9121708226520625,
+        "palettes shown" : 5,
+        "planned a minute" : 0.8389652761594034,
+        "rule 13 spin~mids r" : 0.7973921891305357,
+        "seconds formed by weight" : 23.716666666666665,
+        "seconds to form by weight" : 0,
+        "showings" : 9,
+        "showings counted share" : 0.8888888888888888,
+        "strobe share" : 0
+      },
+      "rerun" : {
+        "bursts a minute" : 0,
+        "comets a minute" : 0,
+        "cuts a minute" : 0,
+        "formations shown" : 0,
+        "hue key share" : 0,
+        "hue look share" : 0,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 0,
+        "looks a minute" : 0,
+        "on shape share" : 0,
+        "palettes shown" : 0,
+        "planned a minute" : 0,
+        "rule 13 spin~mids r" : 0,
+        "seconds formed by weight" : 0,
+        "seconds to form by weight" : 0,
+        "showings" : 0,
+        "showings counted share" : 0,
+        "strobe share" : 0
+      },
+      "seeds" : {
+        "bursts a minute" : 0,
+        "comets a minute" : 0,
+        "cuts a minute" : 0,
+        "formations shown" : 1,
+        "hue key share" : 0,
+        "hue look share" : 0,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 8.566666666666691,
+        "looks a minute" : 0.20974131903985094,
+        "on shape share" : 0.3472966674434864,
+        "palettes shown" : 2,
+        "planned a minute" : 0,
+        "rule 13 spin~mids r" : 0.5271089216361453,
+        "seconds formed by weight" : 6.308333333333334,
+        "seconds to form by weight" : 2.0916666666666686,
+        "showings" : 2,
+        "showings counted share" : 0.11111111111111116,
         "strobe share" : 0
       }
     }

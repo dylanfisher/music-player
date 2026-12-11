@@ -564,6 +564,29 @@
           "why": "a run of the owner's marks"
         }
       ]
+    },
+    {
+      "id": "31-beethoven-op74-presto",
+      "source": "Beethoven/Complete Beethoven Edition Vol. 12 - The Middle String Quartets (Emerson String Quartet)/2-07 Op. 74 In E Flat - III. Presto - Piu Presto Quasi Prestissimo - Attacca-.flac",
+      "why": "The Op. 74 quartet's third movement, a Presto scherzo with a Piu Presto trio and no drums; the owner marked it by ear (163 marks).",
+      "character": "calm",
+      "windows": [
+        {
+          "startSeconds": 97.0,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        },
+        {
+          "startSeconds": 114.0,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        },
+        {
+          "startSeconds": 195.5,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        }
+      ]
     }
   ]
 }
