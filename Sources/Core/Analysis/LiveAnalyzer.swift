@@ -47,6 +47,10 @@ public struct LiveFeatures: Sendable, Equatable {
     public var synth: SynthFeatures = .zero
     /// The melody by harmonic-summation salience, with its confidence (ADR 0261).
     package var melody: MelodyReading = .none
+    /// The acid sweep from the bass, with its confidence (ADR 0261).
+    package var sweep: SweepReading = .none
+    /// The drums' hits at the last hop, each with its confidence (ADR 0261).
+    var drums: DrumReading = .none
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -116,6 +120,8 @@ package final class LiveAnalyzer {
     let accentTracker = AccentTracker()
     let synthMotifTracker = SynthMotifTracker()
     private var melodyTracker = MelodyTracker(rateHz: 44_100)
+    private var sweepTracker = SweepTracker(rateHz: 44_100)
+    private var drumTracker = DrumTracker(rateHz: 44_100)
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -168,6 +174,7 @@ package final class LiveAnalyzer {
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
                 spectrum: power, fullScalePower: fullScalePower)
+            features.sweep = sweepTracker.advance(spectrum: power, fullScalePower: fullScalePower)
         }
     }
 
@@ -327,6 +334,8 @@ package final class LiveAnalyzer {
         self.binHz = binHz
         struckNotes.configure(rate)
         melodyTracker = MelodyTracker(rateHz: rate)
+        sweepTracker = SweepTracker(rateHz: rate)
+        drumTracker = DrumTracker(rateHz: rate)
         vocalDetector.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         accentTracker.configure(
@@ -408,6 +417,9 @@ package final class LiveAnalyzer {
             }
             accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
+            features.drums = drumTracker.advance(
+                spectrum: mid, fullScalePower: fft.fullScalePower,
+                hat: accentTracker.features.hiHatPulse == 1)
         }
         features.vocal = vocalDetector.features
         features.accents = accentTracker.features

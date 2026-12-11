@@ -28,10 +28,13 @@ struct TrackerCorpusTests {
                 if run == nil { run = TrackerRun(rateHz: rateHz) }
                 run!.add(mono)
             }
-            let hops = try #require(run).finish()
+            let beats = try mapFile(at: url).beats
+            let hops = try #require(run).finish(beats: beats)
             let seconds = Date().timeIntervalSince(started)
-            let figures = TrackerFigures(id: track.id, hops: hops)
-            lines.append(figures.line + String(format: "  (%.0f s for %.0f s)", seconds, source.durationSeconds))
+            let figures = TrackerFigures(id: track.id, hops: hops, beats: beats)
+            lines.append(
+                figures.line
+                    + String(format: "  (%.0f s for %.0f s)", seconds, source.durationSeconds))
             try figures.timeline.write(
                 to: folder.appendingPathComponent(track.id + ".txt"), atomically: true,
                 encoding: .utf8)
@@ -45,42 +48,120 @@ struct TrackerCorpusTests {
 
 /// A track's tracker figures, as the corpus run reports them.
 struct TrackerFigures {
-    static let header = "track                          melody conf  key p10/50/p90"
+    static let header =
+        "track                       mel%  key p10/50/p90 | riff% fig chg(%)  | sweep% runs"
+        + " | bpm   kick hat snare /bar  snare on-beat/and  4otf% cycle"
     var id: String
     var hops: [TrackerHop]
+    var beats: BeatGrid?
 
-    /// The keys of the hops whose melody is at least `clear` confident.
+    /// A reading this confident counts.
     static let clear: Float = 0.5
+    /// A drum hit this confident counts: the snare's whole is 0.5.
+    static let hit: Float = 0.25
+
+    static func share(_ count: Int, of total: Int) -> Double {
+        total == 0 ? 0 : 100 * Double(count) / Double(total)
+    }
+
+    /// The most common of `values`, 0 for none.
+    static func mode(_ values: [Float]) -> Float {
+        Dictionary(grouping: values, by: { $0 }).max { $0.value.count < $1.value.count }?.key ?? 0
+    }
 
     var line: String {
         let confident = hops.filter { $0.melody.confidence >= Self.clear }.map(\.melody.key)
             .sorted()
-        let share = hops.isEmpty ? 0 : Double(confident.count) / Double(hops.count)
         func at(_ p: Double) -> Float {
             confident.isEmpty ? 0 : confident[Int(p * Double(confident.count - 1))]
         }
-        return id.padding(toLength: 30, withPad: " ", startingAt: 0)
-            + String(format: " %5.1f%%      %4.1f/%4.1f/%4.1f", 100 * share, at(0.1), at(0.5), at(0.9))
+        let riffs = hops.filter { $0.riff.figureConfidence >= Self.clear }
+        let changes = hops.filter { $0.riff.changeConfidence >= Self.clear }
+        let sweeps = hops.map { $0.sweep.confidence >= Self.clear }
+        // Runs of a confident sweep a second or longer.
+        var runs = 0
+        var run = 0
+        let second = Int(1 / (hops.count > 1 ? hops[1].seconds - hops[0].seconds : 1))
+        for sweeping in sweeps + [false] {
+            if sweeping {
+                run += 1
+            } else {
+                if run >= second { runs += 1 }
+                run = 0
+            }
+        }
+        var text = id.padding(toLength: 27, withPad: " ", startingAt: 0)
+        text += String(
+            format: " %4.1f %4.1f/%4.1f/%4.1f | %4.1f %3.0f %3.0f(%4.1f) | %5.1f %4d",
+            Self.share(confident.count, of: hops.count), at(0.1), at(0.5), at(0.9),
+            Self.share(riffs.count, of: hops.count), Self.mode(riffs.map(\.riff.figureBeats)),
+            Self.mode(changes.map(\.riff.changeBeats)), Self.share(changes.count, of: hops.count),
+            Self.share(sweeps.filter { $0 }.count, of: hops.count), runs)
+        return text + " | " + drums
     }
 
-    /// Each second: the share of its hops with a confident melody, and their median key.
+    /// Hits a bar of four of the grid's beats, where the snares land in the beat, and how
+    /// much is four on the floor.
+    var drums: String {
+        guard let beats, beats.count > 8 else { return "no grid" }
+        let bars = Double(beats.count) / 4
+        let kicks = hops.filter { $0.drums.kickConfidence >= Self.hit }.count
+        let hats = hops.filter { $0.drums.hatConfidence >= Self.hit }.count
+        let snares = hops.filter { $0.drums.snareConfidence >= Self.hit }
+        // The snare's place in the grid's beat, read where it struck: `ringHops` before it is
+        // reported, less the drums' lag.
+        let lag =
+            Double(LiveAnalyzer.points / 4 + DrumTracker.ringHops * LiveAnalyzer.hopSamples)
+            / 44_100
+        let phases = snares.map { hop -> Double in
+            let beat = (hop.seconds - lag - beats.firstSeconds) / beats.beatSeconds
+            return beat - beat.rounded(.down)
+        }
+        let onBeat = phases.filter { $0 < 0.125 || $0 > 0.875 }.count
+        let onAnd = phases.filter { abs($0 - 0.5) < 0.125 }.count
+        let four = hops.filter(\.pattern.fourOnTheFloor).count
+        let cycles = hops.filter { $0.pattern.confidence >= Self.clear }.map {
+            Float($0.pattern.cycleBeats)
+        }
+        return String(
+            format: "%5.1f %4.1f %4.1f %4.1f        %3.0f%%/%3.0f%%  %5.1f %3.0f",
+            beats.bpm, Double(kicks) / bars, Double(hats) / bars, Double(snares.count) / bars,
+            Self.share(onBeat, of: phases.count), Self.share(onAnd, of: phases.count),
+            Self.share(four, of: hops.count), Self.mode(cycles))
+    }
+
+    /// Each second: the share of its hops with a confident melody and their median key; the
+    /// riff's figure and change; the sweep's peak confidence; and the drums' hits.
     var timeline: String {
-        var lines = ["second  melody-share  key"]
+        var lines = ["second  mel  key   fig chg  sweep  kick hat snare"]
         var second = 0
         var index = 0
         while index < hops.count {
             var keys: [Float] = []
             var count = 0
+            var last = hops[index]
+            var sweep: Float = 0
+            var (kicks, hats, snares) = (0, 0, 0)
             while index < hops.count, hops[index].seconds < Double(second + 1) {
-                if hops[index].melody.confidence >= Self.clear { keys.append(hops[index].melody.key) }
+                let hop = hops[index]
+                if hop.melody.confidence >= Self.clear { keys.append(hop.melody.key) }
+                sweep = max(sweep, hop.sweep.confidence)
+                if hop.drums.kickConfidence >= Self.hit { kicks += 1 }
+                if hop.drums.hatConfidence >= Self.hit { hats += 1 }
+                if hop.drums.snareConfidence >= Self.hit { snares += 1 }
+                last = hop
                 count += 1
                 index += 1
             }
             keys.sort()
             lines.append(
                 String(
-                    format: "%5d   %5.2f   %5.1f", second, Double(keys.count) / Double(max(count, 1)),
-                    keys.isEmpty ? 0 : keys[keys.count / 2]))
+                    format: "%5d  %4.2f %5.1f  %3.0f %3.0f  %4.2f   %3d %3d %3d", second,
+                    Double(keys.count) / Double(max(count, 1)),
+                    keys.isEmpty ? 0 : keys[keys.count / 2],
+                    last.riff.figureConfidence >= Self.clear ? last.riff.figureBeats : 0,
+                    last.riff.changeConfidence >= Self.clear ? last.riff.changeBeats : 0, sweep,
+                    kicks, hats, snares))
             second += 1
         }
         return lines.joined(separator: "\n") + "\n"

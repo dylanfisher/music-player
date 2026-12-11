@@ -1,0 +1,53 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+
+/// The acid sweep from the bass (ADR 0261), on generated tones.
+@Suite struct SweepTrackerTests {
+    /// The readings after `from` seconds.
+    static func readings(_ samples: [Float], from: Double) -> [SweepReading] {
+        var made: [SweepReading] = []
+        TrackerAudio.analyze(samples) { seconds, features in
+            if seconds >= from { made.append(features.sweep) }
+        }
+        return made
+    }
+
+    static func share(_ readings: [SweepReading], over confidence: Float) -> Double {
+        Double(readings.filter { $0.confidence >= confidence }.count) / Double(readings.count)
+    }
+
+    /// From `low` to `high` and back, exponentially, every `seconds`.
+    static func swing(_ low: Double, _ high: Double, seconds: Double) -> (Double) -> Double {
+        { low * pow(high / low, 0.5 - 0.5 * cos(2 * .pi * $0 / seconds)) }
+    }
+
+    /// A sawtooth at one pitch through a resonant filter swept up and back every 2 s is a
+    /// sweep, and its cycle is 2 s.
+    @Test func aSawtoothThroughASweptFilterIsASweep() {
+        let saw = TrackerAudio.saw(seconds: 12, gain: 0.4) { _ in TrackerAudio.hz(45) }
+        let readings = Self.readings(
+            TrackerAudio.filtered(saw, q: 8, Self.swing(300, 3000, seconds: 2)), from: 3)
+        #expect(Self.share(readings, over: 0.5) >= 0.7, "\(Self.share(readings, over: 0.5))")
+        let cycles = readings.map(\.cycleSeconds).filter { $0 > 0 }.sorted()
+        let median = cycles.isEmpty ? 0 : cycles[cycles.count / 2]
+        #expect(abs(median - 2) < 0.3, "cycle \(median) s")
+        #expect(abs(readings.last!.cycleBeats(beatSeconds: 0.5) - 4) < 0.6)
+    }
+
+    /// A fixed filter under a pitch gliding an octave up and back is no sweep: the resonance
+    /// stays where the filter is.
+    @Test func aFixedFilterWithAGlidingPitchIsNot() {
+        let saw = TrackerAudio.saw(seconds: 12, gain: 0.4, Self.swing(80, 160, seconds: 3))
+        let readings = Self.readings(TrackerAudio.filtered(saw, q: 8) { _ in 800 }, from: 3)
+        #expect(Self.share(readings, over: 0.3) <= 0.05, "\(Self.share(readings, over: 0.3))")
+    }
+
+    /// A sine swept as a resonance would be has no harmonics, so no sweep.
+    @Test func aSineIsNot() {
+        let sine = TrackerAudio.sine(seconds: 10, gain: 0.4, Self.swing(110, 1100, seconds: 2))
+        let readings = Self.readings(sine, from: 2)
+        #expect(readings.allSatisfy { $0.confidence < 0.1 }, "\(Self.share(readings, over: 0.1))")
+    }
+}

@@ -112,3 +112,63 @@ director here (99v-c does that).
 - **`Melody` reads it**: its note is the tracker's pitch class and its confidence the
   tracker's, so the melody palette follows a tune and never a drone. `Melody.standing`, the old
   pitch-class reading, stays for `ElementLayers` until 99v-c moves it.
+- **What it doesn't yet tell apart:** a held equal-tempered chord whose partials nearly
+  coincide (A3's third harmonic and E4's second, 0.7 Hz apart) swells and fades at one pitch
+  slowly enough to read as a fresh note for half a second at a time. A contour reborn where one
+  ended was tried as carrying its stillness on; it also silenced a riff that returns to its
+  notes, which is what the riff tracker reads, so it was dropped. A contour's salience must
+  also be fresh: at least a fifth of its bin's salience over that bin's mean.
+
+### The riff (`RiffTracker`)
+
+- A ring of sixteenth-note steps, each the hop-summed chroma (`LiveFeatures.pitchClasses`)
+  and the most confident melody note in it, over 64 beats and 16 more for the longest lag. Two
+  steps match by the chroma's cosine, and with both melodies confident mostly by whether they
+  are one note (a quarter chroma, three quarters note), since the chroma, smoothed over 0.3 s,
+  hears a figure's notes together.
+- **The figure** is the shortest of 1, 2, 3, 4, 6, 8 and 16 beats at which the steps' mean
+  match is at least 0.6, trusted only once three of its cycles are heard; its confidence also
+  needs neighboring steps to differ (a held chord matches itself at every lag).
+- **The change**: where a step stops matching the step one figure back, the figure changed.
+  The longest period of 1 to 16 beats, a multiple of the figure, that holds 70% of those
+  changes (within a step, at its best phase) is how often, trusted after three of its cycles
+  and three changes. So on a one-beat figure moved every 4 beats it reports 1 and 4, apart.
+- With no beat it counts in half seconds and marks each new melody note, for a clock to seed
+  from. Live, 99v-c gives it the beat clock's beat; offline `TrackerRun` the grid's.
+
+### The acid sweep (`SweepTracker`)
+
+- The bass's pitch is the strongest salience from 30 to 250 Hz with no loudness weighting.
+  The levels at its harmonics up to 5 kHz (at least six within 60 dB of the loudest, and the
+  first or second within 30 dB, so an arpeggio's shared divisor isn't a bass) are fitted
+  with a straight line over log2 of the harmonic's number; the resonance is the harmonic
+  standing furthest over it (at least 3 dB), placed by a parabola.
+- Only hops whose pitch moved less than a quarter tone count: a pitch moves every harmonic by
+  one ratio, a resonance moves across them. The confidence is the eased prominence (3 to
+  8 dB) times how far the median-of-five resonance moved in the last 2 s (0.3 to 0.8 octave).
+  It also needs the resonance read on most of those hops (40 to 70%) and moving smoothly:
+  its extent over the path it took (0.15 to 0.35), which a resonance hopping between
+  harmonics as the notes change keeps low. Without these two, every track with a bass read
+  as a sweep. The cycle is timed from the resonance's crossings of its 8-second mean; a
+  reader counts it in beats with `cycleBeats(beatSeconds:)`.
+- **Not good enough to lead yet:** on the corpus it finds Higher State's sweeps in places
+  (41 seconds of 499 at 0.5 or more), but also 23% of TMA3's hops and 43% of Harry Hunt's,
+  where nothing sweeps. A reader takes it as a hint, never on its own.
+
+### Drums and patterns (`DrumTracker`, `DrumPattern`)
+
+- On the live analysis's 1024-point spectrum every 256 samples. **The kick**: the 30–150 Hz
+  bins' power over the sum of their medians of the last 0.4 s (FitzGerald's harmonic part),
+  on the 0-to-1 dB scale, rising over two hops past 1.6 times its recent mean and at least
+  0.04, with a −30 dB floor under it, so a held bass, however loud, and a tone's splatter as
+  its note changes strike none. **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
+  snare can claim the one at its onset. **The snare or clap**: a 150–600 Hz body and a
+  2–8 kHz burst, each against its own 0.4 s median, rising within two hops of each other, and
+  the burst still 2 dB over its median four hops (23 ms) on, where a kick's click and a hat
+  have faded; reported then, at most 0.5 confident. A snare may land with a kick.
+- **The pattern**: hits' strengths folded by sixteenth into 4, 8 and 16 beats, each fold
+  easing 40% toward each new cycle; 8 counts when its halves differ by a quarter of its mean,
+  16 likewise, else 4 when its sixteenths spread; each trusted after three cycles. **Four on
+  the floor**: a kick within an eighth of a beat on 6 of the last 8 beats; its entrance is a
+  pulse, and in `TrackerRun` a surge when a riff or a sweep led (0.5 confident) within the
+  last second.

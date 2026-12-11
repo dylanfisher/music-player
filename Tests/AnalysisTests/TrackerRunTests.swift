@@ -27,6 +27,32 @@ import Testing
         TrackerAudio.analyze(samples, hop: LiveAnalyzer.hopSamples) { _, features in
             run.record(features)
         }
-        #expect(run.finish() == hops)
+        #expect(run.finish(beats: nil) == hops)
+    }
+
+    /// A riff, then the kick coming in on every beat at beat 40: on the beat grid the riff is
+    /// a one-beat figure, and the kick's entrance is one surge, on its sixth beat.
+    @Test func aKickEnteringUnderARiffIsASurge() {
+        let seconds = 36.0
+        let steps: [Double] = [0, 3, 7, 12]
+        let riff = TrackerAudio.saw(seconds: seconds, gain: 0.15) {
+            TrackerAudio.hz(57 + steps[Int($0 / 0.125) % steps.count])
+        }
+        var drums = SongAudio(seconds: seconds)
+        for beat in 40..<72 { drums.kick(at: Double(beat) * 0.5, gain: 0.6) }
+        let grid = BeatGrid(firstSeconds: 0, beatSeconds: 0.5, count: 72, confidence: 1)
+        let hops = TrackerRun.readings(
+            of: TrackerAudio.mix(riff, drums.samples), rateHz: TrackerAudio.rateHz, beats: grid)
+        #expect(
+            hops[hops.count - 200].riff.figureBeats == 1
+                && hops[hops.count - 200].riff.figureConfidence >= 0.5,
+            "\(hops[hops.count - 200].riff)")
+        let surges = hops.filter(\.surge)
+        #expect(surges.count == 1, "\(surges.map(\.seconds))")
+        #expect(
+            surges.first.map { $0.seconds > 22.5 && $0.seconds < 23.6 } == true,
+            "\(surges.map(\.seconds))")
+        let early = hops.filter { $0.seconds < 20 && $0.pattern.fourOnTheFloor }
+        #expect(early.isEmpty, "\(early.first.map(\.seconds) as Any)")
     }
 }
