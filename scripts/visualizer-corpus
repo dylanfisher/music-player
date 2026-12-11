@@ -33,6 +33,10 @@
 #                                                for the sheets, the judge's control pairs too
 #   ./scripts/visualizer-corpus controls [id...] the control pairs again from the last sheets
 #                                                baseline, in .build/visualizer-corpus/controls/
+#   ./scripts/visualizer-corpus survey [id...]  the director at each moment of each track's
+#                                                structure and each of its moves against them,
+#                                                from the cached features, read only, no GPU, in
+#                                                director-survey.md and <id>/survey/ (99v-a)
 #   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
 #                                                the next track's, in .build/visualizer-corpus/lane/
 #   ./scripts/visualizer-corpus remote <host> sheets|full <id...>
@@ -52,7 +56,7 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
-    "| reading [id...]" \
+    "| reading [id...] | survey [id...]" \
     "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
@@ -90,7 +94,7 @@ case "${1-}" in
       chmod a-w "$copy"
     done <.build/visualizer-corpus/copy-list.tsv
     ;;
-  timeline | baseline | reading | lane)
+  timeline | baseline | reading | lane | survey)
     mode=$1
     shift
     corpus "$mode" "$@"

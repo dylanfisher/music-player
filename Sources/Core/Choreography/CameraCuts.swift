@@ -119,6 +119,8 @@ package struct CameraCuts {
     /// The active rhythmic jump sequence, if one is running.
     private(set) var activeSequence: Sequence?
     private var tween: Tween?
+    /// Whether an eased view change runs, for a corpus run's survey (`DirectorTrace`).
+    var isTweening: Bool { tween != nil }
     private var random: SeededRandom
     /// The distance the last jump or tween set, which the push moves from.
     private var cutDistance: Float = 1

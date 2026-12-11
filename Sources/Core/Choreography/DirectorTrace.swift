@@ -20,6 +20,17 @@ package struct DirectorTrace: Equatable {
     package var keyPull: Float
     /// The share of the beat since the beat clock's last, 0 up to 1.
     package var beatPhase: Float = 0
+    /// The look whole, why it last changed and how many changes there have been, which tell a
+    /// change of look from a palette's ease alone.
+    package var look = Look.start
+    package var lookReason = LookDirector.Reason.track
+    package var lookChanges = 0
+    /// The beat clock's beats, how far the flock is gathered for a drop (`Director.preparation`),
+    /// and whether the camera runs a cut sequence or an eased view change.
+    package var beats = 0
+    package var preparation: Float = 0
+    package var cameraSequence = false
+    package var cameraTween = false
 }
 
 extension Director {
@@ -30,7 +41,10 @@ extension Director {
             lookProgress: looks.progress, intensity: intensity.value, fast: intensity.fast,
             traits: character.traits, isBreakdown: cues.isBreakdown, bpm: clock.bpm,
             isLocked: clock.isLocked, mids: mids.value, spinRate: shapes.spinRate,
-            keyPull: direction.color.keyPull, beatPhase: clock.phase)
+            keyPull: direction.color.keyPull, beatPhase: clock.phase, look: looks.look,
+            lookReason: looks.lastReason, lookChanges: looks.changes, beats: clock.beats,
+            preparation: preparation, cameraSequence: cuts.activeSequence != nil,
+            cameraTween: cuts.isTweening)
     }
 }
 

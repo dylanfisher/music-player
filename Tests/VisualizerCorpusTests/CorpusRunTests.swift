@@ -18,6 +18,8 @@ import Testing
 /// - `reading`: the timeline, then each track's reading sheet, zoom strips and report against
 ///   the owner's marks in `.build/visualizer-corpus/<id>/reading/`, the reports and times in
 ///   `reading.txt` (ADR 0274).
+/// - `survey`: the director's survey (99v-a), each track's cached features read only, in
+///   `director-survey.md` and each track's `survey/`.
 /// - `lane`: each track's cached features, map and identity, and the next track's, in
 ///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
 ///
@@ -48,9 +50,10 @@ struct CorpusRunTests {
         case "baseline": try baseline(tracks)
         case "reading": try reading(manifest, tracks)
         case "lane": try lane(manifest, tracks)
+        case "survey": try survey(tracks)
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading or lane, not \(mode)"
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane or survey, not \(mode)"
             )
         }
     }
@@ -90,6 +93,43 @@ struct CorpusRunTests {
             to: Self.results.appendingPathComponent("reading.txt"), atomically: true,
             encoding: .utf8)
         print(text)
+    }
+
+    /// The director's survey (99v-a) of `tracks`, read only from the cached features, in
+    /// `director-survey.md` and each track's `survey/`.
+    func survey(_ tracks: [CorpusManifest.Track]) throws {
+        let hash = try FeatureCache.sourceHash()
+        let folder = Self.folder
+        let started = Date()
+        let surveys = try CorpusRun.eachTrack(tracks, width: DirectorSurvey.width) {
+            let (loaded, note) = try DirectorSurvey.load(
+                $0, folder: folder, hash: hash, framesPerSecond: CorpusRun.framesPerSecond)
+            return DirectorSurvey.survey($0, loaded: loaded, note: note)
+        }
+        for track in surveys {
+            let out = Self.results.appendingPathComponent(track.id, isDirectory: true)
+                .appendingPathComponent("survey", isDirectory: true)
+            try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+            let (moves, moments) = DirectorSurveyReport.tsv(track)
+            for (name, text) in [
+                ("moves.tsv", moves), ("moments.tsv", moments),
+                ("director-log.txt", track.log.joined(separator: "\n") + "\n"),
+            ] {
+                try text.write(
+                    to: out.appendingPathComponent(name), atomically: true, encoding: .utf8)
+            }
+        }
+        let text = DirectorSurveyReport.text(
+            surveys, commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown",
+            listed: DirectorSurvey.listed)
+        try text.write(
+            to: Self.results.appendingPathComponent("director-survey.md"), atomically: true,
+            encoding: .utf8)
+        print(
+            String(
+                format: "visualizer corpus: the survey of %d tracks in %.0f s, in %@",
+                surveys.count, Date().timeIntervalSince(started),
+                Self.results.appendingPathComponent("director-survey.md").path))
     }
 
     func check() throws {

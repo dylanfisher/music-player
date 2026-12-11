@@ -5,6 +5,8 @@ package enum FlockSpace {
     /// The grid spans this far from the center each way; the sphere the flock is pulled back
     /// into sits inside it with room to overshoot.
     package static let gridHalfWidth: Float = 1.6
+    /// The radius of the sphere the flock is pulled back into.
+    package static let sphereRadius: Float = 1
 
     /// The formations' axis for the shader, which takes it as unit length: `axis` normalized,
     /// or straight up for one too short to have a direction, which would make them NaN.

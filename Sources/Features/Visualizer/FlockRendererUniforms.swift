@@ -141,9 +141,7 @@ extension FlockRenderer {
         // The takeover zooms into the field, the inside move goes into the flock, and the
         // push closes in on it (ADR 0248).
         let takeover = shape.takeover
-        let lookDistance =
-            t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * takeover)
-            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push) * organic.distance
+        let lookDistance = CameraFraming.lookDistance(t, shape: shape, organic: organic)
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.
         let cut = direction?.camera ?? self.cut
@@ -160,9 +158,8 @@ extension FlockRenderer {
         let rawCamera = FlockCamera(
             azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
-        let activeFraming = CameraFraming.neutral.mixed(
-            with: shape.framing, min(max(ambience.formationPull, 0), 1)
-        ).mixed(with: CameraFraming.downTheAxis, organic.alongAxis)
+        let activeFraming = CameraFraming.active(
+            shape: shape, formationPull: ambience.formationPull, organic: organic)
         flowTurn = CameraFraming.turned(
             flowTurn, by: organic.turn * dt, about: look.geometry.axis)
         let framed = activeFraming.apply(

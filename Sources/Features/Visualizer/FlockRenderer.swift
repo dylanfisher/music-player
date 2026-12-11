@@ -23,7 +23,7 @@ final class FlockRenderer {
     /// The grid: 64 cells a side, as 64 slices of 64 by 64 in an 8 by 8 atlas.
     static let gridCells = 64
     static let atlasColumns = 8
-    static let sphereRadius: Float = 1
+    static let sphereRadius = FlockSpace.sphereRadius
     static let pixelFormat = MTLPixelFormat.rgba16Float
     /// The count at which a particle's light was tuned; more particles each give less.
     static let referenceParticles: Float = 1_000_000

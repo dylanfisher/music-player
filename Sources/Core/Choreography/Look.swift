@@ -28,7 +28,7 @@ package enum Formation: String, TuneChoice {
 
     /// The ones the director picks from, and that fill the frame, for the end of a takeover.
     static let picks = allCases.filter { $0 != .director }
-    package static let framing: [Formation] = [
+    static let framing: [Formation] = [
         .field, .sheets, .lattice, .mirror, .rings, .shells, .sphere, .galaxy, .torus,
     ]
     /// The tight, geometric ones a calm track never gets.
@@ -185,7 +185,7 @@ package struct LookShape: Equatable {
     package var within: Float = 0
     package var push: Float = 0
     package var above: Float = 0
-    package var framing = CameraFraming.neutral
+    var framing = CameraFraming.neutral
     /// The cells look's share, whose conditions `CellsLook` lays over the frame (ADR 0275).
     package var cells: Float = 0
 

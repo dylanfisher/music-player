@@ -25,6 +25,8 @@ struct FeatureCache {
     }
 
     static let magic = Data("VCF1".utf8)
+    /// What a features file's name ends in.
+    static let featuresSuffix = ".features"
 
     /// The folders and files whose Swift sources make the features: the analysis, the
     /// decoder, the tap's decimator, and this module's decoding and file format.
@@ -68,7 +70,7 @@ struct FeatureCache {
     /// The features' and the map's files of the cache named `base` in `folder`.
     static func urls(_ base: String, in folder: URL) -> (features: URL, map: URL) {
         (
-            folder.appendingPathComponent(base + ".features", isDirectory: false),
+            folder.appendingPathComponent(base + featuresSuffix, isDirectory: false),
             folder.appendingPathComponent(base + ".map.json", isDirectory: false)
         )
     }

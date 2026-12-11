@@ -245,7 +245,7 @@ package struct ShapeOrganic {
         /// What the camera's distance is multiplied by, and how far its framing turns to look
         /// down the form's axis, 0 to 1 (`View`).
         package var distance: Float = 1
-        package var alongAxis: Float = 0
+        var alongAxis: Float = 0
         /// Where a field form's view puts the camera, in the form's radii from the flock's
         /// center, and how much the camera's distance follows it, 0 to 1, in place of the
         /// look's and the camera floor's (`CameraFraming.formDistance`).

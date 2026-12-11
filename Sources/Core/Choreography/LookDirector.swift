@@ -64,6 +64,10 @@ package struct LookDirector {
     private var paletteSeconds: Float = 2
     private var heldPalette: Palette?
     package private(set) var geometry = Geometry()
+    /// Why the look last changed, and how many changes there have been, for a corpus run's
+    /// survey of what the director does (`DirectorTrace`).
+    private(set) var lastReason = Reason.track
+    private(set) var changes = 0
     /// How the track's calm formations are weighed against each other (ADR 0257).
     package var ambient = AmbientVariety(seed: 1)
     /// Whether the track's character is measured yet: until it is, no hard formation or
@@ -248,6 +252,7 @@ package struct LookDirector {
         }
         progress = 0
         self.seconds = seconds
+        (lastReason, changes) = (reason, changes + 1)
         return look
     }
 

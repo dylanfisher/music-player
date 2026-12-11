@@ -20,12 +20,12 @@ package struct CameraFraming: Equatable {
     /// How strongly `elevation` pulls the camera's elevation, 0 to 1.
     var elevationWeight: Float = 0
     /// Multiplier on camera distance (1 is neutral, < 1 closer/immersive, > 1 wider).
-    var distanceScale: Float = 1
+    package internal(set) var distanceScale: Float = 1
 
     package static let neutral = CameraFraming()
     /// Looking down the formation's axis, for the organic treatment's views along and among
     /// a form (ADR 0276).
-    package static let downTheAxis = CameraFraming(axisAlignment: 1)
+    static let downTheAxis = CameraFraming(axisAlignment: 1)
 
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
@@ -33,6 +33,27 @@ package struct CameraFraming: Equatable {
     /// far in, and inside it the camera stays inside whatever the panel's distance. The form's
     /// edge meets the frame's top and bottom at 1 / sin(fov / 2) radii, 1.74 at the default
     /// field of view; nearer, it runs out of the frame.
+    /// The camera's distance the look asks for (ADR 0248): the panel's or the director's
+    /// distance in `t`, moved into a takeover's field by its Takeover Distance, into the flock
+    /// by the inside move and closer by the push, times the shapes' organic treatment's
+    /// (ADR 0276).
+    package static func lookDistance(
+        _ t: some TuningReading, shape: LookShape, organic: ShapeOrganic.Frame
+    ) -> Float {
+        t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * shape.takeover)
+            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push) * organic.distance
+    }
+
+    /// The framing the camera takes: the formation's, as far as a calm haze's
+    /// `formationPull` keeps the shape, then down a field form's axis as far as its view looks
+    /// along it.
+    package static func active(
+        shape: LookShape, formationPull: Float, organic: ShapeOrganic.Frame
+    ) -> CameraFraming {
+        neutral.mixed(with: shape.framing, min(max(formationPull, 0), 1))
+            .mixed(with: downTheAxis, organic.alongAxis)
+    }
+
     package static func formDistance(
         look: Float, formRadius: Float, radii: Float, follow: Float
     ) -> Float {
