@@ -8,10 +8,23 @@ import Foundation
 /// The file is tab-separated: a header, then a line for each mark or unmark, with when it was
 /// written, the seconds into the track, and the track's path, artist and title. An unmark has
 /// only when it was written; it takes back the latest mark not already taken back.
+///
+/// Every write runs on one serial queue, in the order asked: so an unmark asked for after a mark
+/// takes back that mark, nothing lands between an unmark's read and its append, and a new file
+/// gets one header.
 public struct ListeningMarks: Sendable {
     static let header = "written\taction\tseconds\tpath\tartist\ttitle"
     static let markAction = "mark"
     static let undoAction = "unmark"
+    private static let queue = DispatchQueue(label: "ListeningMarks")
+    /// When a line was written, to the second, with the local offset. Used only on `queue`,
+    /// which every read and write runs on.
+    private nonisolated(unsafe) static let stamps: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        formatter.timeZone = .current
+        return formatter
+    }()
 
     /// One mark the owner made and didn't take back.
     public struct Mark: Equatable, Sendable {
@@ -56,29 +69,64 @@ public struct ListeningMarks: Sendable {
 
     package let file: URL
 
-    /// Appends a mark `seconds` into the track at `path`, by `artist`, called `title`.
+    /// Appends a mark `seconds` into the track at `path`, by `artist`, called `title`, after
+    /// every write asked for before it, and tells `done` how it went, on the queue.
     public func mark(
+        seconds: Double, path: String?, artist: String?, title: String, at now: Date = Date(),
+        then done: @escaping @Sendable (Result<Void, any Error>) -> Void
+    ) {
+        Self.queue.async {
+            done(Result { try appendMark(seconds, path, artist, title, now) })
+        }
+    }
+
+    /// Takes back the latest mark not already taken back, by appending an unmark, after every
+    /// write asked for before it, and tells `done` the mark it took back, on the queue; fails
+    /// with `nothingToUndo` when there is none.
+    public func undo(
+        at now: Date = Date(), then done: @escaping @Sendable (Result<Mark, any Error>) -> Void
+    ) {
+        Self.queue.async { done(Result { try appendUndo(now) }) }
+    }
+
+    /// `mark(…)`, waiting for it.
+    func mark(
         seconds: Double, path: String?, artist: String?, title: String, at now: Date = Date()
+    ) throws {
+        try Self.queue.sync { try appendMark(seconds, path, artist, title, now) }
+    }
+
+    /// `undo(…)`, waiting for it.
+    @discardableResult
+    func undo(at now: Date = Date()) throws -> Mark {
+        try Self.queue.sync { try appendUndo(now) }
+    }
+
+    private func appendMark(
+        _ seconds: Double, _ path: String?, _ artist: String?, _ title: String, _ now: Date
     ) throws {
         precondition(seconds.isFinite, "a mark's time is a number")
         try append(
             [
-                Self.stamp(now), Self.markAction, String(format: "%.3f", seconds),
+                Self.stamps.string(from: now), Self.markAction, String(format: "%.3f", seconds),
                 Self.field(path), Self.field(artist), Self.field(title),
             ])
     }
 
-    /// Takes back the latest mark not already taken back, by appending an unmark; returns the
-    /// mark it took back. Throws `nothingToUndo` when there is none.
-    @discardableResult
-    public func undo(at now: Date = Date()) throws -> Mark {
-        guard let last = try read().last else { throw Problem.nothingToUndo }
-        try append([Self.stamp(now), Self.undoAction, "", "", "", ""])
+    private func appendUndo(_ now: Date) throws -> Mark {
+        guard let last = try readFile().last else { throw Problem.nothingToUndo }
+        try append([Self.stamps.string(from: now), Self.undoAction, "", "", "", ""])
         return last
     }
 
-    /// The marks not taken back, in the order they were made; none when the file isn't there.
+    /// The marks not taken back, in the order they were made, after every write asked for
+    /// before; none when the file isn't there.
     package func read() throws -> [Mark] {
+        try Self.queue.sync { try readFile() }
+    }
+
+    /// `read()`, on `queue`.
+    private func readFile() throws -> [Mark] {
         guard FileManager.default.fileExists(atPath: file.path) else { return [] }
         let text = try String(contentsOf: file, encoding: .utf8)
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false)
@@ -91,12 +139,13 @@ public struct ListeningMarks: Sendable {
             let bad = Problem.badLine(index + 1, String(line))
             let fields = line.split(separator: "\t", omittingEmptySubsequences: false).map(
                 String.init)
-            guard fields.count == 6, let written = Self.date(fields[0]) else { throw bad }
+            guard fields.count == 6, let written = Self.stamps.date(from: fields[0]) else {
+                throw bad
+            }
             switch fields[1] {
             case Self.markAction:
-                guard let seconds = Double(fields[2]), seconds.isFinite, !fields[5].isEmpty else {
-                    throw bad
-                }
+                // A track with no title has an empty one, as the writer wrote it.
+                guard let seconds = Double(fields[2]), seconds.isFinite else { throw bad }
                 marks.append(
                     Mark(
                         seconds: seconds, path: Self.value(fields[3]),
@@ -134,15 +183,4 @@ public struct ListeningMarks: Sendable {
     }
 
     private static func value(_ field: String) -> String? { field.isEmpty ? nil : field }
-
-    private static func stamp(_ date: Date) -> String {
-        ISO8601DateFormatter.string(
-            from: date, timeZone: .current, formatOptions: [.withInternetDateTime])
-    }
-
-    private static func date(_ field: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: field)
-    }
 }

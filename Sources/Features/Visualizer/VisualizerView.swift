@@ -37,8 +37,9 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// The song's map and the played position, from the app, when it gives them.
     private let song: SongFollower?
     private let tuning: TuningPanelModel
-    /// Where M appends the owner's marks.
-    var marks = ListeningMarks.standard
+    /// Where M appends the owner's marks; nil outside a development build or under `--home`,
+    /// where M and U only say so (ADR 0274).
+    private let marks: ListeningMarks?
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
     /// The particle count the renderer was last built for.
@@ -62,8 +63,10 @@ final class VisualizerView: MTKView, MTKViewDelegate {
 
     init(
         renderer: FlockRenderer, audio: FlockAudio, track: @escaping () -> VisualizedTrack?,
-        song: SongSource? = nil, tuning: TuningPanelModel, tier: Int
+        song: SongSource? = nil, marks: ListeningMarks? = nil, tuning: TuningPanelModel,
+        tier: Int
     ) {
+        self.marks = marks
         self.renderer = renderer
         self.audio = audio
         self.track = track
@@ -140,43 +143,44 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         }
     }
 
-    /// Appends the track playing and how far into it playback is to the marks, off the main
-    /// thread; the director's log says what was marked, or why nothing was.
+    /// Appends the track playing and how far into it playback is to the marks, after every
+    /// mark and unmark pressed before it; the director's log says what was marked, or why
+    /// nothing was.
     private func mark() {
+        guard let marks else { return renderer.note(Self.noMarks) }
         guard let playing = track(), let seconds = song?.position(at: CACurrentMediaTime())?.seconds
         else {
             renderer.note("no mark: nothing is playing at a known position")
             return
         }
-        let marks = marks
-        Task.detached { [weak self] in
-            let note: String
-            do {
-                try marks.mark(
-                    seconds: seconds, path: playing.path, artist: playing.artist,
-                    title: playing.title)
-                note = String(format: "marked %.1f s into %@", seconds, playing.title)
-            } catch {
-                note = "couldn't mark: \(error)"
-            }
-            await MainActor.run { self?.renderer.note(note) }
+        marks.mark(
+            seconds: seconds, path: playing.path, artist: playing.artist, title: playing.title
+        ) { [weak self] result in
+            let note =
+                switch result {
+                case .success: String(format: "marked %.1f s into %@", seconds, playing.title)
+                case .failure(let error): "couldn't mark: \(error)"
+                }
+            Task { @MainActor [self] in self?.renderer.note(note) }
         }
     }
 
-    /// Takes back the last mark, off the main thread.
+    /// Takes back the last mark, after every mark and unmark pressed before it.
     private func unmark() {
-        let marks = marks
-        Task.detached { [weak self] in
-            let note: String
-            do {
-                let mark = try marks.undo()
-                note = String(format: "took back the mark %.1f s into %@", mark.seconds, mark.title)
-            } catch {
-                note = "couldn't take back a mark: \(error)"
-            }
-            await MainActor.run { self?.renderer.note(note) }
+        guard let marks else { return renderer.note(Self.noMarks) }
+        marks.undo { [weak self] result in
+            let note =
+                switch result {
+                case .success(let mark):
+                    String(
+                        format: "took back the mark %.1f s into %@", mark.seconds, mark.title)
+                case .failure(let error): "couldn't take back a mark: \(error)"
+                }
+            Task { @MainActor [self] in self?.renderer.note(note) }
         }
     }
+
+    static let noMarks = "no mark: marks are kept only in a development build, not under --home"
 
     /// Letting go of D ends the hold whatever modifiers are down by then, or a Shift pressed
     /// in between would leave the defaults showing.

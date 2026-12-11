@@ -48,6 +48,52 @@ import Testing
         #expect(try marks.read().isEmpty)
     }
 
+    /// Marks and unmarks asked for one after another, as keys are pressed, land in that order
+    /// under one header, while others write from other threads at once.
+    @Test func writesLandInTheOrderAskedUnderOneHeader() throws {
+        let marks = try marks()
+        let others = try self.marks()
+        let done = DispatchGroup()
+        // Mark 0 to 39; after every third mark, take it back.
+        var expected: [Double] = []
+        for index in 0..<40 {
+            done.enter()
+            marks.mark(seconds: Double(index), path: nil, artist: nil, title: "T") { result in
+                #expect((try? result.get()) != nil)
+                done.leave()
+            }
+            expected.append(Double(index))
+            if index % 3 == 2 {
+                done.enter()
+                marks.undo { result in
+                    #expect((try? result.get())?.seconds == Double(index))
+                    done.leave()
+                }
+                expected.removeLast()
+            }
+        }
+        DispatchQueue.concurrentPerform(iterations: 20) { index in
+            try? others.mark(seconds: Double(index), path: nil, artist: nil, title: "O")
+        }
+        done.wait()
+        #expect(try marks.read().map(\.seconds) == expected)
+        #expect(try others.read().count == 20)
+        for file in [marks.file, others.file] {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            #expect(text.components(separatedBy: ListeningMarks.header).count == 2)
+        }
+    }
+
+    /// A track with no title is marked, read back and taken back like any other.
+    @Test func aMarkWithNoTitleReadsBack() throws {
+        let marks = try marks()
+        try marks.mark(seconds: 5, path: "/m/a.flac", artist: nil, title: "")
+        try marks.mark(seconds: 6, path: "/m/a.flac", artist: nil, title: "")
+        #expect(try marks.read().map(\.title) == ["", ""])
+        #expect(try marks.undo().seconds == 6)
+        #expect(try marks.read().map(\.seconds) == [5])
+    }
+
     @Test func aFileThatIsntMarksFailsWithItsLine() throws {
         let marks = try marks()
         try marks.mark(seconds: 1, path: nil, artist: nil, title: "One")

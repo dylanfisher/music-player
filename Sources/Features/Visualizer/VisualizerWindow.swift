@@ -1,3 +1,4 @@
+import Analysis
 import AppKit
 import Choreography
 import Playback
@@ -19,7 +20,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
 
     init(
         playedAudio: @escaping () -> (any PlayedAudio)?, track: @escaping () -> VisualizedTrack?,
-        song: SongSource? = nil, tuning: TuningPanelModel,
+        song: SongSource? = nil, marks: ListeningMarks? = nil, tuning: TuningPanelModel,
         sleepAssertions: SleepAssertionCalls = .live
     ) {
         displayAwake = DisplayAwake(calls: sleepAssertions)
@@ -36,7 +37,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
         tuning.showsDefaults = false
         super.init(window: window)
         window.delegate = self
-        window.contentView = makeContent(playedAudio, track, song, tuning)
+        window.contentView = makeContent(playedAudio, track, song, marks, tuning)
         window.keepsFrame(as: Self.title)
         observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil,
@@ -51,7 +52,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     private func makeContent(
         _ playedAudio: @escaping () -> (any PlayedAudio)?,
         _ track: @escaping () -> VisualizedTrack?, _ song: SongSource?,
-        _ tuning: TuningPanelModel
+        _ marks: ListeningMarks?, _ tuning: TuningPanelModel
     ) -> NSView {
         do {
             let device = try FlockRenderer.systemDevice()
@@ -62,7 +63,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
             renderer.tuning = tuning.effective
             let made = VisualizerView(
                 renderer: renderer, audio: FlockAudio(current: playedAudio), track: track,
-                song: song, tuning: tuning, tier: tier)
+                song: song, marks: marks, tuning: tuning, tier: tier)
             view = made
             return made
         } catch {

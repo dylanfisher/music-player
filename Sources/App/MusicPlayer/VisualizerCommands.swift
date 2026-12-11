@@ -45,6 +45,7 @@ extension AppDelegate {
                     }
                 },
                 position: { [weak self] in await self?.engine?.playedPosition() }),
+            marks: Self.listeningMarks,
             savedTuning: SavedTuning(
                 current: settings?[\.visualizerTuning].lines ?? [],
                 presets: settings?[\.visualizerTuningPresets].presets ?? [:]),
@@ -60,6 +61,19 @@ extension AppDelegate {
                 }
             },
             settings: visualizerSettings)
+    }
+}
+
+extension AppDelegate {
+    /// Where M and U in the visualizer write the owner's marks (ADR 0274): only in a
+    /// development build, beside the corpus, and never under `--home`, whose runs keep their
+    /// files in one folder.
+    static var listeningMarks: ListeningMarks? {
+        #if DEBUG
+            MusicPlayer.value(after: .home) == nil ? .standard : nil
+        #else
+            nil
+        #endif
     }
 }
 

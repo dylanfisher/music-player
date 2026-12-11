@@ -1,3 +1,4 @@
+import Analysis
 import AppKit
 import Choreography
 import Playback
@@ -13,24 +14,28 @@ public final class Visualizer {
     private let playedAudio: () -> (any PlayedAudio)?
     private let track: () -> VisualizedTrack?
     private let song: SongSource?
+    private let marks: ListeningMarks?
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
 
     /// `playedAudio` is the played audio of the output in use now, and `track` the track
     /// playing, each read again each frame; `song` maps the track playing and says where it is,
-    /// for the director's plan (ADR 0249); `savedTuning` is the tuning panel's values and
+    /// for the director's plan (ADR 0249); `marks` are where M and U write the owner's marks,
+    /// nil where they mustn't (ADR 0274); `savedTuning` is the tuning panel's values and
     /// presets as the player's config keeps them, and `saveTuning` writes them back (ADR 0248);
     /// `settings`, from `--visualizer-settings`, replaces them for this run and is never saved.
     public init(
         playedAudio: @escaping () -> (any PlayedAudio)?,
         track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
-        savedTuning: SavedTuning, saveTuning: @escaping (SavedTuning) throws -> Void,
+        marks: ListeningMarks? = nil, savedTuning: SavedTuning,
+        saveTuning: @escaping (SavedTuning) throws -> Void,
         settings: VisualizerSettings?
     ) {
         self.playedAudio = playedAudio
         self.track = track
         self.song = song
+        self.marks = marks
         tuning =
             settings.map { TuningPanelModel(overriding: $0.values) }
             ?? TuningPanelModel(saved: savedTuning, write: saveTuning)
@@ -76,7 +81,7 @@ public final class Visualizer {
             return
         }
         let made = VisualizerWindow(
-            playedAudio: playedAudio, track: track, song: song, tuning: tuning)
+            playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning)
         made.closed = { [weak self, weak made] in
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }
