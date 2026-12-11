@@ -468,21 +468,34 @@ Stills at a beat and two bars after each drop on 06 and 17 showed the compressio
 small block alone on black two bars on, and the zoom landing on a faint ring or a grey sheet. The
 owner wants the drop to come back to something dense and hard.
 
-- **The compression closes in.** The camera's distance eases, over a beat, to where the
-  compressed sphere would take 1.2 of the frame's half height, by a multiplier on the cut's
-  distance (`Direction.camera`), and eases back over a bar once it lets go, so the flock
-  bursts out past the frame's edges. The camera floor, which follows the flock's measured reach
-  over 1.5 s, still holds it back as far as the reach needs, so the camera closes in as the
-  sphere does. While it is closed in, the look's shapes and a field form's treatment give way:
-  a shape lights the particles it holds, and a field form those it doesn't, for a share of the
-  flock spread over it, and the sphere holds all of it; on a galaxy and a torus the mass drew
-  dim and dark red two bars on. They come back as the flock bursts out into them. The block is
-  gone: its even grid read as drawn.
+- **The compression closes in.** The camera's distance follows the sphere's pull over the
+  beat it gathers, to where the sphere takes 1.2 of a 16:9 frame's half width, by a
+  multiplier on the cut's distance (`Direction.camera`), and eases back over a beat once it
+  lets go. The camera floor gives way to it as it does to the tunnel: the director raises the
+  look's `within` by how far it has closed in (`CameraFloor.outside`). The floor frames the
+  flock's measured reach, eased over 1.5 s, at 0.9 of the half height on music that isn't
+  calm, so kept, it held the camera back to the spread flock's reach: a first version, whose
+  test measured the distance before the floor, rendered the hold as a ball under half the
+  frame's height on black, growing over two bars. While it is closed in, the look's shapes and
+  a field form's treatment give way: a shape lights the particles it holds, and a field form
+  those it doesn't, for a share of the flock spread over it, and the sphere holds all of it;
+  on a galaxy and a torus the mass drew dim and dark red two bars on. They come back as the
+  flock bursts out into them. The block is gone: its even grid read as drawn. A drop of
+  another move inside the hold, as a plan made again mid-track can bring, lets it go.
 - **The zoom is the rare move and lands dense.** Its weight is half the others' (a quarter for
   a lesser drop), and its gather after the bar picks one of the cut's dense looks, not the
   looks that fill the frame, of which the field, sheets, rings and mirror are spread.
 - **The cut leaves out the sphere.** A field form draws the flock off its guide at 8% of
   its light; two of two cuts to it showed a few sparse grains two bars on.
+
+Stills of the three compressions (06 at 3:12, 17 at 0:30 and 5:47) at a beat, four, seven
+and a beat after the release show the hold filling the frame edge to edge. Framed instead
+off-centre, the sphere at 1.3 of the half height and the frame shifted 0.4 of its half
+across, the gathered mass still ran past every edge, with no limb to read, and a darker side:
+no better, so the centred framing stays. What the hold reads as depends on the mass: on 17 at
+0:30 rays and filaments cross the frame, dense and hard; on 06 the sphere is even, and filling
+the frame it is an even field of grain, and on 17 at 5:47 a dim grey haze with soft blobs. The
+release, a beat on, is full and bright on both of 17's.
 
 The zoom's first beat is still the field of streaks: its takeover spreads the flock whole in
 the renderer, and nothing the director sends makes it dense there.
