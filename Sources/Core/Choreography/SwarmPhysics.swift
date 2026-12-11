@@ -73,6 +73,17 @@ package struct SwarmPhysics {
         package var mood = Mood.main
 
         package static let neutral = Frame()
+
+        /// This frame `fade` of the way in from a share of 1 each, 0 for the species and the
+        /// circling, as the director eases its values in from its start.
+        func easedIn(_ fade: Float) -> Frame {
+            func easeIn(_ value: Float) -> Float { 1 + fade * (value - 1) }
+            return Frame(
+                noise: easeIn(noise), alignment: easeIn(alignment), slimeSeconds: slimeSeconds,
+                slime: easeIn(slime), cells: easeIn(cells), gravity: easeIn(gravity),
+                wave: easeIn(wave), species: species * fade, circling: circling * fade,
+                mood: mood)
+        }
     }
 
     /// What one step knows of the music.

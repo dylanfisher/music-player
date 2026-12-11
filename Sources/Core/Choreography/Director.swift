@@ -858,23 +858,13 @@ package struct Director {
         // The calm lift and the ambience's together are capped, since a frame that never
         // reaches its lit share would hold the ambience's at its most.
         stepField(&direction, began: began, kicked: kicked, beat: beat, dt: dt, base: base)
-        let rawSwarm = swarm.step(
+        direction.swarm = swarm.step(
             SwarmPhysics.Moment(
                 kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
                 calm: shown.calm, isIdle: isIdle, beatSeconds: beat, dt: dt, drive: drive,
                 distinctBands: SwarmPhysics.distinctBands(features.bands, isTapped: tapped),
-                macroActive: macro.isActive, hardness: shown.hardness))
-        func easeIn(_ value: Float) -> Float { 1 + fade * (value - 1) }
-        direction.swarm = SwarmPhysics.Frame(
-            noise: easeIn(rawSwarm.noise),
-            alignment: easeIn(rawSwarm.alignment),
-            slimeSeconds: rawSwarm.slimeSeconds,
-            slime: easeIn(rawSwarm.slime),
-            cells: easeIn(rawSwarm.cells),
-            gravity: easeIn(rawSwarm.gravity),
-            wave: easeIn(rawSwarm.wave),
-            species: rawSwarm.species * fade,
-            circling: rawSwarm.circling * fade, mood: rawSwarm.mood)
+                macroActive: macro.isActive, hardness: shown.hardness)
+        ).easedIn(fade)
         direction.orchestrated = orchestrator.step(
             base: base,
             moment: ParameterOrchestrator.Moment(
