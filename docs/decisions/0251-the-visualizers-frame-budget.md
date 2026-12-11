@@ -918,9 +918,12 @@ run that was 0.3 ms slow throughout, the p95s at most 0.18 (2.4%). The ratchet r
 now. Against the fixture last written by 02897764, four rows were slower than its 3%: burst,
 0.36 ms at both sizes; hard at 5120×2880, 6.41 to 6.65 and 6.70 ms; lightning at 5120×2880,
 6.41 to 6.75 and 6.84; and lightning at 3456×2234, 5.96 to 6.09 and 6.11, within the 3% but
-not the noise. The new fixture takes those figures in, and what made them slower is not
-measured. Bisecting the visualizer commits between 02897764 and 01962b1b on mbp2021 heads
-the lane's backlog.
+not the noise. The new fixture takes those figures in. No commit made them slower: run again on
+mbp2021, 02897764 itself measures hard 5.95 and 6.62 ms, burst 6.54 and 7.43, lightning 6.10
+and 6.74, as 01962b1b does, and so do the three visualizer commits between them, each within
+0.08 ms. The same code is slower on mbp2021 than when 02897764 recorded it; the host drifted
+(its virtual machine, its system or its heat). Each round now runs its base three times before
+an A/B, which catches the next drift.
 
 The p95 was the sort's frame. The sort ran every 16th step, 6% of the frames, and took 1.65 to
 2.7 ms on its frame. GPU ms at 3456×2234 and 5120×2880, the three runs; the frames over 8.33 ms
@@ -975,7 +978,11 @@ Moved onto the phase branch's later tip, where the nova's fixes (eb6af7ba, a0b6d
 what the director picks and how the nova's shell draws, the base's rows moved past the noise:
 hard 0.55 ms slower at 3456×2234 and 0.17 at 5120×2880, lightning 0.57 and 0.14, burst 0.31
 faster at 3456×2234. The fixture was recorded again there, the sort still in one frame, in a
-commit of its own; which of the two commits moved which row is not measured. Against that base,
+commit of its own. One lane run at each commit puts the whole move on a0b6d593, which holds the
+nova out of the director's pick: against eb6af7ba, hard 0.55 and 0.28 ms slower, lightning 0.45
+and 0.21, burst 0.30 and 0.02 faster. The particles pass grew 0.16 to 0.22 ms (its raster 0.10)
+and the steer shrank 0.16 at 5120×2880: the looks picked instead draw more streak pixels, and no
+kernel got slower. Against that base,
 three runs a side, the split sort took 0.19 to 0.69 ms off every row's p95 but hard at 3456×2234,
 within the noise, with the means within the noise, and the fixture after it takes its p95s and
 keeps the base's means. Holding each place inside the buffers costs nothing measured: with and
