@@ -215,6 +215,7 @@ enum FlockFormationShaders {
             // places; a shape of places holds the Shape Share's.
             float3 normal = float3(0.0);
             bool touched = false;
+            float placed = 0.0;
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
@@ -223,13 +224,14 @@ enum FlockFormationShaders {
                 uint shape = uint(kind.x + 0.5);
                 bool leads = slot == 0 || second >= 0.5;
                 if (u.organicA.x > 0.0 && organicHasField(shape)) {
-                    ShapeHold field = organicField(p, v, id, shape, kind.y, total * share, a, b,
-                                                   c, u);
-                    hold.pull += field.pull;
-                    hold.bound = max(hold.bound, field.bound);
-                    hold.top = max(hold.top, field.top);
-                    hold.organic = max(hold.organic, field.organic);
-                    hold.give = field.give;
+                    // All of it by the particle's share, so the wipe hands the particle over
+                    // as it passes, not in the step its share reaches 0.
+                    ShapeHold field = organicField(p, v, id, shape, kind.y, total, a, b, c, u);
+                    hold.pull += share * field.pull;
+                    hold.bound = max(hold.bound, share * field.bound);
+                    hold.top = max(hold.top, share * field.top);
+                    hold.organic = max(hold.organic, share * field.organic);
+                    hold.give = mix(1.0, field.give, share);
                     if (leads) hold.normal = field.normal;
                     touched = true;
                     continue;
@@ -237,10 +239,12 @@ enum FlockFormationShaders {
                 if (!held) continue;
                 hold.pull += total * share * shapeDelta(shape, kind.y, p, v, h, a, b, c, u,
                                                         normal, hold.top);
-                hold.bound = 1.0;
+                // The places' shares sum to whole with no field in the mix.
+                placed += share;
                 if (leads) hold.normal = normal;
                 touched = true;
             }
+            hold.bound = max(hold.bound, saturate(placed));
             if (touched) {
                 hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }
