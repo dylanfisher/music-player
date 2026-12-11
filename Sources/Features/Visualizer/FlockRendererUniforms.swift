@@ -171,7 +171,7 @@ extension FlockRenderer {
         cameraFloor.follow(flockReach, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
         let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
-        let outside = (1 - shape.within) * (1 - takeover) * (1 - organic.follow)
+        let outside = CameraFloor.outside(shape, organic: organic)
         let floored = cameraFloor.distance(
             framed.distance, fieldOfView: t.float(.fieldOfView), outside: outside,
             fill: cameraFloor.fill(nearer: shownBody.nearer, calm: ambience.calm))

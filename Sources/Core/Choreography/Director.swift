@@ -888,7 +888,6 @@ package struct Director {
                 holding: holdsLook, hardness: shown.hardness, calm: shown.calm),
             rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
-        stepDropMove(&direction, base: base, dt: dt, beat: beat)
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue
         direction.color = colorist.step(
@@ -904,6 +903,7 @@ package struct Director {
             surge: contrastFrame.surge)
         direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
+        stepDropMove(&direction, base: base, dt: dt, beat: beat)
         return direction
     }
 }

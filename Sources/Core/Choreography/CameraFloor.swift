@@ -4,7 +4,8 @@ import Foundation
 /// reach, as the GPU last measured it, fits in the frame's height with black around it, so a
 /// spread flock draws as a form and not as grain from edge to edge with the camera inside it.
 /// A formation seen from inside the flock (the tunnel, a takeover) lowers the floor by how much
-/// of the look it is; the inside move alone doesn't.
+/// of the look it is, as a drop's compression does as the camera closes in; the inside move
+/// alone doesn't.
 package struct CameraFloor: Equatable {
     /// The share of the flock's light inside its reach.
     static let reachShare: Float = 0.8
@@ -114,6 +115,14 @@ package struct CameraFloor: Equatable {
     package static func least(reach: Float, fieldOfView: Float, fill: Float? = nil) -> Float {
         let angle = atan((fill ?? Self.fill) * tan(fieldOfView / 2))
         return reach / sin(angle)
+    }
+
+    /// How much a look of `shape` and `organic`'s views keep the camera outside the flock, 0
+    /// to 1: all but as far as the formation is seen from inside (`LookShape.within`, which a
+    /// drop's compression raises as it closes in), a takeover zooms into its field or a field
+    /// form's view stands in its radii.
+    package static func outside(_ shape: LookShape, organic: ShapeOrganic.Frame) -> Float {
+        (1 - shape.within) * (1 - shape.takeover) * (1 - organic.follow)
     }
 
     /// `distance`, raised toward the floor for the eased reach by `outside`, 0 to 1: how much

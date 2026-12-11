@@ -34,10 +34,20 @@ struct DropMoves {
     static let spreadLook: Float = 0.5
     static let compressSpread: Float = 1.5
     static let cutFromDense: Float = 0.5
-    /// How much of the frame's half height a compression's sphere takes as the camera closes
-    /// in on it: over 1, so the mass runs past the frame's edges. The camera floor, which
-    /// follows the flock's measured reach, holds it back as far as the reach still needs.
+    /// How much of a 16:9 frame's half width a compression's sphere takes as the camera closes
+    /// in on it, the frame's aspect, and the beats the camera eases back out over once it lets
+    /// go. Over 1, so the mass runs past every edge of the widest frame.
     static let compressFill: Float = 1.2
+    static let frameAspect: Float = 16 / 9
+    static let releaseBeats: Float = 1
+
+    /// The camera's distance from the flock's center at which a compression's sphere takes
+    /// `compressFill` of the frame's half width, through a vertical field of view
+    /// `fieldOfView`.
+    static func compressDistance(fieldOfView: Float) -> Float {
+        let half = compressFill * frameAspect * tan(fieldOfView / 2)
+        return MacroEvents.sphereRadius / sin(atan(half))
+    }
 
     /// What the weights read of the moment a drop fires.
     struct Moment {
@@ -62,7 +72,8 @@ struct DropMoves {
     private(set) var count = 0
     /// The clock's beat the bounded zoom's takeover started on, nil with none running.
     var zoomFrom: Int?
-    /// How far the camera has closed in on a compression, 0 to 1, eased.
+    /// How far the camera has closed in on a compression, 0 to 1: the sphere's pull as it
+    /// gathers and holds, then eased back out.
     var closing: Float = 0
 
     init(seed: UInt32) {
@@ -143,6 +154,9 @@ extension Director {
                 dropSoon: next.map { $0.seconds - drop.seconds < room ?? 0 } == true,
                 gathering: macro.gathersIntoDrop))
         note("\(drop.description): drop move \(move.rawValue)")
+        // A plan made again mid-track can bring a drop inside a compression's hold: its move
+        // takes the frame, so the compression lets go, as at its hold's end.
+        if move != .compress, macro.isCompressing { note(macro.letGo()) }
         switch move {
         case .zoom:
             changeLook(.burst, over: seconds, base: base, takeover: true)
@@ -157,23 +171,29 @@ extension Director {
         }
     }
 
-    /// A drop's move in a step's `direction`, after the camera's cuts, over `dt` of a beat
-    /// `beat` long: the camera closing in on a compression as its sphere gathers, so the mass
-    /// fills the frame, and easing back out over a bar once it lets go, so the flock bursts
-    /// out past the frame's edges, a field form's treatment giving way to it meanwhile.
+    /// A drop's move in a step's finished `direction`, over `dt` of a beat `beat` long: the
+    /// camera closing in on a compression with its sphere's pull, so the mass overfills the
+    /// frame, the camera floor giving way to it, and easing back out over
+    /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile.
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
-        let compressing: Float = macro.isCompressing ? 1 : 0
-        let closing = dropMoves.closing
-        let ease = compressing > closing ? beat : Float(Self.barBeats) * beat
-        dropMoves.closing += (compressing - closing) * SongCues.share(dt, ease)
+        if macro.isCompressing {
+            dropMoves.closing = direction.macro.weight
+        } else {
+            dropMoves.closing -=
+                dropMoves.closing * SongCues.share(dt, DropMoves.releaseBeats * beat)
+        }
         if dropMoves.closing > 0.001 {
-            let half = tan(direction.fieldOfView / 2)
-            let wanted = MacroEvents.sphereRadius / sin(atan(DropMoves.compressFill * half))
+            let wanted = DropMoves.compressDistance(fieldOfView: direction.fieldOfView)
             let now = CameraFraming.distance(of: direction, base: base)
             let nearer = min(wanted / max(now, 1e-3), 1)
             direction.camera.distance *= 1 + (nearer - 1) * dropMoves.closing
+            // The floor frames the flock's reach as the GPU measured it, eased over seconds,
+            // so it would hold the camera back to the spread flock's; it gives way as the
+            // formations seen from inside make it.
+            let within = direction.look.shape.within
+            direction.look.shape.within = within + (1 - within) * dropMoves.closing
             // A shape lights the particles it holds, or a field form the flock it doesn't, for
             // a share of the flock spread over it, and the sphere holds all of it: two stills
             // drew it dim. The look's shapes give way while it is compressed, and come back

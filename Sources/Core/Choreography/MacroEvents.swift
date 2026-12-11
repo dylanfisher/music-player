@@ -296,6 +296,13 @@ package struct MacroEvents {
         return "macro-event: \(kind.name), compressed for the drop"
     }
 
+    /// Lets a drop's compression go now, as its hold's end does: over `letGoSeconds`, with no
+    /// burst. Returns the note.
+    mutating func letGo() -> String {
+        (active, letting) = (false, true)
+        return "macro-event: \(kind.name), let go for the next drop"
+    }
+
     private static func pick(_ roll: Float, among kinds: [Kind]) -> Kind {
         kinds[min(Int(roll * Float(kinds.count)), kinds.count - 1)]
     }

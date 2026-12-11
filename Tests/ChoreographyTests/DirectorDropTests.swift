@@ -233,8 +233,20 @@ import Testing
         /// The burst and the bar accent's shock this step.
         var burst: Float
         var shock: Float
-        /// The camera's distance before its floor.
+        /// The camera's distance before its floor, and after it as the renderer floors it, for
+        /// a flock whose measured reach is `reach(macro:)`.
         var distance: Float
+        var floored: Float
+        var fieldOfView: Float
+    }
+
+    /// The reach the GPU would measure of a flock pulled `macro` of the way from the whole
+    /// sphere into a macro-event's sphere, even through each: the radius holding
+    /// `CameraFloor.reachShare` of it.
+    static func reach(macro: Float) -> Float {
+        let whole = FlockSpace.sphereRadius
+        let radius = whole + (MacroEvents.sphereRadius - whole) * macro
+        return radius * cbrt(CameraFloor.reachShare)
     }
 
     /// `map`'s largest drop at 10 s, played from `lead` seconds before it with the first seed
@@ -250,7 +262,7 @@ import Testing
     static func seeded(
         _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
         lead: Double = 2, after: UInt32 = 0, beats: Double = 12
-    ) throws -> (frames: [After], seed: UInt32) {
+    ) throws -> (frames: [After], seed: UInt32, director: Director, time: Double) {
         let fps = 20.0
         for seed in after + 1...after + 30 {
             var director = DirectorPhraseTests.director(map, seed: seed, at: 10 - lead)
@@ -260,11 +272,20 @@ import Testing
             }
             var frames: [After] = []
             var burst: Double?
-            for index in 1...Int((lead + beats * beat + 1) * fps) {
+            var floor = CameraFloor()
+            let steps = Int((lead + beats * beat + 1) * fps)
+            for index in 1...steps {
                 let time = 10 - lead + Double(index) / fps
                 let direction = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                     base: TuningValues(), position: time)
+                floor.follow(Self.reach(macro: direction.macro.weight), dt: Float(1 / fps))
+                let distance = CameraFraming.distance(of: direction, base: TuningValues())
+                let floored = floor.distance(
+                    distance, fieldOfView: direction.fieldOfView,
+                    outside: CameraFloor.outside(
+                        direction.look.shape, organic: direction.shapeOrganic),
+                    fill: floor.fill(nearer: direction.body.nearer, calm: direction.ambience.calm))
                 if burst == nil, direction.burst > 0 {
                     burst = time
                     if director.dropMoves.last != move { break }
@@ -276,9 +297,10 @@ import Testing
                         look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight,
                         burst: direction.burst, shock: direction.shock,
-                        distance: CameraFraming.distance(of: direction, base: TuningValues())))
+                        distance: distance, floored: floored,
+                        fieldOfView: direction.fieldOfView))
             }
-            if !frames.isEmpty { return (frames, seed) }
+            if !frames.isEmpty { return (frames, seed, director, 10 - lead + Double(steps) / fps) }
         }
         throw DropError.noSeed(move)
     }
@@ -318,7 +340,7 @@ import Testing
     @Test func theDropsZoomIsGoneWithinABarOntoADenseLook() throws {
         var after: UInt32 = 0
         for _ in 0..<3 {
-            let (frames, seed) = try Self.seeded(.zoom, lead: 1, after: after, beats: 5)
+            let (frames, seed, _, _) = try Self.seeded(.zoom, lead: 1, after: after, beats: 5)
             after = seed
             #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
             let gone = frames.filter {
@@ -345,6 +367,39 @@ import Testing
         let last = try #require(frames.last)
         let nearest = held.map(\.distance).max() ?? 0
         #expect(last.distance > 1.5 * nearest, "\(nearest) to \(last.distance)")
+    }
+
+    /// Through a compression's hold, from a beat after the drop to its release, the camera as
+    /// the renderer floors it stands where the sphere runs past both sides of a 16:9 frame:
+    /// the floor, which follows the spread flock's reach over seconds, gives way to it.
+    @Test func aCompressionsSphereOverfillsTheFrameThroughTheFloor() throws {
+        let held = try Self.played(.compress, beats: 9).filter {
+            $0.since >= Self.beat + 0.05 && $0.since <= 8 * Self.beat - 0.05
+        }
+        try #require(!held.isEmpty)
+        for frame in held {
+            let halfWidth = atan(DropMoves.frameAspect * tan(frame.fieldOfView / 2))
+            let sphere = asin(min(MacroEvents.sphereRadius / frame.floored, 1))
+            #expect(sphere > halfWidth, "\(frame.since) s: \(frame.floored)")
+        }
+    }
+
+    /// A drop whose move isn't a compression, come inside a compression's hold, lets it go, so
+    /// the new look's shapes and the camera aren't held until the hold's end.
+    @Test func aDropInsideACompressionsHoldLetsItGo() throws {
+        var (_, _, director, time) = try Self.seeded(.compress, beats: 3)
+        try #require(director.macro.isCompressing && director.dropMoves.closing > 0.9)
+        director.playDrop(
+            SongPlan.Event(kind: .drop(rank: 2), seconds: time, section: 99, size: 1),
+            over: 0, base: TuningValues())
+        #expect(director.dropMoves.last != .compress && !director.macro.isCompressing)
+        for _ in 1...Int(2 * Self.beat * 20) {
+            time += 0.05
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                base: TuningValues(), position: time)
+        }
+        #expect(director.dropMoves.closing < 0.2, "\(director.dropMoves.closing)")
     }
 
     /// A look's shapes and a field form's treatment, which light the flock as spread over
