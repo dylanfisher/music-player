@@ -302,12 +302,19 @@ power), the slower of the owner's two Macs, so builders keep this Mac's GPU.
   0.12 ms (1.5%) apart, 0.03 ms on average.
 - **The keep threshold.** An experiment is kept when it takes at least 0.2 ms, or 2% where that
   is more, off the mean GPU frame of the rows it aims at, in three runs each side, and the
-  ratchet passes.
+  ratchet passes. From the sixth round, also when it takes at least 0.2 ms off their p95 or
+  worst frame, with the mean no worse and no other row's p95 worse past the noise: at 120 Hz
+  a frame over 8.33 ms is a frame missed whatever the mean, and the sort's frame, every 16th,
+  sets the p95.
 - **The ratchet.** `FlockPerfRatchet`, run only with `VISUALIZER_PERF_RATCHET` set (`1` checks,
   `record` records), draws the lane's matrix and fails when a row's mean GPU frame is more than
   3% (at least 0.15 ms) over its row in `Tests/VisualizerTests/Fixtures/perf-lane.tsv` for the
-  Mac's `hw.model`; a model with no rows fails. A gain past the margin prints how to record it
-  again. It isn't part of `./scripts/check`: it needs a quiet GPU.
+  Mac's `hw.model`, or its p95 more than 5% (at least 0.3 ms) over; a model with no rows fails.
+  A gain past the margin prints how to record it again. It isn't part of `./scripts/check`:
+  it needs a quiet GPU.
+- **The picture.** `FlockPerfPicture`, run with `VISUALIZER_PERF_PICTURE=<label>`, writes
+  digests of what each state draws and of the particles' buffers, so a change meant to leave
+  the picture alone is checked against its base to the bit.
 
 The baseline on mbp2021 at 2M, ms, the means of three runs (each pass timed alone, the frame's
 spread across the runs; CPU is the debug build's encoding):
@@ -899,6 +906,87 @@ calm -0.47, -0.33; burst -0.14, -0.17; takeover within noise, -0.22; lightning -
 app's extended-linear Display P3 drawable, and the tone path takes the same branches at any
 headroom over `sdrHeadroomEnd`. What HDR adds is the WindowServer's compositing, outside the
 app's command buffers, so the lane has no HDR state.
+
+### The lane's sixth round: the frame the sort runs in (2026-12-10)
+
+**The baseline, with its p95.** The matrix now draws two more states, shape (a torus knot
+held over hard music, the director off) and landscape (the spectrum landscape), which run the
+steer kernel with the shapes' code (576 threads a group) and with the audio-reactive kinds'
+(448). Its table counts each row's frames over 8.33 ms. Three runs at 01962b1b, mbp2021's load
+0.9 to 2.6 with its virtual machine running: the means at most 0.18 ms apart but in one calm
+run that was 0.3 ms slow throughout, the p95s at most 0.18 (2.4%). The ratchet records both
+now. Against the fixture last written by 02897764, four rows were slower than its 3%: burst,
+0.36 ms at both sizes; hard at 5120×2880, 6.41 to 6.65 and 6.70 ms; lightning at 5120×2880,
+6.41 to 6.75 and 6.84; and lightning at 3456×2234, 5.96 to 6.09 and 6.11, within the 3% but
+not the noise. The new fixture takes those figures in, and what made them slower is not
+measured. Bisecting the visualizer commits between 02897764 and 01962b1b on mbp2021 heads
+the lane's backlog.
+
+The p95 was the sort's frame. The sort ran every 16th step, 6% of the frames, and took 1.65 to
+2.7 ms on its frame. GPU ms at 3456×2234 and 5120×2880, the three runs; the frames over 8.33 ms
+are from the three base runs of the experiment below, 720 frames a row:
+
+| State | Mean | p95 | Worst | Frames over 8.33 |
+|---|---|---|---|---|
+| hard | 6.01, 6.65 | 7.15, 7.85 | 7.55, 8.10 | 0, 0 |
+| calm | 5.72, 7.02 | 6.97, 8.28 | 7.58, 8.42 | 0, 18 |
+| burst | 6.59, 7.48 | 8.37, 9.21 | 9.10, 9.68 | 39, 45 |
+| takeover | 5.27, 6.11 | 6.95, 7.78 | 7.16, 7.96 | 0, 0 |
+| lightning | 6.09, 6.75 | 7.29, 7.98 | 7.72, 8.30 | 0, 0 |
+| macro | 4.74, 5.16 | 5.90, 6.26 | 6.05, 6.40 | 0, 0 |
+| shape | 5.63, 6.31 | 7.07, 7.75 | 7.32, 7.92 | 0, 0 |
+| landscape | 6.14, 6.75 | 7.63, 8.26 | 7.83, 8.36 | 0, 10 |
+
+**Kept: the sort over two frames.** The step before a sort now ends, after the steer, by
+ranking the particles where it left them: each one's cell and its place among the cell's,
+from the count's atomic, and where each cell starts. The sort's step begins by moving each
+particle to its place, with no atomics. Nothing moves a particle between the two, so the
+sort is the one it was; and should something move one, the places still make a permutation.
+The sort's step also leaves the previous positions where they are, since its steer writes
+each drawn one anew from the position; a step of zero, which keeps the last streaks, still
+moves them, and so does a step that isn't a number, as the steer reads it. The move holds
+each place inside the buffers, so ranks left by a frame whose commands failed can't write
+past them; the ranks are marked ready on the CPU when they're encoded, before the GPU runs.
+`aSortedFlockStepsAndDrawsAsAnUnsortedOne` now ends on steps of zero and fails if they don't,
+and cuts the count on a sort's step after its ranks, which fails if the sort uses them. The
+lane's picture digests are the same to the bit as before it.
+
+When the count changes between the two steps, the sort's step ranks and moves in one frame,
+the old 1.65 to 2.7 ms. Short of turning halving off, the count changes only when frames that
+run late halve it, so this fallback lands where frames are already late, and it wastes the
+ranks of the step before too.
+
+Against the base, three runs a side, the rows' p95 fell 0.29 to 0.70 ms and the means stayed
+within the noise. Burst at 3456×2234 went from 39 frames over 8.33 ms in 720 to 3. Burst at
+5120×2880 still misses 45 in 720: its frames are 7.4 ms and its sort's two halves 1.0 to 1.2.
+
+| State | p95 before | after | Worst before | after |
+|---|---|---|---|---|
+| hard | 7.27, 7.86 | 6.81, 7.49 | 8.31, 8.03 | 7.16, 7.71 |
+| calm | 6.93, 8.28 | 6.28, 7.69 | 7.90, 8.84 | 6.40, 7.87 |
+| burst | 8.38, 9.20 | 7.71, 8.58 | 9.08, 9.66 | 8.60, 9.04 |
+| takeover | 7.04, 7.76 | 6.38, 7.10 | 7.66, 7.90 | 7.29, 7.28 |
+| lightning | 7.28, 7.98 | 6.95, 7.62 | 7.74, 8.18 | 7.81, 7.83 |
+| macro | 5.89, 6.28 | 5.60, 5.88 | 6.09, 6.44 | 6.26, 6.04 |
+| shape | 7.01, 7.75 | 6.50, 7.20 | 7.21, 7.91 | 7.11, 7.74 |
+| landscape | 7.63, 8.25 | 6.99, 7.55 | 7.77, 8.41 | 7.69, 7.76 |
+
+Moved onto the phase branch's later tip, where the nova's fixes (eb6af7ba, a0b6d593) change
+what the director picks and how the nova's shell draws, the base's rows moved past the noise:
+hard 0.55 ms slower at 3456×2234 and 0.17 at 5120×2880, lightning 0.57 and 0.14, burst 0.31
+faster at 3456×2234. The fixture was recorded again there, the sort still in one frame, in a
+commit of its own; which of the two commits moved which row is not measured. Against that base,
+three runs a side, the split sort took 0.19 to 0.69 ms off every row's p95 but hard at 3456×2234,
+within the noise, with the means within the noise, and the fixture after it takes its p95s and
+keeps the base's means. Holding each place inside the buffers costs nothing measured: with and
+without it the rows agree within 0.05 ms.
+
+On the way:
+- Ranking at the start of the step before, not its end, left the places a step old by the
+  sort. The means were 0.05 to 0.14 ms slower, macro's splat most, its fast spring having moved
+  particles to other cells.
+- Clearing the counts with a blit between the frame's compute passes made the first frame that
+  ranked after the warm-up 3 ms longer, once a run. The counts are now cleared by a kernel.
 
 ## Consequences
 
