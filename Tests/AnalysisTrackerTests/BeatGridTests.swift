@@ -21,17 +21,26 @@ import Testing
     }
 
     /// Drum and bass: a kick on 1 and the "and" of 2, a snare on 2 and 4, at 174: the low band
-    /// alone keeps 87, the felt pulse, and the snare halfway between its beats says 174.
-    @Test func drumAndBassIsFeltAtHalfItsTempo() throws {
+    /// alone keeps 87, the felt pulse, and the snare halfway between its beats says 174. A
+    /// snare all crack, under a kick on 1 and 3, says so in the highs alone, with no kick a
+    /// quarter of a felt beat off (Full Force, corpus track 28).
+    @Test(arguments: [false, true])
+    func drumAndBassIsFeltAtHalfItsTempo(crackOnly: Bool) throws {
         let bpm = 174.0
         var audio = SongAudio(seconds: Self.seconds)
-        audio.drums(bars: 0..<12, bpm: bpm, kick: [0, 6], snare: [], hat: [2, 6, 10, 14])
-        // A snare with no body under the mids, as a bright drum and bass snare has.
+        audio.drums(
+            bars: 0..<12, bpm: bpm, kick: crackOnly ? [0, 8] : [0, 6], snare: [],
+            hat: [2, 6, 10, 14])
+        // A snare with no body under the mids, as a bright drum and bass snare has; or only
+        // its noise, differenced so it has no mids either.
         var random = SplitMix64(seed: 5)
         for bar in 0..<12 {
             for step in [4, 12] {
+                var last = 0.0
                 audio.add(at: Double(bar * 16 + step) * 60 / bpm / 4, length: 0.15) { t in
                     let noise = Double.random(in: -1...1, using: &random)
+                    defer { last = noise }
+                    if crackOnly { return 0.4 * exp(-t / 0.05) * (noise - last) / 2 }
                     return 0.4 * exp(-t / 0.05) * (0.5 * noise + 0.5 * sin(2 * .pi * 450 * t))
                 }
             }
@@ -145,6 +154,57 @@ import Testing
             for step in stride(from: 0, to: 16, by: 2) {
                 audio.stab(at: Double(bar * 16 + step) * 15 / bpm, gain: 0.3)
             }
+        }
+        let found = audio.beats
+        let tempo = try #require(found.tempo, "\(Self.describe(found))")
+        #expect(abs(tempo.bpm - bpm) < 0.5, "\(Self.describe(found))")
+        #expect(found.doubledByMids < BeatGrid.doublingConfidence / 2, "\(Self.describe(found))")
+    }
+
+    /// Drum and bass after the end of a track whose loud crack falls on the felt beats, as a
+    /// DJ mix runs one into the next (Full Force after Chubrub, corpus tracks 27 and 28): over
+    /// the whole grid the outgoing cracks weigh the beats nearly as much as the snares weigh
+    /// the places halfway, but most of the track's windows say 174. It keeps 48 s, three
+    /// windows of the doubling.
+    @Test func drumAndBassAfterAMixIsDoubled() throws {
+        let bpm = 174.0
+        let seconds = 48.0
+        var audio = SongAudio(seconds: seconds)
+        let bars = Int(seconds / (240 / bpm))
+        // The outgoing track's kick is quiet under its crack.
+        audio.drums(
+            bars: 0..<12, bpm: bpm, kick: [0, 8], snare: [], hat: [2, 6, 10, 14], kickGain: 0.15)
+        audio.drums(bars: 12..<bars, bpm: bpm, kick: [0, 8], snare: [], hat: [2, 6, 10, 14])
+        var random = SplitMix64(seed: 5)
+        for bar in 0..<bars {
+            for step in bar < 12 ? [0, 8] : [4, 12] {
+                var last = 0.0
+                let gain = bar < 12 ? 1.0 : 0.4
+                audio.add(at: Double(bar * 16 + step) * 60 / bpm / 4, length: 0.15) { t in
+                    let noise = Double.random(in: -1...1, using: &random)
+                    defer { last = noise }
+                    return gain * exp(-t / 0.05) * (noise - last) / 2
+                }
+            }
+        }
+        let found = audio.beats
+        let tempo = try #require(found.tempo, "\(Self.describe(found))")
+        #expect(abs(tempo.bpm - bpm) < 0.5, "\(Self.describe(found))")
+    }
+
+    /// Hip-hop at 80, a kick on 1 and 3 and a softer one on the "and" of 2 and 4, a snare on 2
+    /// and 4, hats on the 8ths: read from the softer kicks, the snares fall halfway between
+    /// the beats on every beat, as a drum and bass snare does (Gangsta's Paradise, corpus
+    /// track 09), but the beats hold the stronger kicks, so the tempo is 80.
+    @Test func hipHopReadFromItsOffbeatKicksIsNotDoubled() throws {
+        let bpm = 80.0
+        var audio = SongAudio(seconds: Self.seconds)
+        let bars = Int(Self.seconds / (240 / bpm))
+        audio.drums(
+            bars: 0..<bars, bpm: bpm, kick: [0, 8], snare: [4, 12],
+            hat: [0, 2, 4, 6, 8, 10, 12, 14], snareGain: 0.6)
+        for bar in 0..<bars {
+            for step in [6, 14] { audio.kick(at: Double(bar * 16 + step) * 15 / bpm, gain: 0.3) }
         }
         let found = audio.beats
         let tempo = try #require(found.tempo, "\(Self.describe(found))")

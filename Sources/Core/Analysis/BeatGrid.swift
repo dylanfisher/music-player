@@ -99,7 +99,8 @@ package struct BeatGrid: Sendable, Equatable, Codable {
         /// say so, or where there is no felt grid the low and mid peaks' together; nil when
         /// none keeps a steady beat.
         var tempo: BeatGrid?
-        /// How sure the mids are that the tempo is twice the felt grid's, 0 to 1.
+        /// How sure the snares, in the mids or the highs, are that the tempo is twice the felt
+        /// grid's, 0 to 1.
         var doubledByMids: Float
     }
 
@@ -111,11 +112,12 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     /// The mids settle the tempo's half and double time (ADR 0274): a drum and bass kick falls
     /// on 1 and the "and" of 2, so the low band alone keeps half the tempo, while its snare on
     /// 2 and 4 falls halfway between the low band's beats. Where the felt grid's double is in
-    /// range and the mids' peaks fill the places halfway between its beats, as a backbeat
-    /// does, the tempo is the double. Where the low band keeps no grid, as a 2-step's kick
+    /// range and the snare's peaks, in the mids or the highs, fill the places halfway between
+    /// its beats, as a backbeat does, the tempo is the double. Where the low band keeps no grid, as a 2-step's kick
     /// that skips beats 2 and 4 doesn't, the low and mid peaks together are fitted.
     static func find(
-        lowFlux: [Float], midFlux: [Float], firstSeconds: Double, hopSeconds: Double
+        lowFlux: [Float], midFlux: [Float], highFlux: [Float], firstSeconds: Double,
+        hopSeconds: Double
     ) -> Found {
         let low = peaks(lowFlux, firstSeconds: firstSeconds, hopSeconds: hopSeconds)
         let mid = peaks(midFlux, firstSeconds: firstSeconds, hopSeconds: hopSeconds)
@@ -124,7 +126,10 @@ package struct BeatGrid: Sendable, Equatable, Codable {
             let grid = fitted(low.times, beatSeconds: beat.seconds, anchor: beat.anchor)
         {
             let snares = own(mid, against: low)
-            let doubled = midsDouble(low: low, mid: snares, grid: grid)
+            let high = peaks(highFlux, firstSeconds: firstSeconds, hopSeconds: hopSeconds)
+            let doubled = doubling(
+                low: low, kicks: own(low, against: mid), mids: snares,
+                highs: own(high, against: low), grid: grid)
             if doubled.confidence >= doublingConfidence,
                 let faster = fitted(
                     (low.times + snares.times).sorted(),
@@ -145,10 +150,11 @@ package struct BeatGrid: Sendable, Equatable, Codable {
 
     /// The doubling's confidence from which the grid takes it.
     static let doublingConfidence: Float = 0.5
-    /// The share of a grid's beats with a mid peak halfway to the next, and how strong those
-    /// peaks are against the mid peaks on the beats, that go from no evidence of a double to
-    /// sure evidence. A backbeat stands over what falls on the beats; offbeat chords or keys
-    /// on every 8th don't.
+    /// The share of a grid's beats with a snare's peak halfway to the next, and the weight of
+    /// those peaks against that of the peaks on the beats, summed, that go from no evidence of
+    /// a double to sure evidence. A backbeat stands over what falls on the beats; offbeat
+    /// chords or keys on every 8th don't. Sums, not means: hats on every 8th add soft peaks
+    /// to both places, which pull a mean on the beats up toward the snares' own.
     static let halfwayCoverage: ClosedRange<Float> = 0.35...0.75
     static let halfwayStrength: ClosedRange<Float> = 1.2...2
     /// The share of the low peaks' weight a quarter of a beat off the grid's beats, the kick on
@@ -156,21 +162,54 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     /// evidence.
     static let quarterKicks: ClosedRange<Float> = 0.1...0.3
 
+    /// The windows, in beats of the felt grid, the doubling is judged in, and how far apart
+    /// they start.
+    static let doublingWindowBeats = 32
+    static let doublingStepBeats = 16
+
+    /// How sure the snares are that the beat is twice `grid`'s, and where the faster beats
+    /// fall: `midsDouble`'s reading in windows of the grid, the middle window's confidence and
+    /// the surest window's start. A DJ mix runs one track into the next, whose drums sit
+    /// otherwise on the grid until the first fades, and a fold of the whole grid blurs both,
+    /// so most windows must say so.
+    static func doubling(
+        low: (times: [Double], strengths: [Float]), kicks: (times: [Double], strengths: [Float]),
+        mids: (times: [Double], strengths: [Float]), highs: (times: [Double], strengths: [Float]),
+        grid: BeatGrid
+    ) -> (confidence: Float, anchor: Double) {
+        var readings: [(confidence: Float, anchor: Double)] = []
+        var first = 0
+        repeat {
+            var window = grid
+            window.firstSeconds = grid.seconds(ofBeat: first)
+            window.count = min(doublingWindowBeats, grid.count - first)
+            readings.append(
+                midsDouble(low: low, kicks: kicks, mids: mids, highs: highs, grid: window))
+            first += doublingStepBeats
+        } while first + doublingWindowBeats <= grid.count
+        let sorted = readings.map(\.confidence).sorted()
+        let surest = readings.max { $0.confidence < $1.confidence }!
+        return (sorted[(sorted.count - 1) / 2], surest.anchor)
+    }
+
     /// The parts of a beat the low peaks are folded into, to find where in `grid`'s beat the
     /// faster beat starts, and the share of the strongest part's weight a part needs to be tried.
     static let foldParts = 8
     static let triedPart = 0.5
 
-    /// How sure the mids are that the beat is twice `grid`'s, and where the faster beats fall:
-    /// 0 when its double is past the fastest tempo, when the places halfway between its beats
-    /// hold few mid peaks or none clearly stronger than those on the beats, as a backbeat of
-    /// the double would be, or when no kick falls a quarter of a beat off, on the double's "and"
-    /// of 2. Timing alone can't tell a snare on 2 and 4 of the double from a reggae skank on
-    /// every offbeat: the kick tells them apart. The low band's grid can sit on any of its
-    /// kicks, as on the "and" of 2 of a drum and bass bar, so each part of the beat the low
+    /// How sure the snares are that the beat is twice `grid`'s, and where the faster beats
+    /// fall: 0 when its double is past the fastest tempo, or when the places halfway between
+    /// its beats hold few of the mid or high peaks (less the kick's), or none that outweigh
+    /// those on the beats, as a backbeat of the double would. Timing alone can't tell a snare
+    /// on 2 and 4 of the double from a reggae skank or a stab on every offbeat, which are mids:
+    /// a reading of the mids also needs a kick a quarter of a beat off, on the double's "and"
+    /// of 2. A snare's crack is in the highs, where a chord's notes aren't, so a reading of the
+    /// highs needs no such kick, as under a drum and bass kick on 1 and 3. The low band's grid
+    /// can sit on any of its kicks, as on the "and" of 2, so each part of the beat the low
     /// peaks gather on is tried as the beat.
     static func midsDouble(
-        low: (times: [Double], strengths: [Float]), mid: (times: [Double], strengths: [Float]),
+        low: (times: [Double], strengths: [Float]), kicks: (times: [Double], strengths: [Float]),
+        mids: (times: [Double], strengths: [Float]), highs: (times: [Double], strengths: [Float]),
         grid: BeatGrid
     ) -> (confidence: Float, anchor: Double) {
         guard grid.beatSeconds / 2 >= shortestBeat * 0.98, grid.count >= minimumOnBeat else {
@@ -181,32 +220,25 @@ package struct BeatGrid: Sendable, Equatable, Codable {
             let beats = (time - grid.firstSeconds) / grid.beatSeconds
             return beats - beats.rounded(.down)
         }
-        var lowFold = [Double](repeating: 0, count: foldParts)
-        for (time, strength) in zip(low.times, low.strengths)
-        where time >= grid.firstSeconds && time <= last {
-            lowFold[Int((phase(time) * Double(foldParts)).rounded()) % foldParts] += Double(
-                strength)
+        func folded(_ peaks: (times: [Double], strengths: [Float])) -> [Double] {
+            var fold = [Double](repeating: 0, count: foldParts)
+            for (time, strength) in zip(peaks.times, peaks.strengths)
+            where time >= grid.firstSeconds && time <= last {
+                fold[Int((phase(time) * Double(foldParts)).rounded()) % foldParts] += Double(
+                    strength)
+            }
+            return fold
         }
+        let lowFold = folded(low)
+        let kickFold = folded(kicks)
         let strongest = lowFold.max() ?? 0
         var best: (confidence: Float, anchor: Double) = (0, grid.firstSeconds)
         for part in 0..<foldParts where strongest > 0 && lowFold[part] >= triedPart * strongest {
+            // A beat holds more kick than the place halfway to the next, where a backbeat's
+            // snare falls: otherwise the start is a hip-hop beat's offbeat, and its kicks on
+            // the beat would read as a drum and bass snare's place.
+            guard kickFold[part] >= kickFold[(part + foldParts / 2) % foldParts] else { continue }
             let start = Double(part) / Double(foldParts)
-            var on: [Float] = []
-            var halfway: [Float] = []
-            for (time, strength) in zip(mid.times, mid.strengths)
-            where time >= grid.firstSeconds && time <= last {
-                var offset = phase(time) - start
-                if offset < 0 { offset += 1 }
-                if min(offset, 1 - offset) < matchShare {
-                    on.append(strength)
-                } else if abs(offset - 0.5) < matchShare {
-                    halfway.append(strength)
-                }
-            }
-            guard !halfway.isEmpty else { continue }
-            let coverage = Float(halfway.count) / Float(grid.count)
-            let mean = { (values: [Float]) in values.reduce(0, +) / Float(max(values.count, 1)) }
-            let ratio = on.isEmpty ? halfwayStrength.upperBound : mean(halfway) / mean(on)
             var quarter = 0.0
             var lowTotal = 0.0
             for (index, weight) in lowFold.enumerated() {
@@ -217,10 +249,30 @@ package struct BeatGrid: Sendable, Equatable, Codable {
                     quarter += weight
                 }
             }
-            let confidence =
-                SongCharacter.smooth(coverage, halfwayCoverage)
-                * SongCharacter.smooth(ratio, halfwayStrength)
-                * SongCharacter.smooth(Float(quarter / max(lowTotal, 1e-9)), quarterKicks)
+            let kicked = SongCharacter.smooth(Float(quarter / max(lowTotal, 1e-9)), quarterKicks)
+            var confidence: Float = 0
+            for (hits, needsKicks) in [(mids, true), (highs, false)] {
+                var on: Float = 0
+                var halfway: Float = 0
+                var count = 0
+                for (time, strength) in zip(hits.times, hits.strengths)
+                where time >= grid.firstSeconds && time <= last {
+                    var offset = phase(time) - start
+                    if offset < 0 { offset += 1 }
+                    if min(offset, 1 - offset) < matchShare {
+                        on += strength
+                    } else if abs(offset - 0.5) < matchShare {
+                        halfway += strength
+                        count += 1
+                    }
+                }
+                let ratio = on > 0 ? halfway / on : (halfway > 0 ? halfwayStrength.upperBound : 0)
+                let coverage = Float(count) / Float(grid.count)
+                let band =
+                    SongCharacter.smooth(coverage, halfwayCoverage)
+                    * SongCharacter.smooth(ratio, halfwayStrength) * (needsKicks ? kicked : 1)
+                confidence = max(confidence, band)
+            }
             if confidence > best.confidence {
                 best = (confidence, grid.firstSeconds + start * grid.beatSeconds)
             }

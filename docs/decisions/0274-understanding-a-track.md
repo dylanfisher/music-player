@@ -258,22 +258,56 @@ felt grid is the low band's, fitted as before; it is the map's `beats`, so a dru
 track still reads at the pulse its bass and kick are felt at (87.5 on Chubrub), and no
 timeline figure moves. The tempo grid is the bars' (`DeepMap.Bars.grid`): the felt grid, its
 double, or, where the low band keeps no grid, the low and mid peaks fitted together. The double
-needs three things of the snares (mid peaks less the kick's): they fall halfway between the
-felt beats for 35 to 75% of them, they stand 1.2 to 2 times over the mid peaks on the beats, as
-a backbeat does, and 10 to 30% of the low peaks' weight falls a quarter beat off, the kick on
-the "and" of 2 of the doubled bar. Their product is `doubledByMids`; from 0.5 the bars double.
-Timing alone doubled a one-drop under an offbeat skank and a four-on-the-floor or boom-bap at
-76 with an offbeat stab (`doubledByMids` 1.00, before the backbeat and kick terms), and 80 BPM
-hip-hop under 8th-note keys to 160 (0.92); now none doubles. The fallback never doubles: it is
-fitted at whatever tempo the peaks together give.
+is read from the snares, the mid peaks less the kick's and, apart, the high peaks less the
+kick's, in windows of 32 felt beats 16 apart. In each window, each place in the felt beat where
+the low peaks gather is tried as the doubled bar's first beat, as long as it holds at least
+the kick that the place half a beat on does. There the snares must fall halfway between the
+felt beats for 35 to 75% of them, and their weight there, summed, must stand 1.2 to 2 times over
+what falls on the beats, as a backbeat does. A reading of the mids also needs 10 to 30% of the
+low peaks' weight a quarter beat off, the kick on the "and" of 2 of the doubled bar, since an
+offbeat skank or stab is mids too; a reading of the highs, a snare's crack, doesn't. The window's
+confidence is the product, of the mids or the highs, whichever is larger; `doubledByMids` is
+the middle window's, and from 0.5 the bars double, from the surest window's place. What the
+highs can't tell from a snare is an open hat on every offbeat over hats on the beat no louder,
+at 76 to 90 BPM: no generated or corpus track has one, and it would double. Timing alone
+doubled a one-drop under an offbeat skank and a four-on-the-floor or boom-bap at 76 with an
+offbeat stab (`doubledByMids` 1.00, before the backbeat and kick terms), and 80 BPM hip-hop
+under 8th-note keys to 160 (0.92); none doubles. The fallback never doubles: it is fitted at
+whatever tempo the peaks together give.
+
+The first reading, of the mids alone over the whole grid with their means, left Chubrub (27)
+and Full Force (28) at 87.5 (`doubledByMids` 0.02 and 0.03): their snares stood only 1.26 and
+1.33 times over the on-beat mids, under hats on every 8th, and Coolio's Gangsta's Paradise
+(09), 80 BPM hip-hop that must not double, read the same (coverage 0.71, ratio 1.29, quarter
+kicks 0.20, against 28's 0.61, 1.33, 0.22). What told them apart, each tried on the corpus:
+- On 09 the place it doubled from was half a beat off the felt beat: its kicks on the "and"s
+  gather enough to be tried, and from there its snares on 2 and 4, on the felt beats, fall
+  halfway, as a drum and bass snare does. A felt beat's kicks outweigh the "and"'s, so that
+  place is no longer tried; without the rule 09 reads 0.33.
+- The hats add many soft peaks to both places, so a mean on the beats sits near the snares'
+  mean; the sum isn't pulled up by them. On 27 the summed ratio is 1.63 to the means' 1.26.
+- Full Force's snare is a crack in the highs: its mid peaks fall on its beats, or a 16th
+  before them, and its kick plays on 1 and 3 of the doubled bar, so neither the mids nor the
+  quarter kicks say anything (0.07 to 0.09 of the low weight from 0:43 on). In the highs its
+  snares outweigh the beats 1.8 to 5.2 times in every window from 0:43 on.
+- 27 and 28 are cut from a DJ mix, Fabriclive 82, and each opens over the last of the track
+  before it: Chubrub's windows that start in its first 34 s, and Full Force's that start from
+  0:11 to 0:32, read under 0.2, and over the whole grid they blur the rest (Full Force's highs
+  stand 1.35 times over its beats over the whole grid).
+Two leads were tried and left: taking the hats out of the mid peaks with the high flux took
+the snares too, which crack in the highs as well, and folding the mids over two felt beats to
+find hip-hop's snare on every other beat didn't: Gangsta's Paradise has mid peaks of about the
+same weight on every felt beat, and Chubrub's two halfway places differ more (52 against 28
+of the strongest).
 
 Over the corpus the map's first part, beats included, is byte for byte what it was before this
 part on all 31 tracks. The tempo grids: 23 and 30 read 170 (30 from the fallback, with no felt
-grid), but 27 and 28 stay at 87.5 (`doubledByMids` 0.02 and 0.03). On them the halfway snares
-stand only 1.26 and 1.33 times over the on-beat mids, under hats on every 8th; Coolio's
-Gangsta's Paradise, 80 BPM hip-hop that must not double, reads the same (coverage 0.71, ratio
-1.29, quarter kicks 0.20, against 28's 0.61, 1.33, 0.22), so no bound on these three tells them
-apart. Their bars stay at the felt tempo until a reading that can (left for later, below).
+grid), 27 and 28 175.0 (`doubledByMids` 0.88 and 0.82), with bars from the beat of the kick
+that starts the bar: on 27 the snare's peaks are highest on the bar's second and fourth beats
+(0.68 and 0.57, against 0.50 and 0.51), on 28 the highs on the second and fourth (0.69, 0.64)
+and the first, which holds the kick (0.72), against 0.40 on the third. 09 reads 0.00, and every
+other track's bars keep their tempo: only 09, 27 and 28 have a felt grid whose double is under
+180.
 
 **Cost.** The deep map adds a 4,096-point FFT every 2,048 samples during the read and the
 stage after it. On the corpus in a release build, with all 28 tracks mapped side by side, the
@@ -289,7 +323,8 @@ measured yet.
 throughout, about 800 s of cores in a debug build, and inside `AnalysisTests` they held its
 threads long enough that its tests that wait on a clock missed their deadlines on a quiet Mac.
 There they run side by side. A test that needs no length maps 16 s. The rest keep theirs: the
-dembow's meter read 6 at 40 s; at 16 s the boom-bap under offbeat stabs doubled, and no
+dembow's meter read 6 at 40 s; at 16 s the boom-bap under offbeat stabs doubled; drum and
+bass after a mix needs 48 s, three windows of the doubling; no
 sidechain, gate or wobble was found; the others need their bars, phrases, 30 s key windows,
 tempo spans or a fade within the last 30 s.
 
@@ -304,17 +339,22 @@ per-hop loop. The director's use of the deep map is part 99v's part 2.
   track, reads breakbeat, 2-step and half time by section, with tremolos at 2.6 Hz over most
   of it; Billie Jean reads breakbeat throughout, with a 28.7 dB gate on 8ths from 0:08 to
   4:08 and seven wobbles that aren't there.
-- The double tempo on drum and bass whose snares barely stand over its hats (27, 28 above).
 - Risers on real music: Chubrub's riser before its drop is missed, and Higher State of
   Consciousness has 6. Per track over the corpus: 01 4, 06 2, 10 3, 13 1, 17 6, 18 2, 22 3,
   23 3, 24 4, 25 1, 28 1, 30 2, the rest none; rolls 04 12, 11 5, 07 4, 16 3; filter sweeps
   07 3, 10 2, 02 1, 18 1, 31 1.
 - Letters across a long track: Caspa's Louder reads A B C D E, its second drop (3:05) a new
   letter rather than the first drop's; PCB's Delay Offset reads nearly all A′.
-- On 27 and 28 the trackers' snare lands at one off-beat phase of a beat (0.625 and 0.375),
-  which points at a grid's phase. The felt grid holds almost no mid weight there (on 27, 4.6
-  of 352 at 5/8 of a beat), so the offset is in the grid the trackers read, not in `beats`;
-  not fixed here.
+- The trackers' drum pattern counts the felt grid's beats, `beats`, which on drum and bass
+  are half its tempo and need not start on its bar's first kick. On 27 and 28 the trackers'
+  report put the snare at one off-beat eighth of the felt beat (81% from 0.625 to 0.75, 62%
+  from 0.375 to 0.5), which was read as a second grid at a wrong phase. It is `beats` itself:
+  Chubrub's felt grid sits on its kick on the "and" of 2, a quarter of a felt beat before the
+  bar's first kick (the trackers' kicks fall from 0.125 to 0.375), so its snare, halfway after
+  that kick, falls at 0.75; on Full Force kick and snare both fall just before their places
+  (the kick 42% from 0.875 to 1), the grid a little late there or the report's fixed lag
+  long. The bars' grid is right on both; the trackers' pattern on drum and bass waits for
+  them to count the bars' grid.
 
 ## Alternatives considered
 

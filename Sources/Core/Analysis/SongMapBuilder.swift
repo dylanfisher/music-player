@@ -137,7 +137,8 @@ final class SongMapBuilder {
     /// deep map's bars are on.
     func beats() -> BeatGrid.Found {
         BeatGrid.find(
-            lowFlux: deep.lowFlux, midFlux: deep.midFlux, firstSeconds: deep.firstHopSeconds,
+            lowFlux: deep.lowFlux, midFlux: deep.midFlux, highFlux: deep.highFlux,
+            firstSeconds: deep.firstHopSeconds,
             hopSeconds: deep.hopSeconds)
     }
 
