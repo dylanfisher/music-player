@@ -233,17 +233,26 @@ import Testing
         /// The burst and the bar accent's shock this step.
         var burst: Float
         var shock: Float
+        /// The camera's distance before its floor.
+        var distance: Float
     }
 
     /// `map`'s largest drop at 10 s, played from `lead` seconds before it with the first seed
-    /// from 1 that gives it `move`, a frame each from its burst to 3 bars after; out of `look`
-    /// held from the start, if given.
+    /// after `after` that gives it `move`, a frame each from its burst to `beats` after; out
+    /// of `look` held from the start, if given. Returns the frames and the seed.
     static func played(
         _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
-        lead: Double = 2
+        lead: Double = 2, after: UInt32 = 0, beats: Double = 12
     ) throws -> [After] {
+        try seeded(move, map, from: look, lead: lead, after: after, beats: beats).frames
+    }
+
+    static func seeded(
+        _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
+        lead: Double = 2, after: UInt32 = 0, beats: Double = 12
+    ) throws -> (frames: [After], seed: UInt32) {
         let fps = 20.0
-        for seed in 1...30 as ClosedRange<UInt32> {
+        for seed in after + 1...after + 30 {
             var director = DirectorPhraseTests.director(map, seed: seed, at: 10 - lead)
             if let look {
                 var random = SeededRandom(seed: seed)
@@ -251,7 +260,7 @@ import Testing
             }
             var frames: [After] = []
             var burst: Double?
-            for index in 1...Int((lead + 12 * beat + 1) * fps) {
+            for index in 1...Int((lead + beats * beat + 1) * fps) {
                 let time = 10 - lead + Double(index) / fps
                 let direction = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
@@ -266,9 +275,10 @@ import Testing
                         since: time - burst, takeover: direction.look.shape.takeover,
                         look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight,
-                        burst: direction.burst, shock: direction.shock))
+                        burst: direction.burst, shock: direction.shock,
+                        distance: CameraFraming.distance(of: direction, base: TuningValues())))
             }
-            if !frames.isEmpty { return frames }
+            if !frames.isEmpty { return (frames, seed) }
         }
         throw DropError.noSeed(move)
     }
@@ -302,30 +312,61 @@ import Testing
         #expect(picks(&moves) == first)
     }
 
-    /// A compression's shape is drawn per drop: over 24 drops' compressions, a sphere and a
-    /// block both come.
-    @Test func aCompressionsShapeIsDrawnPerDrop() {
-        var moves = DropMoves(seed: 7)
-        var shapes = Set<MacroEvents.Kind>()
-        for section in 0..<24 {
-            let move = moves.pick(
-                for: SongPlan.Event(
-                    kind: .drop(rank: section + 1), seconds: Double(section) * 30,
-                    section: section, size: 1),
-                at: DropMoves.Moment(size: 1, formation: .takeover, fieldActive: false))
-            if move == .compress { shapes.insert(moves.shape) }
+    /// The zoom's takeover comes in on the drop and is gone a bar after it, so the camera is
+    /// back from the takeover's distance by then, on a dense look: over the first three seeds
+    /// that zoom, where the looks that fill the frame would bring a spread one.
+    @Test func theDropsZoomIsGoneWithinABarOntoADenseLook() throws {
+        var after: UInt32 = 0
+        for _ in 0..<3 {
+            let (frames, seed) = try Self.seeded(.zoom, lead: 1, after: after, beats: 5)
+            after = seed
+            #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
+            let gone = frames.filter {
+                $0.since >= Double(Director.barBeats) * Self.beat + 0.05
+            }
+            #expect(!gone.isEmpty)
+            #expect(gone.allSatisfy { $0.takeover == 0 && $0.formation != .takeover })
+            #expect(
+                gone.allSatisfy { DropMoves.dense.contains($0.formation) },
+                "\(seed): \(gone.last!.look)")
         }
-        #expect(shapes == Set(DropMoves.compressShapes), "\(shapes)")
     }
 
-    /// The zoom's takeover comes in on the drop and is gone a bar after it, so the camera is
-    /// back from the takeover's distance by then.
-    @Test func theDropsZoomIsGoneWithinABar() throws {
-        let frames = try Self.played(.zoom)
-        #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
-        let gone = frames.filter { $0.since >= Double(Director.barBeats) * Self.beat + 0.05 }
-        #expect(!gone.isEmpty)
-        #expect(gone.allSatisfy { $0.takeover == 0 && $0.formation != .takeover })
+    /// A compression's camera closes in as its sphere gathers, to where the sphere runs past
+    /// the frame's edges, and eases back out once it lets go, so the flock bursts out past
+    /// them.
+    @Test func aCompressionsCameraClosesInWithItAndBacksOut() throws {
+        let frames = try Self.played(.compress)
+        let fieldOfView = TuningValues().float(.fieldOfView)
+        let wanted =
+            MacroEvents.sphereRadius / sin(atan(DropMoves.compressFill * tan(fieldOfView / 2)))
+        let held = frames.filter { $0.since >= 3 * Self.beat && $0.since <= 8 * Self.beat }
+        #expect(!held.isEmpty && held.allSatisfy { $0.distance < 1.15 * wanted })
+        let last = try #require(frames.last)
+        let nearest = held.map(\.distance).max() ?? 0
+        #expect(last.distance > 1.5 * nearest, "\(nearest) to \(last.distance)")
+    }
+
+    /// A look's shapes and a field form's treatment, which light the flock as spread over
+    /// them, give way while a compression's camera has closed in.
+    @Test func aLooksShapesGiveWayToACompression() {
+        var director = DirectorPhraseTests.director(Self.map(before: .breakdown), at: 5)
+        var direction = director.step(
+            features: DirectorTests.hard(5), occupancy: nil, dt: 0.05, base: TuningValues(),
+            position: 5)
+        direction.shapeOrganic.a.x = 0.8
+        direction.look.shape.shapes = ShapeMix(.galaxy)
+        director.dropMoves.closing = 1
+        director.stepDropMove(&direction, base: TuningValues(), dt: 1e-4, beat: Float(Self.beat))
+        #expect(direction.shapeOrganic.a.x < 0.01, "\(direction.shapeOrganic.a.x)")
+        let weights = direction.look.shape.shapes.weights
+        #expect(weights.sum() < 0.01, "\(weights)")
+    }
+
+    /// The zoom weighs half a cut's out of a spread look: the rare move.
+    @Test func theZoomIsTheRareMove() {
+        let moment = DropMoves.Moment(size: 1, formation: .field, fieldActive: false)
+        #expect(DropMoves.weight(.zoom, moment) == 0.5 * DropMoves.weight(.cut, moment))
     }
 
     /// A compression pulls the flock into its sphere within a beat of the drop, holds it two

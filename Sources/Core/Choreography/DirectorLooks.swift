@@ -7,7 +7,7 @@ extension Director {
     /// (`LookDirector.change`).
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
-        takeover: Bool? = nil, hidden: Bool = false, among: [Formation] = Formation.picks,
+        takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
         outside: Bool = false
     ) -> Bool {
         var next = looks

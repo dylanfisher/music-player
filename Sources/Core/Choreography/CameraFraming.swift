@@ -20,7 +20,7 @@ package struct CameraFraming: Equatable {
     /// How strongly `elevation` pulls the camera's elevation, 0 to 1.
     var elevationWeight: Float = 0
     /// Multiplier on camera distance (1 is neutral, < 1 closer/immersive, > 1 wider).
-    package internal(set) var distanceScale: Float = 1
+    var distanceScale: Float = 1
 
     package static let neutral = CameraFraming()
     /// Looking down the formation's axis, for the organic treatment's views along and among
@@ -58,6 +58,24 @@ package struct CameraFraming: Equatable {
         look: Float, formRadius: Float, radii: Float, follow: Float
     ) -> Float {
         look + (formRadius * radii - look) * min(max(follow, 0), 1)
+    }
+
+    /// The camera's distance from the flock's center in a frame of `direction`, framed as the
+    /// renderer frames it (`FlockRendererUniforms`): the look's, a field form's views, the cut
+    /// or push, and the formation's framing. Before the camera floor, which needs the GPU's
+    /// measure of the flock's reach, and an eye's own distance.
+    package static func distance(of direction: Direction, base: TuningValues) -> Float {
+        let shape = direction.look.shape
+        let organic = direction.shapeOrganic
+        let look = lookDistance(
+            DirectedTuning(base: base, direction: direction), shape: shape, organic: organic)
+        let form = formDistance(
+            look: look, formRadius: organic.formRadius(sphereRadius: FlockSpace.sphereRadius),
+            radii: organic.formRadii, follow: organic.follow)
+        return form * direction.camera.distance
+            * active(
+                shape: shape, formationPull: direction.ambience.formationPull, organic: organic
+            ).distanceScale
     }
 
     /// The calm camera's journey through a field form, in the form's radii (ADR 0276): it opens

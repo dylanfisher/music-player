@@ -1,11 +1,14 @@
+import Foundation
+
 /// What a planned drop does to the picture besides its burst (99v-a, ADR 0249): one of a few
 /// moves, so a drop isn't always the takeover's zoom into a spread flock, which the owner saw
 /// as a field of pixels that lingered.
 package enum DropMove: String, CaseIterable {
-    /// The takeover's zoom into the spread flock, gone again within `DropMoves.zoomBeats`.
+    /// The takeover's zoom into the spread flock, gone again within `DropMoves.zoomBeats`
+    /// onto a dense look (`DropMoves.dense`).
     case zoom
-    /// The flock pulled into a tight sphere or block over a beat, held two bars and let go,
-    /// the new look's camera outside the flock (`MacroEvents.compress(into:)`).
+    /// The flock pulled into a tight sphere over a beat, held two bars and let go, the new
+    /// look's camera outside the flock and closing in with it (`MacroEvents.compress()`).
     case compress
     /// A cut on the drop's frame to a dense look (`DropMoves.dense`), the camera outside the
     /// flock.
@@ -20,17 +23,21 @@ struct DropMoves {
     /// The beats a bounded zoom's takeover lasts, its gather back included: one bar.
     static let zoomBeats = 4
     /// The looks a cut goes to: the tight ones, whose flock stays packed (spread 0.3 or less
-    /// in `LookShape`) and reads as a form, not a diagram.
-    static let dense: [Formation] = [.sphere, .torusKnot, .cells, .shells]
-    /// The macro-event shapes a compression pulls into, drawn per drop: the ones that read as
-    /// one dense mass.
-    static let compressShapes: [MacroEvents.Kind] = [.sphere, .block]
-    /// A lesser drop's zoom weight beside the others', and how much more a compression weighs
-    /// out of a look spread this far, and how much less a cut weighs out of a look already dense.
+    /// in `LookShape`) and reads as a form, not a diagram. Not the sphere: a field form, its
+    /// flock outside the guide drawn dark, it showed two bars on as a few sparse grains.
+    static let dense: [Formation] = [.torusKnot, .cells, .shells]
+    /// The zoom's weight beside the others', the rare move, and a lesser drop's beside a
+    /// largest's; how much more a compression weighs out of a look spread this far, and how
+    /// much less a cut weighs out of a look already dense.
+    static let zoomWeight: Float = 0.5
     static let lesserZoom: Float = 0.5
     static let spreadLook: Float = 0.5
     static let compressSpread: Float = 1.5
     static let cutFromDense: Float = 0.5
+    /// How much of the frame's half height a compression's sphere takes as the camera closes
+    /// in on it: over 1, so the mass runs past the frame's edges. The camera floor, which
+    /// follows the flock's measured reach, holds it back as far as the reach still needs.
+    static let compressFill: Float = 1.2
 
     /// What the weights read of the moment a drop fires.
     struct Moment {
@@ -51,12 +58,12 @@ struct DropMoves {
     private var random: SeededRandom
     private var picked: [Int: DropMove] = [:]
     private(set) var last: DropMove?
-    /// The shape the last compression picked pulls into.
-    private(set) var shape = MacroEvents.Kind.sphere
     /// The picks so far, for a corpus run's trace.
     private(set) var count = 0
     /// The clock's beat the bounded zoom's takeover started on, nil with none running.
     var zoomFrom: Int?
+    /// How far the camera has closed in on a compression, 0 to 1, eased.
+    var closing: Float = 0
 
     init(seed: UInt32) {
         random = Self.stream(seed)
@@ -69,13 +76,13 @@ struct DropMoves {
     /// A new track: no move picked yet, and a `seed` starts the stream over.
     mutating func startTrack(seed: UInt32?) {
         if let seed { random = Self.stream(seed) }
-        (picked, last, zoomFrom) = ([:], nil, nil)
+        (picked, last, zoomFrom, closing) = ([:], nil, nil, 0)
     }
 
     /// How likely `move` is at `moment`.
     static func weight(_ move: DropMove, _ moment: Moment) -> Float {
         switch move {
-        case .zoom: moment.size >= 1 ? 1 : lesserZoom
+        case .zoom: zoomWeight * (moment.size >= 1 ? 1 : lesserZoom)
         case .compress:
             moment.fieldActive || moment.dropSoon || moment.gathering
                 ? 0
@@ -100,10 +107,6 @@ struct DropMoves {
             left -= weight
         }
         picked[drop.section] = move
-        if move == .compress {
-            let shapes = Self.compressShapes
-            shape = shapes[min(Int(random.next() * Float(shapes.count)), shapes.count - 1)]
-        }
         (last, count) = (move, count + 1)
         return move
     }
@@ -146,11 +149,39 @@ extension Director {
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
         case .compress:
             changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
-            note(macro.compress(into: dropMoves.shape))
+            note(macro.compress())
         case .cut:
             changeLook(
                 .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,
                 outside: true)
+        }
+    }
+
+    /// A drop's move in a step's `direction`, after the camera's cuts, over `dt` of a beat
+    /// `beat` long: the camera closing in on a compression as its sphere gathers, so the mass
+    /// fills the frame, and easing back out over a bar once it lets go, so the flock bursts
+    /// out past the frame's edges, a field form's treatment giving way to it meanwhile.
+    mutating func stepDropMove(
+        _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
+    ) {
+        let compressing: Float = macro.isCompressing ? 1 : 0
+        let closing = dropMoves.closing
+        let ease = compressing > closing ? beat : Float(Self.barBeats) * beat
+        dropMoves.closing += (compressing - closing) * SongCues.share(dt, ease)
+        if dropMoves.closing > 0.001 {
+            let half = tan(direction.fieldOfView / 2)
+            let wanted = MacroEvents.sphereRadius / sin(atan(DropMoves.compressFill * half))
+            let now = CameraFraming.distance(of: direction, base: base)
+            let nearer = min(wanted / max(now, 1e-3), 1)
+            direction.camera.distance *= 1 + (nearer - 1) * dropMoves.closing
+            // A shape lights the particles it holds, or a field form the flock it doesn't, for
+            // a share of the flock spread over it, and the sphere holds all of it: two stills
+            // drew it dim. The look's shapes give way while it is compressed, and come back
+            // as the flock bursts out into them.
+            let open = 1 - dropMoves.closing
+            direction.shapeOrganic.a.x *= open
+            direction.look.shape.shapes.first.weight *= open
+            direction.look.shape.shapes.second.weight *= open
         }
     }
 

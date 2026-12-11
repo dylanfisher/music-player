@@ -111,8 +111,8 @@ struct DirectorSurveyTests {
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
     /// director, planning from the map with `seed`, answers the largest drop at 24 s with its
     /// burst and the move the seed gives it: a zoom's takeover takes the camera in to under 0.6
-    /// of its distance, another move takes it nowhere near; and each move's nearest moment is
-    /// found.
+    /// of its distance, and so does a compression's closing in on its sphere with no takeover;
+    /// a cut takes it nowhere near; and each move's nearest moment is found.
     @Test(arguments: [(UInt32(1), DropMove.zoom), (7, .compress), (8, .cut)])
     func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
@@ -144,7 +144,8 @@ struct DirectorSurveyTests {
             #expect(drop.camera.ratio < DirectorSurvey.deepIn, "\(drop.camera)")
         } else {
             #expect(!drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
-            #expect(drop.camera.ratio >= DirectorSurvey.deepIn, "\(drop.camera)")
+            let closes = move == DropMove.compress.rawValue
+            #expect((drop.camera.ratio < DirectorSurvey.deepIn) == closes, "\(drop.camera)")
         }
         #expect(drop.lookAfter.hasPrefix("takeover/") == false, "\(move): \(drop.lookAfter)")
         let burst = try #require(survey.nearest.first { $0.move.name == "burst: drop" })

@@ -140,13 +140,14 @@ package struct LookDirector {
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
     /// `fixed` holds, and returns it. `takeover` true makes a burst's look a takeover, false
     /// keeps every pick from one, as the plan holds it back for the song's largest moment
-    /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`. With `outside`
+    /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`, by default the
+    /// reason's own: `Formation.framing` for a gather, else `Formation.picks`. With `outside`
     /// the camera stays out of the flock: no inside camera and no tunnel, which is flown
     /// through.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
-        takeover allowed: Bool? = nil, among: [Formation] = Formation.picks,
+        takeover allowed: Bool? = nil, among: [Formation]? = nil,
         outside: Bool = false, random: inout SeededRandom
     ) -> Look {
         let now = shape
@@ -191,7 +192,8 @@ package struct LookDirector {
             }
         case .drift where look.formation == .takeover, .gather:
             next.formation = pickFormation(
-                Formation.framing, avoiding: [look.formation, lastFormation] + avoided)
+                reason == .gather ? among ?? Formation.framing : Formation.framing,
+                avoiding: [look.formation, lastFormation] + avoided)
             next.camera = .orbit
         case .drift:
             // The free flock's time out of its band changes the formation (ADR 0275).
@@ -218,7 +220,8 @@ package struct LookDirector {
                 takeover
                 ? .takeover
                 : pickFormation(
-                    among, avoiding: [look.formation, lastFormation] + avoided + noTakeover)
+                    among ?? Formation.picks,
+                    avoiding: [look.formation, lastFormation] + avoided + noTakeover)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)

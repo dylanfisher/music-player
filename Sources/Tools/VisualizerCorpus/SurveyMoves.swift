@@ -66,24 +66,6 @@ struct MoveRecorder {
         self.base = base
     }
 
-    /// The camera's distance from the flock's center in a frame of `direction`, framed as the
-    /// renderer frames it (`FlockRendererUniforms`): the look's, a field form's views, the cut
-    /// or push, and the formation's framing. Before the camera floor, which needs the GPU's
-    /// measure of the flock's reach, and an eye's own distance.
-    static func distance(_ direction: Direction, base: TuningValues) -> Float {
-        let shape = direction.look.shape
-        let organic = direction.shapeOrganic
-        let look = CameraFraming.lookDistance(
-            DirectedTuning(base: base, direction: direction), shape: shape, organic: organic)
-        let form = CameraFraming.formDistance(
-            look: look, formRadius: organic.formRadius(sphereRadius: FlockSpace.sphereRadius),
-            radii: organic.formRadii, follow: organic.follow)
-        return form * direction.camera.distance
-            * CameraFraming.active(
-                shape: shape, formationPull: direction.ambience.formationPull, organic: organic
-            ).distanceScale
-    }
-
     mutating func record(seconds: Double, direction: Direction, trace: DirectorTrace) {
         func move(_ name: String, _ detail: String = "") {
             moves.append(SurveyMove(name: name, seconds: seconds, detail: detail))
@@ -135,7 +117,7 @@ struct MoveRecorder {
         if trace.preparation > Self.gathering, (last?.preparation ?? 0) <= Self.gathering {
             move("build gather")
         }
-        let distance = Self.distance(direction, base: base)
+        let distance = CameraFraming.distance(of: direction, base: base)
         frames.append(
             Frame(
                 distance: distance, spread: direction.spread,

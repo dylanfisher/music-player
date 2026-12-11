@@ -888,6 +888,7 @@ package struct Director {
                 holding: holdsLook, hardness: shown.hardness, calm: shown.calm),
             rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
+        stepDropMove(&direction, base: base, dt: dt, beat: beat)
         followMelody(features, dt: dt, base: base)
         direction.melodyHue = melody.hue
         direction.color = colorist.step(
