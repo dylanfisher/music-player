@@ -100,10 +100,9 @@ package struct SongPosition: Equatable {
 /// new start: `restarted` hears of it, and a map that failed is asked for again.
 ///
 /// A map arrives in two parts (ADR 0274): its first part, then the whole with its deep map.
-/// `mapped` hears only the first to arrive, and the director plans from it once: the deep map
-/// changes none of the frames, beats, sections or character the plan reads, so taking the
-/// whole map again would only make the plan anew mid-track. `map` is the whole once it is
-/// ready.
+/// `mapped` hears the first to arrive, and the whole again where the first had no deep map,
+/// since the plan reads the deep map's bars, stops and build-ups; the director plans again
+/// from where the track has played. `map` is the whole once it is ready.
 @MainActor
 package final class SongFollower {
     static let pollSeconds = 0.25
@@ -122,7 +121,8 @@ package final class SongFollower {
     /// The map of the track playing, once its first part is ready, and whole once the deep map
     /// is.
     package private(set) var map: SongMap?
-    /// Hears the map of the track playing once its first part is ready, or why there is none.
+    /// Hears the map of the track playing once its first part is ready, and again once its deep
+    /// map is; `failed` hears why there is none.
     package var mapped: (SongMap) -> Void = { _ in }
     package var failed: (String) -> Void = { _ in }
     /// Hears that the track playing started again as another item.
@@ -171,13 +171,14 @@ package final class SongFollower {
         }
     }
 
-    /// Takes `map`, of the file at `path`, a first part or the whole, whichever arrives first
-    /// telling `mapped`; a first part after the whole is dropped.
+    /// Takes `map`, of the file at `path`, a first part or the whole, telling `mapped` of the
+    /// first to arrive and of a deep map after a first part without one; a first part after
+    /// the whole is dropped.
     private func took(_ map: SongMap, of path: String) {
         guard self.path == path, map.deep != nil || self.map?.deep == nil else { return }
-        let first = self.map == nil
+        let news = self.map == nil || map.deep != nil && self.map?.deep == nil
         self.map = map
-        if first { mapped(map) }
+        if news { mapped(map) }
     }
 
     /// The played position at `now`, asking the app again when it's due.

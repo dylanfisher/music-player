@@ -106,9 +106,8 @@ import Testing
     }
 
     /// A map arrives in two parts (ADR 0274): the director hears the first part as soon as it
-    /// is made, and only that, so its plan is made once; the whole map, with its deep map,
-    /// becomes the follower's map when it follows.
-    @MainActor @Test func theFirstPartIsHeardOnceAndTheDeepMapFollowsIt() async throws {
+    /// is made, and the whole map, with its deep map, when it follows.
+    @MainActor @Test func theFirstPartIsHeardThenTheDeepMap() async throws {
         let first = SongPlanTests.dropMap
         var whole = first
         whole.deep = DeepMap(
@@ -141,7 +140,7 @@ import Testing
             try await Task.sleep(nanoseconds: 5_000_000)
         }
         #expect(follower.map == whole)
-        #expect(mapped == [first])
+        #expect(mapped == [first, whole])
     }
 
     @MainActor @Test func aMapForATrackNoLongerPlayingIsDroppedAndAFailureIsSaid() async {

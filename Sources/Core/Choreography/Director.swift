@@ -221,11 +221,13 @@ package struct Director {
     }
 
     /// The song's map for the track now (ADR 0249): from the next step with a position, the
-    /// director plans from it.
+    /// director plans from it. A map with its deep map, after one without, plans again from
+    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`).
     package mutating func useMap(_ map: SongMap) {
-        let made = SongPlan(map: map, families: character.families, phraseBeats: phraseBeats)
+        let made = SongPlan(
+            map: map, families: character.families, phraseBeats: phraseBeats, following: plan)
+        note((plan == nil ? "map: " : "deep map: ") + made.summary)
         plan = made
-        note("map: " + made.summary)
     }
 
     /// Writes `text` to the log at the time and beat now.

@@ -93,4 +93,43 @@ import Testing
         #expect(abs(drop.seconds - 10) <= 2 / 20, "\(drop)")
         #expect(drop.formation == .takeover, "\(drop)")
     }
+
+    /// The deep map arriving 2 s after the drop fired at its boundary, before the rest the deep
+    /// map times it from: the drop doesn't fire again, the beat count runs on without a jump,
+    /// and the next phrase is the deep map's next downbeat, bar 9, not the 16-beat count's.
+    @Test func theDeepMapArrivingMidTrackPlansOnWithoutAJump() throws {
+        let back = 33 * Self.beat
+        let whole = Self.map(
+            before: .main,
+            moments: [
+                DeepMap.Moment(
+                    kind: .stop, seconds: back - 2.5, endSeconds: back + 0.05, confidence: 0.81)
+            ])
+        var first = whole
+        first.deep = nil
+        let (fps, arrives) = (20.0, 12.0)
+        var director = DirectorPhraseTests.director(first, at: 8)
+        var (bursts, phrases) = ([Double](), [Double]())
+        var phraseAt = director.phraseAt
+        var beats = (before: 0, after: 0)
+        for index in 1...Int(10 * fps) {
+            let time = 8 + Double(index) / fps
+            if time == arrives {
+                beats.before = director.clock.beats
+                director.useMap(whole)
+            }
+            let direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
+                base: TuningValues(), position: time)
+            if time == arrives { beats.after = director.clock.beats }
+            if direction.burst > 0 { bursts.append(time) }
+            if director.phraseAt != phraseAt, time > arrives { phrases.append(time) }
+            phraseAt = director.phraseAt
+        }
+        #expect(bursts.count == 1 && abs(bursts[0] - 10) <= 2 / fps, "\(bursts)")
+        #expect((0...1).contains(beats.after - beats.before), "\(beats)")
+        let downbeat = 32 * Self.beat
+        #expect(abs((phrases.first ?? 0) - downbeat) <= 2 / fps, "\(phrases)")
+        #expect(director.log.lines.contains { $0.contains("deep map: 138 BPM") })
+    }
 }

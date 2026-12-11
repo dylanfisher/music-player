@@ -102,6 +102,9 @@ package struct SongPlan {
     private var reached: Double?
     private var section = 0
     private var announcedEvent: Int?
+    /// The sections of the events fired since the last jump at times an earlier plan of the
+    /// track gave them, which fire no more (`init(map:families:phraseBeats:following:)`).
+    private var firedBefore: Set<Int> = []
 
     /// The first beat of `grid` on or after `seconds`, never rounding backward ahead of the
     /// change; falls back to `seconds` with no grid or past the grid's end.
@@ -119,7 +122,12 @@ package struct SongPlan {
     }
 
     /// The plan of `map`, a track whose tags named `families`, with phrases of `phraseBeats`.
-    init(map: SongMap, families: [GenreFamily], phraseBeats: Int) {
+    /// Made again for the same track's map with its deep map, `following` the plan of its
+    /// first part, it goes on from where that one played: the beat count keeps its offset, so
+    /// nothing counted in beats jumps; a phrase or event begins where the position next
+    /// crosses one, none fires for a time already passed, and an event that fired at its old
+    /// time doesn't fire again at its new one.
+    init(map: SongMap, families: [GenreFamily], phraseBeats: Int, following old: SongPlan? = nil) {
         self.phraseBeats = phraseBeats
         self.map = map
         phrases = Phrases(map.deep?.bars)
@@ -154,7 +162,14 @@ package struct SongPlan {
         }
         let top = events.first { $0.size == 1 }
         topSection = top?.section
-        if let grid, let top {
+        if let old {
+            beatOffset = old.beatOffset
+            (position, reached, section) = (old.position, old.reached, old.section)
+            announcedEvent = old.announcedEvent
+            firedBefore = old.firedBefore.union(
+                old.events.filter { event in old.reached.map { event.seconds <= $0 } == true }
+                    .map(\.section))
+        } else if let grid, let top {
             let beat = Int(((top.seconds - grid.firstSeconds) / grid.beatSeconds).rounded())
             beatOffset =
                 ((phraseBeats - beat % phraseBeats) % phraseBeats + phraseBeats)
@@ -235,12 +250,15 @@ package struct SongPlan {
         else {
             step.sought = true
             announcedEvent = nil
+            firedBefore = []
             reached = seconds
             return step
         }
         if seconds > reached {
             if now != section { step.entered = now }
-            step.fired = events.last { $0.seconds > reached && $0.seconds <= seconds }
+            step.fired = events.last {
+                $0.seconds > reached && $0.seconds <= seconds && !firedBefore.contains($0.section)
+            }
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
                 index > 0 && sectionLooks![index] > reached && sectionLooks![index] <= seconds
