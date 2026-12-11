@@ -97,5 +97,38 @@ extension TrackerTests {
                 readings.allSatisfy { $0.1.figureConfidence < 0.2 },
                 "\(readings.map(\.1.figureConfidence).max()!)")
         }
+
+        /// A seek back starts the riff over: from the hop it lands on it reads nothing, not
+        /// the figure it read before, until it has heard three cycles again. Melody readings
+        /// as values: a one-beat figure of four notes, each a sixteenth, a hop every 5 ms.
+        @Test func aSeekBackReadsNothingUntilItHearsTheFigureAgain() {
+            var riff = RiffTracker()
+            let keys: [Float] = [57, 60, 64, 69]
+            func hear(_ beat: Double) -> RiffReading {
+                let key = keys[Int(beat * 4) % keys.count]
+                var chroma = SIMD16<Float>.zero
+                chroma[Int(key) % 12] = 1
+                return riff.advance(
+                    melody: MelodyReading(key: key, confidence: 0.8), chroma: chroma,
+                    beat: BeatTime(beat: beat, beatSeconds: Self.beatSeconds),
+                    seconds: beat * Self.beatSeconds)
+            }
+            var beat = 0.0
+            var before = RiffReading.none
+            while beat < 20 {
+                before = hear(beat)
+                beat += 0.01
+            }
+            #expect(before.figureBeats == 1 && before.figureConfidence >= 0.5, "\(before)")
+            // Back to beat 4: each hop of that sixteenth, and every one until three cycles
+            // are heard, reads nothing.
+            beat = 4.01
+            var after: [RiffReading] = []
+            while beat < 6 {
+                after.append(hear(beat))
+                beat += 0.01
+            }
+            #expect(after.allSatisfy { $0 == .none }, "\(after.first as Any)")
+        }
     }
 }

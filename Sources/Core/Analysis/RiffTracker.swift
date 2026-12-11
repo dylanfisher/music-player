@@ -103,7 +103,9 @@ struct RiffTracker {
             // A jump back, or of more than a few beats, is a seek or a new grid: start over.
             if step < last || step - last > 4 * Self.stepsPerBeat || inSeconds != reading.inSeconds
             {
+                // What was heard before is gone, and so is what it read.
                 filled = 0
+                reading = .none
             } else {
                 for _ in 0..<(step - last) { push() }
                 evaluate()
