@@ -1,7 +1,7 @@
 import simd
 
 /// The shape the 99u formations pull to, as GPU codes; 0 is none (ADR 0260).
-package enum ShapeKind: Int {
+package enum ShapeKind: Int, CaseIterable {
     case none = 0
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
     case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks

@@ -563,7 +563,7 @@ import simd
     }
 
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 71 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 78 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 
@@ -726,7 +726,13 @@ import simd
                     samples.append(occupancy)
                     if made.director.looks.shape.takeover == 0 {
                         framed.append(occupancy)
-                        if batch % 4 == 0 {
+                        // A field form streams the flock along its guide (ADR 0275), its order
+                        // the form's, not the noise's.
+                        let shapes = made.director.looks.shape.shapes
+                        let field = [shapes.first, shapes.second].contains {
+                            $0.kind.organicField && $0.weight > 0
+                        }
+                        if batch % 4 == 0, !field {
                             orders.append(try SwarmRendererTests.polarisation(made))
                         }
                     }
@@ -740,7 +746,7 @@ import simd
         let order = orders.reduce(0, +) / Float(max(orders.count, 1))
         print("hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)")
         #expect(
-            formation == .takeover || (order > 0.3 && order < 0.75),
+            formation == .takeover || orders.isEmpty || (order > 0.3 && order < 0.75),
             "\(formation): order \(order)")
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.

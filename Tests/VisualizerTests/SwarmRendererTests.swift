@@ -157,7 +157,8 @@ extension TuningValues {
         #expect(direction.swarm.mood == .calm)
         #expect(uniforms.orbit.x == direction.planetGravity)
         #expect(uniforms.wave.z == direction.slimeTrails)
-        #expect(uniforms.order.x == direction.swarmJitter)
+        // A field form gives up the jitter by its share (ADR 0275).
+        #expect(uniforms.order.x == direction.swarmJitter * (1 - uniforms.organicD.w))
         #expect(uniforms.cells.x == direction.cellEscape)
         #expect(uniforms.species.x == direction.speciesLife * FlockRenderer.speciesScale)
         let main = SwarmPhysics.Mood.main.target.gravity

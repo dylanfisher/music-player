@@ -68,6 +68,13 @@ enum FlockShaders {
             float4 shapeExtra;
             float4 shapeBands[4];
             float4 shapeCenters[6];
+            float4 organicA;
+            float4 organicB;
+            float4 organicC;
+            float4 organicD;
+            float4 organicE;
+            float4 organicF;
+            float4 organicG;
         };
 
         struct Orb {
@@ -696,19 +703,23 @@ enum FlockShaders {
                 float slimeRoom = 1.0 - smoothstep(0.5 * settle, 1.2 * settle, density);
                 steered += u.wave.z * slimeRoom * u.motion.y * 4.0 * slope / (length(slope) + 0.2);
             }
-            if ((u.cells.x > 0.0 || u.cells.z > 0.0) && density > settle * u.cells.w) {
+            // A free particle under a shape is among fewer than the flock's whole, so its cells
+            // escape at the density its share would settle at, or none ever would.
+            float cellSettle = hold.bound > 0.0 || u.organicA.x == 0.0
+                ? settle : settle * (1.0 - u.shapeWeights.w * saturate(u.shapeLook.w));
+            if ((u.cells.x > 0.0 || u.cells.z > 0.0) && density > cellSettle * u.cells.w) {
                 // A cell far past the settling density swims off along its mean velocity, bent
                 // outward, half of it by the particle's own number turned aside to branch; one
                 // past twice that bursts, scattering what made it dense.
-                float excess = saturate(1.0 - settle * u.cells.w / density);
+                float excess = saturate(1.0 - cellSettle * u.cells.w / density);
                 float3 heading = mean / max(length(mean), 1e-3);
                 float3 swim = normalize(heading + 0.6 * q / max(length(q), 1e-3) + 1e-3);
                 float side = fract(stored.w * 6007.0) < 0.5 ? -1.0 : 1.0;
                 float3 aside = normalize(cross(swim, float3(0.31, 0.9, 0.3)));
                 swim = normalize(swim + u.cells.y * side * aside);
                 steered += u.cells.x * excess * u.motion.y * 3.0 * swim;
-                if (u.cells.z > 0.0 && density > 2.0 * settle * u.cells.w) {
-                    float blast = saturate(density / (2.0 * settle * u.cells.w) - 1.0);
+                if (u.cells.z > 0.0 && density > 2.0 * cellSettle * u.cells.w) {
+                    float blast = saturate(density / (2.0 * cellSettle * u.cells.w) - 1.0);
                     steered += u.cells.z * blast * u.motion.y * 12.0 * blastWay(gradient, identity);
                     glowed = max(glowed, u.cells.z * blast);
                 }
@@ -729,8 +740,10 @@ enum FlockShaders {
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
-            float3 acceleration = back * steered * (1.0 - shapeGive * hold.bound * u.shapeLook.w);
-            acceleration += formationPull(p, pick, u);
+            float3 acceleration = back * steered
+                * (1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w);
+            acceleration += steerShapes ? organicFormation(formationPull(p, pick, u), p, v, identity, u)
+                                        : formationPull(p, pick, u);
             acceleration += hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it.
@@ -755,7 +768,9 @@ enum FlockShaders {
                 if (u.bank.x > 0.0 && fract(stored.w * 2131.0) >= u.bank.w) {
                     drift += length(u.wind.xyz) * u.bank.x * bankPull(p, u);
                 }
-                acceleration += u.wind.w * (drift - v);
+                // A particle the organic treatment holds keeps out of the haze's drift, which
+                // would draw its banks' lattice in the form's brighter light.
+                acceleration += u.wind.w * (1.0 - hold.organic) * (drift - v);
             }
 
             // A shock kicks outward what its shell passes; a comet pushes out from its path
@@ -864,6 +879,7 @@ enum FlockShaders {
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light;
             if (hold.bound > 0.0) light *= shapeShade(hold.normal, depth, u);
+            if (steerShapes) light = organicLight(light, hold, identity, depth, density / settle, u);
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)

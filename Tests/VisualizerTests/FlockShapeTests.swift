@@ -164,12 +164,14 @@ import simd
 
     /// A renderer with the director off and `formation` fixed in the panel, stepped `frames`
     /// frames with no audio as the app steps it: a command buffer a frame, so the occupancy
-    /// count comes back and feeds the next frames.
+    /// count comes back and feeds the next frames. The organic treatment is off unless
+    /// `organic`: these tests measure the places it loosens on purpose (ADR 0275).
     static func live(
         _ formation: Formation, frames: Int = 600, particles: Int = FlockLookTests.particles,
-        configure: (FlockRenderer) -> Void = { _ in }
+        organic: Bool = false, configure: (FlockRenderer) -> Void = { _ in }
     ) throws -> FlockRenderer {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.restingShapes.organic.isOn = organic
         made.tuning[.director] = 0
         made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)

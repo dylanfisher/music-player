@@ -189,4 +189,13 @@ struct FlockUniforms {
         SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero,
         SIMD4<Float>.zero, SIMD4<Float>.zero
     )
+    /// The shapes' organic treatment (ADR 0275), `ShapeOrganic.Frame`'s seven vectors: all 0
+    /// leaves the shapes as they were.
+    var organicA = SIMD4<Float>.zero
+    var organicB = SIMD4<Float>.zero
+    var organicC = SIMD4<Float>.zero
+    var organicD = SIMD4<Float>.zero
+    var organicE = SIMD4<Float>.zero
+    var organicF = SIMD4<Float>.zero
+    var organicG = SIMD4<Float>.zero
 }

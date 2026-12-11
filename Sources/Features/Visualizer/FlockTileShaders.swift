@@ -165,7 +165,10 @@ extension FlockShaders {
                 float4 stored = positions[id];
                 float speed = length(velocities[id].xyz);
                 float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))
-                    * exp2(-u.trail.z * fract(stored.w * 6151.0));
+                    * exp2(-u.trail.z * fract(stored.w * 6151.0))
+                    // Out as a field form comes in (ADR 0275): drawn for slow particles, the trails
+                    // would draw each particle the field slows as a hair.
+                    * (1.0 - saturate(5.0 * u.organicD.w));
                 float4 head = u.viewProjection * float4(stored.xyz, 1.0);
                 float4 tail = u.viewProjection * float4(previous[id].xyz, 1.0);
                 if (weight > 1e-3 && head.w > 0.0 && tail.w > 0.0) {

@@ -173,6 +173,11 @@ enum FlockFormationShaders {
             float3 normal;
             // The speed a flow needs past the flock's top speed, 0 for none.
             float top;
+            // How far the organic treatment's cover holds it, 0 to 1 (ADR 0275).
+            float organic;
+            // How much of the steering a bound particle gives up the hold lets it give, 1 for
+            // all of `shapeGive`.
+            float give;
         };
 
         // How much of its other steering a particle held to a shape gives up as the shape comes
@@ -180,6 +185,7 @@ enum FlockFormationShaders {
         // place, at any Shape Share.
         constant float shapeGive = 0.85;
 
+        \(FlockOrganicShaders.source)
         // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
         // Shape Share of the identities take a place: the R2 sequence's places of any first run
         // of indices cover a shape evenly, so a share holds the shape whole, thinner, and the
@@ -188,11 +194,15 @@ enum FlockFormationShaders {
         // and a little by its own number, so one shape wipes away while the other wipes in,
         // where two springs would hold it at their mean, a blob between the two.
         static ShapeHold shapeHold(float3 p, float3 v, uint id, constant FlockUniforms &u) {
-            ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0};
+            ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0, 0.0, 1.0};
             if (!steerShapes) return hold;
             float2 weights = u.shapeWeights.xy;
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
-            if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
+            bool held = organicHeld(id, u);
+            bool fields = u.organicA.x > 0.0
+                && (organicHasField(uint(u.shapeKinds.x + 0.5))
+                    || organicHasField(uint(u.shapeKinds.z + 0.5)));
+            if (!held && !fields) return hold;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
@@ -200,19 +210,40 @@ enum FlockFormationShaders {
             float total = weights.x + weights.y;
             float second = shapeSecond(h, u);
             // One call site for both slots, in a loop kept rolled, so the shapes' code is
-            // inlined once; the second slot's normal takes over past halfway.
+            // inlined once; the second slot's normal takes over past halfway. A field form
+            // (ADR 0275) moves every particle by its slot's share and never falls back to its
+            // places; a shape of places holds the Shape Share's.
             float3 normal = float3(0.0);
+            bool touched = false;
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
                 if (share <= 0.0) continue;
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
-                hold.pull += total * share * shapeDelta(uint(kind.x + 0.5), kind.y, p, v, h, a,
-                                                        b, c, u, normal, hold.top);
-                if (slot == 0 || second >= 0.5) hold.normal = normal;
+                uint shape = uint(kind.x + 0.5);
+                bool leads = slot == 0 || second >= 0.5;
+                if (u.organicA.x > 0.0 && organicHasField(shape)) {
+                    ShapeHold field = organicField(p, v, id, shape, kind.y, total * share, a, b,
+                                                   c, u);
+                    hold.pull += field.pull;
+                    hold.bound = max(hold.bound, field.bound);
+                    hold.top = max(hold.top, field.top);
+                    hold.organic = max(hold.organic, field.organic);
+                    hold.give = field.give;
+                    if (leads) hold.normal = field.normal;
+                    touched = true;
+                    continue;
+                }
+                if (!held) continue;
+                hold.pull += total * share * shapeDelta(shape, kind.y, p, v, h, a, b, c, u,
+                                                        normal, hold.top);
+                hold.bound = 1.0;
+                if (leads) hold.normal = normal;
+                touched = true;
             }
-            hold.bound = 1.0;
-            hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
+            if (touched) {
+                hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
+            }
             return hold;
         }
 

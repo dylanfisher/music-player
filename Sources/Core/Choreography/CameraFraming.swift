@@ -23,6 +23,9 @@ package struct CameraFraming: Equatable {
     var distanceScale: Float = 1
 
     package static let neutral = CameraFraming()
+    /// Looking down the formation's axis, for the organic treatment's views along and among
+    /// a form (ADR 0275).
+    package static let downTheAxis = CameraFraming(axisAlignment: 1)
     /// Gentle bias ceilings so the camera still orbits freely while favoring the preferred view.
     static let axisBiasStrength: Float = 0.65
     static let elevationBiasStrength: Float = 0.55

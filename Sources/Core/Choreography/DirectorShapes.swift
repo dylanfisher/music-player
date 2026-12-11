@@ -53,8 +53,8 @@ extension Director {
                 sectionStart: section || began && clock.beats % Self.sectionBeats == 0,
                 note: leadNote(features)),
             look: look)
-        (direction.shapeParams, direction.shapeMusic, look) =
-            (driven.params, driven.music, driven.mix)
+        (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
+            (driven.params, driven.music, driven.organic, driven.mix)
     }
 
     /// The lead pitched voice's pitch class for cymatics (rule 12): the newest struck note

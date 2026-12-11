@@ -66,6 +66,8 @@ package struct Direction: Equatable {
     package var shapeParams = SIMD4<Float>.zero
     /// The audio-reactive shapes' nova, flows, streams, bands and sub-flocks (ADR 0260).
     package var shapeMusic = ShapeMusic.Frame()
+    /// The shapes' organic treatment (ADR 0275).
+    package var shapeOrganic = ShapeOrganic.Frame.legacy
     /// The key, timbre and layers' color (ADR 0258).
     package var color = Colorist.Frame.neutral
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up

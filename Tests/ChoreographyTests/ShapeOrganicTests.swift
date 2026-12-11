@@ -1,0 +1,204 @@
+import Foundation
+import Testing
+
+@testable import Choreography
+
+/// The organic treatment's values (ADR 0275): drawn per showing from the seed, eased within
+/// it, held in their ranges, and none of it for a look the treatment leaves alone.
+@Suite struct ShapeOrganicTests {
+    static let fps: Float = 60
+    /// The knobs a showing draws freely and the shader reads: size and off-center are set by
+    /// the view, and the coil's windings and clumping wait for the coil family.
+    static let tuned = ShapeOrganic.Knob.allCases.filter {
+        ![.size, .offCenter, .coilRadius, .coilTurns, .loopRadius, .loops, .clumping].contains($0)
+    }
+
+    /// Music that changes every frame: intensity, calm and bass on their own slow waves,
+    /// with a kick every half second.
+    static func moment(_ index: Int, dt: Float) -> ShapeOrganic.Moment {
+        let t = Float(index) * dt
+        return ShapeOrganic.Moment(
+            dt: dt, intensity: 0.5 + 0.5 * sin(t * 0.9), calm: 0.5 + 0.5 * sin(t * 0.37 + 1),
+            kicked: Int(t * 2) != Int((t - dt) * 2), bass: 0.5 + 0.5 * sin(t * 1.7 + 2))
+    }
+
+    /// The first showing of `formation` drawn from `seed`, stepped `seconds` of the music.
+    static func showing(
+        _ formation: Formation, seed: UInt32, seconds: Float = 0.5, fps: Float = fps
+    ) -> ShapeOrganic {
+        var organic = ShapeOrganic(seed: seed)
+        organic.draw(for: formation)
+        for index in 0..<Int(seconds * fps) {
+            _ = organic.advance(moment(index, dt: 1 / fps), formation: formation)
+        }
+        return organic
+    }
+
+    @Test func aLookItLeavesAloneGetsNone() {
+        var organic = ShapeOrganic(seed: 3)
+        organic.draw(for: .takeover)
+        #expect(organic.advance(Self.moment(0, dt: 1 / 60), formation: .takeover) == .legacy)
+        var off = ShapeOrganic(seed: 3)
+        off.isOn = false
+        off.draw(for: .helix)
+        #expect(off.advance(Self.moment(0, dt: 1 / 60), formation: .helix) == .legacy)
+    }
+
+    /// Stepped before any showing is drawn, as the director steps it from its first frame,
+    /// it sends no treatment: it has no values yet.
+    @Test func itSendsNoneBeforeItsFirstDraw() {
+        var organic = ShapeOrganic(seed: 2)
+        for index in 0..<60 {
+            #expect(organic.advance(Self.moment(index, dt: 1 / 60), formation: .helix) == .legacy)
+        }
+    }
+
+    /// The shapes held by places are left alone, so they draw as they did without it.
+    @Test(arguments: [Formation.torusKnot, .mobius, .nova, .subFlocks, .cymatics])
+    func aShapeOfPlacesIsLeftAlone(_ formation: Formation) {
+        var organic = ShapeOrganic(seed: 4)
+        organic.draw(for: formation)
+        for index in 0..<120 {
+            #expect(
+                organic.advance(Self.moment(index, dt: 1 / 60), formation: formation) == .legacy)
+        }
+    }
+
+    /// Only a field form grows and stands off center: a shape of places, here the columns,
+    /// keeps its size and its center whatever its view.
+    @Test func onlyAFieldFormGrowsOrStandsOffCenter() {
+        for seed in UInt32(1)...12 {
+            var organic = ShapeOrganic(seed: seed)
+            organic.draw(for: .columns)
+            var frame = ShapeOrganic.Frame.legacy
+            for index in 0..<120 {
+                frame = organic.advance(Self.moment(index, dt: 1 / 60), formation: .columns)
+            }
+            #expect(frame.size == 1 && frame.f.x == 0 && frame.f.y == 0 && frame.f.z == 0)
+        }
+    }
+
+    /// Where the form stands is drawn once a showing: its values' redraws every 45 to 90 s
+    /// don't move it across the frame.
+    @Test func whereTheFormStandsHoldsThroughARedraw() {
+        var organic = ShapeOrganic(seed: 6)
+        organic.heldView = .crossing
+        organic.draw(for: .helix)
+        var ways: [SIMD3<Float>] = []
+        for index in 0..<Int(200 * Self.fps) {
+            let f = organic.advance(Self.moment(index, dt: 1 / Self.fps), formation: .helix).f
+            let at = SIMD3(f.x, f.y, f.z)
+            if index % 600 == 599 { ways.append(at / (at * at).sum().squareRoot()) }
+        }
+        for way in ways { #expect(((way - ways[0]) * (way - ways[0])).sum() < 1e-6, "\(ways)") }
+    }
+
+    /// While a field form is still in the mix, fading out under a look the treatment leaves
+    /// alone, the treatment stays, so the form never falls back to its places.
+    @Test func itStaysWhileAFieldFormFades() {
+        var organic = Self.showing(.helix, seed: 5)
+        var frame = ShapeOrganic.Frame.legacy
+        for index in 0..<240 {
+            frame = organic.advance(
+                Self.moment(index, dt: 1 / 60), formation: .ribbons, holding: true)
+        }
+        #expect(frame.a.x > 0)
+    }
+
+    /// Leaving a shape for a look it leaves alone, the treatment eases out over a second
+    /// instead of snapping the shape crisp, and then is none.
+    @Test func itEasesOutAsTheShapeGoes() {
+        var organic = Self.showing(.helix, seed: 5)
+        let before = organic.advance(Self.moment(30, dt: 1 / 60), formation: .helix).a.x
+        var frame = ShapeOrganic.Frame.legacy
+        for index in 0..<30 {
+            frame = organic.advance(Self.moment(index, dt: 1 / 60), formation: .ribbons)
+        }
+        #expect(frame.a.x > 0.3 * before && frame.a.x < 0.7 * before, "\(frame.a.x) of \(before)")
+        for index in 0..<31 {
+            frame = organic.advance(Self.moment(index, dt: 1 / 60), formation: .ribbons)
+        }
+        #expect(frame == .legacy)
+    }
+
+    /// Over 20 seeds, an object and a field each, three minutes of changing music, every value
+    /// stays in its range and moves no faster than its pace, across redraws.
+    @Test(arguments: [Formation.helix, .sheets])
+    func everyValueStaysInItsRangeAndEases(_ formation: Formation) {
+        let character = formation.organicCharacter!
+        for seed in UInt32(1)...20 {
+            var organic = ShapeOrganic(seed: seed)
+            organic.draw(for: formation)
+            _ = organic.advance(Self.moment(0, dt: 1 / Self.fps), formation: formation)
+            var last = organic.shown
+            for index in 1..<Int(180 * Self.fps) {
+                _ = organic.advance(Self.moment(index, dt: 1 / Self.fps), formation: formation)
+                for knob in ShapeOrganic.Knob.allCases {
+                    let range = ShapeOrganic.range(knob, character)
+                    let value = organic.shown[knob.rawValue]
+                    #expect(range.contains(value), "\(knob) \(value) on seed \(seed)")
+                    let most = ShapeOrganic.spansPerSecond * (range.upperBound - range.lowerBound)
+                    let step = abs(value - last[knob.rawValue]) * Self.fps
+                    #expect(step <= most * 1.001, "\(knob) jumped \(step) a second on \(seed)")
+                }
+                last = organic.shown
+            }
+        }
+    }
+
+    /// Showings drawn from 32 seeds spread over most of each range, and two seeds' showings
+    /// differ in most of their values. The drawn values: the music then moves some of them
+    /// further, calm slowing the flow, for one.
+    @Test(arguments: [Formation.helix, .sheets])
+    func showingsSpreadWide(_ formation: Formation) {
+        let character = formation.organicCharacter!
+        let showings = (UInt32(1)...32).map { Self.showing(formation, seed: $0).drawn }
+        for knob in Self.tuned {
+            let range = ShapeOrganic.range(knob, character)
+            let span = range.upperBound - range.lowerBound
+            guard span > 0 else { continue }
+            let values = showings.map { $0[knob.rawValue] }
+            let spread = (values.max()! - values.min()!) / span
+            #expect(spread > 0.5, "\(knob) spreads \(spread) of its range")
+        }
+        let first = Self.showing(formation, seed: 1).drawn
+        let second = Self.showing(formation, seed: 2).drawn
+        let differ = Self.tuned.filter { knob in
+            let range = ShapeOrganic.range(knob, character)
+            let span = range.upperBound - range.lowerBound
+            return span > 0 && abs(first[knob.rawValue] - second[knob.rawValue]) > 0.15 * span
+        }
+        #expect(differ.count >= Self.tuned.count / 2, "\(differ)")
+    }
+
+    /// Stepped at 30 and at 120 frames a second over the same 20 s, the values end close.
+    @Test func itIsFrameRateIndependent() {
+        let slow = Self.showing(.helix, seed: 9, seconds: 20, fps: 30).shown
+        let fast = Self.showing(.helix, seed: 9, seconds: 20, fps: 120).shown
+        for knob in Self.tuned {
+            let range = ShapeOrganic.range(knob, .object)
+            let span = range.upperBound - range.lowerBound
+            let gap = abs(slow[knob.rawValue] - fast[knob.rawValue]) / span
+            #expect(gap < 0.03, "\(knob) differs by \(gap) of its range")
+        }
+    }
+
+    /// The intensity brings the form forward: over 10 seeds, the same showings over loud music
+    /// are more prominent than over quiet music.
+    @Test func intensityBringsTheFormForward() {
+        func prominence(_ intensity: Float) -> Float {
+            (UInt32(1)...10).map { prominence(intensity, seed: $0) }.reduce(0, +) / 10
+        }
+        func prominence(_ intensity: Float, seed: UInt32) -> Float {
+            var organic = ShapeOrganic(seed: seed)
+            organic.draw(for: .helix)
+            var frame = ShapeOrganic.Frame.legacy
+            for _ in 0..<Int(10 * Self.fps) {
+                frame = organic.advance(
+                    ShapeOrganic.Moment(dt: 1 / Self.fps, intensity: intensity), formation: .helix)
+            }
+            return frame.a.x
+        }
+        #expect(prominence(1) > prominence(0) + 0.2)
+    }
+}

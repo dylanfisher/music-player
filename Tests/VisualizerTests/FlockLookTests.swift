@@ -11,13 +11,15 @@ import simd
     static let particles = 65536
 
     /// A renderer with the director off and `formation`, `palette` and `law` fixed in the
-    /// panel, stepped `frames` frames with no audio.
+    /// panel, stepped `frames` frames with no audio; the organic treatment off unless
+    /// `organic`, since these measure the formations' own pull (ADR 0275).
     static func run(
         _ formation: Formation = .ribbons, palette: Palette = .hues,
-        law: BrightnessLaw = .bright, frames: Int = 600
+        law: BrightnessLaw = .bright, frames: Int = 600, organic: Bool = false
     ) throws -> FlockRenderer {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.restingShapes.organic.isOn = organic
         made.tuning[.director] = 0
         made.tuning.silenceSwarm()
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)

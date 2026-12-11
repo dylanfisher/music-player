@@ -1,0 +1,441 @@
+import Foundation
+import simd
+
+/// The organic treatment of the formations (ADR 0275): a form is sensed, not drawn. A minority
+/// of its particles sit tight on its filaments and the rest follow loosely, flowing along it
+/// and shedding from it; the form covers part of itself at a time, its guide bent by slow
+/// noise. Each showing draws its own parameters from the track's seed within wide ranges, so
+/// two showings of a form differ, and the music, a slow wander and fresh draws during a long
+/// hold move them within the showing, eased and paced as the director's drifted values are.
+///
+/// Its ranges follow the form's character: an object (a helix, a sphere) is never shown clean
+/// and whole, so it has a floor of looseness and stands off the center; a field (sheets, rings,
+/// a tunnel) may still be crisp, so its ranges reach the treatment's absence.
+///
+/// The shader reads `Frame`'s vectors; a prominence of 0 (`Frame.legacy`) leaves the forms as
+/// they were before the treatment.
+package struct ShapeOrganic {
+    /// What a form is to the eye, which sets its ranges.
+    enum Character: Equatable {
+        /// A nameable thing in space, which reads as a drawing when shown whole and centered.
+        case object
+        /// Structure across the frame, which may stay crisp.
+        case field
+    }
+
+    /// Where a showing puts the camera.
+    enum View: CaseIterable {
+        /// Outside, at the framing's oblique angle.
+        case oblique
+        /// Outside, the form at its largest and farthest off-center, crossing the frame.
+        case crossing
+        /// Down the form's axis, near its end, the form running away from the camera.
+        case along
+        /// Inside the form, among its strands, looking along its axis.
+        case among
+
+        /// What the camera's distance is multiplied by, and how far it turns to the form's
+        /// axis, 0 to 1.
+        var camera: (distance: Float, axis: Float) {
+            switch self {
+            case .oblique, .crossing: (1, 0)
+            case .along: (0.7, 1)
+            case .among: (0.42, 1)
+            }
+        }
+
+        /// The chance of each view for a form of `character`: an object is shown from among
+        /// its strands or crossing the frame more often than whole; a field, from inside or
+        /// as it was.
+        static func odds(_ character: Character) -> [(View, Float)] {
+            character == .object
+                ? [(.oblique, 0.15), (.crossing, 0.25), (.along, 0.2), (.among, 0.4)]
+                : [(.oblique, 0.6), (.among, 0.4)]
+        }
+    }
+
+    /// How far in a camera at `distance` times its own stands, 0 outside to 1 among the
+    /// strands.
+    static func inward(_ distance: Float) -> Float {
+        min(max((1 - distance) / (1 - View.among.camera.distance), 0), 1)
+    }
+
+    /// How long the camera takes to ease to a new showing's view.
+    static let viewSeconds: Float = 2
+
+    /// The treatment's parameters, each with a range a showing draws from.
+    enum Knob: Int, CaseIterable {
+        /// How present the form is: from a few percent of the particles leaning toward it to
+        /// all of its own held and much of the free flock gathered.
+        case prominence
+        /// The share of the form's particles that sit tight on its filaments.
+        case tightShare
+        /// How far the loose particles spread from the form, in shape radii, at the loosest.
+        case looseness
+        /// How far the tendrils the loose particles hang along reach, in shape radii.
+        case tendril
+        /// How fast the particles flow along the form, in its lengths a second.
+        case flow
+        /// How far a kick throws the loose particles off the form, as a multiple of their
+        /// reach.
+        case shed
+        /// How far the slow noise bends the form's guide, in shape radii, and its waves a
+        /// shape radius.
+        case warpDepth, warpScale
+        /// The share of the form covered at a time, where along its axis the cover leans, -1
+        /// to 1, and how fast the cover travels, in radians a second.
+        case coverage, lean, travel
+        /// How much the form's thickness varies along it, 0 to 1.
+        case thickness
+        /// How much the pull varies over the form, 0 to 1: some parts hold, others let go.
+        case pullContrast
+        /// How much the bass strengthens the pull on the form's low half.
+        case bassPull
+        /// Where the focus plane sits from the shape's center toward the camera, in shape
+        /// radii, and how much the light falls away from it.
+        case focus, dimming
+        /// What the shape's radius is multiplied by: an object large enough to cross the
+        /// frame, the camera where it was, so the form fills the frame and not the grain.
+        case size
+        /// How far an object stands off the flock's center, in shape radii, so the camera,
+        /// which looks at the center, shows it off-center and partly out of the frame.
+        case offCenter
+        /// How many strands a helix has, continuous: past a whole number the next strand
+        /// peels out of the first and drifts away, weighted by the fraction; going back, it
+        /// merges in again.
+        case strands
+        /// A coil's radius in shape radii and its turns along its length, signed by the hand:
+        /// through 0 the strands run straight and the coil turns the other way.
+        case coilRadius, coilTurns
+        /// The loop each strand winds round itself, its radius in shape radii and its loops
+        /// along the length: a coil of coils.
+        case loopRadius, loops
+        /// How strongly the particles gather into beads traveling along each strand, 0 to 1.
+        case clumping
+    }
+
+    /// The range of `knob` a showing of a form of `character` draws from and the music and the
+    /// wander keep it in.
+    static func range(_ knob: Knob, _ character: Character) -> ClosedRange<Float> {
+        let object = character == .object
+        switch knob {
+        case .prominence: return 0.05...1
+        case .tightShare: return 0.1...0.4
+        case .looseness: return object ? 0.05...0.15 : 0...0.12
+        case .tendril: return object ? 0.1...0.35 : 0...0.3
+        case .flow: return 0.01...0.12
+        case .shed: return 0...1
+        case .warpDepth: return object ? 0.02...0.25 : 0...0.2
+        case .warpScale: return 0.5...1.2
+        case .coverage: return object ? 0.45...0.85 : 0.6...1
+        case .lean: return -1...1
+        case .travel: return 0.03...0.2
+        case .thickness: return 0...0.8
+        case .pullContrast: return object ? 0.1...0.9 : 0...0.8
+        case .bassPull: return 0...0.8
+        case .focus: return -0.5...0.4
+        case .dimming: return 0...0.8
+        case .size: return object ? 1.15...1.6 : 1...1
+        case .offCenter: return object ? 0.25...0.5 : 0...0
+        case .strands: return 1...Self.mostStrands
+        case .coilRadius: return 0.12...0.45
+        case .coilTurns: return -3...3
+        case .loopRadius: return 0...0.14
+        case .loops: return 3...14
+        case .clumping: return 0...1
+        }
+    }
+
+    /// The most strands a helix has: more stop reading as separate strands with black
+    /// between them.
+    static let mostStrands: Float = 6
+
+    /// How long a value takes to ease to its aim, and the most it moves a second as a share of
+    /// its range (`Director.Paced.eased`'s knee and pace).
+    static let easeSeconds: Float = 1.5
+    static let spansPerSecond: Float = 0.5
+    /// How long the shedding a kick starts takes to fall to 1/e.
+    static let shedSeconds: Float = 0.4
+    /// How long a showing holds one draw before drawing its values again, at the least and the
+    /// most, so a long hold travels through the ranges.
+    static let redraw: ClosedRange<Float> = 45...90
+    /// The wander's depth, as a share of a range each way: a field's wanders further, since a
+    /// field look is often held for minutes.
+    static func wanderDepth(_ character: Character) -> ClosedRange<Float> {
+        character == .object ? 0.12...0.25 : 0.25...0.45
+    }
+
+    /// What the shader reads (`organicA` to `organicF`, ADR 0275).
+    package struct Frame: Equatable {
+        /// x prominence, y tight share, z looseness, w tendril reach.
+        package var a = SIMD4<Float>.zero
+        /// x pull contrast, y the bass's pull on the low half, z warp depth, w warp scale.
+        package var b = SIMD4<Float>.zero
+        /// x coverage, y its lean, z thickness, w shedding now.
+        package var c = SIMD4<Float>.zero
+        /// x the flow's speed along the form, signed, in shape radii a second over 4; y the
+        /// cover's and z the warp's travel in radians, wrapped at 2π; w the field's share,
+        /// which the renderer sets (`FlockOrganicMotion`).
+        package var d = SIMD4<Float>.zero
+        /// x the focus plane's offset toward the camera in shape radii, y the depth dimming, z how far in
+        /// the camera has come, 0 outside to 1 among the strands; w a helix's strand count.
+        package var e = SIMD4<Float>.zero
+        /// xyz where the form stands from the flock's center, in shape radii; w the clumping.
+        package var f = SIMD4<Float>.zero
+        /// A coil's windings: x the coil's radius in shape radii, y its turns along the
+        /// length, signed by the hand; z each strand's loop radius, w its loops along the
+        /// length.
+        package var g = SIMD4<Float>.zero
+        /// What the shape's radius is multiplied by.
+        package var size: Float = 1
+        /// What the camera's distance is multiplied by, and how far its framing turns to look
+        /// down the form's axis, 0 to 1 (`View`).
+        package var distance: Float = 1
+        package var alongAxis: Float = 0
+
+        /// No treatment: the forms as before ADR 0275.
+        package static let legacy = Frame()
+    }
+
+    /// What it hears in a frame.
+    package struct Moment {
+        var dt: Float
+        var intensity: Float = 0
+        var calm: Float = 0
+        var kicked = false
+        /// The low bands' mean, 0 to 1.
+        var bass: Float = 0
+    }
+
+    /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
+    /// how close a shape holds its particles to their places.
+    var isOn = true
+    /// A view every showing takes in place of its draw, for stills of one view.
+    var heldView: View?
+    private var random: SeededRandom
+    private(set) var character = Character.object
+    /// The showing's drawn values, the wander's depth, period and phase for each, and the
+    /// values shown.
+    private(set) var drawn = [Float](repeating: 0, count: Knob.allCases.count)
+    private var wander = [SIMD3<Float>](repeating: .zero, count: Knob.allCases.count)
+    private(set) var shown = [Float](repeating: 0, count: Knob.allCases.count)
+    private var away = SIMD3<Float>(1, 0, 0)
+    private var started = false
+    private(set) var view = View.oblique
+    /// The camera's eased distance and turn to the axis.
+    private var camera = SIMD2<Float>(1, 0)
+    /// How much of the treatment is in, 0 to 1.
+    private var amount: Float = 0
+    private var seconds: Float = 0
+    private var nextDraw: Float = .infinity
+    private var flowSign: Float = 1
+    /// Whether a showing has drawn its values yet.
+    private var drawnOnce = false
+    private var travel = 0.0
+    private var warp = 0.0
+    private var shed: Float = 0
+
+    init(seed: UInt32 = 1) {
+        random = SeededRandom(seed: seed ^ 0x0274_0C61)
+    }
+
+    /// A new track: the next showing draws from `seed`.
+    mutating func reseed(_ seed: UInt32) {
+        random = SeededRandom(seed: seed ^ 0x0274_0C61)
+    }
+
+    /// Draws a showing's values for `formation` from the seed; the values shown ease to them.
+    mutating func draw(for formation: Formation) {
+        guard let character = formation.organicCharacter else { return }
+        self.character = character
+        var pick = random.next()
+        view =
+            heldView
+            ?? View.odds(character).first { odds in
+                pick -= odds.1
+                return pick < 0
+            }?.0 ?? .oblique
+        if view == .among, !formation.shapeKind.organicAmong { view = .crossing }
+        seconds = 0
+        drawnOnce = true
+        // Where the form stands, once a showing: a redraw within it moving it would jump the
+        // form across the frame in one frame.
+        let turn = 2 * Float.pi * random.next()
+        let height = 2 * random.next() - 1
+        let across = (1 - height * height).squareRoot()
+        away = SIMD3(across * cos(turn), across * sin(turn), height)
+        drawValues(for: formation.shapeKind)
+    }
+
+    private mutating func drawValues(for kind: ShapeKind) {
+        let scale = kind.organicScale
+        let depth = Self.wanderDepth(character)
+        for knob in Knob.allCases {
+            let range = Self.range(knob, character)
+            var value = range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+            switch knob {
+            case .looseness: value *= scale.x
+            case .warpDepth: value *= scale.y
+            case .tendril: value *= scale.z
+            default: break
+            }
+            drawn[knob.rawValue] = value
+            // A slow wander of each value over 12 to 40 s.
+            wander[knob.rawValue] = SIMD3(
+                depth.lowerBound + (depth.upperBound - depth.lowerBound) * random.next(),
+                12 + 28 * random.next(), 2 * .pi * random.next())
+        }
+        // Crossing the frame is the largest and farthest off-center an object stands.
+        if view == .crossing {
+            drawn[Knob.size.rawValue] = Self.range(.size, character).upperBound
+            drawn[Knob.offCenter.rawValue] = Self.range(.offCenter, character).upperBound
+        }
+        flowSign = random.next() < 0.5 ? -1 : 1
+        nextDraw =
+            seconds + Self.redraw.lowerBound
+            + random.next() * (Self.redraw.upperBound - Self.redraw.lowerBound)
+    }
+
+    /// Where `knob` aims now, from its drawn value, the music and the wander, within its range.
+    func aim(_ knob: Knob, _ moment: Moment) -> Float {
+        let range = Self.range(knob, character)
+        let span = range.upperBound - range.lowerBound
+        let w = wander[knob.rawValue]
+        let wandered = w.x * span * sin(2 * .pi * seconds / w.y + w.z)
+        let base = drawn[knob.rawValue]
+        let calm = moment.calm
+        let value: Float =
+            switch knob {
+            // The intensity brings a form forward; the wander lets it swell and recede.
+            case .prominence: base * (0.55 + 0.7 * moment.intensity) + wandered
+            // Calm lets the filaments settle: more of the form sits tight.
+            case .tightShare: base + 0.1 * calm
+            case .flow, .travel: base * (1 - 0.6 * calm)
+            case .shed: base * (1 - 0.7 * calm)
+            case .coverage: base + 0.25 * (moment.intensity - 0.5) + wandered
+            case .bassPull: base * moment.bass
+            case .size, .offCenter: base
+            default: base + wandered
+            }
+        return min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    /// Steps the values a frame of `moment` and returns what the shader reads.
+    /// `holding` is whether a field form is still in the shapes' mix: the treatment stays
+    /// while one fades out, so a field form never falls back to its places.
+    mutating func advance(
+        _ moment: Moment, formation: Formation, holding: Bool = false
+    ) -> Frame {
+        let dt = max(moment.dt, 0)
+        // Untreated until a showing has drawn its values.
+        guard drawnOnce else { return .legacy }
+        let kind = formation.shapeKind
+        // In over a second as a treated look comes, out as another goes, so a shape fading out
+        // doesn't snap crisp and a look the treatment leaves alone ends with none of it.
+        let treated: Float = isOn && (formation.organicCharacter != nil || holding) ? 1 : 0
+        amount = started ? amount + max(min(treated - amount, dt), -dt) : treated
+        seconds += dt
+        if seconds >= nextDraw, formation.organicCharacter != nil { drawValues(for: kind) }
+        for knob in Knob.allCases {
+            let target = aim(knob, moment)
+            guard started else {
+                shown[knob.rawValue] = target
+                continue
+            }
+            // A step of no time moves nothing; paced over none, the ease would divide by 0.
+            guard dt > 0 else { continue }
+            let range = Self.range(knob, character)
+            // A range of one value has nothing to pace, and a pace of 0 divides by 0.
+            guard range.upperBound > range.lowerBound else {
+                shown[knob.rawValue] = target
+                continue
+            }
+            let most = Self.spansPerSecond * (range.upperBound - range.lowerBound) * dt
+            let gap = (target - shown[knob.rawValue]) * SongCues.share(dt, Self.easeSeconds)
+            shown[knob.rawValue] += Director.Paced.eased(gap, most: most)
+        }
+        started = true
+        func value(_ knob: Knob) -> Float { shown[knob.rawValue] }
+        // The cover's travel and the warp's turn whole multiples of 2π in the shader's waves.
+        travel = (travel + Double(value(.travel) * dt)).truncatingRemainder(dividingBy: 2 * .pi)
+        warp = (warp + Double(0.5 * value(.travel) * (1 - 0.6 * moment.calm) * dt))
+            .truncatingRemainder(dividingBy: 2 * .pi)
+        shed = moment.kicked ? 1 : shed * exp(-dt / Self.shedSeconds)
+        let aimed = view.camera
+        let aim = SIMD2(aimed.distance, aimed.axis)
+        camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
+        guard amount > 0 else { return .legacy }
+        // Only a field form grows and stands off center, past the frame's edges: its strands
+        // keep black between them, where a shape of places would fill the frame.
+        let field: Float = kind.organicField ? 1 : 0
+        return Frame(
+            a: SIMD4(
+                amount * value(.prominence), value(.tightShare), value(.looseness),
+                value(.tendril)),
+            b: SIMD4(value(.pullContrast), value(.bassPull), value(.warpDepth), value(.warpScale)),
+            c: SIMD4(value(.coverage), value(.lean), value(.thickness), value(.shed) * shed),
+            d: SIMD4(flowSign * value(.flow), Float(travel), Float(warp), 0),
+            e: SIMD4(
+                value(.focus), value(.dimming), amount * Self.inward(camera.x), value(.strands)),
+            f: SIMD4(field * amount * away * value(.offCenter), value(.clumping)),
+            g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
+            size: 1 + field * amount * (value(.size) - 1),
+            distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y)
+    }
+}
+
+extension Formation {
+    /// The organic treatment's character for this formation (ADR 0275), nil for one it leaves
+    /// alone: the flock's own looks and the takeover, which read crisp.
+    var organicCharacter: ShapeOrganic.Character? {
+        switch self {
+        case .helix, .galaxy, .sphere, .torus, .columns: .object
+        case .sheets, .lattice, .rings: .field
+        // The shapes held by places, whose places the treatment would only loosen or empty,
+        // until each has a field of its own.
+        case .torusKnot, .mobius, .tunnel, .cymatics, .waveTerrain, .landscape, .attractor,
+            .nova, .fountain, .subFlocks:
+            nil
+        case .director, .ribbons, .field, .vortex, .shells, .mirror, .takeover: nil
+        }
+    }
+}
+
+extension ShapeKind {
+    /// What a showing's looseness, warp depth and tendril reach are multiplied by for this
+    /// shape (ADR 0275): a surface spreads less than a curve before it reads as a blob, and a
+    /// tunnel seen from inside barely bends. The older formations, of no kind, take them
+    /// whole; the audio-reactive kinds take half until they are tuned.
+    var organicScale: SIMD3<Float> {
+        switch self {
+        case .none, .helix: SIMD3(1, 1, 1)
+        case .torusKnot: SIMD3(0.8, 0.8, 1)
+        case .galaxy: SIMD3(0.6, 0.6, 0.8)
+        case .sphere: SIMD3(0.5, 1, 0.6)
+        case .torus: SIMD3(0.5, 0.9, 0.8)
+        case .mobius: SIMD3(0.5, 0.8, 0.8)
+        case .tunnel, .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain,
+            .subFlocks:
+            SIMD3(0.5, 0.5, 0.5)
+        }
+    }
+
+    /// Whether the organic treatment draws this shape as a force field the flock moves
+    /// through, with no places: the kinds whose guide's nearest point is cheap to find.
+    package var organicField: Bool {
+        switch self {
+        case .helix, .galaxy, .sphere, .torus: true
+        default: false
+        }
+    }
+
+    /// Whether a showing may put the camera among this shape's strands: a curve's, with black
+    /// between them, and the older formations'; inside a surface the lens sees only its
+    /// loose particles, a fog, so a surface crosses the frame instead.
+    var organicAmong: Bool {
+        switch self {
+        case .none, .helix: true
+        default: false
+        }
+    }
+}

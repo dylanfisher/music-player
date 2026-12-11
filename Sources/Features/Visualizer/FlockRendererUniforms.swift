@@ -106,11 +106,12 @@ extension FlockRenderer {
         var look = direction?.look ?? LookFrame.undirected(base)
         var shapeParams = direction?.shapeParams ?? .zero
         var shapeMusic = direction?.shapeMusic ?? ShapeMusic.Frame()
+        var organic = direction?.shapeOrganic ?? .legacy
         if direction == nil {
             // With the director off, the panel's shape still turns, slowly.
             let resting = restingShapes.rest(base: base, dt: dt, cameraAlong: cameraAlong)
-            (look.shape.shapes, shapeParams, shapeMusic) =
-                (resting.mix, resting.params, resting.music)
+            (look.shape.shapes, shapeParams, shapeMusic, organic) =
+                (resting.mix, resting.params, resting.music, resting.organic)
         }
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
@@ -142,7 +143,7 @@ extension FlockRenderer {
         let takeover = shape.takeover
         let lookDistance =
             t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * takeover)
-            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push)
+            * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push) * organic.distance
         // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
         // last camera, start over.
         let cut = direction?.camera ?? self.cut
@@ -155,7 +156,8 @@ extension FlockRenderer {
             azimuth: azimuth, elevation: elevation, distance: lookDistance * cut.distance)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
         let activeFraming = CameraFraming.neutral.mixed(
-            with: shape.framing, min(max(ambience.formationPull, 0), 1))
+            with: shape.framing, min(max(ambience.formationPull, 0), 1)
+        ).mixed(with: CameraFraming.downTheAxis, organic.alongAxis)
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
         // The camera stays outside the flock unless the formation is seen from inside or a
@@ -307,11 +309,22 @@ extension FlockRenderer {
             look.shape.shapes.weights * t.float(.formationPull) * ambience.formationPull
         let held = t.float(.shapeShare)
         uniforms.shapeWeights = SIMD4(
-            shapeWeights.x, shapeWeights.y, ShapeKind.radiusShare * Self.sphereRadius, held)
+            shapeWeights.x, shapeWeights.y,
+            ShapeKind.radiusShare * Self.sphereRadius * (organic.a.x > 0 ? organic.size : 1), held)
         uniforms.shapeParams = shapeParams
         uniforms.shapeLook = Self.shapeLook(
             look.shape.shapes, share: held, nova: shapeMusic.extra.x)
         Self.encodeShapeMusic(&uniforms, shapeMusic)
+        (
+            uniforms.organicA, uniforms.organicB, uniforms.organicC, uniforms.organicD,
+            uniforms.organicE, uniforms.organicF, uniforms.organicG
+        ) =
+            (organic.a, organic.b, organic.c, organic.d, organic.e, organic.f, organic.g)
+        let fieldShare =
+            FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
+            * min(look.shape.shapes.weights.sum(), 1)
+        uniforms.organicD.w = fieldShare
+        FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
         uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)

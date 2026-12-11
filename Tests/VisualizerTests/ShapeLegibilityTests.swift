@@ -55,12 +55,17 @@ import simd
 
     /// A renderer with the director off, no swarm, the camera's orbit stopped 20° above the
     /// plane square to the shapes' axis, where its framing can turn it, and `formation` fixed,
-    /// drawn `frames` frames into a target as the app draws them.
+    /// drawn `frames` frames into a target as the app draws them. The organic treatment is off
+    /// unless `organic`: the outline measures here guard the shapes' places and light under it,
+    /// which the treatment loosens on purpose, and `OrganicShapeTests` checks what it changes
+    /// (ADR 0275).
     static func shown(
         _ formation: Formation, particles: Int = FlockLookTests.particles, frames: Int = 600,
-        width: Int = width, height: Int = height, configure: (FlockRenderer) -> Void = { _ in }
+        width: Int = width, height: Int = height, organic: Bool = false,
+        configure: (FlockRenderer) -> Void = { _ in }
     ) throws -> (renderer: FlockRenderer, target: MTLTexture) {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: particles)
+        made.restingShapes.organic.isOn = organic
         made.tuning[.director] = 0
         made.tuning.silenceSwarm()
         made.tuning[.cameraOrbit] = 0

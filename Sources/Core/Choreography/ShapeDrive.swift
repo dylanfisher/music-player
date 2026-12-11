@@ -52,6 +52,7 @@ package struct ShapeDrive {
         package var params = SIMD4<Float>.zero
         package var mix = ShapeMix()
         package var music = ShapeMusic.Frame()
+        package var organic = ShapeOrganic.Frame.legacy
     }
 
     /// A phrase's beats, over which the phase turns once.
@@ -119,10 +120,14 @@ package struct ShapeDrive {
     /// after.
     private var sinceFade = Float.infinity
     private(set) var music: ShapeMusic
+    /// The organic treatment's values, drawn per showing from a seed of their own, so the
+    /// variants' draws stay as they were (ADR 0275).
+    var organic: ShapeOrganic
 
     package init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0260_5EED)
         music = ShapeMusic(seed: seed)
+        organic = ShapeOrganic(seed: seed)
     }
 
     /// A new track: the draws start over from `seed`, or with none go on, as the director's
@@ -134,6 +139,7 @@ package struct ShapeDrive {
             random = SeededRandom(seed: seed ^ 0x0260_5EED)
             let showing = [shown.first, shown.second].contains { $0.kind == .subFlocks }
             music.reseed(seed, showing: showing)
+            organic.reseed(seed)
         }
         formation = nil
     }
@@ -177,6 +183,7 @@ package struct ShapeDrive {
         if started {
             formation = moment.formation
             drawVariant(for: moment.formation.shapeKind, moment)
+            organic.draw(for: moment.formation)
         }
         sinceFade += dt
         retie(moment, started: started, look: look)
@@ -225,7 +232,21 @@ package struct ShapeDrive {
             params: SIMD4(
                 Float(phase.truncatingRemainder(dividingBy: 2 * .pi)), twist, pump,
                 Float(spin.truncatingRemainder(dividingBy: 4 * .pi))),
-            mix: shown, music: music.advance(moment, mix: shown))
+            mix: shown, music: music.advance(moment, mix: shown),
+            organic: organic.advance(
+                ShapeOrganic.Moment(
+                    dt: dt, intensity: moment.intensity, calm: moment.calm,
+                    kicked: moment.kicked, bass: Self.bass(moment.bands)),
+                formation: moment.formation,
+                holding: [shown.first, shown.second].contains {
+                    $0.kind.organicField && $0.weight > 0
+                }))
+    }
+
+    /// The low bands' mean, 0 to 1.
+    static func bass(_ bands: SIMD16<Float>) -> Float {
+        let low = Orbs.lowBands
+        return low.reduce(0) { $0 + bands[$1] } / Float(max(low.count, 1))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the
