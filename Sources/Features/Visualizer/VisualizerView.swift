@@ -47,6 +47,9 @@ final class VisualizerView: MTKView {
     /// where M and U only say so (ADR 0274).
     private let marks: ListeningMarks?
     private let gpuTimes = GPUTimes()
+    /// Held while main resizes the layer's drawables and while the frames take one: a
+    /// `CAMetalLayer` doesn't guard its size against `nextDrawable` on another thread.
+    private let drawableLock = NSLock()
     private let gpuName: String
     /// What the last frame reported.
     private var report: FrameReport
@@ -100,7 +103,12 @@ final class VisualizerView: MTKView {
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         isPaused = true
         enableSetNeedsDisplay = false
-        if let layer = layer as? CAMetalLayer { loop.sync { $0.attach(layer) } }
+        autoResizeDrawable = false
+        resizeDrawable()
+        let drawableLock = drawableLock
+        if let layer = layer as? CAMetalLayer {
+            loop.sync { $0.attach(layer, sizedUnder: drawableLock) }
+        }
         stats.font = .monospacedDigitSystemFont(
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
         stats.textColor = .white
@@ -117,6 +125,29 @@ final class VisualizerView: MTKView {
     required init(coder: NSCoder) { fatalError("built in code, not from a nib") }
 
     override var acceptsFirstResponder: Bool { true }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        resizeDrawable()
+    }
+
+    override func setBoundsSize(_ newSize: NSSize) {
+        super.setBoundsSize(newSize)
+        resizeDrawable()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        resizeDrawable()
+    }
+
+    /// Sizes the drawables to the view's pixels, in place of `MTKView`'s own resizing, under
+    /// the lock the frames take a drawable under.
+    private func resizeDrawable() {
+        let size = convertToBacking(bounds).size
+        guard size.width > 0, size.height > 0, size != drawableSize else { return }
+        drawableLock.withLock { drawableSize = size }
+    }
 
     /// The modifiers that make a key something else: a menu or text-editing chord.
     private static let chordFlags: NSEvent.ModifierFlags = [

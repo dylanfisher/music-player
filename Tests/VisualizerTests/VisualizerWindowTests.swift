@@ -95,6 +95,23 @@ import Testing
         first.close()
     }
 
+    /// The view sizes its drawables itself, under the frames' drawable lock (ADR 0278): they
+    /// follow the window's size in pixels.
+    @Test func theDrawablesFollowTheWindowsSize() throws {
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
+        visualizer.show()
+        defer { visualizer.window?.close() }
+        let window = try #require(visualizer.window)
+        let view = try #require(window.contentView as? VisualizerView)
+        for size in [NSSize(width: 400, height: 300), NSSize(width: 640, height: 360)] {
+            window.setContentSize(size)
+            #expect(view.drawableSize == view.convertToBacking(view.bounds).size)
+            #expect(view.bounds.size == size)
+        }
+    }
+
     /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
     @Test func theTuningPanelTogglesAndFits() throws {
         let visualizer = Visualizer(

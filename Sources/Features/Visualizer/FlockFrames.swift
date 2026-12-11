@@ -51,6 +51,8 @@ final class FlockFrames: RenderBody {
     private let output = OutputSlot()
     private let audio: FlockAudio
     private var layer: CAMetalLayer?
+    /// Held while a drawable is taken from `layer` and while main resizes it.
+    private var drawableLock = NSLock()
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
     /// The particle count the renderer was last built for.
@@ -83,9 +85,11 @@ final class FlockFrames: RenderBody {
         audio = FlockAudio { output.audio }
     }
 
-    /// Draws into `layer` from now on.
-    func attach(_ layer: CAMetalLayer) {
+    /// Draws into `layer` from now on, taking each drawable under `lock`, which main holds
+    /// while it resizes the layer's drawables.
+    func attach(_ layer: CAMetalLayer, sizedUnder lock: NSLock) {
         self.layer = layer
+        drawableLock = lock
     }
 
     /// The report before the first frame.
@@ -148,7 +152,9 @@ final class FlockFrames: RenderBody {
         features = shaping.features(
             live: live, mode: tuning.choice(.audio, as: AudioMode.self),
             smoothingSeconds: tuning[.audioSmoothing], dt: Double(dt))
-        guard let drawable = layer?.nextDrawable(), let commands = renderer.makeCommandBuffer()
+        let layer = layer
+        guard let drawable = drawableLock.withLock({ layer?.nextDrawable() }),
+            let commands = renderer.makeCommandBuffer()
         else { return report(now: now) }
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
