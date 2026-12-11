@@ -81,6 +81,9 @@ that phase's Result line, and delete its line here.
 - **The round-0 clips** in
   `~/Library/Application Support/MusicPlayerDev/visualizer-clips/round-0/` are marked by the
   critics in the owner's place (the owner, on 2026-12-10); the owner may still mark any.
+- **The Beethoven marks** (optional) are on the quartet's third movement, `2-07 … III.
+  Presto`, and the corpus has the first, `2-05`. Say whether to add the Presto to the corpus,
+  or mark the first movement.
 
 ### Hardware checkpoints
 
@@ -559,6 +562,58 @@ another and the findings sent back.
   decode's rounding differs between passes on this Mac. The third is in Waiting on the owner.
 - **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
   phase's retrospective notes, to be written into the Results when the parts are archived.
+
+**Progress since that list (2026-12-10, evening).** The orchestrator's notes, the owner's words
+and the reviews are under `.build/orchestrator/` (`specs/`, `round1/`, `refs/`); a new session
+starts from this section and that folder. The branch tip is 5d037e7e.
+
+- **The direction changed: organic, not drawn** (the owner, on 2026-12-10, in eleven notes kept
+  word for word in `specs/organic-shapes-spec.md`). A drawn helix or ball reads as a diagram.
+  Shapes are force fields that particles gather into, gestural and emergent, with crisp
+  full-field takeovers and inside views, and no pixel blur. A coil family replaces the fixed
+  helix: one to six strands that split and merge, nested windings, beads, struts, an outer
+  wrap, and several coils at once with their own settings. This supersedes Legibility's
+  placed and filled bars as the judge of a shape; the bars stay as tests of the place-spring
+  path. The first field pass (41006ad2, not landed) came back from review with twelve findings
+  and is being fixed in its worktree.
+- **Legibility's review fixes, the hold and the drift** landed (4bf5ee94 to 7c19a3f5), with the
+  round-1 picture fixes, each judged before and after: the camera floor (3dc630c8), luma white
+  (49572a62), the pump bound (622a10b6).
+- **Wave 2** landed and was reviewed twice. Cymatics, wave terrain, nova, fountain (calm) and
+  sub-flocks can be picked; the attractor is held for the organic pass (6b90b56f), and
+  landscape, rain and Aizawa are out (Thomas is removed). The second review sent back three
+  fixes that passed by moving the bar (a seed list, the measured gate, a shrunken nova); the
+  redo is in the `wave2-redo` worktree, with `Director.swift` split.
+- **Emergent cells** (`specs/emergent-cells-spec.md`): the dense streaming clumps the owner
+  liked came from a bug (7ee6fb74, fixed in 66838256). They return as a named free look, 5 to
+  15% of a track, with the free flock at 15 to 35%. In build.
+- **99v0a** landed (64bf55f3 to 1d658f4a): the reading sheet (`./scripts/visualizer-corpus
+  reading`), and the M and U keys that append the owner's marks in a development build. The
+  owner marked six tracks. The marks are ideas, never a bar or a test (the owner's words).
+  Read against the map, the owner marked nearly every boundary the map has and much inside
+  sections that it lacks: layer and filter moves every two bars, one- and two-bar dropouts,
+  loops on tracks with no beat grid. The notes are `round1/reading-*-marks.md`.
+- **The corpus has 29 tracks:** the 21, seven more the owner confirmed, and Ed Rush &
+  Optical's "Wormhole" (id 30, 5d037e7e). A copy of the Excision mix (29) is unused.
+- **99v-b, the trackers,** are built and reviewed, not landed: eleven findings (live drum hits
+  lost by frame rate, a kick read from retriggered bass, the melody following the bass) are
+  being fixed. **99v0c, the deep map,** is built in its worktree, not yet reviewed.
+- **The performance lane's rounds 4 and 5** landed (d2e6b42f to 683a6d6e): at 2 million and
+  3456 by 2234 on the M1 Max, hard 5.90 ms and calm 5.65 ms. The ratchet's fixture is still
+  the one from 678bba88; `mbp2021` was busy with work that isn't ours.
+- **The test picker** skips `MusicPlayerTests` for a change to the visualizer or the director
+  alone (ADR 0272's amendment).
+- **Open at the tip:** `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` fails since the camera
+  floor (a fix is in build); the GPU test budget runs 15 to 25 s against 8 s when the Mac is
+  loaded, most of it two window tests; and the full gate has not run on this branch.
+
+**How the rest is run** (the owner, on 2026-12-10). At most three builders at once on the
+primary Mac, one of them using the GPU; soak and performance runs go to `mbp2021`. A builder
+takes one slice the size of a commit, with a test or stills as its exit, and it is reviewed
+before the next. A slice lands only on `./scripts/check --changed` passing on a quiet Mac, and
+the full gate runs at the end of each part. This section is brought up to date at the end of
+each part, and the orchestrator starts a new session there. The owner runs `./scripts/dev`
+from the main checkout, so every builder and reviewer works in a worktree of its own.
 
 **Prune as you go.** A part may add a feature only if it also fixes or cuts a weak one. Each
 spec names what it fixes or cuts, and the part's Result says what went.
