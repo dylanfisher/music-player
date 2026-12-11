@@ -166,7 +166,8 @@ import simd
     }
 
     /// The pick of the steer kernel is invisible: through a fade from a shape of places into the
-    /// helix and back, the kernels picked step every particle as the fields' kernel does
+    /// helix and back, which picks the shapes' kernel, the fields' and, with the helix alone,
+    /// the fields' alone, the kernels picked step every particle as the fields' kernel does
     /// throughout, to the rounding, and no frame's mean change of velocity stands out from its
     /// neighbours'. A pick a frame late, the knot's kernel for the frame the helix enters,
     /// put a particle 0.066 apart in that frame; one keyed to the first slot alone did the
@@ -189,10 +190,22 @@ import simd
             }
         }
         made[1].steerKernel = { pipelines, _ in pipelines.fieldSteerPipeline }
+        made[0].steerKernel = { pipelines, u in
+            let picked = pipelines.steer(for: u)
+            clock.picked = picked
+            return picked
+        }
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
         var last = try made[0].readVelocities()
         var changes: [Float] = []
         for frame in 0..<70 {
             for renderer in made { try Self.step(renderer, frames: 1) }
+            let knot = Self.knotShare(clock.frame)
+            let expected =
+                knot >= 1
+                ? pipelines.shapeSteerPipeline
+                : knot > 0 ? pipelines.fieldSteerPipeline : pipelines.fieldOnlySteerPipeline
+            #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
@@ -216,8 +229,12 @@ import simd
         }
     }
 
-    /// The frame a step is on, for a fade the steer uniforms play.
-    final class Clock { var frame = 0 }
+    /// The frame a step is on, for a fade the steer uniforms play, and the steer kernel the
+    /// step picked.
+    final class Clock {
+        var frame = 0
+        var picked: MTLComputePipelineState?
+    }
 
     /// `u`'s shapes the helix and `other`, `other` at `share` of the shapes' `pull`, the
     /// stronger in the first slot, as `ShapeMix` puts them: the slots swap halfway.
