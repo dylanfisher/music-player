@@ -47,6 +47,13 @@ struct RiffTracker {
     /// The steps' mean match at the figure's lag from which its confidence rises, and where
     /// it is whole; and how different neighboring steps must be for a figure, not a drone.
     static let figureMatch: ClosedRange<Float> = 0.6...0.8
+    /// How far the figure's lag stands over the mean of every lag heard, where its confidence
+    /// starts and where it is whole: every lag matches alike in one key under a held pad, so
+    /// only a lag that stands out is a figure (as REPET takes the beat spectrum's peak).
+    static let standing: ClosedRange<Float> = 0.1...0.25
+    /// The twelve pitch classes' lanes of a chroma.
+    static let classes = SIMD16<Float>(repeating: 1).replacing(
+        with: 0, where: SIMD16<Int32>(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15) .>= 12)
     static let variety: ClosedRange<Float> = 0.08...0.25
     /// The variety is of the last 8 beats.
     static let varietySteps = 8 * stepsPerBeat
@@ -60,6 +67,8 @@ struct RiffTracker {
 
     struct Step {
         var chroma = SIMD16<Float>.zero
+        /// The chroma centered on its mean, which tells two notes of one key apart.
+        var centered = SIMD16<Float>.zero
         var key: Float = 0
         var keyWeight: Float = 0
         var match: Float = 1
@@ -73,6 +82,8 @@ struct RiffTracker {
     private var currentChroma = SIMD16<Float>.zero
     private var reading = RiffReading.none
     private var changeSteps = [Int](repeating: 0, count: windowBeats * stepsPerBeat)
+    /// Each lag's mean match this step.
+    private var lagMatches = [Float](repeating: 0, count: lagBeats.count)
 
     init() {}
 
@@ -112,6 +123,9 @@ struct RiffTracker {
         var step = current
         let length = (currentChroma * currentChroma).sum().squareRoot()
         step.chroma = length > 0 ? currentChroma / length : .zero
+        let centered = (currentChroma - (currentChroma * Self.classes).sum() / 12) * Self.classes
+        let centeredLength = (centered * centered).sum().squareRoot()
+        step.centered = centeredLength > 0 ? centered / centeredLength : .zero
         let previous = filled > 0 ? ring[(filled - 1) % Self.ringSteps] : nil
         if let previous, step.keyWeight >= Self.noteConfidence,
             previous.keyWeight < Self.noteConfidence || abs(step.key - previous.key) >= 0.5
@@ -129,32 +143,54 @@ struct RiffTracker {
     /// How alike two steps are, 0 to 1: their chroma's cosine, and with both melodies
     /// confident, mostly whether they are one note, since the chroma, smoothed over a few
     /// tenths of a second, hears a figure's notes together.
-    static func match(_ a: Step, _ b: Step) -> Float {
-        let chroma = (a.chroma * b.chroma).sum()
+    /// `centered`, the figure's search, matches the centered chromas, so two steps of one key
+    /// differ by their notes; a change is heard on the plain ones.
+    static func match(_ a: Step, _ b: Step, centered: Bool = false) -> Float {
+        let chroma = centered ? (a.centered * b.centered).sum() : (a.chroma * b.chroma).sum()
         guard a.keyWeight >= noteConfidence, b.keyWeight >= noteConfidence else { return chroma }
         return 0.25 * chroma + (abs(a.key - b.key) < 0.5 ? 0.75 : 0)
     }
 
     /// The mean match of the last `count` steps with those `lag` steps before each.
-    private func meanMatch(lag: Int, count: Int) -> Float {
+    private func meanMatch(lag: Int, count: Int, centered: Bool = false) -> Float {
         var sum: Float = 0
-        for back in 0..<count { sum += Self.match(step(back), step(back + lag)) }
+        for back in 0..<count {
+            sum += Self.match(step(back), step(back + lag), centered: centered)
+        }
         return sum / Float(count)
     }
 
     private mutating func evaluate() {
         let window = Self.windowBeats * Self.stepsPerBeat
-        var figure: Int?
-        var figureMatch: Float = 0
-        for beats in Self.lagBeats {
+        var trusted = 0
+        var baseline: Float = 0
+        for (index, beats) in Self.lagBeats.enumerated() {
             let lag = beats * Self.stepsPerBeat
             guard filled >= Self.trustedCycles * lag + 1 else { break }
-            let value = meanMatch(lag: lag, count: min(filled - lag, window))
-            if value >= Self.figureMatch.lowerBound {
-                figure = beats
-                figureMatch = value
-                break
-            }
+            lagMatches[index] = meanMatch(
+                lag: lag, count: min(filled - lag, window), centered: true)
+            baseline += lagMatches[index]
+            trusted += 1
+        }
+        baseline /= Float(max(trusted, 1))
+        // The shortest lag that matches, stands over the baseline, and matches better than
+        // each shorter lag it is a multiple of.
+        var figure: Int?
+        var figureMatch: Float = 0
+        var figureStanding: Float = 0
+        for index in 0..<(trusted > 1 ? trusted : 0) {
+            let value = lagMatches[index]
+            let beats = Self.lagBeats[index]
+            guard value >= Self.figureMatch.lowerBound,
+                value - baseline >= Self.standing.lowerBound,
+                (0..<index).allSatisfy({
+                    beats % Self.lagBeats[$0] != 0 || lagMatches[$0] < value
+                })
+            else { continue }
+            figure = beats
+            figureMatch = value
+            figureStanding = value - baseline
+            break
         }
         guard let figure else {
             let inSeconds = reading.inSeconds
@@ -168,6 +204,7 @@ struct RiffTracker {
         reading.figureBeats = Float(figure)
         reading.figureConfidence =
             smoothstep(Self.figureMatch.lowerBound, Self.figureMatch.upperBound, figureMatch)
+            * smoothstep(Self.standing.lowerBound, Self.standing.upperBound, figureStanding)
             * smoothstep(Self.variety.lowerBound, Self.variety.upperBound, variety)
         // Where the steps stop matching at the figure's lag, oldest first, as steps from the
         // window's start.

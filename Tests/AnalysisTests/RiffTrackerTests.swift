@@ -72,6 +72,22 @@ import Testing
         #expect(last.figureBeats == 1 && last.changeBeats == 4, "\(last)")
     }
 
+    /// A four-beat figure of sixteenths in one key over a held pad of its chord: every two
+    /// steps share the key, so only the four-beat lag stands out, and the figure is 4 beats.
+    @Test func aFourBeatFigureOverAPadIsFourBeats() {
+        let steps: [Double] = [0, 4, 7, 12, 7, 4, 2, 4, 9, 7, 4, 0, 2, -1, 0, 4]
+        let figure = TrackerAudio.saw(seconds: 40, gain: 0.2) { time in
+            TrackerAudio.hz(57 + steps[Int(time / (Self.beatSeconds / 4)) % steps.count])
+        }
+        let pad = TrackerAudio.mix(
+            TrackerAudio.saw(seconds: 40, gain: 0.08) { _ in TrackerAudio.hz(45) },
+            TrackerAudio.saw(seconds: 40, gain: 0.08) { _ in TrackerAudio.hz(52) },
+            TrackerAudio.saw(seconds: 40, gain: 0.08) { _ in TrackerAudio.hz(61) })
+        let late = Self.run(TrackerAudio.mix(figure, pad)).filter { $0.beat > 30 }.map(\.1)
+        let right = late.filter { $0.figureBeats == 4 && $0.figureConfidence >= 0.5 }
+        #expect(Double(right.count) >= 0.9 * Double(late.count), "\(late.last as Any)")
+    }
+
     /// A held chord is no figure: every step is like the one before.
     @Test func aHeldChordIsNoFigure() {
         let chord = TrackerAudio.mix(
