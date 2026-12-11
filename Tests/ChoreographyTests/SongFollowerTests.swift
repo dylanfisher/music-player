@@ -71,7 +71,7 @@ import Testing
         var asked = 0
         let follower = SongFollower(
             source: SongSource(
-                map: { _ in
+                map: { _, _ in
                     asked += 1
                     throw Failure()
                 }, position: { nil }), clock: { 0 })
@@ -105,11 +105,50 @@ import Testing
         for _ in 0..<1000 where !done() { await Task.yield() }
     }
 
+    /// A map arrives in two parts (ADR 0274): the director hears the first part as soon as it
+    /// is made, and only that, so its plan is made once; the whole map, with its deep map,
+    /// becomes the follower's map when it follows.
+    @MainActor @Test func theFirstPartIsHeardOnceAndTheDeepMapFollowsIt() async throws {
+        let first = SongPlanTests.dropMap
+        var whole = first
+        whole.deep = DeepMap(
+            bars: nil, tempoSpans: [], keys: [], chordChangesPerBar: 0, chordConfidence: 0,
+            chroma: Data(), dissonance: Data(), sections: first.sections,
+            readings: first.sections.map { _ in
+                DeepMap.SectionReading(
+                    letter: 0, prime: false, letterConfidence: 0, rhythm: .noPulse, swing: 0,
+                    rhythmConfidence: 0, fakeDrop: nil)
+            }, refrain: nil, refrainConfidence: 0, pulses: [], reverbSeconds: 0,
+            reverbConfidence: 0, grain: 0, grainConfidence: 0, moments: [], loudnessRangeDB: 0,
+            arc: .other, arcConfidence: 0, peakSeconds: 0, units: [], surprise: Data(),
+            head: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true),
+            tail: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true))
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [whole] _, hand in
+                    hand(first)
+                    try await Task.sleep(nanoseconds: 100_000_000)
+                    return whole
+                }, position: { nil }), clock: { 0 })
+        var mapped: [SongMap] = []
+        follower.mapped = { mapped.append($0) }
+        follower.follow(path: "/a.flac")
+        for _ in 0..<200 where follower.map == nil {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        #expect(mapped == [first] && follower.map == first)
+        for _ in 0..<400 where follower.map?.deep == nil {
+            try await Task.sleep(nanoseconds: 5_000_000)
+        }
+        #expect(follower.map == whole)
+        #expect(mapped == [first])
+    }
+
     @MainActor @Test func aMapForATrackNoLongerPlayingIsDroppedAndAFailureIsSaid() async {
         let map = SongPlanTests.dropMap
         let follower = SongFollower(
             source: SongSource(
-                map: { path in
+                map: { path, _ in
                     switch path {
                     case "slow":
                         try await Task.sleep(nanoseconds: 10_000_000_000)

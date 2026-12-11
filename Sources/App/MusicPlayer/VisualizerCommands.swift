@@ -34,9 +34,9 @@ extension AppDelegate {
                     styles: track.mood, path: track.path)
             },
             song: SongSource(
-                map: { [songMapper] path in
+                map: { [songMapper] path, first in
                     do {
-                        return try await songMapper.map(of: path)
+                        return try await songMapper.map(of: path, first: first)
                     } catch {
                         if !(error is CancellationError) {
                             logger.error("couldn't map \(path) for the visualizer: \(error)")
