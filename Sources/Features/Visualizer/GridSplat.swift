@@ -110,8 +110,9 @@ extension GridSplat {
         // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
         // as the sort lays them, adds up first, so the run's last takes the one atomic a value;
         // a particle outside the sample adds nothing but stays in its cell's run, so the sample
-        // doesn't break the runs into lone particles. On a sort's step each particle also goes
-        // to its sorted place (`ParticleSort.bindSplat`), the steer then reading them sorted.
+        // doesn't break the runs into lone particles. On a sort's step each thread also fills
+        // its place of the sort with the particle the ranks give it (`ParticleSort.bindSplat`),
+        // the steer then reading them sorted.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -120,7 +121,6 @@ extension GridSplat {
                              device atomic_int *sums [[buffer(5)]],
                              const device float4 *previous [[buffer(\(ParticleSort.splatPreviousIndex))]],
                              const device half4 *lights [[buffer(\(ParticleSort.splatLightsIndex))]],
-                             const device uint *starts [[buffer(8)]],
                              constant uint4 &sizes [[buffer(9)]],
                              device float4 *toPositions [[buffer(10)]],
                              device float4 *toVelocities [[buffer(11)]],
@@ -128,14 +128,14 @@ extension GridSplat {
                              device half4 *toLights [[buffer(13)]],
                              device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                              device uint *toIdentities [[buffer(\(ParticleSort.spareIdentitiesIndex))]],
-                             const device uint2 *ranks [[buffer(\(ParticleSort.ranksIndex))]],
+                             const device uint *sources [[buffer(\(ParticleSort.sourcesIndex))]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
                              ushort width [[threads_per_simdgroup]]) {
             if (sizes.w != 0u && id < sizes.y) {
-                sortScatterOne(id, positions, velocities, previous, lights, starts, sizes,
-                               toPositions, toVelocities, toPrevious, toLights, slots,
-                               identities, toIdentities, ranks);
+                sortGatherOne(id, positions, velocities, previous, lights, sizes, toPositions,
+                              toVelocities, toPrevious, toLights, slots, identities,
+                              toIdentities, sources);
             }
             uint pixel = splatEmpty;
             int4 add = int4(0);

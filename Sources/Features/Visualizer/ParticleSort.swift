@@ -34,6 +34,8 @@ final class ParticleSort {
     /// read them at.
     static let splatPreviousIndex = 20
     static let splatLightsIndex = 21
+    /// The buffer index `sortInvert` writes each place's particle at, and the splat reads it.
+    static let sourcesIndex = 22
 
     typealias Particles = (
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
@@ -49,6 +51,7 @@ final class ParticleSort {
         let starts: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let restore: MTLComputePipelineState
+        let invert: MTLComputePipelineState
 
         init(device: MTLDevice, library: MTLLibrary) throws {
             func pipeline(_ name: String) throws -> MTLComputePipelineState {
@@ -62,6 +65,7 @@ final class ParticleSort {
             starts = try pipeline("sortStarts")
             scatter = try pipeline("sortScatter")
             restore = try pipeline("sortRestore")
+            invert = try pipeline("sortInvert")
         }
     }
 
@@ -79,6 +83,9 @@ final class ParticleSort {
     /// Each particle's cell and its place among the cell's particles, as `encodeRanks` counted
     /// them, which the scatter moves it by.
     private let ranks: MTLBuffer
+    /// The particle each place takes, which `sortInvert` makes from the ranks on the splat's
+    /// encoder and the splat then gathers by.
+    private let sources: MTLBuffer
     private let capacity: Int
     /// Whether the particles are out of identity order.
     private(set) var sorted = false
@@ -94,10 +101,13 @@ final class ParticleSort {
                 options: .storageModePrivate),
             let ranks = device.makeBuffer(
                 length: capacity * MemoryLayout<SIMD2<UInt32>>.stride,
-                options: .storageModePrivate)
+                options: .storageModePrivate),
+            let sources = device.makeBuffer(
+                length: capacity * MemoryLayout<UInt32>.size, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles' sort.") }
         self.counts = counts
         self.ranks = ranks
+        self.sources = sources
         (slots, spare, identities, spareIdentities) = try Self.buffers(device, capacity)
     }
 
@@ -198,6 +208,9 @@ final class ParticleSort {
     /// Binds on the splat's `encoder` the sort's second half, made on its way from the ranks
     /// `encodeRanks` made for `particles` as they lie, with `scatters`, dispatched over all
     /// the particles the buffers hold (then `scattered(_:)`); without, the splat moves nothing.
+    /// With, it first encodes the particle each place takes (`sortInvert`), so the splat fills
+    /// each place in order, gathering, where a scatter wrote far apart: the sort's frame was
+    /// the burst's slowest, its particles having changed cells most (ADR 0251).
     /// `previous` as in `encodeScatter`.
     func bindSplat(
         _ encoder: MTLComputeCommandEncoder, _ particles: Particles, scatters: Bool,
@@ -217,6 +230,8 @@ final class ParticleSort {
         encoder.setBuffer(slots, offset: 0, index: Self.slotsIndex)
         encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
         encoder.setBuffer(ranks, offset: 0, index: Self.ranksIndex)
+        encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
+        if scatters && ranked != nil { dispatch(encoder, pipelines.invert) }
     }
 
     /// The buffers the splat moved `particles` into, sorted, after `bindSplat` with
@@ -395,6 +410,38 @@ extension ParticleSort {
             uint2 rank = ranks[id];
             // Held inside the buffers, should the ranks be left from a frame that failed.
             uint at = min(starts[min(rank.x, sortCells)] + rank.y, sizes.y - 1u);
+            toPositions[at] = positions[id];
+            toVelocities[at] = velocities[id];
+            if (sizes.z != 0u || identity >= sizes.x) toPrevious[at] = previous[id];
+            toLights[at] = lights[id];
+            toIdentities[at] = identity;
+            slots[identity] = at;
+        }
+
+        // Each place's particle, from its rank: the scatter's permutation turned round.
+        kernel void sortInvert(const device uint *starts [[buffer(8)]],
+                               constant uint4 &sizes [[buffer(9)]],
+                               const device uint2 *ranks [[buffer(\(ranksIndex))]],
+                               device uint *sources [[buffer(\(sourcesIndex))]],
+                               uint id [[thread_position_in_grid]]) {
+            if (id >= sizes.y) return;
+            uint2 rank = ranks[id];
+            sources[min(starts[min(rank.x, sortCells)] + rank.y, sizes.y - 1u)] = id;
+        }
+
+        // Fills place `at` with the particle `sortInvert` gave it, as `sortScatterOne` moves
+        // that particle there, reading it where it lies and writing the place in order.
+        static void sortGatherOne(uint at, const device float4 *positions,
+                                  const device float4 *velocities,
+                                  const device float4 *previous, const device half4 *lights,
+                                  constant uint4 &sizes,
+                                  device float4 *toPositions, device float4 *toVelocities,
+                                  device float4 *toPrevious, device half4 *toLights,
+                                  device uint *slots, const device uint *identities,
+                                  device uint *toIdentities, const device uint *sources) {
+            // Held inside the buffers, should the places be left from a frame that failed.
+            uint id = min(sources[at], sizes.y - 1u);
+            uint identity = identities[id];
             toPositions[at] = positions[id];
             toVelocities[at] = velocities[id];
             if (sizes.z != 0u || identity >= sizes.x) toPrevious[at] = previous[id];
