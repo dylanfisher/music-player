@@ -592,6 +592,13 @@ it; where they disagree, this one holds.
      and squashes like a soft body; several bands inside a sphere; tracers that escape a hard
      boundary.
   The coil family follows it.
+- **The owner's fifteenth note:** at a big drop the picture often zooms in until it is an even
+  field of particles, which has no impact. A drop must land dense and aggressive: the zoom is
+  brief and returns, the flock compresses with it, or the drop cuts to a dense, hard look. This
+  is part of 99v-a's drop treatment (`specs/99v-A-spec.md`), measured on the corpus's drops first.
+- **Order changed:** 99v-a (the director on bars, phrases, builds and drops) starts as soon as the
+  deep map lands and the half-tempo bars on tracks 27 and 28 are fixed. It is director work and
+  runs beside the organic slices, which wait on the GPU.
 
 **Progress since that list (2026-12-10, evening).** The orchestrator's notes, the owner's words
 and the reviews are under `.build/orchestrator/` (`specs/`, `round1/`, `refs/`); a new session
