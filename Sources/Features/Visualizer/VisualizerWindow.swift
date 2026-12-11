@@ -13,7 +13,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     static let title = "Visualizer"
 
     private(set) var view: VisualizerView?
-    private var observer: NSObjectProtocol?
+    /// Each observer, with the center it observes.
+    private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private let displayAwake: DisplayAwake
     /// Called once the window has closed.
     var closed: () -> Void = {}
@@ -21,7 +22,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     init(
         playedAudio: @escaping () -> (any PlayedAudio)?, track: @escaping () -> VisualizedTrack?,
         song: SongSource? = nil, marks: ListeningMarks? = nil, tuning: TuningPanelModel,
-        sleepAssertions: SleepAssertionCalls = .live
+        sleepAssertions: SleepAssertionCalls = .live,
+        displayLinks: @escaping DisplayLinkMaker = CoreVideoLink.make
     ) {
         displayAwake = DisplayAwake(calls: sleepAssertions)
         let window = NSWindow(
@@ -37,12 +39,22 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
         tuning.showsDefaults = false
         super.init(window: window)
         window.delegate = self
-        window.contentView = makeContent(playedAudio, track, song, marks, tuning)
+        window.contentView = makeContent(playedAudio, track, song, marks, tuning, displayLinks)
         window.keepsFrame(as: Self.title)
-        observer = NotificationCenter.default.addObserver(
-            forName: NSApplication.didChangeScreenParametersNotification, object: nil,
-            queue: .main
-        ) { [weak self] _ in MainActor.assumeIsolated { self?.view?.screenChanged() } }
+        // A display waking or arriving may be the first to draw to, or may leave the link
+        // stopped: the view makes or restarts it.
+        let screens: [(NotificationCenter, Notification.Name)] = [
+            (.default, NSApplication.didChangeScreenParametersNotification),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.screensDidWakeNotification),
+        ]
+        observers = screens.map { center, name in
+            (
+                center,
+                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.view?.screenChanged() }
+                }
+            )
+        }
     }
 
     @available(*, unavailable)
@@ -52,7 +64,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     private func makeContent(
         _ playedAudio: @escaping () -> (any PlayedAudio)?,
         _ track: @escaping () -> VisualizedTrack?, _ song: SongSource?,
-        _ marks: ListeningMarks?, _ tuning: TuningPanelModel
+        _ marks: ListeningMarks?, _ tuning: TuningPanelModel,
+        _ displayLinks: @escaping DisplayLinkMaker
     ) -> NSView {
         do {
             let device = try FlockRenderer.systemDevice()
@@ -63,7 +76,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
             renderer.tuning = tuning.effective
             let made = VisualizerView(
                 renderer: renderer, playedAudio: playedAudio, track: track, song: song,
-                marks: marks, tuning: tuning, tier: tier, ticks: try DisplayTicks())
+                marks: marks, tuning: tuning, tier: tier,
+                ticks: try DisplayTicks(makeLink: displayLinks))
             view = made
             return made
         } catch {
@@ -107,8 +121,8 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         view?.update(open: false, visible: false, miniaturized: false)
         displayAwake.update(open: false, visible: false, miniaturized: false)
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        observer = nil
+        for (center, observer) in observers { center.removeObserver(observer) }
+        observers = []
         window?.contentView = nil
         view = nil
         closed()

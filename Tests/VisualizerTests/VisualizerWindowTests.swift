@@ -112,6 +112,39 @@ import Testing
         }
     }
 
+    /// With every display asleep a display link can't be made, and there is nothing to draw
+    /// to: the window shows the flock's view, not an error, and nothing ticks. Once a display
+    /// is active the link is made and ticks, and a frame runs; a display waking restarts it.
+    @Test func withEveryDisplayAsleepTheViewWaitsForOne() async throws {
+        let displays = StandInDisplays()
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), displayLinks: displays.make)
+        controller.showWindow(nil)
+        defer { controller.window?.close() }
+        let view = try #require(controller.window?.contentView as? VisualizerView)
+        var frames = 0
+        view.frameDrawn = { _ in frames += 1 }
+        // Visible whatever the real displays' state, so the view draws once something ticks.
+        view.update(open: true, visible: true, miniaturized: false)
+        #expect(displays.link == nil)
+        displays.isActive = true
+        NotificationCenter.default.post(
+            name: NSApplication.didChangeScreenParametersNotification, object: NSApp)
+        let link = try #require(displays.link)
+        let tick = try #require(link.tick)
+        tick()
+        // The frame's report reaches main in a block of its own, which runs while this waits.
+        let deadline = Date(timeIntervalSinceNow: 0.4)
+        while frames == 0 && Date() < deadline { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(frames > 0)
+        let starts = link.starts
+        NSWorkspace.shared.notificationCenter.post(
+            name: NSWorkspace.screensDidWakeNotification, object: NSWorkspace.shared)
+        #expect(link.starts == starts + 1)
+        #expect(link.tick != nil)
+    }
+
     /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
     @Test func theTuningPanelTogglesAndFits() throws {
         let visualizer = Visualizer(
@@ -169,4 +202,30 @@ import Testing
         visualizer.toggleTuning()
         visualizer.window?.close()
     }
+}
+
+/// Displays all asleep until `isActive`, and the link made once one is.
+final class StandInDisplays {
+    var isActive = false
+    private(set) var link: StandInLink?
+
+    func make() -> (any DisplayLink)? {
+        guard isActive else { return nil }
+        let made = StandInLink()
+        link = made
+        return made
+    }
+}
+
+/// A display link that ticks only when the test calls its `tick`.
+final class StandInLink: DisplayLink {
+    private(set) var tick: (@Sendable () -> Void)?
+    private(set) var starts = 0
+
+    func follow(display: CGDirectDisplayID) {}
+    func start(_ tick: @escaping @Sendable () -> Void) {
+        starts += 1
+        self.tick = tick
+    }
+    func stop() { tick = nil }
 }
