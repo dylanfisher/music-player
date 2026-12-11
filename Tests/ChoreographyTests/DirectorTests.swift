@@ -16,6 +16,8 @@ import Testing
         var beats: Int
         var beatBegan: Bool
         var phraseBeats: Int
+        /// How much the cells look shows, 0 to 1.
+        var cells: Float = 0
     }
 
     /// Runs a director for `seconds` with the features `source` gives at each time, the
@@ -42,7 +44,7 @@ import Testing
             frames.append(
                 Frame(
                     time: time, direction: direction, beats: now, beatBegan: now != beats,
-                    phraseBeats: director.phraseBeats))
+                    phraseBeats: director.phraseBeats, cells: director.looks.cells.presence))
             beats = now
         }
         return frames
@@ -662,11 +664,13 @@ import Testing
     }
 
     /// Ambient music is a wide, slow, bright field: fully spread, the camera not backed off,
-    /// and brighter by half a stop at least, through all four moods.
+    /// and brighter by half a stop at least, through all four moods. The spread is the
+    /// music's while no cells look shows: that look gathers the flock by design, since its
+    /// cells form only where the flock is dense (ADR 0275).
     @Test func ambientMusicIsAWideSlowFieldThatLeansBright() {
         let base = TuningValues()
         let frames = Self.run(seconds: 300, source: Self.ambient).filter { $0.time > 30 }
-        let spreads = frames.map(\.direction.spread)
+        let spreads = frames.filter { $0.cells == 0 }.map(\.direction.spread)
         #expect(spreads.min()! > 0.85, "spread \(spreads.min()!)")
         let lights = frames.map(\.direction.light)
         #expect(lights.min()! >= 1.4, "light \(lights.min()!)")
