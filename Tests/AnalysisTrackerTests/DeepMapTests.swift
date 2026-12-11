@@ -105,6 +105,31 @@ import Testing
         #expect(bars.meterConfidence >= DeepMapBuilder.meterForStructure, "\(Self.describe(map))")
     }
 
+    /// A kick on every beat, all alike, under chords that change every five beats: no fold of
+    /// 3, 4 or 6 beats sets one beat apart, so the meter is unsure and the sections aren't
+    /// placed from what repeats.
+    @Test func aBeatWithNoMeterPlacesNoSectionsFromWhatRepeats() throws {
+        let bpm = 120.0
+        let beat = 60 / bpm
+        var audio = SongAudio(seconds: 40)
+        for kick in stride(from: 0.0, to: 40, by: beat) { audio.kick(at: kick, gain: 0.5) }
+        let chords: [[Double]] = [
+            [220, 277.2, 329.6], [196, 246.9, 293.7], [174.6, 220, 261.6],
+        ]
+        for (index, start) in stride(from: 0.0, to: 40, by: 5 * beat).enumerated() {
+            for hz in chords[index % 3] {
+                audio.tone(hz, from: start, to: start + 5 * beat, gain: 0.05)
+            }
+        }
+        let map = audio.map
+        let deep = try #require(map.deep, "\(Self.describe(map))")
+        let bars = try #require(deep.bars, "\(Self.describe(map))")
+        #expect(bars.meterConfidence < DeepMapBuilder.meterForStructure, "\(Self.describe(map))")
+        #expect(
+            deep.sections.map(\.startSeconds) == map.sections.map(\.startSeconds),
+            "\(Self.describe(map))")
+    }
+
     /// A waltz: a kick on the bar's first beat and chords changing each bar of three.
     @Test func aWaltzHasBarsOfThree() throws {
         let bpm = 150.0

@@ -282,11 +282,11 @@ enum StructureFinder {
                 result.append(
                     (
                         result[best.earlier].letter, prime,
-                        DeepMath.clamp((best.score - letterDeviations) / 1.5 + 0.3)
+                        DeepMath.clamp((best.score - letterDeviations) / 1.5)
                     ))
             } else {
                 let margin = best.map { letterDeviations - $0.score } ?? letterDeviations
-                result.append((nextLetter, false, DeepMath.clamp(margin / 1.5 + 0.3)))
+                result.append((nextLetter, false, DeepMath.clamp(margin / 1.5)))
                 nextLetter += 1
             }
         }
@@ -307,7 +307,7 @@ enum StructureFinder {
             } ?? 1
         let members = result.indices.filter { result[$0].letter == refrain }
         let sure = DeepMath.mean(members.map { result[$0].confidence })
-        return (result, refrain, DeepMath.clamp((0.4 + lead) * sure))
+        return (result, refrain, DeepMath.clamp(lead * sure))
     }
 
     /// How alike two stretches are: the mean similarity along the diagonal from their starts,

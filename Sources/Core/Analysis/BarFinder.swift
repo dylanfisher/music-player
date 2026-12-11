@@ -124,9 +124,14 @@ enum BarFinder {
             start += windowBeats
         }
         let agreement = windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
-        let otherMeters = scores.filter { $0.key != bestMeter }.values.max() ?? 0
+        // How far the meter's spread stands over the next meter's, as a share of its own, and
+        // nothing where the spread is under the least that says a meter: accents that differ
+        // as much under another fold, or barely at all, leave the bar's length unsure. A fold
+        // at a multiple of the meter (6 for 3) reads its accents as well, so it isn't another.
+        let otherMeters =
+            scores.filter { $0.key != bestMeter && $0.key % bestMeter != 0 }.values.max() ?? 0
         let meterSure = DeepMath.clamp(
-            (scores[bestMeter]! - otherMeters) / max(scores[bestMeter]!, 1e-6) * 2 + 0.5)
+            (scores[bestMeter]! - otherMeters) / max(scores[bestMeter]!, leastMeterSpread))
 
         let snare = (0..<bestMeter).map { place in
             meanOf(accents.snare, from: phase + place, step: bestMeter)

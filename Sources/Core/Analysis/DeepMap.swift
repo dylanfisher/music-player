@@ -183,9 +183,9 @@ extension DeepMap {
         package var grid: BeatGrid
         package var beatsPerBar: Int
         package var firstDownbeat: Int
-        /// How sure the bar's length is: 0.5 where no other meter's accents differ more over
-        /// the bar, more as the chosen one's lead grows, less where only the leaning toward 4
-        /// chose it.
+        /// How sure the bar's length is: from 0 where another meter's fold spreads the accents
+        /// as much, or they barely differ over the bar, to 1 where no other meter's fold
+        /// spreads them at all.
         package var meterConfidence: Float
         /// How sure the downbeat is, which of the bar's beats is its first: low on four on the
         /// floor, where beats 1 and 3 sound alike.

@@ -372,7 +372,7 @@ enum MomentFinder {
                 moments.append(
                     DeepMap.Moment(
                         kind: .fadeStart, seconds: frames.seconds(start),
-                        confidence: DeepMath.clamp((trend.fit - 0.7) / 0.3 + 0.4)))
+                        confidence: DeepMath.clamp((trend.fit - 0.7) / 0.3)))
             }
         } else if let final = peaks.last(where: { $0.0 < frames.seconds(last) - 1.5 }),
             frames.seconds(last) - final.0 <= 12
@@ -460,11 +460,11 @@ enum MomentFinder {
         }
         let rising = spearman(segments)
         if topIndex >= 7, rising >= 0.7 {
-            return (range, .ramp, DeepMath.clamp((rising - 0.7) / 0.3 + 0.5), frames.seconds(peak))
+            return (range, .ramp, DeepMath.clamp((rising - 0.7) / 0.3), frames.seconds(peak))
         }
         if (3...6).contains(topIndex), segments[0] <= top - 0.25, segments[9] <= top - 0.25 {
             let depth = top - max(segments[0], segments[9])
-            return (range, .arch, DeepMath.clamp((depth - 0.25) * 2 + 0.5), frames.seconds(peak))
+            return (range, .arch, DeepMath.clamp((depth - 0.25) * 2), frames.seconds(peak))
         }
         let long = sections.filter { $0.endSeconds - $0.startSeconds >= 20 }.map(\.intensity)
             .sorted()
@@ -474,7 +474,7 @@ enum MomentFinder {
         }
         if levels.count >= 3 {
             return (
-                range, .terraces, DeepMath.clamp(Float(levels.count - 2) * 0.3 + 0.3),
+                range, .terraces, DeepMath.clamp(Float(levels.count - 2) * 0.3),
                 frames.seconds(peak)
             )
         }

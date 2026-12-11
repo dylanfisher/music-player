@@ -122,7 +122,7 @@ enum TextureReader {
             Float(
                 windows.filter { median > 0 && $0 >= median / 2 && $0 <= median * 2 }
                     .count) / Float(windows.count)
-        let confidence = rate < 0.3 ? DeepMath.clamp(0.5 + Float(windows.count) / 20) : steady
+        let confidence = rate < 0.3 ? DeepMath.clamp(Float(windows.count) / 20) : steady
         return (grain, confidence, rate)
     }
 }
