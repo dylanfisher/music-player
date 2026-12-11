@@ -1137,6 +1137,54 @@ turned on from the last, tried again on this kernel, took nothing off and were d
 The cell sort's ranks are timed apart now, as "cell rank": 0.37 to 0.49 ms on their frame,
 against 1.25 to 1.51 for the scatter on the next.
 
+### The lane's eleventh round: the sort's scatter (2026-12-11)
+
+**What the order is worth.** The scatter moves about 100 bytes a particle, 1.0 ms in a calm
+flock to 2.0 in a burst, whose particles land far from their neighbours, on one frame in 16, so
+that frame set the p95. With the sort off, the steer took 0.46 to 1.40 ms longer every frame,
+the particles pass 0.16 to 0.94 and the splat up to 0.44, against about 0.1 ms a frame for the
+sort: sorting less often could not pay. What was left was to take the scatter's frame apart.
+
+**Kept: the scatter made in the splat.** The splat reads every drawn particle first in the step
+and adds whole numbers, so their order doesn't change its sums. On a sort's step each of its
+threads now moves its particle to the place the step before ranked, and then splats it from
+where it lay; the steer reads them sorted, as before. The picture digests of the ten lane states
+are the same to the bit. Three runs a side, 3456×2234 and 5120×2880:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| hard | 6.24, 6.89 | 6.19, 6.80 | 7.50, 8.10 | 6.90, 7.44 | 7.80, 8.51 | 7.10, 7.86 | 0, 16 | 0, 0 |
+| calm | 5.90, 7.34 | 5.86, 7.35 | 6.77, 8.20 | 6.43, 7.86 | 6.97, 8.39 | 6.60, 8.26 | 0, 5 | 0, 0 |
+| burst | 6.73, 7.56 | 6.73, 7.54 | 8.18, 9.09 | 7.71, 8.53 | 9.04, 9.48 | 8.51, 8.93 | 24, 45 | 2, 43 |
+| takeover | 5.32, 6.16 | 5.25, 6.09 | 6.84, 7.64 | 6.13, 6.96 | 7.02, 7.89 | 6.27, 7.12 | 0, 0 | 0, 0 |
+| lightning | 6.37, 6.92 | 6.28, 6.87 | 7.70, 8.19 | 6.99, 7.52 | 8.00, 8.61 | 7.33, 7.94 | 0, 22 | 0, 0 |
+| macro | 4.90, 5.33 | 4.86, 5.28 | 5.89, 6.36 | 5.52, 5.91 | 6.14, 6.55 | 5.63, 6.04 | 0, 0 | 0, 0 |
+| shape | 5.90, 6.58 | 5.79, 6.51 | 7.25, 7.94 | 6.51, 7.24 | 7.63, 8.26 | 6.69, 7.38 | 0, 0 | 0, 0 |
+| landscape | 6.26, 6.92 | 6.27, 6.92 | 7.59, 8.24 | 7.00, 7.66 | 7.83, 8.49 | 7.20, 7.81 | 0, 16 | 0, 0 |
+| helix | 5.77, 7.09 | 5.73, 7.05 | 6.78, 8.19 | 6.26, 7.66 | 7.11, 8.33 | 6.50, 7.76 | 0, 0 | 0, 0 |
+| cells | 5.82, 6.37 | 5.81, 6.34 | 6.72, 7.38 | 6.33, 6.92 | 7.25, 7.58 | 6.81, 7.08 | 0, 0 | 0, 0 |
+
+Hard's first size after is from the two runs not disturbed at the start. The splat is 0.04 to
+0.13 ms longer on average, its sort's frame carrying the moves.
+
+**Dropped.**
+- The scatter made in the steer. Its p95 fell as far, but the steer kernel with the moves in it
+  ran 0.10 to 0.35 ms longer on every frame, sorted or not, however the moves were written: in
+  place unless sorting, after the steer from registers or read back, without the move of the
+  particles not drawn. Binding the sort's buffers alone cost nothing. A twin kernel for the
+  sort's step rounds differently, so a sorted flock would no longer step as an unsorted one.
+- One atomic a run of a cell's particles in the ranks, again: the rank pass took up to 0.2 ms
+  less on its frame, in calm, macro and landscape, but no row's p95 or worst moved past 0.1.
+
+The cells rows of the fixture were recorded again: they had run 0.5 to 0.6 ms under it since
+the cells look gathers its flock (88f4087b).
+
+**Fast math and the field forms' own kernels.** The galaxy's, the torus's and the sphere's
+guides compiled alone round a step apart from the fields' kernel with fast math on; with it off,
+both compiled the same way, they step alike to the bit. The precise math functions alone change
+nothing. Turning fast math off would move every kernel's rounding and its cost is unmeasured, so
+it is left as a choice.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
