@@ -125,6 +125,25 @@ struct ReadingTests {
                 + Int((40 * track.durationSeconds).rounded(.up)))
     }
 
+    /// The deep map's rows draw the map's own bars and its sections' letters and rhythms, not
+    /// a gap or the director's accents.
+    @Test func theDeepMapsBarsAndLettersAreDrawn() throws {
+        let folder = try GeneratedTrack.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let track = try reading(GeneratedTrack.sections(in: folder), in: folder, marks: [])
+        #expect(track.map?.deep?.bars != nil)
+        let context = try #require(
+            CGContext(
+                data: nil, width: 400, height: 40, bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let canvas = ReadingCanvas(
+            context: context, imageHeight: 40, left: 0, plotWidth: 400, start: 0,
+            end: track.durationSeconds, top: 0, height: 40)
+        #expect(ReadingRow.bars(canvas, track) == nil)
+        #expect(ReadingRow.structure(canvas, track) == nil)
+    }
+
     /// The generated file's reading: its features and map as the corpus caches them, and the
     /// director's run over them.
     private func reading(_ file: URL, in folder: URL, marks: [Double]) throws -> ReadingTrack {

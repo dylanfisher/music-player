@@ -6,13 +6,13 @@ import StrictKeys
 /// single moments and the shape of the whole. Each value has a confidence from 0 to 1, and a
 /// reader acts only on what is sure. Made after the map's first part (`SongMapBuilder`), from
 /// what the same pass over the file collected.
-struct DeepMap: Sendable, Equatable, Codable {
+package struct DeepMap: Sendable, Equatable, Codable {
     /// Bars and phrases on the grid at the track's tempo; nil without one.
-    var bars: Bars?
+    package var bars: Bars?
     /// The tempo over the track, each span steady; empty where no window kept a beat.
     var tempoSpans: [TempoSpan]
     /// The key over the track, each span one key; empty for music with no clear key.
-    var keys: [KeySpan]
+    package var keys: [KeySpan]
     /// How many times a bar the chord changes, and how sure that is.
     var chordChangesPerBar: Float
     var chordConfidence: Float
@@ -24,14 +24,14 @@ struct DeepMap: Sendable, Equatable, Codable {
     /// The sections placed again with the boundaries of what repeats and where the tempo
     /// changes. The map's own sections stay as its first part made them, so the director's
     /// plan doesn't move when the deep map arrives.
-    var sections: [SongSection]
+    package var sections: [SongSection]
     /// One reading for each of `sections`, in their order.
-    var readings: [SectionReading]
+    package var readings: [SectionReading]
     /// The letter of the refrain, the sections that return most at the highest intensity.
     var refrain: Int?
     var refrainConfidence: Float
     /// Where the level of some bands rises and falls in a steady rhythm.
-    var pulses: [Pulse]
+    package var pulses: [Pulse]
     /// How long hits ring on, about the seconds a reverb takes to fall 60 dB, and how sure.
     var reverbSeconds: Float
     var reverbConfidence: Float
@@ -39,7 +39,7 @@ struct DeepMap: Sendable, Equatable, Codable {
     var grain: Float
     var grainConfidence: Float
     /// Single moments: a stop, a fill, the largest hit, a key or tempo change, a riser.
-    var moments: [Moment]
+    package var moments: [Moment]
     /// The spread of the track's loudness from its quiet tenth to its loudest twentieth, in dB.
     var loudnessRangeDB: Float
     /// The track's arc, how sure, and the middle of its most intense ten seconds.
@@ -116,7 +116,7 @@ struct DeepMap: Sendable, Equatable, Codable {
         self.tail = tail
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try strictContainer(decoder, CodingKeys.self)
         bars = try container.decodeIfPresent(Bars.self, forKey: .bars)
         tempoSpans = try container.decode([TempoSpan].self, forKey: .tempoSpans)
@@ -177,21 +177,21 @@ struct DeepMap: Sendable, Equatable, Codable {
 extension DeepMap {
     /// The bars: the grid at the track's tempo they are on, how many beats each holds, which
     /// beat of the grid is the first downbeat, and the phrase: how many bars, from which bar.
-    struct Bars: Sendable, Equatable, Codable {
+    package struct Bars: Sendable, Equatable, Codable {
         /// The grid at the track's tempo, which can be twice the map's `beats`, the pulse the
         /// director follows: drum and bass has its tempo here and half of it there.
-        var grid: BeatGrid
-        var beatsPerBar: Int
-        var firstDownbeat: Int
+        package var grid: BeatGrid
+        package var beatsPerBar: Int
+        package var firstDownbeat: Int
         /// How sure the bar's length is: 0.5 where no other meter's accents differ more over
         /// the bar, more as the chosen one's lead grows, less where only the leaning toward 4
         /// chose it.
-        var meterConfidence: Float
+        package var meterConfidence: Float
         /// How sure the downbeat is, which of the bar's beats is its first: low on four on the
         /// floor, where beats 1 and 3 sound alike.
-        var downbeatConfidence: Float
-        var phraseBars: Int
-        var phraseFirstBar: Int
+        package var downbeatConfidence: Float
+        package var phraseBars: Int
+        package var phraseFirstBar: Int
         var phraseConfidence: Float
         /// How sure the mids are that the tempo is twice the low band's, from snares between
         /// the kicks, as drum and bass has; from `BeatGrid.doublingConfidence` the grid is
@@ -225,7 +225,7 @@ extension DeepMap {
             self.halfTimeFeel = halfTimeFeel
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             grid = try container.decode(BeatGrid.self, forKey: .grid)
             beatsPerBar = try container.decode(Int.self, forKey: .beatsPerBar)
@@ -249,7 +249,7 @@ extension DeepMap {
         }
 
         /// The grid's beat index of the downbeat of bar `bar`, counting from the first.
-        func beat(ofBar bar: Int) -> Int { firstDownbeat + bar * beatsPerBar }
+        package func beat(ofBar bar: Int) -> Int { firstDownbeat + bar * beatsPerBar }
     }
 
     /// A stretch whose tempo holds.
@@ -283,12 +283,12 @@ extension DeepMap {
     }
 
     /// A stretch in one key: its tonic, a pitch class with C at 0, and its mode.
-    struct KeySpan: Sendable, Equatable, Codable {
-        var startSeconds: Double
-        var endSeconds: Double
-        var tonic: Int
-        var minor: Bool
-        var confidence: Float
+    package struct KeySpan: Sendable, Equatable, Codable {
+        package var startSeconds: Double
+        package var endSeconds: Double
+        package var tonic: Int
+        package var minor: Bool
+        package var confidence: Float
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case startSeconds, endSeconds, tonic, minor, confidence
@@ -302,7 +302,7 @@ extension DeepMap {
             self.confidence = confidence
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             startSeconds = try container.decode(Double.self, forKey: .startSeconds)
             endSeconds = try container.decode(Double.self, forKey: .endSeconds)
@@ -318,17 +318,17 @@ extension DeepMap {
     /// What the deep map reads of one section: its letter (sections with one letter are one
     /// part returning, a prime one changed), the rhythm under it, and for a drop how likely it
     /// is a fake, one that falls back to the build within a few bars.
-    struct SectionReading: Sendable, Equatable, Codable {
-        var letter: Int
-        var prime: Bool
+    package struct SectionReading: Sendable, Equatable, Codable {
+        package var letter: Int
+        package var prime: Bool
         var letterConfidence: Float
-        var rhythm: Rhythm
+        package var rhythm: Rhythm
         /// How far a straight beat is pushed toward triplets, 0 straight to 1, and how sure.
         var swing: Float
         var rhythmConfidence: Float
         var fakeDrop: Float?
 
-        enum Rhythm: String, Sendable, Codable, CaseIterable {
+        package enum Rhythm: String, Sendable, Codable, CaseIterable {
             /// A kick on every beat.
             case fourOnTheFloor
             /// The snare on the third beat of the bar only.
@@ -362,7 +362,7 @@ extension DeepMap {
             self.fakeDrop = fakeDrop
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             letter = try container.decode(Int.self, forKey: .letter)
             prime = try container.decode(Bool.self, forKey: .prime)
@@ -379,20 +379,20 @@ extension DeepMap {
     }
 
     /// The level of some bands rising and falling in a steady rhythm over a stretch.
-    struct Pulse: Sendable, Equatable, Codable {
-        var startSeconds: Double
-        var endSeconds: Double
-        var kind: Kind
+    package struct Pulse: Sendable, Equatable, Codable {
+        package var startSeconds: Double
+        package var endSeconds: Double
+        package var kind: Kind
         /// The band groups that pulse, a bit each: sub and bass, low mids, mids, highs.
-        var groups: Int
+        package var groups: Int
         /// How far the level falls from its top to its bottom, in dB.
         var depthDB: Float
         /// The pulse's period in beats, for a pulse locked to the beat; nil for one that isn't.
         var periodBeats: Double?
         var rateHz: Double
-        var confidence: Float
+        package var confidence: Float
 
-        enum Kind: String, Sendable, Codable, CaseIterable {
+        package enum Kind: String, Sendable, Codable, CaseIterable {
             /// Ducking under each kick and recovering through the beat.
             case sidechain
             /// Chopped on and off on the 8ths or 16ths.
@@ -427,7 +427,7 @@ extension DeepMap {
             self.confidence = confidence
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             startSeconds = try container.decode(Double.self, forKey: .startSeconds)
             endSeconds = try container.decode(Double.self, forKey: .endSeconds)
@@ -446,13 +446,13 @@ extension DeepMap {
     }
 
     /// One moment of the track, or a short stretch of it.
-    struct Moment: Sendable, Equatable, Codable {
-        var kind: Kind
-        var seconds: Double
+    package struct Moment: Sendable, Equatable, Codable {
+        package var kind: Kind
+        package var seconds: Double
         var endSeconds: Double?
-        var confidence: Float
+        package var confidence: Float
 
-        enum Kind: String, Sendable, Codable, CaseIterable {
+        package enum Kind: String, Sendable, Codable, CaseIterable {
             /// The music stops for a moment and starts again.
             case stop
             /// A burst of hits in the last bar of a phrase.
@@ -488,7 +488,7 @@ extension DeepMap {
             self.confidence = confidence
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             kind = try container.decode(Kind.self, forKey: .kind)
             seconds = try container.decode(Double.self, forKey: .seconds)

@@ -16,10 +16,13 @@ struct ReadingRow: Sendable {
         ReadingRow(name: "onsets/s (map)", height: 26, draw: onsetRate),
         ReadingRow(name: "onsets heard L M H", height: 30, draw: heardOnsets),
         ReadingRow(name: "beat grid", height: 16, draw: beats),
-        ReadingRow(name: "bars (accents)", height: 16, draw: accents),
+        ReadingRow(name: "bars, phrases", height: 16, draw: bars),
         ReadingRow(name: "sections", height: 30, draw: sections),
+        ReadingRow(name: "letters, rhythm", height: 22, draw: structure),
+        ReadingRow(name: "keys", height: 16, draw: keys),
         ReadingRow(name: "map events", height: 22, draw: mapEvents),
-        ReadingRow(name: "layers", height: 16) { _, _ in "not in the map yet (99v0c)" },
+        ReadingRow(name: "moments", height: 22, draw: moments),
+        ReadingRow(name: "layers (pulsing)", height: 60, draw: layers),
         ReadingRow(name: "looks", height: 30, draw: looks),
         ReadingRow(name: "lead voices", height: 18, draw: leads),
         ReadingRow(name: "melody key", height: 36, draw: melody),
@@ -127,7 +130,7 @@ struct ReadingRow: Sendable {
         return nil
     }
 
-    /// The director's downbeat accents: the map has no bars or downbeats yet (99v0c).
+    /// The director's downbeat accents, for a track whose map has no bars.
     static func accents(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
         let times = track.run.causes.filter { $0.kind == .accent }.map(\.start)
         guard times.count > 1 else { return "no downbeats in the map; the director accented none" }

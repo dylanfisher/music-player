@@ -60,7 +60,7 @@ public struct SongMap: Sendable, Equatable, Codable {
     package var peakStretches: [PeakStretch]
     package var character: SongCharacter
     /// The deep map (ADR 0274); nil in a map handed on before it is made, never in a stored one.
-    var deep: DeepMap?
+    package var deep: DeepMap?
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
