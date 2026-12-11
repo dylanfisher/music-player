@@ -12,14 +12,23 @@ package struct DrumReading: Sendable, Equatable {
 
     package static let none = DrumReading(
         kick: 0, snare: 0, hat: 0, kickConfidence: 0, snareConfidence: 0, hatConfidence: 0)
+
+    /// The stronger of each hit here and in `other`: the hits of several hops heard at once.
+    func merged(with other: DrumReading) -> DrumReading {
+        DrumReading(
+            kick: max(kick, other.kick), snare: max(snare, other.snare), hat: max(hat, other.hat),
+            kickConfidence: max(kickConfidence, other.kickConfidence),
+            snareConfidence: max(snareConfidence, other.snareConfidence),
+            hatConfidence: max(hatConfidence, other.hatConfidence))
+    }
 }
 
 /// The drums, from the live analysis's 1024-point spectrum every 256 samples (ADR 0261): the
 /// kick from the low band's rise with the sustained bass masked out, each bin's median over
 /// the last 0.4 s taken off (FitzGerald's harmonic part); the hats as `AccentTracker` finds
 /// them, less one that is a snare's; and a snare or clap from a mid body and a 2 to 8 kHz
-/// burst rising together with no kick, at low confidence, since a snare's body and noise
-/// are what other sounds have too. Values in, values out; its buffers are made once.
+/// burst rising together, at low confidence, since a snare's body and noise are what other
+/// sounds have too; a snare may land with a kick. Values in, values out; its buffers are made once.
 struct DrumTracker {
     static let kickHz = 30.0...150.0
     static let bodyHz = 150.0...600.0
@@ -34,6 +43,13 @@ struct DrumTracker {
     static let bodyMinimum: Float = 0.06
     static let burstMinimum: Float = 0.06
     static let thresholdSeconds = 0.5
+    /// A struck bass note's harmonics rise from 300 Hz to 1 kHz with its lows, a kick's thud
+    /// barely: a low rise is a kick only if the power gained there is under this share of the
+    /// power gained in the lows (−10 dB), or if a snare's noise gains at least `snareShare`
+    /// of it, so the rise there is the snare's.
+    static let harmonicsHz = 300.0...1000.0
+    static let harmonicShare: Float = 0.1
+    static let snareShare: Float = 2
     /// After a kick or a snare, the same waits this long.
     static let refractorySeconds = 0.09
     /// Under -60 dB a band is quiet, and its flicker no hit.
@@ -84,6 +100,11 @@ struct DrumTracker {
     private var pendingHat: Int?
     private var pendingRise: Float = 0
     private var burstRise: Float = 0
+    private let harmonicBins: Range<Int>
+    /// Each bin's power up to the burst band's top, the last `riseHops + 1` hops, a ring of
+    /// rows, and the row the next hop writes.
+    private var powers: [Float]
+    private var powerNewest = 0
 
     init(
         rateHz: Double, points: Int = LiveAnalyzer.points, hopSamples: Int = LiveAnalyzer.hopSamples
@@ -98,6 +119,8 @@ struct DrumTracker {
         kickBins = bins(Self.kickHz)
         bodyBins = bins(Self.bodyHz)
         burstBins = bins(Self.burstHz)
+        harmonicBins = bins(Self.harmonicsHz)
+        powers = [Float](repeating: 0, count: burstBins.upperBound * (Self.riseHops + 1))
         let hopSeconds = Double(hopSamples) / rateHz
         medianHops = max(3, Int((Self.medianSeconds / hopSeconds).rounded()))
         lowHistory = [Float](repeating: 0, count: (kickBins.count + 2) * medianHops)
@@ -115,15 +138,16 @@ struct DrumTracker {
     ) -> DrumReading {
         var reading = DrumReading.none
         let kick = kickRise(spectrum, fullScalePower)
+        let body = rise(spectrum, fullScalePower, bins: bodyBins, band: 0)
+        let burst = rise(spectrum, fullScalePower, bins: burstBins, band: 1)
         let kickThreshold = max(Self.kickMinimum, means[0] * Self.thresholdRatio)
-        if kick > kickThreshold, kickQuiet == 0 {
+        let lowLed = shapeOfAKick(spectrum)
+        if kick > kickThreshold, lowLed, kickQuiet == 0 {
             reading.kick = min(kick / Self.fullKick, 1)
             reading.kickConfidence = Self.kickTrust * smoothstep(1, 2, kick / kickThreshold)
             kickQuiet = refractoryHops
         }
         kickQuiet = max(0, kickQuiet - 1)
-        let body = rise(spectrum, fullScalePower, bins: bodyBins, band: 0)
-        let burst = rise(spectrum, fullScalePower, bins: burstBins, band: 1)
         let bodyThreshold = max(Self.bodyMinimum, means[1] * Self.thresholdRatio)
         let burstThreshold = max(Self.burstMinimum, means[2] * Self.thresholdRatio)
         sinceBody += 1
@@ -213,6 +237,29 @@ struct DrumTracker {
     /// of the last `medianSeconds`, on the 0-to-1 scale: a band's level against itself, so
     /// neither a held tone's flicker in a short window nor a hat's faint lows lift it the way
     /// a snare does.
+    /// Whether the power gained over the last `riseHops` is a kick's: nearly all in the lows,
+    /// or with a snare's noise gaining as much as the harmonics. Each bin's gain counts on
+    /// its own, so a new note's partials count while the last note's fade.
+    private mutating func shapeOfAKick(_ spectrum: UnsafeBufferPointer<Float>) -> Bool {
+        let width = burstBins.upperBound
+        let newest = powerNewest
+        powerNewest = (powerNewest + 1) % (Self.riseHops + 1)
+        // The ring's next row is the oldest, `riseHops` back.
+        let oldest = powerNewest
+        func gain(_ bins: Range<Int>) -> Float {
+            var sum: Float = 0
+            for bin in bins {
+                sum += max(spectrum[bin] - powers[oldest * width + bin], 0)
+            }
+            return sum
+        }
+        let low = gain(kickBins)
+        let harmonics = gain(harmonicBins)
+        let noise = gain(burstBins)
+        for bin in 0..<width { powers[newest * width + bin] = spectrum[bin] }
+        return harmonics <= low * Self.harmonicShare || noise >= harmonics * Self.snareShare
+    }
+
     private mutating func rise(
         _ spectrum: UnsafeBufferPointer<Float>, _ full: Float, bins: Range<Int>, band: Int
     ) -> Float {

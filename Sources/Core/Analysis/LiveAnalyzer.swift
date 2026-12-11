@@ -49,7 +49,8 @@ public struct LiveFeatures: Sendable, Equatable {
     package var melody: MelodyReading = .none
     /// The acid sweep from the bass, with its confidence (ADR 0261).
     package var sweep: SweepReading = .none
-    /// The drums' hits at the last hop, each with its confidence (ADR 0261).
+    /// The drums' hits in the hops of the last call to add samples, each the strongest of its
+    /// kind with its confidence (ADR 0261).
     var drums: DrumReading = .none
 
     public init(
@@ -193,6 +194,7 @@ package final class LiveAnalyzer {
             features.stereo = .zero
         }
         isStereoInput = false
+        features.drums = .none
         push(samples.count) { target, offset, count in
             target.update(from: samples.baseAddress! + offset, count: count)
         }
@@ -208,6 +210,7 @@ package final class LiveAnalyzer {
         precondition(left.count == right.count, "stereo buffers must have equal length")
         if sampleRateHz != rateHz { configure(sampleRateHz) }
         isStereoInput = true
+        features.drums = .none
         var offset = 0
         let total = left.count
         var half: Float = 0.5
@@ -424,9 +427,11 @@ package final class LiveAnalyzer {
             accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             if runsTrackers {
-                features.drums = drumTracker.advance(
-                    spectrum: mid, fullScalePower: fft.fullScalePower,
-                    hat: accentTracker.features.hiHatPulse == 1)
+                // Each hit is held until the caller reads: one call's hops are read once.
+                features.drums = features.drums.merged(
+                    with: drumTracker.advance(
+                        spectrum: mid, fullScalePower: fft.fullScalePower,
+                        hat: accentTracker.features.hiHatPulse == 1))
             }
         }
         features.vocal = vocalDetector.features

@@ -54,6 +54,61 @@ import Testing
         #expect(readings.allSatisfy { $0.1.snareConfidence <= DrumTracker.snareTrust })
     }
 
+    /// The groove's hits, read once a display frame as the live tap delivers them, at 60 and
+    /// 30 frames a second: every hit the hop-by-hop run finds is still there when read.
+    @Test(arguments: [735, 1470]) func eachHitIsHeldUntilItIsRead(chunk: Int) {
+        var audio = SongAudio(seconds: 16)
+        for index in 0..<32 {
+            let seconds = Double(index) * Self.beatSeconds
+            audio.kick(at: seconds, gain: 0.6)
+            if index % 2 == 1 { audio.snare(at: seconds, gain: 0.4) }
+            audio.hat(at: seconds + Self.beatSeconds / 2, gain: 0.3)
+        }
+        let samples = TrackerAudio.mix(audio.samples, Self.bass(seconds: 16))
+        let hopped = Self.readings(samples).map(\.1)
+        let analyzer = LiveAnalyzer()
+        var framed: [DrumReading] = []
+        samples.withUnsafeBufferPointer { all in
+            var offset = 0
+            while offset < all.count {
+                let part = UnsafeBufferPointer(
+                    rebasing: all[offset..<min(offset + chunk, all.count)])
+                analyzer.addStereo(left: part, right: part, sampleRateHz: SongAudio.rateHz)
+                framed.append(analyzer.features.drums)
+                offset += chunk
+            }
+        }
+        for hit in [\DrumReading.kick, \.snare, \.hat] {
+            let live = framed.filter { $0[keyPath: hit] > 0 }.count
+            let offline = hopped.filter { $0[keyPath: hit] > 0 }.count
+            #expect(offline > 10 && live == offline, "\(live) read live, \(offline) hop by hop")
+        }
+    }
+
+    /// A bass struck every sixteenth at 110 BPM, as a sequencer plays it, with no drums: its
+    /// notes' onsets should be no kicks. A note that falls to A1 gains so little over 300 Hz
+    /// that it still reads as one (ADR 0261: the kick is not yet usable); the harmonics'
+    /// check keeps the rest out, under 30 in 11 s where there were 65.
+    @Test func aRetriggeredBassIsNoKick() {
+        let sixteenth = 60 / 110.0 / 4
+        let keys: [Double] = [33, 33, 45, 33, 33, 40, 33, 43]
+        let saw = TrackerAudio.saw(seconds: 12, gain: 0.5) {
+            TrackerAudio.hz(keys[Int($0 / sixteenth) % keys.count])
+        }
+        let struck = saw.indices.map { index -> Float in
+            let into = (Double(index) / TrackerAudio.rateHz).truncatingRemainder(
+                dividingBy: sixteenth)
+            return saw[index] * Float(exp(-into / 0.08) * min(into / 0.003, 1))
+        }
+        let bass = TrackerAudio.filtered(struck, q: 1.5) { _ in 800 }
+        let readings = Self.readings(bass).filter { $0.seconds > 1 }
+        let kicks = readings.filter { $0.1.kickConfidence >= 0.25 }.count
+        #expect(kicks < 30, "\(kicks) kicks in 11 s")
+        withKnownIssue("a bass note falling to A1 reads as a kick") {
+            #expect(Double(kicks) / (11 / (4 * 60 / 110.0)) < 0.5, "\(kicks) kicks in 11 s")
+        }
+    }
+
     /// The held bass alone strikes no kick: its median masks it.
     @Test func aHeldBassAloneIsNoKick() {
         let readings = Self.readings(Self.bass(seconds: 12)).filter { $0.seconds > 1 }

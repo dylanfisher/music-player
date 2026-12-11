@@ -161,11 +161,19 @@ director here (99v-c does that).
   bins' power over the sum of their medians of the last 0.4 s (FitzGerald's harmonic part),
   on the 0-to-1 dB scale, rising over two hops past 1.6 times its recent mean and at least
   0.04, with a −30 dB floor under it, so a held bass, however loud, and a tone's splatter as
-  its note changes strike none. **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
+  its note changes strike none. A rise is a kick only if what it gained from 300 Hz to 1 kHz, bin by bin, is under a
+  tenth of what it gained in the lows, or a snare's noise gained twice that: a struck bass
+  lifts its harmonics with its lows. **The kick is not usable yet:** a bass note falling to
+  A1 gains too little over 300 Hz to tell from a kick (a sawtooth's partials there are
+  −12 dB under its lows), so a sequenced bass with no drums still strikes kicks; on 08
+  Göttsching, which has none, it reads kicks a bar (see the figures below). **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
   snare can claim the one at its onset. **The snare or clap**: a 150–600 Hz body and a
   2–8 kHz burst, each against its own 0.4 s median, rising within two hops of each other, and
   the burst still 2 dB over its median four hops (23 ms) on, where a kick's click and a hat
   have faded; reported then, at most 0.5 confident. A snare may land with a kick.
+- **Live, each hit is held until read**: a display frame hands the analyzer about three
+  hops at once, so `features.drums` holds the strongest of each hit in the hops of the last
+  call, as the offline run, hop by hop, finds them all.
 - **The pattern**: hits' strengths folded by sixteenth into 4, 8 and 16 beats, each fold
   easing 40% toward each new cycle; 8 counts when its halves differ by a quarter of its mean,
   16 likewise, else 4 when its sixteenths spread; each trusted after three cycles. **Four on
