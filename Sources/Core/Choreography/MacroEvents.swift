@@ -114,6 +114,10 @@ package struct MacroEvents {
     package static let sphereRadius: Float = 0.32
     static let daughterRadius: Float = 0.2
     static let latticeExtent: Float = 0.8
+    /// A drop's compression (`DropMove.compress`): the beats it gathers over, and to its
+    /// release, two bars.
+    static let compressGatherBeats: Float = 1
+    static let compressBeats: Float = 8
 
     package private(set) var frame = Frame.none
     private var random: SeededRandom
@@ -121,8 +125,12 @@ package struct MacroEvents {
     private var kind = Kind.sphere
     /// The beats since it started, and whether it ends on a drop.
     private var elapsed: Float = 0
-    /// The beats the sequence lasts: its shape's, or at its start to the drop it ends on.
+    /// The beats the sequence lasts: its shape's, or at its start to the drop it ends on; and
+    /// the beats it gathers over.
     private var length: Float = 0
+    private var gather: Float = 8
+    /// Whether it is a drop's compression, which lets go with no burst: the drop had its own.
+    private var compressing = false
     private var endsOnDrop = false
     /// The beats to the drop it ends on, at the last step.
     private var dropLeft: Float = 0
@@ -187,11 +195,11 @@ package struct MacroEvents {
                 resting = Self.restBeats
                 letting = true
                 // A sequence that ends on a drop adds no burst: the drop's own is its release.
-                if !endsOnDrop { frame.release = Self.releaseSize }
+                if !endsOnDrop && !compressing { frame.release = Self.releaseSize }
                 note = "macro-event: \(kind.name), let go" + (endsOnDrop ? " on the drop" : "")
             }
             frame.kind = kind
-            frame.weight = Self.smooth(elapsed / kind.gatherBeats)
+            frame.weight = Self.smooth(elapsed / gather)
             frame.divide =
                 kind == .split
                 ? Self.smooth((elapsed - kind.gatherBeats - kind.holdBeats) / kind.divideBeats) : 0
@@ -256,6 +264,7 @@ package struct MacroEvents {
         kind = chosen
         endsOnDrop = ends
         elapsed = 0
+        (gather, compressing) = (chosen.gatherBeats, false)
         length = ends ? dropIn : chosen.totalBeats
         dropLeft = dropIn
         usedInIntro = usedInIntro || !ends
@@ -264,6 +273,20 @@ package struct MacroEvents {
             chosen == .split
             ? Self.daughterRadius : (chosen == .grid ? Self.latticeExtent : Self.sphereRadius)
         return "macro-event: \(chosen.name)" + (ends ? ", ending on the drop" : "")
+    }
+
+    /// Starts a drop's compression on its burst: the flock pulled into a tight sphere over a
+    /// beat, held to two bars and let go with no burst, the drop having had its own, so the
+    /// flock springs back out as the pull falls over `letGoSeconds`. A sequence gathering into
+    /// the drop goes on into it from where it is gathered. Returns the note.
+    mutating func compress() -> String {
+        let from = active ? frame.weight : 0
+        (active, letting, endsOnDrop, kind, compressing) = (true, false, false, .sphere, true)
+        gather = Self.compressGatherBeats
+        elapsed = from * gather
+        length = Self.compressBeats
+        frame.radius = Self.sphereRadius
+        return "macro-event: \(kind.name), compressed for the drop"
     }
 
     private static func pick(_ roll: Float, among kinds: [Kind]) -> Kind {

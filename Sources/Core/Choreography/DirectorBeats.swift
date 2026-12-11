@@ -24,14 +24,6 @@ extension Director {
         var orchestrated: ParameterOrchestrator.Values
     }
 
-    /// Whether a planned drop's look takes the picture over: the largest does, a lesser one
-    /// by the look's own chance, and one nothing built up to, or on a track whose bar isn't
-    /// sure, never (`SongPlan.takesOver`). The drop's other moves would be picked here.
-    static func takeover(for drop: SongPlan.Event) -> Bool? {
-        guard drop.takesOver else { return false }
-        return drop.size >= 1 ? true : nil
-    }
-
     /// Fires the phrase's event `kind`, for `why`, into `direction`.
     mutating func fire(
         _ kind: PhraseEvent, why: String, into direction: inout Direction,
@@ -64,12 +56,15 @@ extension Director {
         if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
         }
-        if looks.look.formation == .takeover, phrase,
-            count - lookBeat >= Self.takeoverBeats
+        let bounded = zoomEnds(at: count)
+        if looks.look.formation == .takeover,
+            bounded || phrase && count - lookBeat >= Self.takeoverBeats
         {
             // A takeover ends on a downbeat, gathering to a shape that fills the frame;
-            // a calm track's takeover gathers over its slow ease, with no snap.
-            let calm = traits.calm > LookDirector.calmLooks
+            // a calm track's takeover gathers over its slow ease, with no snap. A drop's
+            // zoom gathers on its beat, so it is gone two bars after the drop.
+            let calm = !bounded && traits.calm > LookDirector.calmLooks
+            dropMoves.zoomFrom = nil
             changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
             event = event ?? .look(looks.look.formation)
         } else if holdsLook {

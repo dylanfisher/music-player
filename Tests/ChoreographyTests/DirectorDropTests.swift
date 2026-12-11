@@ -85,7 +85,8 @@ import Testing
     }
 
     /// Before the deep map is made, as in a first play's first seconds, nothing says whether
-    /// a drop was built up to, so the largest takes over as it did before the deep map.
+    /// a drop was built up to, so the largest takes over as it did before the deep map, and so
+    /// gets a drop move (`DropMoves`).
     @Test func theLargestDropTakesOverBeforeTheDeepMap() throws {
         var map = Self.map(before: .intro)
         map.deep = nil
@@ -217,5 +218,125 @@ import Testing
         let bursts = Self.playIntoDeepMap(from: 11, arrives: 11.2).bursts
         #expect(bursts.count == 1, "\(bursts)")
         #expect(bursts.allSatisfy { abs($0 - 14.4) <= 2 / 20.0 }, "\(bursts)")
+    }
+
+    /// A frame after a drop's burst: the seconds since it, the look's takeover share, its
+    /// formation and how far it has eased in, and the macro-event's weight.
+    struct After {
+        var since: Double
+        var takeover: Float
+        var formation: Formation
+        var progress: Float
+        var macro: Float
+    }
+
+    /// `map`'s largest drop at 10 s, played from 2 s before it with the first seed from 1 that
+    /// gives it `move`, a frame each from its burst to 3 bars after.
+    static func played(_ move: DropMove, _ map: SongMap = map(before: .breakdown)) throws
+        -> [After]
+    {
+        let fps = 20.0
+        for seed in 1...30 as ClosedRange<UInt32> {
+            var director = DirectorPhraseTests.director(map, seed: seed, at: 8)
+            var frames: [After] = []
+            var burst: Double?
+            for index in 1...Int((2 + 12 * beat + 1) * fps) {
+                let time = 8 + Double(index) / fps
+                let direction = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
+                    base: TuningValues(), position: time)
+                if burst == nil, direction.burst > 0 {
+                    burst = time
+                    if director.dropMoves.last != move { break }
+                }
+                guard let burst else { continue }
+                frames.append(
+                    After(
+                        since: time - burst, takeover: direction.look.shape.takeover,
+                        formation: director.looks.look.formation,
+                        progress: director.looks.progress, macro: direction.macro.weight))
+            }
+            if !frames.isEmpty { return frames }
+        }
+        throw DropError.noSeed(move)
+    }
+
+    enum DropError: Error { case noSeed(DropMove) }
+
+    /// Over a run of twelve drops no move comes twice running and each comes; a restart with
+    /// the same seed picks the same, and a drop picked again, as a plan made again mid-track
+    /// fires it, keeps its move without counting as the last.
+    @Test func dropMovesNeverRepeatAndReplayFromTheSeed() {
+        func picks(_ moves: inout DropMoves) -> [DropMove] {
+            (0..<12).map { section in
+                moves.pick(
+                    for: SongPlan.Event(
+                        kind: .drop(rank: section + 1), seconds: Double(section) * 30,
+                        section: section, size: section % 3 == 0 ? 1 : SongPlan.lesserSize),
+                    at: DropMoves.Moment(
+                        size: section % 3 == 0 ? 1 : SongPlan.lesserSize,
+                        formation: section % 2 == 0 ? .takeover : .sphere,
+                        fieldActive: section == 5))
+            }
+        }
+        var moves = DropMoves(seed: 7)
+        let first = picks(&moves)
+        for (a, b) in zip(first, first.dropFirst()) { #expect(a != b, "\(first)") }
+        #expect(Set(first) == Set(DropMove.allCases), "\(first)")
+        let last = moves.last
+        #expect(picks(&moves) == first)
+        #expect(moves.last == last)
+        moves.startTrack(seed: 7)
+        #expect(picks(&moves) == first)
+    }
+
+    /// The zoom's takeover comes in on the drop and is gone two bars after it, so the
+    /// camera is back from the takeover's distance by then.
+    @Test func theDropsZoomIsGoneWithinTwoBars() throws {
+        let frames = try Self.played(.zoom)
+        #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
+        let gone = frames.filter { $0.since >= Double(DropMoves.zoomBeats) * Self.beat + 0.05 }
+        #expect(!gone.isEmpty)
+        #expect(gone.allSatisfy { $0.takeover == 0 && $0.formation != .takeover })
+    }
+
+    /// A compression pulls the flock into its sphere within a beat of the drop, holds it two
+    /// bars and lets it go; neither it nor a cut takes over, so the camera doesn't zoom in. A
+    /// cut is on a dense look, whole on the frame after the drop.
+    @Test func aCompressionOrACutDropsWithNoZoom() throws {
+        let compressed = try Self.played(.compress)
+        #expect(compressed.allSatisfy { $0.takeover == 0 })
+        let held = compressed.filter {
+            $0.since >= Self.beat + 0.05 && $0.since <= 7 * Self.beat
+        }
+        #expect(!held.isEmpty && held.allSatisfy { $0.macro >= 0.9 }, "\(held.map(\.macro))")
+        let after = compressed.filter { $0.since >= 8 * Self.beat + 0.4 }
+        #expect(!after.isEmpty && after.allSatisfy { $0.macro < 0.05 }, "\(after.map(\.macro))")
+        let cut = try Self.played(.cut)
+        #expect(cut.allSatisfy { $0.takeover == 0 })
+        let next = try #require(cut.dropFirst().first)
+        #expect(next.progress == 1 && DropMoves.dense.contains(next.formation), "\(next)")
+    }
+
+    /// Before the deep map, every drop takes over and so gets a move, not the zoom alone over
+    /// six seeds; once the deep map says nothing built up to it, it gets none.
+    @Test func beforeTheDeepMapEveryDropGetsAMove() {
+        func moves(_ map: SongMap) -> [DropMove?] {
+            (1...6 as ClosedRange<UInt32>).map { seed in
+                var director = DirectorPhraseTests.director(map, seed: seed, at: 9)
+                for index in 1...40 {
+                    let time = 9 + Double(index) / 20
+                    _ = director.step(
+                        features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                        base: TuningValues(), position: time)
+                }
+                return director.dropMoves.last
+            }
+        }
+        var early = Self.map(before: .intro)
+        early.deep = nil
+        let before = moves(early)
+        #expect(before.allSatisfy { $0 != nil } && Set(before).count > 1, "\(before)")
+        #expect(moves(Self.map(before: .intro)).allSatisfy { $0 == nil })
     }
 }

@@ -33,7 +33,9 @@ package struct Director {
     package var field = FieldTakeover(seed: 1)
     /// The rare macro-events, where the flock gathers into one shape and lets go, and the
     /// swarm's physics by the kind of part (ADR 0259).
-    package private(set) var macro = MacroEvents(seed: 1)
+    package internal(set) var macro = MacroEvents(seed: 1)
+    /// Each planned drop's move besides its burst (99v-a).
+    var dropMoves = DropMoves(seed: 1)
     var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
@@ -168,6 +170,7 @@ package struct Director {
         ambience = Ambience(seed: seed)
         field = FieldTakeover(seed: seed)
         macro = MacroEvents(seed: seed)
+        dropMoves = DropMoves(seed: seed)
         cuts = CameraCuts(seed: seed)
         sleep = IdleSleep(seed: seed)
         orchestrator = ParameterOrchestrator(seed: seed)
@@ -192,6 +195,7 @@ package struct Director {
             orchestrator.startTrack(seed: seed)
         }
         macro.startTrack(seed: seed)
+        dropMoves.startTrack(seed: seed)
         shapes.startTrack(seed: seed)
         swarm.reset()
         intensity.startTrack()
@@ -399,7 +403,7 @@ package struct Director {
         let heavy = TrackCharacter.smooth(traits.drops, Self.dropHeavy)
         let dropLed = plan?.dropLed == true
         // A planned drop is sized by its rank, the largest drop the largest burst, and leaves
-        // the plainly different look of its section at once: a takeover for the largest.
+        // the plainly different look of its section at once, with its move (`DropMoves`).
         func burst(_ reason: BurstReason, planned: SongPlan.Event? = nil) {
             let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             direction.burst =
@@ -415,13 +419,7 @@ package struct Director {
             // of hue, and it stands for the next section's change. A section's downbeat that
             // just changed the look has done it. The orbs may change count at once under it.
             if let planned {
-                if !planned.takesOver {
-                    let why = planned.buildUp == nil ? "nothing built up to it" : "no sure bar"
-                    note("\(planned.description): no takeover, \(why)")
-                }
-                changeLook(
-                    .burst, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base,
-                    takeover: Self.takeover(for: planned))
+                playDrop(planned, over: dropLed ? beat : orchestratedNow.burstSeconds, base: base)
                 orbsAtOnce = true
             } else if clock.beats - lookBeat >= Self.barBeats {
                 // A macro-event's release keeps a look from starting under its fade.

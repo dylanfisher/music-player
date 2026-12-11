@@ -2,10 +2,11 @@
 extension Director {
     /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
     /// `hidden`, while a macro-event or a field takeover holds the picture, the look would be
-    /// broken as it starts: it waits, and nothing changes, nor the draws.
+    /// broken as it starts: it waits, and nothing changes, nor the draws. `among` limits a new
+    /// formation to those.
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
-        takeover: Bool? = nil, hidden: Bool = false
+        takeover: Bool? = nil, hidden: Bool = false, among: [Formation] = Formation.picks
     ) -> Bool {
         var next = looks
         var draws = random
@@ -17,7 +18,7 @@ extension Director {
             base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            takeover: takeover ?? (heldBack ? false : nil), random: &draws)
+            takeover: takeover ?? (heldBack ? false : nil), among: among, random: &draws)
         if hidden { return false }
         (looks, random) = (next, draws)
         lookBeat = clock.beats

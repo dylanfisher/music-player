@@ -7,7 +7,7 @@ import Foundation
 /// takeover, a phrase's or an unclump's event, a planned swell, an entrance, a shock at a drop
 /// or a contrast surge, a bar's accent, a camera cut, the start of a cut sequence or of an
 /// eased view change, a macro-event and a field takeover coming in, a field's part and shake,
-/// the flock gathering for a drop, and the camera zooming in or out.
+/// the flock gathering for a drop, a planned drop's move, and the camera zooming in or out.
 struct SurveyMove: Equatable {
     var name: String
     var seconds: Double
@@ -23,6 +23,7 @@ struct SurveyMove: Equatable {
     static let takeover = Formation.takeover.rawValue
     static let lookPrefix = "look for "
     static let burstPrefix = "burst: "
+    static let dropMovePrefix = "drop move: "
 }
 
 /// Turns each frame of a director's run into its discrete moves, and keeps what the survey
@@ -116,6 +117,9 @@ struct MoveRecorder {
                 String(format: "%.2f", direction.shock))
         }
         if direction.camera.cut { move(SurveyMove.cut) }
+        if trace.dropMoves != last?.dropMoves ?? 0, let picked = trace.dropMove {
+            move(SurveyMove.dropMovePrefix + picked.rawValue)
+        }
         if trace.cameraSequence, last?.cameraSequence == false { move("camera sequence") }
         if trace.cameraTween, last?.cameraTween == false { move("camera ease") }
         let present = CauseRecorder.presentWeight

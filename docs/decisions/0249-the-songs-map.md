@@ -404,3 +404,40 @@ panel's length is kept apart and the plan reads it.
 Coolio's 3.9 bars and 01's 8.9. Both margins are narrow, and a track on either side would move
 them. A riser, roll or filter sweep the deep map finds ending just before a drop is the better
 evidence to try next.
+
+## A drop's move (99v-a)
+
+Every drop that took over had played the same move: the takeover spread the flock whole and
+the camera went to 0.35 of its distance for 16 beats or more, up to 30 s. The owner saw a field
+of pixels that lingered, on every drop. A drop that takes over (`SongPlan.takesOver`) now gets
+one of three moves (`DropMoves`), on top of its burst and its new look:
+
+- **Zoom.** The takeover as before, but it gathers back on the beat 6 beats after the drop,
+  over the 2-beat gather, so it is gone 8 beats after it, not on a phrase 16 or more beats on.
+  A takeover a live burst brings keeps the old end; only the drop's is bounded.
+- **Compress.** A macro-event's sphere gathered over 1 beat instead of 8, held to 2 bars, then
+  let go, with no takeover, so the camera stays where it was. It lets go with no burst of its
+  own: the drop has had one, and two bursts 2 bars apart read as two drops. A macro-event
+  gathering into the drop goes on into it from where it is.
+- **Cut.** The look changes on the drop's frame, not over its ease, to one of the tight looks:
+  sphere, torus knot, cells or shells, whose `LookShape` spread is 0.3 or less and which read
+  as a form, not a diagram. No takeover. Mirror and cymatics are tight too, but their symmetric
+  figures read as drawn, which the owner's taste rules out.
+
+The pick is weighted: a lesser drop's zoom weighs half, a compression out of a look spread 0.5
+or more weighs 1.5 and none while a field takeover holds the flock or the next drop comes
+within 3 bars, and a cut out of a look already tight weighs half. No move comes twice running.
+The design's other rule, no move over half of a track's drops, isn't needed with three moves
+and that one.
+
+The picks come from a seeded stream of their own, not the director's, so the director's other
+draws are the same as without it and a restart with the same seed plays the same moves. A
+drop's move is kept by its section, as `firedBefore` keeps its firing: a plan made again
+mid-track, or a drop that fires late out of a rest, plays the move it was given.
+
+A drop nothing built up to, or on bars that aren't sure, still gets no move and a look that
+isn't a takeover. Before the deep map comes every drop takes over, so every drop gets a move.
+A lesser drop used to take over by the look's own chance; now it gets a move like the largest.
+
+The camera cut on the drop's frame, the strand count's jump, tracers past the boundary, the
+fast morph and squash and bounce are later moves.

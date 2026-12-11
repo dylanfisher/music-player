@@ -109,9 +109,9 @@ struct DirectorSurveyTests {
     }
 
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
-    /// director, planning from the map, answers the largest drop at 24 s with its burst and a
-    /// takeover, the camera zooming in to under 0.6 of its distance; and each move's nearest
-    /// moment is found.
+    /// director, planning from the map, answers the largest drop at 24 s with its burst and
+    /// its move: a zoom's takeover takes the camera in to under 0.6 of its distance, another
+    /// move takes it nowhere near; and each move's nearest moment is found.
     @Test func theLargestDropIsAnsweredByATakeoverAndAZoom() throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
             (0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95),
@@ -134,10 +134,16 @@ struct DirectorSurveyTests {
             recorder: recorder, seconds: run.seconds, log: run.log)
         let drop = try #require(survey.answers.first { $0.moment.kind == .drop })
         #expect(drop.signature.contains("burst: drop"), "\(drop.signature)")
-        #expect(drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
-        #expect(drop.signature.contains(SurveyMove.zoomIn), "\(drop.signature)")
-        #expect(drop.camera.ratio < DirectorSurvey.deepIn, "\(drop.camera)")
-        #expect(drop.lookAfter.hasPrefix("takeover/"))
+        let move = try #require(DirectorSurveyReport.move(drop), "\(drop.signature)")
+        if move == DropMove.zoom.rawValue {
+            #expect(drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
+            #expect(drop.signature.contains(SurveyMove.zoomIn), "\(drop.signature)")
+            #expect(drop.camera.ratio < DirectorSurvey.deepIn, "\(drop.camera)")
+        } else {
+            #expect(!drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
+            #expect(drop.camera.ratio >= DirectorSurvey.deepIn, "\(drop.camera)")
+        }
+        #expect(drop.lookAfter.hasPrefix("takeover/") == false, "\(move): \(drop.lookAfter)")
         let burst = try #require(survey.nearest.first { $0.move.name == "burst: drop" })
         #expect(burst.moment?.kind == .drop || burst.moment?.kind == .section)
         #expect(abs(burst.beats) < 1)

@@ -23,6 +23,7 @@ enum DirectorSurveyReport {
             frames it, before the floor, which needs the GPU.\n\n
             """
         out += kinds(tracks) + camera(tracks) + looks(tracks) + grid(tracks) + neighbours(tracks)
+        out += moves(tracks)
         out += drops(tracks, listed: listed) + maps(tracks)
         return out
     }
@@ -210,6 +211,29 @@ enum DirectorSurveyReport {
             """
     }
 
+    /// A drop's move, from its answers, nil for none.
+    static func move(_ drop: DirectorSurvey.Answer) -> String? {
+        drop.answers.first { $0.name.hasPrefix(SurveyMove.dropMovePrefix) }.map {
+            String($0.name.dropFirst(SurveyMove.dropMovePrefix.count))
+        }
+    }
+
+    /// The share of the drops each move answers, and how often two drops in a row on a track
+    /// got the same one.
+    static func moves(_ tracks: [DirectorSurvey.Track]) -> String {
+        let drops = tracks.map { $0.answers.filter { $0.moment.kind == .drop }.map(move) }
+        let all = drops.flatMap { $0 }
+        var counts: [String: Int] = [:]
+        for name in all { counts[name ?? "no move", default: 0] += 1 }
+        let pairs = drops.flatMap { zip($0, $0.dropFirst()) }
+        let same = pairs.filter { $0.0 != nil && $0.0 == $0.1 }.count
+        return "## The drops' moves\n\n"
+            + counts.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }
+            .map { "\($0.key) \(share($0.value, all.count))" }.joined(separator: ", ")
+            + " of \(all.count) drops; \(pairs.count) pairs of neighbouring drops, "
+            + "the same move \(share(same, pairs.count)).\n\n"
+    }
+
     /// Every drop on the tracks `listed`, then on the rest in brief.
     static func drops(_ tracks: [DirectorSurvey.Track], listed: [String]) -> String {
         var out = "## Every drop\n\n"
@@ -225,11 +249,13 @@ enum DirectorSurveyReport {
             for drop in drops {
                 let c = drop.camera
                 out += String(
-                    format: "- %@ at %@ (%@): camera %.2f → %.2f in %.1f s, deep %.1f s; %@ → %@\n",
+                    format: "- %@ at %@ (%@): move %@, camera %.2f → %.2f in %.1f s, "
+                        + "deep %.1f s; %@ → %@\n",
                     drop.moment.kind.rawValue, clock(drop.moment.seconds),
                     drop.moment.detail.isEmpty
                         ? String(format: "%.2f", drop.moment.confidence) : drop.moment.detail,
-                    c.before, c.least, c.toLeast, c.deepSeconds, drop.lookBefore, drop.lookAfter)
+                    move(drop) ?? "no move", c.before, c.least, c.toLeast, c.deepSeconds,
+                    drop.lookBefore, drop.lookAfter)
                 if listed.contains(track.id) {
                     for move in drop.around where !SurveyMove.background.contains(move.name) {
                         let beats = (move.seconds - drop.moment.seconds) / track.beatSeconds

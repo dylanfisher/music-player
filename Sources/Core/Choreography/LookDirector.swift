@@ -140,11 +140,12 @@ package struct LookDirector {
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
     /// `fixed` holds, and returns it. `takeover` true makes a burst's look a takeover, false
     /// keeps every pick from one, as the plan holds it back for the song's largest moment
-    /// (ADR 0249); nil leaves it to chance.
+    /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
-        takeover allowed: Bool? = nil, random: inout SeededRandom
+        takeover allowed: Bool? = nil, among: [Formation] = Formation.picks,
+        random: inout SeededRandom
     ) -> Look {
         let now = shape
         let ambient = self.ambient
@@ -215,8 +216,7 @@ package struct LookDirector {
                 takeover
                 ? .takeover
                 : pickFormation(
-                    Formation.picks,
-                    avoiding: [look.formation, lastFormation] + avoided + noTakeover)
+                    among, avoiding: [look.formation, lastFormation] + avoided + noTakeover)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)

@@ -31,6 +31,9 @@ package struct DirectorTrace: Equatable {
     package var preparation: Float = 0
     package var cameraSequence = false
     package var cameraTween = false
+    /// The last planned drop's move and how many drops have had one (`DropMoves`).
+    package var dropMove: DropMove?
+    package var dropMoves = 0
 }
 
 extension Director {
@@ -44,7 +47,7 @@ extension Director {
             keyPull: direction.color.keyPull, beatPhase: clock.phase, look: looks.look,
             lookReason: looks.lastReason, lookChanges: looks.changes, beats: clock.beats,
             preparation: preparation, cameraSequence: cuts.activeSequence != nil,
-            cameraTween: cuts.isTweening)
+            cameraTween: cuts.isTweening, dropMove: dropMoves.last, dropMoves: dropMoves.count)
     }
 }
 
