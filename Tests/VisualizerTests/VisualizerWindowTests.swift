@@ -124,7 +124,11 @@ import Testing
         defer { controller.window?.close() }
         let view = try #require(controller.window?.contentView as? VisualizerView)
         var frames = 0
-        view.frameDrawn = { _ in frames += 1 }
+        let drawn = Arrival()
+        view.frameDrawn = { _ in
+            frames += 1
+            drawn.arrive()
+        }
         // Visible whatever the real displays' state, so the view draws once something ticks.
         view.update(open: true, visible: true, miniaturized: false)
         #expect(displays.link == nil)
@@ -135,8 +139,7 @@ import Testing
         let tick = try #require(link.tick)
         tick()
         // The frame's report reaches main in a block of its own, which runs while this waits.
-        let deadline = Date(timeIntervalSinceNow: 0.4)
-        while frames == 0 && Date() < deadline { try await Task.sleep(for: .milliseconds(2)) }
+        await drawn.wait()
         #expect(frames > 0)
         let starts = link.starts
         NSWorkspace.shared.notificationCenter.post(

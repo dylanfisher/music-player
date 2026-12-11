@@ -92,6 +92,35 @@ final class SlowBody: RenderBody, @unchecked Sendable {
     var offMain = 0
 }
 
+/// Wakes a test waiting on main once `arrive` is called there, or after a ceiling that only a
+/// failure reaches. The wait yields main, so a delivery queued behind work that other suites
+/// run on main still arrives in time; a deadline in wall-clock time would run out first.
+@MainActor final class Arrival {
+    private var arrived = false
+    private var waiting: CheckedContinuation<Void, Never>?
+
+    func arrive() {
+        arrived = true
+        wake()
+    }
+
+    /// Returns once `arrive` has been called, or after `seconds` without it.
+    func wait(seconds: Double = 10) async {
+        guard !arrived else { return }
+        let ceiling = Task { [weak self] in
+            try await Task.sleep(for: .seconds(seconds))
+            self?.wake()
+        }
+        defer { ceiling.cancel() }
+        await withCheckedContinuation { waiting = $0 }
+    }
+
+    private func wake() {
+        waiting?.resume()
+        waiting = nil
+    }
+}
+
 /// A body that takes the frames' inputs and writes each block it takes as a line: a restart as
 /// R, a position's report as its seconds, nil as -, anything else as ?.
 final class InputLog: RenderBody, @unchecked Sendable {
@@ -238,9 +267,11 @@ final class InputLog: RenderBody, @unchecked Sendable {
     @Test func framesReportToMainInOrder() async throws {
         let body = CountingBody()
         let heard = Delivered()
+        let three = Arrival()
         let loop = RenderLoop(body: body) { report in
             if !Thread.isMainThread { heard.offMain += 1 }
             heard.reports.append(report)
+            if heard.reports.count >= 3 { three.arrive() }
         }
         let ticks = TimerTicks(seconds: 0.002)
         loop.open()
@@ -249,7 +280,7 @@ final class InputLog: RenderBody, @unchecked Sendable {
             ticks.stop()
             loop.close()
         }
-        try await wait { heard.reports.count >= 3 }
+        await three.wait()
         #expect(heard.reports.count >= 3)
         #expect(heard.offMain == 0)
         #expect(zip(heard.reports, heard.reports.dropFirst()).allSatisfy { $0 < $1 })
