@@ -241,6 +241,37 @@ import Testing
         }
     }
 
+    /// At 174 BPM, a section whose look the first part changed at its start changes it no
+    /// more when the deep map, arriving half a second later, puts its change of letter
+    /// 10 beats on, past the hold of the look just made.
+    @Test func aSectionsLookChangesOnceWhenTheDeepMapArrivesInIt() throws {
+        let fast = 60.0 / 174
+        let start = 11.7
+        let letter = 44 * fast
+        var whole = Self.map(
+            duration: 20,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9),
+                SongPlanTests.Part(start: start, kind: .main, intensity: 0.8),
+            ]
+        ) { _ in nil }
+        let grid = BeatGrid(firstSeconds: 0, beatSeconds: fast, count: 58, confidence: 0.8)
+        whole.beats = grid
+        var sections = whole.sections
+        sections[0].endSeconds = letter
+        sections[1].startSeconds = letter
+        whole.deep = Self.deep(grid: grid, phraseFirstBar: 2, downbeat: 0.9, sections: sections)
+        var first = whole
+        first.deep = nil
+        var director = Self.director(first, at: 6)
+        var looks = Self.changes(.section, &director, from: 6, to: start + 0.5)
+        director.useMap(whole)
+        looks += Self.changes(.section, &director, from: start + 0.5, to: 18)
+        #expect(looks.count == 1, "\(looks)")
+        let at = SongPlan.beatOnOrAfter(start, in: grid)
+        #expect(abs(try #require(looks.first) - at) <= 2 / 20, "\(looks)")
+    }
+
     /// A sure track started again, as the renderer's restart does, with its largest drop on
     /// beat 40, where a count of 16 beats and the phrase's 32 differ, plays as it did the first
     /// time, after the same track on unsure bars, up to the drop, whose size reads the

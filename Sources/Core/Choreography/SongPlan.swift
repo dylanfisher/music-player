@@ -109,6 +109,11 @@ package struct SongPlan {
     /// (`init(map:families:phraseBeats:following:)`). Only a firing counts: a position that
     /// jumped past an event fired nothing, so a later plan still fires it at its new time.
     private var firedBefore: Set<Int> = []
+    /// The last section played into since the last jump.
+    private var enteredSection: Int?
+    /// The last section an earlier plan of the track with no sure bars changed the look of at
+    /// its start, since the last jump, which `sectionLooks` doesn't change again; 0 with none.
+    private var lookedSection = 0
 
     /// The first beat of `grid` on or after `seconds`, never rounding backward ahead of the
     /// change; falls back to `seconds` with no grid or past the grid's end.
@@ -172,6 +177,7 @@ package struct SongPlan {
             (position, reached, section) = (old.position, old.reached, old.section)
             announcedEvent = old.announcedEvent
             firedBefore = old.firedBefore
+            lookedSection = old.phrases == nil ? old.enteredSection ?? 0 : old.lookedSection
         } else if let grid, let top {
             let beat = Int(((top.seconds - grid.firstSeconds) / grid.beatSeconds).rounded())
             beatOffset =
@@ -254,18 +260,20 @@ package struct SongPlan {
             step.sought = true
             announcedEvent = nil
             firedBefore = []
+            (enteredSection, lookedSection) = (nil, 0)
             reached = seconds
             return step
         }
         if seconds > reached {
-            if now != section { step.entered = now }
+            if now != section { (step.entered, enteredSection) = (now, now) }
             step.fired = events.last {
                 $0.seconds > reached && $0.seconds <= seconds && !firedBefore.contains($0.section)
             }
             if let fired = step.fired { firedBefore.insert(fired.section) }
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
-                index > 0 && sectionLooks![index] > reached && sectionLooks![index] <= seconds
+                index > lookedSection && sectionLooks![index] > reached
+                    && sectionLooks![index] <= seconds
             }
             self.reached = seconds
         }
