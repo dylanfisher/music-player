@@ -627,7 +627,7 @@ import Testing
         #expect(first == whole)
     }
 
-    /// A deep map survives the store's encoding, and a map without one isn't kept.
+    /// A deep map survives the store's encoding.
     @Test func theDeepMapIsStored() throws {
         var audio = SongAudio(seconds: 16)
         audio.drums(bars: 0..<9, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])

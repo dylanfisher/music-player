@@ -280,8 +280,9 @@ stage after it. On the corpus in a release build, with all 28 tracks mapped side
 stage after the map's first part took 0.40 to 0.51 s of thread time per 10 minutes of audio.
 The budget to hold it to is 0.5 s on Apple Silicon and 3 s on the old Mac for a 10-minute
 16/44.1 FLAC, the plan's row and the bench's "the deep map of a 10-minute 16/44.1 FLAC, after
-the map's first part"; the bench has not been run on a quiet Mac, so the figure is unmeasured
-there.
+the map's first part", which maps the file with no store, so no store write is timed with it.
+On 2026-12-11, on a Mac17,6 at load 8, it took 0.17 s of a 2.35 s map; the old Mac is not
+measured yet.
 
 **The deep map's and grids' tests run beside the trackers', in `AnalysisTrackerTests`** (ADR
 0261), a process of their own. They map generated tracks of 16 s to 2 minutes on the CPU

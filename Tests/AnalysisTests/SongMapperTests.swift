@@ -58,6 +58,27 @@ private func clicks(bpm: Double, seconds: Double) -> SongAudio {
     #expect(second.values == [1])
 }
 
+/// What `first` was handed. `handed` is guarded by `lock`.
+private final class Handed: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handed: SongMap?
+
+    func hand(_ map: SongMap) { lock.withLock { handed = map } }
+    var map: SongMap? { lock.withLock { handed } }
+}
+
+/// A map from the store goes to `first` whole, its deep map with it, as no part of it is
+/// left to make.
+@Test func aStoredMapIsHandedOnFirstWhole() async throws {
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 20))
+    let mapped = try await scratch.mapper.map(of: scratch.file.path)
+    let handed = Handed()
+    let kept = try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
+    #expect(kept == mapped)
+    #expect(handed.map == mapped)
+    #expect(handed.map?.deep != nil)
+}
+
 /// A 88.2 kHz file is brought down to the tap's rate first, and keeps its tempo and beats.
 @Test func aHighRateFileIsDecimatedFirst() async throws {
     let scratch = try Scratch(clicks(bpm: 140, seconds: 30), factor: 2)
