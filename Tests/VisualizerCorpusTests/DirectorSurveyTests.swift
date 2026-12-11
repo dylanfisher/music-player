@@ -93,12 +93,18 @@ struct DirectorSurveyTests {
         #expect(SurveyMoments.beatSeconds(first) == Self.beat)
     }
 
-    /// A hard track at 138 BPM whose kick stops from 12 s to 24 s: the director, planning from
-    /// the map, answers the largest drop at 24 s with its burst and a takeover, the camera
-    /// zooming in to under 0.6 of its distance; and each move's nearest moment is found.
+    /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
+    /// director, planning from the map, answers the largest drop at 24 s with its burst and a
+    /// takeover, the camera zooming in to under 0.6 of its distance; and each move's nearest
+    /// moment is found.
     @Test func theLargestDropIsAnsweredByATakeoverAndAZoom() throws {
-        let map = Self.map(
-            duration: 40, [(0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95)])
+        let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
+            (0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95),
+        ]
+        let first = Self.map(duration: 40, parts)
+        var deep = Self.deep([], sections: first.sections)
+        deep.bars?.grid = try #require(first.beats)
+        let map = Self.map(duration: 40, parts, deep: deep)
         let fps = 60.0
         var recorder = MoveRecorder(framesPerSecond: fps)
         let run = DirectorTimeline.run(
