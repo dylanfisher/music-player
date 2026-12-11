@@ -230,3 +230,45 @@ phrase of an intense section, always, and on no other phrase, whose events are t
 The hard track gets three (just after each drop, and at its last section); Breathe, whose
 sections the map also gives, gets six, each on a section's first phrase. Without the map
 nothing changed.
+
+## The deep map's bars phrase the director (99v-a)
+
+The director's phrase was 16 beats of its own count, from the grid's first beat, offset so the
+largest event's beat starts one. It knew neither the deep map's downbeat nor its phrases
+(ADR 0274). The 99v-a survey found it 3 bars off the deep phrases on Chubrub (27) and 1 bar
+off on One More Time (24), and on the six tracks with sure bars but no felt grid (06, 13, 14,
+18, 22, 30) the count was the live clock's. Only 13% of the changes of look landed within a
+beat of an 8- or 16-bar phrase.
+
+Now, where the deep map's bars are sure, a phrase is 8 of its bars on the bars' grid, phased
+from its first phrase (`SongPlan.Phrases`): its downbeats are the deep phrase's first bar
+and every 8 bars from it, of 16 or 32 bars alike, so a dance track's longer phrases are among
+them. A phrase begins where the played position crosses one, as a planned event does, so a
+seek fires none and a downbeat that falls between the felt grid's beats (on drum and bass,
+whose felt grid is half the bars' tempo, a quarter of a felt beat off on 27) fires on its own
+frame. Everything that waits for a phrase's downbeat reads it: the phrase's event, a
+takeover's end, a look's change within a section and the free flock's band (ADR 0275), the
+camera's sequences, the macro-events, the field takeovers and the shapes' retie. A phrase's
+length in the clock's beats is what fits in 8 bars, for what counts phrases in beats. The
+clock itself still counts the felt grid, or the live onsets where there is none, for the bars'
+accents, the beat's kick and the sections of 64 beats; the panel's Phrase Length applies only
+where the bars aren't sure.
+
+**Sure** is a meter of 0.5 or more and a downbeat of 0.3 or more. The meter's confidence is a
+threshold on power, not a probability (ADR 0274), and reads 0.93 to 1.00 on every corpus track
+with bars but PCB's Delay Offset (0.41), so it only keeps out a track with no bar at all; the
+downbeat's says where the bar starts, which the phrase needs. On the corpus 6 of the 30 tracks
+pass, 6 of the 17 with bars: 06 (0.33), 08 (0.91), 22 (1.00), 23 (0.74), 24 (0.90) and 27
+(1.00). The next are 13 (0.25) and 18 (0.20), then 09 (0.15) and 28 (0.14). The gate holds up
+against the map's own boundaries: on the six that pass, 34% of the first part's section changes
+and the deep map's letter changes fall within a beat of the 8-bar phrases and 58% within a bar;
+on the ten with a sure meter and an unsure downbeat, 18% and 46%, against 9% and 28% by chance.
+Live music, and a map whose bars are unsure or absent, keep the old count to the frame: the
+director's log over 27, 06 and 22 with the map withheld is line for line what it was.
+
+On the survey of 2026-12-11 (30 tracks, the six sure ones), the phrase events within a beat
+of an 8- or 16-bar phrase went from 12% to 99%, every change of look from 20% to 73% (the free
+flock's band, the gathers and the cuts to 100%, the bursts and the section changes keep the
+map's own times), and the phrase events from 232 to 132, since most tracks' 16 beats were 4
+bars. Over all 30 the looks within a beat of a phrase went from 15% to 29%. Each of the other
+24 tracks' logs is line for line what it was.

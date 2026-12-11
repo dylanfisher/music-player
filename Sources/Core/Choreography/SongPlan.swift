@@ -42,6 +42,8 @@ package struct SongPlan {
         var fired: Event?
         /// An event whose preparation began this step.
         var announced: Event?
+        /// Whether a phrase of the deep map's began this step (`Phrases`).
+        var phrase = false
         /// How far into the preparation for the next event the position is, 0 to 1, times
         /// its size.
         package var prepare: Float = 0
@@ -78,6 +80,8 @@ package struct SongPlan {
     let dropLed: Bool
     package let range: (lowest: Float, highest: Float)
     package let traits: TrackCharacter.Traits
+    /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
+    package let phrases: Phrases?
     /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
     private let sectionStarts: [Double]
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
@@ -108,6 +112,7 @@ package struct SongPlan {
     init(map: SongMap, families: [GenreFamily], phraseBeats: Int) {
         self.phraseBeats = phraseBeats
         self.map = map
+        phrases = Phrases(map.deep?.bars)
         let sections = map.sections
         let hasDrops = sections.contains { $0.dropRank != nil }
         let grid = map.beats
@@ -172,7 +177,8 @@ package struct SongPlan {
             drops > 0
             ? "\(drops) drop\(drops == 1 ? "" : "s")"
             : "\(arrivals) swell\(arrivals == 1 ? "" : "s")"
-        return "\(beat), \(map.sections.count) sections, \(planned)"
+        let phrased = phrases.map { _ in ", phrases of \(Phrases.bars) bars from the map" } ?? ""
+        return "\(beat), \(map.sections.count) sections, \(planned)\(phrased)"
     }
 
     /// The beat count at `seconds`, its fraction the phase, nil with no grid; under 0 before
@@ -220,6 +226,7 @@ package struct SongPlan {
         if seconds > reached {
             if now != section { step.entered = now }
             step.fired = events.last { $0.seconds > reached && $0.seconds <= seconds }
+            step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             self.reached = seconds
         }
         if let index = events.firstIndex(where: { $0.seconds > seconds }) {
@@ -257,7 +264,7 @@ package struct SongPlan {
     /// Whether `seconds` is in the first phrase of its section, where a phrase's comet lands.
     func opensSection(at seconds: Double) -> Bool {
         let start = sectionStarts[sectionIndex(at: seconds)]
-        return seconds - start < self.seconds(ofBeats: Double(phraseBeats))
+        return seconds - start < phrases?.seconds ?? self.seconds(ofBeats: Double(phraseBeats))
     }
 
     /// Whether a section starts after `seconds` and within `span` seconds of it.

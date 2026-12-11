@@ -321,6 +321,12 @@ package struct Director {
                 clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
             }
         let beat = clock.beatSeconds
+        // Where the deep map's bars are sure its phrases are the director's (99v-a), and a
+        // phrase runs as many of the clock's beats as fit in it.
+        let phrases = planning ? plan?.phrases : nil
+        if let phrases {
+            phraseBeats = max(Int((phrases.seconds / Double(beat)).rounded()), 1)
+        }
         if dt > 0 {
             sinceLow = lowRose ? 0 : sinceLow + dt
             beatKick *= exp(-dt / Self.beatKickSeconds)
@@ -480,8 +486,8 @@ package struct Director {
                 sinceDrop = 0
                 // A drop starts a phrase in nearly all dance music, so the count moves to make
                 // it one.
-                // The map's grid already counts them.
-                if grid == nil, clock.align(to: phraseBeats) { began = true }
+                // The map's grid already counts them, and its sure bars phrase them.
+                if grid == nil, phrases == nil, clock.align(to: phraseBeats) { began = true }
             }
             let steady = kickRate * beat >= Self.steadyKick
             // An outro's kick after a fall of a few beats isn't a drop: the breakdown must
@@ -535,6 +541,7 @@ package struct Director {
                     format: "section %d of %d: %@, intensity %.2f", index + 1,
                     plan.map.sections.count, section.kind.rawValue, section.intensity))
         }
+        let phrased = phrases != nil ? planned.phrase : began && clock.beats % phraseBeats == 0
         // A macro-event's release is the only live burst while it runs, and a drop it ends on
         // brings its own (ADR 0259).
         let outlook =
@@ -543,7 +550,8 @@ package struct Director {
             MacroEvents.Moment(
                 beatBegan: began, beats: clock.beats, phraseBeats: phraseBeats, beatSeconds: beat,
                 trackSeconds: trackSeconds, outlook: outlook, beatsSinceBurst: sinceBurst / beat,
-                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt),
+                fieldActive: field.isActive, isIdle: isIdle, jumped: jumped, dt: dt,
+                phraseDownbeat: phrases != nil ? phrased : nil),
             chance: shown.calm >= LookDirector.calmLooks || holdsLook
                 ? 0 : orchestratedNow.macroEvents)
         if let text = gathered.note { note(text) }
@@ -582,11 +590,12 @@ package struct Director {
             traits.calm > LookDirector.calmLooks
             ? Float.infinity
             : Self.slowestLook - (Self.slowestLook - Self.fastestLook) * traits.pace
-        if began {
+        if began || phrased {
             onBeat(
                 &direction, event: &event, base: base,
                 moment: BeatMoment(
-                    beat: beat, lookEase: lookEase, withinSection: withinSection,
+                    began: began, phrase: phrased, beat: beat, lookEase: lookEase,
+                    withinSection: withinSection,
                     hardCut: hardCut, planning: planning, mappedPosition: mappedPosition,
                     intense: intense, traits: traits, orchestrated: orchestratedNow))
         }
@@ -785,7 +794,9 @@ package struct Director {
         // `calmLight`: the owner wants it to lean bright.
         // The calm lift and the ambience's together are capped, since a frame that never
         // reaches its lit share would hold the ambience's at its most.
-        stepField(&direction, began: began, kicked: kicked, beat: beat, dt: dt, base: base)
+        stepField(
+            &direction, began: began, phrase: phrases != nil ? phrased : nil, kicked: kicked,
+            beat: beat, dt: dt, base: base)
         direction.swarm = swarm.step(
             SwarmPhysics.Moment(
                 kind: outlook?.kind, isBreakdown: cues.isBreakdown, build: build.value,
@@ -841,7 +852,7 @@ package struct Director {
             base.isOn(.directorOrbs) ? Float(looks.look.orbs) : base.float(.orbCount)
         driveShapes(
             &direction, &lookShape.shapes, features: features, dt: dt, beat: beat, began: began,
-            kicked: lowRose, section: planned.entered != nil,
+            kicked: lowRose, phrase: phrased, section: planned.entered != nil,
             lowOnset: direction.lowOnset ?? onsets[0])
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
@@ -856,7 +867,7 @@ package struct Director {
             dt: dt,
             moment: CameraCuts.Moment(
                 beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
-                downbeat: began && clock.beats % phraseBeats == 0 || planned.entered != nil,
+                downbeat: phrased || planned.entered != nil,
                 sectionStart: planned.entered != nil,
                 burst: direction.burst > 0 || direction.comet > 0,
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,

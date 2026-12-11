@@ -87,6 +87,9 @@ package struct MacroEvents {
         /// Whether the position jumped this step, a seek.
         var jumped: Bool
         package var dt: Float
+        /// Whether a phrase's downbeat began this step, where the director's phrases are the
+        /// deep map's; nil to count it from `beats`.
+        var phraseDownbeat: Bool? = nil
     }
 
     /// The chance a phrase's downbeat starts one at the panel's value 1, in an intro and
@@ -159,7 +162,8 @@ package struct MacroEvents {
             note = "macro-event ends: \(moment.isIdle ? "the music stopped" : "a seek")"
         }
         let downbeat =
-            moment.beatBegan && moment.beats % moment.phraseBeats == 0 && moment.dt > 0
+            (moment.phraseDownbeat
+                ?? (moment.beatBegan && moment.beats % moment.phraseBeats == 0)) && moment.dt > 0
         if downbeat && !active {
             if resting > 0 {
                 resting -= max(moment.phraseBeats, 1)

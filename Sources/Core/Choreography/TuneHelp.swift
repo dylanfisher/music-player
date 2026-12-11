@@ -187,7 +187,8 @@ extension Tune {
         case .driftRate:
             "How fast the values wander."
         case .phraseLength:
-            "How many beats a phrase runs; each phrase's first beat fires an event."
+            "How many beats a phrase runs; each phrase's first beat fires an event. Where the "
+                + "song's map is sure of its bars, a phrase is 8 of them instead."
         case .directorBurst:
             "How big the bursts on drops and entrances are. 0 turns them off."
         case .directorComet:

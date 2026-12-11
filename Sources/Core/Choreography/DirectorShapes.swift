@@ -32,7 +32,7 @@ extension Director {
     /// `look` with the variants it drew.
     mutating func driveShapes(
         _ direction: inout Direction, _ look: inout ShapeMix, features: LiveFeatures, dt: Float,
-        beat: Float, began: Bool, kicked: Bool, section: Bool, lowOnset: Float
+        beat: Float, began: Bool, kicked: Bool, phrase: Bool, section: Bool, lowOnset: Float
     ) {
         let tapped = features.isTapped
         let presence = colorist.layers.presence
@@ -40,7 +40,7 @@ extension Director {
         let driven = shapes.advance(
             ShapeDrive.Moment(
                 dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
-                phraseDownbeat: began && clock.beats % phraseBeats == 0, lowOnset: lowOnset,
+                phraseDownbeat: phrase, lowOnset: lowOnset,
                 mids: mids.target, drive: drive, build: build.value, calm: shown.calm,
                 formation: looks.look.formation,
                 // Rule 8: no retie or nova on a burst or comet, after a burst, in a

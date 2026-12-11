@@ -4,6 +4,11 @@
 extension Director {
     /// What a beat's moves read of the step.
     struct BeatMoment {
+        /// Whether the clock began a beat, and whether a phrase's downbeat began: the clock's
+        /// count's, or the deep map's where its bars are sure, which needn't fall on a beat
+        /// of the clock.
+        var began: Bool
+        var phrase: Bool
         var beat: Float
         /// How long a look's change eases, and how long a look holds within a section.
         var lookEase: Float
@@ -36,8 +41,8 @@ extension Director {
         note("\(why): \(kind.rawValue)")
     }
 
-    /// The moves on a beat the clock began: a takeover's end, a change of look and the
-    /// phrase's event on a phrase's downbeat, the accent on a bar's.
+    /// The moves on a beat the clock began or a phrase's downbeat: a takeover's end, a change
+    /// of look and the phrase's event on a phrase's downbeat, the accent on a bar's.
     mutating func onBeat(
         _ direction: inout Direction, event: inout Event?, base: TuningValues,
         moment: BeatMoment
@@ -45,10 +50,11 @@ extension Director {
         let (beat, lookEase, planning) = (moment.beat, moment.lookEase, moment.planning)
         let traits = moment.traits
         let count = clock.beats
-        if count % phraseBeats == 0 {
+        let phrase = moment.phrase
+        if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
         }
-        if looks.look.formation == .takeover, count % phraseBeats == 0,
+        if looks.look.formation == .takeover, phrase,
             count - lookBeat >= Self.takeoverBeats
         {
             // A takeover ends on a downbeat, gathering to a shape that fills the frame;
@@ -61,10 +67,11 @@ extension Director {
             // starts under a macro-event or a field takeover, which would break its
             // showing at once.
         } else if LookFrame.fixedLook(base).formation == .director,
-            count % phraseBeats == 0
+            phrase
                 ? looks.band.isDue(
                     within: max(phraseSeconds, Float(phraseBeats) * beat), calm: traits.calm)
-                : looks.band.atCap(within: 2 * max(beat, phraseSeconds / Float(phraseBeats))),
+                : moment.began
+                    && looks.band.atCap(within: 2 * max(beat, phraseSeconds / Float(phraseBeats))),
             changeLook(.share, over: lookEase, base: base, hidden: takenOver)
         {
             // A stretch at its cap before the next phrase, or the free flock's time out of
@@ -74,7 +81,7 @@ extension Director {
         } else if planning {
             // A long section changes look within it on a phrase's downbeat, at the pace's
             // rate: hard music one axis, the rest its formation.
-            if count % phraseBeats == 0, sinceLook >= moment.withinSection,
+            if phrase, sinceLook >= moment.withinSection,
                 changeLook(
                     moment.hardCut > 0.5 ? .cut : .section, over: lookEase, base: base,
                     hidden: takenOver)
@@ -85,7 +92,7 @@ extension Director {
             if changeLook(.section, over: lookEase, base: base, hidden: takenOver) {
                 event = event ?? .look(looks.look.formation)
             }
-        } else if moment.hardCut > 0.5, count % phraseBeats == 0, count - lookBeat >= phraseBeats {
+        } else if moment.hardCut > 0.5, phrase, count - lookBeat >= phraseBeats {
             // Hard music cuts on phrases: a new formation every other one, one other axis
             // on the rest.
             let reason: LookDirector.Reason =
@@ -94,7 +101,7 @@ extension Director {
                 event = event ?? .look(looks.look.formation)
             }
         }
-        if count % phraseBeats == 0 {
+        if phrase {
             idlePhrases += 1
             // Idle, every other phrase does nothing; nor does one while a macro-event holds
             // the flock, whose release is its event.
@@ -127,7 +134,8 @@ extension Director {
                     }
                 }
             }
-        } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity
+        } else if moment.began && count % Self.barBeats == 0 && !isIdle
+            && drive >= Self.quietIntensity
             && !macro.isActive
         {
             direction.shock = base.float(.barAccent) * (1 - traits.calm)

@@ -89,6 +89,9 @@ package struct FieldTakeover {
         /// the flock gathering for a planned event. No takeover starts and no bar shakes then.
         package var blocked: Bool
         package var dt: Float
+        /// Whether a phrase's downbeat began this step, where the director's phrases are the
+        /// deep map's; nil to count it from `beats`.
+        var phraseDownbeat: Bool? = nil
     }
 
     /// The chance a phrase starts a takeover, at the panel's value 1, at no drive and at full
@@ -154,7 +157,8 @@ package struct FieldTakeover {
         var note: String?
         let eligible = 1 - TrackCharacter.smooth(moment.calm, Ambience.calmRange)
         let downbeat =
-            moment.beatBegan && moment.beats % moment.phraseBeats == 0 && moment.dt > 0
+            (moment.phraseDownbeat
+                ?? (moment.beatBegan && moment.beats % moment.phraseBeats == 0)) && moment.dt > 0
         var opened = false
         // A seek back with the map puts the beat before the start, where the phrases counted
         // would hold the field until the beat came round again.
