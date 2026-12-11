@@ -236,17 +236,11 @@ package struct ShapeDrive {
             organic: organic.advance(
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
-                    kicked: moment.kicked, bass: Self.bass(moment.bands)),
+                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands)),
                 formation: moment.formation,
                 holding: [shown.first, shown.second].contains {
                     $0.kind.organicField && $0.weight > 0
                 }))
-    }
-
-    /// The low bands' mean, 0 to 1.
-    static func bass(_ bands: SIMD16<Float>) -> Float {
-        let low = Orbs.lowBands
-        return low.reduce(0) { $0 + bands[$1] } / Float(max(low.count, 1))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

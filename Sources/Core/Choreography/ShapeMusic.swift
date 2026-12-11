@@ -87,9 +87,7 @@ package struct ShapeMusic {
             for band in 0..<16 {
                 bands[band] += rising[band] * (rising[band] > 0 ? share : falling)
             }
-            var level: Float = 0
-            for band in Orbs.lowBands { level += bands[band] }
-            low = level / Float(Orbs.lowBands.count)
+            low = Orbs.lowMean(bands)
             sinceNova += dt
             // A nova starts on a kick, and only as the shape's own motion, never an event's
             // slot (rule 3): not within a bar of the last, nor on a burst, a comet or a

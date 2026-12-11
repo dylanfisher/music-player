@@ -36,6 +36,13 @@ package struct Orbs {
     /// low one is also what the director reads as the bass.
     package static let groups = [0..<5, 5..<11, 11..<16]
     static var lowBands: Range<Int> { groups[0] }
+
+    /// The mean of `bands`' low group, 0 to 1: the bass.
+    static func lowMean(_ bands: SIMD16<Float>) -> Float {
+        var level: Float = 0
+        for band in lowBands { level += bands[band] }
+        return level / Float(lowBands.count)
+    }
     /// How far each orb moves in and out along its own slow swing, as a share of the path's
     /// radius, on its paths.
     static let pathSwing: Float = 0.3
