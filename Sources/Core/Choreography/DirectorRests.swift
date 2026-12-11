@@ -1,5 +1,5 @@
 /// When a planned event fires (99v-a), apart so the director's step stays short: a drop out of
-/// a rest waits for the music to come back.
+/// a rest waits for the music to come back, and its section opens for the camera with it.
 extension Director {
     /// The planned event that fires this step, of `planned`, with the heard level at `level`
     /// and the map's position at `position`. An event fires when the position reaches it and
@@ -26,5 +26,14 @@ extension Director {
         guard heard || late else { return nil }
         restWait = nil
         return waiting
+    }
+
+    /// Whether a section opens for the camera this step, `entered` the section the position
+    /// entered and `fired` the event that fires: its start, or for a section whose drop is
+    /// timed from a rest's end, the drop, so the camera doesn't move in the silence before it.
+    func opens(_ entered: Int?, fired: SongPlan.Event?) -> Bool {
+        if fired?.restTimed == true { return true }
+        guard let entered else { return false }
+        return plan?.events.contains { $0.section == entered && $0.restTimed } != true
     }
 }

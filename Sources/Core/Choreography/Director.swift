@@ -530,7 +530,8 @@ package struct Director {
             kickRate = 0
         case nil: break
         }
-        if let fired = due(planned, level: features.level, at: mappedPosition) {
+        let fired = due(planned, level: features.level, at: mappedPosition)
+        if let fired {
             comebackAim = 1
             switch fired.kind {
             case .drop: burst(.drop, planned: fired)
@@ -882,8 +883,8 @@ package struct Director {
             dt: dt,
             moment: CameraCuts.Moment(
                 beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
-                downbeat: phrased || planned.entered != nil,
-                sectionStart: planned.entered != nil,
+                downbeat: phrased || opens(planned.entered, fired: fired),
+                sectionStart: opens(planned.entered, fired: fired),
                 burst: direction.burst > 0 || direction.comet > 0,
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,
                 holding: holdsLook, hardness: shown.hardness, calm: shown.calm),

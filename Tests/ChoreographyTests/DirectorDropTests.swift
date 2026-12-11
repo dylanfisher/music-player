@@ -96,26 +96,37 @@ import Testing
 
     /// A drop out of a rest of 2.5 s, 4 s or 8 s of silence, whose stop's end the map puts on
     /// the beat a tenth of a second early, bursts once, when the music comes back or within a
-    /// beat of it: not into the silence, nor lost to the director's idling in it.
+    /// beat of it: not into the silence, nor lost to the director's idling in it. The camera
+    /// doesn't turn in the silence: the drop's section opens for it with the burst.
     @Test func aDropAfterASilentRestWaitsForTheMusic() {
         let fps = 20.0
         let back = 33 * Self.beat + 0.1
         let silence = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: true)
+        // A section's start always starts the camera's moves.
+        var base = TuningValues()
+        base[.cameraCuts] = 1
         for rest in [2.5, 4, 8] {
             let stop = DeepMap.Moment(
                 kind: .stop, seconds: back - rest, endSeconds: back, confidence: 0.81)
             let map = Self.map(before: .main, at: back - rest, moments: [stop])
-            let from = back - rest - 2
+            let from = back - rest - 6
             var director = DirectorPhraseTests.director(map, at: from)
-            var bursts: [Double] = []
-            for index in 1...Int((rest + 4) * fps) {
+            var (bursts, turned) = ([Double](), [Double]())
+            var camera = CameraCuts.Frame()
+            for index in 1...Int((rest + 8) * fps) {
                 let time = from + Double(index) / fps
                 let silent = time >= back - rest && time < back
                 let direction = director.step(
                     features: silent ? silence : DirectorTests.hard(time), occupancy: nil,
-                    dt: Float(1 / fps), base: TuningValues(), position: time)
+                    dt: Float(1 / fps), base: base, position: time)
                 if direction.burst > 0 { bursts.append(time) }
+                let turn = (direction.camera.angle, direction.camera.elevation)
+                if silent, direction.camera.cut || turn != (camera.angle, camera.elevation) {
+                    turned.append(time)
+                }
+                camera = direction.camera
             }
+            #expect(turned.isEmpty, "\(rest) s: \(turned)")
             #expect(bursts.count == 1, "\(rest) s: \(bursts)")
             #expect(
                 bursts.allSatisfy { $0 >= back && $0 <= back + Self.beat }, "\(rest) s: \(bursts)")
