@@ -692,23 +692,40 @@ final class FlockRenderer {
     /// Splats the particles into the grid, takes its gradient, then steers each particle by
     /// them and the orbs.
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
-        encodeOrder(on: commands)
+        encodeOrder(movesPrevious: !(uniforms.motion.x > 0), on: commands)
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
+        encodeRanks(on: commands)
     }
 
-    /// Sorts the particles by cell every `sortSteps` steps, and at once after a change of the
-    /// count drawn; with the sort off, such a change puts them back in identity order.
-    private func encodeOrder(on commands: MTLCommandBuffer) {
+    /// Ranks the particles for the sort the next step makes, where this step left them, so no
+    /// one frame takes the whole sort and the next step's scatter finds them where they were
+    /// ranked.
+    private func encodeRanks(on commands: MTLCommandBuffer) {
+        guard sortSteps > 1, !sortDue, sinceSort == sortSteps - 1 else { return }
+        pass("cell sort", commands) { commands in
+            _ = sorter.encodeRanks(
+                (positions, velocities, previous, lights), drawn: particleCount, on: commands)
+        }
+    }
+
+    /// Sorts the particles by cell every `sortSteps` steps, from the ranks the step before made
+    /// (`encodeRanks`), and at once after a change of the count drawn; with the sort off, such
+    /// a change puts them back in identity order. A step that moves the flock writes every
+    /// drawn particle's previous position anew, so the sort needn't move them.
+    private func encodeOrder(movesPrevious: Bool, on commands: MTLCommandBuffer) {
         sinceSort += 1
         let sorts = sortSteps > 0 && (sortDue || sinceSort >= sortSteps)
         guard sorts || sortDue else { return }
+        let particles = (positions, velocities, previous, lights)
         pass("cell sort", commands) { commands in
-            let particles = (positions, velocities, previous, lights)
             let made =
-                sorts
-                ? sorter.encodeSort(particles, drawn: particleCount, on: commands)
-                : sorter.encodeRestore(particles, on: commands)
+                !sorts
+                ? sorter.encodeRestore(particles, on: commands)
+                : sorter.ranked == particleCount && !sortDue
+                    ? sorter.encodeScatter(particles, previous: movesPrevious, on: commands)
+                    : sorter.encodeSort(
+                        particles, drawn: particleCount, previous: movesPrevious, on: commands)
             if let made { (positions, velocities, previous, lights) = made }
         }
         sinceSort = 0

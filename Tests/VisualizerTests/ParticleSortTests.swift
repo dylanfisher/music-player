@@ -37,15 +37,18 @@ import Testing
     }
 
     /// Sorted every third step against never, through the lines drawn in tiles and as lines,
-    /// the sprites, the slow trails and a cut of the count drawn and its return: the same
-    /// frames, the same slow trails, and the same particles by identity, to the bit. The
-    /// sorted flock's sums in the tiles are in another order, but of whole numbers.
+    /// the sprites, the slow trails, a cut of the count drawn and its return, and steps of
+    /// zero: the same frames, the same slow trails, and the same particles by identity, to the
+    /// bit. The sorted flock's sums in the tiles are in another order, but of whole numbers.
+    /// Each sort is ranked a step before it moves the particles, and a sort in a step of zero,
+    /// which keeps the last streaks, moves their previous positions too.
     @Test func aSortedFlockStepsAndDrawsAsAnUnsortedOne() throws {
         let sorted = try renderer(sortSteps: 3)
         let unsorted = try renderer(sortSteps: 0)
         let targets = try [sorted, unsorted].map { try $0.makeTarget(width: 480, height: 270) }
-        let dt: Float = 1.0 / 60
         for frame in 0..<72 {
+            // The last three steps are of zero, one of them a sort, whatever the steps before.
+            let dt: Float = frame >= 69 ? 0 : 1.0 / 60
             for renderer in [sorted, unsorted] {
                 switch frame {
                 case 18: renderer.draw(count: Self.particles * 3 / 4)
@@ -56,6 +59,8 @@ import Testing
                     renderer.tuning[.streaks] = TuningValues()[.streaks]
                     renderer.rasterizes = false
                 case 54: renderer.draw(count: Self.particles)
+                // Frame 56 ranks for the sort at 57, which the cut makes in one frame.
+                case 57: renderer.draw(count: Self.particles / 2)
                 default: break
                 }
                 if frame % 12 == 0 { renderer.fire(.burst) }
@@ -132,7 +137,7 @@ import Testing
         let made = try #require(
             sort.encodeSort(
                 (try buffer(positions), try buffer(positions), try buffer(positions), lights),
-                drawn: drawn, on: commands))
+                drawn: drawn, previous: true, on: commands))
         let read = try [(made.positions, count * 16), (sort.identities, numbers)].map {
             from, length in
             let to = try #require(device.makeBuffer(length: length, options: .storageModeShared))
