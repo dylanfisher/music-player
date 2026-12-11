@@ -94,7 +94,8 @@ struct MelodyTracker {
     ) {
         salience = HarmonicSalience(
             rateHz: rateHz, points: points, lowestHz: Self.lowestHz, binCount: Self.binCount,
-            harmonics: Self.harmonics, highestPeakHz: Self.highestPeakHz, loudnessWeighted: true)
+            harmonics: Self.harmonics, highestPeakHz: Self.highestPeakHz, loudnessWeighted: true,
+            skipsBassPartials: true)
         mean = [Float](repeating: 0, count: Self.binCount)
         residual = [Float](repeating: 0, count: Self.binCount)
         hopSeconds = Float(Double(hopSamples) / rateHz)

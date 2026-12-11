@@ -97,9 +97,16 @@ director here (99v-c does that).
   4096-point spectrum, which `StruckNotes` now hands on after each hop: the 30 strongest peaks
   within 40 dB of the loudest, each placed by a parabola, each standing 10 dB over the bins 3
   to 6 away (noise's peaks don't, a held partial does), summed with 8 harmonics weighted 0.8
-  each into 10-cent bins from 55 Hz to 1.76 kHz. The equal-loudness weighting is the
-  A-weighting, the standard inverse of the 40-phon contour: −30 dB at 55 Hz, −11 dB at 220 Hz,
-  so the bass sinks under the tune without a band split.
+  each into 10-cent bins from 55 Hz to 1.76 kHz, with the A-weighting (the standard inverse of
+  the 40-phon contour: −30 dB at 55 Hz, −11 dB at 220 Hz) as the equal-loudness weighting.
+- **The bass's own partials aren't summed.** The weighting alone doesn't keep the bass out:
+  a bass from A2 up lifts the tune's register with its partials, and the melody followed it
+  (a louder bass line at A2 under a lead: 285 of 1,159 confident readings on the lead). A
+  bass at A1 kept out only because the prominence check drops partials five bins apart. Now
+  the lowest peak under 200 Hz within 20 dB of the loudest is the bass, and a peak within 30
+  cents of one of its harmonics, no louder than a sawtooth's harmonic there by 3 dB, is its
+  own partial and is left out of the sum (1,109 of 1,284 on the lead). A lead note on one of
+  the bass's harmonics stands louder than the partial would, so it stays.
 - **What holds still sinks.** Each bin's mean, over the time so far up to 20 s and never under
   2 s, is taken off, and a contour held within 60 cents for more than 2 s (four beats at 120;
   the tracker has no beat) fades out over 2 s more.
@@ -127,8 +134,13 @@ director here (99v-c does that).
   are one note (a quarter chroma, three quarters note), since the chroma, smoothed over 0.3 s,
   hears a figure's notes together.
 - **The figure** is the shortest of 1, 2, 3, 4, 6, 8 and 16 beats at which the steps' mean
-  match is at least 0.6, trusted only once three of its cycles are heard; its confidence also
-  needs neighboring steps to differ (a held chord matches itself at every lag).
+  match is at least 0.6, stands at least 0.1 over the mean of every lag heard and over each
+  shorter lag it is a multiple of (as REPET takes the beat spectrum's peak), trusted only
+  once three of its cycles are heard; its confidence also needs neighboring steps to differ.
+  The search matches the chroma centered on its mean: plain chroma cosines are 0.7 to 0.9
+  for any two steps in one key, so the shortest lag always passed, and the figure read 1
+  beat on nearly every track; a four-beat figure over a held pad now reads 4. A change is
+  still heard on the plain chroma.
 - **The change**: where a step stops matching the step one figure back, the figure changed.
   The longest period of 1 to 16 beats, a multiple of the figure, that holds 70% of those
   changes (within a step, at its best phase) is how often, trusted after three of its cycles
@@ -138,13 +150,17 @@ director here (99v-c does that).
 
 ### The acid sweep (`SweepTracker`)
 
-- The bass's pitch is the strongest salience from 30 to 250 Hz with no loudness weighting.
+- The bass's pitch is the strongest salience from 30 to 250 Hz with no loudness weighting
+  and no prominence check (at 55 Hz the partials, five bins apart, are each other's
+  neighbors, so the check dropped them and read an octave or a divisor).
   The levels at its harmonics up to 5 kHz (at least six within 60 dB of the loudest, and the
   first or second within 30 dB, so an arpeggio's shared divisor isn't a bass) are fitted
   with a straight line over log2 of the harmonic's number; the resonance is the harmonic
   standing furthest over it (at least 3 dB), placed by a parabola.
-- Only hops whose pitch moved less than a quarter tone count: a pitch moves every harmonic by
-  one ratio, a resonance moves across them. The confidence is the eased prominence (3 to
+- The resonance is followed in Hz across note changes: a filter's resonance stays where the
+  filter is whatever note plays under it, which a fixed filter under a gliding pitch shows.
+  Counting only hops whose pitch held, as first built, dropped nearly every hop of an acid
+  line that changes note each sixteenth (Higher State read 2%). The confidence is the eased prominence (3 to
   8 dB) times how far the median-of-five resonance moved in the last 2 s (0.3 to 0.8 octave).
   It also needs the resonance read on most of those hops (40 to 70%) and moving smoothly:
   its extent over the path it took (0.15 to 0.35), which a resonance hopping between

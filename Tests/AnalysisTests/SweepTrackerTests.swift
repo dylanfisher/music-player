@@ -44,6 +44,29 @@ import Testing
         #expect(Self.share(readings, over: 0.3) <= 0.05, "\(Self.share(readings, over: 0.3))")
     }
 
+    /// An acid line from A1, a new note every sixteenth at 130 BPM, through a resonant filter
+    /// swept up and back every 4 s: the notes change under it, and it is still a sweep.
+    @Test func aSteppingAcidLineFromA1IsASweep() {
+        let keys: [Double] = [33, 33, 45, 36, 33, 40, 33, 43]
+        let sixteenth = 60 / 130.0 / 4
+        let saw = TrackerAudio.saw(seconds: 16, gain: 0.4) {
+            TrackerAudio.hz(keys[Int($0 / sixteenth) % keys.count])
+        }
+        let readings = Self.readings(
+            TrackerAudio.filtered(saw, q: 8, Self.swing(300, 3000, seconds: 4)), from: 4)
+        #expect(Self.share(readings, over: 0.5) >= 0.5, "\(Self.share(readings, over: 0.5))")
+    }
+
+    /// A held chord through a fixed filter is no sweep, however its partials beat.
+    @Test func aHeldChordThroughAFixedFilterIsNot() {
+        let chord = TrackerAudio.mix(
+            TrackerAudio.saw(seconds: 12, gain: 0.2) { _ in TrackerAudio.hz(45) },
+            TrackerAudio.saw(seconds: 12, gain: 0.2) { _ in TrackerAudio.hz(52) },
+            TrackerAudio.saw(seconds: 12, gain: 0.2) { _ in TrackerAudio.hz(57) })
+        let readings = Self.readings(TrackerAudio.filtered(chord, q: 2) { _ in 800 }, from: 3)
+        #expect(Self.share(readings, over: 0.3) <= 0.05, "\(Self.share(readings, over: 0.3))")
+    }
+
     /// A sine swept as a resonance would be has no harmonics, so no sweep.
     @Test func aSineIsNot() {
         let sine = TrackerAudio.sine(seconds: 10, gain: 0.4, Self.swing(110, 1100, seconds: 2))

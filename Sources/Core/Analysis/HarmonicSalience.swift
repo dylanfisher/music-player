@@ -5,8 +5,8 @@ import Foundation
 /// power spectrum, the strongest spectral peaks, each placed between bins by a parabola, add
 /// to every pitch they could be a harmonic of, in 10-cent bins. A pitch whose harmonics are
 /// all there collects them all, so it outranks each partial alone. The melody reads it with
-/// an equal-loudness weighting, which keeps the bass under the tune, and the acid sweep reads
-/// the bass's range without one. Its buffers are made once, so a hop allocates nothing.
+/// an equal-loudness weighting and without the bass's own partials, and the acid sweep reads
+/// the bass's range with neither. Its buffers are made once, so a hop allocates nothing.
 struct HarmonicSalience {
     /// Bins an octave: 10 cents each.
     static let binsPerOctave = 120
@@ -23,6 +23,14 @@ struct HarmonicSalience {
     /// A peak stands this far over the bins three to six away on either side, as a held
     /// partial does through a 4096-point window and noise's peaks don't.
     static let prominenceDB: Float = 10
+    /// The bass, for the melody: the lowest peak under `bassHighestHz` within `bassRangeDB` of
+    /// the loudest peak, unweighted. A peak within `bassCents` of one of its harmonics, and no
+    /// louder than a sawtooth's harmonic there by `bassMarginDB`, is the bass's own partial:
+    /// summed, a bass from A2 up lifts the tune's register with its partials.
+    static let bassHighestHz = 200.0
+    static let bassRangeDB: Float = 20
+    static let bassCents = 30.0
+    static let bassMarginDB: Float = 3
 
     /// The lowest pitch, the first bin's, and how many bins.
     let lowestHz: Double
@@ -40,13 +48,22 @@ struct HarmonicSalience {
     private var peakBins: [Float]
     private var peakLevels: [Float]
     private var peakCount = 0
+    /// Whether each peak is summed: a bass's partial isn't, when `skipsBassPartials`.
+    private var peakSummed: [Bool]
+    private let skipsBassPartials: Bool
+    /// Whether a peak must stand `prominenceDB` over its neighbors: a low bass's partials,
+    /// five bins apart at 55 Hz, are each other's neighbors, so the sweep reads without it.
+    private let needsProminence: Bool
 
     /// `loudnessWeighted` applies the A-weighting, the standard inverse of the 40-phon
     /// equal-loudness contour: about −30 dB at 55 Hz, −11 dB at 220 Hz, 0 at 1 kHz.
     init(
         rateHz: Double, points: Int, lowestHz: Double, binCount: Int, harmonics: Int,
-        highestPeakHz: Double, loudnessWeighted: Bool
+        highestPeakHz: Double, loudnessWeighted: Bool, skipsBassPartials: Bool = false,
+        needsProminence: Bool = true
     ) {
+        self.skipsBassPartials = skipsBassPartials
+        self.needsProminence = needsProminence
         self.lowestHz = lowestHz
         self.binCount = binCount
         self.harmonics = harmonics
@@ -60,6 +77,7 @@ struct HarmonicSalience {
         }
         peakBins = [Float](repeating: 0, count: Self.mostPeaks)
         peakLevels = [Float](repeating: 0, count: Self.mostPeaks)
+        peakSummed = [Bool](repeating: true, count: Self.mostPeaks)
     }
 
     /// The A-weighting at `hz`, in dB (IEC 61672).
@@ -104,9 +122,11 @@ struct HarmonicSalience {
             vDSP_vsmul(base, 1, &ten, base, 1, vDSP_Length(count))
         }
         findPeaks()
+        for index in 0..<peakCount { peakSummed[index] = true }
+        if skipsBassPartials { skipBassPartials() }
         values.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         let reach = Float(Self.reachBins)
-        for index in 0..<peakCount {
+        for index in 0..<peakCount where peakSummed[index] {
             let amplitude = pow(10, peakLevels[index] / 20)
             let peakHz = Double(peakBins[index]) * binHz
             var weight = amplitude
@@ -126,6 +146,41 @@ struct HarmonicSalience {
         }
     }
 
+    /// Marks the bass's own partials, over its fundamental, not to be summed.
+    private mutating func skipBassPartials() {
+        var loudest: Float = -200
+        for index in 0..<peakCount { loudest = max(loudest, unweighted(index)) }
+        var bass: Int?
+        for index in 0..<peakCount
+        where Double(peakBins[index]) * binHz <= Self.bassHighestHz
+            && unweighted(index) >= loudest - Self.bassRangeDB
+        {
+            if bass == nil || peakBins[index] < peakBins[bass!] { bass = index }
+        }
+        guard let bass else { return }
+        let bassBin = Double(peakBins[bass])
+        for index in 0..<peakCount where index != bass {
+            let ratio = Double(peakBins[index]) / bassBin
+            let harmonic = ratio.rounded()
+            guard harmonic >= 2, abs(1200 * log2(ratio / harmonic)) <= Self.bassCents else {
+                continue
+            }
+            let expected = unweighted(bass) - Float(20 * log10(harmonic))
+            if unweighted(index) <= expected + Self.bassMarginDB { peakSummed[index] = false }
+        }
+        // A line alone is its own bass: with no other voice its partials all count.
+        var others = 0
+        for index in 0..<peakCount where index != bass && peakSummed[index] { others += 1 }
+        if others == 0 {
+            for index in 0..<peakCount { peakSummed[index] = true }
+        }
+    }
+
+    /// Peak `index`'s level without the weighting.
+    private func unweighted(_ index: Int) -> Float {
+        peakLevels[index] - weightDB[min(Int(peakBins[index].rounded()), weightDB.count - 1)]
+    }
+
     /// The strongest `mostPeaks` local maxima of the weighted levels, each placed by a
     /// parabola, kept strongest first.
     private mutating func findPeaks() {
@@ -140,9 +195,11 @@ struct HarmonicSalience {
             let weighted = levels[bin] + weightDB[bin]
             guard weighted >= least, levels[bin] >= Self.floorDB else { continue }
             if peakCount == Self.mostPeaks && weighted <= peakLevels[peakCount - 1] { continue }
-            var floor: Float = 0
-            for side in 3...6 { floor += levels[bin - side] + levels[bin + side] }
-            guard levels[bin] - floor / 8 >= Self.prominenceDB else { continue }
+            if needsProminence {
+                var floor: Float = 0
+                for side in 3...6 { floor += levels[bin - side] + levels[bin + side] }
+                guard levels[bin] - floor / 8 >= Self.prominenceDB else { continue }
+            }
             let (a, b, c) = (levels[bin - 1], levels[bin], levels[bin + 1])
             let curve = a - 2 * b + c
             let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0

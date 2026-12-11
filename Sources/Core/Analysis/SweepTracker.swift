@@ -27,11 +27,11 @@ package struct SweepReading: Sendable, Equatable {
 
 /// The acid sweep, from the bass (ADR 0261): the bass's pitch from harmonic-summation
 /// salience with no loudness weighting, the levels at its harmonics, and the resonance as
-/// where those levels stand furthest over their straight-line trend in log frequency. A
-/// resonance moves across the harmonics while the pitch holds; a pitch moves them all by one
-/// ratio, so only hops whose pitch held count toward the sweep. A sine has no harmonics, a
-/// plain sawtooth none over its trend, and a fixed filter under a gliding pitch a resonance
-/// that stays where it is. No published tracker was found to follow. Values in, values out;
+/// where those levels stand furthest over their straight-line trend in log frequency, in Hz:
+/// a filter's resonance stays where it is as the notes change under it, so an acid line's
+/// sixteenths count, and moves only as the filter does. A sine has no harmonics, a plain
+/// sawtooth none over its trend, and a fixed filter under a gliding pitch a resonance that
+/// stays where it is. No published tracker was found to follow. Values in, values out;
 /// its buffers are made once.
 struct SweepTracker {
     /// The bass's salience from 30 Hz up four octaves, its pitch from 30 to 250 Hz.
@@ -47,8 +47,6 @@ struct SweepTracker {
     static let harmonicRangeDB: Float = 60
     /// The first or second harmonic is within this of the loudest.
     static let fundamentalRangeDB: Float = 30
-    /// A hop's pitch holds if it moved less than a quarter tone since the last.
-    static let heldOctaves: Float = 1.0 / 24
     /// A resonance this far over the trend counts, and the confidence rises over
     /// `prominence` and the extent over `extent`.
     static let leastProminenceDB: Float = 3
@@ -72,7 +70,6 @@ struct SweepTracker {
     private let hopSeconds: Double
     private var harmonicLevels = [Float](repeating: 0, count: mostHarmonics + 2)
     private var residual = [Float](repeating: 0, count: mostHarmonics + 2)
-    private var lastBass: Float = 0
     private var prominence: Float = 0
     private let prominenceKeep: Float
     private var recent = [Float](repeating: 0, count: medianOf)
@@ -91,7 +88,8 @@ struct SweepTracker {
     ) {
         salience = HarmonicSalience(
             rateHz: rateHz, points: points, lowestHz: Self.lowestHz, binCount: Self.binCount,
-            harmonics: Self.harmonics, highestPeakHz: Self.highestPeakHz, loudnessWeighted: false)
+            harmonics: Self.harmonics, highestPeakHz: Self.highestPeakHz, loudnessWeighted: false,
+            needsProminence: false)
         hopSeconds = Double(hopSamples) / rateHz
         prominenceKeep = Float(exp(-hopSeconds / Double(Self.prominenceSeconds)))
         history = [Float](
@@ -107,13 +105,11 @@ struct SweepTracker {
         history[newest] = .nan
         let found = resonance()
         let bass = found?.bassHz ?? 0
-        let held = found != nil && lastBass > 0 && abs(log2(bass / lastBass)) < Self.heldOctaves
-        lastBass = bass
         prominence =
             prominence * prominenceKeep + (found?.prominenceDB ?? 0) * (1 - prominenceKeep)
-        if let found, held {
+        if let found {
             history[newest] = followed(log2(found.resonanceHz))
-        } else if found == nil {
+        } else {
             recentCount = 0
         }
         reading.resonanceHz = found?.resonanceHz ?? 0

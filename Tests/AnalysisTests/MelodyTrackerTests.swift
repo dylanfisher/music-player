@@ -67,6 +67,43 @@ import Testing
         #expect(Double(onLead.count) >= 0.85 * Double(confident.count), "\(onLead.count)")
     }
 
+    /// A louder bass line from A2 up, under the lead: the melody is still the lead. The
+    /// bass's partials reach the lead's register, which a bass at A1 keeps clear of.
+    @Test func aBassFromA2UpUnderALeadLeavesTheLeadTheMelody() {
+        let seconds = 20.0
+        let bassKeys: [Double] = [45, 45, 52, 50]
+        let bass = TrackerAudio.saw(
+            seconds: seconds, gain: 0.35, Self.line(bassKeys, noteSeconds: 0.6))
+        let lead = TrackerAudio.saw(
+            seconds: seconds, gain: 0.1, Self.line(Self.tune, noteSeconds: 0.3))
+        let readings = Self.readings(TrackerAudio.mix(bass, lead), from: 4)
+        let confident = readings.filter { $0.1.confidence >= 0.5 }
+        let onLead = confident.filter {
+            abs(Double($0.1.key) - Self.key(Self.tune, noteSeconds: 0.3, at: $0.seconds)) < 0.5
+        }
+        #expect(Double(confident.count) >= 0.5 * Double(readings.count), "\(confident.count)")
+        #expect(
+            Double(onLead.count) >= 0.85 * Double(confident.count),
+            "\(onLead.count) of \(confident.count), keys \(Set(confident.map { Int($0.1.key.rounded()) }).sorted())"
+        )
+    }
+
+    /// A held chord of three sawtooths is no melody. Its partials that nearly coincide (A3's
+    /// third and E4's second, 0.7 Hz apart) swell and fade at one pitch slowly enough to read
+    /// as fresh notes for half a second at a time (ADR 0261): bounded here so it can't grow.
+    @Test func aHeldChordIsNoMelody() {
+        let chord = TrackerAudio.mix(
+            TrackerAudio.saw(seconds: 12, gain: 0.15) { _ in TrackerAudio.hz(57) },
+            TrackerAudio.saw(seconds: 12, gain: 0.15) { _ in TrackerAudio.hz(61) },
+            TrackerAudio.saw(seconds: 12, gain: 0.15) { _ in TrackerAudio.hz(64) })
+        let readings = Self.readings(chord, from: 4)
+        let loud = readings.filter { $0.1.confidence >= 0.3 }
+        #expect(loud.count <= 80, "\(loud.count) of \(readings.count)")
+        withKnownIssue("a held chord's beating partials read as fresh notes") {
+            #expect(loud.isEmpty, "\(loud.count), first \(loud.first?.1 as Any)")
+        }
+    }
+
     /// Silence has no melody.
     @Test func silenceHasNone() {
         let readings = Self.readings([Float](repeating: 0, count: 44_100 * 3), from: 0)
