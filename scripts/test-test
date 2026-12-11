@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Checks scripts/test's soak-target and GPU-target pickers and its GPU lock: VisualizerTests is
 # picked for both and LogTests for neither, a live holder blocks a second caller until it
-# finishes, and a lock left by an exited PID is cleared. And its per-test times, read from a
-# stand-in log, and its GPU budget, against a stand-in figure.
+# finishes, and a lock left by an exited PID is cleared. And its load line and busy notice, at a
+# stand-in load, its per-test times, read from a stand-in log, and its GPU budget, against a
+# stand-in figure.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -20,6 +21,20 @@ grep -qx VisualizerTests <<<"$soaks" || fail "--soak-targets missed VisualizerTe
 gpus=$(./scripts/test --gpu-targets)
 grep -qx VisualizerTests <<<"$gpus" || fail "--gpu-targets missed VisualizerTests: $gpus"
 ! grep -qx LogTests <<<"$gpus" || fail "--gpu-targets included LogTests: $gpus"
+
+# The load: a quiet Mac gets the load line alone, a busy one the notice too, naming the GPU
+# targets and the rerun, and a load that isn't a number stops the run.
+out=$(TEST_LOAD=0 ./scripts/test --load)
+grep -q '^load at the start: 0 on [0-9]* cores, quiet (busy above [0-9]*)$' <<<"$out" ||
+  fail "--load at load 0 didn't print a quiet load line: $out"
+! grep -q 'busy' <<<"$(tail -n +2 <<<"$out")" || fail "--load at load 0 printed a notice: $out"
+out=$(TEST_LOAD=1000 ./scripts/test --load)
+grep -q '^load at the start: 1000 on [0-9]* cores, busy' <<<"$out" ||
+  fail "--load at load 1000 didn't print a busy load line: $out"
+grep -q 'The Mac is busy (load 1000' <<<"$out" || fail "--load at load 1000 printed no notice: $out"
+grep -q 'VisualizerTests' <<<"$out" || fail "the busy notice didn't name the GPU targets: $out"
+grep -q 'rerun it once alone with' <<<"$out" || fail "the busy notice didn't say to rerun alone: $out"
+if out=$(TEST_LOAD=high ./scripts/test --load 2>&1); then fail "TEST_LOAD=high passed: $out"; fi
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

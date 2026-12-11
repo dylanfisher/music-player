@@ -11,6 +11,7 @@
 #                                   none of them with soak tests, updates its stamp, so the plain
 #                                   form then skips them.
 #   ./scripts/test <args>           passes args to `swift test`, e.g. --filter RingBufferTests
+#   ./scripts/test --gpu-targets    the test targets that take the GPU lock, one per line
 #
 # scripts/affected.swift says which paths a test reads and which test targets a changed path
 # affects. `--changed` is the inner loop; ./scripts/check runs the plain form.
@@ -25,6 +26,10 @@
 # run side by side, so a test's time includes waiting for the others; TEST_GPU_ALONE=1 runs them
 # one at a time, each test's time its own, which for a GPU test that isn't `.soak` stays under
 # 2 s, and checks no budget.
+#
+# Every form prints the 1-minute load average when it starts and when it ends, and one that runs
+# test targets on a busy Mac first says what the load does to timing tests (ADR 0272). TEST_LOAD
+# stands in for the load, for scripts/test-test.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The most memory a test process may take, in MB, before it's killed: a quarter of this Mac's,
@@ -38,6 +43,49 @@ logs=.build/test-logs
 durations=.build/test-durations
 # Each GPU test target's seconds holding the lock in a --changed pass, by Mac model.
 budgets=${TEST_GPU_BUDGETS:-scripts/gpu-budget.txt}
+# The Mac is busy when its 1-minute load average is over this many times its cores (ADR 0272).
+# One agent's build and tests stay under it, and the GPU budget failures of 2026-12-10 came
+# above it.
+busy_per_core=2
+if [ -n "${TEST_LOAD:-}" ] && ! [[ "$TEST_LOAD" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then
+  echo "TEST_LOAD is $TEST_LOAD, not a load average" >&2
+  exit 2
+fi
+
+# load — the 1-minute load average, or TEST_LOAD.
+load() {
+  if [ -n "${TEST_LOAD:-}" ]; then echo "$TEST_LOAD"; else sysctl -n vm.loadavg | awk '{ print $2 }'; fi
+}
+
+# busy <load> — whether the Mac is busy at that load.
+busy() {
+  awk -v load="$1" -v cores="$(sysctl -n hw.ncpu)" -v per="$busy_per_core" \
+    'BEGIN { exit !(load > cores * per) }'
+}
+
+# load_line <when> — the load and this Mac's cores, and whether that's busy.
+load_line() {
+  local now cores state=quiet
+  now=$(load)
+  cores=$(sysctl -n hw.ncpu)
+  if busy "$now"; then state=busy; fi
+  echo "load $1: $now on $cores cores, $state (busy above $((cores * busy_per_core)))"
+}
+
+# busy_notice — on a busy Mac, what the load does to the tests and what to do about a failure.
+busy_notice() {
+  local now
+  now=$(load)
+  busy "$now" || return 0
+  cat <<EOF
+! The Mac is busy (load $now on $(sysctl -n hw.ncpu) cores): timing tests and the GPU budget
+  are unreliable now. The GPU targets, which wait for one another across worktrees:
+  $(gpu_targets | paste -sd' ' -).
+  A failure in a test that doesn't read what you changed: rerun it once alone with
+  ./scripts/test --filter <Suite>. If it passes alone, it was the load: say so in your report,
+  with both results. If it fails alone, it is real.
+EOF
+}
 
 # soak_targets — test targets that contain a `.soak` test (ADR 0270), one per line.
 soak_targets() {
@@ -106,6 +154,7 @@ while [ $# -gt 0 ]; do
       ;;
     --soak-targets) soak_targets; exit 0 ;;
     --gpu-targets) gpu_targets; exit 0 ;;
+    --load) load_line "at the start"; busy_notice; exit 0 ;;
     --test-times) test_times "$2" "$3"; exit 0 ;;
     --gpu-budget) gpu_budget "$2" "$3"; exit $? ;;
     --gpu-lock)
@@ -155,7 +204,13 @@ swift_test() {
   return "$status"
 }
 
-if [ "${#args[@]}" -gt 0 ]; then swift_test "${args[@]}"; exit; fi
+if [ "${#args[@]}" -gt 0 ]; then
+  load_line "at the start"
+  status=0
+  swift_test "${args[@]}" || status=$?
+  load_line "at the end"
+  exit "$status"
+fi
 
 # test_target <test target> — run_target, after taking the GPU lock for a target in gpu_targets.
 test_target() {
@@ -254,6 +309,8 @@ run_target() {
 # TEST_JOBS at a time, the longest in its last run first. Prints each failing target's issues
 # once all have run.
 test_targets() {
+  load_line "at the start"
+  busy_notice
   # The helper runs Swift Testing's tests only, so an XCTest case would never run.
   if git grep --untracked -lq '^import XCTest' -- Tests; then
     echo "XCTest tests, which scripts/test doesn't run: $(git grep --untracked -l '^import XCTest' -- Tests)" >&2
@@ -330,6 +387,7 @@ test_targets() {
       "$logs/$target.log" | grep . || tail -20 "$logs/$target.log"
   done
   echo "$((SECONDS - start)) s"
+  load_line "at the end"
   if [ -n "$failed" ]; then
     echo "failed: $(tr '\n' ' ' <<<"$failed")" >&2
     return 1
