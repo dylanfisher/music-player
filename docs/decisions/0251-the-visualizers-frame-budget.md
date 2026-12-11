@@ -1096,6 +1096,47 @@ The other rows stayed within the noise.
 Turning each strand's angle on from the last, with the radii and girths as constants, found
 the same guide to 5e-7 but took only 0.05 ms off the steer. It was dropped.
 
+### The lane's tenth round: the helix's guide (2026-12-11)
+
+**Where the field's 0.84 ms goes.** The field's results thrown away at the end of
+`shapeHold`, so the flock moves alike in every run, and the field returning early at each
+stage, on a branch decided at run time so the code after it stays compiled. Steer pass, two
+runs each:
+
+| Field returns | Helix, 3456×2234 | 5120×2880 | Galaxy, 3456×2234 | 5120×2880 |
+|---|---|---|---|---|
+| at once | 2.49 | 2.51 | 2.48 | 2.47 |
+| after the warp | 2.54 | 2.56 | 2.57 | 2.54 |
+| after the guide | 2.89 | 2.87 | 2.77 | 2.77 |
+| after the skeleton's lines | 3.02 | 2.99 | 2.90 | 2.88 |
+| after the wells | 3.19 | 3.14 | 3.02 | 3.01 |
+| at its end | 3.33 | 3.29 | 3.20 | 3.17 |
+
+The guide is the largest share, 0.33 ms for the helix and 0.21 for the galaxy, whose guide is
+a few lines. With the kind fixed at compile time it fell by 0.11 and 0.12 ms: the compiler had
+worked out the other kinds' guides beside the one taken. The skeleton's lines, 12 sines for a
+seventh of the particles, cost 0.17 ms, since nearly every SIMD group holds one of them.
+
+**A kernel with the helix's guide alone.** A fifth function constant, `steerFieldKind`, set
+only for a seventh steer variant, fixes the guide's kind; `steer(for:)` picks it where it
+would pick the fields' code alone and no field form but the helix is up. Only the helix has
+one: compiled alone, the galaxy's and torus's guides round a step's velocities up to 7e-7 and
+1e-5 from the fields' kernel's at 2M, and the sphere's 2.2e-6 at 4,096, past the 1e-6 the
+kernels are held to. `theHelixKernelStepsAsTheFieldOnlyOne`
+measures the helix's 0 apart (0.16 s), as at 2M; over 60 steps at 2M the two first part
+between the 37th and 41st step, by 1e-6, so the helix's picture digests differ, and the
+other nine states' are the same to the bit. Three runs a side:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| helix | 5.92, 7.24 | 5.76, 7.08 | 6.91, 8.35 | 6.75, 8.19 | 7.29, 8.47 | 7.08, 8.33 | 0, 35 | 0, 0 |
+
+The other rows stayed within 0.06 ms. The helix's rows were recorded again. The strands
+turned on from the last, tried again on this kernel, took nothing off and were dropped.
+
+The cell sort's ranks are timed apart now, as "cell rank": 0.37 to 0.49 ms on their frame,
+against 1.25 to 1.51 for the scatter on the next.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
