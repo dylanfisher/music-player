@@ -51,7 +51,7 @@ final class TrackFeatures {
                     }
                 }
             } else {
-                mixDown(got)
+                Self.mixDown(interleaved, channels: channels, frames: got, into: &mono)
                 mono.withUnsafeBufferPointer {
                     analyzer.add(UnsafeBufferPointer(rebasing: $0[..<got]), sampleRateHz: rateHz)
                 }
@@ -62,9 +62,11 @@ final class TrackFeatures {
         return analyzer.features
     }
 
-    /// The channels' mean of the first `frames` frames into `mono`, with vDSP: a loop over
-    /// samples in a debug build would take most of the run.
-    private func mixDown(_ frames: Int) {
+    /// The channels' mean of the first `frames` frames of `interleaved` into `mono`, with vDSP:
+    /// a loop over samples in a debug build would take most of the run.
+    static func mixDown(
+        _ interleaved: [Float], channels: Int, frames: Int, into mono: inout [Float]
+    ) {
         interleaved.withUnsafeBufferPointer { samples in
             mono.withUnsafeMutableBufferPointer { mono in
                 let count = vDSP_Length(frames)

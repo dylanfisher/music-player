@@ -53,7 +53,11 @@ enum CorpusRun {
     static func run(
         _ track: CorpusManifest.Track, folder: URL, hash: String, secondSeed second: Bool = false
     ) throws -> Result {
-        let loaded = try load(track, folder: folder, hash: hash, secondSeed: second)
+        try run(track, loaded: load(track, folder: folder, hash: hash, secondSeed: second))
+    }
+
+    /// The run of `track`, `loaded`.
+    static func run(_ track: CorpusManifest.Track, loaded: Loaded) -> Result {
         let started = Date()
         let cache = loaded.cache
         let run = DirectorTimeline.run(
@@ -71,17 +75,23 @@ enum CorpusRun {
         _ tracks: [CorpusManifest.Track], folder: URL, hash: String, secondSeed: Bool = false,
         width: Int = max(ProcessInfo.processInfo.activeProcessorCount - 2, 1)
     ) throws -> [Result] {
-        let results = Results(count: tracks.count)
+        try eachTrack(tracks, width: width) {
+            try run($0, folder: folder, hash: hash, secondSeed: secondSeed)
+        }
+    }
+
+    /// `body` over `tracks`, `width` at a time, its values in the tracks' order. The first
+    /// error fails them all.
+    static func eachTrack<Value>(
+        _ tracks: [CorpusManifest.Track],
+        width: Int = max(ProcessInfo.processInfo.activeProcessorCount - 2, 1),
+        _ body: @escaping @Sendable (CorpusManifest.Track) throws -> Value
+    ) throws -> [Value] {
+        let results = Results<Value>(count: tracks.count)
         let queue = OperationQueue()
         queue.maxConcurrentOperationCount = width
         for (index, track) in tracks.enumerated() {
-            queue.addOperation {
-                results.set(
-                    index,
-                    Swift.Result {
-                        try run(track, folder: folder, hash: hash, secondSeed: secondSeed)
-                    })
-            }
+            queue.addOperation { results.set(index, Swift.Result { try body(track) }) }
         }
         queue.waitUntilAllOperationsAreFinished()
         return try results.all()
@@ -107,19 +117,19 @@ enum CorpusRun {
             options: .atomic)
     }
 
-    /// The runs' results, set from the queue's threads.
-    private final class Results: @unchecked Sendable {
+    /// The runs' values, set from the queue's threads.
+    private final class Results<Value>: @unchecked Sendable {
         // Every access holds `lock`.
         private let lock = NSLock()
-        private var slots: [Swift.Result<Result, any Error>?]
+        private var slots: [Swift.Result<Value, any Error>?]
 
         init(count: Int) { slots = Array(repeating: nil, count: count) }
 
-        func set(_ index: Int, _ result: Swift.Result<Result, any Error>) {
+        func set(_ index: Int, _ result: Swift.Result<Value, any Error>) {
             lock.withLock { slots[index] = result }
         }
 
-        func all() throws -> [Result] {
+        func all() throws -> [Value] {
             try lock.withLock { try slots.map { try $0!.get() } }
         }
     }

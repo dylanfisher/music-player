@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// Where the corpus and its runs live (ADR 0273). The copies and their cached features are
@@ -19,8 +20,8 @@ enum CorpusPaths {
 
     /// `~/Library/Application Support/MusicPlayerDev/visualizer-corpus`, the owner's choice.
     static var folder: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-            "Library/Application Support/MusicPlayerDev/visualizer-corpus", isDirectory: true)
+        ListeningMarks.developmentFolder.appendingPathComponent(
+            "visualizer-corpus", isDirectory: true)
     }
 
     /// The cached features, beside the copies.

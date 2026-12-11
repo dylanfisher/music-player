@@ -29,6 +29,59 @@ enum GeneratedTrack {
         return url
     }
 
+    /// Where `sections` changes, in seconds: each part is 32 beats at `bpm`, about 15 s.
+    static let sectionSeconds = 32 * 60 / bpm
+    static var boundaries: [Double] { (1..<4).map { Double($0) * sectionSeconds } }
+
+    /// Four parts that a listener hears change at `boundaries`, as FLAC in `folder`: hats
+    /// alone, quiet; the kick, a bass and the hats, loud; a soft pad alone; the kick, bass and
+    /// hats again.
+    static func sections(in folder: URL) throws -> URL {
+        let rateHz = 44_100
+        let url = folder.appendingPathComponent("generated-sections.flac")
+        let beatFrames = Double(rateHz) * 60 / bpm
+        var noise = SplitMix64(seed: 11)
+        try makeEncoded(
+            at: url, sampleRateHz: rateHz, bitsPerSample: 24,
+            frames: Int(4 * sectionSeconds * Double(rateHz))
+        ) { frame, channel in
+            let t = Double(frame) / Double(rateHz)
+            let part = min(Int(t / sectionSeconds), 3)
+            let intoBeat =
+                Double(frame).truncatingRemainder(dividingBy: beatFrames) / Double(rateHz)
+            let kick = sin(2 * .pi * 55 * intoBeat) * exp(-intoBeat * 14)
+            let bass = sin(2 * .pi * 41.2 * t)
+            let intoHat = intoBeat - beatFrames / 2 / Double(rateHz)
+            let hiss = Double(Int64(bitPattern: noise.next())) / Double(Int64.max)
+            let hat = intoHat >= 0 ? hiss * exp(-intoHat * 60) : 0
+            let pad =
+                (sin(2 * .pi * 220 * t) + sin(2 * .pi * 277.2 * t) + sin(2 * .pi * 329.6 * t)) / 3
+            let value: Double =
+                switch part {
+                case 0: 0.12 * hat
+                case 2: 0.08 * pad
+                default: 0.6 * kick + 0.25 * bass + 0.2 * hat
+                }
+            return Int32(
+                max(-1, min(1, value + (channel == 0 ? 0 : 0.0005 * hiss))) * Double((1 << 23) - 1))
+        }
+        return url
+    }
+
+    /// A sine of `hz` at `amplitude`, `seconds` long, as FLAC in `folder`.
+    static func sine(hz: Double, amplitude: Double, seconds: Int, in folder: URL) throws -> URL {
+        let rateHz = 44_100
+        let url = folder.appendingPathComponent("generated-sine-\(Int(hz)).flac")
+        try makeEncoded(
+            at: url, sampleRateHz: rateHz, bitsPerSample: 24, frames: rateHz * seconds
+        ) { frame, _ in
+            Int32(
+                amplitude * sin(2 * .pi * hz * Double(frame) / Double(rateHz))
+                    * Double((1 << 23) - 1))
+        }
+        return url
+    }
+
     /// A new empty folder of its own under the temporary directory.
     static func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(

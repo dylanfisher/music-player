@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 import Testing
 
@@ -14,6 +15,9 @@ import Testing
 ///   the baseline in `scorecard.txt`, the times in `timing.txt`.
 /// - `baseline`: the timeline twice and with a second seed, recording the figures and the
 ///   noise floor in `Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json`.
+/// - `reading`: the timeline, then each track's reading sheet, zoom strips and report against
+///   the owner's marks in `.build/visualizer-corpus/<id>/reading/`, the reports and times in
+///   `reading.txt` (ADR 0274).
 /// - `lane`: each track's cached features, map and identity, and the next track's, in
 ///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
 ///
@@ -42,10 +46,12 @@ struct CorpusRunTests {
         case "copy": try copyList(manifest, tracks)
         case "timeline": try timeline(tracks)
         case "baseline": try baseline(tracks)
+        case "reading": try reading(manifest, tracks)
         case "lane": try lane(manifest, tracks)
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline or lane, not \(mode)")
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading or lane, not \(mode)"
+            )
         }
     }
 
@@ -66,6 +72,24 @@ struct CorpusRunTests {
             try RenderLane.export(track, folder: Self.folder, hash: hash, into: lane)
         }
         print("visualizer corpus: \(ids.count) tracks' features in \(lane.path)")
+    }
+
+    func reading(_ manifest: CorpusManifest, _ tracks: [CorpusManifest.Track]) throws {
+        let hash = try FeatureCache.sourceHash()
+        let marks = ListeningMarks.standard
+        _ = try CorpusFolderCheck.prove(
+            marks.file.deletingLastPathComponent(),
+            outside: CorpusFolderCheck.fences(config: CorpusFolderCheck.appConfig()))
+        let made = try marks.read()
+        let folder = Self.folder
+        let results = try CorpusRun.eachTrack(tracks) {
+            try ReadingRun.run($0, manifest: manifest, folder: folder, hash: hash, marks: made)
+        }
+        let text = ReadingRun.text(results, marksFile: marks.file)
+        try text.write(
+            to: Self.results.appendingPathComponent("reading.txt"), atomically: true,
+            encoding: .utf8)
+        print(text)
     }
 
     func check() throws {

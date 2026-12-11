@@ -12,6 +12,11 @@
 #   ./scripts/visualizer-corpus baseline [id...] the timeline twice and with a second seed;
 #                                                records the figures and their noise floor in
 #                                                Tests/VisualizerCorpusTests/Fixtures/corpus-baseline.json
+#   ./scripts/visualizer-corpus reading [id...]  the timeline, then each track's reading sheet
+#                                                (spectrogram, map and director's plan on one
+#                                                time axis), section zoom strips and report
+#                                                against the owner's marks, in <id>/reading/,
+#                                                no GPU (ADR 0274)
 #   ./scripts/visualizer-corpus sheets [id...]   GPU: each track's contact sheet, stills, critics'
 #                                                stills and strips at its flagged moments, in
 #                                                <id>/sheets/; its figures in picture-sheets.txt
@@ -47,6 +52,7 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
+    "| reading [id...]" \
     "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
@@ -84,7 +90,7 @@ case "${1-}" in
       chmod a-w "$copy"
     done <.build/visualizer-corpus/copy-list.tsv
     ;;
-  timeline | baseline | lane)
+  timeline | baseline | reading | lane)
     mode=$1
     shift
     corpus "$mode" "$@"
