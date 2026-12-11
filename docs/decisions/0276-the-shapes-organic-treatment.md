@@ -254,28 +254,69 @@ their order):
   and 0.2 of its half height (`FlockRenderer.aimed`, a translation left of the view
   projection), on two slow waves of 40 to 75 s drawn a track. Every particle moves alike, so no
   part moves apart from the rest; a ball framed whole keeps over 90% of itself in the frame;
-  the center is passed through, within a tenth 4.8% of the time.
-- **The fill**: each showing of a look draws how much of the half height the floor frames the
-  reach at, evenly from 0.9 to 2, eased over 4 s. Under about 1.15 the ball is whole on black,
-  about a fifth of the showings; above it the flock runs past the frame's top and bottom, as the
-  owner's preferred fill stills on calm music (1.3 to 2.2). The floor still acts as before, at
-  that fill.
-- **The edge**: each showing draws the bound's softness evenly from 0 to 1, eased over 4 s
-  (`uniforms.body.x`). At 1 the spring starts 35% inside the reach and pulls 30% as hard, so
-  the flock thins over a wide shell; at 0 it is the old wall. Under 0.3, 30% of the showings,
-  the edge reads hard. Three more ALU operations a particle in the steer kernel; at 4 million
-  particles and 1920 by 1080 the steer pass measured 1.13/1.22/1.23 ms (mean, p95, worst) hard
-  and 1.01/1.11/1.30 calm before, 1.12/1.21/1.24 and 1.04/1.28/1.89 after (a rerun of calm,
+  the center is passed through, within a tenth 4.8% of the time. A new track's waves start
+  where the aim is, each moving the way it was, so the step stays the drift's own, under 0.0025
+  frame halves a frame at 30 fps (the first version eased to a new track's start from wherever
+  it was: 0.006). The renderer keeps its own copy (`FormBody.Follow`), a critically damped
+  spring at 1 a second, so turning the director off or on eases the aim from rest. The aim is
+  scaled by how far the camera is outside the flock, the floor's own factor (one less the
+  look's within, takeover and field form's follow), so a view from inside isn't pushed
+  sideways. The shading's way, the glints and the mirror's fold read the camera's own matrix,
+  not the shifted one, which turned the way with the aim (over a degree at an aim of 0.3 by
+  0.15); the shader takes the shift off with `u.body.yz`.
+- **The fill**: each showing draws how much nearer than the whole ball the floor frames the
+  flock (`nearer`, 0 to 1), and the floor frames the reach from 0.9 of the half height toward
+  2 by that times the calm (`CameraFloor.fill(nearer:calm:)`). On music that isn't calm the
+  ball stays whole: a fill drawn up to 2 there made the frame an even field of grain, the
+  owner's drop complaint (frames of music that isn't calm with fog over 0.2: 5.7% before, 11.6%
+  with the first version), and up to 1.3 or 1.1 still did (on six foggy tracks, 263 such
+  frames before, 345 and 306). The count's fog takes the nearness back on any music past 0.4
+  on music that isn't calm, rising to the calm haze's 0.55 on calm music, at 2 a second per
+  unit over (`heldBack`); the count's fog sees the even field only loosely (about half of
+  those frames counted under 0.33), so the calm gate does most of it.
+- **The edge**: each showing draws the bound's softness evenly from 0 to 1, eased over 4 s.
+  At 1 the spring starts 35% inside the reach and pulls 30% as hard, so the flock thins over a
+  wide shell; at 0 it is the old wall. Under 0.3, 30% of the showings, the edge reads hard. On
+  music that isn't calm the bound takes 0.4 of the softness, rising to all of it on calm music
+  (`FormBody.softness(_:calm:)`, `uniforms.body.x`): a soft edge is a halo of thinning light,
+  and on five corpus tracks it raised the fog of music that isn't calm (frames over 0.2: 86
+  before, 124 with the whole softness, 96 with 0.4, 79 with the wall). Keeping the spring at
+  full strength past the reach didn't help (133), so the halo, not particles carried out by
+  loud music, is the fog. At softness 1 on track 06's loud music no shell forms at the grid's
+  clamp: the stills at 25, 88 and 175 s are as at the drawn softness, the disc's edge a little
+  softer. Three more ALU operations a particle in the steer kernel; at 4 million particles and
+  1920 by 1080 the steer pass measured 1.13/1.22/1.23 ms (mean, p95, worst) hard and
+  1.01/1.11/1.30 calm before, 1.12/1.21/1.24 and 1.04/1.28/1.89 after (a rerun of calm,
   1.34/3.76/4.44, at the same frame GPU time, shows calm's spread is the Mac's load), the
   frame's GPU time 4.28/6.14/6.88 and 3.67/5.16/5.97 before, 4.27/6.09/6.83 and 3.62/5.17/5.37
   after.
 
-**Measured after** (the same run): balls 20.1% of the time (was 32.8%), hard balls 5.6% (was
-17.6%), hard 27.9% of the balls (was 53.5%), centered 9.1% of them (was 75.1%), at the old
-floor 21.6% (was 87.8%). Older formations 21.6% balls (43.9%), free flock 30.4% (53.6%),
-cells look 14.2% (17.9%), sphere form 8.0% (6.4%). Edge width of the balls, in their radii:
-over 0.25 on 72% of ball time (was 46%). The fog rose: over 0.2 on 12.7% of the frames (was
-8.9%), median 0.040 (was 0.000). The tables are in `.build/organic/body/prevalence.md`.
+**The measure.** "Hard" is an edge falling from 90% to 10% within 0.25 of the ball's radius,
+calibrated on five of the owner's screenshots, with 0.02 between the softest hard one (0.23)
+and the soft one he likes (0.27), so a ball near 0.25 could be either. A ball the frame cuts
+(some of its edge rays leave the frame, at least 15% stay in, and its edge fits a circle as
+well as a ball's) counts in a column of its own; it isn't the fault the owner named, but a
+hard edge crossing the frame mustn't vanish from the count.
+
+**Measured** (the corpus, a frame a second, `.build/organic/body/round2/prevalence.md`):
+
+| | before | first version | now |
+|---|---|---|---|
+| ball, % of time | 32.9 | 20.1 | 32.9 |
+| hard ball, % of time | 17.6 | 5.7 | 16.4 |
+| hard, % of balls | 53.4 | 28.2 | 49.8 |
+| centered, % of balls | 75.4 | 9.1 | 5.8 |
+| at the whole ball's floor, % of balls | 88.0 | 21.2 | 89.0 |
+| ball the frame cuts, % of time | 8.1 | 20.7 | 10.4 |
+| fog over 0.2, music not calm, % | 5.7 | 11.6 | 5.7 |
+| fog over 0.4, music not calm, % | 2.6 | 3.8 | 2.6 |
+| fog over 0.2, calm music, % | 16.5 | 14.9 | 13.9 |
+
+So with the fog held where it was, the ball is as common as before and only a little less
+often hard; what changed is where it sits. The ball on music that isn't calm is the price of
+keeping that music's frame from turning to an even field, and the soft edge's price is fog
+too. Making it rarer there needs a picture that isn't a ball and isn't a field, which this
+slice doesn't make.
 
 Not done here: a sphere that moves, bounces or squashes as a soft body; several bands; particles
 escaping the bound; the older formations' own organic treatment. The cells look's ball (a
