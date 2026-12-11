@@ -335,3 +335,67 @@ struct FlockPerfRatchet {
         }
     }
 }
+
+/// What the lane's matrix draws, as digests, so an experiment that should leave the picture as
+/// it was can show it did (ADR 0251): for each state at 2M and the first size, after the same
+/// warm-up, a digest of every fifth of 60 frames, which meets the sort's 16-step cycle at
+/// twelve of its phases, and at the end of the particles' buffers and the slow trails, written
+/// to `.build/visualizer-perf/picture-<label>.txt`. Two trees that draw the same write the
+/// same file. Runs only with `VISUALIZER_PERF_PICTURE=<label>`.
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_PICTURE"] != nil),
+    .serialized)
+struct FlockPerfPicture {
+    /// FNV-1a over the bytes of `values`.
+    static func digest<T>(_ values: [T]) -> String {
+        var hash: UInt64 = 0xcbf2_9ce4_8422_2325
+        values.withUnsafeBytes { bytes in
+            for byte in bytes { hash = (hash ^ UInt64(byte)) &* 0x100_0000_01b3 }
+        }
+        return String(hash, radix: 16)
+    }
+
+    @Test func drawTheMatrixAsDigests() throws {
+        let label = try #require(FlockPerfTests.environment["VISUALIZER_PERF_PICTURE"])
+        let matrix = FlockPerfLane.matrix
+        let size = matrix.sizes[0]
+        var report: [String] = []
+        for state in FlockPerfTests.list("VISUALIZER_PERF_STATES", FlockPerfLane.states) {
+            let (renderer, source) = try FlockPerfTests.warmed(state, count: 2_000_000)
+            let target = try renderer.makeTarget(width: size.width, height: size.height)
+            var shaping = AudioShaping()
+            var time = 20.0
+            var frames: [String] = []
+            for index in 0..<60 {
+                if state == "burst" && index % 120 == 0 { renderer.fire(.burst) }
+                var features = shaping.features(
+                    live: source(time), mode: .live, smoothingSeconds: 0,
+                    dt: 1 / FlockPerfTests.fps)
+                FlockPerfLane.excite(state, frame: index, features: &features, on: renderer)
+                time += 1 / FlockPerfTests.fps
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeFrame(
+                    into: target, features: features, dt: Float(1 / FlockPerfTests.fps),
+                    headroom: matrix.headroom, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+                #expect(commands.error == nil)
+                if index % 5 == 4 { frames.append(Self.digest(try renderer.pixels(of: target))) }
+            }
+            let particles = [
+                Self.digest(try renderer.readPositions()),
+                Self.digest(try renderer.readVelocities()),
+                Self.digest(try renderer.readPreviousPositions()),
+                Self.digest(try renderer.readLights()),
+                Self.digest(try renderer.readSlowTrails()),
+            ]
+            report.append("\(state) frames \(frames.joined(separator: " "))")
+            report.append("\(state) particles \(particles.joined(separator: " "))")
+        }
+        try FileManager.default.createDirectory(
+            at: FlockPerfTests.outputFolder, withIntermediateDirectories: true)
+        try report.joined(separator: "\n").appending("\n").write(
+            to: FlockPerfTests.outputFolder.appendingPathComponent("picture-\(label).txt"),
+            atomically: true, encoding: .utf8)
+    }
+}
