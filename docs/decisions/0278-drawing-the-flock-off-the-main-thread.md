@@ -20,7 +20,10 @@ and the panel, the stats line and the keys read and called the renderer there.
 ## Decision
 
 **What drives frames.** `DisplayTicks` wraps a `CVDisplayLink` on the window's screen; its
-callback, on the link's own thread, only asks `RenderLoop` for a frame. Ticks that come while a
+callback, on the link's own thread, only asks `RenderLoop` for a frame. A link that can't follow a display,
+take its handler or start logs an error through the module's logger, as do a screen with no
+display number and a view whose layer isn't a `CAMetalLayer`: each would otherwise mean frames
+that never draw, unsaid. Ticks that come while a
 frame is queued or drawing are dropped, so a slow frame skips a refresh instead of queueing
 behind it. One path for macOS 12 to 26: `CVDisplayLink` is deprecated from macOS 15, which
 warns only once the deployment target reaches 15. `CAMetalDisplayLink`, from macOS 14, hands
@@ -36,18 +39,28 @@ AppKit. `RenderLoop` runs it only in blocks on one serial dispatch queue at user
 quality of service: a frame is one block, and so is each batch of inputs from main. The view,
 window, keys, tuning panel, menus, `TuningPanelModel` and `SongFollower` stay on main.
 
-**What crosses, and how.** Main to the render queue: after each frame it hears of, the view
-reads the tuning values, pause and step, the track, the output in use, the screen's headroom
-and frame rate, and the played position's reports, and sends what changed as one block. A
-track change, its seed and the position's restart travel together, so the next frame takes all
-of them or none. Keys (shock, burst, comet, next look) and the director's notes are blocks of
-their own. The window's state (open, visible, miniaturized) goes the same way. The played
-position runs on both sides from the same reports: `SongFollower` on main polls the app and
-keeps it for M, and `FlockFrames` keeps a `PlayPosition` fed the same reports, read each frame.
-Back to main: each frame leaves a `FrameReport` (the frame model, features, counts, sizes,
-headroom, the director's log, direction and readout, a refused particle count) in a
-lock-guarded slot, and asks main to read it, once until main has; a busy main reads only the
-latest. The stats line, the panel's readouts and chart and the feed above run from it. The GPU
+**What crosses, and how.** Main to the render queue goes on one ordered channel: main posts
+`FrameInput`s to a list on the loop, and the list crosses as one block when main flushes it or
+at the end of main's turn, so inputs cross in the order main produced them and no frame falls
+between inputs of one turn. After each frame it hears of, the view posts what changed of the
+tuning values, pause and step, the track, the output in use, the screen's headroom and frame
+rate, and whether the tuning panel is open. The played position's reports, a restart of the
+track, a map and a failure's note are posted as `SongFollower` hears them and cross at once, so
+a restart reaches the director with the reports around it, after the old item's last and before
+the new item's first. A key (shock, burst, comet, next look) or a note first posts what changed
+of the state, so a key pressed just after a track change acts on the new track's director. The
+window's state (open, visible, miniaturized) and the snapshot's still are blocks of their own,
+sent after a flush. The played position runs on both sides from the same reports: `SongFollower`
+on main polls the app and keeps it for M, and `FlockFrames` keeps a `PlayPosition` fed the same
+reports, read each frame. Each report is stamped when main takes it and may reach the frames
+after they have asked for a later time; `PlayPosition` carries it forward to that time before
+comparing it, so lateness neither holds the position back nor counts as a seek. Back to main:
+each frame leaves a `FrameReport` (the stats line's values, the features, the particle count,
+the screen's frame interval, and, only while the panel is open, the frame statistics, the last
+step, the sizes, the director's log, direction and readout) in a lock-guarded slot, and asks
+main to read it, once until main has; a busy main reads only the latest. With the panel closed,
+no frame copies the statistics' rings or the log or builds the readout. The stats line, the
+panel's readouts and chart and the posts above run from it. The GPU
 time stays in `GPUTimes`, already lock-guarded.
 
 **Lifecycle.** Opening the window turns the tap on in a block run synchronously on the render
@@ -56,7 +69,13 @@ closes the loop's gate, so no frame starts after; a frame already drawing finish
 still-live layer. Ticks don't wait on the queue, so a covered window, whose drawables may not
 come back for up to a second, never holds main. Pause (P) keeps drawing, with a step of zero. A resize, full screen or a
 move to another screen changes the layer's drawable size on main; the renderer sizes its
-targets from each drawable's texture, so a frame never mixes sizes. A screen change moves the
+targets from each drawable's texture, so a frame never mixes sizes. `CAMetalLayer` doesn't
+guard its drawable size against `nextDrawable` on another thread, so the view turns off
+`MTKView`'s own resizing, sizes the drawables itself when its frame, bounds or backing scale
+change, and does so under an `NSLock` that the frame holds only while it calls `nextDrawable`.
+Apple's CVDisplayLink sample holds one lock, on the layer, across the resize and the whole
+render; holding it across only the fetch means a resize waits at most for a drawable to come
+free, never for a frame's encoding. A screen change moves the
 link to the new display and sends its rate and headroom. Closing the window stops the ticks,
 closes the gate, then runs a block synchronously that turns the tap off and lets go of the
 layer: it waits for a frame in flight, at most one frame in practice (the layer is still on
@@ -70,9 +89,10 @@ ticks in place of the display link.
 
 **Unchecked concurrency.** One site. `RenderLoop` is `@unchecked Sendable`: its body, which
 isn't Sendable, is touched only in blocks on its serial queue (and once before any, on main,
-for the first report), and its gate and report slot are guarded by a lock that no Metal call
-or drawable wait runs under. The body's `CAMetalLayer` is handed over in a synchronous block
-and used there only for `nextDrawable`. `DisplayTicks`'s callback captures only a `@Sendable`
+for the first report), its gate and report slot are guarded by a lock that no Metal call or
+drawable wait runs under, and its list of posted inputs is main-actor isolated. The body's
+`CAMetalLayer` is handed over in a synchronous block and used there only for `nextDrawable`,
+under the drawable lock. `DisplayTicks`'s callback captures only a `@Sendable`
 closure, and the inputs and reports that cross are Sendable values the compiler checks.
 `FlockAudio` lost its `@MainActor`: one thread at a time uses it, the queue's.
 
@@ -96,6 +116,14 @@ synchronous wait on close.
 GPU: frames keep coming while main is held for 50 ms (fails with the frames on the main
 queue); work sent from main arrives in order and never in the middle of a frame (fails with
 `send` on a concurrent queue); no frame starts once the loop closes (fails with `close` leaving
-it open). The window's tests check that the tap is on when `show` returns and off when
-`close` does. The frame rate while typing in the app wasn't measured when this landed: that
+it open); 5 ms frames under 0.5 ms ticks leave at most one frame queued (fails with `tick`
+queueing whatever is queued); closing during a 20 ms frame lets it finish and starts none
+after (fails with the gate not checked when a queued frame starts); main hears each frame's
+report, on main, in order (fails with `deliver` dropping it); and a restart crosses in one
+block with the nil report before it and the new item's report after it (fails with the restart
+sent on its own, as it first was). `SongFollowerTests` feed reports 30 ms and 350 ms late
+against 120 Hz queries: the position stays within 2 ms and counts no seek (the first version
+was 25 ms behind at 30 ms late and counted every report a seek at 350 ms). The window's tests
+check that the tap is on when `show` returns and off when `close` does, and that the drawables
+follow the window's size in pixels with `MTKView`'s resizing off. The frame rate while typing in the app wasn't measured when this landed: that
 needs the app driven by hand.
