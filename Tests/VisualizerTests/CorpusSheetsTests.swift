@@ -149,7 +149,9 @@ struct CorpusSheetsTests {
     /// it draws (round 1's tooling finding); the given moments' looks are dropped and the rest
     /// kept, and its moments, given to a later run, draw the same times.
     @Test func aStillsLabelIsTheLookTheRenderDrew() throws {
-        let fps = 60.0
+        // 15 frames a second and 2,000 particles: the labels follow the director, not the
+        // picture, and the smaller render keeps VisualizerTests inside its GPU budget.
+        let fps = 15.0
         let loaded = Self.sectioned(seconds: 24, fps: fps)
         // A timeline's look the render never started, and a window.
         let given = [
@@ -169,7 +171,7 @@ struct CorpusSheetsTests {
             let out = folder.appendingPathComponent(into, isDirectory: true)
             let result = try CorpusSheets.run(
                 loaded, moments: moments, looks: looks, title: "generated", folder: out,
-                particles: 20_000, framesPerSecond: fps, width: 160, height: 90)
+                particles: 2_000, framesPerSecond: fps, width: 160, height: 90)
             return (
                 result,
                 Self.rows(

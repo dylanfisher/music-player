@@ -211,10 +211,12 @@ import simd
     /// trade weights over 2 s, leaving the helix or `entering` it, against the median frame's:
     /// a field form falling back to its places, or switching on in a frame, jumps every
     /// particle at once. A field that fell back to its places in the second slot measured
-    /// 11.5 times the median leaving the helix.
+    /// 11.5 times the median leaving the helix. 5,000 particles after 2 s settle as 20,000
+    /// after 5 s do for this, in under half the time.
+    static let fadeParticles = 5_000
     static func jump(entering: Bool) throws -> (most: Float, median: Float) {
         let made = try FlockShapeTests.live(
-            .helix, frames: 300, particles: Self.particles, organic: true)
+            .helix, frames: 120, particles: Self.fadeParticles, organic: true)
         let clock = Clock()
         clock.frame = -120
         made.steerUniforms = { u in
