@@ -87,7 +87,7 @@ import simd
             let phi = tau * h.y
             let s = max(1 - z * z, 0).squareRoot()
             let (rest, full) = ShapeKind.novaRadii
-            return r * (rest + (full - rest) * u.shapeExtra.x) * (0.95 + 0.1 * h.z)
+            return r * (rest + (full - rest) * u.shapeExtra.x) * (0.9 + 0.2 * h.z)
                 * SIMD3(z, s * cos(phi), s * sin(phi))
         case .fountain:
             guard h.x >= u.shapeExtra.z else { return nil }

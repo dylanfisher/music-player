@@ -37,10 +37,10 @@ package enum ShapeKind: Int {
     /// whose light spreads over a few times that, but a thin one doesn't stack to white.
     static let crowdedCover: Float = 0.12
 
-    /// The nova's shell radius, in the shapes' radius, at rest and at full: out only as far as
-    /// the sphere's at its fullest pump. Out to the whole radius, hard music's kicks held the
-    /// shell wide enough to spread the flock past the occupancy a hard track keeps.
-    package static let novaRadii: (rest: Float, full: Float) = (0.12, 0.85)
+    /// The nova's shell radius, in the shapes' radius, at rest and at full.
+    package static let novaRadii: (rest: Float, full: Float) = (0.12, 1)
+    /// The sphere's radius, in the shapes' radius, with no pump, and what a full pump adds.
+    package static let sphereRadii: (rest: Float, pump: Float) = (0.55, 0.3)
 
     /// The nova's shell radius at `shell`, 0 to 1 (`ShapeMusic`'s).
     static func novaRadius(_ shell: Float) -> Float {

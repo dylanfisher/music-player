@@ -1,3 +1,5 @@
+import Choreography
+
 /// The shape library's pull in Metal (ADR 0260), which `FlockShaders` puts beside the swarm's
 /// functions. One function serves every 99u formation: a spring from each particle of the Shape
 /// Share to its own place on up to two shapes, by its identity, at the weights in
@@ -113,7 +115,8 @@ enum FlockFormationShaders {
                 float phi = shapeTau * h.y;
                 float s = sqrt(max(1.0 - z * z, 0.0));
                 float lobes = variant > 0.5 ? 1.0 + 0.15 * cos(variant * phi) * s : 1.0;
-                float radius = R * (0.55 + 0.3 * P.z) * lobes;
+                float radius = R * (\(ShapeKind.sphereRadii.rest)
+                                    + \(ShapeKind.sphereRadii.pump) * P.z) * lobes;
                 target = radius * float3(z, s * cos(phi), s * sin(phi));
                 n = float3(z, s * cos(phi), s * sin(phi));
             } else if (kind == 5u) {

@@ -25,8 +25,8 @@ package struct ShapeMusic {
     static let novaRise: Float = 0.35
     static let novaFall: Float = 1.6
     static let novaRest: Float = 0.1
-    /// The beats a nova waits after the last, and the drive under which none starts.
-    static let novaBeats: Float = 2
+    /// The beats a nova waits after the last, a bar, and the drive under which none starts.
+    static let novaBeats: Float = 4
     static let novaDrive: Float = 0.2
     /// The streams' share at no onsets and its growth to `streamOnsets` onsets a second,
     /// eased over `streamSeconds`.
@@ -62,13 +62,16 @@ package struct ShapeMusic {
     }
 
     /// The nova's shell `seconds` after one started from `from`: out to 1 in `novaRise`,
-    /// slowing, then back to rest over `novaFall`, quickening, and at rest after.
-    static func shell(_ seconds: Float, from: Float) -> Float {
+    /// slowing, then back to rest, quickening, and at rest after. It falls over `novaFall`,
+    /// or within the `novaBeats` of a `beat` seconds long if they are shorter, so a kick a
+    /// bar on finds it at rest and the next burst swings the whole shell.
+    static func shell(_ seconds: Float, from: Float, beat: Float) -> Float {
         if seconds < novaRise {
             let x = 1 - seconds / novaRise
             return from + (1 - from) * (1 - x * x)
         }
-        let x = min((seconds - novaRise) / novaFall, 1)
+        let fall = max(min(novaFall, novaBeats * beat - novaRise), novaRise)
+        let x = min((seconds - novaRise) / fall, 1)
         return 1 - (1 - novaRest) * x * x
     }
 
@@ -89,14 +92,14 @@ package struct ShapeMusic {
             low = level / Float(Orbs.lowBands.count)
             sinceNova += dt
             // A nova starts on a kick, and only as the shape's own motion, never an event's
-            // slot (rule 3): not within two beats of the last, nor on a burst, a comet or a
+            // slot (rule 3): not within a bar of the last, nor on a burst, a comet or a
             // gather, nor in quiet music (rule 8).
             if kinds.contains(.nova), moment.kicked, moment.drive > Self.novaDrive,
                 !moment.busy, sinceNova >= Self.novaBeats * beat
             {
                 (sinceNova, novaFrom) = (0, nova)
             }
-            nova = Self.shell(sinceNova, from: novaFrom)
+            nova = Self.shell(sinceNova, from: novaFrom, beat: beat)
             let onsets = min(max(moment.onsetRate / Self.streamOnsets, 0), 1)
             streams +=
                 (Self.streamShare + (1 - Self.streamShare) * onsets - streams)

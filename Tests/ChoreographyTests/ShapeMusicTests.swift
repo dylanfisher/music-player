@@ -136,7 +136,7 @@ import simd
     }
 
     /// A nova starts on a kick, rises to its full shell and falls back to rest; a second kick
-    /// within two beats starts none; a busy moment or quiet music starts none.
+    /// within a bar starts none; a busy moment or quiet music starts none.
     @Test func aNovaFiresOnAKickNotTooOftenNorWhenBusy() {
         let kicks: Set<Int> = [10, 30, 150]
         let (frames, _) = Self.run(.nova, frames: 300) { frame, moment in
@@ -147,7 +147,7 @@ import simd
         let rest = ShapeMusic.novaRest
         #expect(abs(shell[9] - rest) < 1e-4)
         #expect(shell[10 + 21] > 0.95, "full in 0.35 s")
-        // The kick at frame 30 is within two beats (60 frames) and starts nothing: it falls.
+        // The kick at frame 30 is within a bar (120 frames) and starts nothing: it falls.
         #expect(shell[60] < shell[40])
         #expect(abs(shell[140] - rest) < 1e-4)
         #expect(shell[171] > 0.95)
@@ -269,5 +269,35 @@ import simd
         #expect(nova.shell > 0.9, "no nova fired: \(nova.shell)")
         #expect(sphere.shell == 0)
         #expect(nova.events == sphere.events)
+    }
+
+    /// On hard techno a held nova's shell swings wider than a held sphere's pump: it falls
+    /// back between kicks, so each burst reads as one.
+    @Test func aNovaSwingsWiderThanTheSpherePumps() {
+        func swing(_ formation: Formation) -> Float {
+            var director = Director()
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            var shaping = AudioShaping()
+            var radii: [Float] = []
+            for index in 0..<1800 {
+                let features = shaping.features(
+                    live: DirectorTests.hard(Double(index) / 60), mode: .live,
+                    smoothingSeconds: 0.3, dt: 1.0 / 60)
+                let direction = director.step(
+                    features: features, occupancy: 0.15, dt: 1.0 / 60, base: base)
+                guard index >= 1200 else { continue }
+                radii.append(
+                    formation == .nova
+                        ? ShapeKind.novaRadius(direction.shapeMusic.extra.x)
+                        : ShapeKind.sphereRadii.rest
+                            + ShapeKind.sphereRadii.pump * direction.shapeParams.z)
+            }
+            return radii.max()! - radii.min()!
+        }
+        let nova = swing(.nova)
+        let sphere = swing(.sphere)
+        print("SWING nova \(nova) R, sphere \(sphere) R")
+        #expect(nova > sphere, "nova \(nova) R, sphere \(sphere) R")
     }
 }

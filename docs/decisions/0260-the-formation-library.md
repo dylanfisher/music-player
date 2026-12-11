@@ -417,14 +417,14 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - Sub-flocks are three to six balls on a loop; their count changes only on a bar, with
   hysteresis, and a center moves under 0.05 R a frame as two merge.
 - A nova is a shell, not an event: it fires only on a kick when it is in the mix, the
-  director isn't busy, and 2 beats have passed, and touches no burst, comet or shock. Its
-  kick is a low onset as `FlockEvents.isOnset` counts one, the threshold `ElementLayers`
-  uses too. Its shell is lit outward, so the far side is turned from the light. It goes
-  out to 0.85 R, the sphere's radius at its fullest pump, and is as thin, 0.95 to 1.05 of
-  it, not the spec's 1.0 R at 0.9 to 1.1: hard music's kicks hold the shell out most of the
-  time, and at the spec's size the flock's occupancy on hard techno was 0.32 (0.354 held
-  full), past the 0.3 a hard track keeps (`hardTechnoStaysTightWithoutCollapsing`); now
-  0.28.
+  director isn't busy, and a bar (4 beats) has passed, and touches no burst, comet or
+  shock. Its kick is a low onset as `FlockEvents.isOnset` counts one, the threshold
+  `ElementLayers` uses too. Its shell is lit outward, so the far side is turned from the
+  light. It goes out to the spec's 1.0 R, and falls back to rest within the bar: over its
+  1.6 s, or the bar less its 0.35 s rise when that is shorter. Firing every 2 beats with a
+  1.6 s fall, hard music's kicks restarted it near full, so it swung only 0.77 to 0.85 R,
+  less than the sphere's pump, and held the flock wide, at an occupancy of 0.32 on hard
+  techno, past `hardTechnoStaysTightWithoutCollapsing`'s 0.3.
 - Until the track's character is measured (12 s of sound, or a map), the director picks no
   hard formation or palette: the neutral guess's calm is low enough to let an ambient
   track open on one.

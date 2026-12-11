@@ -172,7 +172,7 @@ enum FlockMusicShaders {
                 n = float3(z, s * cos(phi), s * sin(phi));
                 float shell = \(ShapeKind.novaRadii.rest)
                     + \(ShapeKind.novaRadii.full - ShapeKind.novaRadii.rest) * u.shapeExtra.x;
-                target = R * shell * (0.95 + 0.1 * h.z) * n;
+                target = R * shell * (0.9 + 0.2 * h.z) * n;
             } else if (kind == 13u) {
                 // Rain or a fountain: a share falls in streams, the rest hovers in a disc, the
                 // rain's cloud or the fountain's pool.
