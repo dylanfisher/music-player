@@ -39,6 +39,16 @@ copies another worktree's stamp into this checkout when the merge leaves it at t
 worktree has checked out. The stamp hashes every input, so a copied stamp still reruns
 whatever differs. `scripts/post-merge-test` checks it in a scratch repository.
 
+**`--changed` formats the changed Swift files before it lints them** (amended 2026-12-10). Of
+28 failing check runs on 2026-12-10 whose output was readable, 11 failed `format`: the step
+reported layout the formatter would have fixed, and each cost the agent a round trip. Under
+`--changed` the format step now runs `swift format format --in-place` on the changed and
+untracked Swift files the lint reads (`Package.swift`, `Sources`, `Tests` and `format_scripts`)
+that still exist, with the same `.swift-format`, prints the ones it rewrote, and then lints as
+before. The summary ends with the rewritten files, to stage. A run with none of them says so.
+The full gate and a named `format` step still only report, so the gate before landing changes
+no file. `--format-changed` formats the paths on standard input, for `scripts/check-test`.
+
 ## Alternatives considered
 
 - **A clearer rule in AGENTS.md.** ADR 0122 and ADR 0171 both made the rule clearer, and

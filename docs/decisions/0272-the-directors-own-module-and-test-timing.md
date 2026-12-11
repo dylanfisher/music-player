@@ -101,6 +101,41 @@ soak tests gone, and about 70 s with 503 tests just before the move. Three runs 
 figure, with the date. A test planted to sleep 12 s failed the pass, and a 6 s one, hidden by the
 tests beside it, didn't.
 
+### The budget on a busy Mac (amended 2026-12-10)
+
+With up to six builders in their own worktrees the load average ran 45 to 92 on this Mac's 18
+cores, and `VisualizerTests` overran its budget at least 11 times, at 11 to 28 s against 8 s.
+The budget times the whole test process, so CPU other worktrees take counts against it; alone,
+at load 57 to 68, the target took 5.5 s. Timing tests in other targets failed under the same
+load and passed alone, and each agent worked that out for itself.
+
+**The Mac is busy when its 1-minute load average is over twice its cores** (`busy_per_core` in
+`scripts/test`, read from `vm.loadavg` and `hw.ncpu`): 36 on this Mac. At one times the cores the
+CPU is just full, and one agent's own build and tests take it there; twice leaves that run
+quiet. The lowest load recorded in the span the failures came from was 45, so every failure
+seen comes out busy.
+The 5.5 s at 57 to 68 shows a busy run can still pass, which is why an overrun under load is
+reported rather than trusted, and not why the line is higher: no failure was recorded with its
+own load, so the line sits below the whole range.
+
+**Every run prints the load when it starts and when it ends.** A run of test targets that starts
+busy first prints a notice: timing tests and the budget are unreliable, the GPU targets by name
+(from the same `gpu_targets` that picks the lock's targets), and to rerun a failure in a test
+that doesn't read the change once alone with `--filter`, reporting both results.
+
+**A GPU target that overruns while the Mac was busy isn't failed.** The load is read when the
+target takes the lock and when it ends, and the higher one counts. The pass prints "GPU budget
+not checked: the Mac was busy (load N); rerun on a quiet Mac" for it, and again at the end.
+Below the line the check is the same comparison as before, on the same figure, so a quiet Mac's
+budget is not loosened at all. The full gate, which `./scripts/check` runs with
+`TEST_FULL_GATE=1`, never gets this: an overrun there fails and says the full gate needs a quiet
+Mac. Its plain form checks no budget today, since it runs the soak tests the figure leaves out,
+so this holds only if that changes, and its busy notice says it needs a quiet Mac.
+
+`TEST_LOAD` stands in for the load, so `scripts/test-test` can try the busy path on a quiet Mac
+and the quiet path on a busy one. [docs/testing.md](../testing.md) explains all this to whoever
+runs the tests.
+
 ### Results
 
 `./scripts/check --changed`, wall time, on the same Mac:
