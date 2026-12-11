@@ -119,10 +119,6 @@ their planes against `sheetsGatherTheFlockOntoPlanes`' bound of 0.031. Its code 
   into beads that travel along it. Its values (`organicF.w`, `organicG`) are drawn each showing
   so a seed's draws keep their order, and nothing reads them yet.
 - **Instances**: up to three coils, each with its own values, 80 B each in the uniforms.
-- **Framing**: close and inside views whose distance follows the form's radius rather than the
-  whole flock's reach, the free light raised near and inside the form, the ambience floor acting
-  on measured fog, and a calm camera travelling slowly through and around the form. Every
-  director-on still so far is a small, dim form alone on black.
 - **Performance**: the `FlockPerfTests` table at 1M and 2M, hard and calm, with and without a
   field form, and the perf lane on mbp2021, are not measured.
 
@@ -142,3 +138,54 @@ their planes against `sheetsGatherTheFlockOntoPlanes`' bound of 0.031. Its code 
 - The uniforms carry `organicA` to `organicG`, 1,312 B, inside `setBytes`' 4 KB.
 - A crossfade between two field forms, or a field form and a shape of places, is continuous for
   the flock and for each particle; the tests above guard it.
+
+## Amendment: framing (2026-12-10)
+
+The owner, on the ambience-floor stills: "i like the off and fill ambience-floor screenshots
+better. but if we have moments where it zooms out, not quite to the point of framing the sphere
+on black, that is OK. for the ambience slowly moving through the object, around it, etc, would
+be interesting". Every director-on still had been a small, dim form alone on black: the camera
+floor followed the whole flock's reach, haze included, and stood the camera back from it.
+
+- **A field form's views stand in its own radii** (`ShapeOrganic.View.radii`,
+  `CameraFraming.formDistance`): oblique 1.5, crossing 1.3, along 1.1, among the strands 0.6,
+  and a new inside view at 0.35 (`camera.x` 0.3, under the strands' 0.42), for the sphere, the
+  galaxy and the torus; a helix's inside is among its strands. The form's edge meets the
+  frame's top and bottom at 1.74 radii at the default field of view, so no view frames it
+  whole. How much the distance follows the form is the treatment's amount times the field
+  forms' weight eased over 2 s (`Frame.follow`), and the floor gives way by as much. Inside
+  and among views are 55% of an object's draws.
+- **Calm music moves the camera through and around the form.** On calm music (calm over 0.4,
+  full at 0.8, eased over 8 s) the camera's radii follow a slow path from 0.35 to 1.5 of the
+  form's radii, two waves of 60 to 90 s and 30 to 45 s drawn per track, squared so it stays
+  inside or close most of the time; measured under 0.1 radii a second. Around is the orbit's.
+  The path's clock runs across showings, so a new showing doesn't restart it.
+- **No jump**: the radii, the follow and the turn to the axis ease; across a change of look
+  the camera's distance moves under 0.04 world units a frame at 60 fps (0.029 leaving a field
+  form for a shape of places, as the treatment fades over its second), and the path is the
+  same at 10 to 120 fps within 0.0013 units (`ShapeOrganicCameraTests`).
+- **The free flock's light rises with the camera in**: from 0.08 of its own to 0.6 as
+  `organicE.z`, now how far in the camera is by the form's radii (0 from 1.7, 1 from 0.6), goes
+  to 1. Among the strands it fell to 0.06 before. The among gain on the held particles stays.
+- **The camera floor acts on measured fog on calm music** (`CameraFloor.heed`). The count
+  measures the frame's fog in the fog figure's form: the lit share times one less the spread of
+  the frame cells' particles' cube roots over their mean. On music that isn't calm the floor is
+  whole, as in quality round 1. On calm music (`Ambience.Frame.calm`) it comes in while that
+  fog is over 0.55 and gives way while under, at 1 a second per unit. The calm signal held to
+  rings measures 0.43 to 0.65 with the floor off; with this, `theLitShareHoldsOnACalmSignal`
+  passes again (its median lit share was 0.418 under the whole floor).
+
+Tried first: the same gate on every music, at 0.55. On tracks 05, 06, 08 and 09 the stills'
+fog went from a median 0.000 (13 of 48 over 0.2) to 0.375 (35 over); the floor fully off gave
+0.399 (32 over). The count's fog follows the picture's loosely (a still of 0.71 measured 0.10),
+and the calm haze the owner asked for measures as much as the fog round 1 removed, so no bound
+on the count keeps both. With the gate on calm music only: median 0.167, 22 over; 06 and 09
+are as before (6 and 4 over), 05 rose from 0 to 6 and 08 from 3 to 6, its calm moments seen
+from inside.
+
+Consequences: on hard music a field form crosses the frame, larger than it and partly outside
+it; seen from inside on hard music the frame is mostly black. On calm music the frame is the
+haze close up, fog by the figure (0.4 to 0.6 in the stills), with the form sensed only as
+lighter and darker regions. `eachShapeHasNoFogAndNoWhiteCore` (soak) bounds fog at 0.2 for
+the shapes on calm music; see the handover for its result.
+

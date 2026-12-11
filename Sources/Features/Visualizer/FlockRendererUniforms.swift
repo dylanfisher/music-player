@@ -152,20 +152,27 @@ extension FlockRenderer {
         let lookElevation = overhead.elevation(base: baseElevation, above: shape.above)
         let azimuth = cameraAngle + cut.angle
         let elevation = lookElevation + cut.elevation
+        // A field form's views stand in its own radii, and the floor gives way to them.
+        let formDistance = CameraFraming.formDistance(
+            look: lookDistance,
+            formRadius: ShapeKind.radiusShare * Self.sphereRadius * organic.size,
+            radii: organic.formRadii, follow: organic.follow)
         let rawCamera = FlockCamera(
-            azimuth: azimuth, elevation: elevation, distance: lookDistance * cut.distance)
+            azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
         let activeFraming = CameraFraming.neutral.mixed(
             with: shape.framing, min(max(ambience.formationPull, 0), 1)
         ).mixed(with: CameraFraming.downTheAxis, organic.alongAxis)
         let framed = activeFraming.apply(
             to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
-        // The camera stays outside the flock unless the formation is seen from inside or a
-        // takeover zooms into its field.
+        // The camera stays outside the flock where the frame measures as fog, unless the
+        // formation is seen from inside, a takeover zooms into its field or a field form's
+        // view stands in its radii.
         cameraFloor.follow(flockReach, dt: dt)
+        cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
         let floored = cameraFloor.distance(
             framed.distance, fieldOfView: t.float(.fieldOfView),
-            outside: (1 - shape.within) * (1 - takeover))
+            outside: (1 - shape.within) * (1 - takeover) * (1 - organic.follow))
         let distance = eyeDistance ?? floored
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
         cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))

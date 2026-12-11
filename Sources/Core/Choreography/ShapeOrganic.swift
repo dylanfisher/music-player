@@ -33,6 +33,9 @@ package struct ShapeOrganic {
         case along
         /// Inside the form, among its strands, looking along its axis.
         case among
+        /// Inside a field form, near its center, orbiting: a sphere's or a torus's surface
+        /// round the camera, a galaxy's arms passing it.
+        case inside
 
         /// What the camera's distance is multiplied by, and how far it turns to the form's
         /// axis, 0 to 1.
@@ -41,15 +44,33 @@ package struct ShapeOrganic {
             case .oblique, .crossing: (1, 0)
             case .along: (0.7, 1)
             case .among: (0.42, 1)
+            case .inside: (0.3, 0)
             }
         }
 
-        /// The chance of each view for a form of `character`: an object is shown from among
-        /// its strands or crossing the frame more often than whole; a field, from inside or
-        /// as it was.
+        /// The camera's distance from the flock's center in the field form's radii, which a
+        /// field form's views follow in place of `camera`'s distance
+        /// (`CameraFraming.formDistance`). Outside, the form still runs past the frame's top
+        /// and bottom: none frames it whole on black.
+        var radii: Float {
+            switch self {
+            case .oblique: 1.5
+            case .crossing: 1.3
+            case .along: 1.1
+            case .among: 0.6
+            case .inside: 0.35
+            }
+        }
+
+        /// The chance of each view for a form of `character`: an object is shown from inside,
+        /// among its strands or crossing the frame more often than whole; a field, from
+        /// inside or as it was.
         static func odds(_ character: Character) -> [(View, Float)] {
             character == .object
-                ? [(.oblique, 0.15), (.crossing, 0.25), (.along, 0.2), (.among, 0.4)]
+                ? [
+                    (.oblique, 0.1), (.crossing, 0.2), (.along, 0.15), (.among, 0.3),
+                    (.inside, 0.25),
+                ]
                 : [(.oblique, 0.6), (.among, 0.4)]
         }
     }
@@ -59,6 +80,18 @@ package struct ShapeOrganic {
     static func inward(_ distance: Float) -> Float {
         min(max((1 - distance) / (1 - View.among.camera.distance), 0), 1)
     }
+
+    /// How far in a camera `radii` of a field form's radii from the flock's center stands: 0
+    /// from `outsideRadii` out, 1 among the strands and nearer.
+    static func inward(radii: Float) -> Float {
+        min(max((outsideRadii - radii) / (outsideRadii - View.among.radii), 0), 1)
+    }
+    static let outsideRadii: Float = 1.7
+
+    /// How long the calm share the camera's path follows takes to ease to the music's.
+    static let calmSeconds: Float = 8
+    /// The calm camera's two waves' periods, in seconds, drawn per track.
+    static let pathPeriods: (ClosedRange<Float>, ClosedRange<Float>) = (60...90, 30...45)
 
     /// How long the camera takes to ease to a new showing's view.
     static let viewSeconds: Float = 2
@@ -197,6 +230,11 @@ package struct ShapeOrganic {
         /// down the form's axis, 0 to 1 (`View`).
         package var distance: Float = 1
         package var alongAxis: Float = 0
+        /// Where a field form's view puts the camera, in the form's radii from the flock's
+        /// center, and how much the camera's distance follows it, 0 to 1, in place of the
+        /// look's and the camera floor's (`CameraFraming.formDistance`).
+        package var formRadii: Float = 1
+        package var follow: Float = 0
 
         /// No treatment: the forms as before ADR 0276.
         package static let legacy = Frame()
@@ -231,6 +269,16 @@ package struct ShapeOrganic {
     private(set) var view = View.oblique
     /// The camera's eased distance and turn to the axis.
     private var camera = SIMD2<Float>(1, 0)
+    /// The camera's eased distance in a field form's radii, the field forms' eased weight in
+    /// the mix, which the distance follows the form by, and the eased calm share.
+    private var formRadii: Float = View.oblique.radii
+    private var fieldShare: Float = 0
+    private var calmness: Float = 0
+    /// The calm camera's clock, which no showing restarts, and its path's waves
+    /// (`CameraFraming.calmRadii`), drawn per track from a stream of their own so the
+    /// showings' draws keep their order.
+    private var pathSeconds: Float = 0
+    private var pathWaves = SIMD4<Float>(75, 37, 0, 0)
     /// How much of the treatment is in, 0 to 1.
     private var amount: Float = 0
     private var seconds: Float = 0
@@ -244,11 +292,24 @@ package struct ShapeOrganic {
 
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
+        pathWaves = Self.pathWaves(seed)
     }
 
     /// A new track: the next showing draws from `seed`.
     mutating func reseed(_ seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
+        pathWaves = Self.pathWaves(seed)
+    }
+
+    /// The calm camera's waves for a track of `seed`.
+    static func pathWaves(_ seed: UInt32) -> SIMD4<Float> {
+        var random = SeededRandom(seed: seed ^ 0x0276_CA3E)
+        func within(_ range: ClosedRange<Float>) -> Float {
+            range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+        }
+        return SIMD4(
+            within(pathPeriods.0), within(pathPeriods.1), 2 * .pi * random.next(),
+            2 * .pi * random.next())
     }
 
     /// Draws a showing's values for `formation` from the seed; the values shown ease to them.
@@ -262,7 +323,11 @@ package struct ShapeOrganic {
                 pick -= odds.1
                 return pick < 0
             }?.0 ?? .oblique
-        if view == .among, !formation.shapeKind.organicAmong { view = .crossing }
+        // Among the strands only of a curve; inside only a field form, whose distance follows
+        // its radius: a shape of places has no inside to stand in.
+        let field = formation.shapeKind.organicField
+        if view == .among, !formation.shapeKind.organicAmong { view = field ? .inside : .crossing }
+        if view == .inside, !field { view = .crossing }
         seconds = 0
         drawnOnce = true
         // Where the form stands, once a showing: a redraw within it moving it would jump the
@@ -374,6 +439,18 @@ package struct ShapeOrganic {
         let aimed = view.camera
         let aim = SIMD2(aimed.distance, aimed.axis)
         camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
+        // A field form's camera: the view's distance in its radii, and on calm music the slow
+        // path through and around it. The path's clock runs whatever is shown, so a new
+        // showing finds it where it was.
+        pathSeconds += dt
+        let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
+        let radiiAim =
+            view.radii
+            + (CameraFraming.calmRadii(at: pathSeconds, waves: pathWaves) - view.radii)
+            * calmness
+        calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
+        formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
+        fieldShare += (field - fieldShare) * SongCues.share(dt, Self.viewSeconds)
         // A new showing stands elsewhere: the form moves there as the camera turns, not in a
         // frame.
         let stood = away * value(.offCenter)
@@ -390,11 +467,16 @@ package struct ShapeOrganic {
             c: SIMD4(value(.coverage), value(.lean), value(.thickness), value(.shed) * shed),
             d: SIMD4(flowSign * value(.flow), Float(travel), Float(warp), 0),
             e: SIMD4(
-                value(.focus), value(.dimming), amount * Self.inward(camera.x), value(.strands)),
+                value(.focus), value(.dimming),
+                amount
+                    * (Self.inward(camera.x)
+                        + (Self.inward(radii: formRadii) - Self.inward(camera.x)) * fieldShare),
+                value(.strands)),
             f: SIMD4(field * amount * stand, value(.clumping)),
             g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
             size: 1 + field * amount * (value(.size) - 1),
-            distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y)
+            distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
+            formRadii: formRadii, follow: amount * fieldShare)
     }
 }
 

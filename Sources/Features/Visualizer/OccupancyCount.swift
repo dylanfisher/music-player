@@ -36,6 +36,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastLit: Float?
     private var lastContrast: Float?
     private var lastReach: Float?
+    private var lastFog: Float?
     private weak var carrier: MTLCommandBuffer?
     /// The number of the last count begun.
     private var generation = 0
@@ -101,6 +102,14 @@ final class OccupancyCount: @unchecked Sendable {
             squares += off * off
         }
         let contrast = total > 0 ? (squares / Float(Self.screenCells)).squareRoot() / mean : 0
+        // The fog (`CameraFloor.fog`): the cells' cube roots' spread over their mean.
+        var roots = [Float](repeating: 0, count: Self.screenCells)
+        for index in 0..<Self.screenCells { roots[index] = cbrt(Float(flags[index])) }
+        let rootMean = roots.reduce(0, +) / Float(Self.screenCells)
+        let rootSpread =
+            rootMean > 0
+            ? (roots.reduce(0) { $0 + ($1 - rootMean) * ($1 - rootMean) }
+                / Float(Self.screenCells)).squareRoot() / rootMean : 0
         let shells = radii.contents().bindMemory(to: UInt32.self, capacity: Self.reachBins)
         let reach = CameraFloor.reach(
             of: Array(UnsafeBufferPointer(start: shells, count: Self.reachBins)),
@@ -111,6 +120,7 @@ final class OccupancyCount: @unchecked Sendable {
         last = Float(occupied) / Float(sphereCells)
         lastLit = Float(lit) / Float(Self.screenCells)
         lastContrast = contrast
+        lastFog = CameraFloor.fog(lit: Float(lit) / Float(Self.screenCells), spread: rootSpread)
         lastReach = reach
         pending = false
     }
@@ -137,6 +147,13 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastReach
+    }
+
+    /// The last count's fog (`CameraFloor.fog`), or nil before the first is read.
+    var fog: Float? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastFog
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

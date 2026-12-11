@@ -28,6 +28,8 @@ extension FlockRenderer {
     var contrast: Float? { occupancyCount.contrast }
     /// The flock's reach at the last count, nil before the first.
     var flockReach: Float? { occupancyCount.reach }
+    /// The frame's fog at the last count (`CameraFloor.fog`), nil before the first.
+    var measuredFog: Float? { occupancyCount.fog }
 
     /// The occupancy of the grid the last step filled, counted now and waited for; for the
     /// tests.

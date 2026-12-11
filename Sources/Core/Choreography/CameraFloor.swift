@@ -13,10 +13,41 @@ package struct CameraFloor: Equatable {
     /// How long the reach takes to follow a new count, so the camera eases back and in.
     static let seconds: Float = 1.5
 
+    /// The fog the floor lets a calm frame show, as the count measures it
+    /// (`fog(lit:spread:)`): the calm haze seen from inside, which the owner wants, measures
+    /// 0.43 to 0.65 at 150,000 particles, and an even frame at 2 million over 0.7.
+    static let fogAllowed: Float = 0.55
+    /// How fast the floor comes in, or gives way, a second, for each unit the measured fog is
+    /// over or under what's allowed.
+    static let fogRate: Float = 1
+
     /// The flock's reach, eased, in world units; nil before the first count.
     package private(set) var reach: Float?
+    /// How much of the floor applies, 0 to 1. On music that isn't calm it is all in, as quality
+    /// round 1 set it. On calm music, which the owner wants seen from inside or close, it
+    /// comes in only while the measured fog is over `fogAllowed` and gives way while it is
+    /// under, so the camera stands back only as far as the frame needs.
+    private(set) var engaged: Float = 1
 
     package init() {}
+
+    /// The fog the GPU's count measures: the share of the frame's cells lit, times one less
+    /// the spread of the cells' particles' cube roots over their mean. That is the fog
+    /// figure's form (ADR 0273), the cube root standing for lightness and the lit cells for
+    /// the frame's share that isn't black.
+    package static func fog(lit: Float, spread: Float) -> Float {
+        min(max(lit, 0), 1) * max(1 - spread, 0)
+    }
+
+    /// Moves `engaged` a step of `dt` by the last `fog` measured and how `calm` the music is,
+    /// 0 to 1 (`Ambience.Frame.calm`); nil before the first count leaves it.
+    package mutating func heed(fog: Float?, calm: Float, dt: Float) {
+        guard let fog else { return }
+        let calm = min(max(calm, 0), 1)
+        // Music that isn't calm asks for the whole floor whatever the fog.
+        let over = fog - Self.fogAllowed * calm + (1 - calm)
+        engaged = min(max(engaged + over * Self.fogRate * max(dt, 0), 0), 1)
+    }
 
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from
     /// the center out; nil for bins holding nothing.
@@ -54,12 +85,13 @@ package struct CameraFloor: Equatable {
     }
 
     /// `distance`, raised toward the floor for the eased reach by `outside`, 0 to 1: how much
-    /// the look keeps the camera outside the flock. Before the first count, `distance`.
+    /// the look keeps the camera outside the flock, times how much of the floor the measured
+    /// fog brought in. Before the first count, `distance`.
     package func distance(_ distance: Float, fieldOfView: Float, outside: Float) -> Float {
         guard let reach else { return distance }
         let floor = Self.least(reach: reach, fieldOfView: fieldOfView)
         guard floor > distance else { return distance }
-        return distance + (floor - distance) * min(max(outside, 0), 1)
+        return distance + (floor - distance) * min(max(outside, 0), 1) * engaged
     }
 
     /// What the particles' light is multiplied by with the camera at `floored` where the look

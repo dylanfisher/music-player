@@ -182,6 +182,31 @@ struct OrganicStills {
                     $0.steerUniforms = set
                 }, frame: write(name + ".png"))
         }
+        // Each field form close, from outside at the oblique view's radii, and from inside,
+        // over both musics; and on calm music the camera's slow path through and around it,
+        // a frame every 10 s.
+        for formation in [Formation.helix, .galaxy, .sphere, .torus] where wanted("framing") {
+            for music in Self.musics where musics?.contains(music) ?? true {
+                for view in [ShapeOrganic.View.oblique, .inside] {
+                    let held = formation == .helix && view == .inside ? .among : view
+                    try Self.render(
+                        formation, music: music, until: Self.written[0], frames: first,
+                        configure: { $0.restingShapes.organic.heldView = held },
+                        frame: write("framing-\(formation)-\(music)-\(held).png"))
+                }
+            }
+            guard musics?.contains("calm") ?? true else { continue }
+            let travel = Set(
+                stride(from: 15, through: 55, by: 10).map { Int(Double($0) * Self.fps) })
+            try Self.render(
+                formation, music: "calm", until: 55, frames: travel,
+                frame: { index, pixels in
+                    let name = String(
+                        format: "framing-%@-travel-%02.0fs.png", formation.rawValue,
+                        Double(index) / Self.fps)
+                    try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))
+                })
+        }
         // The helix with the director off, from each view, so the camera is the view's.
         for view in ShapeOrganic.View.allCases where wanted("helix-rest") {
             let (renderer, target) = try ShapeLegibilityTests.shown(

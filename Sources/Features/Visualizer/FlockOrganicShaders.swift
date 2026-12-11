@@ -14,10 +14,12 @@ enum FlockOrganicShaders {
 
     static let source = """
         constant bool organicFields[\(ShapeKind.allCases.count)] = { \(fieldTable) };
-        // What the free flock's light is multiplied by with a shape fully present or the
-        // camera among its strands, so the form has black around it instead of grain.
+        // What the free flock's light is multiplied by with a shape fully present, so the form
+        // has black around it instead of grain; and with the camera inside the form or close,
+        // where the flock round the camera is the frame's depth and the form isn't an object
+        // on black.
         constant float organicFreeLight = 0.08;
-        constant float organicFreeLightAmong = 0.06;
+        constant float organicFreeLightInside = 0.6;
         // The depths, in world units, from which a particle starts to show and at which it
         // shows whole, and among the strands in shape radii, where the lens sits in the flock.
         constant float2 organicNear = float2(0.08, 0.35);
@@ -300,7 +302,7 @@ enum FlockOrganicShaders {
             // Dark from a fifth of the prominence up, so the flock outside the field doesn't
             // fill the frame as fog round a middling showing.
             float free = mix(1.0, organicFreeLight, saturate(5.0 * u.organicA.x));
-            free = min(free, mix(1.0, organicFreeLightAmong, u.organicE.z));
+            free = mix(free, max(free, organicFreeLightInside), u.organicE.z);
             float3 dark = light * soft * mix(1.0, free, weight);
             if (hold.organic <= 0.0) return dark;
             float3 view = u.noteShape.xyz;

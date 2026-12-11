@@ -65,6 +65,39 @@ import Testing
         #expect(floor.reach == last)
     }
 
+    /// The floor acts on the measured fog on calm music: a calm frame measuring under what's
+    /// allowed lets the camera in within seconds, and one over it brings the floor back. On
+    /// music that isn't calm the floor stays whole, whatever the fog.
+    @Test func calmMusicLetsTheCameraInUnlessTheFrameIsFog() {
+        var floor = CameraFloor()
+        floor.follow(1, dt: 1 / 60)
+        let least = CameraFloor.least(reach: 1, fieldOfView: Self.fieldOfView)
+        for _ in 0..<600 { floor.heed(fog: 0.3, calm: 1, dt: 1 / 60) }
+        #expect(floor.engaged == 0)
+        #expect(floor.distance(0.6, fieldOfView: Self.fieldOfView, outside: 1) == 0.6)
+        for _ in 0..<600 { floor.heed(fog: 0.8, calm: 1, dt: 1 / 60) }
+        #expect(floor.engaged > 0.9)
+        var loud = CameraFloor()
+        loud.follow(1, dt: 1 / 60)
+        for _ in 0..<600 { loud.heed(fog: 0, calm: 0, dt: 1 / 60) }
+        #expect(abs(loud.distance(0.6, fieldOfView: Self.fieldOfView, outside: 1) - least) < 1e-5)
+        // No count yet changes nothing, and each step moves the floor by little.
+        var waiting = CameraFloor()
+        waiting.heed(fog: nil, calm: 1, dt: 1)
+        #expect(waiting.engaged == 1)
+        waiting.heed(fog: 0, calm: 1, dt: 1 / 60)
+        #expect(waiting.engaged > 0.99)
+    }
+
+    /// The count's fog has the fog figure's form: none for a black frame or one whose cells
+    /// differ as much as their mean, all of the lit share for an even one.
+    @Test func theCountsFogIsTheLitShareOfAnEvenFrame() {
+        #expect(CameraFloor.fog(lit: 0.9, spread: 0) == 0.9)
+        #expect(CameraFloor.fog(lit: 0.9, spread: 1.2) == 0)
+        #expect(CameraFloor.fog(lit: 0, spread: 0.2) == 0)
+        #expect(abs(CameraFloor.fog(lit: 0.8, spread: 0.25) - 0.6) < 1e-6)
+    }
+
     /// The tunnel is seen from inside; the inside move alone isn't, nor any other formation.
     @Test func onlyTheTunnelIsWithin() {
         for formation in Formation.allCases where formation != .director {

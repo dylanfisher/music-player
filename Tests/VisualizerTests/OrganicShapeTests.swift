@@ -273,6 +273,15 @@ import simd
                                           u.shapeWeights.x + u.shapeWeights.y, a, b, cross(a, b), u);
             out[id] = float4(hold.pull, 0.0);
         }
+
+        kernel void probeOrganicLight(constant FlockUniforms &u [[buffer(0)]],
+                                      constant float4 *points [[buffer(1)]],
+                                      constant float4 *velocities [[buffer(2)]],
+                                      device float4 *out [[buffer(3)]],
+                                      uint id [[thread_position_in_grid]]) {
+            ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, u);
+            out[id] = float4(organicLight(float3(1.0), hold, id, 2.0, 1.0, u), hold.organic);
+        }
         """
 
     /// A kernel of `probes` over 4,096 particles at fixed places and velocities, in balls of
@@ -442,6 +451,25 @@ import simd
         let birth = changes[98..<105].max()!
         let median = changes.sorted()[changes.count / 2]
         #expect(birth < 4 * median, "\((birth, median))")
+    }
+
+    /// The free flock's light, 2 world units from the lens with no depth dimming, with the
+    /// form fully present: 0.08 of its own with the camera outside, so the form has black
+    /// round it, and raised to `organicFreeLightInside`'s 0.6 with the camera inside or close,
+    /// where the flock round the camera is the frame's depth and not grain round an object.
+    @Test func theFreeFlockLightsUpWithTheCameraInside() throws {
+        var probe = try Probe(kernel: "probeOrganicLight", outputs: 1)
+        probe.u.organicE.y = 0
+        func freeLight(inward: Float) throws -> Float {
+            probe.u.organicE.z = inward
+            let free = try probe.run().filter { $0.w == 0 }
+            #expect(free.count > 100)
+            return free.map(\.x).reduce(0, +) / Float(max(free.count, 1))
+        }
+        let outside = try freeLight(inward: 0)
+        let inside = try freeLight(inward: 1)
+        #expect(abs(outside - 0.08) < 0.01, "outside \(outside)")
+        #expect(inside > 0.55, "inside \(inside)")
     }
 
     /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles

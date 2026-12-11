@@ -16,6 +16,9 @@ package struct Ambience {
         /// that keeps it lit is on.
         var sparse: Float = 0
         package var fill: Float = 0
+        /// How far the calm's gate is in, 0 for music that isn't calm to 1: the camera floor
+        /// gives way to the push and the calm camera by it (ADR 0276).
+        package var calm: Float = 0
         /// The way the layers drift, as a unit vector, and the fastest they drift, in u/s.
         package var windAxis = SIMD3<Float>(1, 0, 0)
         package var windSpeed: Float = 0
@@ -271,6 +274,7 @@ package struct Ambience {
         let calmTemper = variety.shown
         let target = base.float(.litShare)
 
+        frame.calm = gate
         // The push that keeps the frame lit, slowly, and only for calm music.
         if gate <= 0 {
             frame.fill = max(frame.fill - dt / Self.fillRise, 0)

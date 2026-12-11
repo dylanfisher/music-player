@@ -26,6 +26,35 @@ package struct CameraFraming: Equatable {
     /// Looking down the formation's axis, for the organic treatment's views along and among
     /// a form (ADR 0276).
     package static let downTheAxis = CameraFraming(axisAlignment: 1)
+
+    /// The camera's distance from the flock's center with a field form shown (ADR 0276):
+    /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
+    /// `formRadius`. A form's views are set in its own radii, so a larger form is seen from as
+    /// far in, and inside it the camera stays inside whatever the panel's distance. The form's
+    /// edge meets the frame's top and bottom at 1 / sin(fov / 2) radii, 1.74 at the default
+    /// field of view; nearer, it runs out of the frame.
+    package static func formDistance(
+        look: Float, formRadius: Float, radii: Float, follow: Float
+    ) -> Float {
+        look + (formRadius * radii - look) * min(max(follow, 0), 1)
+    }
+
+    /// The calm camera's path through and around a field form, in the form's radii: from
+    /// inside it out past its surface, at moments to the upper bound, short of the 1.74 that
+    /// frames it whole on black.
+    static let calmPath: ClosedRange<Float> = 0.35...1.5
+
+    /// Where on `calmPath` the calm camera is at `seconds`, for two slow waves' periods in
+    /// seconds (x, y) and phases (z, w). The wave's share is squared, so the camera spends
+    /// most of its time inside or near the form and pulls back only at the crests.
+    static func calmRadii(at seconds: Float, waves: SIMD4<Float>) -> Float {
+        let wave =
+            0.65 * sin(2 * .pi * seconds / waves.x + waves.z)
+            + 0.35 * sin(2 * .pi * seconds / waves.y + waves.w)
+        let out = 0.5 + 0.5 * wave
+        return calmPath.lowerBound
+            * pow(calmPath.upperBound / calmPath.lowerBound, out * out)
+    }
     /// Gentle bias ceilings so the camera still orbits freely while favoring the preferred view.
     static let axisBiasStrength: Float = 0.65
     static let elevationBiasStrength: Float = 0.55
