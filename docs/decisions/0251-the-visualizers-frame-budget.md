@@ -1185,6 +1185,40 @@ both compiled the same way, they step alike to the bit. The precise math functio
 nothing. Turning fast math off would move every kernel's rounding and its cost is unmeasured, so
 it is left as a choice.
 
+### The lane's twelfth round: the burst's sort frame (2026-12-11)
+
+**Where the burst's slow frames come from.** Each frame's passes timed, by where it falls in the
+sort's 16 steps: at 5120×2880, 14 of every 15 sort frames ran over 8.33 ms, and no other frame
+did. The burst is heavy throughout, 7.2 to 7.6 ms (its steer 3.4 to 3.8 ms against hard's 1.9,
+rising over the cycle as the order decays), so the sort's frame, about 1 ms longer than its
+neighbours, went over where other states' stayed under. Its splat took 2.8 ms against 1.2: the
+moves, written far apart, as the burst's particles change cells most.
+
+**Kept: the splat gathers.** On a sort's step the splat's encoder first turns the ranks round
+into the particle each place takes, a 4-byte write a particle, and each splat thread then fills
+its own place in order, reading its particle where it lies, where it used to write 56 bytes a
+particle far apart. The same permutation, so the picture digests of the ten lane states are the
+same to the bit. Three runs a side, 3456×2234 and 5120×2880:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| burst | 6.72, 7.52 | 6.68, 7.48 | 7.69, 8.53 | 7.48, 8.13 | 8.49, 8.92 | 8.01, 8.47 | 3, 42 | 0, 9 |
+| takeover | 5.28, 6.12 | 5.25, 6.10 | 6.14, 6.97 | 5.99, 6.84 | 6.29, 7.12 | 6.14, 6.97 | 0, 0 | 0, 0 |
+| shape | 5.85, 6.52 | 5.80, 6.51 | 6.57, 7.26 | 6.44, 7.15 | 6.75, 7.39 | 6.61, 7.29 | 0, 0 | 0, 0 |
+
+Every other row within 0.01 of its mean and 0.08 of its p95. The burst's sort frame at 5120 now
+takes 8.18 ms on average, against 8.62.
+
+**Dropped.**
+- The same gather with the ranks turned round at the end of the frame that ranks them: that
+  frame took 0.15 ms longer, the cells rows' p95 0.10 longer, and the burst gained less at 3456
+  (worst 8.17 against 8.01).
+- The particles sorted by half-cell, eight keys a cell, so the splat's shifted cells keep longer
+  runs: the splat took 0.11 to 0.16 ms less in calm, shape and landscape, and the means fell
+  0.14 to 0.28 ms in calm, macro and landscape. But the ranks over eight times the counts took
+  0.2 ms longer on their frame, which sets the p95 of hard, burst, takeover and lightning:
+  0.10 to 0.20 ms worse there, the burst at 5120 32 frames over against 11.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
