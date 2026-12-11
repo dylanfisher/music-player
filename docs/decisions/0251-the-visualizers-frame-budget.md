@@ -1219,6 +1219,58 @@ takes 8.18 ms on average, against 8.62.
   0.2 ms longer on their frame, which sets the p95 of hard, burst, takeover and lightning:
   0.10 to 0.20 ms worse there, the burst at 5120 32 frames over against 11.
 
+### The lane's thirteenth round: the ratchet's calm row (2026-12-11)
+
+The burst's rows were recorded again from a `record` run after the gather: 6.78 and 7.67 ms to
+6.65 and 7.53, p95 7.67 and 8.61 to 7.43 and 8.14.
+
+**Why the ratchet read calm at 5120×2880 0.26 ms slower than the lane.** The ratchet times each
+size's frames once; the lane draws them untimed, then again pass by pass, so its 5120×2880 frames
+come 250 frames later in the flock's life. In the ratchet's order the row read 7.35 ms before the
+splat made the sort's move (e08d550b) and 7.60 to 7.65 after it, in six runs of seven; in the
+lane's order 7.31 and 7.28, and drawn first at 5120×2880 7.43 and 7.40. Every frame of the 16 was
+0.25 ms longer, the sort's or not, while every pass timed alone at the same frames took the same
+time but the splat's 0.06 on the sort's frame: the frame as one command buffer had grown, not a
+kernel. Since that commit the splat's encoder had bound the sort's buffers on every frame, the
+particles' spares among them, though it reads them only on a sort's step.
+
+**Kept: the sort's buffers bound to the splat only when it gathers.** Off a sort's step one small
+buffer of the sort's stands in for them. In the ratchet's order calm at 5120×2880 took 7.32 to
+7.35 ms in six runs of six, against 7.62 to 7.66 in five of six before, p95 7.85 to 7.90 against
+8.20 to 8.27, and the ratchet passes with the row at 7.35 and 7.88. Three runs a side of the
+lane's matrix read every row within 0.07 ms of its mean and p95; the picture digests of the ten
+states are the same to the bit. Why the bindings cost only that row at that moment is not
+known; binding nothing it doesn't read is cheaper wherever it shows.
+
+**Dropped, again: the particles sorted by half-cell.** This time the counts were cleared on the
+sort's frame, after the gather has read them, so the frame that ranks doesn't. Three runs a side
+against the change above:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| hard | 6.11, 6.83 | 6.07, 6.84 | 6.77, 7.44 | 6.91, 7.60 | 7.20, 7.79 | 7.28, 7.98 | 0, 0 | 0, 0 |
+| calm | 5.90, 7.33 | 5.70, 7.14 | 6.48, 7.87 | 6.30, 7.69 | 6.70, 8.10 | 6.57, 7.96 | 0, 0 | 0, 0 |
+| burst | 6.64, 7.48 | 6.65, 7.50 | 7.39, 8.09 | 7.46, 8.28 | 7.95, 8.43 | 8.12, 8.62 | 0, 9 | 0, 30 |
+| lightning | 6.17, 6.92 | 6.19, 6.91 | 6.89, 7.53 | 7.06, 7.69 | 7.31, 7.90 | 7.59, 8.08 | 0, 0 | 0, 0 |
+| macro | 4.95, 5.38 | 4.66, 5.12 | 5.63, 6.07 | 5.45, 5.95 | 5.83, 6.25 | 5.69, 6.13 | 0, 0 | 0, 0 |
+| landscape | 6.19, 6.84 | 6.14, 6.76 | 6.91, 7.54 | 6.86, 7.49 | 7.05, 7.75 | 7.02, 7.59 | 0, 0 | 0, 0 |
+
+The splat took 0.14 to 0.19 ms less in calm and macro, as before, and with the clear moved the
+ranks took less in calm and macro too; but in the flocks spread wide (hard, burst, takeover,
+lightning) they still took 0.07 to 0.18 ms longer, the eight times as many counts' atomics and
+scans, and their frame sets those rows' p95. One atomic a run of a cell's particles in the
+ranks changed nothing there. Adding up each block's count in the ranks' atomics, so no pass sums
+the blocks, made the ranks 0.86 to 1.04 ms longer in the spread flocks: a spread flock's SIMD
+groups touch many blocks, whose 2,049 counts the atomics then crowd.
+
+**The burst's steer pass was never 3.4 to 3.8 ms.** The lane's tables read it at 1.95 and 2.00
+ms, against hard's 1.86 and 1.92, as in the twelfth round's own runs (1.96, 1.99). The frame
+dump that read 3.4 to 3.8 drained the pass times after each frame with a 2 ms wait, and read
+every pass about twice as long (the splat 1.40 against 0.83, the particles 6.8 against 3.35),
+the GPU likely clocking down between frames; its whole frames, untimed, stand. The burst's 0.6
+ms over hard is in drawing its lines, 3.35 against 2.81 ms at 3456×2234 (the raster 1.74 against
+1.39), its particles moving faster.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
