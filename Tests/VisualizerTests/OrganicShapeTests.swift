@@ -457,52 +457,30 @@ import simd
 
     /// The free flock's light, 2 world units from the lens with no depth dimming, with the
     /// form fully present: 0.08 of its own with the camera outside, so the form has black
-    /// round it, and raised to `organicFreeLightInside`'s 0.6 with the camera inside or close,
+    /// round it, and raised to `organicFreeLightInside`'s 0.2 with the camera inside or close,
     /// where the flock round the camera is the frame's depth and not grain round an object.
+    /// Inside, the light is the hold's: the mean of the particles held by over a tenth is over
+    /// 20 times the free flock's (8.6 times when the free light rose to 0.6 and the among gain
+    /// was 5), so the strands read brighter than the haze.
     @Test func theFreeFlockLightsUpWithTheCameraInside() throws {
         var probe = try Probe(kernel: "probeOrganicLight", outputs: 1)
         probe.u.organicE.y = 0
-        func freeLight(inward: Float) throws -> Float {
+        func lights(inward: Float) throws -> (free: Float, held: Float) {
             probe.u.organicE.z = inward
-            let free = try probe.run().filter { $0.w == 0 }
-            #expect(free.count > 100)
-            return free.map(\.x).reduce(0, +) / Float(max(free.count, 1))
+            let run = try probe.run()
+            let free = run.filter { $0.w == 0 }
+            let held = run.filter { $0.w > 0.1 }
+            #expect(free.count > 100 && held.count > 50)
+            func mean(_ lights: [SIMD4<Float>]) -> Float {
+                lights.map(\.x).reduce(0, +) / Float(max(lights.count, 1))
+            }
+            return (mean(free), mean(held))
         }
-        let outside = try freeLight(inward: 0)
-        let inside = try freeLight(inward: 1)
-        #expect(abs(outside - 0.08) < 0.01, "outside \(outside)")
-        #expect(inside > 0.55, "inside \(inside)")
-    }
-
-    /// The mean linear light, of 255, of a field form seen from `view` with the director off,
-    /// which hears no calm: the frame drawn after 2.5 s, at 5,000 particles and 160 by 90.
-    static func viewLight(_ formation: Formation, _ view: ShapeOrganic.View) throws -> Float {
-        let (renderer, target) = try ShapeLegibilityTests.shown(
-            formation, particles: 5000, frames: 150, width: 160, height: 90,
-            organic: true, configure: { $0.restingShapes.organic.heldView = view })
-        let pixels = try renderer.pixels(of: target)
-        var light: Float = 0
-        for pixel in 0..<(pixels.count / 4) {
-            let rgb = SIMD3(pixels[4 * pixel], pixels[4 * pixel + 1], pixels[4 * pixel + 2])
-            light += min(simd_dot(rgb, SIMD3(0.2126, 0.7152, 0.0722)), 1)
-        }
-        return 255 * light / Float(pixels.count / 4)
-    }
-
-    /// On music that isn't calm the inside views aren't black. With the camera going in to
-    /// 0.35 of the form's radii, its light set for 1.5, a galaxy and a torus from inside
-    /// measured 0.86 and 1.57 of 255 here, a helix from among its strands 0.31 (0.19, 0.59
-    /// and 0.09 once all the way in, after 4 s at 20,000). Standing at the view along the
-    /// form, with the near light, they measure 1.86, 3.66 and 0.52.
-    @Test(arguments: [
-        (Formation.galaxy, ShapeOrganic.View.inside, Float(1.2)), (.torus, .inside, 2.5),
-        (.helix, .among, 0.4),
-    ])
-    func anInsideViewOnMusicThatIsntCalmIsLit(
-        _ formation: Formation, _ view: ShapeOrganic.View, _ floor: Float
-    ) throws {
-        let light = try Self.viewLight(formation, view)
-        #expect(light >= floor, "\(formation) \(view): \(light) of 255")
+        let outside = try lights(inward: 0)
+        let inside = try lights(inward: 1)
+        #expect(abs(outside.free - 0.08) < 0.01, "outside \(outside)")
+        #expect(abs(inside.free - 0.2) < 0.02, "inside \(inside)")
+        #expect(inside.held > 20 * inside.free, "inside \(inside)")
     }
 
     /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles

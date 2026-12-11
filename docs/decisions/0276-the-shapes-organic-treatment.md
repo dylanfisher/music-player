@@ -189,9 +189,12 @@ floor followed the whole flock's reach, haze included, and stood the camera back
   the camera's distance moves under 0.04 world units a frame at 60 fps (0.029 leaving a field
   form for a shape of places, as the treatment fades over its second), and the journey is the
   same at 10 to 120 fps within 0.0013 units (`ShapeOrganicCameraTests`).
-- **The free flock's light rises with the camera in**: from 0.08 of its own to 0.6 as
-  `organicE.z`, now how far in the camera is by the form's radii (0 from 1.7, 1 from 0.6), goes
-  to 1. Among the strands it fell to 0.06 before. The among gain on the held particles stays.
+- **Inside, the light is the hold's**: the free flock's light rises from 0.08 of its own to
+  0.2 as `organicE.z`, now how far in the camera is by the form's radii (0 from 1.7, 1 from
+  0.6), goes to 1, and the held particles' among gain is 8 (was 5). Among the strands the free
+  light fell to 0.06 before; the first framing round raised it to 0.6, and the calm stills at
+  1.5 radii read as haze, the strands no brighter than it. The particles held by over a tenth
+  now measure over 20 times the free flock's light inside (8.6 times at 0.6 and 5).
 - **The camera floor acts on measured fog on calm music** (`CameraFloor.heed`). The count
   measures the frame's fog in the fog figure's form: the lit share times one less the spread of
   the frame cells' particles' cube roots over their mean. On music that isn't calm the floor is

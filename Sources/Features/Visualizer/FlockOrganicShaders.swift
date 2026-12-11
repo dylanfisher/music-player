@@ -19,7 +19,7 @@ enum FlockOrganicShaders {
         // where the flock round the camera is the frame's depth and the form isn't an object
         // on black.
         constant float organicFreeLight = 0.08;
-        constant float organicFreeLightInside = 0.6;
+        constant float organicFreeLightInside = 0.2;
         // The depths, in world units, from which a particle starts to show and at which it
         // shows whole, and among the strands in shape radii, where the lens sits in the flock.
         constant float2 organicNear = float2(0.08, 0.35);
@@ -53,7 +53,7 @@ enum FlockOrganicShaders {
         // The top speed the field lets what it holds reach, in shape radii a second.
         constant float organicTop = 1.2;
         // What a held particle's light gains, less 1, with the camera among the strands.
-        constant float organicAmongLight = 5.0;
+        constant float organicAmongLight = 8.0;
 
         // About -1 to 1: three waves along fixed ways, each turned by a whole multiple of the
         // phase `t`, so a phase wrapped at 2π is seamless.
