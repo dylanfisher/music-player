@@ -84,6 +84,8 @@ that phase's Result line, and delete its line here.
 - **The Beethoven marks** (optional) are on the quartet's third movement, `2-07 … III.
   Presto`, and the corpus has the first, `2-05`. Say whether to add the Presto to the corpus,
   or mark the first movement.
+- **`mbp2026` to macOS 27** (optional). 99v0c2 runs Music Understanding, which needs macOS 27.
+  Until the owner updates `mbp2026` (26.7.3 on 2026-12-11), its runs go to `mbp2021` (27.2).
 
 ### Hardware checkpoints
 
@@ -488,8 +490,8 @@ since it moves files; 99t5 (the corpus and the renders the quality rounds read, 
 which a quality round follows every part; 99u's Legibility section on Wave 1; Wave 2 (7
 audio-reactive formations, with its amendments of 2026-12-10); 99u2 (`LeadVoice`, `PitchMap`,
 `TrackCast` and the focus figure, ADR 0271, rules 12 to 16); 99v0 (understanding a track: the
-reading sheet and the owner's marks, knowing a track as it starts, the deep map, reading by
-kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
+reading sheet and the owner's marks, knowing a track as it starts, the deep map, Apple's
+Music Understanding beside it, reading by kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
 99v's part 2, now 99v-a to 99v-c with the trackers rebuilt first (song-map cues,
 `returnOf`, song arc, `peakStretches`, `MelodyPath`, and the repeating-riff `RiffDriver`, ADR
 0261); 99v2 (camera choreography in parts a to e: `CameraRig`, shots and moves, patterns,
@@ -1443,7 +1445,8 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
       that mark a transition are the energy's novelty, the count of drum onsets and the
       timbre, and a drop is told from a fake one by the energy after it against the build
       before it. All of it is spectra, matrices and clustering, which Accelerate does: no
-      model, no new dependency.
+      model, no new dependency. Amended 2026-12-11: Apple's Music Understanding framework
+      now does much of this on macOS 27, and the owner chose to measure it next (99v0c2).
 
       - [ ] **99v0a. The reading sheet and the owner's marks.** Built first, so every later
             part can be judged. For each corpus track one image: its spectrogram over the
@@ -1588,6 +1591,62 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
                 half and double time, and the map keeps both: the tempo, and a half-time
                 feel against it, which 99v0d's breaks and bass reading uses. Each of these
                 three is a corpus check for the items above.
+      - [ ] **99v0c2. Apple's Music Understanding beside the deep map.** The owner, on
+            2026-12-11: start here, before any trained model of our own. Music Understanding
+            is a macOS 27 framework ([WWDC26 session 253](https://developer.apple.com/videos/play/wwdc2026/253/))
+            that analyzes a whole file on the device, with no model for us to ship, and gives:
+            - **Rhythm:** beat and bar times, and the tempo.
+            - **Key:** the key over time, as ranges.
+            - **Structure:** sections, segments and phrases, nested, with no names.
+            - **Pace:** how fast the music feels, over time.
+            - **Instrument activity:** for each instrument (drums, bass and vocals among
+              them), where it plays and a 0 to 1 activity over time.
+            - **Loudness:** integrated, momentary and short-term, in LUFS.
+            It has no stems, no chords and no section names, and from live audio it gives
+            loudness only, so it serves the map made ahead and never the live analysis.
+            Apple publishes no accuracy figures. Read from the SDK before building: the
+            lowest macOS, whether it needs Apple silicon, and which unit it runs on (if it is
+            the GPU, the timing is measured while the visualizer draws).
+
+            **Where it runs.** macOS 27 only: `mbp2021` (27.2) now, and `mbp2026` once the
+            owner updates it (26.7.3 on 2026-12-11); never the 2015 MacBook Pro. Xcode 27.2,
+            the pinned toolchain, already builds against its SDK.
+
+            **An enhancement, never a requirement** (the owner, on 2026-12-11). The deep map
+            stays whole on every macOS, from 12 up, and keeps being improved: it is what
+            older systems get, less precise. On macOS 27 Music Understanding refines it,
+            giving the director surer beats, bars, boundaries and layers to act on, and so
+            finer control. Every use is behind `#available`. Nothing in the director needs
+            it: each item it refines already has a deep map value, and the director reads
+            the item, not where it came from. Both paths are tested: the director over a map
+            with only the deep map's values, and over one with Music Understanding's too.
+
+            **In three steps:**
+            - **Measure.** `./scripts/visualizer-corpus understanding [id…]`, read-only,
+              writing under `.build/visualizer-corpus/<id>/`: the framework's results as
+              JSON (they are `Codable`), and the reading sheet with its beats, bars,
+              sections, segments, phrases, key and instrument activity drawn under the deep
+              map's. Reported per track: where its beats and bars agree with `BeatGrid` and
+              the deep map's bars, and the tracks where it finds a grid and ours doesn't;
+              its boundaries' hits within a bar beside the deep map's, against the marks
+              read as ideas as in 99v0a; its vocals activity beside `VocalDetector` on the
+              passages 99w2 marks; and seconds a track on `mbp2021`.
+            - **Adopt where it reads better.** Each value it gives becomes a second source
+              for that deep map item, with its own confidence, kept in the stored map under
+              the analysis revision. Where the corpus shows it reads a kind of track better,
+              the director takes its value on macOS 27; elsewhere the deep map's. Its
+              instrument activity is the first per-bar layer of drums, bass and voice the
+              map has from a model, and may be all the stem separation the director needs.
+              Tests of the code that reads its results use recorded JSON; a test that calls
+              the framework skips below macOS 27 and never reads a real library.
+            - **Then what it lacks, each asked for first as a new dependency.** Notes and
+              pitch from basic-pitch, which ships as Core ML; `SoundAnalysis` for the voice
+              below macOS 27 (99w3); and stem separation only if instrument activity falls
+              short. That starts as a two-day spike with a Core ML conversion someone else
+              has made (HTDemucs or Mini-BS-RoFormer), on `cpuAndNeuralEngine` so it never
+              takes the GPU the visualizer draws on, and stops unless most of it runs on
+              the Neural Engine and a four-minute track takes under about 30 s on
+              `mbp2021`.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
@@ -1977,7 +2036,10 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           but can't time a syllable. It would gate our detector, which still gives the
           timing and the pitch, and it suits 99v0c's voice layer per bar first. Its
           accuracy on music and its cost on the 2015 Mac aren't published and would be
-          measured.
+          measured. Amended 2026-12-11: on macOS 27, Music Understanding's vocals activity
+          (99v0c2) gates the detector over the file ahead, measured against 99w2's passages;
+          the 99w3 detector stays the voice on every older macOS, with `SoundAnalysis` asked
+          for below macOS 27 only if the gate fails there.
         - **99w4, visuals.** The stereo visuals first, since they need no voice. The voice
           figure, and the voice leading the hue and the place, only after the gate.
         - Sources: [Lee, Choi and Nam 2018](https://ar5iv.labs.arxiv.org/html/1806.01180),
