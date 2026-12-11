@@ -1271,6 +1271,59 @@ the GPU likely clocking down between frames; its whole frames, untimed, stand. T
 ms over hard is in drawing its lines, 3.35 against 2.81 ms at 3456×2234 (the raster 1.74 against
 1.39), its particles moving faster.
 
+### The lane's fourteenth round: the burst's tiles and the sort's slots (2026-12-11)
+
+**Where the burst's raster time goes.** Each tile's list read back every 40 frames, hard and
+burst, both sizes: the burst lists 4.8 to 6.5 million lines against hard's 4.1 to 5.3 and lights
+78 to 112 million pixels against 57 to 82, 1.4 to 1.8 times as many, its streaks longer. Heavy
+tiles are many (400 to 1,450 tiles past four times the mean carry 30 to 58% of the work) but none
+is long: the heaviest, 8,000 to 9,000 lines at 3456×2234, is about a thousandth of the pass's
+work, where each of the GPU's 32 cores carries a thirty-second of it, and the heavy tiles sit
+mid-dispatch, where the flock is. So no tile holds the pass up at its end; the burst's raster is longer for its pixels.
+
+**Kept: the slots written only for a draw that reads them.** On a sort's step the splat's gather
+wrote each particle's slot (where its identity now lies), a 4-byte store far apart for each of
+2M particles. Only the draws that go by identity read the slots: the sprites, the lines drawn
+singly and the slow trails drawn as lines; a frame of the tiles has none. The gather now leaves
+them and the sort notes them stale; such a draw first writes them again, a thread a place. A
+scatter or a restore still writes them all. Three runs a side, 3456×2234 and 5120×2880:
+
+| State | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|
+| hard | 6.77, 7.45 | 6.56, 7.30 | 7.20, 7.87 | 6.94, 7.63 | 0, 0 | 0, 0 |
+| calm | 6.45, 7.86 | 6.30, 7.70 | 6.69, 8.12 | 6.55, 8.17 | 0, 0 | 0, 0 |
+| burst | 7.40, 8.11 | 7.22, 8.02 | 7.98, 8.45 | 7.87, 8.27 | 0, 10 | 0, 0 |
+| lightning | 6.87, 7.53 | 6.71, 7.39 | 7.39, 7.91 | 7.15, 7.70 | 0, 0 | 0, 0 |
+| macro | 5.71, 6.03 | 5.47, 5.87 | 5.87, 6.21 | 5.68, 6.05 | 0, 0 | 0, 0 |
+| cells | 6.30, 6.86 | 6.17, 6.71 | 6.77, 7.14 | 6.53, 6.89 | 0, 0 | 0, 0 |
+
+Takeover, shape and helix p95 0.13 to 0.18 ms less too, landscape 0.06; every mean within -0.13
+and +0.02 (hard at 3456×2234 from the two undisturbed runs). The picture digests of the ten
+states are the same to the bit. The ratchet passed after it, and a `record` run read every row
+lower but one; those 19 rows were recorded again (hard 6.89 and 7.78 ms p95 to 6.54 and 7.49,
+calm 6.76 and 8.23 to 6.28 and 7.70).
+
+**Why the splat's bindings cost the ratchet's calm row.** In the ratchet's order calm at
+5120×2880 took 7.31 to 7.35 ms with the stand-in and 7.58 to 7.70 with the sort's buffers bound
+every frame, in every run of 15. With the particles' four spares replaced by the stand-in, the
+rest bound, still 7.60 to 7.63; with only the previous positions and lights, only the counts and
+ranks, or only the slots and spare identities replaced, 7.58 to 7.70 each; the spares bound to
+the gradient's encoder instead, 7.29 to 7.34. So no one buffer and not the memory bound in the
+frame: the splat's encoder bound to several distinct buffers its kernel never touches. Nothing
+else showed the like: the ranks' encoder bound to only what its kernels read, and the tiles'
+without the slots, each read within 0.09 ms of the base in every row its first run didn't
+disturb (three runs a side).
+
+**Dropped.**
+- A heavy tile, 1,024 lines or more (or 256), split over two threadgroups, a half of its rows
+  each, every line's steps clipped to the half: the raster took twice as long in every state,
+  calm and macro included, where hardly a tile splits: the second threadgroup of every tile,
+  returning at once, costs as much as a light tile's work, since a light tile's raster is mostly
+  its fixed cost of clearing and writing the tile.
+- Each thread a run of a tile's list rather than every 256th line, so a SIMD group's lanes take
+  lines far apart in the sort and add to different pixels: the raster 0.05 to 0.20 ms longer,
+  macro at 3456×2234 0.21 ms a frame. The lines that share pixels weren't the cost.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
