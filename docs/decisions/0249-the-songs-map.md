@@ -461,3 +461,40 @@ camera can stay close on its form for a phrase: a form, not the even field.
 
 The camera cut on the drop's frame, the strand count's jump, tracers past the boundary, the
 fast morph and squash and bounce are later moves.
+
+## The drop moves' third round (99v-a)
+
+Stills at a beat and two bars after each drop on 06 and 17 showed the compression's sphere as a
+small block alone on black two bars on, and the zoom landing on a faint ring or a grey sheet. The
+owner wants the drop to come back to something dense and hard.
+
+- **The compression closes in.** The camera's distance eases, over a beat, to where the
+  compressed sphere would take 1.2 of the frame's half height, by a multiplier on the cut's
+  distance (`Direction.camera`), and eases back over a bar once it lets go, so the flock
+  bursts out past the frame's edges. The camera floor, which follows the flock's measured reach
+  over 1.5 s, still holds it back as far as the reach needs, so the camera closes in as the
+  sphere does. While it is closed in, the look's shapes and a field form's treatment give way:
+  a shape lights the particles it holds, and a field form those it doesn't, for a share of the
+  flock spread over it, and the sphere holds all of it; on a galaxy and a torus the mass drew
+  dim and dark red two bars on. They come back as the flock bursts out into them. The block is
+  gone: its even grid read as drawn.
+- **The zoom is the rare move and lands dense.** Its weight is half the others' (a quarter for
+  a lesser drop), and its gather after the bar picks one of the cut's dense looks, not the
+  looks that fill the frame, of which the field, sheets, rings and mirror are spread.
+- **The cut leaves out the sphere.** A field form draws the flock off its guide at 8% of
+  its light; two of two cuts to it showed a few sparse grains two bars on.
+
+The zoom's first beat is still the field of streaks: its takeover spreads the flock whole in
+the renderer, and nothing the director sends makes it dense there.
+
+**Built and left out: the morph and the strands.** A morph eased the look over a beat to
+another field form (helix, galaxy, sphere, torus) with the camera kept; the strands added two to
+a helix's strand count over a beat, held two bars and eased back over four. Rendered on 06 and
+17, two morphs to a helix and one helix's strands read near black by two bars on, for the same
+reason as the sphere: a field form draws the flock it doesn't hold at `organicFreeLight`, 0.08,
+a shader constant. Both need that light raised on a drop, a uniform the director could set, and
+the strands need a helix on screen at a drop, which none of the three tracks has. **Tracers past
+the boundary** need the shader too: the tracers are a palette's share of particles by their own
+number, and nothing in the steering knows which they are. It would need the tracer share's test
+in the steering and an outward push, or a looser bound, for those particles, scaled by a uniform
+the drop raises for two bars.
