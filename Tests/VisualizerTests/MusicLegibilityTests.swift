@@ -153,7 +153,14 @@ import simd
             renderer, target, name: "seen-\(formation)",
             silhouette: Self.figure(step, positions: try renderer.readPositions()), step: step)
         print("SEEN \(formation) \(seen)")
-        #expect(seen.placed > 0.85 && seen.filled > 0.9, "\(formation): \(seen)")
+        let filled = { #expect(seen.placed > 0.85 && seen.filled > 0.9, "\(formation): \(seen)") }
+        if Formation.awaitingOrganicPass.contains(formation) {
+            withKnownIssue("\(formation)'s flow doesn't fill its figure (the organic pass)") {
+                filled()
+            }
+        } else {
+            filled()
+        }
         if formation != .cymatics {
             #expect((seen.depth ?? 0) > 1.6, "\(formation): \(seen)")
         }

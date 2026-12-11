@@ -231,7 +231,7 @@ import simd
         #expect(calm.isDisjoint(with: Formation.hard), "\(calm)")
         #expect(hard.isDisjoint(with: Formation.calm), "\(hard)")
         let both: [Formation] = [
-            .helix, .galaxy, .sphere, .torus, .cymatics, .attractor,
+            .helix, .galaxy, .sphere, .torus, .cymatics,
         ]
         for formation in both {
             #expect(calm.contains(formation) && hard.contains(formation), "\(formation)")
@@ -244,6 +244,8 @@ import simd
         }
         // The spectrum landscape waits for the owner's word.
         #expect(!calm.contains(.landscape) && !hard.contains(.landscape))
+        // The attractor waits for the organic pass.
+        #expect(!calm.contains(.attractor) && !hard.contains(.attractor))
     }
 }
 

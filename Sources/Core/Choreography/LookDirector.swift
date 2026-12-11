@@ -251,7 +251,9 @@ package struct LookDirector {
     package static func weight(_ formation: Formation, _ t: TrackCharacter.Traits) -> Float {
         if t.calm > calmLooks && Formation.hard.contains(formation) { return 0 }
         if t.hardness > hardLooks && Formation.calm.contains(formation) { return 0 }
-        if Formation.awaitingOwner.contains(formation) { return 0 }
+        if Formation.awaitingOwner.union(Formation.awaitingOrganicPass).contains(formation) {
+            return 0
+        }
         return switch formation {
         case .director: 0
         // Hard music leans away from the loose ones.
