@@ -36,10 +36,12 @@ enum FlockFormationShaders {
         }
 
         // Which steer kernel this is (`FlockPipelines.steer(for:)`): with the shape library's
-        // code at all, and with the audio-reactive kinds' too. A frame with no shape up runs
-        // the kernel without it, whose registers would cost every particle.
+        // code at all, with the audio-reactive kinds' too, and with the field forms' (ADR 0276).
+        // A frame with no shape up runs the kernel without it, and one with no field form up
+        // the kernel without theirs: their registers would cost every particle.
         constant bool steerShapes [[function_constant(0)]];
         constant bool steerMusic [[function_constant(1)]];
+        constant bool steerField [[function_constant(2)]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
@@ -199,7 +201,7 @@ enum FlockFormationShaders {
             float2 weights = u.shapeWeights.xy;
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
             bool held = organicHeld(id, u);
-            bool fields = u.organicA.x > 0.0
+            bool fields = steerField && u.organicA.x > 0.0
                 && (organicHasField(uint(u.shapeKinds.x + 0.5))
                     || organicHasField(uint(u.shapeKinds.z + 0.5)));
             if (!held && !fields) return hold;
@@ -225,7 +227,7 @@ enum FlockFormationShaders {
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
                 uint shape = uint(kind.x + 0.5);
                 bool leads = slot == 0 || second >= 0.5;
-                if (u.organicA.x > 0.0 && organicHasField(shape)) {
+                if (steerField && u.organicA.x > 0.0 && organicHasField(shape)) {
                     // All of it by the particle's share, so the wipe hands the particle over
                     // as it passes, not in the step its share reaches 0.
                     ShapeHold field = organicField(p, v, id, shape, kind.y, total, a, b, c, u);

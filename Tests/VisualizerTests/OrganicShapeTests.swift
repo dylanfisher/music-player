@@ -55,6 +55,140 @@ import simd
         #expect(try on.readPositions() == off.readPositions())
     }
 
+    /// The steer kernel carries the fields' code exactly when `shapeHold` would run it: a field
+    /// form in either slot with the prominence over 0. Without it, its registers cost every
+    /// particle of a shape of places (ADR 0251).
+    @Test func onlyAFieldFormRunsTheKernelWithTheFields() throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
+        let pipelines = try FlockPipelines.forDevice(made.device)
+        let base = made.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
+        for first in ShapeKind.allCases where first != .none {
+            for second in ShapeKind.allCases {
+                for prominence: Float in [0, 0.5] {
+                    var u = base
+                    u.shapeWeights = SIMD4(1, second == .none ? 0 : 0.5, 1, 1)
+                    u.shapeKinds = SIMD4(Float(first.rawValue), 0, Float(second.rawValue), 0)
+                    u.organicA.x = prominence
+                    let field = prominence > 0 && (first.organicField || second.organicField)
+                    let music = [first, second].contains {
+                        $0.rawValue >= ShapeKind.cymatics.rawValue
+                    }
+                    let expected =
+                        music
+                        ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
+                        : (field ? pipelines.fieldSteerPipeline : pipelines.shapeSteerPipeline)
+                    #expect(
+                        pipelines.steer(for: u) === expected,
+                        "\(first), \(second), prominence \(prominence)")
+                }
+            }
+        }
+    }
+
+    /// The largest difference between `a` and `b`, element by element.
+    static func farthest(_ a: [SIMD4<Float>], _ b: [SIMD4<Float>]) -> Float {
+        zip(a, b).reduce(Float(0)) { max($0, simd_reduce_max(simd_abs($1.0 - $1.1))) }
+    }
+
+    /// How far two steer kernels' particles may be apart after a step from the same particles,
+    /// for kernels compiled from the same code with a branch they don't take removed: the
+    /// compiler rounds them differently. Measured: 3.0e-8 at most (velocities, the spectrum
+    /// landscape), a few units in the last place of values near 1, and 0 for the lights.
+    static let rounding: Float = 1e-6
+    /// The lights are half floats: one unit in their last place at 2.
+    static let lightRounding: Float = 2e-3
+
+    /// With the prominence at 0 the kernel with the fields' code steps as the one without it,
+    /// from the same particles, to the rounding (ADR 0251): this stands in for the picture's
+    /// digests, which the two don't keep bit for bit.
+    @Test(arguments: [Formation.helix, .landscape])
+    func theFieldKernelStepsAsThePlainOneWithNoProminence(_ formation: Formation) throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(
+                formation, frames: 60, particles: Self.particles, organic: false)
+        }
+        #expect(try #require(made[0].lastStep).organicA.x == 0)
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        made[0].steerKernel = { pipelines, u in
+            pipelines.steer(for: u) === pipelines.musicSteerPipeline
+                ? pipelines.musicFieldSteerPipeline : pipelines.fieldSteerPipeline
+        }
+        made[1].steerKernel = { pipelines, u in
+            pipelines.steer(for: u) === pipelines.musicSteerPipeline
+                ? pipelines.musicSteerPipeline : pipelines.shapeSteerPipeline
+        }
+        for renderer in made { try Self.step(renderer, frames: 1) }
+        let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
+        let velocities = Self.farthest(
+            try made[0].readVelocities(), try made[1].readVelocities())
+        let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
+        let apart = "positions \(positions), velocities \(velocities), lights \(lights)"
+        #expect(positions <= Self.rounding && velocities <= Self.rounding, "\(apart)")
+        #expect(lights <= Self.lightRounding, "\(apart)")
+    }
+
+    /// The knot's share of the fade `theKernelSwitchIsInvisibleInAFade` plays at `frame`: whole
+    /// and alone for 15 frames, the helix in over 20 from a weight above 0, whole for 5, out
+    /// over 20 to a weight above 0, and the knot alone again.
+    static func knotShare(_ frame: Int) -> Float {
+        let f = Float(frame)
+        if f < 15 { return 1 }
+        if f < 35 { return 1 - (f - 14) / 20 }
+        if f < 40 { return 0 }
+        return min((f - 39) / 20, 1)
+    }
+
+    /// The pick of the steer kernel is invisible: through a fade from a shape of places into the
+    /// helix and back, the kernels picked step every particle as the fields' kernel does
+    /// throughout, to the rounding, and no frame's mean change of velocity stands out from its
+    /// neighbours'. A pick a frame late, the knot's kernel for the frame the helix enters,
+    /// put a particle 0.066 apart in that frame; one keyed to the first slot alone did the
+    /// same, 6.9 apart three frames on, and as the helix left the first slot the mean jumped
+    /// 2.7 times its neighbours'.
+    @Test func theKernelSwitchIsInvisibleInAFade() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.helix, frames: 30, particles: 4_096, organic: true)
+        }
+        let clock = Clock()
+        for renderer in made {
+            renderer.steerUniforms = { u in
+                let knot = Self.knotShare(clock.frame)
+                let pull = u.shapeWeights.x + u.shapeWeights.y
+                Self.trade(&u, share: knot, pull: pull)
+                if knot >= 1 {
+                    u.shapeKinds = SIMD4(Float(ShapeKind.torusKnot.rawValue), 2, 0, 0)
+                    (u.shapeWeights.x, u.shapeWeights.y) = (pull, 0)
+                }
+            }
+        }
+        made[1].steerKernel = { pipelines, _ in pipelines.fieldSteerPipeline }
+        var last = try made[0].readVelocities()
+        var changes: [Float] = []
+        for frame in 0..<70 {
+            for renderer in made { try Self.step(renderer, frames: 1) }
+            clock.frame += 1
+            let now = try made[0].readVelocities()
+            let apart = Self.farthest(now, try made[1].readVelocities())
+            #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the fields' kernel")
+            let change = zip(now, last).reduce(Float(0)) { sum, pair in
+                sum
+                    + simd_length(
+                        SIMD3(pair.0.x, pair.0.y, pair.0.z) - SIMD3(pair.1.x, pair.1.y, pair.1.z))
+            }
+            changes.append(change / Float(now.count))
+            last = now
+        }
+        // From frame 10, past the settling from the helix alone to the knot alone.
+        for frame in 10..<(changes.count - 4) {
+            let around = (Array(changes[(frame - 4)..<frame]) + changes[(frame + 1)...(frame + 4)])
+                .sorted()
+            let neighbours = (around[3] + around[4]) / 2
+            #expect(
+                changes[frame] < 2 * neighbours,
+                "frame \(frame): \(changes[frame]) against \(neighbours) around it")
+        }
+    }
+
     /// The frame a step is on, for a fade the steer uniforms play.
     final class Clock { var frame = 0 }
 
@@ -178,9 +312,10 @@ import simd
             let library = try device.makeLibrary(
                 source: FlockShaders.source + OrganicShapeTests.probes, options: options)
             let values = MTLFunctionConstantValues()
-            var (shapes, music) = (true, false)
+            var (shapes, music, field) = (true, false, true)
             values.setConstantValue(&shapes, type: .bool, index: FlockPipelines.steerShapesIndex)
             values.setConstantValue(&music, type: .bool, index: FlockPipelines.steerMusicIndex)
+            values.setConstantValue(&field, type: .bool, index: FlockPipelines.steerFieldIndex)
             pipeline = try device.makeComputePipelineState(
                 function: library.makeFunction(name: kernel, constantValues: values))
             queue = try #require(device.makeCommandQueue())

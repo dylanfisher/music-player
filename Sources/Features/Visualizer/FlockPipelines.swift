@@ -18,10 +18,13 @@ final class FlockPipelines: @unchecked Sendable {
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
     /// The steer kernel without the shape library's code, for a frame with no shape up, and
-    /// with it, wave 1's shapes alone or the audio-reactive ones too: `steer(for:)` picks.
+    /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
+    /// forms' code and with it: `steer(for:)` picks.
     let steerPipeline: MTLComputePipelineState
     let shapeSteerPipeline: MTLComputePipelineState
     let musicSteerPipeline: MTLComputePipelineState
+    let fieldSteerPipeline: MTLComputePipelineState
+    let musicFieldSteerPipeline: MTLComputePipelineState
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
@@ -126,17 +129,20 @@ final class FlockPipelines: @unchecked Sendable {
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
-        func steer(shapes: Bool, music: Bool) throws -> MTLComputePipelineState {
+        func steer(shapes: Bool, music: Bool, field: Bool) throws -> MTLComputePipelineState {
             let values = MTLFunctionConstantValues()
-            var (shapes, music) = (shapes, music)
+            var (shapes, music, field) = (shapes, music, field)
             values.setConstantValue(&shapes, type: .bool, index: Self.steerShapesIndex)
             values.setConstantValue(&music, type: .bool, index: Self.steerMusicIndex)
+            values.setConstantValue(&field, type: .bool, index: Self.steerFieldIndex)
             return try device.makeComputePipelineState(
                 function: library.makeFunction(name: "steerParticles", constantValues: values))
         }
-        steerPipeline = try steer(shapes: false, music: false)
-        shapeSteerPipeline = try steer(shapes: true, music: false)
-        musicSteerPipeline = try steer(shapes: true, music: true)
+        steerPipeline = try steer(shapes: false, music: false, field: false)
+        shapeSteerPipeline = try steer(shapes: true, music: false, field: false)
+        musicSteerPipeline = try steer(shapes: true, music: true, field: false)
+        fieldSteerPipeline = try steer(shapes: true, music: false, field: true)
+        musicFieldSteerPipeline = try steer(shapes: true, music: true, field: true)
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
@@ -165,17 +171,31 @@ final class FlockPipelines: @unchecked Sendable {
         self.tileProblem = tileProblem
     }
 
-    /// The indices of the steer kernel's function constants, `steerShapes` and `steerMusic`.
+    /// The indices of the steer kernel's function constants, `steerShapes`, `steerMusic` and
+    /// `steerField`.
     static let steerShapesIndex = 0
     static let steerMusicIndex = 1
+    static let steerFieldIndex = 2
+    /// The kinds drawn as fields (`ShapeKind.organicField`), as the uniforms carry them.
+    private static let fieldKinds = ShapeKind.allCases.filter(\.organicField).map {
+        Float($0.rawValue)
+    }
 
     /// The steer kernel for the uniforms `u`: with no shape up, the one without the shape
     /// library's code, whose registers would cost every particle; with an audio-reactive kind
-    /// in either slot, the one with theirs.
+    /// in either slot, the one with theirs; and with a field form in either slot and the
+    /// treatment's prominence over 0, as `shapeHold` reads them, the one with the fields'.
     func steer(for u: FlockUniforms) -> MTLComputePipelineState {
         guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
         let music = Float(ShapeKind.cymatics.rawValue) - 0.5
-        return u.shapeKinds.x > music || u.shapeKinds.z > music
-            ? musicSteerPipeline : shapeSteerPipeline
+        let kinds = [u.shapeKinds.x, u.shapeKinds.z]
+        // Each kind taken to the nearest, as the kernel's `uint(kind + 0.5)` does.
+        let field =
+            u.organicA.x > 0
+            && kinds.contains { kind in Self.fieldKinds.contains { abs($0 - kind) < 0.5 } }
+        if kinds.contains(where: { $0 > music }) {
+            return field ? musicFieldSteerPipeline : musicSteerPipeline
+        }
+        return field ? fieldSteerPipeline : shapeSteerPipeline
     }
 }

@@ -792,7 +792,7 @@ final class FlockRenderer {
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             var steering = uniforms
             steerUniforms?(&steering)
-            let steerPipeline = pipelines.steer(for: steering)
+            let steerPipeline = steerKernel?(pipelines, steering) ?? pipelines.steer(for: steering)
             encoder.setComputePipelineState(steerPipeline)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
@@ -821,6 +821,11 @@ final class FlockRenderer {
     /// Changes the steer pass's uniforms alone, for the performance lane to time the steer
     /// kernel's features one at a time (ADR 0251); nil in the app.
     var steerUniforms: ((inout FlockUniforms) -> Void)?
+
+    /// Picks the steer kernel for the steer pass's uniforms in place of
+    /// `FlockPipelines.steer(for:)`, for the tests that hold one variant to another; nil in
+    /// the app.
+    var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState)?
 
     /// How many times thinner the splat's sample is, which `FeatureScale` raises before the
     /// frames run late (ADR 0251, 0252). The grid is still splatted every step: splatted every
