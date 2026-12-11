@@ -144,6 +144,11 @@ extension TuningValues {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: Self.particles)
         made.follow(track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
+        // The panel holds a field form, so the jitter's share doesn't hang on the look the
+        // director picks.
+        var tuning = TuningValues()
+        tuning[.formation] = Double(Formation.allCases.firstIndex(of: .galaxy)!)
+        made.tuning = tuning
         var shaping = AudioShaping()
         var made60: FlockUniforms?
         for frame in 0..<(60 * 30) {
