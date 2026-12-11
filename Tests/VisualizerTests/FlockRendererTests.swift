@@ -727,15 +727,14 @@ import simd
                     samples.append(occupancy)
                     if made.director.looks.shape.takeover == 0 {
                         framed.append(occupancy)
-                        let shapes = made.director.looks.shape.shapes
-                        let field = [shapes.first, shapes.second].contains {
-                            $0.kind.organicField && $0.weight > 0
-                        }
+                        // By the field's share the step eased the motion by: over half is
+                        // under a form, none is none, and a sample between is dropped.
+                        let share = try #require(made.lastStep).organicD.w
                         if batch % 4 == 0 {
                             let polarisation = try SwarmRendererTests.polarisation(made)
-                            if field {
+                            if share > 0.5 {
                                 fieldOrders.append(polarisation)
-                            } else {
+                            } else if share == 0 {
                                 orders.append(polarisation)
                             }
                         }
@@ -756,8 +755,8 @@ import simd
             formation == .takeover || orders.isEmpty || (order > 0.3 && order < 0.75),
             "\(formation): order \(order)")
         // Under a field form the flock streams along its guide, past the noise's band
-        // (ADR 0275): measured 0.81 to 0.85. It still moves as a flock, short of one frozen
-        // stream.
+        // (ADR 0275): measured 0.86 to 0.89, sampled where the step's field share is over
+        // half. It still moves as a flock, short of one frozen stream.
         #expect(
             fieldOrders.isEmpty || (fieldOrder > 0.6 && fieldOrder < 0.95),
             "\(formation): order under a field form \(fieldOrder)")

@@ -223,7 +223,7 @@ import simd
         #expect(worst.x < 0.2 && worst.y < 0.2, "a step moved \(worst) of the largest")
     }
 
-    /// The helix's skeleton held 6 s at 30, 60 and 120 frames a second turns its particles
+    /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles
     /// about as hard, its mean acceleration over a step: one that chattered across its line at
     /// a slow frame rate would throw them back and forth each step there.
     @Test func itsSkeletonHoldsAtAnyFrameRate() throws {
@@ -243,7 +243,7 @@ import simd
             }
             return change / Float(after.count) * fps
         }
-        let speeds = try [30, 60, 120].map { try speed(Float($0)) }
+        let speeds = try [10, 15, 30, 60, 120].map { try speed(Float($0)) }
         #expect(speeds.max()! < 1.25 * speeds.min()!, "\(speeds)")
     }
 }
