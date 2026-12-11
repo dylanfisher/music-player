@@ -564,29 +564,37 @@ another and the findings sent back.
 - **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
   phase's retrospective notes, to be written into the Results when the parts are archived.
 
-**Progress (2026-12-11).** The branch tip is cfdd0cc2. This block is newer than the one below
+**Progress (2026-12-11).** The branch tip is 1923cc40. This block is newer than the one below
 it; where they disagree, this one holds.
 
 - **Landed:** the organic field forms (helix, galaxy, sphere, torus as force fields; ADR 0276),
   the cells look with its gathering, its clump measure and the picker's share (ADRs 0275, 0277),
   the trackers (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274) with
   the drum and bass doubling, the meter and the fake drop's rule, the director's survey tool
-  (`./scripts/visualizer-corpus survey`), the check tooling for a busy Mac, the GPU budget's trim
-  (`VisualizerTests` holds the lock about 7 s), the trail raster harness fix, and the lane's
-  rounds 6 and 8 to 11 (ADR 0251).
-- **In fix rounds, not landed:** the director on the deep map (99v-a slices 1 to 3: phrases on
-  bars, drops timed to the return, the takeover rule; the fix round delivers the deep map to the
-  director on a first play, which the app never did), and the form as a body's first slice (aim,
-  fill and edge softness drawn per showing; hard centred balls from 17.6% of frames to 5.6%).
-- **Next:** the drop moves (99v-a slice 4, the owner's sixteenth note: more than a zoom), builds,
-  stops and fake drops (slice 5), chorus recall (slice 6); the design is
-  `specs/99v-A-design.md`. A slice on downbeat confidence, since only 6 of the corpus's 30 tracks
-  pass the director's gate. One entry per source in the feature cache, since worktrees thrash it.
-- **Known at the tip:** the full gate has not run since these landed, and no `--changed` check has
-  run at this tip itself; the lane's ratchet has not run since round 10 (`scripts/remote` hung
-  twice; round 12 is on it); slow tracks with open hats double wrongly, 6/8 reads as four, and
-  the meter's confidence is a power threshold, not calibrated (all in ADR 0274); Reduce Motion is
-  read nowhere in the visualizer yet; `FlockRenderer.swift` is at 973 lines.
+  (`./scripts/visualizer-corpus survey`), the check tooling for a busy Mac, the GPU budget's trim,
+  the trail raster harness fix, and the lane's rounds 6 and 8 to 13 (ADR 0251). Since the last
+  update: the director on the deep map (99v-a slices 1 to 3, ADR 0249: phrases on bars, drops
+  timed to the return, the takeover rule, the deep map delivered mid-track), the drop moves' first
+  part (slice 4: zoom, compress or cut, drawn per section), the downbeat read from where the
+  bar's content turns (9 of 30 tracks pass the director's gate, from 6), the analysis revision in
+  the song map store's key, the form as a body's first slice (aim, fill and edge softness per
+  showing: a centred ball is 5.8% of ball time, from 75.4%; hard balls 16.4% of frames, from
+  17.6%), and `scripts/remote` surviving a dropped connection.
+- **Built, not landed:** the flock drawn off the main thread (ADR 0278), for the owner's report
+  that typing in search, the command palette or find-as-you-type stutters the visualizer. It is
+  in review and has not been run as an app.
+- **Running:** the drop moves' second part (the owner's fifteenth and sixteenth notes: compress
+  stays full-frame, zoom rarer and dense, three new moves), the form as a body's second slice (a
+  bound that is not a round ball), the lane's round 14.
+- **Next:** builds, stops and fake drops (99v-a slice 5), chorus recall (slice 6); the design is
+  `specs/99v-A-design.md`. One entry per source in the feature cache, since worktrees thrash it.
+- **Known at the tip:** the full gate has not run since these landed, and the last `--changed`
+  check at a tip was at 20f47198; a riff that turns on beat 3 reads sure and wrong, slow tracks
+  with open hats double wrongly, 6/8 reads as four, and the meter's confidence is a power
+  threshold, not calibrated (all in ADR 0274); a drop the plan fired while the player was idle
+  counts as fired, and a deep map arriving between a letter change and its section's start leaves
+  that section's look unchanged; Reduce Motion is read nowhere in the visualizer yet;
+  `FlockRenderer.swift` is at 975 lines.
 - **The owner's fourteenth note** (from testing the build; word for word in
   `specs/organic-shapes-spec.md`) adds a slice after the framing fix, **the form as a body**, in
   this order:
