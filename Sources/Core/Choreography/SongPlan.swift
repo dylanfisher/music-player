@@ -143,7 +143,8 @@ package struct SongPlan {
                 return Event(
                     kind: .drop(rank: rank), seconds: Self.dropSeconds(of: section, map: map),
                     section: index, size: rank == 1 ? 1 : Self.lesserSize, buildUp: buildUp,
-                    takesOver: Self.takesOver(after: buildUp, bars: map.deep?.bars))
+                    takesOver: Self.takesOver(
+                        after: buildUp, drop: section, bars: map.deep?.bars))
             }
             if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
                 return Event(

@@ -9,16 +9,17 @@ import Testing
 @Suite struct DirectorDropTests {
     static let beat = SongPlanTests.beat
 
-    /// A map of 20 s whose largest drop starts at 10 s after a part of `before`, with sure
-    /// bars, a deep map with `moments`, or with no bars when `bars` is false.
+    /// A map of 20 s whose largest drop starts at `at` after a part of `before`, rising `rise`
+    /// into it, with sure bars, a deep map with `moments`, or with no bars when `bars` is false.
     static func map(
-        before: SongSection.Kind, moments: [DeepMap.Moment] = [], bars: Bool = true
+        before: SongSection.Kind, at: Double = 10, rise: Float = 0.5,
+        moments: [DeepMap.Moment] = [], bars: Bool = true
     ) -> SongMap {
-        DirectorPhraseTests.map(
+        var map = DirectorPhraseTests.map(
             duration: 20,
             [
                 SongPlanTests.Part(start: 0, kind: before, intensity: 0.4),
-                SongPlanTests.Part(start: 10, kind: .drop, intensity: 0.95, dropRank: 1),
+                SongPlanTests.Part(start: at, kind: .drop, intensity: 0.95, dropRank: 1),
             ]
         ) {
             var deep = DirectorPhraseTests.deep(
@@ -27,16 +28,20 @@ import Testing
             if !bars { deep.bars = nil }
             return deep
         }
+        map.sections[1].rise = rise
+        return map
     }
 
     /// The seconds of the first burst and the formation a beat after it, playing `map` from
-    /// 8 s to 16 s.
-    static func drop(_ map: SongMap) throws -> (seconds: Double, formation: Formation) {
+    /// 2 s before `at` to 6 s after.
+    static func drop(_ map: SongMap, at: Double = 10) throws -> (
+        seconds: Double, formation: Formation
+    ) {
         let fps = 20.0
-        var director = DirectorPhraseTests.director(map, at: 8)
+        var director = DirectorPhraseTests.director(map, at: at - 2)
         var burst: Double?
         for index in 1...Int(8 * fps) {
-            let time = 8 + Double(index) / fps
+            let time = at - 2 + Double(index) / fps
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                 base: TuningValues(), position: time)
@@ -61,11 +66,18 @@ import Testing
         #expect(abs(unsure.seconds - 10) <= 2 / 20, "\(unsure)")
     }
 
-    /// The largest drop takes over after a breakdown on sure bars; after an intro, or with no
+    /// The largest drop takes over after a breakdown on sure bars, or out of a main part when
+    /// it rises far into it 8 bars in; after an intro, rising as far under 6 bars in, or with no
     /// bars, it bursts into another look that isn't a takeover.
     @Test func onlyADropSomethingBuiltUpToTakesOver() throws {
         #expect(try Self.drop(Self.map(before: .breakdown)).formation == .takeover)
-        for map in [Self.map(before: .intro), Self.map(before: .breakdown, bars: false)] {
+        let late = 16 * Self.beat * 2
+        let risen = try Self.drop(Self.map(before: .main, at: late, rise: 0.9), at: late)
+        #expect(risen.formation == .takeover, "\(risen)")
+        for map in [
+            Self.map(before: .intro), Self.map(before: .main, rise: 0.9),
+            Self.map(before: .breakdown, bars: false),
+        ] {
             let drop = try Self.drop(map)
             #expect(abs(drop.seconds - 10) <= 2 / 20, "\(drop)")
             #expect(drop.formation != .takeover, "\(drop)")

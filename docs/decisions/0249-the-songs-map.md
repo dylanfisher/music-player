@@ -332,6 +332,25 @@ Caspa's and Higher State's are drops a listener hears built up to, over a part t
 calls intro or main: the build-up the rule reads is the map's, and it is the next thing to read
 better.
 
+**A drop's own rise counts as a build-up too.** The map's labels are enough but miss drops
+built up to inside what it calls an intro or a main part. A drop with no breakdown, build or
+rest before it takes over too where its `rise`, its first seconds over the quietest point since
+the music was last nearly as intense, is at least 0.75, and it starts at least 6 bars into the
+track. The deep map's fake-drop figure, read over the energy and the low bands, is 0 on every
+drop in the corpus, so it can't tell them apart; the rise can. Of the 12 drops without a
+labelled build-up, Caspa's two, Higher State's three and Inner City Life's two rise 0.77 to
+0.93, and 01's first 0.81; Quadrant Dub's kick coming in rises 0.70, Wormhole's (30) drop out
+of its intro 0.69 and A Tribe Called Quest's beat 0.64. Coolio's beat rises 0.92, which no
+rise separates: it comes 3.9 bars in, and A Tribe Called Quest's 3.3, against 8.9 bars for
+the earliest of the rest (01's, at 16.8 s), so 6 bars sits between them. The rise's margin is
+narrow, 0.70 to 0.77, and one more track on either side would move it.
+
+On the survey of 2026-12-11, with each drop timed where it fires, 12 of the 24 drops take
+over, against 7: Caspa's two, Higher State's at 3:18.8 and 5:46.9, Inner City Life's first,
+and Chubrub's, which the survey now judges at its return. Coolio's, A Tribe Called Quest's,
+Black Dog's, So What's and Quadrant Dub's still don't. The drops' camera's least distance
+over two bars, against the bar before, has a median of 0.71, and 50% go under 0.6.
+
 The survey times a drop where the director fires it (`SongPlan.dropSeconds(of:map:)`), so a
 drop out of a rest is judged from the music's return, not its boundary, and Chubrub's is in
 its window.

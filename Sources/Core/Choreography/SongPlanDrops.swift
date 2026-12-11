@@ -64,10 +64,25 @@ extension SongPlan {
         return abs(beat - end) <= grid.beatSeconds / 4 ? beat : end
     }
 
-    /// Whether a drop after `buildUp` may take the picture over: only one something built up
-    /// to, on a track whose bar is sure (the meter, not where the bar starts). A hip-hop,
-    /// rock or jazz entrance the map reads as a drop has neither.
-    static func takesOver(after buildUp: BuildUp?, bars: DeepMap.Bars?) -> Bool {
-        buildUp != nil && (bars?.meterConfidence ?? 0) >= Phrases.leastMeter
+    /// How far a drop no part or rest leads into must rise, from the quietest point since the
+    /// music was last nearly as intense, and how many bars into the track it must come, to
+    /// count as built up to. Across the corpus's drops without one, those a listener hears
+    /// built up to rise from 0.77 and the dub's kick coming in rises 0.70; the beats that
+    /// enter a hip-hop track come within 4 bars, the earliest of the rest at 8.9 (ADR 0249).
+    static let leastRise: Float = 0.75
+    static let leastBars = 6.0
+
+    /// Whether `drop`, after `buildUp`, may take the picture over: only one something built
+    /// up to, on a track whose bar is sure (the meter, not where the bar starts). The map's
+    /// breakdown, build or rest before it is enough; else its own rise must be large and come
+    /// a few bars in, since the map can label the quiet before a drop part of an intro or a
+    /// main part. A hip-hop, rock or jazz entrance the map reads as a drop has neither.
+    static func takesOver(after buildUp: BuildUp?, drop: SongSection, bars: DeepMap.Bars?)
+        -> Bool
+    {
+        guard let bars, bars.meterConfidence >= Phrases.leastMeter else { return false }
+        let bar = bars.grid.beatSeconds * Double(bars.beatsPerBar)
+        return buildUp != nil
+            || (drop.rise >= leastRise && drop.startSeconds >= leastBars * bar)
     }
 }
