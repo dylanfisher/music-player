@@ -186,7 +186,7 @@ import Testing
     static func riffAccents(turn: Int, kickOn loud: Int? = nil) -> BarFinder.Accents {
         let beats = 64 * 4
         var accents = BarFinder.Accents(
-            kick: [], snare: [], chordChange: [], bandChange: [], chroma: [])
+            kick: [], snare: [], chordChange: [], bandChange: [], chroma: [], bands: [])
         for beat in 0..<beats {
             let place = (beat - turn + 4) % 4
             accents.kick.append(beat % 4 == loud ? 1 : 0.5)
@@ -223,6 +223,108 @@ import Testing
             firstSeconds: 0, beatSeconds: 0.5, count: accents.kick.count, confidence: 1)
         let bars = try #require(BarFinder.bars(grid, accents, doubledByMids: 0))
         #expect(bars.downbeatConfidence < 0.3, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// Hand-built accents for `bars` bars of `meter`: each beat's kick, snare, pitch classes
+    /// and bands as given, and a chord change and a band change alike on every beat, so they
+    /// say nothing of the bar.
+    static func handAccents(
+        meter: Int, bars: Int, kick: (Int) -> Float, snare: [Float],
+        content: (Int) -> (chroma: [Float], bands: [Float])
+    ) -> BarFinder.Accents {
+        var accents = BarFinder.Accents(
+            kick: [], snare: [], chordChange: [], bandChange: [], chroma: [], bands: [])
+        for beat in 0..<(bars * meter) {
+            accents.kick.append(kick(beat))
+            accents.snare.append(snare[beat % meter])
+            accents.chordChange.append(beat == 0 ? 0 : 1)
+            accents.bandChange.append(0.1)
+            let (chroma, bands) = content(beat)
+            accents.chroma.append(chroma)
+            accents.bands.append(bands)
+        }
+        return accents
+    }
+
+    static func bars(_ accents: BarFinder.Accents) throws -> DeepMap.Bars {
+        let grid = BeatGrid(
+            firstSeconds: 0, beatSeconds: 0.5, count: accents.kick.count, confidence: 1)
+        return try #require(BarFinder.bars(grid, accents, doubledByMids: 0))
+    }
+
+    static func note(_ pitch: Int) -> [Float] {
+        var chroma = [Float](repeating: 0, count: 12)
+        chroma[pitch % 12] = 1
+        return chroma
+    }
+
+    static let flatBands = [Float](repeating: 0.2, count: LiveAnalyzer.bandCount)
+
+    /// Bands with a part in the upper half, 14 dB over the rest, when `entered`.
+    static func bands(entered: Bool) -> [Float] {
+        flatBands.indices.map { $0 >= LiveAnalyzer.bandCount / 2 && entered ? 0.4 : 0.2 }
+    }
+
+    static let backbeat: [Float] = [0.1, 0.8, 0.1, 0.8]
+
+    static func cleanKick(_ beat: Int) -> Float { [1, 0.5, 0.5, 0.5][beat % 4] }
+
+    /// A kick loudest on beat 1 under content that never turns: the bar's change has no
+    /// peaks and says nothing, so the downbeat is as sure as the kick makes it.
+    @Test func aCleanKickUnderContentThatNeverTurnsIsSure() throws {
+        let accents = Self.handAccents(
+            meter: 4, bars: 64, kick: Self.cleanKick, snare: Self.backbeat
+        ) { _ in (Self.note(0), Self.flatBands) }
+        let bars = try Self.bars(accents)
+        #expect(bars.firstDownbeat == 0)
+        #expect(bars.downbeatConfidence >= 0.9, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// The same kick with one turn in the whole track, a part entering on beat 3 of bar 33:
+    /// one turn doesn't decide a window, so the downbeat stays where the kick puts it, as sure.
+    @Test func oneTurnInATrackDoesntMoveItsDownbeat() throws {
+        let accents = Self.handAccents(
+            meter: 4, bars: 64, kick: Self.cleanKick, snare: Self.backbeat
+        ) { (Self.note(0), Self.bands(entered: $0 >= 32 * 4 + 2)) }
+        let bars = try Self.bars(accents)
+        #expect(bars.firstDownbeat == 0)
+        #expect(bars.downbeatConfidence >= 0.9, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// A NaN in one beat's bands leaves the bar's change no peaks, so it says nothing and the
+    /// kick decides.
+    @Test func aNaNInTheContentLeavesTheDownbeatToTheBeats() throws {
+        let accents = Self.handAccents(
+            meter: 4, bars: 64, kick: Self.cleanKick, snare: Self.backbeat
+        ) { beat in
+            (Self.note(0), beat == 100 ? [Float](repeating: .nan, count: 16) : Self.flatBands)
+        }
+        let bars = try Self.bars(accents)
+        #expect(bars.firstDownbeat == 0)
+        #expect(bars.downbeatConfidence >= 0.9, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// A kick and snare alike on every beat under one note, and a part entering and leaving in
+    /// the upper bands every 8 bars on beat 2: the bands alone say where the bar starts.
+    @Test func theBandsTurningFindTheDownbeat() throws {
+        let accents = Self.handAccents(
+            meter: 4, bars: 64, kick: { _ in 0.5 }, snare: [0.3, 0.3, 0.3, 0.3],
+            content: { (Self.note(0), Self.bands(entered: ($0 + 31) / 32 % 2 == 1)) })
+        let bars = try Self.bars(accents)
+        #expect(bars.firstDownbeat == 1, "downbeat \(bars.downbeatConfidence)")
+        #expect(bars.downbeatConfidence >= 0.3, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// In 3, a kick that ties beats 1 and 2, and a part entering and leaving every 8 bars on
+    /// beat 2: the bar's change says which.
+    @Test func theBarsChangeFindsTheDownbeatInThree() throws {
+        let accents = Self.handAccents(
+            meter: 3, bars: 64, kick: { [1, 1, 0.3][$0 % 3] }, snare: [0.2, 0.2, 0.6],
+            content: { (Self.note(0), Self.bands(entered: ($0 + 23) / 24 % 2 == 1)) })
+        let bars = try Self.bars(accents)
+        #expect(bars.beatsPerBar == 3)
+        #expect(bars.firstDownbeat == 1, "downbeat \(bars.downbeatConfidence)")
+        #expect(bars.downbeatConfidence >= 0.3, "downbeat \(bars.downbeatConfidence)")
     }
 
     // MARK: Tempo over time, and joins

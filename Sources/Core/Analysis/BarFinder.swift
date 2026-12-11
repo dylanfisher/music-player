@@ -23,10 +23,15 @@ enum BarFinder {
     /// How near a beat, as a share of one, its kick and snare are read.
     static let accentReach = 0.1
     /// How much the bar's change, the peaks of the content's change from the bar before a beat
-    /// to the bar after it, counts toward the downbeat beside the kick's 1.
+    /// to the bar after it, counts toward the downbeat: as much as the kick, the accent that
+    /// marks the one best, since a part entering or leaving marks it at least as well.
     static let barChangeWeight: Float = 1
     /// Bars in a window whose downbeat is judged alone, to see the whole track agree.
     static let agreementBars = 16
+    /// The fewest peaks of the bar's change in a window for it to vote there: one turn could
+    /// be a fill or a stray, and two are what a window of 16 bars holds with a part entering or
+    /// leaving every 8. Where no window has as many, the bar's change says nothing.
+    static let leastWindowTurns = 2
     /// The windows the tempo over the track is judged in, and how far apart they start.
     static let tempoWindowSeconds = 16.0
     static let tempoStepSeconds = 8.0
@@ -45,7 +50,7 @@ enum BarFinder {
         var chordChange: [Float]
         var bandChange: [Float]
         var chroma: [[Float]]
-        var bands: [[Float]] = []
+        var bands: [[Float]]
     }
 
     static func accents(_ grid: BeatGrid, _ input: DeepMapInput, frameSeconds: Double)
@@ -53,7 +58,8 @@ enum BarFinder {
     {
         let frames = input.chroma.count / 12
         let reach = accentReach * grid.beatSeconds
-        var accents = Accents(kick: [], snare: [], chordChange: [], bandChange: [], chroma: [])
+        var accents = Accents(
+            kick: [], snare: [], chordChange: [], bandChange: [], chroma: [], bands: [])
         var lastBands = [Float](repeating: 0, count: LiveAnalyzer.bandCount)
         for beat in 0..<grid.count {
             let seconds = grid.seconds(ofBeat: beat)
@@ -121,26 +127,34 @@ enum BarFinder {
         let beatAccent = (0..<grid.count).map { beat in
             zip(z, weights).reduce(Float(0)) { $0 + $1.1 * $1.0[beat] }
         }
-        let barChange = standardized(
-            changePeaks(barChange(accents, meter: bestMeter), meter: bestMeter))
-        let accent = zip(beatAccent, barChange).map { $0 + barChangeWeight * $1 }
+        let windowBeats = agreementBars * bestMeter
+        let windowStarts = Array(
+            stride(from: 0, through: grid.count - windowBeats, by: windowBeats))
+        let peaks = changePeaks(barChange(accents, meter: bestMeter), meter: bestMeter)
+        // The windows the bar's change votes in: those with turns enough that one alone
+        // doesn't decide them.
+        let turnWindows = windowStarts.filter { start in
+            peaks[start..<(start + windowBeats)].filter { $0 > 0 }.count >= leastWindowTurns
+        }
+        let barChange = turnWindows.isEmpty ? nil : standardized(peaks)
+        let accent =
+            barChange.map { zip(beatAccent, $0).map { $0 + barChangeWeight * $1 } } ?? beatAccent
         let (phase, margin) = bestPhase(accent[...], meter: bestMeter)
         // How many windows of the track agree on the downbeat, read from the beats' accents
         // alone and from the bar's change alone, and the lesser of the two: two kinds of
         // evidence that agree make a downbeat sure, and one that outweighs the other doesn't.
         // A window where one kind sets no place apart doesn't count for it.
-        let agreement = [beatAccent, barChange].map { evidence in
+        var votes = [(beatAccent, windowStarts)]
+        if let barChange { votes.append((barChange, turnWindows)) }
+        let agreement = votes.map { evidence, starts in
             var agree = 0
             var windows = 0
-            let windowBeats = agreementBars * bestMeter
-            var start = 0
-            while start + windowBeats <= grid.count {
+            for start in starts {
                 let local = bestPhase(evidence[start..<(start + windowBeats)], meter: bestMeter)
                 if local.margin > 0 {
                     if local.phase == phase { agree += 1 }
                     windows += 1
                 }
-                start += windowBeats
             }
             return windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
         }.min()!
@@ -176,16 +190,19 @@ enum BarFinder {
     }
 
     /// Each beat's change of content, the distance between the mean of the bar before it and
-    /// of the bar after it: the pitch classes and the bands less their mean over the track.
-    /// The beats within a bar of either end read 0.
+    /// of the bar after it, over the pitch classes (each beat's of length 1, so two chords
+    /// that share no note are 1.4 apart) and the bands (0 to 1 over 70 dB, so a part 7 dB
+    /// louder in 4 of the 16 is 0.2). The beats within a bar of either end read 0. A NaN in
+    /// the content makes every beat's distance after it NaN, which `changePeaks` keeps no
+    /// peak of.
     static func barChange(_ accents: Accents, meter: Int) -> [Float] {
         let count = accents.chroma.count
+        precondition(
+            accents.bands.count == count,
+            "\(accents.bands.count) beats of bands for \(count) of pitch classes")
         var change = [Float](repeating: 0, count: count)
-        guard count > 2 * meter, accents.bands.count == count else { return change }
+        guard count > 2 * meter else { return change }
         let bandCount = accents.bands[0].count
-        let meanBands = (0..<bandCount).map { band in
-            accents.bands.reduce(Float(0)) { $0 + $1[band] } / Float(count)
-        }
         let dimensions = 12 + bandCount
         // Running sums of the features, so each beat's two bars cost one subtraction each; in
         // Double, since an hour's sums would lose a Float's last digits.
@@ -198,7 +215,7 @@ enum BarFinder {
             }
             for band in 0..<bandCount {
                 sums[row + dimensions + 12 + band] =
-                    sums[row + 12 + band] + Double(accents.bands[beat][band] - meanBands[band])
+                    sums[row + 12 + band] + Double(accents.bands[beat][band])
             }
         }
         for beat in meter..<(count - meter) {
@@ -220,7 +237,8 @@ enum BarFinder {
     /// `change`'s peaks: each beat whose change is the largest within half a bar on either
     /// side and over the track's mean keeps how far over, in standard deviations; every other
     /// beat reads 0. The change rises and falls over a bar around each turn, so only its peak
-    /// says which beat the turn is on.
+    /// says which beat the turn is on. Half a bar is the most that still keeps the peak of
+    /// each of two turns a bar apart.
     static func changePeaks(_ change: [Float], meter: Int) -> [Float] {
         let z = standardized(change)
         let reach = meter / 2
