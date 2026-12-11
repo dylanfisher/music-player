@@ -168,8 +168,8 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     static let doublingStepBeats = 16
 
     /// How sure the snares are that the beat is twice `grid`'s, and where the faster beats
-    /// fall: `midsDouble`'s reading in windows of the grid, the middle window's confidence and
-    /// the surest window's start. A DJ mix runs one track into the next, whose drums sit
+    /// fall: `midsDouble`'s reading in windows of the grid, the lower median of the windows'
+    /// confidences and the surest window's start. A DJ mix runs one track into the next, whose drums sit
     /// otherwise on the grid until the first fades, and a fold of the whole grid blurs both,
     /// so most windows must say so.
     static func doubling(

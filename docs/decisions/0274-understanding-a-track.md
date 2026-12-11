@@ -169,8 +169,14 @@ the shortest length the changes gather on unless a longer one's bars change at l
 much again, so a phrase of 8 with a quieter change at its middle reads as 8. The bars keep
 two confidences: the meter's and the downbeat's (its margin over the next place, times how
 well kicks and chords agree on it). The meter's is how far the chosen fold's spread stands over
-each other meter's, as a share of its own, after what both folds hold is taken from both, and
-0 where that is under the least that says a meter (0.05). A fold's spread is the power of what
+each other meter's, as a share of its own, after what both folds hold is taken from both,
+divided by its own spread or by the least that says a meter (0.05), whichever is larger. Where
+the other fold holds nothing of its own, as on every corpus track, that is min(1, P/0.05), P the
+chosen fold's own spread: a threshold on power that ramps from 0 to 1 by 0.05, not a margin over
+a runner-up, and not 0 under 0.05. It is not calibrated, so the director must gate on
+`downbeatConfidence` and must not read `meterConfidence` as a probability. A 6/8 played on an
+eighth-note pulse reads four with confidence 1.00: the bar's length is right and its beats are
+on a grid that isn't in the music; no test covers it yet. A fold's spread is the power of what
 repeats at the fold's length or a length that divides it, so a fold of 4 and one of 6 both hold
 a backbeat's two beats, and only what repeats every bar (a kick or chord on 1) tells them
 apart: the fold of 2 is taken from both before they are compared. A fold at a multiple of the
@@ -265,27 +271,37 @@ of a beat of where the last track's beat puts it. It keeps the beat clock when b
 tempo. This is what rule 4's reset can keep across a segue: the clock, and the look's
 continuity, when the join is sure.
 
-**The grid's half and double time** is read inside `BeatGrid`, which returns two grids. The
-felt grid is the low band's, fitted as before; it is the map's `beats`, so a drum and bass
-track still reads at the pulse its bass and kick are felt at (87.5 on Chubrub), and no
-timeline figure moves. The tempo grid is the bars' (`DeepMap.Bars.grid`): the felt grid, its
-double, or, where the low band keeps no grid, the low and mid peaks fitted together. The double
-is read from the snares, the mid peaks less the kick's and, apart, the high peaks less the
-kick's, in windows of 32 felt beats 16 apart. In each window, each place in the felt beat where
-the low peaks gather is tried as the doubled bar's first beat, as long as it holds at least
-the kick that the place half a beat on does. There the snares must fall halfway between the
-felt beats for 35 to 75% of them, and their weight there, summed, must stand 1.2 to 2 times over
-what falls on the beats, as a backbeat does. A reading of the mids also needs 10 to 30% of the
-low peaks' weight a quarter beat off, the kick on the "and" of 2 of the doubled bar, since an
-offbeat skank or stab is mids too; a reading of the highs, a snare's crack, doesn't. The window's
-confidence is the product, of the mids or the highs, whichever is larger; `doubledByMids` is
-the middle window's, and from 0.5 the bars double, from the surest window's place. What the
-highs can't tell from a snare is an open hat on every offbeat over hats on the beat no louder,
-at 76 to 90 BPM: no generated or corpus track has one, and it would double. Timing alone
-doubled a one-drop under an offbeat skank and a four-on-the-floor or boom-bap at 76 with an
-offbeat stab (`doubledByMids` 1.00, before the backbeat and kick terms), and 80 BPM hip-hop
-under 8th-note keys to 160 (0.92); none doubles. The fallback never doubles: it is fitted at
-whatever tempo the peaks together give.
+**The grid's half and double time** is read inside `BeatGrid`, which returns two grids. The felt
+grid is the low band's, fitted as before; it is the map's `beats`, so a drum and bass track
+still reads at the pulse its bass and kick are felt at (87.5 on Chubrub), and no timeline figure
+moves. The tempo grid is the bars' (`DeepMap.Bars.grid`): the felt grid, its double, or, where
+the low band keeps no grid, the low and mid peaks fitted together. The double is read from the
+snares, the mid peaks less the kick's and, apart, the high peaks less the kick's, in windows of
+32 felt beats 16 apart. In each window, each place in the felt beat where the low peaks gather
+is tried as the doubled bar's first beat, as long as it holds at least the kick that the place
+half a beat on does. There the snares must fall halfway between the felt beats for 35 to 75% of
+them, and their weight there, summed, must stand 1.2 to 2 times over what falls on the beats, as
+a backbeat does. A reading of the mids also needs 10 to 30% of the low peaks' weight a quarter
+beat off, the kick on the "and" of 2 of the doubled bar, since an offbeat skank or stab is mids
+too; a reading of the highs, a snare's crack, doesn't. The window's confidence is the product,
+of the mids or the highs, whichever is larger; `doubledByMids` is the lower median of the
+windows' confidences, and from 0.5 the bars double, from the surest window's place. It is one
+decision for the whole track, so a track that changes between half and double time keeps one;
+the last 1 to 15 felt beats after the last whole window are not read; and the place comes from
+the surest window, which in a DJ mix may be the outgoing track's. What the highs can't tell from
+a snare is an open hat on every offbeat over hats on the beat, at 76 to 90 BPM: no corpus track
+has one, and it doubles. Hip-hop at 85 with a kick on 1 and 3, a snare on 2 and 4 and an open
+hat on every offbeat ringing 120 ms reads 0.60 with the open hat as loud as the closed ones and
+1.00 at twice that; at 78, 0.69 at twice and 1.00 at four times. Nothing tried tells it from
+Full Force (28), whose six windows reading 0.82 to 1.00 look the same: how far the highs' level
+falls 80 ms after the halfway peaks (about 5 dB under the open hat, about 1 dB on 28, whose
+highs never empty), what share of the rise is left then (0.83 to 0.88 against 0.93 to 1.01), the
+mids on the beats outweighing those halfway (halfway over on 0.25 to 0.71 against 0.30 to 0.83),
+and those on-beat mids falling on every other beat (the quieter beats' share of the louder's
+0.00 to 0.09 against 0.00 to 0.35). Timing alone doubled a one-drop under an offbeat skank and a
+four-on-the-floor or boom-bap at 76 with an offbeat stab (`doubledByMids` 1.00, before the
+backbeat and kick terms), and 80 BPM hip-hop under 8th-note keys to 160 (0.92); none doubles.
+The fallback never doubles: it is fitted at whatever tempo the peaks together give.
 
 The first reading, of the mids alone over the whole grid with their means, left Chubrub (27)
 and Full Force (28) at 87.5 (`doubledByMids` 0.02 and 0.03): their snares stood only 1.26 and
