@@ -493,7 +493,7 @@ calm paths and `CameraPlan`, ADR 0268; a to d may build earlier, see its Order);
 (the vocal detector measured and fixed before its visuals, ADR 0262); then the full `VisualizerTests` (including `.soak`),
 `./scripts/check --changed main`, and the Phase 99 retrospective. 99x (`CursorOrb`,
 `PerformanceControls`, `?` key overlay, ADR 0263) and the rest of 99y (`DisplayLayout`,
-`AirPlayRouting`, ADR 0264) are deferred until after the performance passes, because they don't
+`AirPlayRouting`, now the LAN stream, ADR 0264) are deferred until after the performance passes, because they don't
 improve the picture.
 
 **Progress since that paragraph (2026-12-10).** Built by Opus subagents, each part reviewed by
@@ -1906,6 +1906,43 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           so 99y2 covers it. The step is a line of help and a check on a real receiver, a
           hardware checkpoint. `AVRoutePickerView` routes player items, not a Metal view, so
           AVKit isn't needed.
+      - **Amended again from the owner's streaming discussion, 2026-12-10.** Mirroring stays
+        the path that needs no code, but 99y3 becomes a stream. The Mac keeps rendering (one
+        Metal codebase, the full particle count) and streams 4K60 video over the LAN by
+        standard protocols. Nothing is ported to the receivers and there's no client app to
+        maintain. Every receiver in view (Apple TV 4K, the Ugoos AM6B+ on CoreELEC, a Shield,
+        smart TVs, other Macs) decodes 4K60 HEVC Main 10 in hardware. Only the Mac can simulate
+        the flock. Still deferred until after the performance passes. In five steps:
+        - **99y3-0, the owner's look first** (a hardware checkpoint, before any streaming
+          code). Sunshine on the Mac to Moonlight on the Apple TV 4K over Ethernet, 4K60,
+          10-bit HEVC, 120 to 150 Mbps. This is the best case for 4:2:0 HEVC on the flock:
+          whether 1-pixel luma detail stays sharp and how far chroma bleeds over 2×2 pixels. If
+          it falls short of the owner's bar, 99y3 stops at mirroring. Sunshine and Moonlight
+          are the owner's own tools for this check, not dependencies.
+        - **99y3-a, one live encoder.** `ClipWriter`'s zero-copy path (drawn texture, Metal
+          texture cache over a pool buffer) feeding a real-time `VTCompressionSession`.
+          HEVC Main 10 (10-bit 4:2:0) at 4K60 on Apple Silicon; H.264 at 1080p on the 2015
+          Mac, which has no hardware HEVC. The bitrate changes without restarting the stream:
+          80 to 120 Mbps on wired Gigabit, 30 to 50 Mbps on 5 or 6 GHz Wi-Fi, stepping down
+          smoothly when the send queue backs up. The OS already prefers Ethernet when it's
+          plugged in. VideoToolbox is already in use (`ClipWriter`), so this adds no dependency.
+        - **99y3-b, the low-latency stream.** The same bitstream as MPEG-TS, over HTTP or UDP
+          (or RTSP/SRT; choose one and record why in ADR 0264), served with Network.framework.
+          It plays in Kodi on CoreELEC, and in VLC, mpv or Infuse on the Apple TV, Android TV
+          and computers. The Mac can start it on the AM6B+ through Kodi's JSON-RPC API.
+          Expect about 100 to 300 ms of latency, and a steady one.
+        - **99y3-c, LL-HLS for AirPlay.** The same bitstream as fMP4 LL-HLS segments, served
+          by the Mac, played by an `AVPlayer` and sent to an Apple TV 4K or AirPlay 2 TV with
+          `AVRoutePickerView`. This brings AVKit back, since it now routes a player item. The
+          TV needs no app. Expect 1.5 to 3 s of latency. Check on a real receiver that AirPlay
+          hands the URL to the receiver, so the Mac doesn't decode its own stream.
+        - **99y3-d, the analysis leads the picture.** A video latency offset for each output
+          (0 to 3000 ms) makes the visualizer analyze that far ahead in the track while the
+          DAC plays live with no delay. The starting values: HDMI 0 ms, Moonlight/RTP about
+          25 ms, the Kodi stream about 200 ms, LL-HLS about 2000 ms. Open question: the
+          analysis reads the played-audio tap now (`FlockAudio`, `LiveAnalysis`), which can't
+          read ahead. A lead needs an analysis of the decoded audio ahead of playback, or one
+          driven from the song map. Choose one and record it in ADR 0264.
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
