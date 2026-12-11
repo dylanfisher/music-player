@@ -71,4 +71,38 @@ import Testing
         }
         #expect(withCells * 2 >= count, "\(withCells) of \(count) runs had their cells share")
     }
+
+    /// With the panel holding a formation on a calm track, the shares never move, so the calm
+    /// drift keeps to its own hold and changes the axes the panel leaves: where a band out of
+    /// its aim forced every drift to a formation the panel then held, the drift came every
+    /// fade and changed nothing, and the palette, the camera, the law and the orbs' arrangement
+    /// stopped varying.
+    @Test(arguments: [Formation.shells, .sphere])
+    func aFixedFormationLeavesTheCalmDriftItsOtherAxes(formation: Formation) {
+        var base = TuningValues()
+        base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        var director = Director()
+        director.startTrack(nil, seed: 3)
+        var shaping = AudioShaping()
+        let dt = 1 / Self.fps
+        var last = director.looks.look
+        var since = director.sinceLook
+        var (changes, unchanged) = (0, 0)
+        for index in 0..<Int(360 * Self.fps) {
+            let features = shaping.features(
+                live: DirectorTests.ambient(Double(index) * dt), mode: .live,
+                smoothingSeconds: 0.3, dt: dt)
+            _ = director.step(features: features, occupancy: nil, dt: Float(dt), base: base)
+            let look = director.looks.look
+            #expect(look.formation == formation)
+            // A change of look starts the time since the last over.
+            if Double(index) * dt >= 60, director.sinceLook < since {
+                if look == last { unchanged += 1 } else { changes += 1 }
+            }
+            (last, since) = (look, director.sinceLook)
+        }
+        #expect(
+            unchanged <= 1 && changes >= 2,
+            "after 60 s, \(changes) changes of look, \(unchanged) that changed nothing")
+    }
 }

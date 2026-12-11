@@ -678,7 +678,9 @@ package struct Director {
         let calmFade = base.float(.ambientFade)
         if Ambience.isCalm(traits.calm), !holdsLook,
             sinceLook
-                >= max(looks.band.outOfAim ? 0 : ambience.frame.hold, calmFade + Self.driftMargin),
+                >= max(
+                    looks.outOfAim(fixed: LookFrame.fixedLook(base)) ? 0 : ambience.frame.hold,
+                    calmFade + Self.driftMargin),
             !(planning
                 && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
                     == true)

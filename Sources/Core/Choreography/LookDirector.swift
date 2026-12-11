@@ -76,6 +76,12 @@ package struct LookDirector {
     /// The free flock's time in the track so far (ADR 0275).
     private(set) var band = FreeTime()
 
+    /// Whether the free flock's time is out of its aim in a way a change of formation would
+    /// mend (`FreeTime.outOfAim`); never with a formation `fixed` holds, which no change moves.
+    func outOfAim(fixed: Look?) -> Bool {
+        band.outOfAim && (fixed?.formation ?? .director) == .director
+    }
+
     /// The shape now, partway through a change.
     package var shape: LookShape {
         let x = progress
@@ -172,7 +178,7 @@ package struct LookDirector {
             next.camera = .orbit
         case .drift:
             // The free flock's time out of its band changes the formation (ADR 0275).
-            switch band.outOfAim ? 0 : Int(random.next() * 6) {
+            switch outOfAim(fixed: fixed) ? 0 : Int(random.next() * 6) {
             case 0, 1:
                 next.formation = pickFormation(
                     Formation.picks, avoiding: [look.formation, lastFormation] + avoided)

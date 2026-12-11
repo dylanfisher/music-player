@@ -59,7 +59,9 @@ works through the mechanisms the looks already have, not beside them:
   formation the panel fixes is never changed.
 - **The calm drift.** On a calm track a share out of its aim waits for the drift instead of
   cutting in, so the calm look's slow fades keep; the drift then comes as soon as the last fade
-  allows and changes the formation.
+  allows and changes the formation. With a formation the panel fixes, no share is out of its
+  aim: the drift keeps its hold and changes the other axes, where forcing it to a formation
+  the panel then held changed nothing every fade.
 
 ### The lattice of knots
 
