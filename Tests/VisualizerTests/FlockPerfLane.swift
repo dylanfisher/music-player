@@ -17,7 +17,9 @@ enum FlockPerfLane {
     /// its brightness. Any headroom past `sdrHeadroomEnd` and 1 over the knee's share takes the
     /// last pass's same branches: no SDR compensation, and the knee at 1.
     static let headroom: Float = 4
-    static let states = ["hard", "calm", "burst", "takeover", "lightning", "macro"]
+    static let states = [
+        "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape",
+    ]
 
     /// The device tier of the Mac it runs on, which the app draws by default, and 2M.
     static var counts: [Int] {
@@ -68,6 +70,13 @@ enum FlockPerfLane {
                 radius: MacroEvents.sphereRadius, release: 0)
         case "lightning":
             renderer.tuning[.chainLightning] = 1
+        case "shape", "landscape":
+            // A shape held over hard music, the director off so it stays: the torus knot runs
+            // the steer kernel with the shapes' code, the spectrum landscape the one with the
+            // audio-reactive kinds' too.
+            renderer.tuning[.director] = 0
+            let formation: Formation = state == "shape" ? .torusKnot : .landscape
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         default:
             break
         }
@@ -204,6 +213,11 @@ enum FlockPerfLane {
     /// at least `floor`.
     static let margin = 0.03
     static let floor = 0.15
+    /// The same for the row's 95th percentile, which the frames the sort runs in set (ADR 0251):
+    /// three runs at one commit on mbp2021 spread 0.18 ms (2.4%) at most, and 0.26 in one row
+    /// whose run was slow throughout, so twice the first and at least about the second.
+    static let p95Margin = 0.05
+    static let p95Floor = 0.3
 
     /// `hw.model`, which the baseline's rows are kept by.
     static var model: String {
@@ -222,18 +236,26 @@ enum FlockPerfLane {
         "\(state)\t\(count)\t\(size.width)x\(size.height)"
     }
 
-    /// The file's lines that aren't comments, as (model, row key, mean ms).
-    static func baselineRows(_ text: String) throws -> [(model: String, key: String, ms: Double)] {
+    /// A row's GPU frame: its mean and 95th percentile, ms.
+    struct Frames {
+        var ms: Double
+        var p95: Double
+    }
+
+    /// The file's lines that aren't comments, as (model, row key, mean and p95 ms).
+    static func baselineRows(_ text: String) throws -> [(model: String, key: String, ms: Frames)] {
         try text.split(separator: "\n").filter { !$0.hasPrefix("#") }.map { line in
             let fields = line.split(separator: "\t").map(String.init)
-            let ms = try #require(fields.count == 5 ? Double(fields[4]) : nil, "bad line: \(line)")
+            let numbers = fields.count == 6 ? fields[4...5].compactMap(Double.init) : []
+            try #require(numbers.count == 2, "bad line: \(line)")
+            let ms = Frames(ms: numbers[0], p95: numbers[1])
             return (fields[0], fields[1...3].joined(separator: "\t"), ms)
         }
     }
 }
 
-/// Fails when a row of the lane's matrix draws slower on the GPU than its recorded mean by more
-/// than the margin, on this Mac's model. Runs only with `VISUALIZER_PERF_RATCHET` set, alone
+/// Fails when a row of the lane's matrix draws slower on the GPU than its recorded mean or 95th
+/// percentile by more than the margin, on this Mac's model. Runs only with `VISUALIZER_PERF_RATCHET` set, alone
 /// on a quiet GPU: 1 checks, `record` writes this model's rows into
 /// `.build/visualizer-perf/perf-lane.tsv`, which `scripts/perf-lane record` copies over the
 /// checked-in baseline.
@@ -241,7 +263,7 @@ enum FlockPerfLane {
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_RATCHET"] != nil),
     .serialized)
 struct FlockPerfRatchet {
-    @Test func noRowIsSlowerThanItsRecordedMean() throws {
+    @Test func noRowIsSlowerThanItsRecordedFrames() throws {
         let recording = FlockPerfTests.environment["VISUALIZER_PERF_RATCHET"] == "record"
         let model = FlockPerfLane.model
         let text = try String(contentsOf: FlockPerfLane.baselineFile, encoding: .utf8)
@@ -255,7 +277,7 @@ struct FlockPerfRatchet {
             return
         }
         let matrix = FlockPerfLane.matrix
-        var measured: [(key: String, ms: Double)] = []
+        var measured: [(key: String, ms: FlockPerfLane.Frames)] = []
         var gains: [String] = []
         for count in matrix.counts {
             for state in matrix.states {
@@ -269,25 +291,36 @@ struct FlockPerfRatchet {
                         renderer, state: state, source: source, into: target,
                         headroom: matrix.headroom, time: &time, shaping: &shaping, passes: false)
                     let ms = row.gpu.reduce(0, +) / Double(row.gpu.count) * 1000
+                    let p95 = FlockPerfTests.p95(row.gpu) * 1000
                     let key = FlockPerfLane.key(state: state, count: count, size: size)
-                    measured.append((key, ms))
+                    measured.append((key, FlockPerfLane.Frames(ms: ms, p95: p95)))
                     guard !recording else { continue }
                     guard let base = recorded[key] else {
                         Issue.record("\(model) has no recorded row for \(key)")
                         continue
                     }
-                    let allowed = max(base * FlockPerfLane.margin, FlockPerfLane.floor)
+                    let allowed = max(base.ms * FlockPerfLane.margin, FlockPerfLane.floor)
+                    let p95Allowed = max(base.p95 * FlockPerfLane.p95Margin, FlockPerfLane.p95Floor)
                     let line = String(
-                        format: "ratchet %@: %.2f ms against %.2f recorded", key, ms, base)
+                        format: "ratchet %@: %.2f ms, p95 %.2f, against %.2f and %.2f recorded",
+                        key, ms, p95, base.ms, base.p95)
                     print(line)
-                    #expect(ms <= base + allowed, "\(line), more than \(allowed) ms slower")
-                    if ms < base - allowed { gains.append(line) }
+                    #expect(ms <= base.ms + allowed, "\(line), mean more than \(allowed) ms slower")
+                    #expect(
+                        p95 <= base.p95 + p95Allowed,
+                        "\(line), p95 more than \(p95Allowed) ms slower")
+                    if ms < base.ms - allowed || p95 < base.p95 - p95Allowed { gains.append(line) }
                 }
             }
         }
         if recording {
-            let kept = rows.filter { $0.model != model }.map { "\($0.model)\t\($0.key)\t\($0.ms)" }
-            let made = measured.map { "\(model)\t\($0.key)\t" + String(format: "%.2f", $0.ms) }
+            func tsv(_ frames: FlockPerfLane.Frames) -> String {
+                String(format: "%.2f\t%.2f", frames.ms, frames.p95)
+            }
+            let kept = rows.filter { $0.model != model }.map {
+                "\($0.model)\t\($0.key)\t\(tsv($0.ms))"
+            }
+            let made = measured.map { "\(model)\t\($0.key)\t\(tsv($0.ms))" }
             let header = text.split(separator: "\n").filter { $0.hasPrefix("#") }.map(String.init)
             try FileManager.default.createDirectory(
                 at: FlockPerfTests.outputFolder, withIntermediateDirectories: true)

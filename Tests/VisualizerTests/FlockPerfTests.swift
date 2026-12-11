@@ -14,8 +14,8 @@ import Testing
 /// Mac, and writes its table to `.build/visualizer-perf/<VISUALIZER_PERF>.txt` too.
 /// `VISUALIZER_PERF_MATRIX=lane` runs the performance lane's matrix (`FlockPerfLane`) in place
 /// of the default one. `VISUALIZER_PERF_COUNTS`, `VISUALIZER_PERF_SIZES` (as 1920x1080) and
-/// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro) narrow either,
-/// comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
+/// `VISUALIZER_PERF_STATES` (hard, calm, burst, takeover, lightning, macro, and in the lane
+/// shape and landscape) narrow either, comma-separated. `VISUALIZER_PERF_FORMATION=<raw value>` (such as `torusKnot`) fixes the
 /// panel's formation. `VISUALIZER_PERF_STEER_OFF` (`FlockPerfLane.steerFeatures`, `all`)
 /// times the steer pass at the first size with each named feature off in turn, and
 /// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
@@ -66,8 +66,19 @@ struct FlockPerfTests {
         let sorted = values.sorted()
         let mean = values.reduce(0, +) / Double(values.count)
         return String(
-            format: "%6.2f %6.2f %6.2f", mean * 1000,
-            sorted[min(sorted.count * 95 / 100, sorted.count - 1)] * 1000, sorted.last! * 1000)
+            format: "%6.2f %6.2f %6.2f", mean * 1000, p95(values) * 1000, sorted.last! * 1000)
+    }
+
+    /// The 120 Hz frame's budget, and how many of `values` are over it: at 120 frames a second
+    /// each is a frame the screen misses, whatever the mean (ADR 0251).
+    static let budget = 1 / fps
+
+    static func over(_ values: [Double]) -> Int { values.filter { $0 > budget }.count }
+
+    /// The 95th percentile of `values`, as `spread` takes it.
+    static func p95(_ values: [Double]) -> Double {
+        let sorted = values.sorted()
+        return sorted[min(sorted.count * 95 / 100, sorted.count - 1)]
     }
 
     /// A renderer at `count` in `state`, warmed until the director has locked on (hard, burst,
@@ -221,10 +232,10 @@ struct FlockPerfTests {
             passes[name].map { "\(name) \(spread($0))" }
         }.joined(separator: " | ")
         return String(
-            format: "%@ %-8d %@ | %@ | %@ | %@",
+            format: "%@ %-8d %@ | %@ | %@ | %4ld | %@",
             state.padding(toLength: 9, withPad: " ", startingAt: 0), count,
             "\(size.width)x\(size.height)".padding(toLength: 10, withPad: " ", startingAt: 0),
-            spread(row.cpu), spread(row.gpu), passText)
+            spread(row.cpu), spread(row.gpu), over(row.gpu), passText)
     }
 
     /// The repo's `.build/visualizer-perf`.
@@ -238,7 +249,7 @@ struct FlockPerfTests {
         let label = try #require(Self.environment["VISUALIZER_PERF"])
         let matrix = Matrix.chosen
         var report: [String] = [
-            "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | passes, GPU mean p95 worst"
+            "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | over | passes, GPU mean p95 worst"
         ]
         // Each kernel's threads a group can hold, which falls as its registers grow. The steer
         // kernel is specialized three ways by its function constants, so its three pipelines
