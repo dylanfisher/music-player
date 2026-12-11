@@ -31,13 +31,18 @@ import Testing
         { Float(0.3 * sin(2 * .pi * hz * $0)) }
     }
 
-    /// A sine's pitch class is the strongest, clearly, and the melody's hue glides to that
-    /// note's hue, in either order; a step to another note moves the hue there.
+    /// A line of sines, each of `hz` for 0.3 s, then `last` held to 3 s.
+    static func line(_ hz: [Double], last: Double) -> (Double) -> Float {
+        { Float(0.3 * sin(2 * .pi * (Int($0 / 0.3) < hz.count ? hz[Int($0 / 0.3)] : last) * $0)) }
+    }
+
+    /// A line is the melody, clearly, and the melody's hue glides to its note's hue, in
+    /// either order; a line that ends on another note moves the hue there.
     @Test(arguments: Melody.Order.allCases)
-    func aSinesPitchClassGivesItsHue(_ order: Melody.Order) throws {
-        // A4 then E5: classes 9 and 4.
-        let a = Self.analyzed(3, Self.sine(440))
-        let e = Self.analyzed(3, Self.sine(659.255))
+    func aLinesNoteGivesItsHue(_ order: Melody.Order) throws {
+        // Ending on A4, then on E5: classes 9 and 4.
+        let a = Self.analyzed(3, Self.line([523.25, 587.33, 698.46, 523.25, 587.33], last: 440))
+        let e = Self.analyzed(3, Self.line([392, 349.23, 392, 493.88, 392], last: 659.255))
         var melody = Melody()
         for features in a {
             _ = melody.step(
@@ -84,21 +89,20 @@ import Testing
         var random = SeededRandom(seed: 9)
         let noise = Self.analyzed(120) { _ in 0.3 * (2 * random.next() - 1) }
         let used = Self.melodyFrames(
-            {
-                DirectorTests.ambient($0).with(pitchClasses: noise[Int($0 * Self.fps)].pitchClasses)
-            },
+            { DirectorTests.ambient($0).with(melody: noise[Int($0 * Self.fps)].melody) },
             seconds: 120, perHour: Tune.melodyColor.range.upperBound)
         #expect(!used.contains(true))
         #expect(noise.allSatisfy { Melody.standing($0.pitchClasses).confidence < Melody.clear })
+        #expect(noise.allSatisfy { $0.melody.confidence < Melody.clear })
     }
 
-    /// A note held all through brings the palette in, and no more often than asked: at most
-    /// once in each stretch the rate allows, and never at 0.
+    /// A clear melody all through, G4, as the analysis gives it.
+    static let held = MelodyReading(key: 67, confidence: 0.9)
+
+    /// A melody heard all through brings the palette in, and no more often than asked: at
+    /// most once in each stretch the rate allows, and never at 0.
     @Test func theMelodyPaletteComesNoMoreOftenThanAsked() {
-        var held = SIMD16<Float>.zero
-        held[7] = 0.8
-        for index in 0..<12 where index != 7 { held[index] = 0.2 / 11 }
-        let note = { (seconds: Double) in DirectorTests.ambient(seconds).with(pitchClasses: held) }
+        let note = { (seconds: Double) in DirectorTests.ambient(seconds).with(melody: Self.held) }
         let seconds = 1800.0
         let used = Self.melodyFrames(note, seconds: seconds, perHour: 6)
         let entries = Self.entries(used)
@@ -110,9 +114,6 @@ import Testing
     /// panel fixes the palette, the melody takes no turn, so it comes in once the palette is
     /// the director's again.
     @Test func aNewTrackStartsTheMelodyOverAndAFixedPaletteTakesNoTurn() {
-        var held = SIMD16<Float>.zero
-        held[7] = 0.8
-        for index in 0..<12 where index != 7 { held[index] = 0.2 / 11 }
         var base = TuningValues()
         base[.melodyColor] = 1
         var director = Director(seed: 3)
@@ -121,7 +122,7 @@ import Testing
         func run(_ seconds: Double, until done: (Director) -> Bool = { _ in false }) {
             for _ in 0..<Int(seconds * Self.fps) {
                 let features = shaping.features(
-                    live: DirectorTests.ambient(time).with(pitchClasses: held), mode: .live,
+                    live: DirectorTests.ambient(time).with(melody: Self.held), mode: .live,
                     smoothingSeconds: 0.3, dt: 1 / Self.fps)
                 time += 1 / Self.fps
                 _ = director.step(
@@ -285,10 +286,10 @@ import Testing
 }
 
 extension LiveFeatures {
-    /// These features with `pitchClasses`.
-    func with(pitchClasses: SIMD16<Float>) -> LiveFeatures {
+    /// These features with `melody`.
+    func with(melody: MelodyReading) -> LiveFeatures {
         var made = self
-        made.pitchClasses = pitchClasses
+        made.melody = melody
         return made
     }
 }

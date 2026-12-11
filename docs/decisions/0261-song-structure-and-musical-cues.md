@@ -80,3 +80,35 @@ them to `Visualizer`.
 - Part 2 will widen the needed fields to `package`/`public` and wire chorus recall, pre-drop rest
   condensation, peak-stretch showcase fireworks, hi-hat/accent reactions, acid sweep morphing, and
   persistent synth motif orbs in `Visualizer`.
+
+## Amended 2026-12-10: the trackers rebuilt (99v-b)
+
+Read from the code, Part 1's trackers weren't what Part 2 assumes: `Melody` was the strongest
+of 12 folded pitch classes, so a drone held it; the motif tracker found no cycle; its acid
+sweep was any prominent partial; `AccentTracker` found no pattern. Each is rebuilt in its own
+file in `Analysis`, as a value type that takes one hop's spectrum and holds its own state, so
+the same code runs live in `LiveAnalyzer` and offline over a whole file through `TrackerRun`,
+which 99v0c's deep map calls. Each reading carries a confidence; none is wired to the
+director here (99v-c does that).
+
+### The melody (`MelodyTracker`, `HarmonicSalience`)
+
+- **Salience by harmonic summation** (Salamon and Gómez 2011) from the struck notes'
+  4096-point spectrum, which `StruckNotes` now hands on after each hop: the 30 strongest peaks
+  within 40 dB of the loudest, each placed by a parabola, each standing 10 dB over the bins 3
+  to 6 away (noise's peaks don't, a held partial does), summed with 8 harmonics weighted 0.8
+  each into 10-cent bins from 55 Hz to 1.76 kHz. The equal-loudness weighting is the
+  A-weighting, the standard inverse of the 40-phon contour: −30 dB at 55 Hz, −11 dB at 220 Hz,
+  so the bass sinks under the tune without a band split.
+- **What holds still sinks.** Each bin's mean, over the time so far up to 20 s and never under
+  2 s, is taken off, and a contour held within 60 cents for more than 2 s (four beats at 120;
+  the tracker has no beat) fades out over 2 s more.
+- **Contours** join the residual's peaks within 80 cents from hop to hop and end after a
+  100 ms gap; the melody is the strongest contour times its motion, kept unless another beats
+  it by a fifth.
+- **The confidence** is the contour's share of the hop's residual salience (0.06 to 0.18,
+  a clean lead reads about 0.2 since its own sub-octaves take the rest), times its motion,
+  times its continuity (how much of the last 0.3 s a contour at least 70 ms old led).
+- **`Melody` reads it**: its note is the tracker's pitch class and its confidence the
+  tracker's, so the melody palette follows a tune and never a drone. `Melody.standing`, the old
+  pitch-class reading, stays for `ElementLayers` until 99v-c moves it.

@@ -90,6 +90,9 @@ final class StruckNotes {
     /// fills the window, and its strength at its peak, for the track harness; nil keeps none.
     var heard: [(seconds: Double, key: Int, strength: Float)]?
     private var hops = 0
+    /// Hears each hop's power spectrum after the notes have, for the trackers that read the
+    /// same spectrum (ADR 0261).
+    var afterHop: ((_ power: UnsafeBufferPointer<Float>, _ fullScalePower: Float) -> Void)?
 
     init() {
         candidates.reserveCapacity(64)
@@ -251,6 +254,9 @@ final class StruckNotes {
         let pace = Self.smooth(rate, Self.rate.rise) * (1 - Self.smooth(rate, Self.rate.fall))
         let target = pace * Self.smooth(decaying, Self.decaying) * Self.smooth(tuning, Self.tuning)
         confidence += (target - confidence) * (1 - keep)
+        if let afterHop {
+            power.withUnsafeBufferPointer { afterHop($0, fft.fullScalePower) }
+        }
     }
 
     /// A note struck an octave or a twelfth over a key still ringing barely rises at its

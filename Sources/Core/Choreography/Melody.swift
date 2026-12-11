@@ -1,8 +1,9 @@
 import Analysis
 
-/// Melody to color (ADR 0250): the strongest of the analysis's 12 pitch classes is the note,
-/// and how far it stands above the rest the confidence. The note, eased so a run glides, is a
-/// hue for the melody palette's saturated streaks and tracers. The palette is in play only
+/// Melody to color (ADR 0250): the analysis's melody, by harmonic-summation salience (ADR
+/// 0261), gives the note, its pitch class, and the confidence, so a drone, which the tracker
+/// gives no confidence, never leads. The note, eased so a run glides, is a hue for the melody
+/// palette's saturated streaks and tracers. The palette is in play only
 /// sometimes: once the confidence has held high for `enterSeconds`, no sooner after the last
 /// time than the rate allows, and it is left once the confidence has stayed low for
 /// `leaveSeconds` or it has been in play for `longestSeconds`. Values in, values out.
@@ -38,8 +39,10 @@ package struct Melody {
     /// The hue's ease follows a new note only this clear, so noise leaves it where it was.
     static let followed: Float = 0.2
 
-    /// The strongest class now, 0 for C to 11 for B, nil with nothing heard.
+    /// The melody's pitch class now, 0 for C to 11 for B, nil with nothing heard.
     package private(set) var note: Int?
+    /// The melody's pitch now as a fractional MIDI key, 0 with nothing heard.
+    package private(set) var key: Float = 0
     /// 0 to 1, eased.
     package private(set) var confidence: Float = 0
     /// The hue, 0 to 1 around the wheel, eased toward the note's.
@@ -54,8 +57,9 @@ package struct Melody {
         Float(order == .fifths ? note * 7 % 12 : note) / 12
     }
 
-    /// The confidence a set of pitch classes gives, before easing: how far the strongest
-    /// stands above the mean of the other eleven.
+    /// The confidence a set of pitch classes gives: how far the strongest stands above the
+    /// mean of the other eleven. A held chord's root reads as clear here, which is why the
+    /// melody comes from the analysis's tracker instead.
     package static func standing(_ classes: SIMD16<Float>) -> (note: Int?, confidence: Float) {
         var strongest = 0
         var total: Float = 0
@@ -76,9 +80,9 @@ package struct Melody {
     package mutating func step(
         _ features: LiveFeatures, dt: Float, order: Order, inUse: Bool, perHour: Float
     ) -> Change? {
-        let heard =
-            features.isTapped ? Self.standing(features.pitchClasses) : (note: nil, confidence: 0)
-        note = heard.note
+        let heard = features.isTapped ? features.melody : .none
+        note = heard.pitchClass
+        key = heard.key
         confidence += (heard.confidence - confidence) * SongCues.share(dt, Self.confidenceSeconds)
         if let note, heard.confidence >= Self.followed {
             // Along the shorter way around the wheel.

@@ -45,6 +45,8 @@ public struct LiveFeatures: Sendable, Equatable {
     public var accents: AccentFeatures = .zero
     /// Live acid filter-sweep and persistent synth motif features.
     public var synth: SynthFeatures = .zero
+    /// The melody by harmonic-summation salience, with its confidence (ADR 0261).
+    package var melody: MelodyReading = .none
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,
@@ -113,6 +115,7 @@ package final class LiveAnalyzer {
     let vocalDetector = VocalDetector()
     let accentTracker = AccentTracker()
     let synthMotifTracker = SynthMotifTracker()
+    private var melodyTracker = MelodyTracker(rateHz: 44_100)
     private var window = [Float](repeating: 0, count: points)
     private var leftWindow = [Float](repeating: 0, count: points)
     private var rightWindow = [Float](repeating: 0, count: points)
@@ -161,7 +164,12 @@ package final class LiveAnalyzer {
     /// Each group's spectral flux in the last hop, which says how hard an onset hit.
     private(set) var flux = SIMD3<Float>.zero
 
-    package init() {}
+    package init() {
+        struckNotes.afterHop = { [unowned self] power, fullScalePower in
+            features.melody = melodyTracker.advance(
+                spectrum: power, fullScalePower: fullScalePower)
+        }
+    }
 
     /// Adds mono `samples` at `sampleRateHz`. A new rate starts over.
     package func add(_ samples: UnsafeBufferPointer<Float>, sampleRateHz: Double) {
@@ -318,6 +326,7 @@ package final class LiveAnalyzer {
         }
         self.binHz = binHz
         struckNotes.configure(rate)
+        melodyTracker = MelodyTracker(rateHz: rate)
         vocalDetector.configure(
             sampleRateHz: rate, fftPoints: Self.points, hopSamples: Self.hopSamples)
         accentTracker.configure(

@@ -37,29 +37,45 @@ final class TrackFeatures {
 
     /// The features once the file up to `seconds` has played; nil past its end.
     func features(through seconds: Double) throws -> LiveFeatures? {
-        var need = Int(seconds * rateHz) - fed
+        let reached = try feed(Int(seconds * rateHz) - fed) { mono, rateHz in
+            analyzer.add(mono, sampleRateHz: rateHz)
+        }
+        return reached ? analyzer.features : nil
+    }
+
+    /// The rest of the file, as the tap's mono samples, to `each` with their rate, and not
+    /// to the analyzer.
+    func readMono(_ each: (UnsafeBufferPointer<Float>, Double) -> Void) throws {
+        while try feed(Self.readFrames, each) {}
+    }
+
+    /// The next `frames` of the file as mono to `each`; false at its end.
+    private func feed(
+        _ frames: Int, _ each: (UnsafeBufferPointer<Float>, Double) -> Void
+    ) throws -> Bool {
+        var need = frames
         while need > 0 {
             let frames = min(need, Self.readFrames)
             let got = try interleaved.withUnsafeMutableBytes {
                 try Int(decoder.read(into: $0.baseAddress!, frames: UInt32(frames)))
             }
-            if got == 0 { return nil }
+            if got == 0 { return false }
             if let decimator {
                 interleaved.withUnsafeBytes { bytes in
                     decimator.add(bytes.baseAddress!, frames: got, at: UInt64(fed)) { mono, _ in
-                        analyzer.add(mono, sampleRateHz: decimator.outputRateHz)
+                        each(mono, decimator.outputRateHz)
                     }
                 }
             } else {
                 Self.mixDown(interleaved, channels: channels, frames: got, into: &mono)
                 mono.withUnsafeBufferPointer {
-                    analyzer.add(UnsafeBufferPointer(rebasing: $0[..<got]), sampleRateHz: rateHz)
+                    each(UnsafeBufferPointer(rebasing: $0[..<got]), rateHz)
                 }
             }
             fed += got
             need -= got
         }
-        return analyzer.features
+        return true
     }
 
     /// The channels' mean of the first `frames` frames of `interleaved` into `mono`, with vDSP:
