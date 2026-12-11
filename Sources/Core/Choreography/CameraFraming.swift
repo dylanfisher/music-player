@@ -145,8 +145,9 @@ extension Formation {
             // Face-on, down the axis: the nodal lines are a figure in the plate's plane.
             CameraFraming(axisAlignment: 0.9)
         case .waveTerrain, .landscape:
-            // Side-on and a little above, to see the rows' ridgelines.
-            CameraFraming(axisAlignment: -0.8, elevation: 0.35, elevationWeight: 0.5)
+            // A third of the way up from the plane: side-on, the rings' ridgelines lie on one
+            // another.
+            CameraFraming(axisAlignment: 0.8, axisAngle: 1.0)
         case .attractor, .subFlocks:
             CameraFraming(distanceScale: 1.1)
         case .nova:
@@ -225,9 +226,10 @@ extension Formation {
             // Face-on is the figure; a view off the axis foreshortens it.
             [ShapeView(offAxis: 0, faceOn: true), ShapeView(offAxis: 0.55, distance: 1.1)]
         case .waveTerrain, .landscape:
-            // Side-on shows the ridgelines, which the waves move, so it needs the orbit.
+            // Low over the plane shows the ridgelines, which the waves move, so it needs the
+            // orbit.
             [
-                ShapeView(offAxis: .pi / 2, orbits: true),
+                ShapeView(offAxis: 1.0, orbits: true),
                 ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.1),
             ]
         case .attractor, .subFlocks:

@@ -644,7 +644,7 @@ enum FlockShaders {
             // Cohesion where the flock is sparser than it settles at, separation where denser;
             // a particle held to a shape gives up its separation as the shape comes in, since
             // a thin shape can't hold the density the flock settles at.
-            ShapeHold hold = shapeHold(p, identity, u);
+            ShapeHold hold = shapeHold(p, v, identity, u);
             float pull = crowding > 0.0 ? u.steer.y : u.flock.x * (1.0 - hold.bound * u.shapeLook.x);
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
@@ -814,6 +814,7 @@ enum FlockShaders {
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x;
+            top = max(top, hold.top);
 
             float speed = length(v);
             bool soft = u.limits.y > 0.5;
@@ -834,6 +835,8 @@ enum FlockShaders {
             else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
                                                           : float3(0, 0, floorSpeed);
             p += v * dt;
+            // A stream that re-entered moves its last position too, so nothing draws the jump.
+            if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, before.w);
             // A hit at the top speeds can carry a particle several units in a step, past the
             // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
             // the speed along it.

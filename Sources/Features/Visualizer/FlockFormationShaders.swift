@@ -33,13 +33,18 @@ enum FlockFormationShaders {
             return t;
         }
 
-        // How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
+        \(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
         // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
         // radius, `u.shapeParams` the phase, twist, pump and spin the music moves. `normal`
         // takes the shape's unit normal at the place, outward where the shape has an outside.
-        static float3 shapeDelta(uint kind, float variant, float3 p, float4 h, float3 a,
-                                 float3 b, float3 c, constant FlockUniforms &u,
-                                 thread float3 &normal) {
+        // The audio-reactive kinds, 8 and up, go to `shapeMusicDelta` with the velocity `v`,
+        // and `top` takes the speed they need.
+        static float3 shapeDelta(uint kind, float variant, float3 p, float3 v, float4 h,
+                                 float3 a, float3 b, float3 c, constant FlockUniforms &u,
+                                 thread float3 &normal, thread float &top) {
+            if (kind >= 8u) {
+                return shapeMusicDelta(kind, variant, p, v, h, a, b, c, u, normal, top);
+            }
             float R = u.shapeWeights.z;
             float4 P = u.shapeParams;
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
@@ -138,6 +143,8 @@ enum FlockFormationShaders {
             float light;
             // The shape's normal at the particle's place, for its light.
             float3 normal;
+            // The speed a flow needs past the flock's top speed, 0 for none.
+            float top;
         };
 
         // How much of the fade a particle's own switch from one shape to the other takes.
@@ -154,8 +161,8 @@ enum FlockFormationShaders {
         // own moment as the weights trade, mostly by its place along the shape's own parameter
         // and a little by its own number, so one shape wipes away while the other wipes in,
         // where two springs would hold it at their mean, a blob between the two.
-        static ShapeHold shapeHold(float3 p, uint id, constant FlockUniforms &u) {
-            ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0)};
+        static ShapeHold shapeHold(float3 p, float3 v, uint id, constant FlockUniforms &u) {
+            ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0};
             float2 weights = u.shapeWeights.xy;
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
             if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
@@ -176,13 +183,14 @@ enum FlockFormationShaders {
             float3 normal = float3(0.0);
             if (second < 1.0) {
                 hold.pull += total * (1.0 - second) * shapeDelta(uint(u.shapeKinds.x + 0.5),
-                                                                 u.shapeKinds.y, p, h, a, b, c, u,
-                                                                 normal);
+                                                                 u.shapeKinds.y, p, v, h, a, b, c,
+                                                                 u, normal, hold.top);
                 hold.normal = normal;
             }
             if (second > 0.0) {
                 hold.pull += total * second * shapeDelta(uint(u.shapeKinds.z + 0.5),
-                                                         u.shapeKinds.w, p, h, a, b, c, u, normal);
+                                                         u.shapeKinds.w, p, v, h, a, b, c, u,
+                                                         normal, hold.top);
                 hold.normal = second < 0.5 ? hold.normal : normal;
             }
             hold.bound = 1.0;

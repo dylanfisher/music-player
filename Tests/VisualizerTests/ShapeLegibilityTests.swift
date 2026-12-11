@@ -108,6 +108,12 @@ import simd
         let (a, b, c) = frame(step)
         let point = SIMD3(position.x, position.y, position.z)
         let local = SIMD3(simd_dot(point, a), simd_dot(point, b), simd_dot(point, c))
+        if kind.rawValue >= ShapeKind.cymatics.rawValue {
+            let wanted =
+                FlockMusicShapeTests.place(kind, variant: variant, id: UInt32(id), step: step)
+                ?? local
+            return wanted.x * a + wanted.y * b + wanted.z * c
+        }
         let wanted = FlockShapeTests.target(
             kind, variant: variant, id: UInt32(id), local: local, r: step.shapeWeights.z,
             params: step.shapeParams, spacing: step.fold.w)
@@ -163,12 +169,14 @@ import simd
         return inside
     }
 
-    /// What `target` shows of the shape `renderer` last stepped, the first Shape Share of the
-    /// particles, by identity, on it.
+    /// What `target` shows of the shape `renderer` last stepped, or `stepped` with the
+    /// uniforms a test changed, the first Shape Share of the particles, by identity, on it,
+    /// measured against `silhouette` where its places don't draw it.
     static func measure(
-        _ renderer: FlockRenderer, _ target: MTLTexture, name: String
+        _ renderer: FlockRenderer, _ target: MTLTexture, name: String,
+        silhouette: [SIMD3<Float>]? = nil, step stepped: FlockUniforms? = nil
     ) throws -> Seen {
-        let step = try #require(renderer.lastStep)
+        let step = try #require(stepped ?? renderer.lastStep)
         let (width, height) = (target.width, target.height)
         let kind = try #require(ShapeKind(rawValue: Int(step.shapeKinds.x + 0.5)))
         let positions = try renderer.readPositions()
@@ -177,9 +185,11 @@ import simd
         let vp = step.viewProjection
         let held = step.shapeWeights.w * Float(positions.count)
         let ids = positions.indices.filter { Float($0) < held }
-        let places = ids.map {
-            place(kind, variant: step.shapeKinds.y, id: $0, at: positions[$0], step: step)
-        }
+        let places =
+            silhouette
+            ?? ids.map {
+                place(kind, variant: step.shapeKinds.y, id: $0, at: positions[$0], step: step)
+            }
         let shape = mask(places, vp, grow: 1, width: width, height: height)
         let wide = mask(places, vp, grow: 3, width: width, height: height)
         let gaps = holes(of: wide, width: width, height: height)

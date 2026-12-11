@@ -19,7 +19,7 @@ package enum ShapeKind: Int {
         case .torus: 0.098
         case .mobius: 0.074
         case .tunnel: 1
-        case .cymatics: 0.06
+        case .cymatics: 0.1
         case .waveTerrain: 0.2
         case .landscape: 0.2
         case .attractor: 0.06
