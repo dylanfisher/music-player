@@ -14,6 +14,18 @@ final class GridSplat {
     /// weight, four values a cell each. Apart, a dense cell's momentum and its species take
     /// their atomics on cache lines of their own.
     static let planes = 2
+    /// What the density grid's shift adds a step: the three-dimensional golden ratio's powers,
+    /// whose fractions cover the cell evenly in any run of steps. Held still, the grid holds a
+    /// dense slow crowd in a lattice of knots on its cells, since a particle's count moves to
+    /// the next cell only at a face and its separation sees nothing finer (ADR 0277).
+    static let shiftStep = SIMD4<Float>(0.819_172_5, 0.671_043_6, 0.549_700_5, 0)
+
+    /// The grid's next shift after `shift`, in cells.
+    static func shifted(_ shift: SIMD4<Float>) -> SIMD4<Float> {
+        var next = shift + shiftStep
+        next -= next.rounded(.down)
+        return next
+    }
 
     /// The splat's two compute pipelines, cached per device in `FlockPipelines`. Metal compute
     /// pipeline states are immutable once created.
@@ -108,7 +120,7 @@ extension GridSplat {
             int4 species = int4(0);
             if (id < uint(u.grid.w)) {
                 float4 stored = positions[id];
-                float3 cell = round(cellOf(stored.xyz, u));
+                float3 cell = round(densityCellOf(stored.xyz, u));
                 if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
                     float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;
                     pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);

@@ -67,6 +67,14 @@ struct SwarmHarness {
                                  uint id [[thread_position_in_grid]]) {
             out[id] = speciesOf(random01(id * 7919u + 13u), u);
         }
+
+        kernel void probeDensity(constant FlockUniforms &u [[buffer(0)]],
+                                 constant float4 *points [[buffer(1)]],
+                                 texture3d<float, access::sample> grid [[texture(0)]],
+                                 device float4 *out [[buffer(2)]],
+                                 uint id [[thread_position_in_grid]]) {
+            out[id] = densityAt(points[id].xyz, grid, u);
+        }
         """
 
     init() throws {
@@ -688,6 +696,72 @@ struct SwarmHarness {
         let share120 = at120.outside / at120.inside
         #expect(share60 > 0.01, "it spreads: \(at60)")
         #expect(abs(share120 / share60 - 1) < 0.2, "60 Hz \(at60), 120 Hz \(at120)")
+    }
+
+    /// The slime, which keeps its grid's place, gathers where the moved density grid's
+    /// density lies: a dense cell of the density grid moved 0.7 of a cell along each axis lies
+    /// over the slime's cells 0.7 lower, so its slime is the cell below's on each axis. Read
+    /// at its own cell's index, the slime gathers a step up the diagonal, and the flock that
+    /// follows it creeps that way.
+    @Test func theSlimeGathersWhereTheMovedGridsDensityLies() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.wave = SIMD4(0, 0, 1, exp(-uniforms.motion.x))
+        uniforms.waveGrid = SIMD4(1, 0, 1, 0)
+        uniforms.steer.z = 2
+        uniforms.orbShape.z = 0
+        uniforms.gridShift = SIMD4(0.7, 0.7, 0.7, 0)
+        var most = (cell: SIMD3<Int>.zero, slime: Float(0))
+        _ = try stepWaves(
+            harness, uniforms: uniforms, steps: 20,
+            density: { x, y, z in x == 30 && y == 30 && z == 30 ? 2 : 0 },
+            orb: SwarmHarness.orb(),
+            each: { step, state in
+                guard step == 19 else { return }
+                for z in 27...33 {
+                    for y in 27...33 {
+                        for x in 27...33 where state(x, y, z).z > most.slime {
+                            most = (SIMD3(x, y, z), state(x, y, z).z)
+                        }
+                    }
+                }
+            })
+        #expect(most.cell == SIMD3(29, 29, 29), "the slime is most at \(most)")
+    }
+
+    /// The occupancy counts a cell of the moved density grid where it lies: a dense cell whose
+    /// index's center lies outside the sphere, but whose place, 0.7 of a cell lower along x,
+    /// lies inside it, counts.
+    @Test func theOccupancyCountsACellOfTheMovedGridWhereItLies() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.gridShift = SIMD4(0.7, 0, 0, 0)
+        uniforms.hits.w = 1
+        let atlas = try harness.atlas()
+        harness.fill(atlas) { x, y, z in SIMD4(0, 0, 0, x == 58 && y == 32 && z == 32 ? 2 : 0) }
+        // Between the index's center, 0.828 of the half width out, and its place, 0.806.
+        uniforms.bounds.x = 0.817 * uniforms.grid.z
+        let occupied = try harness.buffer([UInt32(0)])
+        let screen = try harness.buffer([UInt32](repeating: 0, count: OccupancyCount.screenCells))
+        let radii = try harness.buffer([UInt32](repeating: 0, count: OccupancyCount.reachBins))
+        let pipeline = try harness.device.makeComputePipelineState(
+            function: FlockRenderer.function("countOccupied", in: harness.library))
+        let commands = try #require(harness.queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(atlas, index: 0)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+        encoder.setBuffer(occupied, offset: 0, index: 1)
+        encoder.setBuffer(screen, offset: 0, index: 2)
+        encoder.setBuffer(radii, offset: 0, index: 3)
+        encoder.dispatchThreads(
+            MTLSize(width: atlas.width, height: atlas.height, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 16, height: 16, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let count = occupied.contents().load(as: UInt32.self)
+        #expect(count == 1, "\(count) cells counted")
     }
 
     @Test func aSpeciesChasesTheOneAheadAndFleesTheOneBehind() throws {

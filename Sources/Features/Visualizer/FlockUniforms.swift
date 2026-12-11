@@ -148,6 +148,9 @@ struct FlockUniforms {
     /// The dense cells: x how hard one swims off, y how far it branches, z how hard it
     /// bursts, w the density it escapes at, in the settling density.
     var cells = SIMD4<Float>.zero
+    /// xyz: how far the density grid is moved along each axis this step, in cells, 0 to 1
+    /// (`GridSplat.shiftStep`); w unused.
+    var gridShift = SIMD4<Float>.zero
     /// Planetary gravity: x its weight, y the rings' spacing in orb radii, z how hard the disk
     /// flattens, w how hard the rings pull.
     var orbit = SIMD4<Float>.zero

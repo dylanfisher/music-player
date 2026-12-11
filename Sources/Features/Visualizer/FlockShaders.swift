@@ -55,6 +55,7 @@ enum FlockShaders {
             float4 wave;
             float4 waveGrid;
             float4 cells;
+            float4 gridShift;
             float4 orbit;
             float4 species;
             float4 speciesBand;
@@ -180,6 +181,17 @@ enum FlockShaders {
             return gridSlices(clamp(cellOf(p, u), 0.0, u.grid.x - 1.0), 0.0, grid, u);
         }
 
+        // A point's cell in the density grid, which moves by u.gridShift a step, and that grid,
+        // or one taken from it, at a point.
+        static float3 densityCellOf(float3 p, constant FlockUniforms &u) {
+            return cellOf(p, u) + u.gridShift.xyz;
+        }
+
+        static float4 densityAt(float3 p, texture3d<float, access::sample> grid,
+                                constant FlockUniforms &u) {
+            return gridSlices(clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0), 0.0, grid, u);
+        }
+
         // The density in a cell, clamped to the grid.
         static float densityIn(int3 cell, texture2d<float, access::read> atlas, int cells,
                                int columns) {
@@ -252,7 +264,8 @@ enum FlockShaders {
             uint columns = uint(u.grid.y);
             float3 cell = float3(pixel.x % cells, pixel.y % cells,
                                  pixel.y / cells * columns + pixel.x / cells);
-            float3 center = ((cell + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
+            // The density grid is moved by u.gridShift, so its cell's center lies that far back.
+            float3 center = ((cell - u.gridShift.xyz + 0.5) / u.grid.x * 2.0 - 1.0) * u.grid.z;
             float density = atlas.read(pixel).a;
             float4 clip = u.viewProjection * float4(center, 1.0);
             if (density > 0.0) {
@@ -652,10 +665,10 @@ enum FlockShaders {
                 back = fold.back;
             }
             float3 w = transpose(back) * v;
-            float4 here = gridAt(q, atlas, u);
+            float4 here = densityAt(q, atlas, u);
             float density = here.a;
             float3 mean = here.rgb / max(density, 1e-4);
-            float3 gradient = gridAt(q, field, u).rgb;
+            float3 gradient = densityAt(q, field, u).rgb;
             float settle = u.steer.z;
             float crowding = (settle - density) / max(settle, density);
 
@@ -739,7 +752,7 @@ enum FlockShaders {
                 if (u.orbit.x > 0.0) steered += orbitRoom * gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
-            if (u.stir.x > 0.0) steered += u.stir.x * cross(gridAt(q, curl, u).rgb, w);
+            if (u.stir.x > 0.0) steered += u.stir.x * cross(densityAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered
                 * (1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w);
             acceleration += formationPull(p, pick, u);

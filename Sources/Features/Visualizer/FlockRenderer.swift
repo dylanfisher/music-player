@@ -111,6 +111,8 @@ final class FlockRenderer {
     /// Every how many steps the particles are sorted; 0 for never, for a test.
     var sortSteps = ParticleSort.steps
     private var sinceSort = 0
+    /// The density grid's shift in cells (`FlockUniforms.gridShift`); a redraw keeps it.
+    private(set) var gridShift = SIMD4<Float>.zero
     /// Set when the count drawn changed while sorted, to put the drawn ones first again.
     private var sortDue = false
     let queue: MTLCommandQueue
@@ -693,6 +695,8 @@ final class FlockRenderer {
     /// them and the orbs.
     func encodeStep(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
         encodeOrder(movesPrevious: !(uniforms.motion.x > 0), on: commands)
+        if uniforms.motion.x > 0 { gridShift = GridSplat.shifted(gridShift) }
+        uniforms.gridShift = gridShift
         encodeField(&uniforms, on: commands)
         encodeSteer(&uniforms, on: commands)
         encodeRanks(on: commands)

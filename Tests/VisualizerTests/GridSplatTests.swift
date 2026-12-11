@@ -181,6 +181,8 @@ import Testing
         uniforms.bounds.z = Self.weight
         uniforms.tone.w = Float(Self.stride)
         uniforms.species.y = 3
+        // The grid unmoved, as `expected` lays out the cells.
+        uniforms.gridShift = .zero
         let flock = Self.flock()
         let expected = try Self.expected(flock)
         #expect(expected.atlas.contains { $0 != 0 })
@@ -197,5 +199,102 @@ import Testing
                 }
             }
         }
+    }
+
+    /// The steer pass reads the density where the splat put it: one particle, splatted into
+    /// the moved grid, finds its own cell's density at its position, all of it. A read of the
+    /// grid unmoved would find a share of it across the cells about it.
+    @Test func aParticleReadsTheDensityOfItsOwnCellOnTheMovedGrid() throws {
+        let harness = try SwarmHarness()
+        var uniforms = harness.uniforms()
+        uniforms.grid.w = 1
+        uniforms.bounds.z = Self.weight
+        uniforms.tone.w = 1
+        uniforms.species.y = 0
+        uniforms.gridShift = SIMD4(0.4, 0.7, 0.2, 0)
+        // At the center of a cell of the moved grid.
+        let particle = Particle(
+            cell: SIMD3(20, 30, 40),
+            offset: -SIMD3(uniforms.gridShift.x, uniforms.gridShift.y, uniforms.gridShift.z),
+            velocity: .zero, species: 0, identity: 0)
+        let made = try Self.splat(
+            [particle], renderer: harness.renderer, uniforms: uniforms, species: false)
+        let at = SwarmHarness.pixel(20, 30, 40)
+        let own = made.atlas[(at.y * Self.side + at.x) * 4 + 3]
+        #expect(own > 0, "the splat put the particle in its cell of the moved grid")
+        // The atlas as the steer pass's 3D grid reads it.
+        let grid = try harness.grid()
+        var cells = [SIMD4<Float>](repeating: .zero, count: Self.cells * Self.cells * Self.cells)
+        for z in 0..<Self.cells {
+            for y in 0..<Self.cells {
+                for x in 0..<Self.cells {
+                    let pixel = SwarmHarness.pixel(x, y, z)
+                    let index = (pixel.y * Self.side + pixel.x) * 4
+                    cells[(z * Self.cells + y) * Self.cells + x] = SIMD4(
+                        made.atlas[index], made.atlas[index + 1], made.atlas[index + 2],
+                        made.atlas[index + 3])
+                }
+            }
+        }
+        cells.withUnsafeBytes {
+            grid.replace(
+                region: MTLRegionMake3D(0, 0, 0, Self.cells, Self.cells, Self.cells),
+                mipmapLevel: 0, slice: 0, withBytes: $0.baseAddress!,
+                bytesPerRow: Self.cells * 16, bytesPerImage: Self.cells * Self.cells * 16)
+        }
+        let points = try harness.buffer([Self.position(particle)])
+        let read = try harness.vectors(1, kernel: "probeDensity") { encoder, out in
+            encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(points, offset: 0, index: 1)
+            encoder.setTexture(grid, index: 0)
+            encoder.setBuffer(out, offset: 0, index: 2)
+        }
+        #expect(abs(read[0].w - own) < 0.01 * own, "read \(read[0].w), its cell \(own)")
+    }
+
+    /// A dense slow flock, its crowd denser than it settles at everywhere, holds no lattice on
+    /// the grid: the particles' positions have no more at the period of a cell than at periods
+    /// near it, where held still, the grid packs them into knots, one a cell, and the period
+    /// of a cell has more than three times the others.
+    @Test func aDenseSlowFlockHoldsNoLatticeOnTheGrid() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 32768)
+        var tuning = TuningValues()
+        tuning[.director] = 0
+        tuning.silenceSwarm()
+        tuning[.crowdDensity] = 1
+        tuning[.cohesion] = 1
+        tuning[.topSpeed] = 0.1
+        tuning[.lowestSpeed] = 0.02
+        tuning[.flowStrength] = 0.2
+        renderer.tuning = tuning
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<300 {
+            renderer.encodeStep(features: SwarmRendererTests.quiet, dt: 1 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let positions = try renderer.readPositions()
+        let cellsAUnit = Float(Self.cells) / (2 * FlockSpace.gridHalfWidth)
+        /// The positions' Fourier amplitude at a period of `cells` cells, the mean of the three
+        /// axes', over the particles inside the sphere and a little past it.
+        func amplitude(_ cells: Float) -> Float {
+            var sum = SIMD3<Float>.zero
+            var sines = SIMD3<Float>.zero
+            var count: Float = 0
+            for position in positions {
+                let p = SIMD3(position.x, position.y, position.z)
+                if (p * p).sum() > 1.44 { continue }
+                let phase = (p + FlockSpace.gridHalfWidth) * cellsAUnit / cells * 2 * .pi
+                sum += SIMD3(cos(phase.x), cos(phase.y), cos(phase.z))
+                sines += SIMD3(sin(phase.x), sin(phase.y), sin(phase.z))
+                count += 1
+            }
+            return ((sum * sum + sines * sines).squareRoot() / count).sum() / 3
+        }
+        let near: [Float] = [0.7, 0.8, 0.9, 1.12, 1.25, 1.4]
+        let others = near.map(amplitude).reduce(0, +) / Float(near.count)
+        let grid = amplitude(1)
+        #expect(grid < 2 * others, "at a cell \(grid), near it \(others)")
     }
 }

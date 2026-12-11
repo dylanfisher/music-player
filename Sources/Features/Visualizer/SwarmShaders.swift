@@ -160,7 +160,7 @@ enum SwarmShaders {
         static float3 speciesPull(float3 p, uint species,
                                   texture3d<float, access::sample> forces,
                                   constant FlockUniforms &u) {
-            float3 cell = clamp(cellOf(p, u), 0.0, u.grid.x - 1.0);
+            float3 cell = clamp(densityCellOf(p, u), 0.0, u.grid.x - 1.0);
             return gridSlices(cell, float(species) * u.grid.x, forces, u).rgb;
         }
 
@@ -260,7 +260,10 @@ enum SwarmShaders {
             float4 down = stateIn(cell - int3(0, 1, 0), before, cells, columns, clear);
             float4 near = stateIn(cell + int3(0, 0, 1), before, cells, columns, clear);
             float4 far = stateIn(cell - int3(0, 0, 1), before, cells, columns, clear);
-            float density = atlas.read(pixel).a;
+            // The density grid is moved by u.gridShift and this grid isn't: the density over
+            // this cell is in the moved grid's cell nearest it.
+            float density = densityIn(int3(round(float3(cell) + u.gridShift.xyz)), atlas, cells,
+                                      columns);
             float wave = here.x;
             float rest = here.y;
             float slime = here.z;
