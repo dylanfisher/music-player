@@ -9,7 +9,8 @@
 # and copies each --back path, relative to the copy's .build, to .build/remote/<host>/<path>.
 # Each --send path, relative to .build, goes to the copy's .build first, such as a render lane's
 # cached features (ADR 0273); it holds no music file either.
-# The command's own status is the script's.
+# The command's own status is the script's. The command runs on there apart from the connection,
+# which only fetches its output and status, so a dropped connection neither hangs nor stops it.
 #
 # The copy has no .git, so a command that reads git (scripts/check, scripts/test without
 # arguments) can't run there; `./scripts/test --filter <Suite>` and plain swift commands can.
@@ -33,13 +34,16 @@ if [ $# -lt 2 ]; then
   exit 2
 fi
 host=$1; shift
+# ssh gives up on a host that stops answering for a minute instead of waiting on a dead
+# connection forever.
 ssh=${REMOTE_SSH:-ssh}
+ssh="$ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
 root=${REMOTE_ROOT:-remote-worktrees}
 folder=$root/$(basename "$(pwd)")
 
 # The files to send: what git tracks or would track, as they are in the working tree.
 list=$(mktemp)
-trap 'rm -f "$list"' EXIT
+trap 'rm -f "$list" "$list.out"' EXIT
 git ls-files --cached --others --exclude-standard -z | while IFS= read -r -d '' f; do
   if [ -e "$f" ]; then printf '/%s\n' "$f"; fi
 done >"$list"
@@ -70,9 +74,32 @@ else
   lock='/tmp/music-player-gpu-$( (git -C "$HOME/projects/music-player" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || pwd) | shasum | cut -c1-12).lock'
 fi
 command=$(printf '%q ' "$@")
-status=0
-$ssh "$host" "cd $(printf %q "$folder") && ./scripts/test --gpu-lock \"$lock\" bash -c $(printf %q "$command")" ||
-  status=$?
+# The command runs apart from the connection, its output and status in files the copy's .build
+# keeps, and short connections fetch them every few seconds: on 2026-12-11 the network dropped
+# connections to mbp2021 within a minute, which left ssh waiting forever on a finished run, or
+# took the run down with it. So ^C here leaves the command running there.
+run=.build/remote-run
+$ssh "$host" "cd $(printf %q "$folder") && mkdir -p .build && rm -f $run.log $run.status &&
+  nohup bash -c 'bash ./scripts/test --gpu-lock \"\$1\" bash -c \"\$2\" >$run.log 2>&1; echo \$? >$run.status' _ \"$lock\" $(printf %q "$command") \
+  </dev/null >/dev/null 2>&1 &"
+shown=0 failures=0 status=
+while [ -z "$status" ]; do
+  sleep "${REMOTE_POLL_SECONDS:-5}"
+  # The status first, so the output fetched after it is all there is.
+  if done=$($ssh "$host" "cat $(printf %q "$folder/$run.status") 2>/dev/null || echo running") &&
+    $ssh "$host" "tail -c +$((shown + 1)) $(printf %q "$folder/$run.log")" >"$list.out"; then
+    failures=0
+    cat "$list.out"
+    shown=$((shown + $(wc -c <"$list.out")))
+    if [ "$done" != running ]; then status=$done; fi
+  else
+    failures=$((failures + 1))
+    if [ "$failures" -ge 60 ]; then
+      echo "remote: couldn't reach $host 60 times running; the command may go on there: $folder/$run.log" >&2
+      status=255
+    fi
+  fi
+done
 
 for back in ${backs[@]+"${backs[@]}"}; do
   mkdir -p ".build/remote/$host/$(dirname "$back")"

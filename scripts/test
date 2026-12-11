@@ -191,9 +191,10 @@ gpu_lock_path() {
 }
 
 # acquire_gpu_lock <lockdir> [label] — takes an atomic directory lock, clearing it if its owner
-# exited, so a killed run doesn't hold it.
+# exited, so a killed run doesn't hold it. It says which process holds it, and gives up after
+# TEST_GPU_LOCK_SECONDS (default an hour): an orphaned run left asleep holds it as long as it lives.
 acquire_gpu_lock() {
-  local lock=$1 label=${2:-GPU} waited=0 owner
+  local lock=$1 label=${2:-GPU} waited=0 owner=
   while ! mkdir "$lock" 2>/dev/null; do
     if [ -f "$lock/pid" ]; then
       owner=$(cat "$lock/pid" 2>/dev/null || true)
@@ -202,8 +203,14 @@ acquire_gpu_lock() {
         continue
       fi
     fi
-    if [ "$waited" = 0 ]; then echo "… $label: waiting for another run's GPU tests ($lock)"; fi
-    waited=1
+    if [ "$waited" = 0 ]; then
+      echo "… $label: waiting for another run's GPU tests ($lock, held by ${owner:-a process not yet named}: $(ps -o command= -p "${owner:-0}" 2>/dev/null || true))"
+    fi
+    if [ "$waited" -ge "${TEST_GPU_LOCK_SECONDS:-3600}" ]; then
+      echo "✘ $label: gave up after $waited s waiting for the GPU lock $lock, held by process ${owner:-unknown}: stop it if it's stuck" >&2
+      exit 1
+    fi
+    waited=$((waited + 1))
     sleep 1
   done
   printf '%s\n' "$$" >"$lock/pid"

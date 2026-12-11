@@ -2,7 +2,8 @@
 # Checks scripts/remote on a stand-in host, localhost: it syncs the checkout without .git or
 # .build, removes what the checkout no longer has but keeps the host's .build, runs a command
 # with its env under the lock and passes on its status, copies a --back path home, and refuses
-# to send a music file. With no key login to localhost, a stand-in ssh runs each command here.
+# to send a music file, and tells ssh to give up on a host that stops answering. With no key
+# login to localhost, a stand-in ssh runs each command here.
 # ./scripts/check runs it.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -18,9 +19,9 @@ fail() {
   problems=$((problems + 1))
 }
 
-export REMOTE_ROOT=$root REMOTE_GPU_LOCK=$root/gpu.lock
+export REMOTE_ROOT=$root REMOTE_GPU_LOCK=$root/gpu.lock REMOTE_POLL_SECONDS=0.2
 if ! ssh -o BatchMode=yes -o ConnectTimeout=5 localhost true 2>/dev/null; then
-  printf '#!/usr/bin/env bash\n# A stand-in ssh: drops the host and runs the rest here.\nshift\nexec bash -c "$*"\n' \
+  printf '#!/usr/bin/env bash\n# A stand-in ssh: drops its options and the host and runs the rest here.\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec bash -c "$*"\n' \
     >"$root/ssh"
   chmod +x "$root/ssh"
   export REMOTE_SSH=$root/ssh
@@ -48,6 +49,13 @@ out=$(./scripts/remote --back out/said.txt localhost \
 status=$?
 [ "$status" = 3 ] || fail "a command's status 3 came back as $status"
 
+# ssh is told to give up on a host that stops answering, not to wait on a dead connection.
+printf '#!/usr/bin/env bash\necho "$*" >>"%s/ssh-args"\nexec %s "$@"\n' "$root" "${REMOTE_SSH:-ssh}" >"$root/record-ssh"
+chmod +x "$root/record-ssh"
+REMOTE_SSH=$root/record-ssh ./scripts/remote localhost true >/dev/null 2>&1 || fail "a recorded run failed"
+grep -q 'ServerAliveInterval' "$root/ssh-args" 2>/dev/null ||
+  fail "ssh ran without a keepalive: $(head -1 "$root/ssh-args" 2>/dev/null)"
+
 mkdir -p .build/remote-test-send/lane
 echo features >.build/remote-test-send/lane/t.features
 ./scripts/remote --send remote-test-send/lane localhost true >/dev/null 2>&1 ||
@@ -69,4 +77,4 @@ fi
 [ ! -e "$copy/$planted" ] || fail "the music file reached the host"
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
-echo "remote: syncs, sends, runs under the lock, copies back, refuses music"
+echo "remote: syncs, sends, runs under the lock, copies back, refuses music, keeps ssh alive"

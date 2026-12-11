@@ -43,6 +43,9 @@ takes an atomic `mkdir` lock under `/tmp/music-player-gpu-<hash>.lock` keyed by
 lock directory and removing the directory on exit. If the lock exists and its recorded PID is no
 longer running (`kill -0`), the waiter clears it. A second worktree waits instead of doubling both
 runs' GPU time and risking the 600 s per-target limit ([ADR 0213](0213-a-time-limit-for-each-test-target.md)).
+The waiter names the holder's PID and command, and gives up with an error after
+`TEST_GPU_LOCK_SECONDS` (an hour by default): an orphaned run that sleeps on holds the lock as
+long as it lives, which no `kill -0` can tell from a long one.
 
 **Inner-loop iteration uses `./scripts/test --filter <Suite>`.** `AGENTS.md` directs agents to
 iterate on one suite with `--filter` and run `./scripts/check --changed` at commit.

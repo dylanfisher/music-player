@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks scripts/test's soak-target and GPU-target pickers and its GPU lock: VisualizerTests is
 # picked for both and LogTests for neither, a live holder blocks a second caller until it
-# finishes, and a lock left by an exited PID is cleared. And its load line and busy notice, at a
+# finishes, a caller gives up after TEST_GPU_LOCK_SECONDS naming the holder, and a lock left by an
+# exited PID is cleared. And its load line and busy notice, at a
 # stand-in load, its per-test times, read from a stand-in log, and its GPU budget, against a
 # stand-in figure, which on a busy Mac lets an overrun off outside the full gate, and the run's
 # check of it on a stand-in log folder.
@@ -55,6 +56,20 @@ got=$(paste -sd' ' "$order")
 [ "$got" = "first first-done second" ] || fail "GPU lock did not serialize callers: $got"
 grep -q "waiting for another run's GPU tests" <<<"$out" || fail "waiter did not report waiting: $out"
 [ ! -e "$lock" ] || fail "lock directory was not removed after release"
+
+# A holder that never lets go: the waiter names it and gives up after its bound.
+mkdir "$lock"
+sleep 30 &
+asleep=$!
+printf '%s\n' "$asleep" >"$lock/pid"
+if out=$(TEST_GPU_LOCK_SECONDS=1 ./scripts/test --gpu-lock "$lock" true 2>&1); then
+  fail "a waiter on a holder that never lets go went ahead: $out"
+fi
+grep -q "held by $asleep: sleep 30" <<<"$out" || fail "the waiter didn't name the holder: $out"
+grep -q "gave up after 1 s" <<<"$out" || fail "the waiter didn't say it gave up: $out"
+kill "$asleep"
+wait "$asleep" 2>/dev/null
+rm -rf "$lock"
 
 # A lock whose PID has exited is cleared automatically.
 (exit 0) &
