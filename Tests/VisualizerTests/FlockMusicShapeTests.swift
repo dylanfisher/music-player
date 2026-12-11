@@ -263,6 +263,44 @@ import simd
         }
     }
 
+    /// A cymatics note change, its crossfade over a beat at 120 BPM, moves the held
+    /// particles' mean position under 0.01 R a frame: the wipe takes them a few at a time.
+    /// A soak test: 600 frames, then the 30 of the fade and 30 after.
+    @Test(.soak) func aCymaticsNoteChangeMovesTheFlockSmoothly() throws {
+        var fade: Float = 0
+        let renderer = try FlockShapeTests.live(.cymatics) { renderer in
+            renderer.steerUniforms = { u in
+                let pull = u.shapeWeights.x + u.shapeWeights.y
+                u.shapeKinds = SIMD4(u.shapeKinds.x, 0, u.shapeKinds.x, 5)
+                u.shapeWeights.x = pull * (1 - fade)
+                u.shapeWeights.y = pull * fade
+            }
+        }
+        let step = try #require(renderer.lastStep)
+        let r = step.shapeWeights.z
+        func mean() throws -> SIMD3<Float> {
+            let held = FlockShapeTests.held(try renderer.readPositions(), step)
+            let sum = held.reduce(SIMD3<Float>.zero) { $0 + SIMD3($1.x, $1.y, $1.z) }
+            return sum / Float(held.count)
+        }
+        var last = try mean()
+        var largest: Float = 0
+        for frame in 1...60 {
+            fade = min(Float(frame) / 30, 1)
+            try autoreleasepool {
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let now = try mean()
+            largest = max(largest, simd_length(now - last))
+            last = now
+        }
+        print("CROSSFADE cymatics \(largest / r) R a frame at most")
+        #expect(largest < 0.01 * r, "\(largest / r) R a frame")
+    }
+
     /// Rain falls and a fountain rises and falls, their streams at the speed asked, and the
     /// re-entry keeps the flock in the sphere after 1200 frames. A soak test.
     @Test(.soak, arguments: [Float(0), 1])

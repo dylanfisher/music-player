@@ -171,7 +171,19 @@ import simd
         #expect(falling > 0.8, "\(falling) of the rain's streaks fall along the axis")
     }
 
-    /// The fog figure and white share of `formation` at 2 million particles and 1920 by 1080,
+    /// The share of `pixels` white in every channel, as the corpus tool's luma white share
+    /// counts them (the flat white or pastel cores the critics saw), not a saturated color
+    /// with one channel near white.
+    static func lumaWhiteShare(_ pixels: [Float]) -> Float {
+        var count = 0
+        for index in Swift.stride(from: 0, to: pixels.count, by: 4)
+        where min(pixels[index], pixels[index + 1], pixels[index + 2]) >= LightCeiling.nearWhite {
+            count += 1
+        }
+        return Float(count) / Float(max(pixels.count / 4, 1))
+    }
+
+    /// The fog figure and luma white share of `formation` at 2 million particles and 1920 by 1080,
     /// from its framing camera with the director on, after 8 s of hard or calm music.
     static func fogAndWhite(_ formation: Formation, hard: Bool) throws -> (
         fog: Double, white: Float
@@ -199,7 +211,7 @@ import simd
         }
         let pixels = try made.pixels(of: target)
         let fog = Fog.of(pixels: pixels, width: 1920, height: 1080)
-        let white = FlockTrackTests.whiteShare(pixels)
+        let white = Self.lumaWhiteShare(pixels)
         print(
             String(
                 format: "FOG %@ %@ fog %.3f white %.4f", formation.rawValue,
@@ -215,7 +227,7 @@ import simd
 
     /// Each audio-reactive shape on hard and on calm music, as `fogAndWhite` renders it, but
     /// the ones a hard track never gets on hard: the fog figure stays in the scorecard's band,
-    /// 0 to 0.2, and the frame has no flat white core, its white share no more than the
+    /// 0 to 0.2, and the frame has no flat white core, its luma white share no more than the
     /// sphere's on the same music and 0.02. A soak test: two runs of up to eight renders of
     /// 480 frames at 2 million.
     @Test(.soak, arguments: [true, false])
