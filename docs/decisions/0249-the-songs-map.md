@@ -258,9 +258,12 @@ where the bars aren't sure.
 threshold on power, not a probability (ADR 0274), and reads 0.93 to 1.00 on every corpus track
 with bars but PCB's Delay Offset (0.41), so it only keeps out a track with no bar at all; the
 downbeat's says where the bar starts, which the phrase needs. On the corpus 6 of the 30 tracks
-pass, 6 of the 17 with bars: 06 (0.33), 08 (0.91), 22 (1.00), 23 (0.74), 24 (0.90) and 27
-(1.00). The next are 13 (0.25) and 18 (0.20), then 09 (0.15) and 28 (0.14). The gate holds up
-against the map's own boundaries: on the six that pass, 34% of the first part's section changes
+passed, 6 of the 17 with bars: 06 (0.33), 08 (0.91), 22 (1.00), 23 (0.74), 24 (0.90) and 27
+(1.00). The next were 13 (0.25) and 18 (0.20), then 09 (0.15) and 28 (0.14). Since the
+downbeat also reads where the bar's content turns (ADR 0274), 9 pass: 06 (0.70), 08 (0.92),
+09 (0.80), 14 (0.41), 18 (0.57), 22 (0.75), 24 (0.60), 27 (0.83) and 28 (0.35); 23 (0.11) no
+longer does. The figures below are from the six. The gate held up
+against the map's own boundaries: on the six that passed, 34% of the first part's section changes
 and the deep map's letter changes fall within a beat of the 8-bar phrases and 58% within a bar;
 on the ten with a sure meter and an unsure downbeat, 18% and 46%, against 9% and 28% by chance.
 Live music, and a map whose bars are unsure or absent, keep the old count to the frame: the

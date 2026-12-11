@@ -203,14 +203,36 @@ among them, and on most the fault was a half bar: with a kick on every beat and 
 4, beats 1 and 3 read alike, and chords that change every few bars add too little to the means
 to tell them apart. Some read the wrong one. The evidence that tells them apart is where the
 music changes: each beat's distance between the mean of the bar before it and of the bar after
-it (pitch classes and bands, the bands less their mean), kept only at its peaks, a beat that is
-the largest within half a bar on either side and over the track's mean, as standard deviations
-over it. A part entering, a chord or bass turning, lands on the one; the distance rises and
-falls over a bar around it, so only its peak says which beat. Standardized, it is a fifth
-accent of weight 1, the kick's, read only for the downbeat, not the meter. Its windows vote
-apart from the beats' accents': the agreement is the lesser of the share of windows each alone
-puts on the chosen place, a window where one sets no place apart not counting for it, so two
-kinds of evidence that agree make a downbeat sure and one that outweighs the other doesn't.
+it, kept only at its peaks, a beat that is the largest within half a bar on either side and
+over the track's mean, as standard deviations over it. A part entering or leaving, a chord or
+bass turning, lands on the one; the distance rises and falls over a bar around it, so only its
+peak says which beat, and half a bar is the most that still keeps the peaks of two turns a bar
+apart. The distance is over the pitch classes, each beat's scaled to length 1, and the bands as
+they are, 0 to 1 over 70 dB: two chords that share no note are 1.4 apart, a part 7 dB louder in
+4 of the 16 bands 0.2, so the chords weigh most unless much of the spectrum changes. (The bands
+were first taken less their mean over the track, which cancels between the two equal bars.)
+Standardized, it is a fifth accent of weight 1, the kick's, the accent that marks the one best,
+since a part entering marks it at least as well; it is read only for the downbeat, not the
+meter. Its windows vote apart from the beats' accents': the agreement is the lesser of the
+share of windows each alone puts on the chosen place, a window where one sets no place apart
+not counting for it, so two kinds of evidence that agree make a downbeat sure and one that
+outweighs the other doesn't. The bar's change votes only in a window with at least 2 peaks,
+what 16 bars hold with a part entering or leaving every 8, since one turn may be a fill or a
+stray and would decide the window alone; where no window has 2, it says nothing, adds nothing
+to the accent, and the agreement is the beats' alone, so a clean kick under content that never
+turns keeps the kick's confidence rather than half of it. A NaN in the content makes every
+distance after it NaN, and no peak is kept, so the bar's change says nothing for that track.
+
+**A known limit: a turn every bar off the one.** A riff or chord that turns on beat 3 every bar
+(a loop of four chords, a chord a bar from beat 3), over a kick and snare that tie 1 and 3,
+puts every peak on beat 3, and the downbeat reads beat 3 at 0.5, sure and likely wrong: a turn
+every bar says where the riff starts, not the bar. A rare, larger turn (a part entering or
+leaving) lands on the one more reliably, so the distance was tried over 4 bars on each side,
+which holds a whole loop of one, two or four bars and leaves such a loop no peak. On the hand-
+built riff it read unsure, and a part entering every 8 bars on beat 1 put the downbeat there.
+Over the corpus it was worse: of the nine that passed, only 06, 08, 18, 24 and 27 still did,
+four of them at 0.50 (09 0.19, 14 0.12, 22 0.00, 28 0.00), and none came in. So the span stays
+one bar, and no test asserts the riff's reading: a test of it would assert a wrong downbeat.
 
 On 2026-12-11 over the corpus (the deep-map report, `VISUALIZER_CORPUS_MAP=1 ./scripts/test
 --filter DeepMapCorpusTests`, 14.6 min at load 4 to 50, about 13 min of it mapping 239 min of
@@ -220,15 +242,21 @@ audio from the files in a debug build), the downbeat went (before → after): 01
 → 0.11, 26 0.06 → 0.12, 27 1.00 → 0.83, 28 0.14 → 0.35, 30 0.00 → 0.13. Nine pass the gate where
 six did: 06, 08, 09, 14, 18, 22, 24, 27 and 28; 23 no longer does. The place moved on 01, 10,
 17, 25 and 30, none of which passes, and with it their deep sections (bar-placed units) and
-30's roll. No meter, tempo or first part moved. There is no ground truth file; the check is
-the first part's section starts and the ends of stops, which `SectionFinder` places on the felt
-beat without the bars: over the tracks that pass, 28 of 42 fall on the chosen downbeat (67%,
-against 25% by chance), where the six that passed before held 15 of 27 (56%). On 25 and 30,
+30's roll. No meter, tempo or first part moved. There is no ground truth file, and nothing
+here shows the downbeat is right. The one check is the first part's section starts and the ends
+of stops, which `SectionFinder` places on the felt beat without the bars: over the tracks that
+pass, 28 of 42 fall on the chosen downbeat (67%, against 25% by chance), where the six that
+passed before held 15 of 27 (56%). That isn't independent evidence: a section start is where
+the bands averaged over the seconds before differ most from those after, the same contrast of
+content before and after a beat that the bar's change reads, and a stop's end is a band onset.
+It shows two change detectors agree, not that the one is where they say. The deep sections
+can't be used for it at all: they start at `firstDownbeat`. On 25 and 30,
 whose place moved, 5 of 6 and 5 of 7 now fall on it, against 0 and 1 before; the bar's change
 alone puts its peaks there too, and on 30 the beats' accents tied 1 and 3 (0.27 each). 23
 (Mystery Machine, 170 BPM) is the one sure track it takes out: its accents say beat 1 by a wide
 margin, but its section starts (none of 5 on that beat) and the bar's change (71% of its
-weight a beat later) say otherwise, and it isn't known which is right, so it is unsure. Of
+weight a beat later) say otherwise. Reading it unsure is a judgment: it isn't known which is
+right, and the sections and the bar's change are correlated, not two witnesses. Of
 those that pass, 22 (1 of 5) and 14 (0 of 1) have little support from the sections, but the
 bar's change and the accents agree on them. 13 (0.21) has both kinds agreeing weakly and 2 of
 7 boundaries on its downbeat. 17, 01 and 26 stay unsure: their section starts spread over
@@ -237,6 +265,10 @@ hundred milliseconds late at 135 to 175 BPM, land a beat or more after a change 
 beat 2 on 06 and 27, on beat 4 on 22) and can't judge the beat. The added work is a few multiplications a beat: the bench's deep map read 0.16 s of a
 2.29 s map after, 0.17 and 0.18 s of 2.38 and 2.49 before, at load 4 to 7. A stored map's
 shape doesn't change, so a map stored before keeps its old downbeat until its file changes.
+
+The same day, after the bar's change was made to vote only in a window with 2 peaks or more,
+to say nothing where no window has them, and to take the bands without their mean, the report
+was the same line for line but the timings: no corpus track has a window under 2 peaks.
 
 **Structure** follows Serrà: a self-similarity matrix over bar-synchronous features (chroma,
 the bands less their mean, and the 16th-note rhythm of each group), with novelty from Foote's
