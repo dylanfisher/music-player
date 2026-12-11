@@ -44,6 +44,9 @@ package struct SongPlan {
         var announced: Event?
         /// Whether a phrase of the deep map's began this step (`Phrases`).
         var phrase = false
+        /// A section whose look the position reached this step, where the deep map's bars
+        /// are sure (`sectionLooks`).
+        var sectionLook: Int?
         /// How far into the preparation for the next event the position is, 0 to 1, times
         /// its size.
         package var prepare: Float = 0
@@ -82,6 +85,9 @@ package struct SongPlan {
     package let traits: TrackCharacter.Traits
     /// The deep map's phrases, where its bars are sure; nil where the director counts its own.
     package let phrases: Phrases?
+    /// Where each section's look changes on sure bars: its start, or the deep map's change
+    /// of letter within `snapSeconds` of it, which is the bar the change falls in.
+    let sectionLooks: [Double]?
     /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
     private let sectionStarts: [Double]
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
@@ -122,6 +128,7 @@ package struct SongPlan {
                 : Self.beatOnOrAfter(sections[index].startSeconds, in: grid)
         }
         sectionStarts = aligned
+        sectionLooks = phrases.map { _ in Self.looks(at: aligned, deep: map.deep) }
         events = sections.indices.compactMap { index in
             let section = sections[index]
             let at = Self.beatOnOrAfter(section.startSeconds, in: grid)
@@ -227,6 +234,9 @@ package struct SongPlan {
             if now != section { step.entered = now }
             step.fired = events.last { $0.seconds > reached && $0.seconds <= seconds }
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
+            step.sectionLook = sectionLooks?.indices.last { index in
+                index > 0 && sectionLooks![index] > reached && sectionLooks![index] <= seconds
+            }
             self.reached = seconds
         }
         if let index = events.firstIndex(where: { $0.seconds > seconds }) {

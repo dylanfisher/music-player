@@ -50,4 +50,28 @@ extension SongPlan {
             return index(at: from).map { now > $0 } ?? true
         }
     }
+
+    /// How far a section's look moves to the deep map's change of letter, and how sure the
+    /// letter must be.
+    static let snapSeconds = 4.0
+    static let leastLetter: Float = 0.5
+
+    /// Each section's look time, from its beat-aligned start in `starts`: the nearest change
+    /// of letter in `deep` within `snapSeconds`, sure from `leastLetter`, else the start. The
+    /// deep map's boundary is the bar the change falls in (ADR 0274).
+    static func looks(at starts: [Double], deep: DeepMap?) -> [Double] {
+        guard let deep else { return starts }
+        let changes = deep.sections.indices.dropFirst().filter { index in
+            let (before, after) = (deep.readings[index - 1], deep.readings[index])
+            return (before.letter != after.letter || before.prime != after.prime)
+                && after.letterConfidence >= leastLetter
+        }.map { deep.sections[$0].startSeconds }
+        return starts.enumerated().map { index, start in
+            guard index > 0,
+                let near = changes.min(by: { abs($0 - start) < abs($1 - start) }),
+                abs(near - start) <= snapSeconds
+            else { return start }
+            return near
+        }
+    }
 }

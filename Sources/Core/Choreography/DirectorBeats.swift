@@ -9,6 +9,8 @@ extension Director {
         /// of the clock.
         var began: Bool
         var phrase: Bool
+        /// A phrase's seconds where the deep map's bars are sure, nil where they aren't.
+        var phraseSpan: Float?
         var beat: Float
         /// How long a look's change eases, and how long a look holds within a section.
         var lookEase: Float
@@ -71,12 +73,16 @@ extension Director {
                 ? looks.band.isDue(
                     within: max(phraseSeconds, Float(phraseBeats) * beat), calm: traits.calm)
                 : moment.began
-                    && looks.band.atCap(within: 2 * max(beat, phraseSeconds / Float(phraseBeats))),
+                    && looks.band.atCap(
+                        within: moment.phraseSpan.map { -$0 }
+                            ?? 2 * max(beat, phraseSeconds / Float(phraseBeats))),
             changeLook(.share, over: lookEase, base: base, hidden: takenOver)
         {
             // A stretch at its cap before the next phrase, or the free flock's time out of
             // its aim, on a phrase's downbeat; a phrase longer than the last can bring the
-            // cap first, so on any beat a stretch two beats from it (ADR 0275).
+            // cap first, so on any beat a stretch two beats from it (ADR 0275). On sure bars
+            // the phrases are known and the stretch waits for one, up to a phrase past its
+            // cap where one held the look on its downbeat.
             event = event ?? .look(looks.look.formation)
         } else if planning {
             // A long section changes look within it on a phrase's downbeat, at the pace's

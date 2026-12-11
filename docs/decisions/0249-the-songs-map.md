@@ -272,3 +272,29 @@ flock's band, the gathers and the cuts to 100%, the bursts and the section chang
 map's own times), and the phrase events from 232 to 132, since most tracks' 16 beats were 4
 bars. Over all 30 the looks within a beat of a phrase went from 15% to 29%. Each of the other
 24 tracks' logs is line for line what it was.
+
+## Looks wait for the phrase (99v-a)
+
+On sure bars the free flock's band (ADR 0275) changes the look only on a phrase's downbeat.
+Its phrases are known, so a stretch due before the next one changes on this one, and the
+change two beats before the cap on any beat, kept for a count whose next phrase may run
+longer than the last, isn't needed. A stretch whose downbeat change was held (a look not yet
+shown long enough, a macro-event or field takeover hiding it) waits at most one phrase past its
+cap, then changes on the clock's next beat as before. A calm look's drift waits the same way:
+for a phrase's downbeat, at most a phrase past when it fell due. A takeover's gather and a hard
+track's cut within a section were already on a phrase's downbeat, so the deep map's phrases
+moved them.
+
+A section's look changes at the deep map's change of letter where one, sure from 0.5, lies
+within 4 s of the section's start, since the deep boundary is the bar the change falls in
+(ADR 0274): it can come up to 4 s before the section, which the plan knows ahead. A section
+with none, and every section on bars that aren't sure, changes at its start as before. The
+section's start still opens it for everything else: its log line, the camera and the shapes.
+Nothing else moves to the phrase: a dynamic contrast's change of look answers the music's
+surge where it comes.
+
+On the corpus it changes nothing yet: the six sure tracks' logs are line for line what they
+were with the phrases alone. Their free flock's band already changed on the phrases (100%), no
+calm track has sure bars, and where a deep change of letter is sure it falls on the first
+part's own boundary, since that one kept its place (ADR 0274). The waits are for the tracks to
+come; hand-built maps prove each.

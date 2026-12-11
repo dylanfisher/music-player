@@ -321,7 +321,7 @@ extension DeepMap {
     package struct SectionReading: Sendable, Equatable, Codable {
         package var letter: Int
         package var prime: Bool
-        var letterConfidence: Float
+        package var letterConfidence: Float
         package var rhythm: Rhythm
         /// How far a straight beat is pushed toward triplets, 0 straight to 1, and how sure.
         var swing: Float

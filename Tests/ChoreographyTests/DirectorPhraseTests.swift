@@ -35,13 +35,49 @@ import Testing
             surprise: Data(), head: edge, tail: edge)
     }
 
-    /// `SongPlanTests`' map of hard music, one main part of `duration` seconds at 138 BPM,
-    /// with `deep` made from its grid and sections.
-    static func map(duration: Double, deep: (SongMap) -> DeepMap?) -> SongMap {
-        var map = SongPlanTests.map(
-            duration: duration, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9)])
+    /// `SongPlanTests`' map at 138 BPM in `parts`, one main part by default, of `duration`
+    /// seconds and the character `calm`, with `deep` made from its grid and sections.
+    static func map(
+        duration: Double,
+        _ parts: [SongPlanTests.Part] = [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9)],
+        calm: Float = 0.1, deep: (SongMap) -> DeepMap?
+    ) -> SongMap {
+        var map = SongPlanTests.map(duration: duration, parts, calm: calm)
         map.deep = deep(map)
         return map
+    }
+
+    /// A director planning from `map`, stepped once at `seconds` with the hard music, its
+    /// track's look picked.
+    static func director(_ map: SongMap, seed: UInt32 = 1, at seconds: Double) -> Director {
+        var director = Director()
+        director.startTrack(nil, seed: seed)
+        director.useMap(map)
+        _ = director.step(
+            features: DirectorTests.hard(seconds), occupancy: nil, dt: 0.05, base: TuningValues(),
+            position: seconds)
+        return director
+    }
+
+    /// The seconds of each change of look for `reason` as `director` plays on from `from` to
+    /// `to` at `fps`.
+    static func changes(
+        _ reason: LookDirector.Reason, _ director: inout Director, from: Double, to: Double,
+        fps: Double = 20
+    ) -> [Double] {
+        var times: [Double] = []
+        var count = director.looks.changes
+        for index in 1...Int((to - from) * fps) {
+            let time = from + Double(index) / fps
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
+                base: TuningValues(), position: time)
+            if director.looks.changes != count, director.looks.lastReason == reason {
+                times.append(time)
+            }
+            count = director.looks.changes
+        }
+        return times
     }
 
     /// The seconds of each phrase event, over `seconds` of the hard music at `fps`, planning
@@ -81,6 +117,98 @@ import Testing
         #expect(unsure.count == 3, "\(unsure)")
         for (index, heard) in unsure.enumerated() {
             #expect(abs(heard - Double(16 * index) * Self.beat) <= 2 / fps, "\(unsure)")
+        }
+    }
+
+    /// A free look three beats from its 60 s cap, with a sure phrase's downbeat half a beat
+    /// before the cap, waits for the downbeat; with the downbeat unsure it changes two beats
+    /// before the cap, on the clock's beat, as before.
+    @Test func aFreeLookAtItsCapWaitsForTheSurePhrase() throws {
+        func bars(_ downbeat: Float) -> SongMap {
+            Self.map(duration: 20) {
+                Self.deep(
+                    grid: $0.beats!, phraseFirstBar: 2, downbeat: downbeat, sections: $0.sections)
+            }
+        }
+        // The second phrase's downbeat, bar 11.
+        let downbeat = 40 * Self.beat
+        let from = downbeat - 2.5 * Self.beat
+        for sure in [true, false] {
+            let map = bars(sure ? 0.9 : 0.1)
+            let seed = try #require(
+                (1...40 as ClosedRange<UInt32>).first {
+                    Formation.free.contains(
+                        Self.director(map, seed: $0, at: from).looks.look.formation)
+                })
+            var director = Self.director(map, seed: seed, at: from)
+            // The stretch three beats from its cap, the look long past its hold.
+            director.looks.step(
+                dt: FreeTime.longest - 3 * Float(Self.beat) - director.looks.band.freeStretch)
+            director.sinceLook = 50
+            let shares = Self.changes(.share, &director, from: from, to: from + 4 * Self.beat)
+            let first = try #require(shares.first)
+            if sure {
+                #expect(abs(first - downbeat) <= 2 / 20, "\(shares)")
+            } else {
+                #expect(first < downbeat - Self.beat / 2, "\(shares)")
+            }
+        }
+    }
+
+    /// On sure bars a section's look changes at the deep map's change of letter, the bar it
+    /// falls in, 1.6 s before the map's section starts; on unsure bars at the section's start.
+    @Test func aSectionsLookSnapsToTheDeepMapsLetter() throws {
+        let start = 12.0
+        let letter = 24 * Self.beat
+        func bars(_ downbeat: Float) -> SongMap {
+            Self.map(
+                duration: 20,
+                [
+                    SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9),
+                    SongPlanTests.Part(start: start, kind: .main, intensity: 0.8),
+                ]
+            ) { map in
+                var sections = map.sections
+                sections[0].endSeconds = letter
+                sections[1].startSeconds = letter
+                return Self.deep(
+                    grid: map.beats!, phraseFirstBar: 2, downbeat: downbeat, sections: sections)
+            }
+        }
+        for sure in [true, false] {
+            let map = bars(sure ? 0.9 : 0.1)
+            var director = Self.director(map, at: 6)
+            let looks = Self.changes(.section, &director, from: 6, to: 14)
+            let first = try #require(looks.first)
+            let at = sure ? letter : SongPlan.beatOnOrAfter(start, in: map.beats)
+            #expect(abs(first - at) <= 2 / 20, "\(looks)")
+        }
+    }
+
+    /// A calm look due to drift waits for the sure phrase's downbeat 4.4 s on; on unsure bars
+    /// it drifts at once.
+    @Test func aCalmDriftWaitsForTheSurePhrase() throws {
+        let downbeat = 40 * Self.beat
+        let from = downbeat - 10 * Self.beat
+        for sure in [true, false] {
+            let map = Self.map(
+                duration: 20, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.3)],
+                calm: 0.95
+            ) {
+                Self.deep(
+                    grid: $0.beats!, phraseFirstBar: 2, downbeat: sure ? 0.9 : 0.1,
+                    sections: $0.sections)
+            }
+            var director = Self.director(map, at: from - 3)
+            // The character eases to the map's calm.
+            _ = Self.changes(.drift, &director, from: from - 3, to: from)
+            // A minute of one look puts the free flock's share out of its aim, so the drift
+            // is due once the last change's fade and its margin have passed.
+            director.looks.step(dt: 60)
+            director.sinceLook = TuningValues().float(.ambientFade) + Director.driftMargin + 1
+            let drifts = Self.changes(.drift, &director, from: from, to: downbeat + 0.2)
+            let first = try #require(drifts.first)
+            #expect(abs(first - (sure ? downbeat : from)) <= 2 / 20, "\(drifts)")
         }
     }
 }

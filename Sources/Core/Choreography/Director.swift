@@ -579,7 +579,7 @@ package struct Director {
         // With the map a look changes where a section starts, unless the drop that opens it
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.
-        if let index = planned.entered,
+        if let index = phrases != nil ? planned.sectionLook : planned.entered,
             plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
             changeLook(.section, over: lookEase, base: base, hidden: takenOver)
@@ -594,19 +594,21 @@ package struct Director {
             onBeat(
                 &direction, event: &event, base: base,
                 moment: BeatMoment(
-                    began: began, phrase: phrased, beat: beat, lookEase: lookEase,
+                    began: began, phrase: phrased, phraseSpan: phrases.map { Float($0.seconds) },
+                    beat: beat, lookEase: lookEase,
                     withinSection: withinSection,
                     hardCut: hardCut, planning: planning, mappedPosition: mappedPosition,
                     intense: intense, traits: traits, orchestrated: orchestratedNow))
         }
         // A calm look holds no longer than the hold, then part of it changes by a slow fade:
         // never inside the last change's fade, nor where a section's change is due within it.
+        // On sure bars it waits for a phrase's downbeat, at most a phrase.
         let calmFade = base.float(.ambientFade)
-        if Ambience.isCalm(traits.calm), !holdsLook,
-            sinceLook
-                >= max(
-                    looks.outOfAim(fixed: LookFrame.fixedLook(base)) ? 0 : ambience.frame.hold,
-                    calmFade + Self.driftMargin),
+        let driftDue = max(
+            looks.outOfAim(fixed: LookFrame.fixedLook(base)) ? 0 : ambience.frame.hold,
+            calmFade + Self.driftMargin)
+        if Ambience.isCalm(traits.calm), !holdsLook, sinceLook >= driftDue,
+            phrased || phrases.map({ sinceLook >= driftDue + Float($0.seconds) }) ?? true,
             !(planning
                 && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
                     == true)
