@@ -68,6 +68,8 @@ package struct Direction: Equatable {
     package var shapeMusic = ShapeMusic.Frame()
     /// The shapes' organic treatment (ADR 0276).
     package var shapeOrganic = ShapeOrganic.Frame.legacy
+    /// Where the form sits in the frame (ADR 0276's body amendment).
+    package var body = FormBody.Frame.neutral
     /// The key, timbre and layers' color (ADR 0258).
     package var color = Colorist.Frame.neutral
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up

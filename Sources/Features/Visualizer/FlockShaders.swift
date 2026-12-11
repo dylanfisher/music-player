@@ -76,6 +76,7 @@ enum FlockShaders {
             float4 organicE;
             float4 organicF;
             float4 organicG;
+            float4 body;
         };
 
         struct Orb {
@@ -103,6 +104,10 @@ enum FlockShaders {
         constant uint screenColumns = \(OccupancyCount.screenColumns);
         constant uint screenRows = \(OccupancyCount.screenRows);
         constant uint reachBins = \(OccupancyCount.reachBins);
+        // At the softest bound (`u.body.x` 1), how far inside the reach its spring starts, as
+        // a share of the reach, and how much of its pull it gives up.
+        constant float boundSoftStart = 0.35;
+        constant float boundSoftPull = 0.7;
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -765,8 +770,14 @@ enum FlockShaders {
                                              - macroDamping * v);
             }
             acceleration -= u.orbShape.w * p;
+            // The bound: a spring past the reach. A soft one starts further in and pulls less,
+            // so the flock thins out over a wider shell instead of stopping at a wall.
             float r = length(p);
-            if (r > u.reach.x) acceleration -= u.bounds.y * (r - u.reach.x) * p / r;
+            float boundSoft = u.body.x;
+            float wall = u.reach.x * (1.0 - boundSoftStart * boundSoft);
+            if (r > wall) {
+                acceleration -= u.bounds.y * (1.0 - boundSoftPull * boundSoft) * (r - wall) * p / r;
+            }
             // The calm haze (ADR 0248): layers drifting past each other square to the way
             // they stack, which moves nothing toward anything, so it spreads the flock
             // without bunching it, and a cloud's large curl, both slow.

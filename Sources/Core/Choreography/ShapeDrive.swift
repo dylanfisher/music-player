@@ -53,6 +53,7 @@ package struct ShapeDrive {
         package var mix = ShapeMix()
         package var music = ShapeMusic.Frame()
         package var organic = ShapeOrganic.Frame.legacy
+        package var body = FormBody.Frame.neutral
     }
 
     /// A phrase's beats, over which the phase turns once.
@@ -123,11 +124,14 @@ package struct ShapeDrive {
     /// The organic treatment's values, drawn per showing from a seed of their own, so the
     /// variants' draws stay as they were (ADR 0276).
     var organic: ShapeOrganic
+    /// Where the form sits in the frame, drifting from a seed of its own.
+    var body: FormBody
 
     package init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0260_5EED)
         music = ShapeMusic(seed: seed)
         organic = ShapeOrganic(seed: seed)
+        body = FormBody(seed: seed)
     }
 
     /// A new track: the draws start over from `seed`, or with none go on, as the director's
@@ -140,6 +144,7 @@ package struct ShapeDrive {
             let showing = [shown.first, shown.second].contains { $0.kind == .subFlocks }
             music.reseed(seed, showing: showing)
             organic.reseed(seed)
+            body.reseed(seed)
         }
         formation = nil
     }
@@ -184,6 +189,7 @@ package struct ShapeDrive {
             formation = moment.formation
             drawVariant(for: moment.formation.shapeKind, moment)
             organic.draw(for: moment.formation)
+            body.draw()
         }
         sinceFade += dt
         retie(moment, started: started, look: look)
@@ -237,7 +243,8 @@ package struct ShapeDrive {
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
                     kicked: moment.kicked, bass: Orbs.lowMean(moment.bands)),
-                formation: moment.formation, mix: shown))
+                formation: moment.formation, mix: shown),
+            body: body.advance(dt: dt))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

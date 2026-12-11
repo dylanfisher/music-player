@@ -81,18 +81,22 @@ package struct CameraFloor: Equatable {
     }
 
     /// The least distance from the center at which a ball of `reach` takes `fill` of the frame's
-    /// half height through a vertical field of view `fieldOfView`.
-    package static func least(reach: Float, fieldOfView: Float) -> Float {
-        let angle = atan(fill * tan(fieldOfView / 2))
+    /// half height through a vertical field of view `fieldOfView`; by default `Self.fill`, the
+    /// ball whole with black round it.
+    package static func least(reach: Float, fieldOfView: Float, fill: Float? = nil) -> Float {
+        let angle = atan((fill ?? Self.fill) * tan(fieldOfView / 2))
         return reach / sin(angle)
     }
 
     /// `distance`, raised toward the floor for the eased reach by `outside`, 0 to 1: how much
     /// the look keeps the camera outside the flock, times how much of the floor the measured
-    /// fog brought in. Before the first count, `distance`.
-    package func distance(_ distance: Float, fieldOfView: Float, outside: Float) -> Float {
+    /// fog brought in. The floor frames the reach at `fill` of the half height, by default
+    /// `Self.fill` (`FormBody` draws it a showing). Before the first count, `distance`.
+    package func distance(
+        _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil
+    ) -> Float {
         guard let reach else { return distance }
-        let floor = Self.least(reach: reach, fieldOfView: fieldOfView)
+        let floor = Self.least(reach: reach, fieldOfView: fieldOfView, fill: fill)
         guard floor > distance else { return distance }
         return distance + (floor - distance) * min(max(outside, 0), 1) * engaged
     }

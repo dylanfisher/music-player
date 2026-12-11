@@ -43,4 +43,20 @@ import simd
             #expect(abs(clip.x / clip.w + 0.5) < 1e-3 && abs(clip.y / clip.w - 0.4) < 1e-3)
         }
     }
+
+    /// The form's aim (`FormBody`) moves every point of the picture by the same share of the
+    /// frame, near or far, so no part moves apart from the rest, and keeps its size.
+    @Test func theAimShiftsThePictureAsOne() {
+        let vp = FlockRenderer.camera(
+            azimuth: 0.7, elevation: 0.2, distance: 2.4, fieldOfView: 1.2, aspect: 16.0 / 9)
+        let aim = SIMD2<Float>(0.3, -0.15)
+        let aimed = FlockRenderer.aimed(vp, at: aim)
+        for point in [SIMD3<Float>(0, 0, 0), SIMD3(0.8, -0.3, 0.5), SIMD3(-0.6, 0.4, -0.9)] {
+            let before = vp * SIMD4(point, 1)
+            let after = aimed * SIMD4(point, 1)
+            let moved = SIMD2(after.x, after.y) / after.w - SIMD2(before.x, before.y) / before.w
+            #expect(simd_length(moved - aim) < 1e-5, "\(point) moved \(moved)")
+            #expect(abs(after.w - before.w) < 1e-6 && abs(after.z - before.z) < 1e-6)
+        }
+    }
 }

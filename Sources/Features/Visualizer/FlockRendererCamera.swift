@@ -10,6 +10,16 @@ extension FlockRenderer {
         return min(thump * kick * beat, max(room, 0))
     }
 
+    /// `viewProjection` with the flock's center moved `aim` across the frame, in frame halves,
+    /// x to the right and y up (`FormBody`): a shift of the whole picture after the
+    /// projection, so every particle and orb moves alike and depths are unchanged.
+    static func aimed(_ viewProjection: simd_float4x4, at aim: SIMD2<Float>) -> simd_float4x4 {
+        guard aim != .zero else { return viewProjection }
+        var shift = matrix_identity_float4x4
+        shift.columns.3 = SIMD4(aim.x, aim.y, 0, 1)
+        return shift * viewProjection
+    }
+
     /// A camera that circles the flock slowly, rising and falling a little, `angle` around;
     /// `above` of the way to looking down on it from over the top.
     static func camera(
