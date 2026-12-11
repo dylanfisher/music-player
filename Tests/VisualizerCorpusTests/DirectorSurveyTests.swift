@@ -109,10 +109,12 @@ struct DirectorSurveyTests {
     }
 
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
-    /// director, planning from the map, answers the largest drop at 24 s with its burst and
-    /// its move: a zoom's takeover takes the camera in to under 0.6 of its distance, another
-    /// move takes it nowhere near; and each move's nearest moment is found.
-    @Test func theLargestDropIsAnsweredByATakeoverAndAZoom() throws {
+    /// director, planning from the map with `seed`, answers the largest drop at 24 s with its
+    /// burst and the move the seed gives it: a zoom's takeover takes the camera in to under 0.6
+    /// of its distance, another move takes it nowhere near; and each move's nearest moment is
+    /// found.
+    @Test(arguments: [(UInt32(1), DropMove.zoom), (7, .compress), (8, .cut)])
+    func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
             (0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95),
         ]
@@ -124,7 +126,7 @@ struct DirectorSurveyTests {
         var recorder = MoveRecorder(framesPerSecond: fps)
         let run = DirectorTimeline.run(
             track: VisualizedTrack(title: "generated", artist: nil, genre: "Drum & Bass"),
-            seed: 7, map: map, framesPerSecond: fps,
+            seed: seed, map: map, framesPerSecond: fps,
             observe: { recorder.record(seconds: $0, direction: $1, trace: $2) },
             features: { frame in
                 frame > Int(40 * fps) ? nil : Self.hard(Double(frame) / fps, lull: 12..<24)
@@ -135,6 +137,7 @@ struct DirectorSurveyTests {
         let drop = try #require(survey.answers.first { $0.moment.kind == .drop })
         #expect(drop.signature.contains("burst: drop"), "\(drop.signature)")
         let move = try #require(DirectorSurveyReport.move(drop), "\(drop.signature)")
+        #expect(move == expected.rawValue, "\(seed)")
         if move == DropMove.zoom.rawValue {
             #expect(drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
             #expect(drop.signature.contains(SurveyMove.zoomIn), "\(drop.signature)")

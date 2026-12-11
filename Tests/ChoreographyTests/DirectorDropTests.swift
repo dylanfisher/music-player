@@ -32,10 +32,10 @@ import Testing
         return map
     }
 
-    /// The seconds of the first burst and the formation a beat after it, playing `map` from
-    /// 2 s before `at` to 6 s after.
+    /// The seconds of the first burst, and the formation and the last drop's move a beat
+    /// after it, playing `map` from 2 s before `at` to 6 s after.
     static func drop(_ map: SongMap, at: Double = 10) throws -> (
-        seconds: Double, formation: Formation
+        seconds: Double, formation: Formation, move: DropMove?
     ) {
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, at: at - 2)
@@ -48,7 +48,7 @@ import Testing
             if burst == nil, direction.burst > 0 { burst = time }
             if let burst, time >= burst + beat { break }
         }
-        return (try #require(burst), director.looks.look.formation)
+        return (try #require(burst), director.looks.look.formation, director.dropMoves.last)
     }
 
     /// A drop whose boundary falls 1.7 s before a sure 2.5 s rest, as Chubrub's does, fires
@@ -66,21 +66,22 @@ import Testing
         #expect(abs(unsure.seconds - 10) <= 2 / 20, "\(unsure)")
     }
 
-    /// The largest drop takes over after a breakdown on sure bars, or out of a main part when
-    /// it rises far into it 8 bars in; after an intro, rising as far under 6 bars in, or with no
-    /// bars, it bursts into another look that isn't a takeover.
+    /// The largest drop takes over, and so gets a move, after a breakdown on sure bars, or out
+    /// of a main part when it rises far into it 8 bars in; after an intro, rising as far under
+    /// 6 bars in, or with no bars, it gets none and bursts into a look that isn't a takeover.
     @Test func onlyADropSomethingBuiltUpToTakesOver() throws {
-        #expect(try Self.drop(Self.map(before: .breakdown)).formation == .takeover)
+        let built = try Self.drop(Self.map(before: .breakdown))
+        #expect(built.move != nil, "\(built)")
         let late = 16 * Self.beat * 2
         let risen = try Self.drop(Self.map(before: .main, at: late, rise: 0.9), at: late)
-        #expect(risen.formation == .takeover, "\(risen)")
+        #expect(risen.move != nil, "\(risen)")
         for map in [
             Self.map(before: .intro), Self.map(before: .main, rise: 0.9),
             Self.map(before: .breakdown, bars: false),
         ] {
             let drop = try Self.drop(map)
             #expect(abs(drop.seconds - 10) <= 2 / 20, "\(drop)")
-            #expect(drop.formation != .takeover, "\(drop)")
+            #expect(drop.move == nil && drop.formation != .takeover, "\(drop)")
         }
     }
 
@@ -92,7 +93,7 @@ import Testing
         map.deep = nil
         let drop = try Self.drop(map)
         #expect(abs(drop.seconds - 10) <= 2 / 20, "\(drop)")
-        #expect(drop.formation == .takeover, "\(drop)")
+        #expect(drop.move != nil, "\(drop)")
     }
 
     /// A drop out of a rest of 2.5 s, 4 s or 8 s of silence, whose stop's end the map puts on
@@ -229,18 +230,25 @@ import Testing
         var formation: Formation { look.formation }
         var progress: Float
         var macro: Float
-        /// The bar accent's shock this step.
+        /// The burst and the bar accent's shock this step.
+        var burst: Float
         var shock: Float
     }
 
     /// `map`'s largest drop at 10 s, played from `lead` seconds before it with the first seed
-    /// from 1 that gives it `move`, a frame each from its burst to 3 bars after.
+    /// from 1 that gives it `move`, a frame each from its burst to 3 bars after; out of `look`
+    /// held from the start, if given.
     static func played(
-        _ move: DropMove, _ map: SongMap = map(before: .breakdown), lead: Double = 2
+        _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
+        lead: Double = 2
     ) throws -> [After] {
         let fps = 20.0
         for seed in 1...30 as ClosedRange<UInt32> {
             var director = DirectorPhraseTests.director(map, seed: seed, at: 10 - lead)
+            if let look {
+                var random = SeededRandom(seed: seed)
+                _ = director.looks.hold(look, over: 1, random: &random)
+            }
             var frames: [After] = []
             var burst: Double?
             for index in 1...Int((lead + 12 * beat + 1) * fps) {
@@ -258,7 +266,7 @@ import Testing
                         since: time - burst, takeover: direction.look.shape.takeover,
                         look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight,
-                        shock: direction.shock))
+                        burst: direction.burst, shock: direction.shock))
             }
             if !frames.isEmpty { return frames }
         }
@@ -344,6 +352,29 @@ import Testing
         #expect(next.progress == 1 && DropMoves.dense.contains(next.formation), "\(next)")
     }
 
+    /// A compression lets go after its 2-bar hold with no burst, the drop having had its own.
+    @Test func aCompressionLetsGoWithNoBurst() throws {
+        let after = try Self.played(.compress).filter { $0.since >= 7 * Self.beat }
+        #expect(!after.isEmpty && after.allSatisfy { $0.burst == 0 }, "\(after.map(\.burst))")
+    }
+
+    /// The bars' accents land through a compression's hold, the drop's hardest bars. Played
+    /// from 6 s before the drop, so the director's drive is up to the accents' by then.
+    @Test func aCompressionKeepsTheBarAccents() throws {
+        let held = try Self.played(.compress, lead: 6).filter { $0.macro >= 0.9 }
+        #expect(held.contains { $0.shock > 0 })
+    }
+
+    /// A compression from a tunnel seen from inside takes the camera out of the flock.
+    @Test func aCompressionFromInsideTheTunnelTakesTheCameraOut() throws {
+        let inside = Look(
+            formation: .tunnel, palette: .director, law: .director, camera: .inside,
+            arrangement: .director, orbs: 0)
+        let compressed = try Self.played(.compress, from: inside)
+        let after = try #require(compressed.dropFirst().first)
+        #expect(after.look.camera != .inside && after.formation != .tunnel, "\(after.look)")
+    }
+
     /// A macro-event gathering into the drop gets no compression, which would hold its shape
     /// shut: over six seeds it lets go on the drop, into another move or none.
     @Test func aMacroEventGatheringIntoTheDropIsNotCompressed() throws {
@@ -379,13 +410,6 @@ import Testing
             moves.append(director.dropMoves.last)
         }
         #expect(!moves.contains(.compress), "\(moves)")
-    }
-
-    /// The bars' accents land through a compression's hold, the drop's hardest bars. Played
-    /// from 6 s before the drop, so the director's drive is up to the accents' by then.
-    @Test func aCompressionKeepsTheBarAccents() throws {
-        let held = try Self.played(.compress, lead: 6).filter { $0.macro >= 0.9 }
-        #expect(held.contains { $0.shock > 0 })
     }
 
     /// Before the deep map, every drop takes over and so gets a move, not the zoom alone over
