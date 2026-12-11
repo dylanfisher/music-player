@@ -31,7 +31,8 @@ struct BallTally {
 
     /// One group's figures: its samples, the shares of them showing a compact object and a
     /// ball, and of the balls the shares hard, centered and with the camera at the floor; the
-    /// balls the frame cuts and how many of them are hard; and the fog summed over all of them.
+    /// balls the frame cuts and how many of them are hard; the fog summed over all of them; and
+    /// the hard balls as round as a circle (`Ball.isRound`).
     struct Row: Equatable {
         var samples = 0
         var compact = 0
@@ -42,6 +43,7 @@ struct BallTally {
         var clipped = 0
         var clippedHard = 0
         var fog = 0.0
+        var roundHard = 0
 
         mutating func add(_ sample: Sample) {
             samples += 1
@@ -55,6 +57,7 @@ struct BallTally {
             guard ball.isBall else { return }
             balls += 1
             if ball.isHard { hard += 1 }
+            if ball.isHard && ball.isRound { roundHard += 1 }
             if ball.isCentered { centered += 1 }
             if sample.floored { floored += 1 }
         }
@@ -98,7 +101,7 @@ struct BallTally {
             var text = Self.head([
                 title, "time, s", "compact %", "ball %", "hard ball %", "hard % of balls",
                 "centered % of balls", "at floor % of balls", "cut ball %", "hard cut ball %",
-                "mean fog",
+                "mean fog", "round hard ball %",
             ])
             for (name, row) in rows + [("all", total)] {
                 text += Self.line([
@@ -109,6 +112,7 @@ struct BallTally {
                     percent(row.clipped, of: row.samples),
                     percent(row.clippedHard, of: row.samples),
                     String(format: "%.3f", row.fog / Double(max(row.samples, 1))),
+                    percent(row.roundHard, of: row.samples),
                 ])
             }
             return text

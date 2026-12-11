@@ -33,6 +33,11 @@ struct Ball: Equatable {
     /// 0.95 to 0.99, the lattice's square emblem 0.91 and the cells look's clump on track 05
     /// 0.84 to 0.89; a ragged cloud of cells 0.3 to 0.8.
     static let leastRoundness = 0.85
+    /// A round ball, a circle: this round or rounder. Between the lattice's emblem (0.91) and
+    /// the owner's balls (0.95 to 0.99); a ball of 0.85 can be an ellipse half again as long
+    /// as it is wide, which the flock's stretched bound (`FormBody`) makes, a body rather than
+    /// the ball the owner named.
+    static let leastCircle = 0.93
     /// A hard edge: the edge's light falls from 90% to 10% of the way from just inside it to
     /// outside within this share of its radius. The owner's hard balls (2026-12-11) measure
     /// 0.01 to 0.11 and the iridescent one 0.23, the soft one he likes 0.27: the last two are
@@ -72,6 +77,8 @@ struct Ball: Equatable {
     /// A compact object round enough to read as a ball.
     var isBall: Bool { isCompact && roundness >= Self.leastRoundness }
     var isHard: Bool { edgeWidth < Self.hardWidth }
+    /// A ball as round as a circle.
+    var isRound: Bool { isBall && roundness >= Self.leastCircle }
     /// A ball the frame cuts, its edge still in view (`leastClippedInside`).
     var isClippedBall: Bool {
         !isBall && blobShare >= Self.leastBlob && blackAround >= Self.leastBlack

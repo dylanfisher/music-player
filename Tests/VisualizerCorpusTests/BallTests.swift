@@ -73,6 +73,23 @@ struct BallTests {
         #expect(cut.isHard, "edge \(cut.edgeWidth)")
     }
 
+    /// An ellipse a third longer than it is wide is still a ball, but not a round one.
+    @Test func anEllipseIsABallButNotARoundOne() throws {
+        let ellipse = try #require(
+            Ball.of(
+                pixels: Self.frame { x, y in
+                    let (dx, dy) = ((x - 120) / 48, (y - 67.5) / 36)
+                    return dx * dx + dy * dy <= 1 ? 0.4 : 0
+                }, width: Self.width, height: Self.height))
+        #expect(ellipse.isBall && ellipse.isHard)
+        #expect(!ellipse.isRound, "roundness \(ellipse.roundness)")
+        let circle = try #require(
+            Ball.of(
+                pixels: Self.ball(center: (120, 67.5), radius: 40, soft: 0), width: Self.width,
+                height: Self.height))
+        #expect(circle.isRound, "roundness \(circle.roundness)")
+    }
+
     @Test func theTallyCountsBallsBySourceAndTheirCenters() throws {
         let hard = try #require(
             Ball.of(
@@ -87,8 +104,10 @@ struct BallTests {
         }
         let row = try #require(tally.rows { $0.source }.first?.1)
         #expect(
-            row == BallTally.Row(samples: 4, compact: 3, balls: 3, hard: 3, centered: 3, floored: 1)
-        )
+            row
+                == BallTally.Row(
+                    samples: 4, compact: 3, balls: 3, hard: 3, centered: 3, floored: 1,
+                    roundHard: 3))
         #expect(
             tally.markdown(secondsApart: 1).contains(
                 "| sphere field form | 4 | 75.0 | 75.0 | 75.0 |"))
