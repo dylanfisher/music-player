@@ -64,17 +64,19 @@ import simd
     /// The frame a step is on, for a fade the steer uniforms play.
     final class Clock { var frame = 0 }
 
-    /// `u`'s shapes the helix and the knot, the knot at `knot` of the shapes' `pull`, the
+    /// `u`'s shapes the helix and `other`, `other` at `share` of the shapes' `pull`, the
     /// stronger in the first slot, as `ShapeMix` puts them: the slots swap halfway.
-    static func trade(_ u: inout FlockUniforms, knot: Float, pull: Float) {
+    static func trade(
+        _ u: inout FlockUniforms, to other: ShapeKind = .torusKnot, share: Float, pull: Float
+    ) {
         let helix = SIMD2(Float(ShapeKind.helix.rawValue), u.shapeKinds.y)
-        let torusKnot = SIMD2(Float(ShapeKind.torusKnot.rawValue), 2)
-        let knotLeads = knot > 0.5
+        let next = SIMD2(Float(other.rawValue), 2)
+        let nextLeads = share > 0.5
         u.shapeKinds = SIMD4(
-            lowHalf: knotLeads ? torusKnot : helix, highHalf: knotLeads ? helix : torusKnot)
-        let weights = SIMD2(pull * (1 - knot), pull * knot)
-        u.shapeWeights.x = knotLeads ? weights.y : weights.x
-        u.shapeWeights.y = knotLeads ? weights.x : weights.y
+            lowHalf: nextLeads ? next : helix, highHalf: nextLeads ? helix : next)
+        let weights = SIMD2(pull * (1 - share), pull * share)
+        u.shapeWeights.x = nextLeads ? weights.y : weights.x
+        u.shapeWeights.y = nextLeads ? weights.x : weights.y
     }
 
     /// The largest frame's change in the particles' velocities while the helix and the knot
@@ -91,7 +93,7 @@ import simd
             let t = min(max(Float(clock.frame) / 120, 0), 1)
             let knot = entering ? 1 - t : t
             let pull = u.shapeWeights.x + u.shapeWeights.y
-            Self.trade(&u, knot: knot, pull: pull)
+            Self.trade(&u, share: knot, pull: pull)
         }
         try step(made, frames: 120)
         clock.frame = 0
@@ -119,8 +121,8 @@ import simd
         #expect(jump.most < 4 * jump.median, "\(jump)")
     }
 
-    /// `shapeHold` alone, for particles at fixed places and velocities.
-    static let probe = """
+    /// The organic shaders' functions alone, for particles at fixed places and velocities.
+    static let probes = """
 
         kernel void probeShapeHold(constant FlockUniforms &u [[buffer(0)]],
                                    constant float4 *points [[buffer(1)]],
@@ -128,99 +130,145 @@ import simd
                                    device float4 *out [[buffer(3)]],
                                    uint id [[thread_position_in_grid]]) {
             ShapeHold hold = shapeHold(points[id].xyz, velocities[id].xyz, id, u);
-            out[id] = float4(hold.pull, hold.bound);
+            out[2 * id] = float4(hold.pull, hold.bound);
+            out[2 * id + 1] = float4(hold.give, 0.0, 0.0, 0.0);
         }
         """
 
-    /// Each particle's hold from the shapes, at a fixed place and velocity, while the helix
-    /// and the knot trade weights over 300 steps, leaving the helix or `entering` it. The
-    /// wipe hands each particle from one shape to the other over 15% of the fade, so its
-    /// pull and how bound it is move by at most a fifth of their largest in a step. A field
-    /// that ignored its share would let go of a particle in one step at the wipe's end, and
-    /// one that fell back to its places in the second slot, when the slots swap.
-    @Test(arguments: [false, true])
-    func eachParticlesHoldFollowsItsShare(_ entering: Bool) throws {
-        let count = 4_096
-        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: count)
-        renderer.tuning[.director] = 0
-        renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
-        for _ in 0..<2 {
-            _ = renderer.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
-        }
-        var u = renderer.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
-        u.organicA.x = 1
-        let pull = u.shapeWeights.x + u.shapeWeights.y
-        let radius = u.shapeWeights.z
-        var random = SeededRandom(seed: 11)
-        func ball(_ radius: Float) -> SIMD4<Float> {
-            while true {
-                let p = SIMD3(random.next(), random.next(), random.next()) * 2 - 1
-                if simd_length(p) <= 1 { return SIMD4(p * radius, 0) }
+    /// A kernel of `probes` over 4,096 particles at fixed places and velocities, in balls of
+    /// 1.2 and 0.5 shape radii, with the helix's uniforms from the panel, the treatment in.
+    struct Probe {
+        static let count = 4_096
+        var u: FlockUniforms
+        let pipeline: MTLComputePipelineState
+        let queue: MTLCommandQueue
+        let points: MTLBuffer
+        let velocities: MTLBuffer
+        let out: MTLBuffer
+        let outputs: Int
+
+        init(kernel: String, outputs: Int) throws {
+            let count = Self.count
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: count)
+            renderer.tuning[.director] = 0
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
+            for _ in 0..<2 {
+                _ = renderer.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
             }
+            u = renderer.makeUniforms(.untapped, dt: 1 / 60, headroom: 1, width: 64, height: 64)
+            u.organicA.x = 1
+            let radius = u.shapeWeights.z
+            var random = SeededRandom(seed: 11)
+            func ball(_ radius: Float) -> SIMD4<Float> {
+                while true {
+                    let p = SIMD3(random.next(), random.next(), random.next()) * 2 - 1
+                    if simd_length(p) <= 1 { return SIMD4(p * radius, 0) }
+                }
+            }
+            let device = renderer.device
+            let options = MTLCompileOptions()
+            options.languageVersion = .version2_4
+            let library = try device.makeLibrary(
+                source: FlockShaders.source + OrganicShapeTests.probes, options: options)
+            let values = MTLFunctionConstantValues()
+            var (shapes, music) = (true, false)
+            values.setConstantValue(&shapes, type: .bool, index: FlockPipelines.steerShapesIndex)
+            values.setConstantValue(&music, type: .bool, index: FlockPipelines.steerMusicIndex)
+            pipeline = try device.makeComputePipelineState(
+                function: library.makeFunction(name: kernel, constantValues: values))
+            queue = try #require(device.makeCommandQueue())
+            func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
+                try #require(
+                    values.withUnsafeBytes {
+                        device.makeBuffer(
+                            bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+                    })
+            }
+            points = try buffer((0..<count).map { _ in ball(1.2 * radius) })
+            velocities = try buffer((0..<count).map { _ in ball(0.5 * radius) })
+            out = try buffer([SIMD4<Float>](repeating: .zero, count: outputs * count))
+            self.outputs = outputs
         }
-        let points = (0..<count).map { _ in ball(1.2 * radius) }
-        let velocities = (0..<count).map { _ in ball(0.5 * radius) }
-        let device = renderer.device
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
-        let library = try device.makeLibrary(
-            source: FlockShaders.source + Self.probe, options: options)
-        let values = MTLFunctionConstantValues()
-        var (shapes, music) = (true, false)
-        values.setConstantValue(&shapes, type: .bool, index: FlockPipelines.steerShapesIndex)
-        values.setConstantValue(&music, type: .bool, index: FlockPipelines.steerMusicIndex)
-        let pipeline = try device.makeComputePipelineState(
-            function: library.makeFunction(name: "probeShapeHold", constantValues: values))
-        let queue = try #require(device.makeCommandQueue())
-        func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
-            try #require(
-                values.withUnsafeBytes {
-                    device.makeBuffer(
-                        bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-                })
-        }
-        let (pointsBuffer, velocitiesBuffer) = (try buffer(points), try buffer(velocities))
-        let out = try buffer([SIMD4<Float>](repeating: .zero, count: count))
-        var largest = [SIMD2<Float>](repeating: .zero, count: count)
-        var steps = [SIMD2<Float>](repeating: .zero, count: count)
-        var last: [SIMD4<Float>]?
-        let fade = 300
-        for index in 0...fade {
-            let t = Float(index) / Float(fade)
-            Self.trade(&u, knot: entering ? 1 - t : t, pull: pull)
+
+        /// The kernel's `outputs` values for each particle, one after another, under `u`.
+        func run() throws -> [SIMD4<Float>] {
+            var u = u
             let commands = try #require(queue.makeCommandBuffer())
             let encoder = try #require(commands.makeComputeCommandEncoder())
             encoder.setComputePipelineState(pipeline)
             encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
-            encoder.setBuffer(pointsBuffer, offset: 0, index: 1)
-            encoder.setBuffer(velocitiesBuffer, offset: 0, index: 2)
+            encoder.setBuffer(points, offset: 0, index: 1)
+            encoder.setBuffer(velocities, offset: 0, index: 2)
             encoder.setBuffer(out, offset: 0, index: 3)
             encoder.dispatchThreads(
-                MTLSize(width: count, height: 1, depth: 1),
+                MTLSize(width: Self.count, height: 1, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
             encoder.endEncoding()
             commands.commit()
             commands.waitUntilCompleted()
-            let pointer = out.contents().bindMemory(to: SIMD4<Float>.self, capacity: count)
-            let now = Array(UnsafeBufferPointer(start: pointer, count: count))
-            for (id, hold) in now.enumerated() {
-                let size = SIMD2(simd_length(SIMD3(hold.x, hold.y, hold.z)), hold.w)
-                largest[id] = simd_max(largest[id], size)
-                guard let before = last?[id] else { continue }
-                let moved = hold - before
+            let total = outputs * Self.count
+            let pointer = out.contents().bindMemory(to: SIMD4<Float>.self, capacity: total)
+            return Array(UnsafeBufferPointer(start: pointer, count: total))
+        }
+    }
+
+    /// Each particle's hold from the shapes, at a fixed place and velocity, while the helix
+    /// and `other` trade weights over 300 steps, leaving the helix or `entering` it, at
+    /// `prominence`. The wipe hands each particle from one shape to the other over 15% of the
+    /// fade, so its pull, how bound it is and how much of its steering it gives up move by at
+    /// most a fifth of their largest in a step. A field that ignored its share would let go of
+    /// a particle in one step at the wipe's end, and one that fell back to its places in the
+    /// second slot, when the slots swap. From the helix to the sphere, a field in both slots,
+    /// a give set by the second slot alone stepped from the prominence to 1 at the wipe's
+    /// start, the whole of its largest. The field's give is the prominence, so the step shows
+    /// only under 1.
+    @Test(arguments: [
+        (ShapeKind.torusKnot, false, Float(1)), (.torusKnot, true, 1), (.sphere, false, 0.5),
+        (.sphere, true, 0.5),
+    ])
+    func eachParticlesHoldFollowsItsShare(
+        _ other: ShapeKind, _ entering: Bool, _ prominence: Float
+    ) throws {
+        var probe = try Probe(kernel: "probeShapeHold", outputs: 2)
+        probe.u.organicA.x = prominence
+        let count = Probe.count
+        let pull = probe.u.shapeWeights.x + probe.u.shapeWeights.y
+        // Each particle's pull, how bound it is and how much of its steering it keeps, 1 less
+        // its give: their largest and their largest step.
+        func sizes(_ out: [SIMD4<Float>], _ id: Int) -> SIMD3<Float> {
+            let hold = out[2 * id]
+            return SIMD3(simd_length(SIMD3(hold.x, hold.y, hold.z)), hold.w, 1 - out[2 * id + 1].x)
+        }
+        var largest = [SIMD3<Float>](repeating: .zero, count: count)
+        var steps = [SIMD3<Float>](repeating: .zero, count: count)
+        var last: [SIMD4<Float>]?
+        let fade = 300
+        for index in 0...fade {
+            let t = Float(index) / Float(fade)
+            Self.trade(&probe.u, to: other, share: entering ? 1 - t : t, pull: pull)
+            let now = try probe.run()
+            for id in 0..<count {
+                largest[id] = simd_max(largest[id], sizes(now, id))
+                guard let before = last else { continue }
+                let moved = now[2 * id] - before[2 * id]
+                let kept = abs(sizes(now, id) - sizes(before, id))
                 steps[id] = simd_max(
-                    steps[id], SIMD2(simd_length(SIMD3(moved.x, moved.y, moved.z)), abs(moved.w)))
+                    steps[id], SIMD3(simd_length(SIMD3(moved.x, moved.y, moved.z)), kept.y, kept.z))
             }
             last = now
         }
         let floor = 1e-3 * (largest.map(\.x).max() ?? 0)
-        let worst = zip(steps, largest).reduce(SIMD2<Float>.zero) { worst, pair in
+        let worst = zip(steps, largest).reduce(SIMD3<Float>.zero) { worst, pair in
             let (step, size) = pair
             return simd_max(
                 worst,
-                SIMD2(size.x > floor ? step.x / size.x : 0, size.y > 1e-3 ? step.y / size.y : 0))
+                SIMD3(
+                    size.x > floor ? step.x / size.x : 0, size.y > 1e-3 ? step.y / size.y : 0,
+                    size.z > 1e-3 ? step.z / size.z : 0))
         }
-        #expect(worst.x < 0.2 && worst.y < 0.2, "a step moved \(worst) of the largest")
+        #expect(
+            worst.x < 0.2 && worst.y < 0.2 && worst.z < 0.2, "a step moved \(worst) of the largest")
     }
 
     /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles

@@ -216,6 +216,8 @@ enum FlockFormationShaders {
             float3 normal = float3(0.0);
             bool touched = false;
             float placed = 0.0;
+            // The fields' top speed; a shape of places sets `hold.top` itself.
+            float flow = 0.0;
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
@@ -227,11 +229,13 @@ enum FlockFormationShaders {
                     // All of it by the particle's share, so the wipe hands the particle over
                     // as it passes, not in the step its share reaches 0.
                     ShapeHold field = organicField(p, v, id, shape, kind.y, total, a, b, c, u);
+                    // Summed over the slots, as the places' bound is: with a field in both, a
+                    // particle mid-wipe is held whole, not half by each.
                     hold.pull += share * field.pull;
-                    hold.bound = max(hold.bound, share * field.bound);
-                    hold.top = max(hold.top, share * field.top);
-                    hold.organic = max(hold.organic, share * field.organic);
-                    hold.give = mix(1.0, field.give, share);
+                    hold.bound = saturate(hold.bound + share * field.bound);
+                    flow += share * field.top;
+                    hold.organic = saturate(hold.organic + share * field.organic);
+                    hold.give -= share * (1.0 - field.give);
                     if (leads) hold.normal = field.normal;
                     touched = true;
                     continue;
@@ -245,6 +249,7 @@ enum FlockFormationShaders {
                 touched = true;
             }
             hold.bound = max(hold.bound, saturate(placed));
+            hold.top = max(hold.top, flow);
             if (touched) {
                 hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }
