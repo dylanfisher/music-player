@@ -541,6 +541,29 @@
           "why": "at full"
         }
       ]
+    },
+    {
+      "id": "30-edrush-wormhole",
+      "source": "Ed Rush & Optical/Wormhole/1-10 Wormhole.flac",
+      "why": "Ed Rush & Optical's \"Wormhole\": techstep whose bass line warps; the owner marked it by ear (49 marks).",
+      "character": "hard",
+      "windows": [
+        {
+          "startSeconds": 45.0,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        },
+        {
+          "startSeconds": 120.0,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        },
+        {
+          "startSeconds": 365.0,
+          "seconds": 8.0,
+          "why": "a run of the owner's marks"
+        }
+      ]
     }
   ]
 }

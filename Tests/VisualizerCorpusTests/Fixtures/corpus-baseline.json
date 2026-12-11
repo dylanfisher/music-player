@@ -1,5 +1,5 @@
 {
-  "commit" : "7a4c7627",
+  "commit" : "6b90b56f",
   "recorded" : "2026-12-10",
   "tracks" : {
     "01-wormhole-2d-3d" : {
@@ -2386,6 +2386,68 @@
         "planned a minute" : 0,
         "showings" : 3,
         "showings counted share" : 0.5,
+        "strobe share" : 0
+      }
+    },
+    "30-edrush-wormhole" : {
+      "figures" : {
+        "bursts a minute" : 0.44002607561929596,
+        "comets a minute" : 0.5867014341590613,
+        "cuts a minute" : 15.840938722294654,
+        "formations shown" : 9,
+        "hue key share" : 0,
+        "hue look share" : 1,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 58.916666666666686,
+        "looks a minute" : 1.9067796610169492,
+        "on shape share" : 0.43529986962190353,
+        "palettes shown" : 5,
+        "planned a minute" : 1.1734028683181226,
+        "rule 13 spin~mids r" : 0.9999999999937497,
+        "seconds formed by weight" : 10.49166666666666,
+        "seconds to form by weight" : 0,
+        "showings" : 13,
+        "showings counted share" : 0.7692307692307693,
+        "strobe share" : 0.9963942307692307
+      },
+      "rerun" : {
+        "bursts a minute" : 0,
+        "comets a minute" : 0,
+        "cuts a minute" : 0,
+        "formations shown" : 0,
+        "hue key share" : 0,
+        "hue look share" : 0,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 0,
+        "looks a minute" : 0,
+        "on shape share" : 0,
+        "palettes shown" : 0,
+        "planned a minute" : 0,
+        "rule 13 spin~mids r" : 0,
+        "seconds formed by weight" : 0,
+        "seconds to form by weight" : 0,
+        "showings" : 0,
+        "showings counted share" : 0,
+        "strobe share" : 0
+      },
+      "seeds" : {
+        "bursts a minute" : 0,
+        "comets a minute" : 0.14667535853976532,
+        "cuts a minute" : 1.760104302477183,
+        "formations shown" : 1,
+        "hue key share" : 0,
+        "hue look share" : 0,
+        "hue melody share" : 0,
+        "longest without a look (s)" : 12.741666666666674,
+        "looks a minute" : 0.14667535853976532,
+        "on shape share" : 0.0156861147327248,
+        "palettes shown" : 1,
+        "planned a minute" : 0,
+        "rule 13 spin~mids r" : 1.5224488336684772e-12,
+        "seconds formed by weight" : 5.125000000000014,
+        "seconds to form by weight" : 0,
+        "showings" : 1,
+        "showings counted share" : 0.016483516483516425,
         "strobe share" : 0
       }
     }
