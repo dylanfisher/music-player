@@ -19,14 +19,15 @@ final class FlockPipelines: @unchecked Sendable {
     let tonePipeline: MTLRenderPipelineState
     /// The steer kernel without the shape library's code, for a frame with no shape up, and
     /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
-    /// forms' code and with it, and with the field forms' code alone, without the places':
-    /// `steer(for:)` picks.
+    /// forms' code and with it, and with the field forms' code alone, without the places', and
+    /// that with the helix's guide alone: `steer(for:)` picks.
     let steerPipeline: MTLComputePipelineState
     let shapeSteerPipeline: MTLComputePipelineState
     let musicSteerPipeline: MTLComputePipelineState
     let fieldSteerPipeline: MTLComputePipelineState
     let musicFieldSteerPipeline: MTLComputePipelineState
     let fieldOnlySteerPipeline: MTLComputePipelineState
+    let helixSteerPipeline: MTLComputePipelineState
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
@@ -131,14 +132,14 @@ final class FlockPipelines: @unchecked Sendable {
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
-        func steer(shapes: Bool, music: Bool, field: Bool, places: Bool = true) throws
-            -> MTLComputePipelineState
-        {
+        func steer(
+            shapes: Bool, music: Bool, field: Bool, places: Bool = true, kind: ShapeKind? = nil
+        ) throws -> MTLComputePipelineState {
             try device.makeComputePipelineState(
                 function: library.makeFunction(
                     name: "steerParticles",
                     constantValues: Self.steerConstants(
-                        shapes: shapes, music: music, field: field, places: places)))
+                        shapes: shapes, music: music, field: field, places: places, kind: kind)))
         }
         steerPipeline = try steer(shapes: false, music: false, field: false)
         shapeSteerPipeline = try steer(shapes: true, music: false, field: false)
@@ -146,6 +147,8 @@ final class FlockPipelines: @unchecked Sendable {
         fieldSteerPipeline = try steer(shapes: true, music: false, field: true)
         musicFieldSteerPipeline = try steer(shapes: true, music: true, field: true)
         fieldOnlySteerPipeline = try steer(shapes: true, music: false, field: true, places: false)
+        helixSteerPipeline = try steer(
+            shapes: true, music: false, field: true, places: false, kind: .helix)
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
@@ -175,23 +178,29 @@ final class FlockPipelines: @unchecked Sendable {
     }
 
     /// The indices of the steer kernel's function constants, `steerShapes`, `steerMusic`,
-    /// `steerField` and `steerPlaces`.
+    /// `steerField`, `steerPlaces` and `steerFieldKind`.
     static let steerShapesIndex = 0
     static let steerMusicIndex = 1
     static let steerFieldIndex = 2
     static let steerPlacesIndex = 3
+    static let steerFieldKindIndex = 4
 
     /// The steer kernel's function constants for a variant: with the shape library's code,
-    /// the audio-reactive kinds', the field forms' and the shapes of places'.
-    static func steerConstants(shapes: Bool, music: Bool, field: Bool, places: Bool)
-        -> MTLFunctionConstantValues
-    {
+    /// the audio-reactive kinds', the field forms' and the shapes of places', and with `kind`,
+    /// that field form's guide alone.
+    static func steerConstants(
+        shapes: Bool, music: Bool, field: Bool, places: Bool, kind: ShapeKind? = nil
+    ) -> MTLFunctionConstantValues {
         let values = MTLFunctionConstantValues()
         var (shapes, music, field, places) = (shapes, music, field, places)
         values.setConstantValue(&shapes, type: .bool, index: steerShapesIndex)
         values.setConstantValue(&music, type: .bool, index: steerMusicIndex)
         values.setConstantValue(&field, type: .bool, index: steerFieldIndex)
         values.setConstantValue(&places, type: .bool, index: steerPlacesIndex)
+        if let kind {
+            var raw = UInt32(kind.rawValue)
+            values.setConstantValue(&raw, type: .uint, index: steerFieldKindIndex)
+        }
         return values
     }
     /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).
@@ -205,6 +214,13 @@ final class FlockPipelines: @unchecked Sendable {
         return fieldKinds[Int(kind + 0.5)]
     }
 
+    /// Whether the uniforms' `kind` is a field form other than the helix. Only the helix has a
+    /// kernel of its own: the galaxy's, the torus's and the sphere's guides compiled alone
+    /// round a step's velocities up to 7e-7, 1e-5 and 2.2e-6 from the fields' kernel's.
+    private static func isOtherField(_ kind: Float) -> Bool {
+        isField(kind) && Int(kind + 0.5) != ShapeKind.helix.rawValue
+    }
+
     /// Whether a slot of kind `kind` at weight `weight` holds a shape of places, with the
     /// fields' code running: a kind up that is neither a field nor none, whose places
     /// `shapeDelta` has nothing for. A slot at weight 0 gives every particle a share of 0.
@@ -216,7 +232,8 @@ final class FlockPipelines: @unchecked Sendable {
     /// library's code, whose registers would cost every particle; with an audio-reactive kind
     /// in either slot, the one with theirs; with a field form in either slot and the
     /// treatment's prominence over 0, as `shapeHold` reads them, the one with the fields';
-    /// and with fields and no shape of places up, the one with the fields' code alone.
+    /// and with fields and no shape of places up, the one with the fields' code alone, or with
+    /// no field form but the helix up, the helix's.
     func steer(for u: FlockUniforms) -> MTLComputePipelineState {
         guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
         let music = Float(ShapeKind.cymatics.rawValue) - 0.5
@@ -229,6 +246,8 @@ final class FlockPipelines: @unchecked Sendable {
         let places =
             Self.holdsPlaces(u.shapeKinds.x, weight: u.shapeWeights.x)
             || Self.holdsPlaces(u.shapeKinds.z, weight: u.shapeWeights.y)
-        return places ? fieldSteerPipeline : fieldOnlySteerPipeline
+        guard !places else { return fieldSteerPipeline }
+        let others = Self.isOtherField(u.shapeKinds.x) || Self.isOtherField(u.shapeKinds.z)
+        return others ? fieldOnlySteerPipeline : helixSteerPipeline
     }
 }

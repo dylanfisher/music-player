@@ -44,6 +44,10 @@ enum FlockFormationShaders {
         constant bool steerMusic [[function_constant(1)]];
         constant bool steerField [[function_constant(2)]];
         constant bool steerPlaces [[function_constant(3)]];
+        // With a single field form up, its kind: its guide's code alone, where the compiler
+        // otherwise works out the other kinds' guides beside it for every particle.
+        constant uint steerFieldKind [[function_constant(4)]];
+        constant bool steerOneField = is_function_constant_defined(steerFieldKind);
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;

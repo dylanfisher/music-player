@@ -58,7 +58,8 @@ import simd
     /// The steer kernel carries the fields' code exactly when `shapeHold` would run it: a field
     /// form in either slot with the prominence over 0. Without it, its registers cost every
     /// particle of a shape of places, and the places' code costs a field form alone, so with
-    /// no shape of places up the kernel has the fields' code alone (ADR 0251).
+    /// no shape of places up the kernel has the fields' code alone, and with no field form but
+    /// the helix up, the helix's guide alone (ADR 0251).
     @Test func onlyAFieldFormRunsTheKernelWithTheFields() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let pipelines = try FlockPipelines.forDevice(made.device)
@@ -75,8 +76,11 @@ import simd
                         $0.rawValue >= ShapeKind.cymatics.rawValue
                     }
                     let places = !first.organicField || (second != .none && !second.organicField)
+                    let helix = [first, second].allSatisfy { !$0.organicField || $0 == .helix }
                     let fields =
-                        places ? pipelines.fieldSteerPipeline : pipelines.fieldOnlySteerPipeline
+                        places
+                        ? pipelines.fieldSteerPipeline
+                        : helix ? pipelines.helixSteerPipeline : pipelines.fieldOnlySteerPipeline
                     let expected =
                         music
                         ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
@@ -140,10 +144,28 @@ import simd
         }
         let u = try #require(made[0].lastStep)
         let pipelines = try FlockPipelines.forDevice(made[0].device)
-        #expect(pipelines.steer(for: u) === pipelines.fieldOnlySteerPipeline)
+        #expect(pipelines.steer(for: u) === pipelines.helixSteerPipeline)
         #expect(try made[0].readPositions() == made[1].readPositions())
         made[0].steerKernel = { pipelines, _ in pipelines.fieldOnlySteerPipeline }
         made[1].steerKernel = { pipelines, _ in pipelines.fieldSteerPipeline }
+        try Self.expectStepAlike(made)
+    }
+
+    /// The helix alone steps on the kernel with its guide alone as on the one with every field
+    /// form's guide, from the same particles, to the rounding (ADR 0251). Measured: 0 apart,
+    /// positions, velocities and lights, here and at 2M; over 60 steps at 2M the two first part
+    /// at the 37th to 41st, 1e-6, and then apart as any rounding grows.
+    @Test func theHelixKernelStepsAsTheFieldOnlyOne() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.helix, frames: 30, particles: 4_096, organic: true)
+        }
+        made[0].steerKernel = { pipelines, _ in pipelines.helixSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in pipelines.fieldOnlySteerPipeline }
+        try Self.expectStepAlike(made)
+    }
+
+    /// Steps the two renderers once and expects their particles alike to the rounding.
+    static func expectStepAlike(_ made: [FlockRenderer]) throws {
         for renderer in made { try Self.step(renderer, frames: 1) }
         let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
         let velocities = Self.farthest(
@@ -204,7 +226,7 @@ import simd
             let expected =
                 knot >= 1
                 ? pipelines.shapeSteerPipeline
-                : knot > 0 ? pipelines.fieldSteerPipeline : pipelines.fieldOnlySteerPipeline
+                : knot > 0 ? pipelines.fieldSteerPipeline : pipelines.helixSteerPipeline
             #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()

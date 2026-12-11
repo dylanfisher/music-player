@@ -118,6 +118,7 @@ enum FlockOrganicShaders {
                                    thread float &girth) {
             float4 P = u.shapeParams;
             girth = 1.0;
+            if (steerOneField) kind = steerFieldKind;
             if (kind == 1u) {
                 // `organicE.w` strands, continuous: strand k at a turn of k over the count, so
                 // a new one is born on the first and drifts off as the count grows. Each its
