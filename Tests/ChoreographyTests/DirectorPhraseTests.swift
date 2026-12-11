@@ -155,6 +155,62 @@ import Testing
         }
     }
 
+    /// A free look at its cap held through its sure phrase's downbeat and the next one, as a
+    /// change just made holds a look, changes once the hold lets go, on the clock's beat, a
+    /// phrase past its cap: not at the third downbeat.
+    @Test func aFreeLookHeldOnItsDownbeatsWaitsAtMostAPhrase() throws {
+        let map = Self.map(duration: 50) {
+            Self.deep(grid: $0.beats!, phraseFirstBar: 2, downbeat: 0.9, sections: $0.sections)
+        }
+        let downbeat = 40 * Self.beat
+        let from = downbeat - 2.5 * Self.beat
+        let seed = try #require(
+            (1...40 as ClosedRange<UInt32>).first {
+                Formation.free.contains(Self.director(map, seed: $0, at: from).looks.look.formation)
+            })
+        var director = Self.director(map, seed: seed, at: from)
+        director.looks.step(
+            dt: FreeTime.longest - 3 * Float(Self.beat) - director.looks.band.freeStretch)
+        // Held until a beat past the next downbeat, beat 72; the hold lets go 9 beats later.
+        let released = 73 * Self.beat
+        var (first, count) = (Double?.none, director.looks.changes)
+        for index in 1...Int((106 * Self.beat - from) * 20) {
+            let time = from + Double(index) / 20
+            if time < released { director.sinceLook = 0 }
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                base: TuningValues(), position: time)
+            if first == nil, director.looks.changes != count, director.looks.lastReason == .share {
+                first = time
+            }
+            count = director.looks.changes
+        }
+        let letGo = released + Double(Director.shapeFloorBeats) * Self.beat
+        let at = try #require(first)
+        #expect(at >= letGo - 2 / 20 && at <= letGo + Self.beat + 2 / 20, "\(at)")
+    }
+
+    /// Bars whose downbeat is sure but whose meter isn't, 0.4, are no bars to phrase on or
+    /// take over by: the director counts its own 16 beats, and a drop after a breakdown bursts
+    /// into a look that isn't a takeover.
+    @Test func anUnsureMeterKeepsTheOldCountAndNoTakeover() throws {
+        let phrased = Self.map(duration: 20) {
+            var deep = Self.deep(
+                grid: $0.beats!, phraseFirstBar: 2, downbeat: 0.9, sections: $0.sections)
+            deep.bars?.meterConfidence = 0.4
+            return deep
+        }
+        let events = Self.phraseEvents(phrased, seconds: 19, fps: 20)
+        #expect(events.count == 3, "\(events)")
+        for (index, heard) in events.enumerated() {
+            #expect(abs(heard - Double(16 * index) * Self.beat) <= 2 / 20, "\(events)")
+        }
+        var dropped = DirectorDropTests.map(before: .breakdown)
+        dropped.deep?.bars?.meterConfidence = 0.4
+        let drop = try DirectorDropTests.drop(dropped)
+        #expect(drop.formation != .takeover, "\(drop)")
+    }
+
     /// On sure bars a section's look changes at the deep map's change of letter, the bar it
     /// falls in, 1.6 s before the map's section starts; on unsure bars at the section's start.
     @Test func aSectionsLookSnapsToTheDeepMapsLetter() throws {
