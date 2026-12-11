@@ -610,7 +610,12 @@ starts from this section and that folder. The branch tip is 5d037e7e.
 **How the rest is run** (the owner, on 2026-12-10). At most three builders at once on the
 primary Mac, one of them using the GPU; soak and performance runs go to `mbp2021`. `mbp2021`
 is never idle: a standing performance lane runs there round after round, and its backlog and
-figures are in `.build/orchestrator/perf-lane/`, so a new lane agent can take over from them. A builder
+figures are in `.build/orchestrator/perf-lane/`, so a new lane agent can take over from them. A
+lane round gets its own independent review only when it changes state that lasts across frames,
+adds a fallback path, or changes the ratchet's fixture, tolerance or keep rule. A change that
+stays inside one frame, with the picture digest identical, the default tests passing and the
+keep rule met, lands on the orchestrator's reading of the diff. One review at the end of each
+part covers the lane's commits that had none. A builder
 takes one slice the size of a commit, with a test or stills as its exit, and it is reviewed
 before the next. A slice lands only on `./scripts/check --changed` passing on a quiet Mac, and
 the full gate runs at the end of each part. This section is brought up to date at the end of
