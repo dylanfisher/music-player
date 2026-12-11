@@ -55,8 +55,9 @@ works through the mechanisms the looks already have, not beside them:
   choice at all, the picks go without it.
 - **A change of its own.** A stretch that would pass its cap before the next phrase, or a share
   out of its aim once the look has held 20 s, changes the formation on a phrase's downbeat, after
-  the hold floor and before a section's planned change. A takeover ends on its own, and a
-  formation the panel fixes is never changed.
+  the hold floor and before a section's planned change. It never picks a takeover, which
+  belongs to a drop. A takeover ends on its own, and a formation the panel fixes is never
+  changed.
 - **The calm drift.** On a calm track a share out of its aim waits for the drift instead of
   cutting in, so the calm look's slow fades keep; the drift then comes as soon as the last fade
   allows and changes the formation. With a formation the panel fixes, no share is out of its

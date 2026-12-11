@@ -154,6 +154,22 @@ extension DirectorTests {
         }
     }
 
+    /// A change for the free flock's share never picks a takeover, which belongs to a drop,
+    /// however much drops matter.
+    @Test func aChangeForTheShareNeverTakesOver() {
+        let traits = GenreFamily.dubstep.prior
+        var takeovers = 0
+        for seed in UInt32(0)..<50 {
+            var looks = LookDirector()
+            var random = SeededRandom(seed: seed)
+            for _ in 0..<20 {
+                looks.change(.share, traits: traits, fixed: nil, over: 1, random: &random)
+                if looks.look.formation == .takeover { takeovers += 1 }
+            }
+        }
+        #expect(takeovers == 0, "\(takeovers) takeovers in 1,000 changes")
+    }
+
     /// The palettes and share a look's frame shows.
     static func shownPalette(_ looks: LookDirector) -> (Palette, Palette, Float) {
         (looks.fromPalette, looks.look.palette, looks.paletteShare)

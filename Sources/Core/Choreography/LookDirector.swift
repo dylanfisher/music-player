@@ -194,13 +194,15 @@ package struct LookDirector {
                 reason == .burst && allowed != false
                 && (allowed == true || chance(Self.burstTakeover * traits.drops))
                 && look.formation != .takeover && lastFormation != .takeover
-            let trackAvoid = reason == .track ? [Formation.takeover] : []
+            // A takeover belongs to a drop: never a new track's look, nor a change for the
+            // free flock's share.
+            let noTakeover = reason == .track || reason == .share ? [Formation.takeover] : []
             next.formation =
                 takeover
                 ? .takeover
                 : pickFormation(
                     Formation.picks,
-                    avoiding: [look.formation, lastFormation] + avoided + trackAvoid)
+                    avoiding: [look.formation, lastFormation] + avoided + noTakeover)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)
