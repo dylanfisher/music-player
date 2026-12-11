@@ -178,6 +178,53 @@ import Testing
         #expect(map.deep?.bars?.beatsPerBar == 3, "\(Self.describe(map))")
     }
 
+    /// Hand-built accents for 64 bars of four: a kick on every beat, alike, and a snare on 2
+    /// and 4, so the beats can't tell 1 from 3, and a riff of one note a beat whose four notes
+    /// change every 2 bars from `turn`, the place in the bar the riff's bars start at. Every
+    /// beat's note changes, so the chord change is the same on every beat too. With
+    /// `kickOn`, the kick is loudest at that place instead.
+    static func riffAccents(turn: Int, kickOn loud: Int? = nil) -> BarFinder.Accents {
+        let beats = 64 * 4
+        var accents = BarFinder.Accents(
+            kick: [], snare: [], chordChange: [], bandChange: [], chroma: [])
+        for beat in 0..<beats {
+            let place = (beat - turn + 4) % 4
+            accents.kick.append(beat % 4 == loud ? 1 : 0.5)
+            accents.snare.append(beat % 2 == (turn + 1) % 2 ? 0.8 : 0.1)
+            // The riff's notes: four of the twelve, a new four every 2 bars.
+            let group = (beat - turn + 8) / 8
+            var chroma = [Float](repeating: 0, count: 12)
+            chroma[(group * 5 + place * 3) % 12] = 1
+            accents.chordChange.append(beat == 0 ? 0 : 1)
+            accents.bandChange.append(0.1)
+            accents.chroma.append(chroma)
+            accents.bands.append([Float](repeating: 0.2, count: LiveAnalyzer.bandCount))
+        }
+        return accents
+    }
+
+    /// A riff whose notes change every beat but whose bars change every 2 bars, on the bar's
+    /// first beat, over a kick on every beat: the bar's change says where the bar starts.
+    @Test func theBarsChangeFindsTheDownbeatTheBeatsCantTell() throws {
+        let accents = Self.riffAccents(turn: 1)
+        let grid = BeatGrid(
+            firstSeconds: 0, beatSeconds: 0.5, count: accents.kick.count, confidence: 1)
+        let bars = try #require(BarFinder.bars(grid, accents, doubledByMids: 0))
+        #expect(bars.beatsPerBar == 4)
+        #expect(bars.firstDownbeat == 1, "downbeat \(bars.downbeatConfidence)")
+        #expect(bars.downbeatConfidence >= 0.3, "downbeat \(bars.downbeatConfidence)")
+    }
+
+    /// The same riff under a kick loudest on another beat: the beats and the bar's change
+    /// disagree, so the downbeat is unsure, however loud the kick.
+    @Test func aDownbeatTheBarsChangeDisagreesWithIsUnsure() throws {
+        let accents = Self.riffAccents(turn: 1, kickOn: 3)
+        let grid = BeatGrid(
+            firstSeconds: 0, beatSeconds: 0.5, count: accents.kick.count, confidence: 1)
+        let bars = try #require(BarFinder.bars(grid, accents, doubledByMids: 0))
+        #expect(bars.downbeatConfidence < 0.3, "downbeat \(bars.downbeatConfidence)")
+    }
+
     // MARK: Tempo over time, and joins
 
     /// A one-file mix of 124 then 140 BPM has two tempo spans, a tempo change and a section

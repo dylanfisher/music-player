@@ -5,8 +5,9 @@ import Foundation
 /// The meter is the fold (3, 4 or 6 beats) under which the beats' accents differ most from one
 /// place in the bar to another: the kick, the snare, the chord changing and the bands changing.
 /// The downbeat is the place where the kick, the chords and the bands change most and the snare
-/// least, since a backbeat's snare is on 2 and 4. The phrase is the number of bars whose
-/// starts hold the largest changes of the bars' content.
+/// least, since a backbeat's snare is on 2 and 4, and where the music's content changes from
+/// one bar to the next: a part enters, a chord or a bass note turns. The phrase is the number
+/// of bars whose starts hold the largest changes of the bars' content.
 enum BarFinder {
     static let meters = [4, 3, 6]
     /// What a meter's fold must score against 4's to be taken over it: most music is in 4.
@@ -21,6 +22,9 @@ enum BarFinder {
     static let longerPhraseGain: Float = 1.5
     /// How near a beat, as a share of one, its kick and snare are read.
     static let accentReach = 0.1
+    /// How much the bar's change, the peaks of the content's change from the bar before a beat
+    /// to the bar after it, counts toward the downbeat beside the kick's 1.
+    static let barChangeWeight: Float = 1
     /// Bars in a window whose downbeat is judged alone, to see the whole track agree.
     static let agreementBars = 16
     /// The windows the tempo over the track is judged in, and how far apart they start.
@@ -33,13 +37,15 @@ enum BarFinder {
     /// A change of tempo is read only between spans at least this sure.
     static let sureSpan: Float = 0.5
 
-    /// One value for each beat of `grid`: its kick, snare, chord change and band change.
+    /// One value for each beat of `grid`: its kick, snare, chord change and band change, and
+    /// its pitch classes (scaled to length 1) and bands.
     struct Accents {
         var kick: [Float]
         var snare: [Float]
         var chordChange: [Float]
         var bandChange: [Float]
         var chroma: [[Float]]
+        var bands: [[Float]] = []
     }
 
     static func accents(_ grid: BeatGrid, _ input: DeepMapInput, frameSeconds: Double)
@@ -77,6 +83,7 @@ enum BarFinder {
                 } / Float(bands.count)
             accents.bandChange.append(bandChange)
             accents.chroma.append(unit)
+            accents.bands.append(bands)
             lastBands = bands
         }
         return accents
@@ -111,22 +118,32 @@ enum BarFinder {
         }
         // Accents that don't differ within the bar say nothing of its length: most music is in 4.
         if bestScore < leastMeterSpread { bestMeter = 4 }
-        let accent = (0..<grid.count).map { beat in
+        let beatAccent = (0..<grid.count).map { beat in
             zip(z, weights).reduce(Float(0)) { $0 + $1.1 * $1.0[beat] }
         }
+        let barChange = standardized(
+            changePeaks(barChange(accents, meter: bestMeter), meter: bestMeter))
+        let accent = zip(beatAccent, barChange).map { $0 + barChangeWeight * $1 }
         let (phase, margin) = bestPhase(accent[...], meter: bestMeter)
-        // How many windows of the track agree on the downbeat.
-        var agree = 0
-        var windows = 0
-        let windowBeats = agreementBars * bestMeter
-        var start = 0
-        while start + windowBeats <= grid.count {
-            let local = bestPhase(accent[start..<(start + windowBeats)], meter: bestMeter).phase
-            if (local + start) % bestMeter == phase { agree += 1 }
-            windows += 1
-            start += windowBeats
-        }
-        let agreement = windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
+        // How many windows of the track agree on the downbeat, read from the beats' accents
+        // alone and from the bar's change alone, and the lesser of the two: two kinds of
+        // evidence that agree make a downbeat sure, and one that outweighs the other doesn't.
+        // A window where one kind sets no place apart doesn't count for it.
+        let agreement = [beatAccent, barChange].map { evidence in
+            var agree = 0
+            var windows = 0
+            let windowBeats = agreementBars * bestMeter
+            var start = 0
+            while start + windowBeats <= grid.count {
+                let local = bestPhase(evidence[start..<(start + windowBeats)], meter: bestMeter)
+                if local.margin > 0 {
+                    if local.phase == phase { agree += 1 }
+                    windows += 1
+                }
+                start += windowBeats
+            }
+            return windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
+        }.min()!
         // How far the meter's spread stands over each other meter's, as a share of its own, and
         // nothing where the spread is under the least that says a meter: accents that differ
         // as much under another fold, or barely at all, leave the bar's length unsure. Both
@@ -156,6 +173,65 @@ enum BarFinder {
             downbeatConfidence: DeepMath.clamp(margin) * agreement,
             phraseBars: 4, phraseFirstBar: 0, phraseConfidence: 0, doubledByMids: doubledByMids,
             halfTimeFeel: halfTime)
+    }
+
+    /// Each beat's change of content, the distance between the mean of the bar before it and
+    /// of the bar after it: the pitch classes and the bands less their mean over the track.
+    /// The beats within a bar of either end read 0.
+    static func barChange(_ accents: Accents, meter: Int) -> [Float] {
+        let count = accents.chroma.count
+        var change = [Float](repeating: 0, count: count)
+        guard count > 2 * meter, accents.bands.count == count else { return change }
+        let bandCount = accents.bands[0].count
+        let meanBands = (0..<bandCount).map { band in
+            accents.bands.reduce(Float(0)) { $0 + $1[band] } / Float(count)
+        }
+        let dimensions = 12 + bandCount
+        // Running sums of the features, so each beat's two bars cost one subtraction each; in
+        // Double, since an hour's sums would lose a Float's last digits.
+        var sums = [Double](repeating: 0, count: (count + 1) * dimensions)
+        for beat in 0..<count {
+            let row = beat * dimensions
+            for pitch in 0..<12 {
+                sums[row + dimensions + pitch] =
+                    sums[row + pitch] + Double(accents.chroma[beat][pitch])
+            }
+            for band in 0..<bandCount {
+                sums[row + dimensions + 12 + band] =
+                    sums[row + 12 + band] + Double(accents.bands[beat][band] - meanBands[band])
+            }
+        }
+        for beat in meter..<(count - meter) {
+            var distance = 0.0
+            for dimension in 0..<dimensions {
+                let before =
+                    sums[beat * dimensions + dimension]
+                    - sums[(beat - meter) * dimensions + dimension]
+                let after =
+                    sums[(beat + meter) * dimensions + dimension]
+                    - sums[beat * dimensions + dimension]
+                distance += (after - before) * (after - before)
+            }
+            change[beat] = Float(distance.squareRoot()) / Float(meter)
+        }
+        return change
+    }
+
+    /// `change`'s peaks: each beat whose change is the largest within half a bar on either
+    /// side and over the track's mean keeps how far over, in standard deviations; every other
+    /// beat reads 0. The change rises and falls over a bar around each turn, so only its peak
+    /// says which beat the turn is on.
+    static func changePeaks(_ change: [Float], meter: Int) -> [Float] {
+        let z = standardized(change)
+        let reach = meter / 2
+        var peaks = [Float](repeating: 0, count: change.count)
+        guard change.count > 2 * reach else { return peaks }
+        for beat in reach..<(change.count - reach) where change[beat] > 0 && z[beat] > 0 {
+            if change[(beat - reach)...(beat + reach)].allSatisfy({ $0 <= change[beat] }) {
+                peaks[beat] = z[beat]
+            }
+        }
+        return peaks
     }
 
     /// The place in the bar whose accent is highest, and its lead over the next, in standard
