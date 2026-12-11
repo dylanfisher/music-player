@@ -23,7 +23,23 @@ and the panel, the stats line and the keys read and called the renderer there.
 callback, on the link's own thread, only asks `RenderLoop` for a frame. A link that can't follow a display,
 take its handler or start logs an error through the module's logger, as do a screen with no
 display number and a view whose layer isn't a `CAMetalLayer`: each would otherwise mean frames
-that never draw, unsaid. Ticks that come while a
+that never draw, unsaid. A link that can't be made at all still shows its error in the window
+in place of the flock, except when no display is active: `CVDisplayLinkCreateWithActiveCGDisplays`
+returns `kCVReturnInvalidArgument` (-6661) while every display sleeps, and with nothing to draw
+to that isn't an error. The view is then built as usual and draws nothing, `DisplayTicks` logs
+once, at notice level, that its ticks wait for a display, and makes the link, and starts it if
+the window is drawing, when the screens' parameters change, a display wakes
+(`NSWorkspace.screensDidWakeNotification`) or the window changes screen. A display is taken
+as missing only if `CGGetActiveDisplayList` counts none after the failure, so one that slept
+between the two isn't an error and any other failure is; a link that fails to be made later,
+with a display active, logs an error. Each of those notifications also stops and restarts a
+link that is ticking and has it follow the window's display again. That is reasoned, not
+observed: Apple doesn't document whether a running `CVDisplayLink` resumes by itself after its
+display sleeps and wakes, and a link following a display that is gone fails
+`CVDisplayLinkSetCurrentCGDisplay`, which logs an error until the window's screen is read
+again. A display sleeping or waking also changes the window's occlusion, which stops and
+starts the ticks on its own; the restart covers a wake that doesn't. A stop and a start cost
+little and do nothing to a link that isn't ticking. No test sleeps a display. Ticks that come while a
 frame is queued or drawing are dropped, so a slow frame skips a refresh instead of queueing
 behind it. One path for macOS 12 to 26: `CVDisplayLink` is deprecated from macOS 15, which
 warns only once the deployment target reaches 15. `CAMetalDisplayLink`, from macOS 14, hands
@@ -125,5 +141,10 @@ sent on its own, as it first was). `SongFollowerTests` feed reports 30 ms and 35
 against 120 Hz queries: the position stays within 2 ms and counts no seek (the first version
 was 25 ms behind at 30 ms late and counted every report a seek at 350 ms). The window's tests
 check that the tap is on when `show` returns and off when `close` does, and that the drawables
-follow the window's size in pixels with `MTKView`'s resizing off. The frame rate while typing in the app wasn't measured when this landed: that
+follow the window's size in pixels with `MTKView`'s resizing off; they pass with the displays
+asleep, as checks left running unattended find them, since no test of theirs needs a tick. A
+window whose stand-in displays are all asleep shows the flock's view and makes no link; once
+the stand-in has a display active and the screens change, the link is made and started, its
+tick runs a frame whose report reaches main, and a display waking restarts it (fails with
+`DisplayTicks` throwing when no display is active, as it did, and with the wake not observed). The frame rate while typing in the app wasn't measured when this landed: that
 needs the app driven by hand.
