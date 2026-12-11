@@ -455,4 +455,12 @@ extension SongAudio {
         samples.withUnsafeBufferPointer { builder.add($0) }
         return builder.finish(durationSeconds: seconds)
     }
+
+    /// The beat of the samples, as the mapper finds it: the felt grid, the tempo's grid and
+    /// how sure the mids are that the tempo is the double.
+    var beats: BeatGrid.Found {
+        let builder = SongMapBuilder(rateHz: Self.rateHz)
+        samples.withUnsafeBufferPointer { builder.add($0) }
+        return builder.beats()
+    }
 }

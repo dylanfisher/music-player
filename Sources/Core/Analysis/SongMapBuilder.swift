@@ -34,8 +34,9 @@ final class SongMapBuilder {
     private var onsetCounts: [Int] = []
     private var hitCounts: [Int] = []
     private var lastPulses = SIMD3<Float>.zero
-    /// The low bands' flux of each hop, which the beat is found in.
+    /// The low and mid bands' flux of each hop, which the beat is found in.
     private var lowFlux: [Float] = []
+    private var midFlux: [Float] = []
 
     /// The map reads none of the analyzer's trackers, so they don't run unless `trackers`
     /// asks, as a test that they change nothing in the map does.
@@ -79,6 +80,7 @@ final class SongMapBuilder {
         }
         let features = analyzer.features
         lowFlux.append(analyzer.flux[0])
+        midFlux.append(analyzer.flux[1])
         var low: Float = 0
         for band in LiveAnalyzer.groups[0] { low += features.bands[band] }
         levelSums[frame] += features.level
@@ -101,6 +103,17 @@ final class SongMapBuilder {
     /// peaks, a quarter of a window before the end of the window the click is rising in.
     private func windowEnd(hop: Int) -> Double {
         startSeconds + Double(hop * LiveAnalyzer.hopSamples) / rateHz
+    }
+
+    /// The beat of the samples added: the felt grid the map keeps and the grid at the
+    /// track's tempo.
+    func beats() -> BeatGrid.Found {
+        // The flux of a click peaks in the hop where the click is a quarter of the window from
+        // its end, where the Hann window rises fastest.
+        BeatGrid.find(
+            lowFlux: lowFlux, midFlux: midFlux,
+            firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
+            hopSeconds: Double(LiveAnalyzer.hopSamples) / rateHz)
     }
 
     /// The map of the samples added, which last `durationSeconds`.
@@ -153,15 +166,10 @@ final class SongMapBuilder {
             profiles[base + bands] =
                 SectionFinder.onsetWeight * min(onsetRate[frame] / IntensityMix.denseOnsets, 1)
         }
-        // The flux of a click peaks in the hop where the click is a quarter of the window from
-        // its end, where the Hann window rises fastest.
-        let hopSeconds = Double(LiveAnalyzer.hopSamples) / rateHz
         // The last hops' windows reach past the decoded audio, so a grid can end on a beat
         // after the song, which a map can't hold.
-        let beats = BeatGrid.find(
-            lowFlux: lowFlux,
-            firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
-            hopSeconds: hopSeconds)?.ending(by: durationSeconds)
+        let found = beats()
+        let beats = found.felt?.ending(by: durationSeconds)
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
         let sections = SectionFinder.sections(
             profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,

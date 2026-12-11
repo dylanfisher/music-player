@@ -15,7 +15,7 @@ struct SongAudio {
 
     var seconds: Double { Double(samples.count) / Self.rateHz }
 
-    private mutating func add(at seconds: Double, length: Double, _ value: (Double) -> Double) {
+    mutating func add(at seconds: Double, length: Double, _ value: (Double) -> Double) {
         let first = max(0, Int(seconds * Self.rateHz))
         let end = min(samples.count, Int((seconds + length) * Self.rateHz))
         guard first < end else { return }
@@ -99,6 +99,37 @@ struct SongAudio {
             let seconds = Double(index) * beat
             if kickGain > 0 { kick(at: seconds, gain: kickGain) }
             if hatGain > 0 { hat(at: seconds + beat / 2, gain: hatGain) }
+        }
+    }
+
+    /// Drums on the 16ths of `bars` bars of four beats at `bpm` from `start`: a kick, snare
+    /// and hat on the steps given, the hats' offbeat 16ths pushed `swing` of the way to a
+    /// triplet.
+    mutating func drums(
+        bars: Range<Int>, bpm: Double, start: Double = 0, kick: [Int], snare: [Int],
+        hat: [Int] = [], swing: Double = 0, kickGain: Double = 0.5, snareGain: Double = 0.3
+    ) {
+        let sixteenth = 60 / bpm / 4
+        for bar in bars {
+            for step in 0..<16 {
+                let seconds = start + Double(bar * 16 + step) * sixteenth
+                if kick.contains(step) { self.kick(at: seconds, gain: kickGain) }
+                if snare.contains(step) { self.snare(at: seconds, gain: snareGain) }
+                if hat.contains(step) {
+                    let pushed = step % 2 == 1 ? swing * sixteenth / 3 : 0
+                    self.hat(at: seconds + pushed, gain: 0.08)
+                }
+            }
+        }
+    }
+
+    /// A short chord in the mids, struck and dying away, as a reggae skank or a keyboard stab:
+    /// C major from C5, its 5 ms attack soft enough that it clicks in no low band.
+    mutating func stab(at seconds: Double, gain: Double) {
+        add(at: seconds, length: 0.25) { t in
+            let fade = min(1, t / 0.005)
+            return gain / 3 * fade * exp(-t / 0.06)
+                * (sin(2 * .pi * 523.3 * t) + sin(2 * .pi * 659.3 * t) + sin(2 * .pi * 784 * t))
         }
     }
 
