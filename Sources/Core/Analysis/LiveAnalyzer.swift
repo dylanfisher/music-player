@@ -170,7 +170,13 @@ package final class LiveAnalyzer {
     /// Each group's spectral flux in the last hop, which says how hard an onset hit.
     private(set) var flux = SIMD3<Float>.zero
 
-    package init() {
+    /// Whether the melody, sweep and drum trackers run (ADR 0261): the live path reads them,
+    /// the song's map reads none of them and skips their cost.
+    private let runsTrackers: Bool
+
+    package init(trackers: Bool = true) {
+        runsTrackers = trackers
+        guard trackers else { return }
         struckNotes.afterHop = { [unowned self] power, fullScalePower in
             features.melody = melodyTracker.advance(
                 spectrum: power, fullScalePower: fullScalePower)
@@ -417,9 +423,11 @@ package final class LiveAnalyzer {
             }
             accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
-            features.drums = drumTracker.advance(
-                spectrum: mid, fullScalePower: fft.fullScalePower,
-                hat: accentTracker.features.hiHatPulse == 1)
+            if runsTrackers {
+                features.drums = drumTracker.advance(
+                    spectrum: mid, fullScalePower: fft.fullScalePower,
+                    hat: accentTracker.features.hiHatPulse == 1)
+            }
         }
         features.vocal = vocalDetector.features
         features.accents = accentTracker.features

@@ -18,7 +18,7 @@ final class SongMapBuilder {
     /// The share of the heard frames whose mix is the bottom of the intensity's range.
     static let bottomShare = 0.05
 
-    private let analyzer = LiveAnalyzer()
+    private let analyzer: LiveAnalyzer
     private let rateHz: Double
     /// Where the first sample sits in the track.
     private let startSeconds: Double
@@ -37,7 +37,10 @@ final class SongMapBuilder {
     /// The low bands' flux of each hop, which the beat is found in.
     private var lowFlux: [Float] = []
 
-    init(rateHz: Double, startSeconds: Double = 0) {
+    /// The map reads none of the analyzer's trackers, so they don't run unless `trackers`
+    /// asks, as a test that they change nothing in the map does.
+    init(rateHz: Double, startSeconds: Double = 0, trackers: Bool = false) {
+        analyzer = LiveAnalyzer(trackers: trackers)
         self.rateHz = rateHz
         self.startSeconds = startSeconds
     }

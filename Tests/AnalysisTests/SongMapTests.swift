@@ -428,3 +428,21 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     #expect(grid.ending(by: 6)?.count == 10)
     #expect(grid.ending(by: 0.4) == nil)
 }
+
+/// The map reads none of the live analyzer's trackers, so leaving them out, as the map does
+/// to keep its budget (ADR 0261), changes nothing in it.
+@Test func theTrackersChangeNothingInTheMap() {
+    var audio = SongAudio(seconds: bar(16))
+    audio.groove(bars: 0..<8, bpm: bpm, kick: 0, hat: 0.05)
+    audio.groove(bars: 8..<16, bpm: bpm, kick: 0.6, hat: 0.1)
+    audio.tone(50, from: bar(4), to: bar(16), gain: 0.2)
+    audio.pad(from: 0, to: bar(16), gain: 0.05)
+    func map(trackers: Bool) -> SongMap {
+        let builder = SongMapBuilder(rateHz: SongAudio.rateHz, trackers: trackers)
+        audio.samples.withUnsafeBufferPointer { builder.add($0) }
+        return builder.finish(durationSeconds: audio.seconds)
+    }
+    let without = map(trackers: false)
+    #expect(!without.sections.isEmpty)
+    #expect(without == map(trackers: true))
+}

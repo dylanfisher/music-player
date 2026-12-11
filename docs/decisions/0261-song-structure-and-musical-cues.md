@@ -172,3 +172,9 @@ director here (99v-c does that).
   the floor**: a kick within an eighth of a beat on 6 of the last 8 beats; its entrance is a
   pulse, and in `TrackerRun` a surge when a riff or a sweep led (0.5 confident) within the
   last second.
+
+### What the trackers cost
+
+- The trackers about double the live analyzer's work. The song's map reads none of them, so
+  `SongMapBuilder` runs its analyzer with `LiveAnalyzer(trackers: false)`, and a test holds
+  that the map is the same either way; the live path and `TrackerRun` run them all.
