@@ -37,7 +37,8 @@ What it lays over the frame is the frame's value mixed toward the look's by that
 moves faster than either, up to about a fifth of the range a second where the frame's value
 lies inside the range: the orchestrated densities, which must never jump (ADR 0267), still
 don't. It is picked three times as often in a calm part or a breakdown, where its slow cells
-belong most.
+belong most. Picked in the panel, it draws its showing on the step it comes in, as the
+director's pick does.
 
 Nothing in the app reads Reduce Motion for the flock, in any look: the cells look does as the
 others do.

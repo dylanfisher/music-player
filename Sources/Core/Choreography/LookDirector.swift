@@ -252,8 +252,11 @@ package struct LookDirector {
     }
 
     /// Takes the panel's fixed axes over `seconds` where they differ from the look's; true
-    /// when it changed anything.
-    package mutating func hold(_ fixed: Look?, over seconds: Float) -> Bool {
+    /// when it changed anything. A cells look it brings in draws its showing from `random`, as
+    /// a pick's does.
+    package mutating func hold(
+        _ fixed: Look?, over seconds: Float, random: inout SeededRandom
+    ) -> Bool {
         var held = Self.holding(look, to: fixed)
         let palette = held.palette
         held.palette = look.palette
@@ -269,6 +272,9 @@ package struct LookDirector {
         guard held != look else { return changed }
         fromShape = shape
         if held.formation != look.formation { lastFormation = look.formation }
+        if held.formation == .cells && look.formation != .cells {
+            cells.draw(&random, jump: cells.presence == 0)
+        }
         look = held
         progress = 0
         self.seconds = seconds

@@ -196,7 +196,7 @@ extension DirectorTests {
         if how == "hand" {
             looks.change(.hand, traits: traits, fixed: nil, over: 2, random: &random)
         } else {
-            let changed = looks.hold(fixed, over: 2)
+            let changed = looks.hold(fixed, over: 2, random: &random)
             #expect(changed)
         }
         let after = Self.shownPalette(looks)

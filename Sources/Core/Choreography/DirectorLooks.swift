@@ -26,6 +26,13 @@ extension Director {
         return true
     }
 
+    /// Takes the panel's fixed axes over `seconds` where they differ from the look's.
+    mutating func holdFixedLook(over seconds: Float, base: TuningValues) {
+        if looks.hold(LookFrame.fixedLook(base), over: seconds, random: &random) {
+            note("look: \(looks.look.description), from the panel")
+        }
+    }
+
     /// N in the window: the next look, every axis the director picks, over a beat.
     package mutating func nextLook(base: TuningValues) {
         changeLook(.hand, over: clock.beatSeconds, base: base)

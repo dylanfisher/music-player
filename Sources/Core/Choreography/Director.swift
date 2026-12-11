@@ -742,9 +742,7 @@ package struct Director {
         looks.step(
             dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil,
             hidden: takenOver)
-        if looks.hold(LookFrame.fixedLook(base), over: Float(Self.barBeats) * beat) {
-            note("look: \(looks.look.description), from the panel")
-        }
+        holdFixedLook(over: Float(Self.barBeats) * beat, base: base)
         breakdownSeconds = cues.isBreakdown ? breakdownSeconds + dt : 0
         // Where drops matter, a build gathers, dims and slows the flock toward its drop, and
         // lets go over a beat after it.

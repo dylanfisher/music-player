@@ -100,6 +100,38 @@ import Testing
         #expect(cells.cellEscape > shells.cellEscape, "cells \(cells.cellEscape)")
     }
 
+    /// Picked in the panel partway through a track, the cells look draws its showing on the
+    /// step that brings it in, as a pick of the director's does, so each track's seed gives a
+    /// showing of its own at once; without the draw every seed's showing was the ranges'
+    /// middle until the next pick.
+    @Test func cellsPickedInThePanelDrawTheirShowingAtOnce() {
+        var shown: [SIMD8<Float>] = []
+        for seed in UInt32(1)...6 {
+            var director = Director(seed: seed)
+            director.startTrack(nil, seed: seed)
+            var shaping = AudioShaping()
+            var base = TuningValues()
+            var steps = 0
+            while director.looks.look.formation != .cells || steps < Int(5 * DirectorTests.fps) {
+                if steps == Int(5 * DirectorTests.fps) {
+                    // The director's own pick of the cells would have drawn already.
+                    guard director.looks.look.formation != .cells else { break }
+                    base[.formation] = Double(Formation.allCases.firstIndex(of: .cells)!)
+                }
+                let features = shaping.features(
+                    live: DirectorTests.ambient(Double(steps) / DirectorTests.fps), mode: .live,
+                    smoothingSeconds: 0.3, dt: 1 / DirectorTests.fps)
+                _ = director.step(
+                    features: features, occupancy: nil, dt: Float(1 / DirectorTests.fps),
+                    base: base)
+                steps += 1
+            }
+            if steps > Int(5 * DirectorTests.fps) { shown.append(director.looks.cells.shown) }
+        }
+        #expect(shown.count >= 4, "\(shown.count) seeds didn't start on the cells")
+        #expect(Set(shown.map { "\($0)" }).count == shown.count, "\(shown)")
+    }
+
     /// Picked from a section's change, the cells look comes about three times as often in a
     /// breakdown or a calm part as in a main part.
     @Test func calmAndBreakdownPartsPickTheCellsMoreOften() {

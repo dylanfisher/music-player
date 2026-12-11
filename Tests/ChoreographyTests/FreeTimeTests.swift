@@ -129,11 +129,12 @@ import Testing
     /// seconds long when given.
     static func looks(_ spans: [(Formation, Int)], length: Float? = nil) -> LookDirector {
         var looks = LookDirector()
+        var random = SeededRandom(seed: 1)
         looks.trackLength = length
         for (formation, seconds) in spans {
             var base = TuningValues()
             base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
-            _ = looks.hold(LookFrame.fixedLook(base), over: 1)
+            _ = looks.hold(LookFrame.fixedLook(base), over: 1, random: &random)
             for _ in 0..<seconds { looks.step(dt: 1) }
         }
         return looks
