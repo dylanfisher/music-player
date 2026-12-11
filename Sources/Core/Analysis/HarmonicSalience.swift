@@ -201,8 +201,7 @@ struct HarmonicSalience {
                 guard levels[bin] - floor / 8 >= Self.prominenceDB else { continue }
             }
             let (a, b, c) = (levels[bin - 1], levels[bin], levels[bin + 1])
-            let curve = a - 2 * b + c
-            let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+            let offset = parabolicOffset(a, b, c)
             let peak = weighted - 0.25 * (a - c) * offset
             // Insert in order, dropping the weakest when full.
             var place = min(peakCount, Self.mostPeaks - 1)

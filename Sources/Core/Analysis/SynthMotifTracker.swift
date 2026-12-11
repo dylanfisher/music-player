@@ -326,8 +326,7 @@ final class SynthMotifTracker {
         let a = logPower[bin - 1]
         let b = logPower[bin]
         let c = logPower[bin + 1]
-        let curve = a - 2 * b + c
-        let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+        let offset = parabolicOffset(a, b, c)
         return (Double(bin) + Double(offset)) * binHz
     }
 

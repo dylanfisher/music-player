@@ -134,8 +134,9 @@ director here (99v-c does that).
   are one note (a quarter chroma, three quarters note), since the chroma, smoothed over 0.3 s,
   hears a figure's notes together.
 - **The figure** is the shortest of 1, 2, 3, 4, 6, 8 and 16 beats at which the steps' mean
-  match is at least 0.6, stands at least 0.1 over the mean of every lag heard and over each
-  shorter lag it is a multiple of (as REPET takes the beat spectrum's peak), trusted only
+  match is at least 0.6, stands at least 0.1 over the match half a beat off (lags of 0.5,
+  1.5 and 2.5 beats, where a figure on the beat doesn't line up and a held sound does) and
+  over each shorter lag it is a multiple of (as REPET takes the beat spectrum's peak), trusted only
   once three of its cycles are heard; its confidence also needs neighboring steps to differ.
   The search matches the chroma centered on its mean: plain chroma cosines are 0.7 to 0.9
   for any two steps in one key, so the shortest lag always passed, and the figure read 1
@@ -167,9 +168,11 @@ director here (99v-c does that).
   harmonics as the notes change keeps low. Without these two, every track with a bass read
   as a sweep. The cycle is timed from the resonance's crossings of its 8-second mean; a
   reader counts it in beats with `cycleBeats(beatSeconds:)`.
-- **Not good enough to lead yet:** on the corpus it finds Higher State's sweeps in places
-  (41 seconds of 499 at 0.5 or more), but also 23% of TMA3's hops and 43% of Harry Hunt's,
-  where nothing sweeps. A reader takes it as a hint, never on its own.
+- **Not good enough to lead, so it reports as a hint:** on the corpus it finds Higher
+  State's sweeps in places (2% of its hops), but also 23% of TMA3's and 35% of Harry Hunt's,
+  where nothing sweeps, after reading the bass without the prominence check and following
+  acid lines across notes. Its confidence is scaled to at most 0.4 (`SweepReading.trust`),
+  under the 0.5 that leads, until it tells a sweep from steady chords.
 
 ### Drums and patterns (`DrumTracker`, `DrumPattern`)
 
@@ -190,6 +193,9 @@ director here (99v-c does that).
 - **Live, each hit is held until read**: a display frame hands the analyzer about three
   hops at once, so `features.drums` holds the strongest of each hit in the hops of the last
   call, as the offline run, hop by hop, finds them all.
+- **The pattern** folds each hit in the sixteenth it struck in: a snare and a hat are
+  reported up to 52 ms late, which at 128 BPM and up is the next sixteenth, so each reading
+  carries how late they are and a sixteenth is folded two sixteenths on.
 - **The pattern**: hits' strengths folded by sixteenth into 4, 8 and 16 beats, each fold
   easing 40% toward each new cycle; 8 counts when its halves differ by a quarter of its mean,
   16 likewise, else 4 when its sixteenths spread; each trusted after three cycles. **Four on

@@ -10,7 +10,7 @@ package struct TrackerHop: Sendable, Equatable {
     package var sweep: SweepReading
     package var drums: DrumReading
     /// The riff and the pattern, which count beats, from `finish`'s beat grid.
-    package var riff = RiffReading.none
+    var riff = RiffReading.none
     package var pattern = PatternReading.none
     /// The kick came in as four on the floor while a riff or a sweep led.
     package var surge = false

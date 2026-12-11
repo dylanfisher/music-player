@@ -14,6 +14,8 @@ import Testing
         return made
     }
 
+    /// The share of `readings` at least `confidence` sure; the tests count in shares of the
+    /// tracker's trust, the most it reports.
     static func share(_ readings: [SweepReading], over confidence: Float) -> Double {
         Double(readings.filter { $0.confidence >= confidence }.count) / Double(readings.count)
     }
@@ -29,7 +31,9 @@ import Testing
         let saw = TrackerAudio.saw(seconds: 12, gain: 0.4) { _ in TrackerAudio.hz(45) }
         let readings = Self.readings(
             TrackerAudio.filtered(saw, q: 8, Self.swing(300, 3000, seconds: 2)), from: 3)
-        #expect(Self.share(readings, over: 0.5) >= 0.7, "\(Self.share(readings, over: 0.5))")
+        #expect(
+            Self.share(readings, over: 0.5 * SweepReading.trust) >= 0.7,
+            "\(Self.share(readings, over: 0.5 * SweepReading.trust))")
         let cycles = readings.map(\.cycleSeconds).filter { $0 > 0 }.sorted()
         let median = cycles.isEmpty ? 0 : cycles[cycles.count / 2]
         #expect(abs(median - 2) < 0.3, "cycle \(median) s")
@@ -41,7 +45,9 @@ import Testing
     @Test func aFixedFilterWithAGlidingPitchIsNot() {
         let saw = TrackerAudio.saw(seconds: 12, gain: 0.4, Self.swing(80, 160, seconds: 3))
         let readings = Self.readings(TrackerAudio.filtered(saw, q: 8) { _ in 800 }, from: 3)
-        #expect(Self.share(readings, over: 0.3) <= 0.05, "\(Self.share(readings, over: 0.3))")
+        #expect(
+            Self.share(readings, over: 0.3 * SweepReading.trust) <= 0.05,
+            "\(Self.share(readings, over: 0.3 * SweepReading.trust))")
     }
 
     /// An acid line from A1, a new note every sixteenth at 130 BPM, through a resonant filter
@@ -54,7 +60,9 @@ import Testing
         }
         let readings = Self.readings(
             TrackerAudio.filtered(saw, q: 8, Self.swing(300, 3000, seconds: 4)), from: 4)
-        #expect(Self.share(readings, over: 0.5) >= 0.5, "\(Self.share(readings, over: 0.5))")
+        #expect(
+            Self.share(readings, over: 0.5 * SweepReading.trust) >= 0.5,
+            "\(Self.share(readings, over: 0.5 * SweepReading.trust))")
     }
 
     /// A held chord through a fixed filter is no sweep, however its partials beat.
@@ -64,13 +72,17 @@ import Testing
             TrackerAudio.saw(seconds: 12, gain: 0.2) { _ in TrackerAudio.hz(52) },
             TrackerAudio.saw(seconds: 12, gain: 0.2) { _ in TrackerAudio.hz(57) })
         let readings = Self.readings(TrackerAudio.filtered(chord, q: 2) { _ in 800 }, from: 3)
-        #expect(Self.share(readings, over: 0.3) <= 0.05, "\(Self.share(readings, over: 0.3))")
+        #expect(
+            Self.share(readings, over: 0.3 * SweepReading.trust) <= 0.05,
+            "\(Self.share(readings, over: 0.3 * SweepReading.trust))")
     }
 
     /// A sine swept as a resonance would be has no harmonics, so no sweep.
     @Test func aSineIsNot() {
         let sine = TrackerAudio.sine(seconds: 10, gain: 0.4, Self.swing(110, 1100, seconds: 2))
         let readings = Self.readings(sine, from: 2)
-        #expect(readings.allSatisfy { $0.confidence < 0.1 }, "\(Self.share(readings, over: 0.1))")
+        #expect(
+            readings.allSatisfy { $0.confidence < 0.1 * SweepReading.trust },
+            "\(Self.share(readings, over: 0.1 * SweepReading.trust))")
     }
 }

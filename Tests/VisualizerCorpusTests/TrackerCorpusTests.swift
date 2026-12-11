@@ -55,6 +55,12 @@ struct TrackerFigures {
     var hops: [TrackerHop]
     var beats: BeatGrid?
 
+    /// The rate the hops were heard at, from their spacing; nan with fewer than two.
+    var rateHz: Double {
+        hops.count > 1
+            ? Double(LiveAnalyzer.hopSamples) / (hops[1].seconds - hops[0].seconds) : .nan
+    }
+
     /// A reading this confident counts.
     static let clear: Float = 0.5
     /// A drum hit this confident counts: the snare's whole is 0.5.
@@ -77,7 +83,7 @@ struct TrackerFigures {
         }
         let riffs = hops.filter { $0.riff.figureConfidence >= Self.clear }
         let changes = hops.filter { $0.riff.changeConfidence >= Self.clear }
-        let sweeps = hops.map { $0.sweep.confidence >= Self.clear }
+        let sweeps = hops.map { $0.sweep.confidence >= Self.clear * SweepReading.trust }
         // Runs of a confident sweep a second or longer.
         var runs = 0
         var run = 0
@@ -112,7 +118,7 @@ struct TrackerFigures {
         // reported, less the drums' lag.
         let lag =
             Double(LiveAnalyzer.points / 4 + DrumTracker.ringHops * LiveAnalyzer.hopSamples)
-            / 44_100
+            / rateHz
         let phases = snares.map { hop -> Double in
             let beat = (hop.seconds - lag - beats.firstSeconds) / beats.beatSeconds
             return beat - beat.rounded(.down)
@@ -134,8 +140,8 @@ struct TrackerFigures {
     /// share of its hits: a grid on the wrong phase moves both, a late snare only its own.
     var phases: String {
         guard let beats, beats.count > 8 else { return "no grid\n" }
-        let kickLag = Double(LiveAnalyzer.points / 4) / 44_100
-        let snareLag = kickLag + Double(DrumTracker.ringHops * LiveAnalyzer.hopSamples) / 44_100
+        let kickLag = Double(LiveAnalyzer.points / 4) / rateHz
+        let snareLag = kickLag + Double(DrumTracker.ringHops * LiveAnalyzer.hopSamples) / rateHz
         func histogram(_ confidence: KeyPath<DrumReading, Float>, lag: Double) -> String {
             var counts = [Int](repeating: 0, count: 8)
             for hop in hops where hop.drums[keyPath: confidence] >= Self.hit {

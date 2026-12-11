@@ -287,8 +287,7 @@ final class VocalDetector {
             let a = log(max(midPower[bin - 1], 1e-20))
             let b = log(max(center, 1e-20))
             let c = log(max(midPower[bin + 1], 1e-20))
-            let curve = a - 2 * b + c
-            let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+            let offset = parabolicOffset(a, b, c)
             let freq = (Double(bin) + Double(offset)) * binHz
 
             if peakCount < Self.maxPeaks {

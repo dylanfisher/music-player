@@ -15,6 +15,11 @@ package struct SweepReading: Sendable, Equatable {
     /// 0 to 1: a resonance that stands out and moves while the pitch holds.
     package var confidence: Float
 
+    /// The most the confidence reaches, under the 0.5 a reader takes as leading: on the
+    /// corpus the tracker finds steady chords as often as acid sweeps (ADR 0261), so it is a
+    /// hint.
+    package static let trust: Float = 0.4
+
     package static let none = SweepReading(
         resonanceHz: 0, bassHz: 0, prominenceDB: 0, extentOctaves: 0, cycleSeconds: 0,
         confidence: 0)
@@ -117,7 +122,8 @@ struct SweepTracker {
         reading.prominenceDB = prominence
         measureMotion()
         reading.confidence =
-            smoothstep(Self.prominence.lowerBound, Self.prominence.upperBound, prominence)
+            SweepReading.trust
+            * smoothstep(Self.prominence.lowerBound, Self.prominence.upperBound, prominence)
             * smoothstep(Self.extent.lowerBound, Self.extent.upperBound, reading.extentOctaves)
             * smoothstep(Self.coverage.lowerBound, Self.coverage.upperBound, coverage)
             * smoothstep(Self.straightness.lowerBound, Self.straightness.upperBound, straightness)
@@ -152,8 +158,7 @@ struct SweepTracker {
         for bin in low...high where values[bin] > values[best] { best = bin }
         guard values[best] > 0, best > 0, best < Self.binCount - 1 else { return nil }
         let (a, b, c) = (values[best - 1], values[best], values[best + 1])
-        let curve = a - 2 * b + c
-        let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+        let offset = parabolicOffset(a, b, c)
         let bass = salience.hz(ofBin: Double(best) + Double(offset))
         let count = min(Self.mostHarmonics, Int(Self.highestPeakHz / bass))
         guard count >= Self.fewestHarmonics else { return nil }
@@ -191,8 +196,7 @@ struct SweepTracker {
         var place = Float(peak)
         if peak + 1 < count {
             let (a, b, c) = (residual[peak - 1], residual[peak], residual[peak + 1])
-            let curve = a - 2 * b + c
-            if curve < 0 { place += min(max(0.5 * (a - c) / curve, -0.5), 0.5) }
+            place += parabolicOffset(a, b, c)
         }
         return (Float(bass), Float(bass) * (place + 1), residual[peak])
     }

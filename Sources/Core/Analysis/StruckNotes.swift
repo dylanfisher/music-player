@@ -159,8 +159,7 @@ final class StruckNotes {
     /// through it and its neighbors.
     private func exactKey(_ bin: Int, _ levels: [Float]) -> Double {
         let (a, b, c) = (levels[bin - 1], levels[bin], levels[bin + 1])
-        let curve = a - 2 * b + c
-        let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+        let offset = parabolicOffset(a, b, c)
         return 69 + 12 * log2((Double(bin) + Double(offset)) * binHz / 440)
     }
 

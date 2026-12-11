@@ -254,11 +254,11 @@ struct ReadingRow: Sendable {
         return nil
     }
 
-    /// The sweep's confidence, a hint that never leads (ADR 0261).
+    /// The sweep's confidence over the most it reports, a hint that never leads (ADR 0261).
     static func sweep(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
         guard let last = track.trackers.last, last.seconds > 0 else { return "no trackers run" }
         canvas.curve(
-            track.trackers.map(\.sweep.confidence),
+            track.trackers.map { $0.sweep.confidence / SweepReading.trust },
             perSecond: Double(track.trackers.count) / last.seconds,
             ReadingCanvas.color(0.5, 0.95, 0.55))
         return nil

@@ -65,3 +65,10 @@ final class PowerSpectrum {
         }
     }
 }
+
+/// Where the peak of the parabola through three neighbors `a`, `b` and `c` lies, from -0.5 to
+/// 0.5 of a bin from `b`'s, or 0 where they don't bend down.
+func parabolicOffset(_ a: Float, _ b: Float, _ c: Float) -> Float {
+    let curve = a - 2 * b + c
+    return curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+}

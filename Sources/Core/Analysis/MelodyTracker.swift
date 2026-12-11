@@ -31,7 +31,7 @@ struct MelodyTracker {
     static let harmonics = 8
     static let highestPeakHz = 5000.0
     /// The MIDI key of `lowestHz`.
-    static let lowestKey: Float = 33
+    static let lowestKey = Float(69 + 12 * log2(lowestHz / 440))
     /// Each bin's mean follows over this long: the time so far until it reaches the top, so
     /// a drone from the first second sinks as fast as one that comes in later.
     static let meanSeconds = 2.0...20.0
@@ -159,8 +159,7 @@ struct MelodyTracker {
                 value > peakValues[Self.mostPeaks - 1]
             else { continue }
             let (a, c) = (residual[bin - 1], residual[bin + 1])
-            let curve = a - 2 * value + c
-            let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+            let offset = parabolicOffset(a, value, c)
             var place = Self.mostPeaks - 1
             while place > 0 && peakValues[place - 1] < value {
                 peakValues[place] = peakValues[place - 1]

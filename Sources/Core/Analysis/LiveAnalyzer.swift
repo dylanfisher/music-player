@@ -579,8 +579,7 @@ package final class LiveAnalyzer {
                     log(max(power[bin - 1], 1e-20)), log(max(power[bin], 1e-20)),
                     log(max(power[bin + 1], 1e-20))
                 )
-                let curve = a - 2 * b + c
-                let offset = curve < 0 ? min(max(0.5 * (a - c) / curve, -0.5), 0.5) : 0
+                let offset = parabolicOffset(a, b, c)
                 let semitones = 12 * log2((Double(bin) + Double(offset)) * binHz / Self.middleCHz)
                 let folded = semitones - 12 * (semitones / 12).rounded(.down)
                 let lower = Int(folded.rounded(.down))
