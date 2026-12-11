@@ -128,9 +128,10 @@ import Testing
         return out
     }
 
-    /// The splat of `flock`, lying in its order, read back from both atlases.
+    /// The splat of `flock`, lying in its order, read back from both atlases; with `species`
+    /// off, the species' atlas isn't written.
     static func splat(
-        _ flock: [Particle], renderer: FlockRenderer, uniforms: FlockUniforms
+        _ flock: [Particle], renderer: FlockRenderer, uniforms: FlockUniforms, species kinds: Bool
     ) throws -> (atlas: [Float], species: [Float]) {
         let device = renderer.device
         func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
@@ -157,16 +158,17 @@ import Testing
         let commands = try #require(renderer.makeCommandBuffer())
         splat.encode(
             positions: positions, velocities: velocities, previous: previous,
-            drawn: flock.count, uniforms: &uniforms, atlas: grid, species: species,
+            drawn: flock.count, uniforms: &uniforms, atlas: grid, species: kinds ? species : nil,
             on: commands)
         commands.commit()
         commands.waitUntilCompleted()
-        return (try renderer.pixels(of: grid), try renderer.pixels(of: species))
+        return (try renderer.pixels(of: grid), kinds ? try renderer.pixels(of: species) : [])
     }
 
-    /// The splat of a flock in runs of cells, and of the same flock shuffled: both are the
-    /// sums worked out here, to the bit. A splat that blended in half floats, or added a
-    /// run's particles more than once or not at all, would miss them.
+    /// The splat of a flock in runs of cells, and of the same flock shuffled, with the species
+    /// and without: each is the sums worked out here, to the bit. A splat that blended in half
+    /// floats, added a run's particles more than once or not at all, or added a particle
+    /// outside the sample, half of each run, would miss them.
     @Test func theSplatSumsEachCellAsWholeNumbersInAnyOrder() throws {
         let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let step = try #require(renderer.makeCommandBuffer())
@@ -181,13 +183,18 @@ import Testing
         let flock = Self.flock()
         let expected = try Self.expected(flock)
         #expect(expected.atlas.contains { $0 != 0 })
+        func wrong(_ a: [Float], _ b: [Float]) -> Int {
+            zip(a, b).filter { $0.bitPattern != $1.bitPattern }.count
+        }
         for (name, order) in [("in runs", flock), ("shuffled", flock.shuffled())] {
-            let made = try Self.splat(order, renderer: renderer, uniforms: uniforms)
-            func wrong(_ a: [Float], _ b: [Float]) -> Int {
-                zip(a, b).filter { $0.bitPattern != $1.bitPattern }.count
+            for species in [true, false] {
+                let made = try Self.splat(
+                    order, renderer: renderer, uniforms: uniforms, species: species)
+                #expect(wrong(made.atlas, expected.atlas) == 0, "\(name), species \(species)")
+                if species {
+                    #expect(wrong(made.species, expected.species) == 0, "\(name)")
+                }
             }
-            #expect(wrong(made.atlas, expected.atlas) == 0, "\(name)")
-            #expect(wrong(made.species, expected.species) == 0, "\(name)")
         }
     }
 }

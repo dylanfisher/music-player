@@ -91,7 +91,9 @@ extension GridSplat {
         // `kinds` its species' one-hot weight and its weight, as whole numbers of
         // 1/splatScale, each rounded alone, so they sum the same in any order. A particle
         // outside the grid adds nothing. Each run of a SIMD group's particles in the same cell,
-        // as the sort lays them, adds up first, so the run's last takes the one atomic a value.
+        // as the sort lays them, adds up first, so the run's last takes the one atomic a value;
+        // a particle outside the sample adds nothing but stays in its cell's run, so the sample
+        // doesn't break the runs into lone particles.
         kernel void splatAdd(const device float4 *positions [[buffer(0)]],
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
@@ -104,12 +106,14 @@ extension GridSplat {
             uint pixel = splatEmpty;
             int4 add = int4(0);
             int4 species = int4(0);
-            if (id < uint(u.grid.w) && uint(previous[id].w) % uint(u.tone.w) == 0u) {
+            if (id < uint(u.grid.w)) {
                 float4 stored = positions[id];
                 float3 cell = round(cellOf(stored.xyz, u));
                 if (all(cell >= 0.0) && all(cell <= u.grid.x - 1.0)) {
                     float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;
                     pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);
+                }
+                if (pixel != splatEmpty && uint(previous[id].w) % uint(u.tone.w) == 0u) {
                     add = int4(rint(float4(velocities[id].xyz, 1.0) * u.bounds.z * splatScale));
                     if (kinds != 0u) {
                         uint kind = speciesOf(stored.w, u);
@@ -124,10 +128,11 @@ extension GridSplat {
             uint run = simd_prefix_inclusive_sum(lane == 0 || before != pixel ? 1u : 0u);
             for (ushort reach = 1; reach < width; reach <<= 1) {
                 int4 more = simd_shuffle_up(add, reach);
-                int4 moreSpecies = simd_shuffle_up(species, reach);
-                if (lane >= reach && simd_shuffle_up(run, reach) == run) {
-                    add += more;
-                    species += moreSpecies;
+                bool same = lane >= reach && simd_shuffle_up(run, reach) == run;
+                if (same) add += more;
+                if (kinds != 0u) {
+                    int4 moreSpecies = simd_shuffle_up(species, reach);
+                    if (same) species += moreSpecies;
                 }
             }
             uint after = simd_shuffle_down(pixel, 1);
