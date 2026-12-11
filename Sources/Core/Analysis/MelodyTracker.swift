@@ -49,6 +49,9 @@ struct MelodyTracker {
     static let fadeSeconds: Float = 2
     /// The contour's share of the hop's salience over which the confidence rises.
     static let share: ClosedRange<Float> = 0.06...0.18
+    /// The share of the contour's salience over its bin's mean from which the confidence
+    /// rises, and where it is whole.
+    static let fresh: ClosedRange<Float> = 0.2...0.5
     /// How fast the continuity follows whether a melody is heard: a contour at least
     /// `shortestSeconds` old, which noise's flickering peaks rarely make.
     static let continuitySeconds: Float = 0.3
@@ -130,9 +133,15 @@ struct MelodyTracker {
         let contour = contours[lead]
         let share = smoothstep(
             Self.share.lowerBound, Self.share.upperBound, peakValues[contour.peak] / total)
+        // How much of the salience there is new: a held chord's beating lifts its residual a
+        // little over its mean, which a note just struck stands far over.
+        let bin = min(max(Int(contour.bin.rounded()), 0), Self.binCount - 1)
+        let fresh = smoothstep(
+            Self.fresh.lowerBound, Self.fresh.upperBound,
+            values[bin] > 0 ? residual[bin] / values[bin] : 0)
         return MelodyReading(
             key: Self.lowestKey + contour.bin / 10,
-            confidence: share * contour.motion * continuity)
+            confidence: share * fresh * contour.motion * continuity)
     }
 
     /// The strongest few local maxima of the residual salience, placed by a parabola.

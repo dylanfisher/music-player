@@ -133,7 +133,8 @@ struct HarmonicSalience {
         var top: Float = -200
         for bin in firstBin...lastBin { top = max(top, levels[bin] + weightDB[bin]) }
         let least = max(top - Self.peakRangeDB, Self.floorDB)
-        for bin in firstBin...lastBin where levels[bin] > levels[bin - 1]
+        for bin in firstBin...lastBin
+        where levels[bin] > levels[bin - 1]
             && levels[bin] >= levels[bin + 1]
         {
             let weighted = levels[bin] + weightDB[bin]
