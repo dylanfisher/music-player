@@ -36,4 +36,50 @@ extension DirectorTests {
         }
         #expect(differing.isEmpty, "\(differing.count) values paced: \(differing.prefix(5))")
     }
+
+    /// After a comeback top speed and spread may move 6 spans a second for 2 s, twice the pace
+    /// of the rest, and then 3 again: each jumps across its whole range at a burst and back
+    /// 3 s later, with Path Speed beside them.
+    @Test func aComebackLetsTopSpeedAndSpreadMoveTwiceAsFast() {
+        let dt = Float(1 / Self.fps)
+        let tunes: [Tune] = [.topSpeed, .spread, .pathSpeed]
+        var pace = Director.Paced()
+        var last = [Float](repeating: 0, count: tunes.count)
+        var within = [Float](repeating: 0, count: tunes.count)
+        var after = [Float](repeating: 0, count: tunes.count)
+        for index in 0..<Int(5 * Self.fps) {
+            let time = Float(index) * dt
+            var direction = Direction(base: TuningValues())
+            if index == 1 { direction.event = .burst(.drop) }
+            let up = index >= 1 && time < 3
+            for tune in tunes {
+                let value = Float(up ? tune.range.upperBound : tune.range.lowerBound)
+                switch tune {
+                case .topSpeed: direction.topSpeed = value
+                case .spread: direction.spread = value
+                default: direction.pathSpeed = value
+                }
+            }
+            pace.pace(&direction, dt: dt, drifting: true)
+            for (slot, tune) in tunes.enumerated() {
+                let value = direction.value(of: tune)!
+                let span = Float(tune.range.upperBound - tune.range.lowerBound)
+                let speed = index == 0 ? 0 : abs(value - last[slot]) / span / dt
+                if time < 3 { within[slot] = max(within[slot], speed) }
+                if time >= 3 { after[slot] = max(after[slot], speed) }
+                last[slot] = value
+            }
+        }
+        for slot in 0..<2 {
+            #expect(
+                within[slot] > Self.smoothest && within[slot] < Self.comebackSmoothest,
+                "\(tunes[slot].rawValue) moved \(within[slot]) spans a second after a comeback")
+        }
+        #expect(within[2] < Self.smoothest, "Path speed moved \(within[2]) spans a second")
+        for slot in 0..<3 {
+            #expect(
+                after[slot] > 0.9 * Self.smoothest && after[slot] < Self.smoothest,
+                "\(tunes[slot].rawValue) moved \(after[slot]) spans a second out of a comeback")
+        }
+    }
 }

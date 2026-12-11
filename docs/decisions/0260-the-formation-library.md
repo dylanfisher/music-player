@@ -340,7 +340,10 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   Release Your Body and Mystery Machine were over the 30-a-minute band before this change.
 - A live drop's burst comes through the hold. Held, hard music whose drops land 8 beats
   after a phrase's change of look lost every burst (`DirectorTests.burstsAre32RealBeatsApart`).
-  An entrance's burst still waits.
+  An entrance's burst still waits. The showing a drop's burst breaks doesn't count: a burst a
+  bar or more into the look starts a new look over the scatter, whose showing holds its 8
+  beats, and one under a bar in keeps the look, whose shape re-forms after the scatter
+  (`DirectorTests.aLiveDropBurstsThroughALooksHold`, map-free).
 - `ShapeHoldTests.everyLookShowsLongEnoughToCount` holds every look's showing 8 beats on hard
   techno (camera cuts had broken them) and on ambient music with a map of sections 3 s apart
   (the next section's look had), over four seeds.
