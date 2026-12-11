@@ -31,7 +31,10 @@ public struct SongSource {
 /// it never steps back; a report further off is a seek, jumped to and counted in `seeks`. It
 /// never runs on more than `longestRun` past the last report, so a stalled one can't carry it
 /// far; a report after a stall that lands within the time the stall held it back is taken
-/// up at once, not counted as a seek. The playing rate is taken as 1.
+/// up at once, not counted as a seek. The playing rate is taken as 1. A report can arrive after
+/// the position has answered for a later time, as on the frames' queue (ADR 0278): it is
+/// carried forward to that time before it is compared, so a late report neither holds the
+/// position back nor counts as a seek.
 package struct PlayPosition {
     static let seekSeconds = 0.3
     static let catchUp = 0.5
@@ -47,16 +50,18 @@ package struct PlayPosition {
 
     package init() {}
 
-    /// The app reported `seconds`, playing or paused, at `now`; nil, nothing loaded.
-    mutating func report(_ seconds: Double?, playing: Bool, at now: Double) {
-        guard let seconds else {
+    /// The app reported `seconds`, playing or paused, at `reported`; nil, nothing loaded.
+    mutating func report(_ seconds: Double?, playing: Bool, at reported: Double) {
+        guard var seconds else {
             value = nil
             behind = 0
             self.playing = false
             return
         }
+        let now = max(reported, at)
+        if playing { seconds += now - reported }
         // A main-thread stall past `longestRun` held the position while playback went on.
-        let stalled = playing ? max(now - reportedAt - Self.longestRun, 0) : 0
+        let stalled = playing ? max(reported - reportedAt - Self.longestRun, 0) : 0
         let ran = self.seconds(at: now)
         if let ran, abs(seconds - ran) <= Self.seekSeconds {
             behind = seconds - ran
@@ -68,7 +73,7 @@ package struct PlayPosition {
             behind = 0
         }
         self.playing = playing
-        reportedAt = now
+        reportedAt = reported
     }
 
     /// The position at `now`, nil before a report or with nothing loaded. `now` only moves

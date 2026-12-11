@@ -64,6 +64,29 @@ import Testing
         #expect(position.seeks == 1)
     }
 
+    /// Reports four times a second that reach the position 30 ms or 350 ms after they were
+    /// taken, while it's asked 120 times a second, as on the frames' queue (ADR 0278): the
+    /// position keeps to where playback is and counts no seek.
+    @Test func lateReportsNeitherHoldThePositionBackNorSeek() {
+        for delay in [0.03, 0.35] {
+            var position = PlayPosition()
+            var waiting: [Double] = []
+            var worst = 0.0
+            for frame in 0..<(120 * 5) {
+                let now = Double(frame) / 120
+                if frame % 30 == 0 { waiting.append(now) }
+                while let taken = waiting.first, taken + delay <= now {
+                    waiting.removeFirst()
+                    position.report(taken, playing: true, at: taken)
+                }
+                guard let seconds = position.seconds(at: now) else { continue }
+                worst = max(worst, abs(seconds - now))
+            }
+            #expect(worst < 0.002, "\(worst) s off with reports \(delay) s late")
+            #expect(position.seeks == 0, "with reports \(delay) s late")
+        }
+    }
+
     /// A report of another file, as at a gapless change before the app says the next track
     /// started, is dropped; the same file as another item starts the track over, and asks
     /// again for a map that failed.
