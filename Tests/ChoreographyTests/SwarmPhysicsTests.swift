@@ -368,7 +368,7 @@ import simd
         _ = macro.step(Self.macroMoment(beat, began: false), chance: 1)
         let before = macro.frame.weight
         #expect(before > 0.3 && before < 0.95, "\(before)")
-        _ = macro.compress()
+        _ = macro.compress(into: .sphere)
         let next = macro.step(Self.macroMoment(beat, began: false), chance: 1).frame.weight
         #expect(next >= before && next - before < 0.07, "\(before) to \(next)")
         func nextDrop(_ beat: Int) -> MacroEvents.Outlook {
@@ -378,7 +378,7 @@ import simd
         }
         let gathered = (1..<200 as Range<UInt32>).first { seed in
             var macro = MacroEvents(seed: seed)
-            _ = macro.compress()
+            _ = macro.compress(into: .block)
             return Self.play(&macro, beats: 16 * 4, outlook: nextDrop).contains {
                 $0.note?.contains("ending on the drop") == true
             }

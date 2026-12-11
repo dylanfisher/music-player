@@ -4,8 +4,8 @@
 package enum DropMove: String, CaseIterable {
     /// The takeover's zoom into the spread flock, gone again within `DropMoves.zoomBeats`.
     case zoom
-    /// The flock pulled into a tight sphere over a beat, held two bars and let go, the new
-    /// look's camera outside the flock (`MacroEvents.compress()`).
+    /// The flock pulled into a tight sphere or block over a beat, held two bars and let go,
+    /// the new look's camera outside the flock (`MacroEvents.compress(into:)`).
     case compress
     /// A cut on the drop's frame to a dense look (`DropMoves.dense`), the camera outside the
     /// flock.
@@ -22,6 +22,9 @@ struct DropMoves {
     /// The looks a cut goes to: the tight ones, whose flock stays packed (spread 0.3 or less
     /// in `LookShape`) and reads as a form, not a diagram.
     static let dense: [Formation] = [.sphere, .torusKnot, .cells, .shells]
+    /// The macro-event shapes a compression pulls into, drawn per drop: the ones that read as
+    /// one dense mass.
+    static let compressShapes: [MacroEvents.Kind] = [.sphere, .block]
     /// A lesser drop's zoom weight beside the others', and how much more a compression weighs
     /// out of a look spread this far, and how much less a cut weighs out of a look already dense.
     static let lesserZoom: Float = 0.5
@@ -48,6 +51,8 @@ struct DropMoves {
     private var random: SeededRandom
     private var picked: [Int: DropMove] = [:]
     private(set) var last: DropMove?
+    /// The shape the last compression picked pulls into.
+    private(set) var shape = MacroEvents.Kind.sphere
     /// The picks so far, for a corpus run's trace.
     private(set) var count = 0
     /// The clock's beat the bounded zoom's takeover started on, nil with none running.
@@ -95,6 +100,10 @@ struct DropMoves {
             left -= weight
         }
         picked[drop.section] = move
+        if move == .compress {
+            let shapes = Self.compressShapes
+            shape = shapes[min(Int(random.next() * Float(shapes.count)), shapes.count - 1)]
+        }
         (last, count) = (move, count + 1)
         return move
     }
@@ -137,7 +146,7 @@ extension Director {
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
         case .compress:
             changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
-            note(macro.compress())
+            note(macro.compress(into: dropMoves.shape))
         case .cut:
             changeLook(
                 .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,

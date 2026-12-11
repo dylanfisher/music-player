@@ -281,13 +281,14 @@ package struct MacroEvents {
         return "macro-event: \(chosen.name)" + (ends ? ", ending on the drop" : "")
     }
 
-    /// Starts a drop's compression on its burst: the flock pulled into a tight sphere over a
+    /// Starts a drop's compression on its burst: the flock pulled into a tight shape over a
     /// beat, held to two bars and let go with no burst, the drop having had its own, so the
     /// flock springs back out as the pull falls over `letGoSeconds`. It gathers from the pull
-    /// there is, as a sequence still letting go has. Returns the note.
-    mutating func compress() -> String {
+    /// there is, as a sequence still letting go has, into `shape`, a sphere or a block.
+    /// Returns the note.
+    mutating func compress(into shape: Kind) -> String {
         let from = frame.weight
-        (active, letting, endsOnDrop, kind, compressing) = (true, false, false, .sphere, true)
+        (active, letting, endsOnDrop, kind, compressing) = (true, false, false, shape, true)
         gather = Self.compressGatherBeats
         elapsed = Self.unsmooth(from) * gather
         length = Self.compressBeats

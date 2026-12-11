@@ -294,6 +294,22 @@ import Testing
         #expect(picks(&moves) == first)
     }
 
+    /// A compression's shape is drawn per drop: over 24 drops' compressions, a sphere and a
+    /// block both come.
+    @Test func aCompressionsShapeIsDrawnPerDrop() {
+        var moves = DropMoves(seed: 7)
+        var shapes = Set<MacroEvents.Kind>()
+        for section in 0..<24 {
+            let move = moves.pick(
+                for: SongPlan.Event(
+                    kind: .drop(rank: section + 1), seconds: Double(section) * 30,
+                    section: section, size: 1),
+                at: DropMoves.Moment(size: 1, formation: .takeover, fieldActive: false))
+            if move == .compress { shapes.insert(moves.shape) }
+        }
+        #expect(shapes == Set(DropMoves.compressShapes), "\(shapes)")
+    }
+
     /// The zoom's takeover comes in on the drop and is gone a bar after it, so the camera is
     /// back from the takeover's distance by then.
     @Test func theDropsZoomIsGoneWithinABar() throws {
