@@ -100,7 +100,8 @@ import Testing
         var frame = ShapeOrganic.Frame.legacy
         for index in 0..<240 {
             frame = organic.advance(
-                Self.moment(index, dt: 1 / 60), formation: .ribbons, holding: true)
+                Self.moment(index, dt: 1 / 60), formation: .ribbons,
+                mix: ShapeMix(strongestOf: [.init(kind: .helix, variant: 2, weight: 0.3)]))
         }
         #expect(frame.a.x > 0)
     }
@@ -181,6 +182,50 @@ import Testing
             let gap = abs(slow[knob.rawValue] - fast[knob.rawValue]) / span
             #expect(gap < 0.03, "\(knob) differs by \(gap) of its range")
         }
+    }
+
+    /// The most the shape's size and the form's place, in shape radii, move in a frame over
+    /// 12 seeds, while a look of `from` crossfades over a second into a look of `to`, a fresh
+    /// showing drawn for it, as `ShapeDrive` steps it.
+    static func largestSteps(from: Formation, to: Formation) -> (size: Float, center: Float) {
+        var most: (size: Float, center: Float) = (0, 0)
+        for seed in UInt32(1)...12 {
+            var organic = ShapeOrganic(seed: seed)
+            organic.draw(for: from)
+            var last: ShapeOrganic.Frame?
+            for index in 0..<Int(6 * Self.fps) {
+                let t = min(max(Float(index) / Self.fps - 2, 0), 1)
+                if index == Int(2 * Self.fps) { organic.draw(for: to) }
+                let mix = ShapeMix(strongestOf: [
+                    .init(kind: from.shapeKind, variant: 0, weight: 1 - t),
+                    .init(kind: to.shapeKind, variant: 0, weight: t),
+                ])
+                let frame = organic.advance(
+                    Self.moment(index, dt: 1 / Self.fps),
+                    formation: index < Int(2 * Self.fps) ? from : to, mix: mix)
+                if let last {
+                    let moved =
+                        SIMD3(frame.f.x, frame.f.y, frame.f.z)
+                        - SIMD3(last.f.x, last.f.y, last.f.z)
+                    most.size = max(most.size, abs(frame.size - last.size))
+                    most.center = max(most.center, (moved * moved).sum().squareRoot())
+                }
+                last = frame
+            }
+        }
+        return most
+    }
+
+    /// The form's size and place ease through a change of look: leaving a field form for a
+    /// shape of places, a field, another field form, and arriving from an object of places.
+    /// At 60 frames a second neither moves more than 0.02 of a shape radius in a frame.
+    @Test(arguments: [
+        (Formation.helix, Formation.torusKnot), (.helix, .sphere), (.columns, .helix),
+        (.helix, .sheets),
+    ])
+    func theFormsSizeAndPlaceEaseThroughAChangeOfLook(_ from: Formation, _ to: Formation) {
+        let most = Self.largestSteps(from: from, to: to)
+        #expect(most.size < 0.02 && most.center < 0.02, "\(from) to \(to): \(most)")
     }
 
     /// The intensity brings the form forward: over 10 seeds, the same showings over loud music

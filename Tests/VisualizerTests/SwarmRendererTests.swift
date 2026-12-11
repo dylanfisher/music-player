@@ -157,8 +157,15 @@ extension TuningValues {
         #expect(direction.swarm.mood == .calm)
         #expect(uniforms.orbit.x == direction.planetGravity)
         #expect(uniforms.wave.z == direction.slimeTrails)
-        // A field form gives up the jitter by its share (ADR 0275).
-        #expect(uniforms.order.x == direction.swarmJitter * (1 - uniforms.organicD.w))
+        // A field form gives up the jitter by its share (ADR 0275), a share strictly between
+        // none and all, so the jitter is checked and not two zeros.
+        let share = uniforms.organicD.w
+        #expect(
+            share
+                == FlockOrganicMotion.share(
+                    direction.shapeOrganic, shapes: direction.look.shape.shapes))
+        #expect(share > 0 && share < 1, "the field's share \(share)")
+        #expect(uniforms.order.x == direction.swarmJitter * (1 - share))
         #expect(uniforms.cells.x == direction.cellEscape)
         #expect(uniforms.species.x == direction.speciesLife * FlockRenderer.speciesScale)
         let main = SwarmPhysics.Mood.main.target.gravity

@@ -237,10 +237,7 @@ package struct ShapeDrive {
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
                     kicked: moment.kicked, bass: Orbs.lowMean(moment.bands)),
-                formation: moment.formation,
-                holding: [shown.first, shown.second].contains {
-                    $0.kind.organicField && $0.weight > 0
-                }))
+                formation: moment.formation, mix: shown))
     }
 
     /// The variants each shape draws from: a helix's two or three strands, the knots of the

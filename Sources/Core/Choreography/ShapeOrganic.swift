@@ -135,8 +135,10 @@ package struct ShapeOrganic {
         case .bassPull: return 0...0.8
         case .focus: return -0.5...0.4
         case .dimming: return 0...0.8
-        case .size: return object ? 1.15...1.6 : 1...1
-        case .offCenter: return object ? 0.25...0.5 : 0...0
+        // Only a field form reads these, whatever the look's character, and one fading out
+        // under a look of another character keeps its own.
+        case .size: return 1.15...1.6
+        case .offCenter: return 0.25...0.5
         case .strands: return 1...Self.mostStrands
         case .coilRadius: return 0.12...0.45
         case .coilTurns: return -3...3
@@ -220,6 +222,8 @@ package struct ShapeOrganic {
     private var wander = [SIMD3<Float>](repeating: .zero, count: Knob.allCases.count)
     private(set) var shown = [Float](repeating: 0, count: Knob.allCases.count)
     private var away = SIMD3<Float>(1, 0, 0)
+    /// Where the form stands, eased to `away` at the off-center, as the camera is.
+    private var stand = SIMD3<Float>.zero
     private var started = false
     private(set) var view = View.oblique
     /// The camera's eased distance and turn to the axis.
@@ -320,12 +324,15 @@ package struct ShapeOrganic {
         return min(max(value, range.lowerBound), range.upperBound)
     }
 
-    /// Steps the values a frame of `moment` and returns what the shader reads.
-    /// `holding` is whether a field form is still in the shapes' mix: the treatment stays
-    /// while one fades out, so a field form never falls back to its places.
+    /// Steps the values a frame of `moment` and returns what the shader reads. `mix` is the
+    /// shapes shown, by default `formation`'s alone: while a field form is still in it the
+    /// treatment stays, so a field form fading out never falls back to its places, and the
+    /// form's size and place follow its weight.
     mutating func advance(
-        _ moment: Moment, formation: Formation, holding: Bool = false
+        _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
+        let field = (mix ?? ShapeMix(formation.shapeKind)).organicFieldWeight
+        let holding = field > 0
         let dt = max(moment.dt, 0)
         // Untreated until a showing has drawn its values.
         guard drawnOnce else { return .legacy }
@@ -364,10 +371,14 @@ package struct ShapeOrganic {
         let aimed = view.camera
         let aim = SIMD2(aimed.distance, aimed.axis)
         camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
+        // A new showing stands elsewhere: the form moves there as the camera turns, not in a
+        // frame.
+        let stood = away * value(.offCenter)
+        stand = started ? stand + (stood - stand) * SongCues.share(dt, Self.viewSeconds) : stood
         guard amount > 0 else { return .legacy }
-        // Only a field form grows and stands off center, past the frame's edges: its strands
-        // keep black between them, where a shape of places would fill the frame.
-        let field: Float = kind.organicField ? 1 : 0
+        // Only a field form grows and stands off center, past the frame's edges, by its weight
+        // in the mix: its strands keep black between them, where a shape of places would fill
+        // the frame.
         return Frame(
             a: SIMD4(
                 amount * value(.prominence), value(.tightShare), value(.looseness),
@@ -377,7 +388,7 @@ package struct ShapeOrganic {
             d: SIMD4(flowSign * value(.flow), Float(travel), Float(warp), 0),
             e: SIMD4(
                 value(.focus), value(.dimming), amount * Self.inward(camera.x), value(.strands)),
-            f: SIMD4(field * amount * away * value(.offCenter), value(.clumping)),
+            f: SIMD4(field * amount * stand, value(.clumping)),
             g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
             size: 1 + field * amount * (value(.size) - 1),
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y)
@@ -398,6 +409,13 @@ extension Formation {
             nil
         case .director, .ribbons, .field, .vortex, .shells, .mirror, .takeover: nil
         }
+    }
+}
+
+extension ShapeMix {
+    /// The weight of the field forms in the mix, 0 to 1.
+    package var organicFieldWeight: Float {
+        min([first, second].reduce(0) { $0 + ($1.kind.organicField ? $1.weight : 0) }, 1)
     }
 }
 

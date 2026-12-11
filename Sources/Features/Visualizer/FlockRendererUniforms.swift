@@ -320,9 +320,7 @@ extension FlockRenderer {
             uniforms.organicE, uniforms.organicF, uniforms.organicG
         ) =
             (organic.a, organic.b, organic.c, organic.d, organic.e, organic.f, organic.g)
-        let fieldShare =
-            FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
-            * min(look.shape.shapes.weights.sum(), 1)
+        let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)

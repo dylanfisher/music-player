@@ -41,6 +41,37 @@ import Testing
         #expect(u.flock.x == 5.3 && u.motion.y == 0.11 && u.order.x == 1)
     }
 
+    /// With the director on and the panel's formation moved from the helix to the torus knot,
+    /// the director crossfades the look over a bar, the slots swapping halfway. The field's
+    /// share the uniforms carry, `organicD.w`, moves at most 0.02 in a frame through it: the
+    /// prominence's own pace, where a share that read the first slot alone dropped to 0.
+    @Test func theFieldsShareEasesThroughACrossfade() throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
+        var shaping = AudioShaping()
+        var last: Float?
+        var most: Float = 0
+        var held: Float = 0
+        var crossed = false
+        for frame in 0..<(60 * 12) {
+            if frame == 60 * 6 {
+                held = last ?? 0
+                made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .torusKnot)!)
+            }
+            let features = shaping.features(
+                live: DirectorTests.ambient(Double(frame) / 60), mode: .live, smoothingSeconds: 0,
+                dt: 1.0 / 60)
+            let share = made.makeUniforms(features, dt: 1 / 60, headroom: 1, width: 64, height: 64)
+                .organicD.w
+            let shapes = try #require(made.direction).look.shape.shapes
+            crossed = crossed || shapes.first.kind == .torusKnot && shapes.second.kind == .helix
+            if let last { most = max(most, abs(share - last)) }
+            last = share
+        }
+        #expect(held > 0.05 && crossed, "the helix's share \(held), the slots swapped: \(crossed)")
+        #expect(most < 0.02, "the share moved \(most) in a frame")
+    }
+
     /// The share is the prominence for a field form and none for a shape of places.
     @Test func onlyAFieldFormEasesIt() {
         var organic = ShapeOrganic.Frame.legacy
