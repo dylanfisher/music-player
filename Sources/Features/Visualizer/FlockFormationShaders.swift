@@ -33,6 +33,30 @@ enum FlockFormationShaders {
             return t;
         }
 
+        // Which steer kernel this is (`FlockPipelines.steer(for:)`): with the shape library's
+        // code at all, and with the audio-reactive kinds' too. A frame with no shape up runs
+        // the kernel without it, whose registers would cost every particle.
+        constant bool steerShapes [[function_constant(0)]];
+        constant bool steerMusic [[function_constant(1)]];
+
+        // How much of the fade a particle's own switch from one shape to the other takes.
+        constant float shapeWipeEdge = 0.15;
+
+        // How far the particle of numbers `h` has switched from the first slot's shape to the
+        // second's, 0 to 1. The wipe runs toward the shape of the larger code, whichever slot
+        // holds it: the stronger shape is always first, so the slots swap halfway through a
+        // fade.
+        static float shapeSecond(float4 h, constant FlockUniforms &u) {
+            float2 weights = u.shapeWeights.xy;
+            bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
+                > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
+            float later = (secondLater ? weights.y : weights.x) / (weights.x + weights.y);
+            float moment = 0.85 * h.x + 0.15 * h.w;
+            float onLater = smoothstep(0.0, 1.0,
+                                       (later * (1.0 + shapeWipeEdge) - moment) / shapeWipeEdge);
+            return secondLater ? onLater : 1.0 - onLater;
+        }
+
         \(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
         // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
         // radius, `u.shapeParams` the phase, twist, pump and spin the music moves. `normal`
@@ -43,6 +67,7 @@ enum FlockFormationShaders {
                                  float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                  thread float3 &normal, thread float &top) {
             if (kind >= 8u) {
+                if (!steerMusic) return float3(0.0);
                 return shapeMusicDelta(kind, variant, p, v, h, a, b, c, u, normal, top);
             }
             float R = u.shapeWeights.z;
@@ -147,8 +172,6 @@ enum FlockFormationShaders {
             float top;
         };
 
-        // How much of the fade a particle's own switch from one shape to the other takes.
-        constant float shapeWipeEdge = 0.15;
         // How much of its other steering a particle held to a shape gives up as the shape comes
         // in, by its weight alone: the jitter, the kicks and the flow would shake it off its
         // place, at any Shape Share.
@@ -163,6 +186,7 @@ enum FlockFormationShaders {
         // where two springs would hold it at their mean, a blob between the two.
         static ShapeHold shapeHold(float3 p, float3 v, uint id, constant FlockUniforms &u) {
             ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0};
+            if (!steerShapes) return hold;
             float2 weights = u.shapeWeights.xy;
             if (weights.x == 0.0 && weights.y == 0.0) return hold;
             if (float(id) >= u.shapeWeights.w * u.grid.w) return hold;
@@ -171,27 +195,18 @@ enum FlockFormationShaders {
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
             float total = weights.x + weights.y;
-            // The wipe runs toward the shape of the larger code, whichever slot holds it: the
-            // stronger shape is always first, so the slots swap halfway through a fade.
-            bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
-                > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
-            float later = (secondLater ? weights.y : weights.x) / total;
-            float moment = 0.85 * h.x + 0.15 * h.w;
-            float onLater = smoothstep(0.0, 1.0,
-                                       (later * (1.0 + shapeWipeEdge) - moment) / shapeWipeEdge);
-            float second = secondLater ? onLater : 1.0 - onLater;
+            float second = shapeSecond(h, u);
+            // One call site for both slots, in a loop kept rolled, so the shapes' code is
+            // inlined once; the second slot's normal takes over past halfway.
             float3 normal = float3(0.0);
-            if (second < 1.0) {
-                hold.pull += total * (1.0 - second) * shapeDelta(uint(u.shapeKinds.x + 0.5),
-                                                                 u.shapeKinds.y, p, v, h, a, b, c,
-                                                                 u, normal, hold.top);
-                hold.normal = normal;
-            }
-            if (second > 0.0) {
-                hold.pull += total * second * shapeDelta(uint(u.shapeKinds.z + 0.5),
-                                                         u.shapeKinds.w, p, v, h, a, b, c, u,
-                                                         normal, hold.top);
-                hold.normal = second < 0.5 ? hold.normal : normal;
+            #pragma clang loop unroll(disable)
+            for (uint slot = 0; slot < 2; slot++) {
+                float share = slot == 0 ? 1.0 - second : second;
+                if (share <= 0.0) continue;
+                float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
+                hold.pull += total * share * shapeDelta(uint(kind.x + 0.5), kind.y, p, v, h, a,
+                                                        b, c, u, normal, hold.top);
+                if (slot == 0 || second >= 0.5) hold.normal = normal;
             }
             hold.bound = 1.0;
             hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);

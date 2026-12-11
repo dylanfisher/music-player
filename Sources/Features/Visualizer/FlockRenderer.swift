@@ -124,7 +124,7 @@ final class FlockRenderer {
     /// The splat of the particles into the atlas, in compute.
     private let splat: GridSplat
     private let gradientPipeline: MTLComputePipelineState
-    private let steerPipeline: MTLComputePipelineState
+    private let pipelines: FlockPipelines
     private let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
@@ -297,7 +297,7 @@ final class FlockRenderer {
         fadePipeline = pipelines.fadePipeline
         trailPipeline = pipelines.trailPipeline
         tonePipeline = pipelines.tonePipeline
-        steerPipeline = pipelines.steerPipeline
+        self.pipelines = pipelines
         gradientPipeline = pipelines.gradientPipeline
         countPipeline = pipelines.countPipeline
         rasterizes = false
@@ -772,11 +772,12 @@ final class FlockRenderer {
         events.write(shocks: &shocks, comets: &comets)
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
+            var steering = uniforms
+            steerUniforms?(&steering)
+            let steerPipeline = pipelines.steer(for: steering)
             encoder.setComputePipelineState(steerPipeline)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
-            var steering = uniforms
-            steerUniforms?(&steering)
             encoder.setBytes(&steering, length: MemoryLayout<FlockUniforms>.stride, index: 2)
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)

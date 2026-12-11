@@ -6,12 +6,16 @@
 /// and a stream that leaves the bottom re-enters at its top or its mouth (`shapeWrap`).
 enum FlockMusicShaders {
     static let source = """
-        // A flow's steering toward its velocity, per second, and a fountain's gravity, both
-        // over the formations' default pull, which `shapeHold` multiplies them by: 10 a
-        // second at the default, so a particle lags the flow by under 0.05 R at its fastest
-        // and doesn't cut the attractor's corners into smaller loops.
-        constant float shapeFlowRate = 0.5;
-        constant float shapePerPull = 0.025;
+        // A flow's steering toward its velocity, per second at the shape's full weight,
+        // whatever the formation pull: a particle lags the flow by under 0.05 R at its
+        // fastest and doesn't cut the attractor's corners into smaller loops. `shapeHold`
+        // multiplies a delta by the pull, which a flow divides out (`perPull`).
+        constant float shapeFlowRate = 10.0;
+        // The attractor's spring back inside, per second per radius past it, and a
+        // fountain's gravity, in radii a second squared, and drag, per second.
+        constant float shapeInside = 4.0;
+        constant float shapeGravity = 1.2;
+        constant float shapeDrag = 0.2;
         // The Chladni modes a cymatics variant indexes, as (n, m): the simplest first.
         constant float2 shapeModes[12] = {
             float2(1.0, 2.0), float2(1.0, 3.0), float2(2.0, 3.0), float2(1.0, 4.0),
@@ -55,30 +59,24 @@ enum FlockMusicShaders {
             return u.shapeBands[index >> 2u][index & 3u];
         }
 
-        // The attractor's field at `q`, in its own coordinates, for variant 0 Lorenz, 1 Aizawa,
-        // 2 Thomas.
+        // The attractor's field at `q`, in its own coordinates, for variant 0 Lorenz, 1 Aizawa.
         static float3 shapeAttractor(float variant, float3 q) {
             if (variant < 0.5) {
                 return float3(10.0 * (q.y - q.x), q.x * (28.0 - q.z) - q.y,
                               q.x * q.y - (8.0 / 3.0) * q.z);
             }
-            if (variant < 1.5) {
-                float zb = q.z - 0.7;
-                return float3(zb * q.x - 3.5 * q.y, 3.5 * q.x + zb * q.y,
-                              0.6 + 0.95 * q.z - q.z * q.z * q.z / 3.0
-                                  - (q.x * q.x + q.y * q.y) * (1.0 + 0.25 * q.z)
-                                  + 0.1 * q.z * q.x * q.x * q.x);
-            }
-            return float3(sin(q.y) - 0.208 * q.x, sin(q.z) - 0.208 * q.y,
-                          sin(q.x) - 0.208 * q.z);
+            float zb = q.z - 0.7;
+            return float3(zb * q.x - 3.5 * q.y, 3.5 * q.x + zb * q.y,
+                          0.6 + 0.95 * q.z - q.z * q.z * q.z / 3.0
+                              - (q.x * q.x + q.y * q.y) * (1.0 + 0.25 * q.z)
+                              + 0.1 * q.z * q.x * q.x * q.x);
         }
 
         // Each attractor's scale, its coordinates per radius, and the center it is moved to,
         // its third coordinate along the axis.
         static float4 shapeAttractorFrame(float variant) {
             if (variant < 0.5) return float4(28.0, 0.0, 0.0, 25.0);
-            if (variant < 1.5) return float4(1.6, 0.0, 0.0, 0.7);
-            return float4(4.8, 0.0, 0.0, 0.0);
+            return float4(1.6, 0.0, 0.0, 0.7);
         }
 
         // The audio-reactive kinds' `shapeDelta`: for a place, how far `p` is from it, in world
@@ -88,6 +86,9 @@ enum FlockMusicShaders {
                                       float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                       thread float3 &normal, thread float &top) {
             float R = u.shapeWeights.z;
+            // The pull `shapeHold` multiplies a delta by is the shapes' weight times the
+            // formation pull: a flow's delta is over the pull alone, so it keeps its rate.
+            float perPull = u.shapeLook.w / max(u.shapeWeights.x + u.shapeWeights.y, 1e-4);
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
             float3 target = local;
             float3 n = float3(1.0, 0.0, 0.0);
@@ -158,7 +159,8 @@ enum FlockMusicShaders {
                 float3 facing = dot(view, t) * t - view;
                 normal = normalize(0.6 * p / max(length(p), 1e-4)
                                    + facing / max(length(facing), 1e-4) + 1e-4);
-                return shapeFlowRate * (speed * t - v) - shapePerPull * 4.0 * out * p / max(length(p), 1e-4);
+                return perPull * (shapeFlowRate * (speed * t - v)
+                                  - shapeInside * out * p / max(length(p), 1e-4));
             } else if (kind == 12u) {
                 // The nova: a shell at the radius its timer sets.
                 float z = 2.0 * h.x - 1.0;
@@ -171,19 +173,27 @@ enum FlockMusicShaders {
                 // rain's cloud or the fountain's pool.
                 float2 home = 0.7 * R * sqrt(h.y) * float2(cos(shapeTau * h.w), sin(shapeTau * h.w));
                 bool rain = variant < 0.5;
-                if (h.x < u.shapeExtra.z) {
+                // A drop that leaves rain's streams as their share falls keeps falling, to
+                // re-enter at the top, instead of springing up through the rain to the cloud.
+                bool falling = rain && local.x < R * (shapeCloud - 0.1);
+                if (h.x < u.shapeExtra.z || falling) {
                     float speed = u.shapeExtra.y * R;
                     // Lit outward from the axis, so a stream's far side is turned from the
                     // light.
                     float2 out = local.yz / max(length(local.yz), 1e-4);
                     normal = out.x * b + out.y * c;
                     if (rain) {
+                        // Each drop at its own speed, 0.6 to 1.4 of the rain's, so drops that
+                        // left the cloud together spread down the columns instead of falling
+                        // in bands.
+                        speed *= 0.6 + 0.8 * h.z;
                         top = 1.2 * speed;
                         float2 aside = 0.3 * (home - local.yz);
-                        return shapeFlowRate * (-speed * a - v) + aside.x * b + aside.y * c;
+                        return perPull * shapeFlowRate * (-speed * a - v) + aside.x * b
+                            + aside.y * c;
                     }
                     top = 2.2 * R;
-                    return shapePerPull * (-1.2 * R * a - 0.2 * v);
+                    return perPull * (-shapeGravity * R * a - shapeDrag * v);
                 }
                 target = float3(R * (rain ? shapeCloud : shapeBottom) + 0.06 * R * (h.z - 0.5),
                                 home);
@@ -204,34 +214,34 @@ enum FlockMusicShaders {
                 float3 place = R * (center.xyz + center.w * pow(h.z, 1.0 / 3.0) * out);
                 return place.x * a + place.y * b + place.z * c - p;
             }
+            // The nova's shell, lit outward, so its far side is turned from the light.
             normal = n.x * a + n.y * b + n.z * c;
-            // A plate and a terrain show the side the camera is on.
-            if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
             float3 d = target - local;
             return d.x * a + d.y * b + d.z * c;
         }
 
-        // A stream particle of rain or a fountain held at 0.5 or more that has left the bottom
-        // re-enters: the rain at the top with the same place across, the fountain at its mouth
-        // with its launch. True when it did, so the kernel moves its last position too, and
+        // A held particle on rain or a fountain, its own wipe on the streams' slot and the
+        // shape at 0.5 or more, that has left the bottom re-enters: rain's (a stream's or a
+        // drop's still falling from one) at the top with the same place across, a fountain's
+        // stream at its mouth with its launch. True when it did, so the kernel moves its last position too, and
         // no streak or trail draws the jump. Its identity stays: only `p` and `v` change.
         static bool shapeWrap(thread float3 &p, thread float3 &v, uint id,
                               constant FlockUniforms &u) {
+            if (!steerMusic) return false;
             bool first = uint(u.shapeKinds.x + 0.5) == 13u;
             bool second = uint(u.shapeKinds.z + 0.5) == 13u;
-            if (!first && !second) return false;
-            float total = u.shapeWeights.x + u.shapeWeights.y;
-            float slot = first ? u.shapeWeights.x : u.shapeWeights.y;
-            if (u.shapeLook.w * slot < 0.5 * total) return false;
+            if ((!first && !second) || u.shapeLook.w < 0.5) return false;
             float4 h = shapeNumbers(id);
-            if (h.x >= u.shapeExtra.z) return false;
+            float onSecond = shapeSecond(h, u);
+            if (!(onSecond < 0.5 ? first : second)) return false;
+            float variant = onSecond >= 0.5 ? u.shapeKinds.w : u.shapeKinds.y;
+            if (variant >= 0.5 && h.x >= u.shapeExtra.z) return false;
             float R = u.shapeWeights.z;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
             float along = dot(p, a);
             if (along >= shapeBottom * R) return false;
-            float variant = first ? u.shapeKinds.y : u.shapeKinds.w;
             if (variant < 0.5) {
                 p += (-shapeBottom * R - along) * a;
                 return true;

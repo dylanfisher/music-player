@@ -116,19 +116,17 @@ import simd
     /// The shader's attractor field at `local`, in the frame of the axis, as a unit way.
     static func flow(_ variant: Float, _ local: SIMD3<Float>, r: Float) -> SIMD3<Float> {
         let frame: SIMD4<Float> =
-            variant < 0.5 ? [28, 0, 0, 25] : (variant < 1.5 ? [1.6, 0, 0, 0.7] : [4.8, 0, 0, 0])
+            variant < 0.5 ? [28, 0, 0, 25] : [1.6, 0, 0, 0.7]
         let q = SIMD3(local.y, local.z, local.x) * (frame.x / r) + SIMD3(frame.y, frame.z, frame.w)
         let f: SIMD3<Float>
         if variant < 0.5 {
             f = SIMD3(10 * (q.y - q.x), q.x * (28 - q.z) - q.y, q.x * q.y - 8 / 3 * q.z)
-        } else if variant < 1.5 {
+        } else {
             let zb = q.z - 0.7
             f = SIMD3(
                 zb * q.x - 3.5 * q.y, 3.5 * q.x + zb * q.y,
                 0.6 + 0.95 * q.z - q.z * q.z * q.z / 3 - (q.x * q.x + q.y * q.y) * (1 + 0.25 * q.z)
                     + 0.1 * q.z * q.x * q.x * q.x)
-        } else {
-            f = SIMD3(sin(q.y) - 0.208 * q.x, sin(q.z) - 0.208 * q.y, sin(q.x) - 0.208 * q.z)
         }
         return simd_normalize(SIMD3(f.z, f.x, f.y))
     }

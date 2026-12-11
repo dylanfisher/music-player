@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 import Log
 import Metal
@@ -16,7 +17,11 @@ final class FlockPipelines: @unchecked Sendable {
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
+    /// The steer kernel without the shape library's code, for a frame with no shape up, and
+    /// with it, wave 1's shapes alone or the audio-reactive ones too: `steer(for:)` picks.
     let steerPipeline: MTLComputePipelineState
+    let shapeSteerPipeline: MTLComputePipelineState
+    let musicSteerPipeline: MTLComputePipelineState
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
@@ -121,8 +126,17 @@ final class FlockPipelines: @unchecked Sendable {
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
-        steerPipeline = try device.makeComputePipelineState(
-            function: try function("steerParticles"))
+        func steer(shapes: Bool, music: Bool) throws -> MTLComputePipelineState {
+            let values = MTLFunctionConstantValues()
+            var (shapes, music) = (shapes, music)
+            values.setConstantValue(&shapes, type: .bool, index: Self.steerShapesIndex)
+            values.setConstantValue(&music, type: .bool, index: Self.steerMusicIndex)
+            return try device.makeComputePipelineState(
+                function: library.makeFunction(name: "steerParticles", constantValues: values))
+        }
+        steerPipeline = try steer(shapes: false, music: false)
+        shapeSteerPipeline = try steer(shapes: true, music: false)
+        musicSteerPipeline = try steer(shapes: true, music: true)
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
@@ -149,5 +163,19 @@ final class FlockPipelines: @unchecked Sendable {
         self.particleTiles = particleTiles
         self.trailTiles = trailTiles
         self.tileProblem = tileProblem
+    }
+
+    /// The indices of the steer kernel's function constants, `steerShapes` and `steerMusic`.
+    static let steerShapesIndex = 0
+    static let steerMusicIndex = 1
+
+    /// The steer kernel for the uniforms `u`: with no shape up, the one without the shape
+    /// library's code, whose registers would cost every particle; with an audio-reactive kind
+    /// in either slot, the one with theirs.
+    func steer(for u: FlockUniforms) -> MTLComputePipelineState {
+        guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
+        let music = Float(ShapeKind.cymatics.rawValue) - 0.5
+        return u.shapeKinds.x > music || u.shapeKinds.z > music
+            ? musicSteerPipeline : shapeSteerPipeline
     }
 }
