@@ -703,8 +703,9 @@ import simd
         var samples: [Float] = []
         // The samples while no takeover is in the picture, the director's picks' too.
         var framed: [Float] = []
-        // The flock's order then, every 2 s.
+        // The flock's order then, every 2 s, with no field form up and under one.
         var orders: [Float] = []
+        var fieldOrders: [Float] = []
         let fps = 60.0
         // Past two sections of 64 beats at 138 BPM, so each mood is seen.
         // Each batch's Metal objects are freed in its own pool: kept to the end, the readbacks'
@@ -726,14 +727,17 @@ import simd
                     samples.append(occupancy)
                     if made.director.looks.shape.takeover == 0 {
                         framed.append(occupancy)
-                        // A field form streams the flock along its guide (ADR 0275), its order
-                        // the form's, not the noise's.
                         let shapes = made.director.looks.shape.shapes
                         let field = [shapes.first, shapes.second].contains {
                             $0.kind.organicField && $0.weight > 0
                         }
-                        if batch % 4 == 0, !field {
-                            orders.append(try SwarmRendererTests.polarisation(made))
+                        if batch % 4 == 0 {
+                            let polarisation = try SwarmRendererTests.polarisation(made)
+                            if field {
+                                fieldOrders.append(polarisation)
+                            } else {
+                                orders.append(polarisation)
+                            }
                         }
                     }
                 }
@@ -744,10 +748,19 @@ import simd
         // Its noise sits at the flock's transition all the same, circling (ADR 0259): the
         // order is about half way, not held to the ordered side.
         let order = orders.reduce(0, +) / Float(max(orders.count, 1))
-        print("hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)")
+        let fieldOrder = fieldOrders.reduce(0, +) / Float(max(fieldOrders.count, 1))
+        print(
+            "hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)"
+                + " under a field form \(fieldOrder)")
         #expect(
             formation == .takeover || orders.isEmpty || (order > 0.3 && order < 0.75),
             "\(formation): order \(order)")
+        // Under a field form the flock streams along its guide, past the noise's band
+        // (ADR 0275): measured 0.81 to 0.85. It still moves as a flock, short of one frozen
+        // stream.
+        #expect(
+            fieldOrders.isEmpty || (fieldOrder > 0.6 && fieldOrder < 0.95),
+            "\(formation): order under a field form \(fieldOrder)")
         let collapsed = Float(samples.filter { $0 < 0.05 }.count) / Float(samples.count)
         // The takeover fills the frame by design; the rest stay tight.
         #expect(mean > 0.12, "\(mean)")

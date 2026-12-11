@@ -53,6 +53,13 @@ settling density did nothing, and small eddies of the ABC flow left it 49 to 54%
 first built (2026-12-10) hard music held its noise back to none instead, so a hard main
 part, build and drop never left the ordered side and the drop's snap never showed.
 
+The transition band (0.3 to 0.75 in the hard soak) holds while no field form is up. A field
+form (ADR 0275) eases the noise and the flock's own steering toward the panel's and streams
+the flock along its guide, so its order is the form's: 0.83 to 0.85 on hard music over the
+helix, galaxy, sphere and torus with the director on or held from the panel. The soak keeps
+that apart and bounds it at 0.6 to 0.95: above 0.6 the form streams, under 0.95 it still
+moves as a flock rather than one frozen stream.
+
 Polarisation with the director on, 250,000 particles, over `DirectorTests.hard` with a map
 (main, build, drop, breakdown; each part from 6 s in), hard 0.9, after against the noise
 held back:
