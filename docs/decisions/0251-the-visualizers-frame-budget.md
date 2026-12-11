@@ -835,6 +835,71 @@ and `aSortedFlockStepsAndDrawsAsAnUnsortedOne` each fail if a run's lanes share 
 Against the three earlier changes, three runs, GPU mean ms (3456×2234, 5120×2880): macro
 -0.27, -0.21 (its bin -0.06, its list -0.09); calm -0.09, -0.06; the others within 0.02.
 
+### The lane's fifth round: identities, the sort's scan (2026-12-10)
+
+**The baseline.** Three runs at c23c36e7 matched the fixture within 0.12 ms: hard 6.72, 7.11;
+calm 6.35, 7.76; burst 6.14, 7.39; takeover 5.80, 6.70; lightning 6.76, 7.16; macro 5.43,
+5.87. The lane now lists every kernel's threads a group and times the sort as a pass. On
+mbp2021 every kernel holds 1,024 but the steer. Before 678bba88 the steer held 576. Since
+then it is three kernels: 640 with no shape up, 576 with the first wave's shapes, and 448
+with the audio-reactive ones.
+
+**The branch's tip.** The three audio-reactive shape commits (aa703330 to 9726ea3f) made
+calm, burst, takeover and macro 0.3 to 0.7 ms slower in the lane. A run at 9726ea3f matched
+the tip within 0.06 ms. Most of that came back at 678bba88, which steers without the shapes'
+code when none is up. Burst is still 0.2 ms over the round's baseline, its 5K row 7.57
+against the fixture's 7.14: a heavier steer and more lit lines in the tiles.
+
+**Kept: the splat's runs kept whole across the sample.** Every drawn particle in the grid
+now takes part in its SIMD group's runs, so a sorted run stays one atomic, but only the
+sample adds; the species' shuffles run only with the species on. `GridSplatTests` splats
+with and without the species. Calm 6.35 to 6.06 and 7.76 to 7.52; macro 5.43 to 5.09 and
+5.87 to 5.49; the others within noise.
+
+**Kept: the sort's scan across the GPU.** One threadgroup walked 262,145 counts, 2.5 ms
+of a 3 ms sort. Now one threadgroup sums each block of 1,024 cells, one scans the 257 sums,
+and each block is scanned from where it starts: 0.04 ms. The sort runs every 16th step, so
+the mean moves only 0.04 to 0.07 ms. That frame, the one most likely to miss 8.33 ms, is
+0.8 ms lighter in every state. `theSortLaysTheParticlesOutByCell` fails if a block starts in
+the wrong place.
+
+**Kept: each identity in a buffer of its own.** The identity sat in the previous
+position's w, so the steer, the splat, the bins and the sort's count read 16 bytes for 4.
+`ParticleSort` now keeps `identities`, moved with the particles. Against the splat change,
+three runs: macro -0.21, -0.17; calm -0.15, -0.13; takeover -0.12, -0.11; the others -0.09
+to -0.11 (steer -0.05 to -0.12, splat -0.03 to -0.07). The sort, moving one more buffer, is
+0.06 to 0.29 ms slower every 16th frame. The picture is the same to the bit.
+
+**Dropped.**
+- The steer at more threads. The shape hold's registers cost the 64. Moving the hold or the
+  shading kept 576, and so did 192-wide groups, within noise. Forcing 768 measured
+  +0.02 to 0.34 ms and 1,024 +0.55 to 1.0 (spills).
+- The bin fused into the steer. It held 576 and the frames matched to the bit, but frames
+  were 0.24 to 0.56 ms slower in every state, over two runs.
+- Run aggregation in the sort's count and scatter: within noise, 0.2 ms off a sort.
+- An empty tile's fast path in the raster: within noise.
+
+**Where the frame goes now.** At 3456×2234, three runs at the tip with the round's changes,
+GPU mean ms. One run's first size ran 0.6 ms high in every state; the frame column takes
+the other two and the fixture's run. The sort is shown at a sixteenth.
+
+| State | Steer | Sort/16 | Splat | Grids | Bin | List | Raster | Trails | Tone | Frame |
+|---|---|---|---|---|---|---|---|---|---|---|
+| hard | 1.80 | 0.12 | 0.78 | 0.10 | 0.63 | 0.50 | 1.18 | – | 0.49 | 5.90 |
+| calm | 1.69 | 0.10 | 0.54 | 0.15 | 0.47 | 0.23 | 0.31 | 1.51 | 0.71 | 5.65 |
+
+Against the tip without them, three runs a side (3456×2234, 5120×2880): hard -0.21, -0.22;
+calm -0.47, -0.33; burst -0.14, -0.17; takeover within noise, -0.22; lightning -0.19,
+-0.22; macro -0.28, -0.40. The steer is still the largest pass. Next ideas:
+- The shape kernels' registers, 576 and 448 threads.
+- The raster in hard and burst, 1.2 to 2.0 ms.
+- The calm trails, 1.5 and 2.5 ms.
+
+**HDR.** The lane draws into a private rgba16Float target. That is the same format as the
+app's extended-linear Display P3 drawable, and the tone path takes the same branches at any
+headroom over `sdrHeadroomEnd`. What HDR adds is the WindowServer's compositing, outside the
+app's command buffers, so the lane has no HDR state.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
