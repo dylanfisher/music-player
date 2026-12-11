@@ -354,3 +354,50 @@ over two bars, against the bar before, has a median of 0.71, and 50% go under 0.
 The survey times a drop where the director fires it (`SongPlan.dropSeconds(of:map:)`), so a
 drop out of a rest is judged from the music's return, not its boundary, and Chubrub's is in
 its window.
+
+## The deep map on a first play, and the review's fixes (99v-a)
+
+**The deep map reaches the director on a first play.** A stored map arrives whole, but a map
+read for the first time arrives in two parts (ADR 0274), and the follower told the director
+only of the first, which has no deep map. On a first play none of the above applied: no deep
+phrases, no drop at its rest's return, and, worse, with no deep map `takesOver` said no, so the
+largest drop lost the takeover it always had. Now the follower hands on the whole map when its
+deep map follows, and the director plans again from where the track has played
+(`SongPlan.init(map:families:phraseBeats:following:)`): the beat count keeps its offset, so the
+clock and anything counted in its beats, the hard cuts' alternation among them, don't jump; a
+phrase or event begins where the position next crosses one, none fires for a time already
+passed; and a drop fired at its old time doesn't fire again at its new one. A drop not fired
+yet takes its new time and its new takeover. Before the deep map comes, `map.deep` nil, a drop
+keeps the old rule, the largest takes over; a deep map whose bars are missing or whose meter
+is unsure still gives no takeover unless the map built up to it.
+
+How much of a first play runs without it: the bench maps a 10-minute 16/44.1 FLAC in 2.35 s
+on a Mac17,6 at load 8, of which the deep map is the last 0.17 s, so the first part comes about
+2.2 s into the track and the deep map 0.17 s later; a 5-minute track, about half that. The
+director has no map at all before the first part, so the deep map's lateness costs a fraction
+of a second. The old Mac is not measured; its budget for the deep map is 3 s.
+
+**A drop's rest timing applies on unsure bars too.** `dropSeconds(of:map:)` reads the deep
+map's stop, which needs no bar, and its return snaps to the bars' grid where there is one, else
+the felt grid. That is intended: a stop sure from 0.5 is where the music comes back, whether or
+not the bar's start is known.
+
+**A drop after a long silent rest waits for the music.** The stop's end snaps up to a quarter
+beat early, 2 s of quiet (on the level smoothed over 0.3 s) makes the director idle, and a
+planned event fired only when it wasn't. A 2.5 s rest burst into the silence, at a fast
+intensity of 0.00, and one of about 2.7 s or more lost its drop. A drop timed from a rest now waits, where
+the level since it was announced fell silent, until the level rises over its quietest by the
+silent level, or a beat past its time, then fires; a stop the map reads over a held sound fires
+on time. Its section opens for the camera with the drop, not at the boundary, so the camera
+doesn't turn in the silence.
+
+**The plan's beat count reads the panel's phrase.** After a step on sure bars the director's
+phrase length is the 8 bars' length in beats, and a restart or the director's switch made the
+plan from that, giving a restarted sure track another beat offset than its first play. The
+panel's length is kept apart and the plan reads it.
+
+**The rise rule is fitted to this corpus.** Its 0.75 sits between the dub's kick coming in at
+0.70 and the least of the drops a listener hears built up to at 0.77, and its 6 bars between
+Coolio's 3.9 bars and 01's 8.9. Both margins are narrow, and a track on either side would move
+them. A riser, roll or filter sweep the deep map finds ending just before a drop is the better
+evidence to try next.

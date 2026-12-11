@@ -25,10 +25,11 @@ struct SurveyMoment: Equatable {
     var detail: String
 }
 
-/// The moments of a map (ADR 0274): the drops, where the director fires them, builds and section changes of its first part,
-/// which the director plans from; the fake drops, stops and risers the deep map is sure of
-/// from `ReadingRow.drawnMoment`, as the reading sheet draws them; the changes of letter; and
-/// the downbeats of 8 and 16 bars counted from the deep map's first phrase.
+/// The moments of a map (ADR 0274): the drops, where the director fires them, builds and
+/// section changes of its first part, which the director plans from; the fake drops, stops and
+/// risers the deep map is sure of from `ReadingRow.drawnMoment`, as the reading sheet draws
+/// them; the changes of letter; and the downbeats of 8 and 16 bars counted from the deep map's
+/// first phrase.
 enum SurveyMoments {
     /// The beat a track's lags are counted in: the bars' grid's, at the track's tempo (twice
     /// the felt grid's on drum and bass), then the felt grid's, then 120 BPM's.
