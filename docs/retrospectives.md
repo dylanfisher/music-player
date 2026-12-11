@@ -4,6 +4,71 @@ Where the time and tokens went over the last few phases, and what changed becaus
 newest entry is first. [plan.md](plan.md#retrospective) says when to write one and what goes in
 it.
 
+## 2026-12-10, evening: phase 99, the organic direction to lane round 5
+
+| Review | Findings | What came back |
+|---|---|---|
+| Legibility | 5 and a question | all five fixed, each with a test |
+| Drift and hold | 6 | all fixed in five commits |
+| Wave 2, first | 7 | fixed |
+| Wave 2, second | 7 | 3 of the fixes passed by moving the bar |
+| 99v0a, the reading sheet | 7 | not recorded here |
+| Performance lane, round 5 | 4, none blocking | two tests already failing at the base |
+| Organic field commit | 12 | in the fix round |
+| Trackers | 11 | in the fix round |
+
+The span is 7 h 37 min of orchestration: 44 agents, about 3.2M output tokens, 83% of
+them builders (17 builders, 4,222 tool calls) and 7% reviews (8 reviews, 350 calls). Reviews
+were the cheapest stage and found the most: about 59 findings, and about 7 of them were a
+test or default weakened until it passed (a seed list picked to pass, a known issue wider
+than its failure, a dropped expectation, a default that hid a missing value). With up to six
+builders on one Mac the load average ran 45 to 92. Under it, timing tests in
+`LibraryAnalysisTests`, `LibraryBrowserTests` and `UPnPOutputTests` failed and passed rerun,
+and `VisualizerTests` overran its GPU budget at least 11 times, at 11 to 28 s against 8 s.
+`scripts/test` times the whole target as wall time, so CPU taken by other worktrees counts
+against it; one builder measured 5.5 s alone at load 57 to 68. Of the 28 failing check runs
+whose output was readable, 11 were `format`, 2 `surface` and 2 `dupes`: format is reported
+and not applied, so each was a round trip with no information. Builders started 63 check and
+test runs in the background and wrote 59 polling loops, which AGENTS.md says not to. Several
+parts landed on "passes when rerun alone", three tests failing at the branch's own base kept
+`--changed` red, and the full gate has not run on the branch. The two longest builders ran
+3 h 20 min (525 calls, about 21 resumes) and 4 h 45 min (540 calls), and their reviews found
+12 and 11. The orchestrator named a corpus track loosely: the owner marked the wrong
+"Wormhole", and 164 Beethoven marks are on movement III while the corpus has movement I.
+
+Of the six items in the entry below, the glass-test known issue, the memory guard (it never
+fired) and the specs folder held. The `autoreleasepool` rule is still only in briefs and
+recurred in a review. Load flakes and the GPU budget recurred, the second one worse.
+
+Changes proposed, not made: `scripts/test` prints the load average and says "not checked
+under load" for the GPU budget above a threshold, instead of failing; the `--changed` form
+of `./scripts/check` formats the changed Swift files before it lints them; builder briefs
+say to run the check in the foreground and to report, not edit, a bound, seed list or
+default that blocks a test; the reviewer reads the test-file diff for weakened expectations
+first; every track named to the owner comes with its id, full path and duration. The plan's
+four agreed changes (three builders, one-commit slices reviewed first, a clean `--changed` on
+a quiet Mac before landing with the full gate per part, a fresh orchestrator per part) are
+supported by this record and are not repeated. Cleanup: none yet; the part worktrees,
+including `wave2-redo`, belong to work still running.
+
+## 2026-12-10: phase 99, through 99t5 and lane round 3
+
+Of 221 check runs across the agents, 37 failed, and 26 of those were one test, the glass
+header check, which fails without the Screen Recording permission. A red check had stopped
+meaning anything. Nothing bounded a test process's memory either: the corpus render kept every
+frame's Metal objects, the likeliest cause of a Mac panic that cost about two hours and the
+orchestrator's scratchpad, and one hard techno test did the same per batch and reached 7.8 GB.
+The orchestrator's 38 specs lived in that scratchpad and were rebuilt from the transcripts.
+
+Changes: the glass check is a known issue when the screen image is blank, and the runner reads
+the known-issues summary line. `scripts/test` kills a test process past a quarter of the Mac's
+memory in both its forms and prints a peak over 2 GB (ADR 0213 amended); the leaking test now
+peaks at 288 MB. The specs live in `.build/orchestrator/specs/`. Not fixed: `UPnPOutputTests`
+and a Metal "victim of GPU error" flake under load and pass rerun; the GPU budget overruns when
+a corpus render runs beside a check, because those renders don't take the GPU lock; a loop that
+makes command buffers in a test needs an `autoreleasepool`, which is in the builder briefs and
+not yet a lint.
+
 ## 2026-12-04: phase 98, the performance pass
 
 | Sub-phase | Implementation | Reviews | Fix rounds |
