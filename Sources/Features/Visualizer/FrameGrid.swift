@@ -16,6 +16,7 @@ final class FrameGrid {
             uint2 cells;
             float lit;
             float nearWhite;
+            float pastel;
         };
 
         // Display P3's relative luminance of linear red, green and blue.
@@ -31,20 +32,25 @@ final class FrameGrid {
             uint2 size = uint2(frame.get_width(), frame.get_height());
             uint2 from = cell * size / p.cells;
             uint2 to = (cell + 1) * size / p.cells;
-            float light = 0, lit = 0, white = 0, luma = 0;
+            float light = 0, lit = 0, white = 0, luma = 0, pale = 0;
             for (uint y = from.y; y < to.y; y++) {
                 for (uint x = from.x; x < to.x; x++) {
                     float3 c = frame.read(uint2(x, y)).rgb;
                     float l = dot(clamp(c, 0.0, 1.0), p3Luminance);
                     light += l;
-                    lit += l > p.lit ? 1.0 : 0.0;
+                    bool on = l > p.lit;
+                    lit += on ? 1.0 : 0.0;
                     white += max(max(c.r, c.g), c.b) >= p.nearWhite ? 1.0 : 0.0;
                     // White by every channel: a flat white or pastel core, not a saturated hue.
                     luma += min(min(c.r, c.g), c.b) >= p.nearWhite ? 1.0 : 0.0;
+                    // Washed out: lit, with no channel dark, a pastel short of white too.
+                    pale += on && min(min(c.r, c.g), c.b) >= p.pastel ? 1.0 : 0.0;
                 }
             }
             float n = max(float((to.x - from.x) * (to.y - from.y)), 1.0);
-            cells[cell.y * p.cells.x + cell.x] = float4(light / n, lit / n, white / n, luma / n);
+            uint at = 2 * (cell.y * p.cells.x + cell.x);
+            cells[at] = float4(light / n, lit / n, white / n, luma / n);
+            cells[at + 1] = float4(pale / n, 0.0, 0.0, 0.0);
         }
 
         kernel void reducedImage(
@@ -70,6 +76,7 @@ final class FrameGrid {
         var cells: SIMD2<UInt32>
         var lit: Float
         var nearWhite: Float
+        var pastel: Float
     }
 
     let device: MTLDevice
@@ -82,16 +89,18 @@ final class FrameGrid {
     private let imagePipeline: MTLComputePipelineState
 
     /// A grid of `columns` by `rows`, a pixel lit over relative luminance `lit` and near white
-    /// at `nearWhite` in its brightest channel; the image `imageWidth` by `imageHeight`.
+    /// at `nearWhite` in its brightest channel, and washed out, if lit, with every channel at
+    /// `pastel` or over; the image `imageWidth` by `imageHeight`.
     init(
         device: MTLDevice, columns: Int, rows: Int, lit: Float, nearWhite: Float,
-        imageWidth: Int, imageHeight: Int
+        pastel: Float, imageWidth: Int, imageHeight: Int
     ) throws {
         self.device = device
         (self.columns, self.rows, self.imageWidth, self.imageHeight) =
             (columns, rows, imageWidth, imageHeight)
         params = GridParams(
-            cells: SIMD2(UInt32(columns), UInt32(rows)), lit: lit, nearWhite: nearWhite)
+            cells: SIMD2(UInt32(columns), UInt32(rows)), lit: lit, nearWhite: nearWhite,
+            pastel: pastel)
         do {
             let library = try device.makeLibrary(source: Self.source, options: nil)
             gridPipeline = try device.makeComputePipelineState(
@@ -105,8 +114,9 @@ final class FrameGrid {
         }
     }
 
+    /// Two values a cell: its light and shares, then its washed-out share.
     func makeGridBuffer() throws -> MTLBuffer {
-        try buffer(columns * rows)
+        try buffer(2 * columns * rows)
     }
 
     func makeImageBuffer() throws -> MTLBuffer {
@@ -154,23 +164,32 @@ final class FrameGrid {
     }
 
     /// A finished grid: each cell's luminance, and the frame's lit and near-white shares, near
-    /// white by its brightest channel and by every channel.
+    /// white by its brightest channel and by every channel, and `pastel`, the share of its lit
+    /// pixels washed out.
     func cells(_ buffer: MTLBuffer) -> (
-        luminance: [Float], lit: Float, white: Float, lumaWhite: Float
+        luminance: [Float], lit: Float, white: Float, lumaWhite: Float, pastel: Float
     ) {
         let count = columns * rows
         let values = UnsafeBufferPointer(
-            start: buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: count),
-            count: count)
+            start: buffer.contents().bindMemory(to: SIMD4<Float>.self, capacity: 2 * count),
+            count: 2 * count)
         var lit: Float = 0
         var white: Float = 0
         var luma: Float = 0
-        for cell in values {
+        var pale: Float = 0
+        var luminance: [Float] = []
+        for index in 0..<count {
+            let cell = values[2 * index]
+            luminance.append(cell.x)
             lit += cell.y
             white += cell.z
             luma += cell.w
+            pale += values[2 * index + 1].x
         }
-        return (values.map(\.x), lit / Float(count), white / Float(count), luma / Float(count))
+        return (
+            luminance, lit / Float(count), white / Float(count), luma / Float(count),
+            lit > 0 ? pale / lit : 0
+        )
     }
 
     /// A finished image as RGBA floats, rows from the top.

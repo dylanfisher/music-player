@@ -74,6 +74,7 @@ final class CorpusRender {
         frameGrid = try FrameGrid(
             device: device, columns: LightGrid.columns, rows: LightGrid.rows,
             lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
+            pastel: LightGrid.pastelChannel,
             imageWidth: PictureDescriptors.width, imageHeight: PictureDescriptors.height)
         target = try renderer.makeTarget(width: width, height: height)
         for _ in 0...Self.depth {

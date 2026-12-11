@@ -179,27 +179,20 @@ import simd
         #expect(falling > 0.8, "\(falling) of the rain's streaks fall along the axis")
     }
 
-    /// The share of `pixels` white in every channel, as the corpus tool's luma white share
-    /// counts them (the flat white or pastel cores the critics saw), not a saturated color
-    /// with one channel near white.
-    static func lumaWhiteShare(_ pixels: [Float]) -> Float {
-        var count = 0
-        for index in Swift.stride(from: 0, to: pixels.count, by: 4)
-        where min(pixels[index], pixels[index + 1], pixels[index + 2]) >= LightCeiling.nearWhite {
-            count += 1
-        }
-        return Float(count) / Float(max(pixels.count / 4, 1))
-    }
-
-    /// The fog figure and luma white share of `formation` at 2 million particles and 1920 by 1080,
-    /// from its framing camera with the director on, after 8 s of hard or calm music.
+    /// The fog figure and white shares of `formation` at 2 million particles and 1920 by
+    /// 1080, from its framing camera with the director on, after 8 s of hard or calm music:
+    /// `white` by the brightest channel, `lumaWhite` by every channel, `lit` and `pastel`, the
+    /// share of the lit pixels washed out, as `FrameGrid` counts them. The palette is fixed to
+    /// the orbs' hues: the director's draw of palette moved the white shares more from seed
+    /// to seed than any shape's own light did.
     static func fogAndWhite(_ formation: Formation, hard: Bool) throws -> (
-        fog: Double, white: Float
+        fog: Double, white: Float, lumaWhite: Float, lit: Float, pastel: Float
     ) {
         let made = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
         made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         made.tuning[.cameraOrbit] = 0
+        made.tuning[.palette] = Double(Palette.allCases.firstIndex(of: .hues)!)
         made.cameraElevation = 0.35
         if formation == .landscape { Self.banded(made) }
         let target = try made.makeTarget(width: 1920, height: 1080)
@@ -219,25 +212,43 @@ import simd
         }
         let pixels = try made.pixels(of: target)
         let fog = Fog.of(pixels: pixels, width: 1920, height: 1080)
-        let white = Self.lumaWhiteShare(pixels)
+        let grid = try FrameGrid(
+            device: made.device, columns: LightGrid.columns, rows: LightGrid.rows,
+            lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
+            pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
+            imageHeight: PictureDescriptors.height)
+        let cells = try grid.makeGridBuffer()
+        let read = try #require(made.makeCommandBuffer())
+        grid.encodeGrid(of: target, into: cells, on: read)
+        read.commit()
+        read.waitUntilCompleted()
+        let shares = grid.cells(cells)
         print(
             String(
-                format: "FOG %@ %@ fog %.3f white %.4f", formation.rawValue,
-                hard ? "hard" : "calm", fog, white))
+                format: "FOG %@ %@ fog %.3f luma white %.4f pastel %.4f white/lit %.4f",
+                formation.rawValue, hard ? "hard" : "calm", fog, shares.lumaWhite,
+                shares.pastel, shares.white / max(shares.lit, 1e-6)))
         if let stills = ShapeLegibilityTests.stills {
             try FileManager.default.createDirectory(at: stills, withIntermediateDirectories: true)
             try StillImage.writePNG(
                 StillImage.image(pixels, width: 1920, height: 1080),
                 to: stills.appendingPathComponent("fog-\(formation)-\(hard ? "hard" : "calm").png"))
         }
-        return (fog, white)
+        return (fog, shares.white, shares.lumaWhite, shares.lit, shares.pastel)
     }
+
+    /// How far a shape's washed-out share may pass the sphere's. Over five seeds every shape's
+    /// was 0 on both musics, so the margin is the luma white bar's: a render with its color
+    /// taken out passes it on 12 of 13 cases, all but the nova on hard music.
+    static let pastelMargin: Float = 0.02
 
     /// Each audio-reactive shape on hard and on calm music, as `fogAndWhite` renders it, but
     /// the ones a hard track never gets on hard: the fog figure stays in the scorecard's band,
-    /// 0 to 0.2, and the frame has no flat white core, its luma white share no more than the
-    /// sphere's on the same music and 0.02. A soak test: two runs of up to eight renders of
-    /// 480 frames at 2 million.
+    /// 0 to 0.2, and the frame has no white core, flat or pastel: its luma white share no more
+    /// than the sphere's on the same music and 0.02, and its washed-out share no more than the
+    /// sphere's and `pastelMargin`. The white share by the brightest channel, over the lit
+    /// share, is only printed: it grows with a saturated hue at full, which is no core. A soak
+    /// test: two runs of up to eight renders of 480 frames at 2 million.
     @Test(.soak, arguments: [true, false])
     func eachShapeHasNoFogAndNoWhiteCore(hard: Bool) throws {
         let sphere = try Self.fogAndWhite(.sphere, hard: hard)
@@ -247,8 +258,15 @@ import simd
             let music = hard ? "hard" : "calm"
             #expect(seen.fog <= 0.2, "\(formation) \(music): fog \(seen.fog)")
             #expect(
-                seen.white <= sphere.white + 0.02,
-                "\(formation) \(music): white \(seen.white), the sphere's \(sphere.white)")
+                seen.lumaWhite <= sphere.lumaWhite + 0.02,
+                "\(formation) \(music): luma white \(seen.lumaWhite), the sphere's \(sphere.lumaWhite)"
+            )
+            #expect(
+                seen.pastel <= sphere.pastel + Self.pastelMargin,
+                """
+                \(formation) \(music): washed out \(seen.pastel), the sphere's \(sphere.pastel); \
+                white \(seen.white) of lit \(seen.lit)
+                """)
         }
     }
 }

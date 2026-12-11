@@ -30,18 +30,20 @@ struct FrameGridTests {
     static func grid(_ device: MTLDevice) throws -> FrameGrid {
         try FrameGrid(
             device: device, columns: 8, rows: 4, lit: 0.02, nearWhite: LightCeiling.nearWhite,
-            imageWidth: 16, imageHeight: 9)
+            pastel: 0.6, imageWidth: 16, imageHeight: 9)
     }
 
     @Test func eachCellIsItsPixelsMeanLuminanceAndTheFramesLitAndWhiteShares() throws {
         let device = try FlockRenderer.systemDevice()
         let grid = try Self.grid(device)
         let queue = try #require(device.makeCommandQueue())
-        // Saturated green is white by its brightest channel but not by every channel.
-        for (right, luminance, white, lumaWhite) in [
-            (SIMD4<Float>(1, 1, 1, 1), Float(1), Float(0.5), Float(0.5)),
-            (SIMD4<Float>(0.5, 0.5, 0.5, 1), 0.5, 0, 0),
-            (SIMD4<Float>(0, 1, 0, 1), 0.6917385, 0.5, 0),
+        // Saturated green is white by its brightest channel but not by every channel, nor
+        // washed out; a pastel pink is washed out but not white by every channel.
+        for (right, luminance, white, lumaWhite, pastel) in [
+            (SIMD4<Float>(1, 1, 1, 1), Float(1), Float(0.5), Float(0.5), Float(1)),
+            (SIMD4<Float>(0.5, 0.5, 0.5, 1), 0.5, 0, 0, 0),
+            (SIMD4<Float>(0, 1, 0, 1), 0.6917385, 0.5, 0, 0),
+            (SIMD4<Float>(1, 0.75, 0.75, 1), 0.80724365, 0.5, 0, 1),
         ] {
             let frame = try Self.frame(device, right: right)
             let cells = try grid.makeGridBuffer()
@@ -58,6 +60,7 @@ struct FrameGridTests {
             #expect(abs(read.lit - 0.5) < 1e-6)
             #expect(abs(read.white - white) < 1e-6)
             #expect(abs(read.lumaWhite - lumaWhite) < 1e-6)
+            #expect(abs(read.pastel - pastel) < 1e-6)
             let pixels = grid.pixels(image)
             #expect(pixels.count == 16 * 9 * 4)
             #expect(pixels[0] == 0)

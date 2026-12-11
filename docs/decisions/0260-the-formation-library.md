@@ -407,6 +407,18 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   its framing camera, under the as-seen bar of 0.9, and the owner asked for organic shapes
   over tuning toward that bar. Its as-seen test keeps the filled bar as a known issue
   until the organic measures replace it; its placed bar still holds.
+- Each shape's fog figure stays in the scorecard's band, 0 to 0.2, on hard and calm music,
+  and its frame has no white core (`eachShapeHasNoFogAndNoWhiteCore`), with the palette
+  fixed to the orbs' hues so the director's draw of palette doesn't move the figures: its
+  luma white share, white by every channel, within 0.02 of the sphere's on the same music,
+  and its washed-out share, the share of its lit pixels with no channel under 0.6
+  (`LightGrid.pastelChannel`, counted by `FrameGrid`), within 0.02 of the sphere's. White
+  by the brightest channel is judged as a share of the lit area, and only printed: it
+  counts a saturated hue at full, such as cymatics' pink pattern at 0.32 of its lit
+  pixels, against the sphere's 0.09, and grows with a shape's lit area; the critics'
+  complaint was a washed-out core, which the luma and washed-out shares name. Over five
+  seeds both were 0 for every shape; with the color taken out of a render, the washed-out
+  share rose to 0.02 to 0.34 and failed the bar on 12 of 13 cases.
 - Two switches hold shapes back, by what they hold: `ShapeDrive.aizawaShows` and
   `rainShows` hold a variant of a shape the director still picks (the attractor's Aizawa,
   the fountain's rain), and `Formation.awaitingOrganicPass` holds a whole formation from

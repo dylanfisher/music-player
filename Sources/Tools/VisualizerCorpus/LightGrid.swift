@@ -10,6 +10,9 @@ struct LightGrid: Equatable {
     static let cells = columns * rows
     /// The relative luminance over which a pixel counts as lit, as the clip tests count it.
     static let litLuminance: Float = 0.02
+    /// The light in every channel from which a lit pixel counts as washed out, a pastel or
+    /// white with no channel dark, which a saturated hue at full isn't.
+    static let pastelChannel: Float = 0.6
     /// The share of cells whose light the focus figure sums: the brightest tenth.
     static let focusShare = 0.1
 
