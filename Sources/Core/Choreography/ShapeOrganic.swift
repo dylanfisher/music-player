@@ -105,7 +105,9 @@ package struct ShapeOrganic {
         /// merges in again.
         case strands
         /// A coil's radius in shape radii and its turns along its length, signed by the hand:
-        /// through 0 the strands run straight and the coil turns the other way.
+        /// through 0 the strands run straight and the coil turns the other way. Nothing reads
+        /// these four or the clumping yet: they are drawn now so a seed's draws, the other
+        /// values', stay in the same order when the coil family starts reading them.
         case coilRadius, coilTurns
         /// The loop each strand winds round itself, its radius in shape radii and its loops
         /// along the length: a coil of coils.
@@ -182,11 +184,12 @@ package struct ShapeOrganic {
         /// x the focus plane's offset toward the camera in shape radii, y the depth dimming, z how far in
         /// the camera has come, 0 outside to 1 among the strands; w a helix's strand count.
         package var e = SIMD4<Float>.zero
-        /// xyz where the form stands from the flock's center, in shape radii; w the clumping.
+        /// xyz where the form stands from the flock's center, in shape radii; w the clumping,
+        /// which nothing reads yet (`Knob.coilRadius`).
         package var f = SIMD4<Float>.zero
         /// A coil's windings: x the coil's radius in shape radii, y its turns along the
         /// length, signed by the hand; z each strand's loop radius, w its loops along the
-        /// length.
+        /// length. Nothing reads them yet (`Knob.coilRadius`).
         package var g = SIMD4<Float>.zero
         /// What the shape's radius is multiplied by.
         package var size: Float = 1
