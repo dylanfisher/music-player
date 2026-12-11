@@ -68,10 +68,11 @@ enum GeneratedTrack {
         return url
     }
 
-    /// A sine of `hz` at `amplitude`, `seconds` long, as FLAC in `folder`.
-    static func sine(hz: Double, amplitude: Double, seconds: Int, in folder: URL) throws -> URL {
-        let rateHz = 44_100
-        let url = folder.appendingPathComponent("generated-sine-\(Int(hz)).flac")
+    /// A sine of `hz` at `amplitude`, `seconds` long at `rateHz`, as FLAC in `folder`.
+    static func sine(
+        hz: Double, amplitude: Double, seconds: Int, rateHz: Int = 44_100, in folder: URL
+    ) throws -> URL {
+        let url = folder.appendingPathComponent("generated-sine-\(Int(hz))-\(rateHz).flac")
         try makeEncoded(
             at: url, sampleRateHz: rateHz, bitsPerSample: 24, frames: rateHz * seconds
         ) { frame, _ in

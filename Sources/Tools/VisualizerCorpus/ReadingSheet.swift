@@ -177,7 +177,7 @@ enum ReadingSheet {
         axis(canvas)
     }
 
-    /// Ticks every so many seconds, at least 70 px apart, labelled as minutes and seconds.
+    /// Ticks every so many seconds, at least 70 px apart, labeled as minutes and seconds.
     private static func axis(_ canvas: ReadingCanvas) {
         let steps: [Double] = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600]
         let step = steps.first { $0 * canvas.pixelsPerSecond >= 70 } ?? 1200

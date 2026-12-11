@@ -39,7 +39,7 @@ enum ReadingRun {
             title: [loaded.identity.artist, loaded.identity.title].compactMap { $0 }.joined(
                 separator: " — "),
             spectrogram: spectrogram, map: loaded.cache.map,
-            extras: try MapExtras.of(loaded.cache.map), features: loaded.cache.features,
+            features: loaded.cache.features,
             featuresPerSecond: loaded.cache.framesPerSecond, run: timeline.run,
             marks: Self.marks(
                 on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: marks))

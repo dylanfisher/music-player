@@ -49,9 +49,10 @@ what `timeline` writes) and then draws, with Core Graphics, into
   tracks' folders has every track's report and the run's times.
 
 **The spectrogram** is the file's own, decoded with the app's decoder, the channels' mean, a
-Hann window of about 93 ms (4,096 points at 44.1 kHz, the next power of two at other rates)
-every 20 ms, in 200 rows evenly spaced in log frequency from 30 Hz to 16 kHz, each the loudest
-bin in it, as dB against a full-scale sine. It is drawn on a fixed scale, **−90 to −10 dB of
+Hann window of 92.9 ms at every rate (4,096 samples at 44.1 kHz), zero-padded to a power of
+two at least twice its length, so files at 44.1, 48 and 96 kHz resolve the same, every 20 ms,
+in 200 rows evenly spaced in log frequency from 30 Hz to 16 kHz, each the loudest bin in it, as
+dB against a full-scale sine. It is drawn on a fixed scale, **−90 to −10 dB of
 full scale**, black through purple, red and orange to pale yellow, written on every sheet with
 the frequency marks, so two sheets compare. A pixel covering several columns shows their
 loudest, so a short hit survives the reduction. It is computed on each run (about a second for
@@ -61,24 +62,31 @@ a few minutes of music) and not cached.
 function that draws what it reads of the track or returns what it lacks, which the sheet writes
 in the row: intensity; the map's onsets a second; the live onsets the director heard, low, mid
 and high; the beat grid; bars (the director's downbeat accents, since the map has no downbeats yet);
-sections, coloured by kind, with each drop's and arrival's rank and `=n` for a return; the map's
+sections, colored by kind, with each drop's and arrival's rank and `=n` for a return; the map's
 events (peak stretches, the rest before a drop); layers; the director's looks; lead voices (the
 hue's lead until 99u2); bursts and comets; planned events; camera cuts; takeovers and
 macro-events; and the owner's marks. The section boundaries and the marks are also drawn down
 the whole sheet. A part not built yet shows as a gap with its name ("layers: not in the map
 yet (99v0c)"), and a new row (downbeats, harmony, a tracker's output) is one line in the table.
 
-**The map is read through its own surfaces.** Its frames, beat grid, sections, kinds, ranks
-and character are `package`; the peak stretches, each section's `returnOf` and rest before a
-drop, and the beat grid's confidence are not, so `MapExtras` decodes them from the map's JSON,
-leniently, so a map that grows still reads. `SongMap` and the analysis types are unchanged:
-99v0c grows the map at the same time. `PowerSpectrum` became `package` for the spectrogram.
+**The map is read through its own type.** Its frames, beat grid, sections, kinds, ranks and
+character were already `package`; the peak stretches (their start and end), each section's
+`returnOf` and rest before a drop, the beat grid's confidence and the map's frame rate became
+`package` for the sheet, so a rename fails to build rather than emptying a row.
 
 ### 99v0a: the owner's marks
 
 **M in the visualizer's window** appends the track playing and the played position to the
-marks; **U** takes the last mark back. Both run off the main thread and say what they did in
-the director's log, or why nothing was marked (nothing playing, no position yet).
+marks; **U** takes the last mark back. Every write, to any marks file, runs on one serial queue
+in the order the keys were pressed, so a U takes back the M pressed just before it, nothing
+lands between an unmark's read of the file and its append, and a new file gets one header.
+Each says what it did in the director's log, or why nothing was marked (nothing playing, no
+position yet). A mark of a track with no title has an empty title, which the reader accepts.
+
+**Only a development build marks, and not under `--home`.** The App hands the visualizer the
+marks only in a debug build (the one `scripts/dev` runs) started without `--home`; anywhere
+else M and U write nothing and say so in the log. A release build is the owner's player, and a
+`--home` run (tests, Bench, a drill) keeps its files in its own folder.
 
 **The marks are `~/Library/Application Support/MusicPlayerDev/visualizer-marks.tsv`**, beside
 the corpus and its clips (ADR 0273): outside the repository, so no music metadata goes into
@@ -98,12 +106,15 @@ manifest's `sourceRoot`, as the app plays it from the library, or the corpus cop
 
 ### 99v0a: the report
 
-For each track, against its marks: **the share of marks with a boundary or event within a
-bar**, and **the boundaries and big gestures with no mark within a bar**, and the marks with
-nothing near, the changes the map and plan missed. A bar is four beats at the map's tempo, or
-2 s with no beat grid. Near a mark counts a section boundary, a map event and a big gesture; the
-big gestures are the director's bursts, comets, takeovers, macro-events and planned events.
-Camera cuts are left out: on a hard track there can be 30 a minute.
+For each track, against its marks, two shares: **the marks with one of the map's boundaries or
+events within a bar**, which judges the map, and **the marks with those or one of the
+director's big gestures that near**, the map and plan together. The director's gestures keep
+their own timing, so the second share alone could read high where the map found nothing. Then
+**the boundaries and big gestures with no mark within a bar**, and the marks the map has
+nothing near, the changes it missed. A bar is four beats at the map's tempo, or 2 s with no beat
+grid. The map's events are its peak stretches' starts and its rests before a drop; the big
+gestures are the director's bursts, comets, takeovers, macro-events and planned events. Camera
+cuts are left out: on a hard track there can be 30 a minute.
 
 A bar, not MIREX's 0.5 s or 3 s: the owner taps on hearing a change, a few hundred
 milliseconds late, and a change in this music lands on a bar's downbeat, so a bar is the unit
@@ -119,7 +130,8 @@ live path. A reader's findings on five of the sheets (boundaries the map lacks, 
 wrongly, bursts where nothing changes) went to 99v0c in the orchestrator's round 1. The owner
 has no marks yet, so every report lists only what is unmarked; the report is proved on a
 generated track whose four parts change at known times, mapped as the app maps it, with marks
-0.4 s after each change and one where nothing changes (3 of 4 heard, the stray listed).
+0.4 s after each change and one where nothing changes (the map's share 3 of 4, the stray
+listed).
 
 ## Alternatives considered
 
@@ -127,8 +139,11 @@ generated track whose four parts change at known times, mapped as the app maps i
   Graphics lets it run beside the GPU lanes.
 - **The live features' 16 bands as the spectrogram.** At 16 rows, a bass line, a pad and a
   vocal can't be told apart, which is what a reader looks for at a boundary.
-- **Making the map's internals `package`** for the sheet. 99v0c changes `SongMap` at the same
-  time; reading its JSON keeps the two apart.
+- **Reading the map's internals from its JSON**, leniently, which the first build did to keep
+  out of `SongMap` while 99v0c changes it. A renamed key would have read as missing and
+  emptied a row with no error, and the key names were declared twice.
+- **A task for each key press.** Two tasks can run in either order, so a U could take back the
+  mark before the one just pressed, and two first writes could each write the header.
 - **Rewriting the marks file on undo.** One bad write would lose the owner's listening; an
   appended undo can't.
 - **Shift-M for undo.** The window's keys ignore Shift and Caps Lock, so Caps Lock would turn
@@ -138,7 +153,7 @@ generated track whose four parts change at known times, mapped as the app maps i
 
 - Every later part of 99v0 is judged on the sheets, and on the report once the owner has
   marked tracks; with no marks, the report lists what the owner hasn't marked.
-- The marks file is the one file the app writes in the development folder; nothing else there
-  is written by the app.
+- The marks file is the one file the app writes in the development folder, and only a
+  development build writes it; nothing else there is written by the app.
 - A change to `Sources/Core/Analysis` rebuilds the corpus's feature caches (ADR 0273), as any
   analysis change does.

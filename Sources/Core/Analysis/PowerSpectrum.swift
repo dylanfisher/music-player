@@ -2,11 +2,11 @@ import Accelerate
 
 /// A Hann-windowed FFT of `points` real samples, as the power of each bin from DC up to just
 /// under Nyquist. Its buffers are made once, so a call allocates nothing.
-package final class PowerSpectrum {
+final class PowerSpectrum {
     let points: Int
     /// What a full-scale sine's bin holds after `vDSP_fft_zrip`, which returns twice the DFT,
     /// through a Hann window, whose gain is a half: dividing by it makes such a sine 1.
-    package let fullScalePower: Float
+    let fullScalePower: Float
     private let log2Points: vDSP_Length
     private let setup: FFTSetup
     private var window: [Float]
@@ -15,7 +15,7 @@ package final class PowerSpectrum {
     private var imaginary: [Float]
 
     /// `points` is a power of two.
-    package init(points: Int) {
+    init(points: Int) {
         precondition(points > 1 && points & (points - 1) == 0, "an FFT needs a power of two")
         self.points = points
         fullScalePower = Float(points / 2) * Float(points / 2)
@@ -33,7 +33,7 @@ package final class PowerSpectrum {
 
     deinit { vDSP_destroy_fftsetup(setup) }
 
-    package var bins: Int { points / 2 }
+    var bins: Int { points / 2 }
 
     /// Writes the Hann-windowed forward FFT of `samples`' first `points` into `real` and
     /// `imaginary` (each `bins` floats), with the packed Nyquist bin zeroed.
@@ -55,7 +55,7 @@ package final class PowerSpectrum {
     }
 
     /// Writes the power of each of the `bins` bins of `samples`' first `points` into `power`.
-    package func power(of samples: UnsafePointer<Float>, into power: UnsafeMutablePointer<Float>) {
+    func power(of samples: UnsafePointer<Float>, into power: UnsafeMutablePointer<Float>) {
         real.withUnsafeMutableBufferPointer { real in
             imaginary.withUnsafeMutableBufferPointer { imaginary in
                 transform(samples, real: real.baseAddress!, imaginary: imaginary.baseAddress!)

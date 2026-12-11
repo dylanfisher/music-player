@@ -58,19 +58,22 @@ struct ReadingRow: Sendable {
 
     /// The map's values ten times a second.
     static func mapSeries(_ map: SongMap, _ value: (SongMap.Frame) -> Float) -> [Float] {
-        let count = Int((map.durationSeconds * 10).rounded(.up))
-        return (0..<count).map { value(map.frame(at: (Double($0) + 0.5) / 10)) }
+        let perSecond = SongMap.framesPerSecond
+        let count = Int((map.durationSeconds * perSecond).rounded(.up))
+        return (0..<count).map { value(map.frame(at: (Double($0) + 0.5) / perSecond)) }
     }
 
     static func intensity(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
         guard let map = track.map else { return "no map" }
-        canvas.curve(mapSeries(map, \.intensity), perSecond: 10, intensityColor)
+        canvas.curve(
+            mapSeries(map, \.intensity), perSecond: SongMap.framesPerSecond, intensityColor)
         return nil
     }
 
     static func onsetRate(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
         guard let map = track.map else { return "no map" }
-        canvas.curve(mapSeries(map) { $0.onsetRate / 20 }, perSecond: 10, onsetColor)
+        canvas.curve(
+            mapSeries(map) { $0.onsetRate / 20 }, perSecond: SongMap.framesPerSecond, onsetColor)
         canvas.text(
             "0–20/s", at: canvas.left + canvas.plotWidth - 44, baseline: 10, size: 9, gray: 0.6)
         return nil
@@ -114,12 +117,10 @@ struct ReadingRow: Sendable {
         guard let grid = track.map?.beats else {
             return track.map == nil ? "no map" : "no beat grid"
         }
-        let confidence = track.extras.beats?.confidence.map {
-            String(format: ", confidence %.2f", $0)
-        }
         ticks(
             canvas, (0..<grid.count).map(grid.seconds(ofBeat:)), spacing: grid.beatSeconds,
-            dense: String(format: "%.1f BPM", grid.bpm) + (confidence ?? ""), color: beatColor)
+            dense: String(format: "%.1f BPM, confidence %.2f", grid.bpm, grid.confidence),
+            color: beatColor)
         return nil
     }
 
@@ -141,10 +142,7 @@ struct ReadingRow: Sendable {
             var label = "\(index) \(section.kind.rawValue)"
             if let rank = section.dropRank { label += " #\(rank)" }
             if let rank = section.arrivalRank { label += " arrival #\(rank)" }
-            let extras = track.extras.sections ?? []
-            if index < extras.count, let earlier = extras[index].returnOf {
-                label += " =\(earlier)"
-            }
+            if let earlier = section.returnOf { label += " =\(earlier)" }
             let width = canvas.x(section.endSeconds) - canvas.x(section.startSeconds)
             if width > 14 {
                 canvas.text(
@@ -157,15 +155,15 @@ struct ReadingRow: Sendable {
     }
 
     static func mapEvents(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
-        guard track.map != nil else { return "no map" }
-        for stretch in track.extras.peakStretches ?? [] {
+        guard let map = track.map else { return "no map" }
+        for stretch in map.peakStretches {
             canvas.span(
                 stretch.startSeconds, stretch.endSeconds,
                 ReadingCanvas.color(0.7, 0.3, 0.5, 0.6), inset: 6)
         }
         let events = ReadingReport.events(track).map { ($0.seconds, $0.label) }
         instants(canvas, events, color: plannedColor)
-        return (track.extras.peakStretches ?? []).isEmpty && events.isEmpty
+        return events.isEmpty
             ? "no peak stretches or rests before a drop" : nil
     }
 
@@ -208,13 +206,13 @@ struct ReadingRow: Sendable {
 
     static func takeovers(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
         let spans = track.run.causes.filter { $0.kind == .macro || $0.kind == .takeover }
-        var labelled = -CGFloat.infinity
+        var labeled = -CGFloat.infinity
         for cause in spans {
             canvas.span(
                 cause.start, cause.end, ReadingCanvas.color(for: cause.kind.rawValue), inset: 4)
             let x = max(canvas.x(cause.start), canvas.left)
-            if x > labelled {
-                labelled =
+            if x > labeled {
+                labeled =
                     canvas.text(
                         cause.detail.isEmpty ? cause.kind.rawValue : cause.detail, at: x + 2,
                         baseline: canvas.height - 6, size: 10) + 6
@@ -236,19 +234,19 @@ struct ReadingRow: Sendable {
         }
     }
 
-    /// A tick at each instant, labelled where the label clears the last one; returns a note
+    /// A tick at each instant, labeled where the label clears the last one; returns a note
     /// when there are none.
     @discardableResult
     static func instants(
         _ canvas: ReadingCanvas, _ instants: [(Double, String)], color: CGColor,
         labels: Bool = true
     ) -> String? {
-        var labelled = -CGFloat.infinity
+        var labeled = -CGFloat.infinity
         for (seconds, label) in instants where canvas.shows(seconds) {
             canvas.tick(seconds, color, from: 0, to: canvas.height * 0.45)
             let x = canvas.x(seconds)
-            if labels, x > labelled {
-                labelled = canvas.text(label, at: x + 1, baseline: canvas.height - 3, size: 9) + 4
+            if labels, x > labeled {
+                labeled = canvas.text(label, at: x + 1, baseline: canvas.height - 3, size: 9) + 4
             }
         }
         return instants.isEmpty ? "none on this track" : nil

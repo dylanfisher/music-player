@@ -82,7 +82,7 @@ enum CorpusRun {
 
     /// `body` over `tracks`, `width` at a time, its values in the tracks' order. The first
     /// error fails them all.
-    static func eachTrack<Value>(
+    static func eachTrack<Value: Sendable>(
         _ tracks: [CorpusManifest.Track],
         width: Int = max(ProcessInfo.processInfo.activeProcessorCount - 2, 1),
         _ body: @escaping @Sendable (CorpusManifest.Track) throws -> Value
@@ -118,7 +118,7 @@ enum CorpusRun {
     }
 
     /// The runs' values, set from the queue's threads.
-    private final class Results<Value>: @unchecked Sendable {
+    private final class Results<Value: Sendable>: @unchecked Sendable {
         // Every access holds `lock`.
         private let lock = NSLock()
         private var slots: [Swift.Result<Value, any Error>?]

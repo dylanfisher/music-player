@@ -10,20 +10,38 @@ import Testing
 struct ReadingTests {
     static let framesPerSecond = 120.0
 
-    @Test func theSpectrogramPutsASineInItsRowAtItsLevel() throws {
+    /// At 44.1 and 48 kHz a sine lands in its row at its level, and a bass note spreads over
+    /// the same rows: the window is the same length in seconds at both rates.
+    @Test func theSpectrogramPutsASineInItsRowAtItsLevelAtEitherRate() throws {
         let folder = try GeneratedTrack.folder()
         defer { try? FileManager.default.removeItem(at: folder) }
-        let file = try GeneratedTrack.sine(hz: 1000, amplitude: 0.5, seconds: 4, in: folder)
-        let spectrogram = try ReadingSpectrogram.make(of: file)
-        #expect(abs(spectrogram.durationSeconds - 4) < 0.01)
-        #expect(spectrogram.columns == 200)
-        let column = 100
-        let rows = (0..<ReadingSpectrogram.rows).map { spectrogram.level(column: column, row: $0) }
-        let loudest = rows.indices.max { rows[$0] < rows[$1] }!
-        #expect(loudest == Int(ReadingSpectrogram.row(of: 1000)))
-        // Half of full scale is 6 dB under it.
-        #expect(abs(rows[loudest] + 6.02) < 0.5, "\(rows[loudest]) dB")
-        #expect(rows[Int(ReadingSpectrogram.row(of: 100))] < -80)
+        var spreads: [[Float]] = []
+        for rateHz in [44_100, 48_000] {
+            let file = try GeneratedTrack.sine(
+                hz: 1000, amplitude: 0.5, seconds: 4, rateHz: rateHz, in: folder)
+            let spectrogram = try ReadingSpectrogram.make(of: file)
+            #expect(abs(spectrogram.durationSeconds - 4) < 0.01)
+            #expect(spectrogram.columns == 200)
+            let rows = (0..<ReadingSpectrogram.rows).map {
+                spectrogram.level(column: 100, row: $0)
+            }
+            let loudest = rows.indices.max { rows[$0] < rows[$1] }!
+            #expect(loudest == Int(ReadingSpectrogram.row(of: 1000)), "\(rateHz) Hz")
+            // Half of full scale is 6 dB under it.
+            #expect(abs(rows[loudest] + 6.02) < 0.5, "\(rows[loudest]) dB at \(rateHz) Hz")
+            #expect(rows[Int(ReadingSpectrogram.row(of: 100))] < -80)
+            let low = try GeneratedTrack.sine(
+                hz: 80, amplitude: 0.5, seconds: 4, rateHz: rateHz, in: folder)
+            let bass = try ReadingSpectrogram.make(of: low)
+            spreads.append(
+                (0..<ReadingSpectrogram.rows).map { bass.level(column: 100, row: $0) })
+        }
+        // The rows within 20 dB of the loudest: the main lobe's width, ±21.5 Hz to its nulls
+        // for a 92.9 ms Hann window, so about ±15 Hz, 15 rows at 80 Hz; a window of 171 ms,
+        // what 8,192 samples at 48 kHz are, would give about half as many.
+        let widths = spreads.map { rows in rows.filter { $0 > rows.max()! - 20 }.count }
+        #expect(widths.allSatisfy { (13...17).contains($0) }, "\(widths)")
+        #expect(abs(widths[0] - widths[1]) <= 1, "\(widths)")
     }
 
     @Test func marksNearTheBoundariesAreHeardAndTheRestAreListed() {
@@ -31,18 +49,23 @@ struct ReadingTests {
             ReadingReport.Moment(seconds: 50, label: "burst"), .init(seconds: 80, label: "comet"),
         ]
         let report = ReadingReport.make(
-            marks: [30.4, 61, 95], boundaries: [30, 60, 120],
+            marks: [30.4, 50.5, 61, 95], boundaries: [30, 60, 120],
             events: [.init(seconds: 94, label: "peak stretch")], gestures: gestures,
             barSeconds: 2)
-        #expect(report.heard == [30.4, 61, 95])
+        // A mark only a burst is near counts for the map and plan, not for the map.
+        #expect(report.heardByMap == [30.4, 61, 95])
+        #expect(report.mapShare == 0.75)
+        #expect(report.heard == [30.4, 50.5, 61, 95])
         #expect(report.heardShare == 1)
+        #expect(report.missed == [50.5])
         #expect(report.unmarkedBoundaries == [120])
-        #expect(report.unmarkedGestures == gestures)
+        #expect(report.unmarkedGestures == [gestures[1]])
+        #expect(report.text.hasPrefix("4 marks within a bar (2.00 s) of: the map, 3 (75%);"))
         let stray = ReadingReport.make(
             marks: [10, 30.4], boundaries: [30], events: [], gestures: [], barSeconds: 2)
         #expect(stray.missed == [10])
         #expect(stray.heardShare == 0.5)
-        #expect(stray.text.contains("marks with nothing near: 0:10.0"))
+        #expect(stray.text.contains("marks the map has nothing near: 0:10.0"))
     }
 
     /// A generated track whose parts change at known times, mapped as the app maps it, read
@@ -65,9 +88,9 @@ struct ReadingTests {
         let stray = known[0] / 2
         marked.marks = known.map { $0 + reaction } + [stray]
         let report = ReadingReport.make(marked)
-        #expect(report.heard == known.map { $0 + reaction })
+        #expect(report.heardByMap == known.map { $0 + reaction })
         #expect(report.missed == [stray])
-        #expect(report.heardShare == 0.75)
+        #expect(report.mapShare == 0.75)
         #expect(
             report.unmarkedBoundaries.allSatisfy { b in !known.contains { abs($0 - b) <= bar } },
             "\(report.unmarkedBoundaries)")
@@ -113,7 +136,7 @@ struct ReadingTests {
         ) { $0 <= cache.features.count ? cache.features[$0 - 1] : nil }
         return ReadingTrack(
             id: "generated", title: "generated", spectrogram: try ReadingSpectrogram.make(of: file),
-            map: cache.map, extras: try MapExtras.of(cache.map), features: cache.features,
+            map: cache.map, features: cache.features,
             featuresPerSecond: Self.framesPerSecond, run: run, marks: marks)
     }
 

@@ -7,7 +7,7 @@ import StrictKeys
 /// analysis's scale; the beat; the sections; and the track's character. Each frame's values
 /// are kept in 8 bits, so ten minutes take about 24 kB.
 public struct SongMap: Sendable, Equatable, Codable {
-    static let framesPerSecond = 10.0
+    package static let framesPerSecond = 10.0
     static var frameSeconds: Double { 1 / framesPerSecond }
     /// The most frames a map holds, six hours of them, so a damaged length can't ask for more.
     static let maximumFrames = 6 * 3600 * 10
@@ -23,9 +23,9 @@ public struct SongMap: Sendable, Equatable, Codable {
     }
 
     /// A sustained high-intensity window in the song map (ADR 0261).
-    struct PeakStretch: Sendable, Equatable, Codable {
-        var startSeconds: Double
-        var endSeconds: Double
+    package struct PeakStretch: Sendable, Equatable, Codable {
+        package var startSeconds: Double
+        package var endSeconds: Double
         /// Maximum intensity reached inside the stretch, 0 to 1.
         var peakIntensity: Float
 
@@ -39,7 +39,7 @@ public struct SongMap: Sendable, Equatable, Codable {
             self.peakIntensity = peakIntensity
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             startSeconds = try container.decode(Double.self, forKey: .startSeconds)
             endSeconds = try container.decode(Double.self, forKey: .endSeconds)
@@ -57,7 +57,7 @@ public struct SongMap: Sendable, Equatable, Codable {
     private var onsetRateCodes: [UInt8]
     package var beats: BeatGrid?
     public internal(set) var sections: [SongSection]
-    var peakStretches: [PeakStretch]
+    package var peakStretches: [PeakStretch]
     package var character: SongCharacter
 
     init(
