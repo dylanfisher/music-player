@@ -142,6 +142,10 @@ director here (99v-c does that).
   for any two steps in one key, so the shortest lag always passed, and the figure read 1
   beat on nearly every track; a four-beat figure over a held pad now reads 4. A change is
   still heard on the plain chroma.
+- **Not good enough to lead yet:** on the corpus it now finds a figure on almost no hops
+  (under 1% of any track's), where before it read 1 beat everywhere: it no longer says
+  something false, and says nearly nothing. Its two numbers are for 99v-c to read only once
+  it finds figures on the techno tracks a listener hears them on.
 - **The change**: where a step stops matching the step one figure back, the figure changed.
   The longest period of 1 to 16 beats, a multiple of the figure, that holds 70% of those
   changes (within a step, at its best phase) is how often, trusted after three of its cycles
@@ -185,7 +189,8 @@ director here (99v-c does that).
   lifts its harmonics with its lows. **The kick is not usable yet:** a bass note falling to
   A1 gains too little over 300 Hz to tell from a kick (a sawtooth's partials there are
   −12 dB under its lows), so a sequenced bass with no drums still strikes kicks; on 08
-  Göttsching, which has none, it reads kicks a bar (see the figures below). **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
+  Göttsching, which has none, it reads 5 kicks a bar (9.6 before the check) and four on the
+  floor on 92% of its hops. **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
   snare can claim the one at its onset. **The snare or clap**: a 150–600 Hz body and a
   2–8 kHz burst, each against its own 0.4 s median, rising within two hops of each other, and
   the burst still 2 dB over its median four hops (23 ms) on, where a kick's click and a hat
