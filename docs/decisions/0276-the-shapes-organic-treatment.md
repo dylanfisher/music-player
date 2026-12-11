@@ -170,6 +170,13 @@ floor followed the whole flock's reach, haze included, and stood the camera back
   one at 0.36), under 0.6 radii 38% of the time at most (was 67%), 23.3 s at most at a
   stretch (was 56.6 s), and back out past 1.2 radii within 39.5 s (was 298 s); under 0.09
   radii a second.
+- **Inside and among only as calm comes in** (`View.radii(calm:)`): on music that isn't calm
+  the inside and among views stand at the along view's 1.1 radii, and move to their own
+  0.35 and 0.6 by the calm share. From inside most of the form was behind and beside the
+  camera: hard-music stills measured a mean of 2.8 (galaxy) and 5.8 (torus) of 255. The light
+  is set for a camera at the oblique view's 1.5 radii, so nearer it is multiplied by the
+  square of 1.5 over the camera's radii, at most 2.5, by how much the camera follows the form
+  (`Frame.nearLight`). No pixel blur.
 - **The calm camera turns with the form's flow**: about the form's axis, the flow's way, at
   0.03 radians a second plus the flow's speed (0.04 to 0.07 measured), eased over 4 s, by the
   calm share and the field forms' weight. The turn is built up a frame at a time in the

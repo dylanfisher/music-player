@@ -241,7 +241,8 @@ extension FlockRenderer {
                             t.float(.beatPulse) * kick * look.strobe,
                             most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
-                    * CameraFloor.light(look: framed.distance, floored: floored), streak,
+                    * CameraFloor.light(look: framed.distance, floored: floored)
+                    * organic.nearLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
                 sceneWidth, sceneHeight, floored - Self.sphereRadius,

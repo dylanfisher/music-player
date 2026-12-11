@@ -23,25 +23,37 @@ import simd
         return floor.distance(formed, fieldOfView: fieldOfView, outside: 1 - frame.follow)
     }
 
-    /// Inside a sphere, with its view held, the camera stands at the inside view's radii of
-    /// the form, under the 0.42 of the look's distance the strands' view takes, the floor
-    /// given way, and the treatment counts it all the way in.
+    /// With a sphere's inside view held, the camera stands in the form's radii, the floor
+    /// given way: on music that isn't calm at the view along the form's radii, outside where
+    /// the form is in front of it; as calm comes in, at the inside view's, under the 0.42 of
+    /// the look's distance the strands' view takes, and the treatment counts it all the way
+    /// in.
     @Test func theInsideViewStandsInTheFormsRadii() {
-        var organic = ShapeOrganic(seed: 4)
-        organic.heldView = .inside
-        organic.draw(for: .sphere)
-        var frame = ShapeOrganic.Frame.legacy
-        for _ in 0..<Int(20 * 60) {
-            frame = organic.advance(
-                ShapeOrganic.Moment(dt: 1 / 60, intensity: 0.5), formation: .sphere)
+        func shown(calm: Float) -> ShapeOrganic.Frame {
+            var organic = ShapeOrganic(seed: 4)
+            organic.heldView = .inside
+            organic.draw(for: .sphere)
+            var frame = ShapeOrganic.Frame.legacy
+            for _ in 0..<Int(20 * 60) {
+                frame = organic.advance(
+                    ShapeOrganic.Moment(dt: 1 / 60, intensity: 0.5, calm: calm),
+                    formation: .sphere)
+            }
+            return frame
         }
-        let radius = ShapeKind.radiusShare * frame.size
-        let distance = Self.distance(frame)
+        let loud = shown(calm: 0)
+        let radius = loud.formRadius(sphereRadius: 1)
+        #expect(loud.follow > 0.99, "follows by \(loud.follow)")
+        let along = ShapeOrganic.View.along.radii * radius
+        #expect(abs(Self.distance(loud) - along) < 0.01, "\(Self.distance(loud))")
         #expect(ShapeOrganic.View.inside.camera.distance < ShapeOrganic.View.among.camera.distance)
-        #expect(frame.follow > 0.99, "follows by \(frame.follow)")
-        #expect(abs(distance - ShapeOrganic.View.inside.radii * radius) < 0.01, "\(distance)")
-        #expect(distance < radius, "\(distance) against the form's radius \(radius)")
-        #expect(frame.e.z > 0.99, "inward \(frame.e.z)")
+        let inside = ShapeOrganic.View.inside
+        #expect(abs(inside.radii(calm: 1) - inside.radii) < 1e-6)
+        // Half calm: the journey isn't all in, and the view is half way to its inside.
+        let half = ShapeOrganic.View.inside.radii(calm: 0.5)
+        let middle = (ShapeOrganic.View.along.radii + ShapeOrganic.View.inside.radii) / 2
+        #expect(abs(half - middle) < 1e-6)
+        #expect(ShapeOrganic.View.inside.radii < 1 && ShapeOrganic.inward(radii: 0.35) > 0.99)
     }
 
     /// Calm music moves the camera slowly through the form and around it: over 5 minutes of

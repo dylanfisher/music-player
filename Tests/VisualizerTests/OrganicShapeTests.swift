@@ -474,6 +474,37 @@ import simd
         #expect(inside > 0.55, "inside \(inside)")
     }
 
+    /// The mean linear light, of 255, of a field form seen from `view` with the director off,
+    /// which hears no calm: the frame drawn after 2.5 s, at 5,000 particles and 160 by 90.
+    static func viewLight(_ formation: Formation, _ view: ShapeOrganic.View) throws -> Float {
+        let (renderer, target) = try ShapeLegibilityTests.shown(
+            formation, particles: 5000, frames: 150, width: 160, height: 90,
+            organic: true, configure: { $0.restingShapes.organic.heldView = view })
+        let pixels = try renderer.pixels(of: target)
+        var light: Float = 0
+        for pixel in 0..<(pixels.count / 4) {
+            let rgb = SIMD3(pixels[4 * pixel], pixels[4 * pixel + 1], pixels[4 * pixel + 2])
+            light += min(simd_dot(rgb, SIMD3(0.2126, 0.7152, 0.0722)), 1)
+        }
+        return 255 * light / Float(pixels.count / 4)
+    }
+
+    /// On music that isn't calm the inside views aren't black. With the camera going in to
+    /// 0.35 of the form's radii, its light set for 1.5, a galaxy and a torus from inside
+    /// measured 0.86 and 1.57 of 255 here, a helix from among its strands 0.31 (0.19, 0.59
+    /// and 0.09 once all the way in, after 4 s at 20,000). Standing at the view along the
+    /// form, with the near light, they measure 1.86, 3.66 and 0.52.
+    @Test(arguments: [
+        (Formation.galaxy, ShapeOrganic.View.inside, Float(1.2)), (.torus, .inside, 2.5),
+        (.helix, .among, 0.4),
+    ])
+    func anInsideViewOnMusicThatIsntCalmIsLit(
+        _ formation: Formation, _ view: ShapeOrganic.View, _ floor: Float
+    ) throws {
+        let light = try Self.viewLight(formation, view)
+        #expect(light >= floor, "\(formation) \(view): \(light) of 255")
+    }
+
     /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles
     /// about as hard, its mean acceleration over a step: one that chattered across its line at
     /// a slow frame rate would throw them back and forth each step there.

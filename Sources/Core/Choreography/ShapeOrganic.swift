@@ -62,6 +62,17 @@ package struct ShapeOrganic {
             }
         }
 
+        /// `radii` with the music `calm` of the way to calm, 0 to 1: inside and among the
+        /// strands only as calm comes in. On music that isn't calm they stand at the view along
+        /// the form, since from inside most of the form is behind and beside the camera and
+        /// the frame is black.
+        func radii(calm: Float) -> Float {
+            switch self {
+            case .among, .inside: View.along.radii + (radii - View.along.radii) * calm
+            case .oblique, .crossing, .along: radii
+            }
+        }
+
         /// The chance of each view for a form of `character`: an object is shown from inside,
         /// among its strands or crossing the frame more often than whole; a field, from
         /// inside or as it was.
@@ -243,6 +254,16 @@ package struct ShapeOrganic {
         /// How fast the camera turns about the form's axis with its flow, in radians a
         /// second, signed (`CameraFraming.turned`).
         package var turn: Float = 0
+
+        /// What the particles' light is multiplied by for a camera nearer a field form than
+        /// the oblique view: the light is set for a camera that far, and nearer, each strand
+        /// spreads over more pixels by the square of the distance. Capped, so the near haze
+        /// doesn't turn white, and by how much the camera follows the form.
+        package var nearLight: Float {
+            let gain = min(pow(View.oblique.radii / max(formRadii, 1e-3), 2), Self.mostNearLight)
+            return 1 + (max(gain, 1) - 1) * min(max(follow, 0), 1)
+        }
+        static let mostNearLight: Float = 2.5
 
         /// The field form's radius in world units in a flock of `sphereRadius`.
         package func formRadius(sphereRadius: Float) -> Float {
@@ -447,8 +468,8 @@ package struct ShapeOrganic {
         // A field form's camera: the view's distance in its radii, and on calm music the
         // journey through it, turning with its flow.
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
-        let radiiAim =
-            view.radii + (journey.radii(at: journeySeconds) - view.radii) * calmness
+        let viewRadii = view.radii(calm: calmness)
+        let radiiAim = viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness
         journeySeconds += dt * calmness
         calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
         formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
