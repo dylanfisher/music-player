@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+@testable import Choreography
+@testable import Playback
 @testable import Visualizer
 
 /// Ticks every `seconds` from a timer on a queue of its own, in place of the display's.
@@ -35,6 +37,10 @@ final class CountingBody: RenderBody, @unchecked Sendable {
         lock.withLock { (frames, torn, outOfOrder) }
     }
 
+    func take(_ inputs: [Int]) {
+        for value in inputs { take(value) }
+    }
+
     func take(_ value: Int) {
         lock.withLock {
             if value != first + 1 { outOfOrder += 1 }
@@ -52,6 +58,28 @@ final class CountingBody: RenderBody, @unchecked Sendable {
             return frames
         }
     }
+}
+
+/// A body that takes the frames' inputs and writes each block it takes as a line: a restart as
+/// R, a position's report as its seconds, nil as -, anything else as ?.
+final class InputLog: RenderBody, @unchecked Sendable {
+    private let lock = NSLock()
+    private var lines: [String] = []
+
+    var blocks: [String] { lock.withLock { lines } }
+
+    func take(_ inputs: [FrameInput]) {
+        let line = inputs.map { input in
+            switch input {
+            case .restart: "R"
+            case .position(let report): report.seconds.map { "\($0)" } ?? "-"
+            default: "?"
+            }
+        }
+        lock.withLock { lines.append(line.joined(separator: " ")) }
+    }
+
+    func frame() -> Int? { nil }
 }
 
 @MainActor @Suite struct RenderLoopTests {
@@ -118,5 +146,24 @@ final class CountingBody: RenderBody, @unchecked Sendable {
         #expect(counts.frames >= 5)
         #expect(counts.torn == 0)
         #expect(counts.outOfOrder == 0)
+    }
+
+    /// Mutation: the restart sent to the frames on its own, as soon as it's heard, reaches the
+    /// director before the position's reports.
+    @Test func aRestartCrossesWithItsReportsInOrder() async throws {
+        let body = InputLog()
+        let loop = RenderLoop(body: body) { _ in }
+        let follower = SongFollower(
+            source: SongSource(map: { _, _ in throw CancellationError() }, position: { nil }),
+            clock: { 0 })
+        loop.follow(follower)
+        let file = URL(fileURLWithPath: "/a.flac")
+        follower.follow(path: file.path)
+        follower.take(PlayedPosition(seconds: 5, item: 1, url: file, isPlaying: true))
+        loop.flush()
+        follower.take(PlayedPosition(seconds: 0.5, item: 2, url: file, isPlaying: true))
+        try await wait { body.blocks.count == 2 }
+        loop.sync { _ in }
+        #expect(body.blocks == ["- 5.0", "- R 0.5"])
     }
 }

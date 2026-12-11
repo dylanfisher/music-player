@@ -1,9 +1,13 @@
 import Dispatch
 import Foundation
 
-/// What `RenderLoop` runs: a frame each tick, whose report goes to the main thread.
+/// What `RenderLoop` runs: a frame each tick, whose report goes to the main thread, and the
+/// inputs main posts it.
 protocol RenderBody: AnyObject, SendableMetatype {
+    associatedtype Input: Sendable
     associatedtype Report: Sendable
+    /// Takes what main posted, in the order main posted it.
+    func take(_ inputs: [Input])
     /// Draws a frame; nil reports nothing.
     func frame() -> Report?
 }
@@ -14,7 +18,9 @@ protocol RenderBody: AnyObject, SendableMetatype {
 /// holds main. A frame is asked for by `tick`, from any thread, while the
 /// loop is open; a tick while a frame waits to start is dropped, so a slow frame skips a
 /// refresh rather than queueing behind it. Each frame's report waits in a slot until main
-/// takes it; a busy main takes only the latest.
+/// takes it; a busy main takes only the latest. What main posts for the body crosses in the
+/// order main posted it, everything posted in one turn of main as one block, so no frame falls
+/// between inputs main produced together.
 ///
 /// Unchecked Sendable: `body` is touched only in blocks on `queue`, a serial queue, and `lock`
 /// guards the rest of the state; no frame runs under it.
@@ -27,6 +33,9 @@ final class RenderLoop<Body: RenderBody>: @unchecked Sendable {
     private var frameQueued = false
     private var report: Body.Report?
     private var reportQueued = false
+    /// What main posted and hasn't sent yet.
+    @MainActor private var posted: [Body.Input] = []
+    @MainActor private var flushQueued = false
 
     /// `delivered` hears each report main takes, on main.
     init(body: Body, delivered: @escaping @MainActor (Body.Report) -> Void) {
@@ -77,6 +86,28 @@ final class RenderLoop<Body: RenderBody>: @unchecked Sendable {
             return report
         }
         if let taken { delivered(taken) }
+    }
+
+    /// Queues `input` for the body behind everything posted before it. It crosses at the next
+    /// `flush`, or at the end of main's turn.
+    @MainActor func post(_ input: Body.Input) {
+        posted.append(input)
+        guard !flushQueued else { return }
+        flushQueued = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                self.flushQueued = false
+                self.flush()
+            }
+        }
+    }
+
+    /// Sends what was posted, as one block, after everything asked for before it.
+    @MainActor func flush() {
+        guard !posted.isEmpty else { return }
+        let inputs = posted
+        posted = []
+        queue.async { self.body.take(inputs) }
     }
 
     /// Runs `work` on the body after everything asked for before it, and returns at once.

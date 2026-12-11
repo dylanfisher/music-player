@@ -5,33 +5,28 @@ import Metal
 import Playback
 import QuartzCore
 
-/// What main reads after each frame and sends to the next when it changed (ADR 0278); one
-/// batch, so a track change and its position's restart reach the same frame.
-struct FrameInputs: Sendable {
+/// What main posts the frames (ADR 0278), in the order main produced it: what it read after a
+/// frame or before a key that changed, the played position's reports, a restart, a map, a
+/// note, a key.
+enum FrameInput: Sendable {
+    case tuning(TuningValues)
+    case paused(Bool)
+    /// One step while paused.
+    case step
     /// A track change, with the seed of its picks.
-    struct Track: Sendable {
-        var track: VisualizedTrack?
-        var seed: UInt32
-    }
-
+    case track(VisualizedTrack?, seed: UInt32)
     /// The output in use changed; nil, none to tap.
-    struct Output: Sendable {
-        var audio: (any PlayedAudio)?
-    }
-
-    var tuning: TuningValues?
-    var isPaused: Bool?
-    var step = false
-    var track: Track?
-    var output: Output?
-    var headroom: Float?
-    var framesPerSecond: Int?
-    var positions: [PlayReport] = []
-
-    var isEmpty: Bool {
-        tuning == nil && isPaused == nil && !step && track == nil && output == nil
-            && headroom == nil && framesPerSecond == nil && positions.isEmpty
-    }
+    case output((any PlayedAudio)?)
+    case headroom(Float)
+    case framesPerSecond(Int)
+    case position(PlayReport)
+    /// The track playing started again as another item.
+    case restart
+    case map(SongMap)
+    /// A line for the director's log.
+    case note(String)
+    case fire(FlockRenderer.HandEvent)
+    case nextLook
 }
 
 /// What a frame tells main: for the stats line, the tuning panel's readouts and chart.
@@ -98,15 +93,24 @@ final class FlockFrames: RenderBody {
         report(now: CACurrentMediaTime())
     }
 
-    func take(_ inputs: FrameInputs) {
-        if let tuning = inputs.tuning { self.tuning = tuning }
-        if let paused = inputs.isPaused { model.isPaused = paused }
-        if inputs.step { model.stepOnce() }
-        if let change = inputs.track { renderer.follow(track: change.track, seed: change.seed) }
-        if let change = inputs.output { output.audio = change.audio }
-        if let headroom = inputs.headroom { self.headroom = headroom }
-        if let rate = inputs.framesPerSecond { framesPerSecond = rate }
-        for report in inputs.positions { position.take(report) }
+    func take(_ inputs: [FrameInput]) {
+        for input in inputs {
+            switch input {
+            case .tuning(let values): tuning = values
+            case .paused(let paused): model.isPaused = paused
+            case .step: model.stepOnce()
+            case .track(let track, let seed): renderer.follow(track: track, seed: seed)
+            case .output(let audio): output.audio = audio
+            case .headroom(let headroom): self.headroom = headroom
+            case .framesPerSecond(let rate): framesPerSecond = rate
+            case .position(let report): position.take(report)
+            case .restart: renderer.restartTrack()
+            case .map(let map): renderer.useMap(map)
+            case .note(let text): renderer.note(text)
+            case .fire(let event): renderer.fire(event)
+            case .nextLook: renderer.nextLook()
+            }
+        }
     }
 
     /// What the window shows; the tap is on while it's open. Closed, it lets go of the layer,
@@ -227,4 +231,16 @@ final class FlockFrames: RenderBody {
 /// The output `FlockAudio` reads, which inputs from main change.
 private final class OutputSlot {
     var audio: (any PlayedAudio)?
+}
+
+extension RenderLoop where Body.Input == FrameInput {
+    /// Posts what `follower` hears to the frames as it hears it: a restart crosses with the
+    /// reports around it, in their order, so no frame plans the new start from the old
+    /// position.
+    @MainActor func follow(_ follower: SongFollower) {
+        follower.mapped = { self.post(.map($0)) }
+        follower.failed = { self.post(.note($0)) }
+        follower.restarted = { self.post(.restart) }
+        follower.reported = { self.post(.position($0)) }
+    }
 }

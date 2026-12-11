@@ -50,15 +50,13 @@ final class VisualizerView: MTKView {
     private let gpuName: String
     /// What the last frame reported.
     private var report: FrameReport
-    /// What main last sent the frames, so it sends only changes.
+    /// What main last posted the frames, so it posts only changes.
     private var sentTuning: TuningValues?
     private var sentPaused: Bool?
     private var sentTrack: VisualizedTrack??
     private var sentOutput: (any PlayedAudio)??
     private var sentHeadroom: CGFloat?
     private var sentFramesPerSecond: Int?
-    /// The played position's reports since the last send.
-    private var positions: [PlayReport] = []
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
@@ -92,12 +90,9 @@ final class VisualizerView: MTKView {
         loop = RenderLoop(body: frames) { relay.view?.took($0) }
         let loop = loop
         let follower = song.map { SongFollower(source: $0, clock: CACurrentMediaTime) }
-        follower?.mapped = { map in loop.send { $0.renderer.useMap(map) } }
-        follower?.failed = { problem in loop.send { $0.renderer.note(problem) } }
-        follower?.restarted = { loop.send { $0.renderer.restartTrack() } }
+        if let follower { loop.follow(follower) }
         self.song = follower
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), device: device)
-        follower?.reported = { [weak self] in self?.positions.append($0) }
         relay.view = self
         colorPixelFormat = FlockRenderer.pixelFormat
         colorspace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)
@@ -153,10 +148,10 @@ final class VisualizerView: MTKView {
         case .defaults:
             tuning.showsDefaults = true
             tuning.changed()
-        case .shock: loop.send { $0.renderer.fire(.shock) }
-        case .burst: loop.send { $0.renderer.fire(.burst) }
-        case .comet: loop.send { $0.renderer.fire(.comet) }
-        case .look: loop.send { $0.renderer.nextLook() }
+        case .shock: post(.fire(.shock))
+        case .burst: post(.fire(.burst))
+        case .comet: post(.fire(.comet))
+        case .look: post(.nextLook)
         case .mark: mark()
         case .unmark: unmark()
         }
@@ -201,7 +196,15 @@ final class VisualizerView: MTKView {
 
     /// Writes `text` to the director's log.
     private func note(_ text: String) {
-        loop.send { $0.renderer.note(text) }
+        post(.note(text))
+    }
+
+    /// Posts `input` to the frames at once, after what changed of what they read from main, so
+    /// a key pressed just after a track change acts on the new track.
+    private func post(_ input: FrameInput) {
+        collect()
+        loop.post(input)
+        loop.flush()
     }
 
     static let noMarks = "no mark: marks are kept only in a development build, not under --home"
@@ -295,9 +298,15 @@ final class VisualizerView: MTKView {
         feed()
     }
 
-    /// Sends the frames, as one batch, what changed of what they read from main.
+    /// Sends the frames what changed of what they read from main.
     private func feed() {
-        var inputs = FrameInputs()
+        collect()
+        loop.flush()
+    }
+
+    /// Posts the frames what changed of what they read from main. A new track's change goes
+    /// before its position's restart, in the same block.
+    private func collect() {
         // The headroom follows the screen's brightness, so it's read after each frame; it's a
         // property read.
         if let screen = window?.screen {
@@ -305,41 +314,34 @@ final class VisualizerView: MTKView {
         }
         if headroom != sentHeadroom {
             sentHeadroom = headroom
-            inputs.headroom = Float(headroom)
+            loop.post(.headroom(Float(headroom)))
         }
         if preferredFramesPerSecond != sentFramesPerSecond {
             sentFramesPerSecond = preferredFramesPerSecond
-            inputs.framesPerSecond = preferredFramesPerSecond
+            loop.post(.framesPerSecond(preferredFramesPerSecond))
         }
         let values = tuning.effective
         if values != sentTuning {
             sentTuning = values
-            inputs.tuning = values
+            loop.post(.tuning(values))
         }
         if tuning.isPaused != sentPaused {
             sentPaused = tuning.isPaused
-            inputs.isPaused = tuning.isPaused
+            loop.post(.paused(tuning.isPaused))
         }
-        inputs.step = tuning.takeStep()
+        if tuning.takeStep() { loop.post(.step) }
         let playing = track()
         if sentTrack != .some(playing) {
             sentTrack = .some(playing)
-            inputs.track = FrameInputs.Track(
-                track: playing, seed: Director.seed(playing, at: Date()))
+            loop.post(.track(playing, seed: Director.seed(playing, at: Date())))
         }
         let audio = playedAudio()
         if sentOutput.map({ $0 !== audio }) ?? true {
             sentOutput = .some(audio)
-            inputs.output = FrameInputs.Output(audio: audio)
+            loop.post(.output(audio))
         }
-        // A new track restarts the position, whose report goes with the track's change.
         song?.follow(path: playing?.path)
         _ = song?.position(at: CACurrentMediaTime())
-        inputs.positions = positions
-        positions = []
-        guard !inputs.isEmpty else { return }
-        let sent = inputs
-        loop.send { $0.take(sent) }
     }
 
     private var nominalSeconds: Double { 1 / Double(max(preferredFramesPerSecond, 1)) }
