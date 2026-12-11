@@ -37,8 +37,7 @@ import simd
 
     /// The flock's clumping and the frame's contrast once a second from 6 s to 20 s of
     /// `formation` held by the panel, each from the lowest.
-    static func measures(_ formation: Formation) throws -> (clumping: [Float], contrast: [Float])
-    {
+    static func measures(_ formation: Formation) throws -> (clumping: [Float], contrast: [Float]) {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: FlockEventsTests.fieldParticles)
         renderer.follow(track: VisualizedTrack(title: "Calm", artist: nil, genre: nil), seed: 5)
