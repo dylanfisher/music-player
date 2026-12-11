@@ -88,6 +88,7 @@ public final class Visualizer {
         }
         made.view?.togglePanel = { [weak self] in self?.toggleTuning() }
         made.view?.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
+        made.view?.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
         controller = made
         tuning.changed()
         made.showWindow(nil)

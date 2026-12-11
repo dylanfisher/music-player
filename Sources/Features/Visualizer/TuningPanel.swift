@@ -255,8 +255,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
             for (tune, row) in rows { row.showLive(TuningPanelModel.live(tune, in: direction)) }
         }
         if showsChart {
-            chart.show(
-                view.frames, nominal: 1 / Double(max(view.preferredFramesPerSecond, 1)))
+            chart.show(view.frames, nominal: view.nominalSeconds)
             meters.show(view.features)
         }
     }

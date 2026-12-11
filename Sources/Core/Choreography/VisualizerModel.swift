@@ -141,7 +141,7 @@ package struct VisualizerModel {
 
     /// The stats line, when it's shown and due to change at `now`.
     mutating func statsLine(now: Double, headroom: Double) -> String? {
-        statsDue(now: now) ? statsText(headroom: headroom) : nil
+        statsDue(now: now) ? stats.line(headroom: headroom) : nil
     }
 
     /// Whether the stats line is shown and due to change at `now`; when it is, it's due next
@@ -153,12 +153,28 @@ package struct VisualizerModel {
         return true
     }
 
-    /// The stats line for the frames so far.
-    package func statsText(headroom: Double) -> String {
-        Self.statsLine(
+    /// What the stats line says of the frames so far, without their statistics, so a frame on
+    /// another thread can hand it over each time without copying them (ADR 0278).
+    package struct Stats: Sendable {
+        var frameSeconds: Double?
+        var particles: Int
+        /// Why fewer particles are drawn than were chosen, as `particleNote`.
+        package var note: String?
+        var scaleNote: String?
+        var drawNote: String?
+
+        package func line(headroom: Double) -> String {
+            VisualizerModel.statsLine(
+                frameSeconds: frameSeconds, particles: particles, note: note,
+                headroom: headroom,
+                scaled: [scaleNote, drawNote].compactMap { $0 }.joined(separator: "  "))
+        }
+    }
+
+    package var stats: Stats {
+        Stats(
             frameSeconds: frameSeconds, particles: particles, note: particleNote,
-            headroom: headroom,
-            scaled: [scale.note, drawNote].compactMap { $0 }.joined(separator: "  "))
+            scaleNote: scale.note, drawNote: drawNote)
     }
 
     /// `scaled` says what the flock gave up for the frames' time, nil for nothing.

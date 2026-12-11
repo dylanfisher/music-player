@@ -54,6 +54,8 @@ final class VisualizerView: MTKView {
     private let gpuName: String
     /// What the last frame reported.
     private var report: FrameReport
+    /// What the last frame reported for the tuning panel, while it was open.
+    private var panelReport: FrameReport.Panel
     /// What main last posted the frames, so it posts only changes.
     private var sentTuning: TuningValues?
     private var sentPaused: Bool?
@@ -61,10 +63,13 @@ final class VisualizerView: MTKView {
     private var sentOutput: (any PlayedAudio)??
     private var sentHeadroom: CGFloat?
     private var sentFramesPerSecond: Int?
+    private var sentPanelShown: Bool?
     /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
     var togglePanel: () -> Void = {}
+    /// Whether the tuning panel is open, so the frames report what it shows.
+    var panelShown: () -> Bool = { false }
     /// What the window shows and whether the stats line does; the frames keep their own.
     private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
@@ -89,6 +94,7 @@ final class VisualizerView: MTKView {
             renderer: renderer, tier: tier, tuning: tuning.effective, gpuTimes: gpuTimes
         ) { problem in Task { @MainActor in tuning.reportProblem(problem) } }
         report = frames.report
+        panelReport = frames.panel
         let device = renderer.device
         let relay = ReportRelay()
         loop = RenderLoop(body: frames) { relay.view?.took($0) }
@@ -331,6 +337,7 @@ final class VisualizerView: MTKView {
     /// the next frames what changed.
     fileprivate func took(_ report: FrameReport) {
         self.report = report
+        if let panel = report.panel { panelReport = panel }
         showStats(now: report.now)
         frameDrawn(report.now)
         feed()
@@ -358,6 +365,11 @@ final class VisualizerView: MTKView {
             sentFramesPerSecond = preferredFramesPerSecond
             loop.post(.framesPerSecond(preferredFramesPerSecond))
         }
+        let shown = panelShown()
+        if shown != sentPanelShown {
+            sentPanelShown = shown
+            loop.post(.panel(shown))
+        }
         let values = tuning.effective
         if values != sentTuning {
             sentTuning = values
@@ -382,41 +394,42 @@ final class VisualizerView: MTKView {
         _ = song?.position(at: CACurrentMediaTime())
     }
 
-    private var nominalSeconds: Double { 1 / Double(max(preferredFramesPerSecond, 1)) }
+    /// The screen's frame interval the last frame stepped by.
+    var nominalSeconds: Double { report.nominalSeconds }
 
     /// The frames' statistics as of the last frame, for the panel's chart.
-    var frames: FrameStats { report.model.frames }
+    var frames: FrameStats { panelReport.frames }
 
     /// The features the last frame followed, for the panel's meters.
     var features: LiveFeatures { report.features }
 
     /// What the director has done, for the panel's log.
-    var directorLog: DirectorLog { report.directorLog }
+    var directorLog: DirectorLog { panelReport.directorLog }
 
     /// What the director gave the last frame, nil with it off, for the panel's live values.
-    var direction: Direction? { report.direction }
+    var direction: Direction? { panelReport.direction }
 
     /// What the tuning panel's top shows now.
     func readouts() -> TuningReadouts {
         let drawable = drawableSize
-        let frames = report.model
         return TuningReadouts(
-            frames: frames.frames.summary(now: CACurrentMediaTime()),
+            frames: panelReport.frames.summary(now: CACurrentMediaTime()),
             nominalSeconds: nominalSeconds, gpuSeconds: gpuTimes.seconds,
-            particles: report.particles, particleNote: frames.particleNote,
-            sceneSize: report.sceneSize,
+            particles: report.particles, particleNote: report.stats.note,
+            sceneSize: panelReport.sceneSize,
             drawableSize: TuningReadouts.Size(
                 width: Int(drawable.width), height: Int(drawable.height)),
             headroom: Double(headroom),
             timestep: tuning.effective.choice(.timestep, as: TimestepMode.self),
-            stepSeconds: Double(frames.lastStep), features: report.features,
-            occupancy: report.occupancy, director: report.directorReadout, gpuName: gpuName,
+            stepSeconds: Double(panelReport.lastStep), features: report.features,
+            occupancy: panelReport.occupancy, director: panelReport.directorReadout,
+            gpuName: gpuName,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
     }
 
     private func showStats(now: Double) {
         guard model.statsDue(now: now) else { return }
-        stats.stringValue = report.model.statsText(headroom: Double(headroom))
+        stats.stringValue = report.stats.line(headroom: Double(headroom))
     }
 
     /// Steps the flock `steps` frames at 60 a second without drawing, then shows one frame,

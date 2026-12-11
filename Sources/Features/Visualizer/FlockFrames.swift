@@ -19,6 +19,8 @@ enum FrameInput: Sendable {
     case output((any PlayedAudio)?)
     case headroom(Float)
     case framesPerSecond(Int)
+    /// Whether the tuning panel is open, so the frames report what it shows.
+    case panel(Bool)
     case position(PlayReport)
     /// The track playing started again as another item.
     case restart
@@ -31,16 +33,26 @@ enum FrameInput: Sendable {
 
 /// What a frame tells main: for the stats line, the tuning panel's readouts and chart.
 struct FrameReport: Sendable {
+    /// What only the tuning panel shows, built and copied only while it's open.
+    struct Panel: Sendable {
+        var frames: FrameStats
+        var lastStep: Float
+        var sceneSize: TuningReadouts.Size?
+        var occupancy: Double?
+        var directorLog: DirectorLog
+        var direction: Direction?
+        /// The director's readout, nil with it off.
+        var directorReadout: [String]?
+    }
+
     var now: Double
-    var model: VisualizerModel
+    /// The screen's frame interval, which the frames step by.
+    var nominalSeconds: Double
+    var stats: VisualizerModel.Stats
     var features: LiveFeatures
     var particles: Int
-    var sceneSize: TuningReadouts.Size?
-    var occupancy: Double?
-    var directorLog: DirectorLog
-    var direction: Direction?
-    /// The director's readout, nil with it off.
-    var directorReadout: [String]?
+    /// Nil while the panel is closed.
+    var panel: Panel?
 }
 
 /// The flock's frames (ADR 0278): the renderer, with its director, the audio analysis, the
@@ -68,6 +80,7 @@ final class FlockFrames: RenderBody {
     private var headroom: Float = 1
     private var framesPerSecond = 60
     private var position = PlayPosition()
+    private var panelShown = false
 
     /// `problem` hears, on any thread, a particle count the GPU refused.
     init(
@@ -94,7 +107,19 @@ final class FlockFrames: RenderBody {
 
     /// The report before the first frame.
     var report: FrameReport {
-        report(now: CACurrentMediaTime())
+        report(now: CACurrentMediaTime(), panel: false)
+    }
+
+    /// What the panel shows now.
+    var panel: FrameReport.Panel {
+        FrameReport.Panel(
+            frames: model.frames, lastStep: model.lastStep,
+            sceneSize: renderer.sceneSize.map {
+                TuningReadouts.Size(width: $0.width, height: $0.height)
+            },
+            occupancy: renderer.occupancy.map(Double.init), directorLog: renderer.director.log,
+            direction: renderer.direction,
+            directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil)
     }
 
     func take(_ inputs: [FrameInput]) {
@@ -107,6 +132,7 @@ final class FlockFrames: RenderBody {
             case .output(let audio): output.audio = audio
             case .headroom(let headroom): self.headroom = headroom
             case .framesPerSecond(let rate): framesPerSecond = rate
+            case .panel(let shown): panelShown = shown
             case .position(let report): position.take(report)
             case .restart: renderer.restartTrack()
             case .map(let map): renderer.useMap(map)
@@ -155,7 +181,7 @@ final class FlockFrames: RenderBody {
         let layer = layer
         guard let drawable = drawableLock.withLock({ layer?.nextDrawable() }),
             let commands = renderer.makeCommandBuffer()
-        else { return report(now: now) }
+        else { return report(now: now, panel: panelShown) }
         renderer.encodeFrame(
             into: drawable.texture, features: features, dt: dt, headroom: headroom, on: commands)
         commands.present(drawable)
@@ -164,18 +190,14 @@ final class FlockFrames: RenderBody {
             times.record(done.gpuEndTime - done.gpuStartTime, at: CACurrentMediaTime())
         }
         commands.commit()
-        return report(now: now)
+        return report(now: now, panel: panelShown)
     }
 
-    private func report(now: Double) -> FrameReport {
+    private func report(now: Double, panel: Bool) -> FrameReport {
         FrameReport(
-            now: now, model: model, features: features, particles: renderer.particleCount,
-            sceneSize: renderer.sceneSize.map {
-                TuningReadouts.Size(width: $0.width, height: $0.height)
-            },
-            occupancy: renderer.occupancy.map(Double.init), directorLog: renderer.director.log,
-            direction: renderer.direction,
-            directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil)
+            now: now, nominalSeconds: nominalSeconds, stats: model.stats, features: features,
+            particles: renderer.particleCount,
+            panel: panel ? self.panel : nil)
     }
 
     /// Builds the particles again when the Particles parameter asks for another count.
