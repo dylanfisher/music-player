@@ -6,43 +6,52 @@ How the test runner behaves, for whoever reads its output. The commands are in
 ## Tests on a busy Mac
 
 Several agents building and testing in their own worktrees push the Mac's load average far past
-its cores. On 2026-12-10, with up to six builders, it ran 45 to 92 on 18 cores, and tests that
-pass on a quiet Mac failed ([retrospective](retrospectives.md)). This section says ahead of time
-which tests that hits and what to do about it.
+its cores. On 2026-12-10, with up to six builders, it ran 45 to 92 on 18 cores over the
+stretch, and tests that pass on a quiet Mac failed ([retrospective](retrospectives.md)). This
+section says ahead of time which tests that hits and what to do about it.
 
 **The GPU targets.** `./scripts/test --gpu-targets` prints the test targets that import Metal or
 MetalKit. Only one of them runs at a time across all of this repo's worktrees: each takes a lock
 in `/tmp`, so a parallel agent's run waits for it and says so
-([ADR 0270](decisions/0270-soak-tests-and-gpu-test-lock.md)).
+([ADR 0270](decisions/0270-soak-tests-and-gpu-test-lock.md)). `./scripts/test --filter` takes
+the lock only when its arguments name a GPU target, so filter a GPU test as
+`'^VisualizerTests\.<test>'`, not by the test's name alone.
 
 **The GPU budget.** A `--changed` pass fails when a GPU target takes more than a quarter over its
-figure in `scripts/gpu-budget.txt` ([ADR 0272](decisions/0272-the-directors-own-module-and-test-timing.md)).
-It measures the wall time of the whole test process while it holds the lock, so CPU that other
-worktrees' builds and tests take counts against it. `VisualizerTests` takes about 7 s alone,
-against 8 s, and took 11 to 28 s under that load.
+figure in `scripts/gpu-budget.txt`: `VisualizerTests` has 8 s, so it fails past 10 s
+([ADR 0272](decisions/0272-the-directors-own-module-and-test-timing.md)). It measures the wall
+time of the whole test process while it holds the lock, so CPU that other worktrees' builds and
+tests take counts against it. By itself `VisualizerTests` took 6.9 to 7.3 s when its figure was
+set, and one agent measured 5.5 s at load 57 to 68 later that day; under the stretch's load it
+took 11 to 28 s.
 
 **Timing-sensitive tests.** Tests that wait for something on another thread with a deadline (a
 poll until `waitLimit`, a semaphore with a timeout), that sleep a fixed time and then assert what
 has or hasn't happened, or that talk over a local socket. Under load the other side gets less
-CPU and misses the deadline. On 2026-12-10 tests in `LibraryAnalysisTests`, `LibraryBrowserTests`
-and `UPnPOutputTests`, among others, failed under load and passed alone.
+CPU and misses the deadline. On 2026-12-10 tests in the `AnalysisTests` target (the file
+`LibraryAnalysisTests.swift`), `LibraryBrowserTests` and `UPnPOutputTests`, among others, failed
+under load and passed alone.
 
-**What the runner prints.** Each run prints the 1-minute load average and the cores when it
-starts and ends. The Mac is busy over twice its cores. A run of test targets that starts on a
-busy Mac first prints a notice that names the GPU targets. When a GPU target overran its budget
-while the Mac was busy, at its start or end, a `--changed` pass prints "GPU budget not checked"
-and doesn't fail for it. On a quiet Mac an overrun fails as before. `TEST_LOAD=<load>` stands in
-for the load, for the script's own tests; don't set it to get past a check.
+**What the runner prints.** A run prints the 1-minute load average and the cores when it starts
+and ends. A run that tests nothing, because no test reads what changed or the inputs match the
+last pass, and the flags that only print (`--gpu-targets`, `--soak-targets`) print no load line.
+The Mac is busy over twice its cores. A run of test targets that starts on a busy Mac first
+prints a notice that names the GPU targets. When a GPU target overran its budget while the Mac
+was busy, at its start or end, a `--changed` pass prints "GPU budget not checked" and doesn't
+fail for it, and `./scripts/check`'s last line says, in yellow, that it passed with the budget
+not checked. On a quiet Mac an overrun fails as before. `TEST_LOAD=<load>` stands in for the
+load under `--load` alone, for the script's own tests.
 
 **A failure on a busy Mac.** If the failing test doesn't read what you changed, rerun it once
-alone with `./scripts/test --filter <Suite>`. If it passes alone, it was the load: say so in your
+alone: its target with `./scripts/test --filter '^<Target>\.'`, such as `'^AnalysisTests\.'`, or
+the one test with `--filter '<testName>'`. If it passes alone, it was the load: say so in your
 report, with both results and both load lines. If it fails alone, it is real. Don't rerun it
 until it passes, and don't loosen its deadline.
 
 **The full gate needs a quiet Mac.** `./scripts/check` with no arguments runs every target and
-the soak tests once, before a branch lands, so run it when no other agent is building. On a
-busy Mac its notice says so instead of offering the rerun, and the GPU budget is never let off
-there.
+the soak tests once, before a branch lands, so run it when no other agent is building. It then
+runs the GPU targets a second time, by themselves and without their soak tests, and fails one
+over its budget at any load. On a busy Mac its notice says so instead of offering the rerun.
 
 **Heavy GPU work goes to mbp2021.** A second agent's `VisualizerTests` runs, the soak tests, the
 corpus renders and the frame-time runs go to the second Mac through `scripts/remote`, which runs

@@ -93,7 +93,7 @@ model (`sysctl -n hw.model`). The time counts only while the target holds the lo
 another worktree doesn't count. Running the GPU targets by themselves makes the figure theirs: in
 the first pass after the move, beside `ChoreographyTests` and `AnalysisTests`, `VisualizerTests`
 took 41 s, against 7 s alone. A model with no line isn't checked. The plain form and
-`TEST_GPU_ALONE` don't check the budget.
+`TEST_GPU_ALONE` don't check the budget, except the full gate's plain form (amended below).
 
 **The figure for a Mac17,6 is 8 s.** It replaces 36 s, from 2026-12-09 with the three ADR 0270
 soak tests gone, and about 70 s with 503 tests just before the move. Three runs by itself took
@@ -104,9 +104,10 @@ tests beside it, didn't.
 ### The budget on a busy Mac (amended 2026-12-10)
 
 With up to six builders in their own worktrees the load average ran 45 to 92 on this Mac's 18
-cores, and `VisualizerTests` overran its budget at least 11 times, at 11 to 28 s against 8 s.
-The budget times the whole test process, so CPU other worktrees take counts against it; alone,
-at load 57 to 68, the target took 5.5 s. Timing tests in other targets failed under the same
+cores over the stretch, and `VisualizerTests` overran its budget at least 11 times in it, at 11
+to 28 s against 8 s; the loads at the failures themselves weren't recorded. The budget times the
+whole test process, so CPU other worktrees take counts against it. By itself the target took
+6.9 to 7.3 s when the figure was set, and 5.5 s at load 57 to 68 later that day. Timing tests in other targets failed under the same
 load and passed alone, and each agent worked that out for itself.
 
 **The Mac is busy when its 1-minute load average is over twice its cores** (`busy_per_core` in
@@ -125,16 +126,31 @@ that doesn't read the change once alone with `--filter`, reporting both results.
 
 **A GPU target that overruns while the Mac was busy isn't failed.** The load is read when the
 target takes the lock and when it ends, and the higher one counts. The pass prints "GPU budget
-not checked: the Mac was busy (load N); rerun on a quiet Mac" for it, and again at the end.
-Below the line the check is the same comparison as before, on the same figure, so a quiet Mac's
-budget is not loosened at all. The full gate, which `./scripts/check` runs with
-`TEST_FULL_GATE=1`, never gets this: an overrun there fails and says the full gate needs a quiet
-Mac. Its plain form checks no budget today, since it runs the soak tests the figure leaves out,
-so this holds only if that changes, and its busy notice says it needs a quiet Mac.
+not checked: the Mac was busy (load N); rerun on a quiet Mac" for it, and again at the end. It
+lists the target in `.build/test-logs/gpu-budget-unchecked`, which `--budget-unchecked` prints,
+and `./scripts/check` then ends, in yellow rather than green, with "passed, but with the GPU
+budget NOT checked for <targets> because the Mac was busy", so the pass isn't read as a whole
+one. Below the line the check is the same comparison as before, on the same figure, so a quiet
+Mac's budget is not loosened at all.
 
-`TEST_LOAD` stands in for the load, so `scripts/test-test` can try the busy path on a quiet Mac
-and the quiet path on a busy one. [docs/testing.md](../testing.md) explains all this to whoever
-runs the tests.
+**The full gate holds the budget at any load.** Its plain pass runs the soak tests, which the
+figure leaves out, so with `TEST_FULL_GATE=1`, which `./scripts/check` sets with no arguments,
+`scripts/test` then runs the GPU targets that pass ran a second time, by themselves and without
+their soak tests, and holds them to the figure. On a busy Mac an overrun there fails and says
+the full gate needs a quiet Mac, and its busy notice says so too. The second run costs one
+`VisualizerTests` run without soak tests, about 7 s on a quiet Mac, so landing always includes
+one budget check, taken on a quiet Mac.
+
+`TEST_LOAD` stands in for the load under `--load` alone, so `scripts/test-test` can try the busy
+notice on a quiet Mac and the quiet one on a busy one; every other form, and `./scripts/check`,
+drops it, so one left in the environment changes no real run. The budget's own entry points,
+`--gpu-budget` and `--check-budgets`, take the loads as arguments and from a stand-in log
+folder. [docs/testing.md](../testing.md) explains all this to whoever runs the tests.
+
+**`--filter` takes the GPU lock when its arguments name a GPU target**, as a run of the target
+does; before, a rerun of a GPU suite alone ran beside another worktree's GPU tests. A filter by
+a test's name alone can't be told from a CPU test's without listing every test, so it takes no
+lock, and the docs say to name the target.
 
 ### Results
 

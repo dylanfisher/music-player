@@ -45,8 +45,11 @@ reported layout the formatter would have fixed, and each cost the agent a round 
 `--changed` the format step now runs `swift format format --in-place` on the changed and
 untracked Swift files the lint reads (`Package.swift`, `Sources`, `Tests` and `format_scripts`)
 that still exist, with the same `.swift-format`, prints the ones it rewrote, and then lints as
-before. The summary ends with the rewritten files, to stage. A run with none of them says so.
-The full gate and a named `format` step still only report, so the gate before landing changes
+before. Just above the pass or fail line, the summary names the rewritten files, to stage. A
+run with no changed Swift files says so. A rewritten file with changes already staged fails the
+step, "staged copy is unformatted: git add <files>", since a commit would take the unformatted
+copy; a file with nothing staged doesn't. A file swift-format can't parse fails the step too,
+after the files it rewrote are named. The full gate and a named `format` step still only report, so the gate before landing changes
 no file. `--format-changed` formats the paths on standard input, for `scripts/check-test`.
 
 ## Alternatives considered
