@@ -60,10 +60,20 @@ writes only in its own folder.
 the copies**, in `features/`, named by the track, the file's size and modification time, and
 a hash of the sources that make features: `Sources/Core/Analysis`, the decoder, the tap's
 decimator and the corpus module's decoding and file format. A retag or a change to any of them
-makes a new cache, and the stale one is deleted. The features file is a JSON header, then each
+makes a new cache. The features file is a JSON header, then each
 frame's `LiveFeatures` as it lies in memory, so a replay gives the decoded frames bit for bit;
 the header records the struct's stride, and the hash covers its definition. About 36 KB a
 second of music, 400 MB for the corpus.
+
+**Caches made by other sources stay, up to four a track.** The folder is one for every
+worktree, and agents in several at once are often on commits whose analysis differs. Making a
+cache once deleted every other of its track, so two worktrees deleted each other's and each run
+decoded the corpus again, about ten minutes instead of seconds. Now making one deletes only the
+caches of an older stamp of the file, which no sources can use, and, past four of the track,
+the least recently used: a cache read is marked used by its modification time. Worktrees with
+the same sources share their caches. The bound keeps the folder under four times one set of caches however many
+worktrees come and go, and an old worktree's caches go as newer ones are made. The survey,
+which reads and never makes, takes the cache of its own sources when there is one.
 
 **The replay gives the decode's timeline.** A test runs the director over a generated track
 decoded frame by frame and over its cache, at 44.1 and 96 kHz, and compares the causes, the
@@ -390,7 +400,8 @@ The renders, on the same Mac, after the perf lane's 3D grids and species target 
 
 - `./scripts/visualizer-corpus timeline` reads the director over the corpus in about the time
   above, after a one-time feature build, and needs no GPU, so it can run beside GPU work.
-- A change to the analysis or the decoder rebuilds every cache on the next run.
+- A change to the analysis or the decoder rebuilds every cache on the next run, and a worktree
+  back on sources it ran before finds its caches, unless four newer ones replaced them.
 - The second half adds its figures as cases of `Scorecard.Figure` with definitions on the
   picture's side, merged into the same row, and reads `causes.tsv` and `moments.tsv` with
   `CauseLog.parse` and `FlaggedMoments.parse`.

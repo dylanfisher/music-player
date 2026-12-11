@@ -83,8 +83,8 @@ enum DirectorSurvey {
         var barSeconds: Double { beatSeconds * Double(barBeats) }
     }
 
-    /// `track`'s cached features, read only, and its map. A cache made by the sources now
-    /// brings its map; one made by older sources brings its features, which only the live
+    /// `track`'s cached features, read only, and its map. A cache made by the sources now, the
+    /// one taken if kept, brings its map; one made by others brings its features, which only the live
     /// analysis makes, and the map is made now from the copy, so a change to the map's
     /// analysis since is in it. Nothing is written: a track with no cache fails, for the
     /// timeline to make one.
@@ -97,7 +97,8 @@ enum DirectorSurvey {
         let prefix = FeatureCache.baseName(track.id, stamp: stamp, hash: "")
         let names = try FileManager.default.contentsOfDirectory(atPath: features.path)
         let suffix = FeatureCache.featuresSuffix
-        guard let kept = names.filter({ $0.hasPrefix(prefix) && $0.hasSuffix(suffix) }).min()
+        let caches = names.filter { $0.hasPrefix(prefix) && $0.hasSuffix(suffix) }
+        guard let kept = caches.first(where: { $0 == prefix + hash + suffix }) ?? caches.min()
         else {
             throw CorpusError.badCache(
                 "no features of \(track.id); run ./scripts/visualizer-corpus timeline \(track.id)")

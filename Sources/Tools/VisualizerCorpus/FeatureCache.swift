@@ -6,7 +6,9 @@ import Metadata
 /// A track's live features at the frame rate and its song map, decoded once and kept beside the
 /// corpus (ADR 0273), so a run replays them into the director with no decoding. A cache is
 /// named by its track, the file's stamp and a hash of the sources that make features, so a
-/// retagged file or a change to the analysis makes a new one, and the stale one is deleted.
+/// retagged file or a change to the analysis makes a new one. One made for an older stamp is
+/// deleted; ones made by other sources stay, for the worktrees that have them, up to
+/// `keptPerTrack`.
 ///
 /// The features file is a header, then each frame's `LiveFeatures` as it lies in memory: a
 /// plain struct of floats, so the frames come back bit for bit, which is what makes a replay's
@@ -75,27 +77,81 @@ struct FeatureCache {
         )
     }
 
+    /// How many caches of one track, each made by other sources, are kept: one for each
+    /// worktree at work on other analysis code at once. The least recently used goes first.
+    static let keptPerTrack = 4
+
     /// The cache of the corpus file `file`, as `id`, in `folder`: the one kept there for its
-    /// stamp and `hash`, or else made from the file at `framesPerSecond` and written, deleting
-    /// any other of `id`'s. `made` says which.
+    /// stamp and `hash`, marked as just used, or else made from the file at `framesPerSecond`
+    /// and written, after `evict`. `made` says which.
     static func cache(
         of file: URL, id: String, in folder: URL, hash: String, framesPerSecond: Double
     ) throws -> (cache: FeatureCache, made: Bool) {
-        let base = baseName(id, stamp: try fileStamp(file.path), hash: hash)
+        let stamp = try fileStamp(file.path)
+        let base = baseName(id, stamp: stamp, hash: hash)
         let (featuresURL, mapURL) = urls(base, in: folder)
         let manager = FileManager.default
         if manager.fileExists(atPath: featuresURL.path), manager.fileExists(atPath: mapURL.path) {
             let kept = try read(features: featuresURL, map: mapURL, hash: hash)
-            if kept.framesPerSecond == framesPerSecond { return (kept, false) }
+            if kept.framesPerSecond == framesPerSecond {
+                try manager.setAttributes(
+                    [.modificationDate: Date()], ofItemAtPath: featuresURL.path)
+                return (kept, false)
+            }
         }
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
-        for name in try manager.contentsOfDirectory(atPath: folder.path)
-        where name.hasPrefix(id + "-") {
-            try manager.removeItem(at: folder.appendingPathComponent(name))
-        }
+        try evict(id, making: base, stamp: stamp, in: folder)
         let made = try decode(file, framesPerSecond: framesPerSecond)
         try made.write(features: featuresURL, map: mapURL, hash: hash)
         return (made, true)
+    }
+
+    /// Deletes `id`'s caches in `folder` made for another stamp of its file, which no sources
+    /// can use, and of the others, made by other sources, all but the `keptPerTrack - 1` most
+    /// recently used, so that `base` is the last of `keptPerTrack`. Another run may delete one
+    /// first.
+    static func evict(_ id: String, making base: String, stamp: FileStamp, in folder: URL) throws {
+        let manager = FileManager.default
+        let current = baseName(id, stamp: stamp, hash: "")
+        var others: [(base: String, used: Date)] = []
+        for name in try manager.contentsOfDirectory(atPath: folder.path)
+        where name.hasSuffix(featuresSuffix) {
+            let entry = String(name.dropLast(featuresSuffix.count))
+            let parts = entry.dropFirst(id.count + 1).split(separator: "-")
+            guard entry.hasPrefix(id + "-"), parts.count == 3, Int(parts[0]) != nil,
+                Int(parts[1]) != nil, entry != base
+            else { continue }
+            guard entry.hasPrefix(current) else {
+                try remove(entry, in: folder)
+                continue
+            }
+            let path = folder.appendingPathComponent(name).path
+            let attributes: [FileAttributeKey: Any]
+            do {
+                attributes = try manager.attributesOfItem(atPath: path)
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                continue  // another run deleted it
+            }
+            guard let used = attributes[.modificationDate] as? Date else {
+                throw CorpusError.badCache("\(path) has no modification date")
+            }
+            others.append((entry, used))
+        }
+        for stale in others.sorted(by: { $0.used > $1.used }).dropFirst(keptPerTrack - 1) {
+            try remove(stale.base, in: folder)
+        }
+    }
+
+    /// Deletes both files of the cache named `base` in `folder`, unless already gone.
+    static func remove(_ base: String, in folder: URL) throws {
+        let (features, map) = urls(base, in: folder)
+        for url in [features, map] {
+            do {
+                try FileManager.default.removeItem(at: url)
+            } catch let error as CocoaError where error.code == .fileNoSuchFile {
+                continue  // another run deleted it
+            }
+        }
     }
 
     /// The features of `file` at `framesPerSecond`, frame by frame as a run reads them, and its

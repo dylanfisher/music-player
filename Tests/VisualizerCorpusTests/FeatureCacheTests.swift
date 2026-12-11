@@ -69,16 +69,61 @@ struct FeatureCacheTests {
         let stale = try FeatureCache.cache(
             of: file, id: "g", in: features, hash: after, framesPerSecond: Self.framesPerSecond)
         #expect(stale.made)
-        let names = try FileManager.default.contentsOfDirectory(atPath: features.path)
-        #expect(names.count == 2)
-        #expect(names.allSatisfy { $0.contains(after) })
 
-        // A retag changes the file's stamp.
+        // A retag changes the file's stamp, and no sources can use the caches of the old one.
         try FileManager.default.setAttributes(
             [.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: file.path)
         let retagged = try FeatureCache.cache(
             of: file, id: "g", in: features, hash: after, framesPerSecond: Self.framesPerSecond)
         #expect(retagged.made)
+        let names = try FileManager.default.contentsOfDirectory(atPath: features.path)
+        #expect(names.count == 2)
+        #expect(names.allSatisfy { $0.contains("-1000000-\(after)") })
+    }
+
+    /// Worktrees on other analysis code share the corpus's caches: each keeps its own, and the
+    /// least recently used goes once a track has `keptPerTrack`.
+    @Test func twoSourcesKeepTheirOwnCaches() throws {
+        let root = try GeneratedTrack.folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = try GeneratedTrack.make(rateHz: 44_100, seconds: 1, in: root)
+        let features = CorpusPaths.features(in: root)
+        let stamp = try fileStamp(file.path)
+        // Another track whose id begins with this one's.
+        try FileManager.default.createDirectory(at: features, withIntermediateDirectories: true)
+        try Data().write(to: features.appendingPathComponent("g-two-1-1-a.features"))
+        func cache(_ hash: String) throws -> (cache: FeatureCache, made: Bool) {
+            try FeatureCache.cache(
+                of: file, id: "g", in: features, hash: hash, framesPerSecond: Self.framesPerSecond)
+        }
+        func files(_ hash: String) -> (features: URL, map: URL) {
+            FeatureCache.urls(FeatureCache.baseName("g", stamp: stamp, hash: hash), in: features)
+        }
+        let a = try cache("a")
+        #expect(a.made)
+        #expect(try cache("b").made)
+        #expect(try !cache("a").made)
+        #expect(try !cache("b").made)
+        // Each cache says the sources that made it, which a read checks.
+        #expect(throws: CorpusError.self) {
+            try FeatureCache.read(features: files("a").features, map: files("a").map, hash: "b")
+        }
+
+        // The other worktrees' caches, then the least recently used is "a".
+        for index in 2..<FeatureCache.keptPerTrack {
+            let hash = "h\(index)"
+            try a.cache.write(features: files(hash).features, map: files(hash).map, hash: hash)
+        }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSince1970: 1_000_000)],
+            ofItemAtPath: files("a").features.path)
+        #expect(try cache("c").made)
+        #expect(try !cache("b").made)
+        #expect(!FileManager.default.fileExists(atPath: files("a").features.path))
+        #expect(!FileManager.default.fileExists(atPath: files("a").map.path))
+        #expect(
+            try FileManager.default.contentsOfDirectory(atPath: features.path).count
+                == FeatureCache.keptPerTrack * 2 + 1)
     }
 
     @Test func theRealSourcesHash() throws {
