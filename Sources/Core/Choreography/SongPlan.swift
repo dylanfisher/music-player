@@ -104,8 +104,10 @@ package struct SongPlan {
     private var reached: Double?
     private var section = 0
     private var announcedEvent: Int?
-    /// The sections of the events fired since the last jump at times an earlier plan of the
-    /// track gave them, which fire no more (`init(map:families:phraseBeats:following:)`).
+    /// The sections of the events fired since the last jump, by this plan or an earlier plan
+    /// of the track at the times it gave them, which fire no more
+    /// (`init(map:families:phraseBeats:following:)`). Only a firing counts: a position that
+    /// jumped past an event fired nothing, so a later plan still fires it at its new time.
     private var firedBefore: Set<Int> = []
 
     /// The first beat of `grid` on or after `seconds`, never rounding backward ahead of the
@@ -169,9 +171,7 @@ package struct SongPlan {
             beatOffset = old.beatOffset
             (position, reached, section) = (old.position, old.reached, old.section)
             announcedEvent = old.announcedEvent
-            firedBefore = old.firedBefore.union(
-                old.events.filter { event in old.reached.map { event.seconds <= $0 } == true }
-                    .map(\.section))
+            firedBefore = old.firedBefore
         } else if let grid, let top {
             let beat = Int(((top.seconds - grid.firstSeconds) / grid.beatSeconds).rounded())
             beatOffset =
@@ -262,6 +262,7 @@ package struct SongPlan {
             step.fired = events.last {
                 $0.seconds > reached && $0.seconds <= seconds && !firedBefore.contains($0.section)
             }
+            if let fired = step.fired { firedBefore.insert(fired.section) }
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
                 index > 0 && sectionLooks![index] > reached && sectionLooks![index] <= seconds

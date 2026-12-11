@@ -367,7 +367,10 @@ deep map follows, and the director plans again from where the track has played
 clock and anything counted in its beats, the hard cuts' alternation among them, don't jump; a
 phrase or event begins where the position next crosses one, none fires for a time already
 passed; and a drop fired at its old time doesn't fire again at its new one. A drop not fired
-yet takes its new time and its new takeover. Before the deep map comes, `map.deep` nil, a drop
+yet takes its new time and its new takeover. "Fired" means the plan's step fired it, not that
+the position passed it: a first part that starts playing, or is sought to, between a drop's
+boundary and its rest's end fired nothing there, so the deep map's plan fires it at the
+rest's end. Before the deep map comes, `map.deep` nil, a drop
 keeps the old rule, the largest takes over; a deep map whose bars are missing or whose meter
 is unsure still gives no takeover unless the map built up to it.
 
