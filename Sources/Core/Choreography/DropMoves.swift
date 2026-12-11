@@ -17,8 +17,8 @@ package enum DropMove: String, CaseIterable {
 /// move is kept by its section: a plan made again mid-track, or a drop that fires late out of
 /// a rest, plays the move it was given. No move comes twice running.
 struct DropMoves {
-    /// The beats a bounded zoom's takeover lasts, its gather back included: two bars.
-    static let zoomBeats = 8
+    /// The beats a bounded zoom's takeover lasts, its gather back included: one bar.
+    static let zoomBeats = 4
     /// The looks a cut goes to: the tight ones, whose flock stays packed (spread 0.3 or less
     /// in `LookShape`) and reads as a form, not a diagram.
     static let dense: [Formation] = [.sphere, .torusKnot, .cells, .shells]

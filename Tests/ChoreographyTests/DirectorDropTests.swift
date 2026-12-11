@@ -291,12 +291,12 @@ import Testing
         #expect(picks(&moves) == first)
     }
 
-    /// The zoom's takeover comes in on the drop and is gone two bars after it, so the
-    /// camera is back from the takeover's distance by then.
-    @Test func theDropsZoomIsGoneWithinTwoBars() throws {
+    /// The zoom's takeover comes in on the drop and is gone a bar after it, so the camera is
+    /// back from the takeover's distance by then.
+    @Test func theDropsZoomIsGoneWithinABar() throws {
         let frames = try Self.played(.zoom)
         #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
-        let gone = frames.filter { $0.since >= Double(DropMoves.zoomBeats) * Self.beat + 0.05 }
+        let gone = frames.filter { $0.since >= Double(Director.barBeats) * Self.beat + 0.05 }
         #expect(!gone.isEmpty)
         #expect(gone.allSatisfy { $0.takeover == 0 && $0.formation != .takeover })
     }

@@ -62,7 +62,7 @@ extension Director {
         {
             // A takeover ends on a downbeat, gathering to a shape that fills the frame;
             // a calm track's takeover gathers over its slow ease, with no snap. A drop's
-            // zoom gathers on its beat, so it is gone two bars after the drop.
+            // zoom gathers on its beat, so it is gone a bar after the drop.
             let calm = !bounded && traits.calm > LookDirector.calmLooks
             dropMoves.zoomFrom = nil
             changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
