@@ -1,10 +1,8 @@
 import Foundation
 
-@testable import Analysis
-@testable import Fixtures
-
-/// Generated mono music for the song's map, at the rate the tap delivers: kicks, hats, snares,
-/// a bass, a pad and noise, placed by the second or by the bar.
+/// Generated mono music for the analysis's tests, the song's map's and the trackers', at the
+/// rate the tap delivers: kicks, hats, snares, a bass, a pad and noise, placed by the second or
+/// by the bar.
 struct SongAudio {
     static let rateHz = 44_100.0
 
@@ -116,12 +114,5 @@ struct SongAudio {
         ) { frame, _ in
             Int32(max(-32768, min(32767, (samples[frame / factor] * 32767).rounded())))
         }
-    }
-
-    /// The map of the samples, as the mapper makes it from a file.
-    var map: SongMap {
-        let builder = SongMapBuilder(rateHz: Self.rateHz)
-        samples.withUnsafeBufferPointer { builder.add($0) }
-        return builder.finish(durationSeconds: seconds)
     }
 }

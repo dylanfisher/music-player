@@ -215,4 +215,14 @@ to the director, through `Melody`; the others wait for 99v-c.
 
 - The trackers about double the live analyzer's work. The song's map reads none of them, so
   `SongMapBuilder` runs its analyzer with `LiveAnalyzer(trackers: false)`, and a test holds
-  that the map is the same either way; the live path and `TrackerRun` run them all.
+  that the map is the same either way; the live path and `TrackerRun` run them all. The live
+  analyzer's own older tests, which read no tracker, run without them too.
+- **Their tests have a target of their own, `AnalysisTrackerTests`.** Each synthesizes and
+  analyzes up to 40 s of audio without awaiting, holding one of the threads Swift Testing's
+  tests share until it ends. In `AnalysisTests` side by side they held them all, and the
+  async tests there (`LibraryAnalysisTests`, `StagedOriginTests`), which wait for a thread
+  after each `await`, missed their deadlines even on a quiet Mac. One at a time under a
+  serialized suite they still held a thread from the start for the whole run, and a staged
+  file's test missed its 10 s wait in one run of three; with the suites moved out,
+  `AnalysisTests` passed three runs of three. The deadlines stay as they are. `SongAudio`,
+  which both targets' tests generate drums with, moved to `Fixtures`.

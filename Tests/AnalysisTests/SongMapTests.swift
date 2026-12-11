@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import Analysis
+@testable import Fixtures
 
 private let bpm = 128.0
 private func bar(_ index: Int) -> Double { SongAudio.seconds(ofBar: index, bpm: bpm) }
@@ -445,4 +446,13 @@ func aBurstRaisesTheFrameAtItsTime(offset: Double) {
     let without = map(trackers: false)
     #expect(!without.sections.isEmpty)
     #expect(without == map(trackers: true))
+}
+
+extension SongAudio {
+    /// The map of the samples, as the mapper makes it from a file.
+    var map: SongMap {
+        let builder = SongMapBuilder(rateHz: Self.rateHz)
+        samples.withUnsafeBufferPointer { builder.add($0) }
+        return builder.finish(durationSeconds: seconds)
+    }
 }

@@ -46,7 +46,10 @@ a tier changes the table, `allowed` and every target's `path:` together.
 | **tools** | `Sources/Tools` | Development tooling that never ships in the app: the fixture generator, test stand-ins such as a null audio device, and benchmarks. | tools, features, core, primitives |
 
 Each SwiftPM target is one module at `Sources/<Tier>/<Name>`, and where a module has logic to test,
-its tests are at `Tests/<Name>Tests`. `Support/` holds bundle resources such as `Info.plist`, which
+its tests are at `Tests/<Name>Tests`. One module has a second test target: `Analysis`'s trackers
+are tested in `Tests/AnalysisTrackerTests`, in a process of their own, since their long
+synchronous tests kept `AnalysisTests`' deadline tests from a thread
+([ADR 0261](decisions/0261-song-structure-and-musical-cues.md)). `Support/` holds bundle resources such as `Info.plist`, which
 `scripts/bundle` copies into the `.app`.
 
 **Dependency direction is one-way: app → features → core → primitives.** Never upward, never

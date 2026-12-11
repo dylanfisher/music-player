@@ -1,13 +1,6 @@
 import Foundation
-import Testing
 
 @testable import Analysis
-
-/// The trackers' suites (ADR 0261), one test at a time. Each test synthesizes and analyzes
-/// many seconds of audio without awaiting, so it holds one of the threads Swift Testing's
-/// tests share until it ends; side by side they held them for two minutes, and the target's
-/// async tests, `LibraryAnalysisTests` and `StagedOriginTests`, missed their deadlines.
-@Suite(.serialized) struct TrackerTests {}
 
 /// Generated tones for the trackers' tests (ADR 0261), mono at `rateHz`: band-limited
 /// sawtooths, a resonant filter, and the live analyzer run over them a hop at a time.

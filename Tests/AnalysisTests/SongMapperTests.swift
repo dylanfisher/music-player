@@ -3,6 +3,7 @@ import HALOutput
 import Testing
 
 @testable import Analysis
+@testable import Fixtures
 
 /// A folder of its own holding a WAV of `audio` at `factor` times its rate, and a mapper.
 private struct Scratch {

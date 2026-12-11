@@ -3,6 +3,7 @@ import Metadata
 import Testing
 
 @testable import Analysis
+@testable import Fixtures
 
 private func scratchDirectory() throws -> URL {
     let directory = FileManager.default.temporaryDirectory
