@@ -1,0 +1,35 @@
+/// The director's changes of look, apart so its step stays short.
+extension Director {
+    /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
+    /// `hidden`, while a macro-event or a field takeover holds the picture, the look would be
+    /// broken as it starts: it waits, and nothing changes, nor the draws.
+    @discardableResult mutating func changeLook(
+        _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
+        takeover: Bool? = nil, hidden: Bool = false
+    ) -> Bool {
+        var next = looks
+        var draws = random
+        next.ambient = ambience.variety
+        next.measured = character.isMeasured
+        next.change(
+            reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
+            takeover: takeover ?? (heldBack ? false : nil), random: &draws)
+        if hidden { return false }
+        (looks, random) = (next, draws)
+        lookBeat = clock.beats
+        sinceLook = 0
+        note("look: \(looks.look.description), \(reason.rawValue)")
+        return true
+    }
+
+    /// N in the window: the next look, every axis the director picks, over a beat.
+    package mutating func nextLook(base: TuningValues) {
+        changeLook(.hand, over: clock.beatSeconds, base: base)
+    }
+
+    /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.
+    var preparation: Float { build.value }
+
+    /// The fast intensity `lullHeld` of the last `lullBeats` beats stayed under.
+    func lullLevel() -> Float { Self.ranked(Self.lullHeld - 1, in: beatFast) }
+}

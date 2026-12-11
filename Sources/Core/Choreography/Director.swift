@@ -59,7 +59,7 @@ package struct Director {
     /// Whether the last step planned from the map, for the log.
     private var wasPlanning = false
     /// Whether the takeover is held back for the strongest section, this step.
-    private var heldBack = false
+    var heldBack = false
     /// A planned swell, and the size it fades from.
     private var swell: Float = 0
     private var swellAim: Float = 0
@@ -68,14 +68,14 @@ package struct Director {
     package var shapes = ShapeDrive()
     package var cameraAlong: Float = 1
     /// Seconds since the last change of look.
-    private(set) var sinceLook: Float = 0
+    var sinceLook: Float = 0
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts.
     private(set) var phraseBeats = PhraseLength.beats16.beats
     /// What the dynamics read, the swell or after a comeback the fast intensity.
     private(set) var drive: Float = 0.5
     /// The beat of the last change of look.
-    private var lookBeat = Int.min / 2
+    var lookBeat = Int.min / 2
     /// Whether the last frame had the director's orbs change at once.
     private var orbsAtOnce = false
     /// How long the breakdown now has lasted, for a build.
@@ -123,7 +123,7 @@ package struct Director {
     private var comeback: Float = 0
     private var comebackAim: Float = 0
     /// The fast intensity a beat apart over the last `lullBeats`, newest first, for a return.
-    private var beatFast = [Float](repeating: 1, count: Self.lullBeats)
+    var beatFast = [Float](repeating: 1, count: Self.lullBeats)
     private var sinceSample: Float = 0
     /// The pulse on the beat, and the seconds since the last low onset.
     private var beatKick: Float = 0
@@ -146,7 +146,7 @@ package struct Director {
     /// -1 quiet, 0 between, 1 loud, as last logged.
     var zone = 0
     var wasCalm = false
-    private var random: SeededRandom
+    var random: SeededRandom
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
     private var rates2 = SIMD16<Float>.zero
@@ -963,36 +963,4 @@ package struct Director {
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
         return direction
     }
-
-    /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
-    /// `hidden`, while a macro-event or a field takeover holds the picture, the look would be
-    /// broken as it starts: it waits, and nothing changes, nor the draws.
-    @discardableResult private mutating func changeLook(
-        _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
-        takeover: Bool? = nil, hidden: Bool = false
-    ) -> Bool {
-        var next = looks
-        var draws = random
-        (next.ambient, next.measured) = (ambience.variety, character.isMeasured)
-        next.change(
-            reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
-            takeover: takeover ?? (heldBack ? false : nil), random: &draws)
-        if hidden { return false }
-        (looks, random) = (next, draws)
-        lookBeat = clock.beats
-        sinceLook = 0
-        note("look: \(looks.look.description), \(reason.rawValue)")
-        return true
-    }
-
-    /// N in the window: the next look, every axis the director picks, over a beat.
-    package mutating func nextLook(base: TuningValues) {
-        changeLook(.hand, over: clock.beatSeconds, base: base)
-    }
-
-    /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.
-    var preparation: Float { build.value }
-
-    /// The fast intensity `lullHeld` of the last `lullBeats` beats stayed under.
-    private func lullLevel() -> Float { Self.ranked(Self.lullHeld - 1, in: beatFast) }
 }
