@@ -219,10 +219,22 @@ final class ParticleSort {
         let drawn = scatters ? ranked ?? 0 : 0
         var sizes = SIMD4(
             UInt32(drawn), UInt32(capacity), previous ? 1 : 0, scatters && ranked != nil ? 1 : 0)
+        encoder.setBytes(&sizes, length: MemoryLayout<SIMD4<UInt32>>.size, index: 9)
+        guard scatters && ranked != nil else {
+            // The splat reads none of the sort's buffers then, so one of them stands in for
+            // all: bound on every frame, the particles' spares and the rest made each frame of
+            // a calm flock at 5120×2880 0.3 ms longer in the ratchet (ADR 0251).
+            for index in [
+                8, 10, 11, 12, 13, Self.slotsIndex, Self.spareIdentitiesIndex, Self.ranksIndex,
+                Self.sourcesIndex, Self.splatPreviousIndex, Self.splatLightsIndex,
+            ] {
+                encoder.setBuffer(sources, offset: 0, index: index)
+            }
+            return
+        }
         encoder.setBuffer(particles.previous, offset: 0, index: Self.splatPreviousIndex)
         encoder.setBuffer(particles.lights, offset: 0, index: Self.splatLightsIndex)
         encoder.setBuffer(counts, offset: 0, index: 8)
-        encoder.setBytes(&sizes, length: MemoryLayout<SIMD4<UInt32>>.size, index: 9)
         encoder.setBuffer(spare.positions, offset: 0, index: 10)
         encoder.setBuffer(spare.velocities, offset: 0, index: 11)
         encoder.setBuffer(spare.previous, offset: 0, index: 12)
@@ -231,7 +243,7 @@ final class ParticleSort {
         encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
         encoder.setBuffer(ranks, offset: 0, index: Self.ranksIndex)
         encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
-        if scatters && ranked != nil { dispatch(encoder, pipelines.invert) }
+        dispatch(encoder, pipelines.invert)
     }
 
     /// The buffers the splat moved `particles` into, sorted, after `bindSplat` with
