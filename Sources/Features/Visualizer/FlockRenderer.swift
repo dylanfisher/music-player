@@ -105,6 +105,8 @@ final class FlockRenderer {
     /// The particles' sort by cell (ADR 0251), and where each identity lies, for the draws.
     private var sorter: ParticleSort
     var slots: MTLBuffer { sorter.slots }
+    /// Encodes `slots` written again if the splat gathered since, before a draw reads them.
+    func encodeSlots(on commands: MTLCommandBuffer) { sorter.encodeSlots(on: commands) }
     var identities: MTLBuffer { sorter.identities }
     /// Whether the particles lie out of identity order, for a test.
     var particlesSorted: Bool { sorter.sorted }
@@ -598,6 +600,7 @@ final class FlockRenderer {
         scenePass.colorAttachments[0].loadAction = held > 0 ? .load : .clear
         if drawsScene {
             pass("sprites", commands) { commands in
+                encodeSlots(on: commands)
                 guard let encoder = commands.makeRenderCommandEncoder(descriptor: scenePass) else {
                     return
                 }

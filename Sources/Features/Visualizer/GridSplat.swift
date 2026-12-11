@@ -126,7 +126,6 @@ extension GridSplat {
                              device float4 *toVelocities [[buffer(11)]],
                              device float4 *toPrevious [[buffer(12)]],
                              device half4 *toLights [[buffer(13)]],
-                             device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
                              device uint *toIdentities [[buffer(\(ParticleSort.spareIdentitiesIndex))]],
                              const device uint *sources [[buffer(\(ParticleSort.sourcesIndex))]],
                              uint id [[thread_position_in_grid]],
@@ -134,8 +133,8 @@ extension GridSplat {
                              ushort width [[threads_per_simdgroup]]) {
             if (sizes.w != 0u && id < sizes.y) {
                 sortGatherOne(id, positions, velocities, previous, lights, sizes, toPositions,
-                              toVelocities, toPrevious, toLights, slots, identities,
-                              toIdentities, sources);
+                              toVelocities, toPrevious, toLights, identities, toIdentities,
+                              sources);
             }
             uint pixel = splatEmpty;
             int4 add = int4(0);

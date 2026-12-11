@@ -156,6 +156,7 @@ extension FlockRenderer {
         on commands: MTLCommandBuffer, ambience: Ambience.Frame, uniforms: inout FlockUniforms,
         dt: Float, draws: Bool, trailing: Int
     ) {
+        if draws && dt > 0 { encodeSlots(on: commands) }
         guard let encoder = commands.makeRenderCommandEncoder(descriptor: trailPass) else { return }
         if dt > 0 {
             let keep = TrailCooling.keeps(
