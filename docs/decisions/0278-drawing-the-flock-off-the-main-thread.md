@@ -53,24 +53,34 @@ time stays in `GPUTimes`, already lock-guarded.
 **Lifecycle.** Opening the window turns the tap on in a block run synchronously on the render
 queue, then starts the ticks. A hidden, covered or miniaturized window stops the ticks and
 closes the loop's gate, so no frame starts after; a frame already drawing finishes into the
-still-live layer. Pause (P) keeps drawing, with a step of zero. A resize, full screen or a
+still-live layer. Ticks don't wait on the queue, so a covered window, whose drawables may not
+come back for up to a second, never holds main. Pause (P) keeps drawing, with a step of zero. A resize, full screen or a
 move to another screen changes the layer's drawable size on main; the renderer sizes its
 targets from each drawable's texture, so a frame never mixes sizes. A screen change moves the
 link to the new display and sends its rate and headroom. Closing the window stops the ticks,
-closes the gate, then runs a block synchronously that turns the tap off: it waits for a frame
-in flight, at most one frame in practice (the layer is still on screen; `CAMetalLayer`'s 1 s
-drawable timeout bounds it), and after it nothing touches the renderer or the layer, which
-are freed on main as before. Quitting needs nothing: no frame writes a file.
+closes the gate, then runs a block synchronously that turns the tap off and lets go of the
+layer: it waits for a frame in flight, at most one frame in practice (the layer is still on
+screen; `CAMetalLayer`'s 1 s drawable timeout bounds it), and after it nothing touches the
+renderer or the layer; the view, on main, holds the layer's last reference. Quitting needs nothing: no frame writes a file.
 
 **Tests and offline renderers** keep driving `FlockRenderer` synchronously, as before: the
 corpus tool, the clips and `VisualizerTests` never make a view. The snapshot's still steps the
 flock in a synchronous block on the render queue. `RenderLoop`'s tests drive it with a timer's
 ticks in place of the display link.
 
-**Unchecked concurrency.** Two sites. `RenderLoop` is `@unchecked Sendable`: its body, which
-isn't Sendable, is touched only in blocks on its serial queue, and its gate and report slot are
-guarded by a lock that no Metal call or drawable wait runs under. `DisplayTicks`'s callback
-captures only the loop.
+**Unchecked concurrency.** One site. `RenderLoop` is `@unchecked Sendable`: its body, which
+isn't Sendable, is touched only in blocks on its serial queue (and once before any, on main,
+for the first report), and its gate and report slot are guarded by a lock that no Metal call
+or drawable wait runs under. The body's `CAMetalLayer` is handed over in a synchronous block
+and used there only for `nextDrawable`. `DisplayTicks`'s callback captures only a `@Sendable`
+closure, and the inputs and reports that cross are Sendable values the compiler checks.
+`FlockAudio` lost its `@MainActor`: one thread at a time uses it, the queue's.
+
+Rejected: an actor with a custom executor on a thread of its own. A custom executor needs
+`ExecutorJob` or a `DispatchSerialQueue` executor, both macOS 14, and the display link's
+thread would still hop onto it. A dedicated `Thread` with a condition is more to write and
+gains nothing measurable over a serial queue, which gives the hop, the order and the
+synchronous wait on close.
 
 ## Consequences
 
@@ -79,3 +89,13 @@ captures only the loop.
 - The draw no longer blocks the UI while the GPU is behind.
 - The render queue's thread now reads the tap; `LiveTap` allows one reader thread at a time,
   and the queue's blocks never overlap.
+
+## Proof
+
+`RenderLoopTests` drive the loop with `TimerTicks` and a body that counts frames, without the
+GPU: frames keep coming while main is held for 50 ms (fails with the frames on the main
+queue); work sent from main arrives in order and never in the middle of a frame (fails with
+`send` on a concurrent queue); no frame starts once the loop closes (fails with `close` leaving
+it open). The window's tests check that the tap is on when `show` returns and off when
+`close` does. The frame rate while typing in the app wasn't measured when this landed: that
+needs the app driven by hand.
