@@ -1,6 +1,7 @@
 import Analysis
 import AppKit
 import Choreography
+import Log
 import MetalKit
 import Playback
 import QuartzCore
@@ -108,6 +109,8 @@ final class VisualizerView: MTKView {
         let drawableLock = drawableLock
         if let layer = layer as? CAMetalLayer {
             loop.sync { $0.attach(layer, sizedUnder: drawableLock) }
+        } else {
+            logger.error("the view's layer isn't a CAMetalLayer, so nothing draws")
         }
         stats.font = .monospacedDigitSystemFont(
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
@@ -315,6 +318,10 @@ final class VisualizerView: MTKView {
             as? CGDirectDisplayID
         {
             ticks.follow(display: display)
+        } else {
+            // The frames keep the pace of the display the link last followed.
+            logger.error(
+                "the screen \(screen.localizedName, privacy: .public) has no display number")
         }
         preferredFramesPerSecond = screen.maximumFramesPerSecond
         headroom = screen.maximumExtendedDynamicRangeColorComponentValue
@@ -429,6 +436,8 @@ final class VisualizerView: MTKView {
         still = view
     }
 }
+
+private let logger = moduleLogger()
 
 /// Hands the frames' reports to the view, which is made after its loop.
 @MainActor
