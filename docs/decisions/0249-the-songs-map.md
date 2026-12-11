@@ -412,21 +412,30 @@ the camera went to 0.35 of its distance for 16 beats or more, up to 30 s. The ow
 of pixels that lingered, on every drop. A drop that takes over (`SongPlan.takesOver`) now gets
 one of three moves (`DropMoves`), on top of its burst and its new look:
 
-- **Zoom.** The takeover as before, but it gathers back on the beat 6 beats after the drop,
-  over the 2-beat gather, so it is gone 8 beats after it, not on a phrase 16 or more beats on.
-  A takeover a live burst brings keeps the old end; only the drop's is bounded.
-- **Compress.** A macro-event's sphere gathered over 1 beat instead of 8, held to 2 bars, then
-  let go, with no takeover, so the camera stays where it was. It lets go with no burst of its
-  own: the drop has had one, and two bursts 2 bars apart read as two drops. A macro-event
-  gathering into the drop goes on into it from where it is.
+- **Zoom.** The takeover as before, but it gathers back on the beat 2 beats after the drop,
+  over the 2-beat gather, so it is gone a bar after it, not on a phrase 16 or more beats on.
+  At first it gathered 6 beats after, gone 2 bars after, and the field of pixels still showed
+  for 6 beats. A takeover a live burst brings keeps the old end; only the drop's is bounded.
+- **Compress.** A macro-event's sphere or block, drawn per drop from the drop moves' stream,
+  gathered over 1 beat instead of 8, held to 2 bars, then let go, with no takeover, so the
+  camera stays where it was. These two read as one dense mass; the daughter spheres need more
+  than 2 bars to divide and the lattice reads as spread. It lets go with no burst of its own:
+  the drop has had one, and two bursts 2 bars apart read as two drops. It gathers from the pull
+  there is, through the inverse smoothstep, so a drop firing late out of a rest, its sequence
+  in its let-go fade, goes on with no dip or jump. Its release spends none of the macro-events'
+  128-beat rest, about 55 s at 140 BPM, which could cancel the gather into the next drop. The
+  bar accents, which a macro-event holds back, come through its hold, the drop's hardest bars;
+  its phrase events and new looks still wait.
 - **Cut.** The look changes on the drop's frame, not over its ease, to one of the tight looks:
   sphere, torus knot, cells or shells, whose `LookShape` spread is 0.3 or less and which read
   as a form, not a diagram. No takeover. Mirror and cymatics are tight too, but their symmetric
   figures read as drawn, which the owner's taste rules out.
 
 The pick is weighted: a lesser drop's zoom weighs half, a compression out of a look spread 0.5
-or more weighs 1.5 and none while a field takeover holds the flock or the next drop comes
-within 3 bars, and a cut out of a look already tight weighs half. No move comes twice running.
+or more weighs 1.5 and none while a field takeover holds the flock, the next drop comes within
+3 bars or a macro-event is gathering into the drop, and a cut out of a look already tight
+weighs half. A compression on a gathered macro-event held its sphere 2 bars more where it had
+burst open on the drop, which muted the drop; that burst is a strong move of its own. No move comes twice running.
 The design's other rule, no move over half of a track's drops, isn't needed with three moves
 and that one.
 
