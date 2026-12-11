@@ -263,6 +263,15 @@ The budget to hold it to is 0.5 s on Apple Silicon and 3 s on the old Mac for a 
 the map's first part"; the bench has not been run on a quiet Mac, so the figure is unmeasured
 there.
 
+**The deep map's and grids' tests run beside the trackers', in `AnalysisTrackerTests`** (ADR
+0261), a process of their own. They map generated tracks of 16 s to 2 minutes on the CPU
+throughout, about 800 s of cores in a debug build, and inside `AnalysisTests` they held its
+threads long enough that its tests that wait on a clock missed their deadlines on a quiet Mac.
+There they run side by side. A test that needs no length maps 16 s. The rest keep theirs: the
+dembow's meter read 6 at 40 s; at 16 s the boom-bap under offbeat stabs doubled, and no
+sidechain, gate or wobble was found; the others need their bars, phrases, 30 s key windows,
+tempo spans or a fade within the last 30 s.
+
 **Left for 99v-b's trackers over the whole file:** the layers per bar (kick, bass, hats, pad,
 lead, piano, voice) and their entrances and exits, the voice's sections, the melody and riff, the
 kinds of bass beyond its pulses (an 808's glide), the stereo width, applause. Their interface is

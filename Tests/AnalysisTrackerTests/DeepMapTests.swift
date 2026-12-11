@@ -5,9 +5,8 @@ import Testing
 @testable import Fixtures
 
 /// The deep map (ADR 0274) on generated music with known bars, tempos, keys, forms, pulses,
-/// joins and textures. One at a time: each maps up to two minutes of audio, and side by side
-/// they starve the library analysis tests, which wait on a clock.
-@Suite(.serialized) struct DeepMapTests {
+/// joins and textures.
+@Suite struct DeepMapTests {
     static func describe(_ map: SongMap) -> String {
         guard let deep = map.deep else { return "no deep map" }
         let beats = map.beats.map { String(format: "%.2f BPM conf %.2f", $0.bpm, $0.confidence) }
@@ -38,9 +37,9 @@ import Testing
     @Test(arguments: [0.0, 0.7])
     func twoStepGetsAGridAndItsName(swing: Double) throws {
         let bpm = 136.0
-        var audio = SongAudio(seconds: 40)
+        var audio = SongAudio(seconds: 16)
         audio.drums(
-            bars: 0..<23, bpm: bpm, kick: [0, 10], snare: [4, 12],
+            bars: 0..<10, bpm: bpm, kick: [0, 10], snare: [4, 12],
             hat: [2, 3, 6, 7, 10, 11, 14, 15], swing: swing)
         let map = audio.map
         let grid = try #require(map.deep?.bars?.grid, "\(Self.describe(map))")
@@ -56,14 +55,15 @@ import Testing
 
     /// Four on the floor is named.
     @Test func fourOnTheFloorIsNamed() throws {
-        var audio = SongAudio(seconds: 40)
+        var audio = SongAudio(seconds: 16)
         audio.drums(
-            bars: 0..<21, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14])
+            bars: 0..<9, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14])
         let map = audio.map
         #expect(map.deep?.readings.first?.rhythm == .fourOnTheFloor, "\(Self.describe(map))")
     }
 
-    /// Dembow and tresillo: the snare on the 3+3+2 places.
+    /// Dembow and tresillo: the snare on the 3+3+2 places. It keeps 60 s: at 40 s its meter
+    /// read 6.
     @Test func dembowIsNamedTresillo() throws {
         var audio = SongAudio(seconds: 60)
         audio.drums(bars: 0..<24, bpm: 96, kick: [0, 4, 8, 12], snare: [3, 6, 11, 14])
@@ -109,10 +109,10 @@ import Testing
     @Test func aWaltzHasBarsOfThree() throws {
         let bpm = 150.0
         let beat = 60 / bpm
-        var audio = SongAudio(seconds: 60)
+        var audio = SongAudio(seconds: 30)
         let chords: [[Double]] = [[220, 277.2, 329.6], [196, 246.9, 293.7]]
         var bar = 0
-        while Double(bar * 3) * beat < 59 {
+        while Double(bar * 3) * beat < 29 {
             let start = Double(bar * 3) * beat
             audio.kick(at: start, gain: 0.6)
             audio.snare(at: start + beat, gain: 0.15)
@@ -151,18 +151,18 @@ import Testing
     /// Two tracks cut from one stretch of music run into each other, keeping the beat clock;
     /// the same pair with a gap of silence between doesn't.
     @Test func tracksThatRunIntoEachOtherAreJoined() throws {
-        var whole = SongAudio(seconds: 80)
+        var whole = SongAudio(seconds: 32)
         whole.drums(
-            bars: 0..<42, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12],
+            bars: 0..<18, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12],
             hat: [2, 6, 10, 14])
-        whole.pad(from: 0, to: 80, gain: 0.05)
-        let split = Int(40 * SongAudio.rateHz)
-        var first = SongAudio(seconds: 40)
-        var second = SongAudio(seconds: 40)
-        first.add(at: 0, length: 40) {
+        whole.pad(from: 0, to: 32, gain: 0.05)
+        let split = Int(16 * SongAudio.rateHz)
+        var first = SongAudio(seconds: 16)
+        var second = SongAudio(seconds: 16)
+        first.add(at: 0, length: 16) {
             Double(whole.samples[min(Int($0 * SongAudio.rateHz), split - 1)])
         }
-        second.add(at: 0, length: 40) {
+        second.add(at: 0, length: 16) {
             Double(whole.samples[min(split + Int($0 * SongAudio.rateHz), whole.samples.count - 1)])
         }
         let (firstMap, secondMap) = (first.map, second.map)
@@ -173,8 +173,8 @@ import Testing
         )
         #expect(join.keepsBeatClock)
 
-        var gapped = SongAudio(seconds: 42)
-        gapped.add(at: 0, length: 40) {
+        var gapped = SongAudio(seconds: 18)
+        gapped.add(at: 0, length: 16) {
             Double(first.samples[min(Int($0 * SongAudio.rateHz), split - 1)])
         }
         let apart = try #require(TrackJoin.between(gapped.map, second.map))
@@ -186,25 +186,25 @@ import Testing
     /// in phase across the cut, so the tracks are joined; cut half a beat late, they aren't.
     @Test func aMixsCutWhereTheBassComesInIsJoinedByItsBeat() throws {
         let bpm = 128.0
-        var whole = SongAudio(seconds: 80)
+        var whole = SongAudio(seconds: 34)
         whole.drums(
-            bars: 0..<42, bpm: bpm, kick: [0, 4, 8, 12], snare: [4, 12],
+            bars: 0..<18, bpm: bpm, kick: [0, 4, 8, 12], snare: [4, 12],
             hat: [2, 6, 10, 14])
-        whole.tone(55, from: 40, to: 80, gain: 0.1)
+        whole.tone(55, from: 16, to: 34, gain: 0.1)
         func cut(from start: Double) -> SongAudio {
-            var part = SongAudio(seconds: 40)
+            var part = SongAudio(seconds: 16)
             let first = Int(start * SongAudio.rateHz)
-            part.add(at: 0, length: 40) {
+            part.add(at: 0, length: 16) {
                 Double(
                     whole.samples[min(first + Int($0 * SongAudio.rateHz), whole.samples.count - 1)])
             }
             return part
         }
         let firstMap = cut(from: 0).map
-        let join = try #require(TrackJoin.between(firstMap, cut(from: 40).map))
+        let join = try #require(TrackJoin.between(firstMap, cut(from: 16).map))
         #expect(join.confidence >= 0.6, "\(join)")
         #expect(join.keepsBeatClock)
-        let late = try #require(TrackJoin.between(firstMap, cut(from: 40 + 30 / bpm).map))
+        let late = try #require(TrackJoin.between(firstMap, cut(from: 16 + 30 / bpm).map))
         #expect(late.confidence < 0.6, "\(late)")
     }
 
@@ -245,6 +245,7 @@ import Testing
     // MARK: Pulsing
 
     /// A pad ducked under each kick and recovering through the beat is a sidechain of one beat.
+    /// It keeps 40 s: at 16 s no sidechain is found.
     @Test func aPadDuckedUnderAKickIsASidechain() throws {
         let bpm = 124.0
         let beat = 60 / bpm
@@ -263,7 +264,8 @@ import Testing
         #expect(pulse.depthDB >= 6, "\(Self.describe(map))")
     }
 
-    /// A pad chopped on and off on the 16ths is a gate of a quarter beat.
+    /// A pad chopped on and off on the 16ths is a gate of a quarter beat. It keeps 40 s: at
+    /// 16 s no gate is found.
     @Test func aGatedPadIsAGate() throws {
         let bpm = 128.0
         let beat = 60 / bpm
@@ -283,8 +285,8 @@ import Testing
 
     /// A tone whose level wobbles 5 times a second, with no beat, is a tremolo at 5 Hz.
     @Test func aTremoloIsFoundAtItsRate() throws {
-        var audio = SongAudio(seconds: 30)
-        audio.add(at: 0, length: 30) { t in
+        var audio = SongAudio(seconds: 16)
+        audio.add(at: 0, length: 16) { t in
             0.2 * (0.55 + 0.45 * sin(2 * .pi * 5 * t)) * sin(2 * .pi * 660 * t)
         }
         let map = audio.map
@@ -295,7 +297,8 @@ import Testing
     }
 
     /// A low bass whose level wobbles twice a beat, locked to the kicks, is a wobble of half a
-    /// beat; detuned saws beating out of time are a beating.
+    /// beat; detuned saws beating out of time are a beating. The wobble keeps 40 s: at 16 s
+    /// none is found.
     @Test func aWobbleAndAReeseAreTold() throws {
         let bpm = 140.0
         let beat = 60 / bpm
@@ -309,9 +312,9 @@ import Testing
             wobbled.deep?.pulses.first { $0.kind == .wobble }, "\(Self.describe(wobbled))")
         #expect(found.periodBeats == 0.5, "\(Self.describe(wobbled))")
 
-        var reese = SongAudio(seconds: 30)
-        reese.drums(bars: 0..<17, bpm: bpm, kick: [0, 8], snare: [4, 12])
-        reese.add(at: 0, length: 30) { t in
+        var reese = SongAudio(seconds: 16)
+        reese.drums(bars: 0..<10, bpm: bpm, kick: [0, 8], snare: [4, 12])
+        reese.add(at: 0, length: 16) { t in
             0.07 * (sin(2 * .pi * 55 * t) + sin(2 * .pi * 58.3 * t))
         }
         let beating = reese.map
@@ -325,13 +328,13 @@ import Testing
     /// Clicks played dry, and through a long reverb, are told apart.
     @Test func aReverbIsToldFromADryMix() throws {
         func clicks(reverb: Double) -> SongAudio {
-            var audio = SongAudio(seconds: 30)
+            var audio = SongAudio(seconds: 16)
             var random = SplitMix64(seed: 3)
             let tail = (0..<Int(reverb * SongAudio.rateHz)).map { index -> Double in
                 let t = Double(index) / SongAudio.rateHz
                 return Double.random(in: -1...1, using: &random) * exp(-6.9 * t / reverb)
             }
-            for (index, start) in stride(from: 0.5, to: 29, by: 0.9).enumerated() {
+            for (index, start) in stride(from: 0.5, to: 15, by: 0.9).enumerated() {
                 audio.snare(at: start, gain: index % 2 == 0 ? 0.3 : 0.25)
                 if reverb > 0 {
                     audio.add(at: start, length: reverb) { t in
@@ -353,14 +356,14 @@ import Testing
     /// Crackle and hiss added under a clean track are found.
     @Test func crackleUnderACleanTrackIsGrain() throws {
         func track(crackle: Bool) -> SongAudio {
-            var audio = SongAudio(seconds: 40)
-            audio.drums(bars: 0..<21, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
-            audio.pad(from: 0, to: 40, gain: 0.08)
+            var audio = SongAudio(seconds: 16)
+            audio.drums(bars: 0..<9, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
+            audio.pad(from: 0, to: 16, gain: 0.08)
             if crackle {
-                audio.noise(from: 0, to: 40, startGain: 0.003, endGain: 0.003)
+                audio.noise(from: 0, to: 16, startGain: 0.003, endGain: 0.003)
                 var random = SplitMix64(seed: 11)
                 var time = 0.1
-                while time < 39.9 {
+                while time < 15.9 {
                     let gain = Double.random(in: 0.05...0.15, using: &random)
                     audio.add(at: time, length: 0.0005) { t in gain * (t < 0.00025 ? 1 : -1) }
                     time += Double.random(in: 0.05...0.4, using: &random)
@@ -583,9 +586,9 @@ import Testing
     /// beat, section or character the director plans from, so taking the whole later changes
     /// nothing it already read.
     @Test func theFirstPartIsTheWholeLessItsDeepMap() throws {
-        var audio = SongAudio(seconds: 30)
-        audio.drums(bars: 0..<15, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
-        audio.pad(from: 15, to: 30, gain: 0.06)
+        var audio = SongAudio(seconds: 16)
+        audio.drums(bars: 0..<4, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
+        audio.pad(from: 8, to: 16, gain: 0.06)
         let builder = SongMapBuilder(rateHz: SongAudio.rateHz)
         audio.samples.withUnsafeBufferPointer { builder.add($0) }
         var first: SongMap?
@@ -597,8 +600,8 @@ import Testing
 
     /// A deep map survives the store's encoding, and a map without one isn't kept.
     @Test func theDeepMapIsStored() throws {
-        var audio = SongAudio(seconds: 30)
-        audio.drums(bars: 0..<15, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
+        var audio = SongAudio(seconds: 16)
+        audio.drums(bars: 0..<9, bpm: 128, kick: [0, 4, 8, 12], snare: [4, 12])
         let map = audio.map
         #expect(map.deep != nil)
         let data = try PropertyListEncoder().encode(map)
