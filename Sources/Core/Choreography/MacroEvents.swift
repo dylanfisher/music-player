@@ -192,7 +192,9 @@ package struct MacroEvents {
             }
             if ends && moment.dt > 0 {
                 active = false
-                resting = Self.restBeats
+                // A drop's compression spends no rest: the macro-events' next one, into
+                // the next drop, may still come.
+                if !compressing { resting = Self.restBeats }
                 letting = true
                 // A sequence that ends on a drop adds no burst: the drop's own is its release.
                 if !endsOnDrop && !compressing { frame.release = Self.releaseSize }
@@ -277,13 +279,13 @@ package struct MacroEvents {
 
     /// Starts a drop's compression on its burst: the flock pulled into a tight sphere over a
     /// beat, held to two bars and let go with no burst, the drop having had its own, so the
-    /// flock springs back out as the pull falls over `letGoSeconds`. A sequence gathering into
-    /// the drop goes on into it from where it is gathered. Returns the note.
+    /// flock springs back out as the pull falls over `letGoSeconds`. It gathers from the pull
+    /// there is, as a sequence still letting go has. Returns the note.
     mutating func compress() -> String {
-        let from = active ? frame.weight : 0
+        let from = frame.weight
         (active, letting, endsOnDrop, kind, compressing) = (true, false, false, .sphere, true)
         gather = Self.compressGatherBeats
-        elapsed = from * gather
+        elapsed = Self.unsmooth(from) * gather
         length = Self.compressBeats
         frame.radius = Self.sphereRadius
         return "macro-event: \(kind.name), compressed for the drop"
@@ -291,6 +293,11 @@ package struct MacroEvents {
 
     private static func pick(_ roll: Float, among kinds: [Kind]) -> Kind {
         kinds[min(Int(roll * Float(kinds.count)), kinds.count - 1)]
+    }
+
+    /// The `x` in 0...1 whose smoothstep is `y`.
+    static func unsmooth(_ y: Float) -> Float {
+        0.5 - sin(asin(1 - 2 * min(max(y, 0), 1)) / 3)
     }
 
     /// Smoothstep of `x`, clamped to 0...1.

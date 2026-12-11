@@ -351,6 +351,41 @@ import simd
                 1..<200, beats: 16 * 20 + 4, outlook: { outlook($0, size: 0.6) }) == nil)
     }
 
+    /// A drop's compression gathers on from the pull a sequence letting go still has, with no
+    /// dip or jump, as a drop firing late out of a rest finds it; and it spends none of the
+    /// macro-events' rest, so one may still gather into the next drop, 4 phrases on.
+    @Test func aCompressionGathersFromThePullThereIsAndSpendsNoRest() throws {
+        let found = try #require(
+            Self.firstSeed(1..<200, beats: 16 * 8, outlook: { _ in Self.intro() }))
+        var macro = MacroEvents(seed: found.seed)
+        var (beat, letGo) = (0, false)
+        while !letGo && beat < 16 * 8 * 30 {
+            let note = macro.step(Self.macroMoment(beat, outlook: Self.intro()), chance: 1).note
+            letGo = note?.contains("let go") == true
+            beat += 1
+        }
+        try #require(letGo)
+        _ = macro.step(Self.macroMoment(beat, began: false), chance: 1)
+        let before = macro.frame.weight
+        #expect(before > 0.3 && before < 0.95, "\(before)")
+        _ = macro.compress()
+        let next = macro.step(Self.macroMoment(beat, began: false), chance: 1).frame.weight
+        #expect(next >= before && next - before < 0.07, "\(before) to \(next)")
+        func nextDrop(_ beat: Int) -> MacroEvents.Outlook {
+            MacroEvents.Outlook(
+                kind: .main, dropBeats: Float(16 * 4 - beat), dropSize: 1,
+                eventBeats: Float(16 * 4 - beat))
+        }
+        let gathered = (1..<200 as Range<UInt32>).first { seed in
+            var macro = MacroEvents(seed: seed)
+            _ = macro.compress()
+            return Self.play(&macro, beats: 16 * 4, outlook: nextDrop).contains {
+                $0.note?.contains("ending on the drop") == true
+            }
+        }
+        #expect(gathered != nil)
+    }
+
     @Test(arguments: ["silence", "a seek", "a new track"])
     func silenceASeekAndANewTrackEndItWithoutABurst(_ how: String) throws {
         let found = try #require(
