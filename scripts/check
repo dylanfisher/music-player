@@ -82,6 +82,8 @@ failures=()
 chosen=("$@")
 ran=()
 test_step=(./scripts/test)
+# The full gate needs a quiet Mac: its tests get no leniency for load (ADR 0272).
+if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; fi
 case "${1-}" in
   --which) ref="${2:-HEAD}" && steps; exit ;;
   --changed)

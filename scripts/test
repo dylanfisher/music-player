@@ -29,7 +29,9 @@
 #
 # Every form prints the 1-minute load average when it starts and when it ends, and one that runs
 # test targets on a busy Mac first says what the load does to timing tests (ADR 0272). TEST_LOAD
-# stands in for the load, for scripts/test-test.
+# stands in for the load, for scripts/test-test. On a busy Mac a --changed pass reports a GPU
+# target over its budget as not checked instead of failing it; under TEST_FULL_GATE, which the
+# full gate sets, it still fails.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # The most memory a test process may take, in MB, before it's killed: a quarter of this Mac's,
@@ -77,6 +79,15 @@ busy_notice() {
   local now
   now=$(load)
   busy "$now" || return 0
+  if [ -n "${TEST_FULL_GATE:-}" ]; then
+    cat <<EOF
+! The Mac is busy (load $now on $(sysctl -n hw.ncpu) cores), and the full gate needs a quiet Mac:
+  a timing test that fails now can't be told from the load. The GPU targets:
+  $(gpu_targets | paste -sd' ' -). Rerun the gate when the load is below
+  $(($(sysctl -n hw.ncpu) * busy_per_core)).
+EOF
+    return 0
+  fi
   cat <<EOF
 ! The Mac is busy (load $now on $(sysctl -n hw.ncpu) cores): timing tests and the GPU budget
   are unreliable now. The GPU targets, which wait for one another across worktrees:
@@ -106,9 +117,10 @@ test_times() {
     awk -v target="$1" '{ seconds = $1; sub(/^[^ ]+ /, ""); print seconds, target "/" $0 }'
 }
 
-# gpu_budget <test target> <seconds> — fails, saying so, when a GPU target's seconds holding the
-# lock pass its figure in $budgets for this Mac's model by more than a quarter (ADR 0272). A
-# model with no figure isn't checked.
+# gpu_budget <test target> <seconds> <load> — fails, saying so, when a GPU target's seconds
+# holding the lock pass its figure in $budgets for this Mac's model by more than a quarter (ADR
+# 0272). A model with no figure isn't checked. An overrun at a busy load returns 2, not checked,
+# except in the full gate (TEST_FULL_GATE), which needs a quiet Mac.
 gpu_budget() {
   local model figure
   model=$(sysctl -n hw.model)
@@ -116,6 +128,16 @@ gpu_budget() {
   if [ -z "$figure" ]; then
     echo "… $1: no figure for $model in $budgets, so its time isn't checked"
     return 0
+  fi
+  if [ $(($2 * 4)) -gt $((figure * 5)) ] && busy "$3"; then
+    if [ -z "${TEST_FULL_GATE:-}" ]; then
+      echo "! $1: GPU budget not checked: the Mac was busy (load $3); rerun on a quiet Mac" \
+        "($2 s holding the GPU lock, against its $figure s)"
+      return 2
+    fi
+    echo "✘ $1: $2 s holding the GPU lock at load $3, over a quarter past its $figure s:" \
+      "the full gate needs a quiet Mac, so rerun it on one (ADR 0272)"
+    return 1
   fi
   if [ $(($2 * 4)) -gt $((figure * 5)) ]; then
     echo "✘ $1: $2 s holding the GPU lock, over a quarter past its $figure s for $model in $budgets:" \
@@ -156,7 +178,7 @@ while [ $# -gt 0 ]; do
     --gpu-targets) gpu_targets; exit 0 ;;
     --load) load_line "at the start"; busy_notice; exit 0 ;;
     --test-times) test_times "$2" "$3"; exit 0 ;;
-    --gpu-budget) gpu_budget "$2" "$3"; exit $? ;;
+    --gpu-budget) gpu_budget "$2" "$3" "$4"; exit $? ;;
     --gpu-lock)
       lock=$2; shift 2
       acquire_gpu_lock "$lock"
@@ -218,7 +240,11 @@ test_target() {
   if [[ " $gpu_targets " != *" $target "* ]]; then run_target "$target"; return; fi
   acquire_gpu_lock "$gpu_lock" "$target"
   trap 'rm -rf "$gpu_lock"' EXIT
+  local before
+  before=$(load)
   run_target "$target"
+  # The higher of the load when it took the lock and when it ended, for its budget.
+  awk -v a="$before" -v b="$(load)" 'BEGIN { print (a > b ? a : b) }' >"$logs/$target.load"
 }
 
 # run_target <test target> — runs the target's bundle with the helper `swift test` uses, its
@@ -332,7 +358,7 @@ test_targets() {
   gpu_lock=/tmp/music-player-gpu-$(git rev-parse --path-format=absolute --git-common-dir | shasum | cut -c1-12).lock
   gpu_targets=$(gpu_targets | tr '\n' ' ')
   export bin helper platform clear logs limit memory gpu_lock gpu_targets skip_soak
-  export -f acquire_gpu_lock test_target run_target test_times
+  export -f acquire_gpu_lock test_target run_target test_times load
   rm -rf "$logs"
   mkdir -p "$logs"
   touch "$logs/test-durations"
@@ -371,12 +397,18 @@ test_targets() {
     sort -rn "$logs/test-durations" | head -10 | sed 's/^/  /'
   fi
   # A --changed pass, which skips the soak tests, holds each GPU target to its figure.
-  local over="" target seconds
+  local over="" unchecked="" target seconds status
   if [ -n "$skip_soak" ] && [ -z "${TEST_GPU_ALONE:-}" ]; then
     for target in $gpu_targets; do
       seconds=$(awk -v target="$target" '$2 == target { print $1 }' "$logs/durations")
       if [ -z "$seconds" ] || [ -e "$logs/$target.failed" ]; then continue; fi
-      gpu_budget "$target" "$seconds" || over="$over $target"
+      status=0
+      gpu_budget "$target" "$seconds" "$(cat "$logs/$target.load")" || status=$?
+      case "$status" in
+        0) ;;
+        2) unchecked="$unchecked $target" ;;
+        *) over="$over $target" ;;
+      esac
     done
   fi
   failed=$(find "$logs" -name '*.failed' -exec basename {} .failed \; | sort)
@@ -388,6 +420,9 @@ test_targets() {
   done
   echo "$((SECONDS - start)) s"
   load_line "at the end"
+  if [ -n "$unchecked" ]; then
+    echo "! GPU budget not checked:$unchecked: the Mac was busy; rerun on a quiet Mac" >&2
+  fi
   if [ -n "$failed" ]; then
     echo "failed: $(tr '\n' ' ' <<<"$failed")" >&2
     return 1

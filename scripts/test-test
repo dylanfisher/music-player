@@ -3,11 +3,13 @@
 # picked for both and LogTests for neither, a live holder blocks a second caller until it
 # finishes, and a lock left by an exited PID is cleared. And its load line and busy notice, at a
 # stand-in load, its per-test times, read from a stand-in log, and its GPU budget, against a
-# stand-in figure.
+# stand-in figure, which on a busy Mac lets an overrun off outside the full gate.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
 problems=0
+# The full gate sets TEST_FULL_GATE for every step; each case here sets its own.
+unset TEST_FULL_GATE TEST_LOAD
 
 fail() {
   printf 'test-test: %s\n' "$1" >&2
@@ -79,10 +81,25 @@ want=$'1.250 FakeTests/aPlainTest()\n2.500 FakeTests/aParameterizedTest(_:)\n0.1
 # this Mac isn't checked.
 printf '# a comment\n%s FakeTests 20 2026-12-10\n' "$(sysctl -n hw.model)" >"$scratch/budget"
 export TEST_GPU_BUDGETS=$scratch/budget
-./scripts/test --gpu-budget FakeTests 25 >/dev/null || fail "25 s failed a 20 s budget"
-if out=$(./scripts/test --gpu-budget FakeTests 26); then fail "26 s passed a 20 s budget: $out"; fi
+./scripts/test --gpu-budget FakeTests 25 0 >/dev/null || fail "25 s failed a 20 s budget"
+if out=$(./scripts/test --gpu-budget FakeTests 26 0); then fail "26 s passed a 20 s budget: $out"; fi
 grep -q "over a quarter past its 20 s" <<<"$out" || fail "the budget's failure didn't say why: $out"
-./scripts/test --gpu-budget OtherTests 999 >/dev/null || fail "a target with no figure failed"
+./scripts/test --gpu-budget OtherTests 999 0 >/dev/null || fail "a target with no figure failed"
+# On a busy Mac an overrun isn't checked, and says so, except in the full gate; a run within the
+# budget passes either way.
+out=$(./scripts/test --gpu-budget FakeTests 26 1000)
+status=$?
+[ "$status" = 2 ] || fail "26 s at load 1000 exited $status, not 2 for not checked: $out"
+grep -q "GPU budget not checked: the Mac was busy (load 1000); rerun on a quiet Mac" <<<"$out" ||
+  fail "an overrun at load 1000 didn't say it wasn't checked: $out"
+./scripts/test --gpu-budget FakeTests 25 1000 >/dev/null || fail "25 s at load 1000 failed a 20 s budget"
+if out=$(TEST_FULL_GATE=1 ./scripts/test --gpu-budget FakeTests 26 1000); then
+  fail "26 s at load 1000 passed a 20 s budget in the full gate: $out"
+fi
+grep -q "the full gate needs a quiet Mac" <<<"$out" || fail "the full gate's overrun didn't say why: $out"
+out=$(TEST_FULL_GATE=1 TEST_LOAD=1000 ./scripts/test --load)
+grep -q "the full gate needs a quiet Mac" <<<"$out" || fail "the full gate's busy notice didn't say so: $out"
+! grep -q "rerun it once alone" <<<"$out" || fail "the full gate's busy notice offered a rerun: $out"
 
 [ "$problems" = 0 ] && echo "test picks soak and GPU targets, serializes GPU locks, times GPU tests and holds them to a budget"
 exit "$problems"
