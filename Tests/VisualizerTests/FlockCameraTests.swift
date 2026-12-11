@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import simd
 
+@testable import Analysis
 @testable import Choreography
 @testable import Visualizer
 
@@ -42,6 +43,40 @@ import simd
             let clip = vp * SIMD4(note.x, note.y, note.z, 1)
             #expect(abs(clip.x / clip.w + 0.5) < 1e-3 && abs(clip.y / clip.w - 0.4) < 1e-3)
         }
+    }
+
+    /// The form's body reaches the frame: the aim shifts the picture, the nearness brings the
+    /// camera floor in to its fill on calm music, the softness goes to the bound,
+    /// and the way the camera looks, which the shading and the glints read, is the camera's
+    /// own, not the shifted frame's.
+    @Test func theBodyReachesTheFrame() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        renderer.tuning[.director] = 0
+        renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .rings)!)
+        var calm = Ambience.Frame()
+        calm.calm = 0.5
+        renderer.ambience = calm
+        renderer.cameraFloor.follow(1.2, dt: 0)
+        let aim = SIMD2<Float>(0.3, -0.15)
+        renderer.body = FormBody.Follow(
+            shown: FormBody.Frame(aim: aim, nearer: 1, softness: 0.8))
+        let u = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 60, headroom: 1, width: 160, height: 90)
+        let center = u.viewProjection * SIMD4<Float>(0, 0, 0, 1)
+        let shifted = SIMD2(center.x, center.y) / center.w
+        #expect(simd_length(shifted - aim) < 0.005, "the center at \(shifted)")
+        #expect(abs(u.body.x - FormBody.softness(0.8, calm: 0.5)) < 0.01, "softness \(u.body.x)")
+        // Half calm, the camera stands where the floor frames a reach of 1.2 at 1.45 of the
+        // half height.
+        let fieldOfView = renderer.tuning.float(.fieldOfView)
+        let near = CameraFloor.least(reach: 1.2, fieldOfView: fieldOfView, fill: 1.45)
+        let whole = CameraFloor.least(reach: 1.2, fieldOfView: fieldOfView)
+        #expect(abs(center.w - near) < 0.01 * near, "at \(center.w), \(near) near, \(whole) whole")
+        let own = FlockRenderer.aimed(u.viewProjection, at: -SIMD2(u.body.y, u.body.z))
+        let way = SIMD3(u.noteShape.x, u.noteShape.y, u.noteShape.z)
+        #expect(simd_dot(way, FlockRenderer.lookWay(own)) > 0.99999)
+        // The shifted frame's way is off by more than a degree here.
+        #expect(simd_dot(FlockRenderer.lookWay(u.viewProjection), way) < cos(Float.pi / 180))
     }
 
     /// The form's aim (`FormBody`) moves every point of the picture by the same share of the

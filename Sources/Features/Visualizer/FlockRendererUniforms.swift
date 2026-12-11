@@ -170,18 +170,22 @@ extension FlockRenderer {
         // view stands in its radii.
         cameraFloor.follow(flockReach, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
+        let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
+        let outside = (1 - shape.within) * (1 - takeover) * (1 - organic.follow)
         let floored = cameraFloor.distance(
-            framed.distance, fieldOfView: t.float(.fieldOfView),
-            outside: (1 - shape.within) * (1 - takeover) * (1 - organic.follow),
-            fill: direction?.body.fill)
+            framed.distance, fieldOfView: t.float(.fieldOfView), outside: outside,
+            fill: cameraFloor.fill(nearer: shownBody.nearer, calm: ambience.calm))
         let distance = eyeDistance ?? floored
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
         cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
-        let viewProjection = Self.aimed(
-            camera.viewProjection(
-                fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-                aspect: Float(width) / Float(max(height, 1))),
-            at: direction?.body.aim ?? .zero)
+        // The camera's own matrix, which the shading's and the glints' ways read, and the
+        // frame's, shifted by the aim as far as the camera is outside the flock, so a view
+        // from inside isn't pushed sideways.
+        let unaimed = camera.viewProjection(
+            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
+            aspect: Float(width) / Float(max(height, 1)))
+        let aim = shownBody.aim * outside
+        let viewProjection = Self.aimed(unaimed, at: aim)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Spread loosens the flock into a field; a burst's scatter spreads it as far while
@@ -335,9 +339,10 @@ extension FlockRenderer {
         uniforms.organicD.w = fieldShare
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
-        uniforms.body.x = direction?.body.softness ?? 0
-        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: viewProjection)
-        uniforms.noteShape = SIMD4(Self.lookWay(viewProjection), Self.noteReach)
+        uniforms.body = SIMD4(
+            FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)
+        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
+        uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
         return uniforms
     }
 

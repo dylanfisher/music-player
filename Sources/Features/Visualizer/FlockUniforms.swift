@@ -201,7 +201,8 @@ struct FlockUniforms {
     var organicE = SIMD4<Float>.zero
     var organicF = SIMD4<Float>.zero
     var organicG = SIMD4<Float>.zero
-    /// The flock's bound as a body (ADR 0276's body amendment): x how soft it is, 0 for the
-    /// hard wall at `reach.x` to 1 (`FormBody.Frame.softness`); yzw unused.
+    /// The flock as a body (ADR 0276's body amendment): x how soft its bound is, 0 for the
+    /// hard wall at `reach.x` to 1 (`FormBody.Frame.softness`); y, z the aim the frame is
+    /// shifted by, in frame halves, which `viewProjection` holds; w unused.
     var body = SIMD4<Float>.zero
 }

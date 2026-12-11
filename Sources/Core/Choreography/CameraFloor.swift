@@ -21,6 +21,22 @@ package struct CameraFloor: Equatable {
     /// over or under what's allowed.
     static let fogRate: Float = 1
 
+    /// The fill the floor frames the flock's reach at when `FormBody` frames it nearest, on
+    /// calm music, which the owner wants seen close (his fill stills, 1.3 to 2.2). Music that
+    /// isn't calm keeps the whole ball's `fill`: nearer there, the frame turns to an even field
+    /// of grain (his drop note, "all you see is a field of pixels"), and the count's fog
+    /// doesn't see it. Over six foggy corpus tracks, frames of music that isn't calm with the
+    /// frame's fog over 0.2 went from 263 of 2,050 at 0.9 to 345 with up to 1.3 and 306 with up
+    /// to 1.1, the count's bound below on.
+    static let calmFill: Float = 2
+    /// The count's fog over which the nearer framing gives way on music that isn't calm, and
+    /// how fast, a second, for each unit the fog is over or under it; on calm music the bound
+    /// rises to `fogAllowed`, the calm haze's. Over the corpus, music that isn't calm with the
+    /// nearer framing of 0.9 to 2 counted over 0.4 in 64% of its foggy frames (the frame's
+    /// fog over 0.2) and 13% of the rest; the whole ball, in 75% and 9%.
+    static let nearFog: Float = 0.4
+    static let nearFogRate: Float = 2
+
     /// The flock's reach, eased, in world units; nil before the first count.
     package private(set) var reach: Float?
     /// How much of the floor applies, 0 to 1. On music that isn't calm it is all in, as quality
@@ -31,6 +47,8 @@ package struct CameraFloor: Equatable {
     /// camera starts to pull out or in gently.
     var engaged: Float { drive * drive * (3 - 2 * drive) }
     private var drive: Float = 1
+    /// How much of the nearer framing the counted fog has taken back, 0 to 1.
+    private(set) var heldBack: Float = 0
 
     package init() {}
 
@@ -42,14 +60,24 @@ package struct CameraFloor: Equatable {
         min(max(lit, 0), 1) * max(1 - spread, 0)
     }
 
-    /// Moves `engaged` a step of `dt` by the last `fog` measured and how `calm` the music is,
-    /// 0 to 1 (`Ambience.Frame.calm`); nil before the first count leaves it.
+    /// Moves `engaged` and `heldBack` a step of `dt` by the last `fog` measured and how `calm`
+    /// the music is, 0 to 1 (`Ambience.Frame.calm`); nil before the first count leaves them.
     package mutating func heed(fog: Float?, calm: Float, dt: Float) {
         guard let fog else { return }
         let calm = min(max(calm, 0), 1)
         // Music that isn't calm asks for the whole floor whatever the fog.
         let over = fog - Self.fogAllowed * calm + (1 - calm)
         drive = min(max(drive + over * Self.fogRate * max(dt, 0), 0), 1)
+        let bound = Self.nearFog + (Self.fogAllowed - Self.nearFog) * calm
+        heldBack = min(max(heldBack + (fog - bound) * Self.nearFogRate * max(dt, 0), 0), 1)
+    }
+
+    /// The fill the floor frames the reach at for a look framed `nearer`, 0 to 1 (`FormBody`),
+    /// on music `calm`, 0 to 1: from the whole ball's `fill` toward `calmFill` by the calm, less
+    /// what the counted fog has taken back.
+    package func fill(nearer: Float, calm: Float) -> Float {
+        let near = min(max(nearer, 0), 1) * min(max(calm, 0), 1) * (1 - heldBack)
+        return Self.fill + (Self.calmFill - Self.fill) * near
     }
 
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from
@@ -91,7 +119,7 @@ package struct CameraFloor: Equatable {
     /// `distance`, raised toward the floor for the eased reach by `outside`, 0 to 1: how much
     /// the look keeps the camera outside the flock, times how much of the floor the measured
     /// fog brought in. The floor frames the reach at `fill` of the half height, by default
-    /// `Self.fill` (`FormBody` draws it a showing). Before the first count, `distance`.
+    /// `Self.fill` (`fill(nearer:calm:)`). Before the first count, `distance`.
     package func distance(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil
     ) -> Float {

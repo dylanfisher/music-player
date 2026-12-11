@@ -259,6 +259,8 @@ final class FlockRenderer {
     var eyeDistance: Float?
     /// The nearest the camera comes to the flock, by its reach as last counted.
     var cameraFloor = CameraFloor()
+    /// The form's body as drawn, eased to the director's (`FormBody.Follow`).
+    var body = FormBody.Follow()
     /// The values the next frame uses (ADR 0245), and the director's base.
     var tuning = TuningValues()
     /// The occupancy of the ribbons at the defaults, over which the light rises.

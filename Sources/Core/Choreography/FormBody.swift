@@ -8,10 +8,11 @@ import simd
 ///
 /// - The aim shifts the whole frame, every particle alike, so no part moves apart from the
 ///   rest: it drifts slowly within `reach`, through the center now and then, and keeps the
-///   form mostly in the frame.
-/// - Each showing of a look draws how much of the frame's half height the flock's reach takes
-///   at the floor, `fill`: at its least the whole ball, more often the flock running past the
-///   frame's top and bottom.
+///   form mostly in the frame. A new track's drift starts where the last one was, moving the
+///   same way, so the frame never jumps.
+/// - Each showing of a look draws how much nearer than the whole ball the floor frames the
+///   flock, `nearer`, 0 to 1; the camera floor turns it into a fill by how calm the music is
+///   and the fog it counts (`CameraFloor.fill(nearer:calm:)`).
 /// - Each showing draws how soft the flock's bound is, `softness`: hard is the rarer.
 ///
 /// Values in, values out; a track draws from a seed stream of its own.
@@ -21,12 +22,47 @@ package struct FormBody {
         /// Where the flock's center is shifted on the frame, in frame halves: x to the right, y
         /// up.
         package var aim = SIMD2<Float>.zero
-        /// The share of the frame's half height the flock's reach takes at the camera floor.
-        package var fill: Float = CameraFloor.fill
+        /// How much nearer than the whole ball the camera floor frames the flock, 0 to 1.
+        package var nearer: Float = 0
         /// How soft the flock's bound is, 0 for its hard wall to 1.
         package var softness: Float = 0
 
         package static let neutral = Frame()
+    }
+
+    /// The renderer's own copy of the frame, eased to the director's or, with the director off,
+    /// to the neutral frame, so turning the director on or off doesn't jump the picture: the
+    /// aim by a critically damped spring, which starts from rest, and the rest as a showing's.
+    package struct Follow: Equatable {
+        /// The spring's rate, a second: the aim's farthest, 0.45 frame halves, comes back to
+        /// the center at 0.17 frame halves a second at most, from rest, and settles within
+        /// 5 s; the drift, at 0.063 a second at most, is followed within 3%.
+        static let rate: Float = 1
+
+        package private(set) var shown: Frame
+        private var velocity = SIMD2<Float>.zero
+
+        package init(shown: Frame = .neutral) {
+            self.shown = shown
+        }
+
+        package mutating func step(toward target: Frame, dt: Float) -> Frame {
+            let dt = max(dt, 0)
+            // In steps no longer than a tenth of a second, so a long frame stays stable.
+            var left = dt
+            while left > 0 {
+                let h = min(left, 0.1)
+                let pull =
+                    Self.rate * Self.rate * (target.aim - shown.aim) - 2 * Self.rate * velocity
+                velocity += pull * h
+                shown.aim += velocity * h
+                left -= h
+            }
+            let showing = SongCues.share(dt, FormBody.showingSeconds)
+            shown.nearer += (target.nearer - shown.nearer) * showing
+            shown.softness += (target.softness - shown.softness) * showing
+            return shown
+        }
     }
 
     /// The farthest the aim takes the center, in frame halves, across and up. A ball framed
@@ -37,26 +73,30 @@ package struct FormBody {
     /// The drift's periods, in seconds, across and up, drawn once a track: two slow waves that
     /// don't repeat together, so the center is passed through, not rested in.
     static let periods: ClosedRange<Float> = 40...75
-    /// The fill a showing draws from, evenly. From about 1.15 the reach runs past the frame's
-    /// top and bottom, and the ball no longer reads whole; on calm music the owner preferred the
-    /// ambience floor's stills at 1.3 to 2.2 to the whole ball at 0.9 (2026-12-10).
-    package static let fills: ClosedRange<Float> = CameraFloor.fill...2
     /// A showing's bound is hard under this softness; softnesses are drawn evenly, so this is
     /// the share of showings with a hard edge.
     static let hardUnder: Float = 0.3
+    /// How much of a showing's softness the bound takes on music that isn't calm, rising to
+    /// all of it on calm music: a soft edge is a halo of thinning light, which on music that
+    /// isn't calm turned the frame to fog (frames of it over 0.2 on five corpus tracks: 86
+    /// before the body, 79 with the hard wall, 124 with the whole softness, 96 with this).
+    static let notCalmSoftness: Float = 0.4
 
-    /// How long the aim takes to ease to the drift, so a new track's drift, which starts
-    /// elsewhere, doesn't jump the frame; and how long a showing's fill and softness take, so
-    /// the camera glides to its distance and the bound changes as the flock can follow.
-    static let easeSeconds: Float = 3
+    /// The softness the bound takes of a showing's `softness` on music `calm`, 0 to 1.
+    package static func softness(_ softness: Float, calm: Float) -> Float {
+        softness * (notCalmSoftness + (1 - notCalmSoftness) * min(max(calm, 0), 1))
+    }
+
+    /// How long a showing's nearness and softness take, so the camera glides to its distance
+    /// and the bound changes as the flock can follow.
     static let showingSeconds: Float = 4
 
     private var random = SeededRandom(seed: 1)
     private var period = SIMD2<Float>(53, 67)
     private var phase = SIMD2<Float>.zero
     private var seconds: Float = 0
-    /// The showing's draws, and the frame shown, eased to them; the aim's from the center and
-    /// the fill's from the whole ball before the first track.
+    /// The showing's draws, and the frame shown: the aim on the drift, the rest eased to the
+    /// draws.
     private var drawn = Frame.neutral
     private var shown = Frame.neutral
 
@@ -64,22 +104,27 @@ package struct FormBody {
         reseed(seed)
     }
 
-    /// A new track: its drift's periods and where it starts, and the stream its showings draw
-    /// from.
+    /// A new track: its drift's periods, and the stream its showings draw from. The new waves
+    /// start where the aim is, each moving the way it was, so the frame doesn't jump.
     mutating func reseed(_ seed: UInt32) {
+        let turn = 2 * .pi * SIMD2(repeating: seconds) / period + phase
+        let moving = SIMD2(cos(turn.x), cos(turn.y))
         random = SeededRandom(seed: seed ^ 0x0276_B0D7)
         let span = Self.periods.upperBound - Self.periods.lowerBound
         period = SIMD2(
             Self.periods.lowerBound + span * random.next(),
             Self.periods.lowerBound + span * random.next())
-        phase = 2 * .pi * SIMD2(random.next(), random.next())
+        let at = simd_clamp(shown.aim / Self.reach, SIMD2(repeating: -1), SIMD2(repeating: 1))
+        func start(_ at: Float, _ moving: Float) -> Float {
+            moving >= 0 ? asin(at) : .pi - asin(at)
+        }
+        phase = SIMD2(start(at.x, moving.x), start(at.y, moving.y))
         seconds = 0
     }
 
-    /// A new showing of a look: its fill and its bound's softness.
+    /// A new showing of a look: how much nearer the floor frames it and its bound's softness.
     package mutating func draw() {
-        let fills = Self.fills
-        drawn.fill = fills.lowerBound + random.next() * (fills.upperBound - fills.lowerBound)
+        drawn.nearer = random.next()
         drawn.softness = random.next()
     }
 
@@ -93,9 +138,9 @@ package struct FormBody {
     package mutating func advance(dt: Float) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
-        shown.aim += (aim(at: seconds) - shown.aim) * SongCues.share(dt, Self.easeSeconds)
+        shown.aim = aim(at: seconds)
         let showing = SongCues.share(dt, Self.showingSeconds)
-        shown.fill += (drawn.fill - shown.fill) * showing
+        shown.nearer += (drawn.nearer - shown.nearer) * showing
         shown.softness += (drawn.softness - shown.softness) * showing
         return shown
     }

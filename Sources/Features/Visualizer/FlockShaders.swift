@@ -571,8 +571,13 @@ enum FlockShaders {
         };
 
         static Fold foldOf(float3 p, constant FlockUniforms &u) {
-            // The view-projection's first two rows are the camera's right and up, scaled.
+            // The view-projection's first two rows are the camera's right and up, scaled, once
+            // the aim's shift (`u.body.yz`) is taken off them.
             float4x4 m = u.viewProjection;
+            for (int i = 0; i < 3; i++) {
+                m[i][0] -= u.body.y * m[i][3];
+                m[i][1] -= u.body.z * m[i][3];
+            }
             float3 b = normalize(float3(m[0][0], m[1][0], m[2][0]));
             float3 c = normalize(float3(m[0][1], m[1][1], m[2][1]));
             float3 a = cross(b, c);

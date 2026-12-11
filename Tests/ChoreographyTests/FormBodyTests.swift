@@ -36,16 +36,20 @@ import simd
         var frames = 0
         var leastInFrame: Float = 1
         var largestStep: Float = 0
+        var largestTurn: Float = 0
         var farthest = SIMD2<Float>.zero
         var body = FormBody(seed: 1)
         var last = body.advance(dt: dt).aim
+        var lastStep = SIMD2<Float>.zero
         for seed in UInt32(1)...8 {
-            // A new track each 10 minutes: its drift starts elsewhere, and the aim eases there.
+            // A new track each 10 minutes: its drift starts where the last one was.
             body.reseed(seed)
             for _ in 0..<Int(600 / dt) {
                 let aim = body.advance(dt: dt).aim
                 farthest = simd_max(farthest, simd_abs(aim))
                 largestStep = max(largestStep, simd_length(aim - last))
+                if frames > 0 { largestTurn = max(largestTurn, simd_length(aim - last - lastStep)) }
+                lastStep = aim - last
                 last = aim
                 frames += 1
                 if simd_length(aim) <= 0.1 { centered += 1 }
@@ -60,17 +64,59 @@ import simd
         // The center is one place among others: passed through, not rested in.
         #expect(share > 0.01 && share < 0.1, "centered \(share) of the time")
         #expect(leastInFrame > 0.9, "at least \(leastInFrame) of the ball in the frame")
-        // Slow: at 30 fps under 0.008 frame halves a frame, a new track's ease included.
-        #expect(largestStep < 0.008, "\(largestStep) frame halves in a frame")
+        // Slow: at 30 fps no faster than the drift itself, 0.0023 frame halves a frame at
+        // most, a new track included, and its speed changes by under 0.0015 a frame there.
+        #expect(largestStep < 0.0025, "\(largestStep) frame halves in a frame")
+        #expect(largestTurn < 0.0015, "the step changed by \(largestTurn) in a frame")
     }
 
-    /// Over many showings the bound's edge is drawn from hard to soft, hard the rarer, and the
-    /// camera floor frames the flock whole on black in a minority of them; each showing's
-    /// values are eased to, never jumped to.
-    @Test func eachShowingDrawsAnEdgeAndAFillHardAndWholeTheRarer() {
+    /// With the director turned off, the renderer's copy of the body eases to the neutral
+    /// frame: the aim from rest, as slowly as the drift's own pace allows, and back on again.
+    @Test func turningTheDirectorOffEasesTheBodyOut() {
+        let far = FormBody.Frame(aim: FormBody.reach, nearer: 1, softness: 1)
+        var follow = FormBody.Follow(shown: far)
+        var last = far
+        var firstStep: Float?
+        var largestStep: Float = 0
+        var largestOther: Float = 0
+        for _ in 0..<(8 * 60) {
+            let shown = follow.step(toward: .neutral, dt: 1.0 / 60)
+            let step = simd_length(shown.aim - last.aim)
+            if firstStep == nil { firstStep = step }
+            largestStep = max(largestStep, step)
+            largestOther = max(
+                largestOther, abs(shown.nearer - last.nearer), abs(shown.softness - last.softness))
+            last = shown
+        }
+        #expect(firstStep! < 2e-4, "starts at \(firstStep!) a frame")
+        // Under 0.17 frame halves a second at 60 fps.
+        #expect(largestStep < 0.0029, "\(largestStep) frame halves in a frame")
+        #expect(largestOther < 0.005)
+        #expect(simd_length(last.aim) < 0.01 && last.nearer < 0.15 && last.softness < 0.15)
+    }
+
+    /// The fill the floor frames the flock at: the whole ball for a look not framed nearer and
+    /// on music that isn't calm, up to 2 of the half height on calm music, and back to the
+    /// whole ball while the count's fog stays over what's allowed.
+    @Test func theFillIsNearerOnCalmMusicAndGivesWayToFog() {
+        var floor = CameraFloor()
+        #expect(floor.fill(nearer: 0, calm: 1) == CameraFloor.fill)
+        #expect(floor.fill(nearer: 1, calm: 0) == CameraFloor.fill)
+        #expect(abs(floor.fill(nearer: 1, calm: 0.5) - 1.45) < 1e-5)
+        #expect(abs(floor.fill(nearer: 1, calm: 1) - 2) < 1e-5)
+        for _ in 0..<(3 * 60) { floor.heed(fog: 0.95, calm: 1, dt: 1.0 / 60) }
+        #expect(abs(floor.fill(nearer: 1, calm: 1) - CameraFloor.fill) < 1e-5)
+        for _ in 0..<(3 * 60) { floor.heed(fog: 0, calm: 1, dt: 1.0 / 60) }
+        #expect(abs(floor.fill(nearer: 1, calm: 1) - 2) < 1e-5)
+    }
+
+    /// Over many showings the bound's edge is drawn from hard to soft, hard the rarer, and how
+    /// much nearer the floor frames the flock from none to all; each showing's values are eased
+    /// to, never jumped to.
+    @Test func eachShowingDrawsAnEdgeAndANearnessHardTheRarer() {
         var body = FormBody(seed: 3)
         var softness: [Float] = []
-        var whole = 0
+        var nearer: [Float] = []
         let showings = 200
         var last = body.advance(dt: 1.0 / 60)
         var largestStep: Float = 0
@@ -84,15 +130,14 @@ import simd
                 last = frame
             }
             softness.append(frame.softness)
-            // Past about 1.15 the reach runs over the frame's top and bottom.
-            if frame.fill < 1.15 { whole += 1 }
+            nearer.append(frame.nearer)
         }
         let hard = softness.filter { $0 < FormBody.hardUnder }.count
         #expect(
             softness.min()! < 0.05 && softness.max()! > 0.95,
             "\(softness.min()!) to \(softness.max()!)")
         #expect(hard > showings / 5 && hard < 2 * showings / 5, "\(hard) hard of \(showings)")
-        #expect(whole > showings / 10 && whole < showings / 3, "\(whole) whole of \(showings)")
+        #expect(nearer.min()! < 0.05 && nearer.max()! > 0.95)
         #expect(largestStep < 0.005, "softness moved \(largestStep) in a frame")
     }
 }
