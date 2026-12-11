@@ -32,7 +32,7 @@ public struct SongSource {
 /// never runs on more than `longestRun` past the last report, so a stalled one can't carry it
 /// far; a report after a stall that lands within the time the stall held it back is taken
 /// up at once, not counted as a seek. The playing rate is taken as 1.
-struct PlayPosition {
+package struct PlayPosition {
     static let seekSeconds = 0.3
     static let catchUp = 0.5
     static let longestRun = 1.0
@@ -44,6 +44,8 @@ struct PlayPosition {
     private var reportedAt = 0.0
     /// How many reports were seeks since the first.
     private(set) var seeks = 0
+
+    package init() {}
 
     /// The app reported `seconds`, playing or paused, at `now`; nil, nothing loaded.
     mutating func report(_ seconds: Double?, playing: Bool, at now: Double) {
@@ -127,6 +129,9 @@ package final class SongFollower {
     package var failed: (String) -> Void = { _ in }
     /// Hears that the track playing started again as another item.
     package var restarted: () -> Void = {}
+    /// Hears each report the position takes, in order, so another `PlayPosition` fed them
+    /// runs the same (ADR 0278).
+    package var reported: (PlayReport) -> Void = { _ in }
 
     /// `clock` gives seconds on a steady clock, the one the frames are drawn by.
     package init(source: SongSource, clock: @escaping () -> Double) {
@@ -146,7 +151,7 @@ package final class SongFollower {
     private func startOver() {
         generation += 1
         item = nil
-        position.report(nil, playing: false, at: clock())
+        report(PlayReport(seconds: nil, playing: false, at: clock()))
     }
 
     private func fetchMap() {
@@ -196,13 +201,13 @@ package final class SongFollower {
                 self.take(reported)
             }
         }
-        return position.seconds(at: now).map { SongPosition(seconds: $0, seeks: position.seeks) }
+        return position.position(at: now)
     }
 
     /// Takes a report of the position, dropping one of another file.
     func take(_ reported: PlayedPosition?) {
         guard let reported else {
-            position.report(nil, playing: false, at: clock())
+            report(PlayReport(seconds: nil, playing: false, at: clock()))
             return
         }
         guard reported.url.path == path else { return }
@@ -212,6 +217,30 @@ package final class SongFollower {
             if map == nil, task == nil { fetchMap() }
         }
         item = reported.item
-        position.report(reported.seconds, playing: reported.isPlaying, at: clock())
+        report(PlayReport(seconds: reported.seconds, playing: reported.isPlaying, at: clock()))
+    }
+
+    private func report(_ report: PlayReport) {
+        position.take(report)
+        reported(report)
+    }
+}
+
+/// A report of the played position, at `at` on the frames' clock; nil seconds, nothing loaded.
+package struct PlayReport: Sendable, Equatable {
+    package var seconds: Double?
+    package var playing: Bool
+    package var at: Double
+}
+
+extension PlayPosition {
+    package mutating func take(_ report: PlayReport) {
+        self.report(report.seconds, playing: report.playing, at: report.at)
+    }
+
+    /// The position at `now` as the director takes it, nil before a report or with nothing
+    /// loaded.
+    package mutating func position(at now: Double) -> SongPosition? {
+        seconds(at: now).map { SongPosition(seconds: $0, seeks: seeks) }
     }
 }

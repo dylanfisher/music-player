@@ -3,8 +3,8 @@ import Playback
 
 /// The live analysis of whatever the app plays through now. The output can change while the
 /// window is open, so each read checks it is still the one analyzed and starts over on the new
-/// one, which turns the old one's tap off.
-@MainActor
+/// one, which turns the old one's tap off. One thread at a time uses it: the render queue's,
+/// or main's in the tests.
 final class FlockAudio {
     private let current: () -> (any PlayedAudio)?
     private var audio: (any PlayedAudio)?

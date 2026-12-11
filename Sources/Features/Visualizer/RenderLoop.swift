@@ -82,6 +82,9 @@ final class RenderLoop<Body: RenderBody>: @unchecked Sendable {
 
     /// Runs `work` on the body after everything asked for before it, and returns at once.
     func send(_ work: @escaping @Sendable (Body) -> Void) {
+        // On main, the main queue's frames have all run, so the work runs now, in order with
+        // `sync`'s.
+        if queue === DispatchQueue.main, Thread.isMainThread { return work(body) }
         queue.async { work(self.body) }
     }
 

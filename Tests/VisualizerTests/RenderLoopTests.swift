@@ -62,7 +62,8 @@ final class CountingBody: RenderBody, @unchecked Sendable {
     }
 
     func running(_ body: CountingBody) -> (RenderLoop<CountingBody>, TimerTicks) {
-        let loop = RenderLoop(body: body) { _ in }
+        // A queue of the test's own: the main queue is the window tests' too.
+        let loop = RenderLoop(body: body, queue: DispatchQueue(label: "RenderLoopTests")) { _ in }
         let ticks = TimerTicks(seconds: 0.002)
         loop.open()
         ticks.start { loop.tick() }

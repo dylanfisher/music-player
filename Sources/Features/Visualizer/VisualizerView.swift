@@ -2,6 +2,7 @@ import Analysis
 import AppKit
 import Choreography
 import MetalKit
+import Playback
 import QuartzCore
 
 /// The flock's view: an `MTKView` at the screen's top frame rate whose drawable is half float
@@ -11,10 +12,11 @@ import QuartzCore
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
 /// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
 /// owner heard the music change and U takes the last mark back (ADR 0274). A paused view still
-/// draws, with no step, so the panel's changes and
-/// a resize show.
+/// draws, with no step, so the panel's changes and a resize show. The frames are drawn off the
+/// main thread, paced by the display (ADR 0278); `MTKView` sets up the layer and sizes its
+/// drawables.
 @MainActor
-final class VisualizerView: MTKView, MTKViewDelegate {
+final class VisualizerView: MTKView {
     /// The keys it takes, without Command, Control or Option; Shift and Caps Lock don't matter.
     enum Key: String {
         case stats = "i"
@@ -30,9 +32,13 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case unmark = "u"
     }
 
-    private let renderer: FlockRenderer
-    private let audio: FlockAudio
-    /// The track playing, read each frame so the director hears of a new one.
+    /// The flock's frames, drawn on the render loop's queue (ADR 0278).
+    private let loop: RenderLoop<FlockFrames>
+    /// What asks for frames, in place of `MTKView`'s display link, which stays paused.
+    private let ticks: DisplayTicks
+    /// The played audio of the output in use now, read after each frame.
+    private let playedAudio: () -> (any PlayedAudio)?
+    /// The track playing, read after each frame so the director hears of a new one.
     private let track: () -> VisualizedTrack?
     /// The song's map and the played position, from the app, when it gives them.
     private let song: SongFollower?
@@ -40,59 +46,66 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// Where M appends the owner's marks; nil outside a development build or under `--home`,
     /// where M and U only say so (ADR 0274).
     private let marks: ListeningMarks?
-    /// The device's particle tier, which the Particles parameter's default stands for.
-    private let tier: Int
-    /// The particle count the renderer was last built for.
-    private var builtParticles: Int
-    /// A count the renderer couldn't be built for, so it isn't tried again each frame.
-    private var refusedParticles: Int?
-    private var shaping = AudioShaping()
-    /// The features the last frame followed, for the panel's meters.
-    private(set) var features = LiveFeatures.untapped
     private let gpuTimes = GPUTimes()
-    /// Called after each draw callback, for the panel's readouts.
+    private let gpuName: String
+    /// What the last frame reported.
+    private var report: FrameReport
+    /// What main last sent the frames, so it sends only changes.
+    private var sentTuning: TuningValues?
+    private var sentPaused: Bool?
+    private var sentTrack: VisualizedTrack??
+    private var sentOutput: (any PlayedAudio)??
+    private var sentHeadroom: CGFloat?
+    private var sentFramesPerSecond: Int?
+    /// The played position's reports since the last send.
+    private var positions: [PlayReport] = []
+    /// Called after each frame main hears of, for the panel's readouts.
     var frameDrawn: (Double) -> Void = { _ in }
     /// The T key.
     var togglePanel: () -> Void = {}
+    /// What the window shows and whether the stats line does; the frames keep their own.
     private(set) var model: VisualizerModel
     private let stats = NSTextField(labelWithString: "")
     /// The brightest value the screen shows now, 1 on SDR.
     private(set) var headroom: CGFloat = 1
     /// The frame the snapshot shows, over the Metal layer a window snapshot can't read.
     private var still: NSImageView?
-    /// What asks for frames, in place of `MTKView`'s display link, which stays paused.
-    private let ticks: DisplayTicks
-    private let loop: RenderLoop<ViewFrames>
 
     init(
-        renderer: FlockRenderer, audio: FlockAudio, track: @escaping () -> VisualizedTrack?,
-        song: SongSource? = nil, marks: ListeningMarks? = nil, tuning: TuningPanelModel,
-        tier: Int, ticks: DisplayTicks
+        renderer: FlockRenderer, playedAudio: @escaping () -> (any PlayedAudio)?,
+        track: @escaping () -> VisualizedTrack?, song: SongSource? = nil,
+        marks: ListeningMarks? = nil, tuning: TuningPanelModel, tier: Int, ticks: DisplayTicks
     ) {
         self.ticks = ticks
         self.marks = marks
-        self.renderer = renderer
-        self.audio = audio
+        self.playedAudio = playedAudio
         self.track = track
-        let follower = song.map { SongFollower(source: $0, clock: CACurrentMediaTime) }
-        follower?.mapped = { [weak renderer] map in renderer?.useMap(map) }
-        follower?.failed = { [weak renderer] problem in renderer?.note(problem) }
-        follower?.restarted = { [weak renderer] in renderer?.restartTrack() }
-        self.song = follower
         self.tuning = tuning
-        self.tier = tier
-        builtParticles = renderer.capacity
+        gpuName = renderer.device.name
         model = VisualizerModel(particles: renderer.capacity)
-        let frames = ViewFrames()
-        loop = RenderLoop(body: frames) { _ in }
-        super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), device: renderer.device)
-        delegate = self
+        let frames = FlockFrames(
+            renderer: renderer, tier: tier, tuning: tuning.effective, gpuTimes: gpuTimes
+        ) { problem in Task { @MainActor in tuning.reportProblem(problem) } }
+        report = frames.report
+        let device = renderer.device
+        let relay = ReportRelay()
+        loop = RenderLoop(body: frames) { relay.view?.took($0) }
+        let loop = loop
+        let follower = song.map { SongFollower(source: $0, clock: CACurrentMediaTime) }
+        follower?.mapped = { map in loop.send { $0.renderer.useMap(map) } }
+        follower?.failed = { problem in loop.send { $0.renderer.note(problem) } }
+        follower?.restarted = { loop.send { $0.renderer.restartTrack() } }
+        self.song = follower
+        super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), device: device)
+        follower?.reported = { [weak self] in self?.positions.append($0) }
+        relay.view = self
         colorPixelFormat = FlockRenderer.pixelFormat
         colorspace = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)
         (layer as? CAMetalLayer)?.wantsExtendedDynamicRangeContent = true
         clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         isPaused = true
         enableSetNeedsDisplay = false
+        if let layer = layer as? CAMetalLayer { loop.sync { $0.attach(layer) } }
         stats.font = .monospacedDigitSystemFont(
             ofSize: NSFont.smallSystemFontSize, weight: .regular)
         stats.textColor = .white
@@ -103,7 +116,6 @@ final class VisualizerView: MTKView, MTKViewDelegate {
             stats.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
             stats.topAnchor.constraint(equalTo: topAnchor, constant: 8),
         ])
-        frames.view = self
     }
 
     @available(*, unavailable)
@@ -141,10 +153,10 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case .defaults:
             tuning.showsDefaults = true
             tuning.changed()
-        case .shock: renderer.fire(.shock)
-        case .burst: renderer.fire(.burst)
-        case .comet: renderer.fire(.comet)
-        case .look: renderer.nextLook()
+        case .shock: loop.send { $0.renderer.fire(.shock) }
+        case .burst: loop.send { $0.renderer.fire(.burst) }
+        case .comet: loop.send { $0.renderer.fire(.comet) }
+        case .look: loop.send { $0.renderer.nextLook() }
         case .mark: mark()
         case .unmark: unmark()
         }
@@ -154,10 +166,10 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// mark and unmark pressed before it; the director's log says what was marked, or why
     /// nothing was.
     private func mark() {
-        guard let marks else { return renderer.note(Self.noMarks) }
+        guard let marks else { return note(Self.noMarks) }
         guard let playing = track(), let seconds = song?.position(at: CACurrentMediaTime())?.seconds
         else {
-            renderer.note("no mark: nothing is playing at a known position")
+            note("no mark: nothing is playing at a known position")
             return
         }
         marks.mark(
@@ -168,13 +180,13 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                 case .success: String(format: "marked %.1f s into %@", seconds, playing.title)
                 case .failure(let error): "couldn't mark: \(error)"
                 }
-            Task { @MainActor [self] in self?.renderer.note(note) }
+            Task { @MainActor [self] in self?.note(note) }
         }
     }
 
     /// Takes back the last mark, after every mark and unmark pressed before it.
     private func unmark() {
-        guard let marks else { return renderer.note(Self.noMarks) }
+        guard let marks else { return note(Self.noMarks) }
         marks.undo { [weak self] result in
             let note =
                 switch result {
@@ -183,8 +195,13 @@ final class VisualizerView: MTKView, MTKViewDelegate {
                         format: "took back the mark %.1f s into %@", mark.seconds, mark.title)
                 case .failure(let error): "couldn't take back a mark: \(error)"
                 }
-            Task { @MainActor [self] in self?.renderer.note(note) }
+            Task { @MainActor [self] in self?.note(note) }
         }
+    }
+
+    /// Writes `text` to the director's log.
+    private func note(_ text: String) {
+        loop.send { $0.renderer.note(text) }
     }
 
     static let noMarks = "no mark: marks are kept only in a development build, not under --home"
@@ -231,24 +248,33 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         showStats(now: CACurrentMediaTime())
     }
 
-    /// Tells the model what the window shows, and starts or stops drawing and tapping to match.
+    /// Tells the frames what the window shows, and starts or stops drawing and tapping to
+    /// match. Opening and closing wait for the frames' queue, so the tap is on or off on
+    /// return and, once closed, no frame touches the renderer or the layer again.
     func update(open: Bool, visible: Bool, miniaturized: Bool) {
+        let wasTapping = model.isTapping
         model.isOpen = open
         model.isVisible = visible
         model.isMiniaturized = miniaturized
-        audio.isTapping = model.isTapping
+        if !model.isDrawing {
+            loop.close()
+            ticks.stop()
+        }
+        feed()
+        if model.isTapping != wasTapping {
+            loop.sync { $0.window(open: open, visible: visible, miniaturized: miniaturized) }
+        } else {
+            loop.send { $0.window(open: open, visible: visible, miniaturized: miniaturized) }
+        }
         if model.isDrawing {
             loop.open()
             let loop = loop
             ticks.start { loop.tick() }
-        } else {
-            loop.close()
-            ticks.stop()
         }
     }
 
     /// Reads the screen's frame rate and headroom again, after the window moved to another
-    /// screen or a screen's settings changed.
+    /// screen or a screen's settings changed, and ticks at its refresh.
     func screenChanged() {
         guard let screen = window?.screen else { return }
         if let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
@@ -260,151 +286,107 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         headroom = screen.maximumExtendedDynamicRangeColorComponentValue
     }
 
-    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
+    /// After each frame main hears of: shows the stats line and the panel's readouts, and sends
+    /// the next frames what changed.
+    fileprivate func took(_ report: FrameReport) {
+        self.report = report
+        showStats(now: report.now)
+        frameDrawn(report.now)
+        feed()
+    }
 
-    func draw(in view: MTKView) {
-        let now = CACurrentMediaTime()
-        // The headroom follows the screen's brightness, so it's read each frame; it's a
+    /// Sends the frames, as one batch, what changed of what they read from main.
+    private func feed() {
+        var inputs = FrameInputs()
+        // The headroom follows the screen's brightness, so it's read after each frame; it's a
         // property read.
         if let screen = window?.screen {
             headroom = screen.maximumExtendedDynamicRangeColorComponentValue
         }
-        defer { frameDrawn(now) }
+        if headroom != sentHeadroom {
+            sentHeadroom = headroom
+            inputs.headroom = Float(headroom)
+        }
+        if preferredFramesPerSecond != sentFramesPerSecond {
+            sentFramesPerSecond = preferredFramesPerSecond
+            inputs.framesPerSecond = preferredFramesPerSecond
+        }
         let values = tuning.effective
-        applyParticles(values)
-        renderer.tuning = values
-        model.isPaused = tuning.isPaused
-        if tuning.takeStep() { model.stepOnce() }
-        let nominal = nominalSeconds
-        // The analysis reads what has played each frame, paused or not, so it doesn't fall
-        // behind.
-        let live = audio.features(now: now)
+        if values != sentTuning {
+            sentTuning = values
+            inputs.tuning = values
+        }
+        if tuning.isPaused != sentPaused {
+            sentPaused = tuning.isPaused
+            inputs.isPaused = tuning.isPaused
+        }
+        inputs.step = tuning.takeStep()
         let playing = track()
-        renderer.follow(track: playing, seed: Director.seed(playing, at: Date()))
+        if sentTrack != .some(playing) {
+            sentTrack = .some(playing)
+            inputs.track = FrameInputs.Track(
+                track: playing, seed: Director.seed(playing, at: Date()))
+        }
+        let audio = playedAudio()
+        if sentOutput.map({ $0 !== audio }) ?? true {
+            sentOutput = .some(audio)
+            inputs.output = FrameInputs.Output(audio: audio)
+        }
+        // A new track restarts the position, whose report goes with the track's change.
         song?.follow(path: playing?.path)
-        renderer.songPosition = song?.position(at: now)
-        // Paused with no step asked for, the frame is drawn again with a step of zero, so the
-        // panel's changes and a resize still show.
-        let dt =
-            model.step(
-                now: now, nominal: nominal,
-                timestep: values.choice(.timestep, as: TimestepMode.self),
-                halving: values.isOn(.halving)) ?? 0
-        if model.particles != renderer.particleCount { renderer.draw(count: model.particles) }
-        model.observe(sample: gpuTimes.sample, nominal: nominal, now: now)
-        renderer.splatThinning = model.scale.splatThinning
-        model.drawNote = renderer.tileNote
-        features = shaping.features(
-            live: live, mode: values.choice(.audio, as: AudioMode.self),
-            smoothingSeconds: values[.audioSmoothing], dt: Double(dt))
-        guard let drawable = currentDrawable, let commands = renderer.makeCommandBuffer() else {
-            return
-        }
-        renderer.encodeFrame(
-            into: drawable.texture, features: features, dt: dt, headroom: Float(headroom),
-            on: commands)
-        commands.present(drawable)
-        let times = gpuTimes
-        commands.addCompletedHandler { done in
-            times.record(done.gpuEndTime - done.gpuStartTime, at: CACurrentMediaTime())
-        }
-        commands.commit()
-        showStats(now: now)
+        _ = song?.position(at: CACurrentMediaTime())
+        inputs.positions = positions
+        positions = []
+        guard !inputs.isEmpty else { return }
+        let sent = inputs
+        loop.send { $0.take(sent) }
     }
 
     private var nominalSeconds: Double { 1 / Double(max(preferredFramesPerSecond, 1)) }
 
-    /// Builds the particles again when the Particles parameter asks for another count.
-    private func applyParticles(_ values: TuningValues) {
-        let wanted = values.particles(tier: tier)
-        guard wanted != builtParticles else {
-            refusedParticles = nil
-            model.refused = nil
-            return
-        }
-        guard wanted != refusedParticles else { return }
-        do {
-            try renderer.rebuild(capacity: wanted)
-            builtParticles = wanted
-            refusedParticles = nil
-            model.restartParticles(at: wanted)
-            model.refused = nil
-        } catch {
-            refusedParticles = wanted
-            model.refused = wanted
-            tuning.reportProblem("Couldn't make \(wanted.formatted()) particles: \(error)")
-        }
-    }
+    /// The frames' statistics as of the last frame, for the panel's chart.
+    var frames: FrameStats { report.model.frames }
+
+    /// The features the last frame followed, for the panel's meters.
+    var features: LiveFeatures { report.features }
 
     /// What the director has done, for the panel's log.
-    var directorLog: DirectorLog { renderer.director.log }
+    var directorLog: DirectorLog { report.directorLog }
 
     /// What the director gave the last frame, nil with it off, for the panel's live values.
-    var direction: Direction? { renderer.direction }
+    var direction: Direction? { report.direction }
 
     /// What the tuning panel's top shows now.
     func readouts() -> TuningReadouts {
         let drawable = drawableSize
+        let frames = report.model
         return TuningReadouts(
-            frames: model.frames.summary(now: CACurrentMediaTime()),
+            frames: frames.frames.summary(now: CACurrentMediaTime()),
             nominalSeconds: nominalSeconds, gpuSeconds: gpuTimes.seconds,
-            particles: renderer.particleCount, particleNote: model.particleNote,
-            sceneSize: renderer.sceneSize.map {
-                TuningReadouts.Size(width: $0.width, height: $0.height)
-            },
+            particles: report.particles, particleNote: frames.particleNote,
+            sceneSize: report.sceneSize,
             drawableSize: TuningReadouts.Size(
                 width: Int(drawable.width), height: Int(drawable.height)),
             headroom: Double(headroom),
             timestep: tuning.effective.choice(.timestep, as: TimestepMode.self),
-            stepSeconds: Double(model.lastStep), features: features,
-            occupancy: renderer.occupancy.map(Double.init),
-            director: tuning.effective.isOn(.director) ? renderer.director.readout : nil,
-            gpuName: renderer.device.name,
+            stepSeconds: Double(frames.lastStep), features: report.features,
+            occupancy: report.occupancy, director: report.directorReadout, gpuName: gpuName,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
     }
 
     private func showStats(now: Double) {
-        guard
-            let line = model.statsLine(now: now, headroom: Double(headroom))
-        else { return }
-        stats.stringValue = line
+        guard model.statsDue(now: now) else { return }
+        stats.stringValue = report.model.statsText(headroom: Double(headroom))
     }
 
     /// Steps the flock `steps` frames at 60 a second without drawing, then shows one frame,
     /// mapped for SDR, as a still over the view, for `--snapshot-of visualizer`.
     func showStill(afterSteps steps: Int) throws {
-        let values = tuning.effective
-        applyParticles(values)
-        renderer.tuning = values
-        guard let commands = renderer.makeCommandBuffer() else {
-            throw VisualizerError(description: "The GPU couldn't step the flock.")
-        }
-        for _ in 0..<steps {
-            renderer.encodeStep(
-                features: audio.features(now: CACurrentMediaTime()), dt: 1.0 / 60, on: commands)
-        }
+        feed()
         let size = convertToBacking(bounds).size
         let width = max(Int(size.width), 1)
         let height = max(Int(size.height), 1)
-        let target = try renderer.makeTarget(width: width, height: height)
-        renderer.encodeFrame(
-            into: target, features: audio.features(now: CACurrentMediaTime()), dt: 1.0 / 60,
-            headroom: 1, on: commands)
-        commands.commit()
-        var pixels = try renderer.pixels(of: target)
-        let image = try pixels.withUnsafeMutableBytes { bytes -> CGImage in
-            guard
-                let space = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3),
-                let context = CGContext(
-                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 32,
-                    bytesPerRow: width * 16, space: space,
-                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-                        | CGBitmapInfo.floatComponents.rawValue
-                        | CGBitmapInfo.byteOrder32Little.rawValue),
-                let made = context.makeImage()
-            else { throw VisualizerError(description: "Couldn't make the still.") }
-            return made
-        }
+        let image = try loop.sync { try $0.still(afterSteps: steps, width: width, height: height) }
         let view = still ?? NSImageView()
         view.image = NSImage(cgImage: image, size: bounds.size)
         view.imageScaling = .scaleAxesIndependently
@@ -415,13 +397,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     }
 }
 
-/// Draws the view's frame on the main thread, for its ticks.
-private final class ViewFrames: RenderBody {
+/// Hands the frames' reports to the view, which is made after its loop.
+@MainActor
+private final class ReportRelay {
     weak var view: VisualizerView?
-
-    func frame() -> Void? {
-        let view = view
-        MainActor.assumeIsolated { view?.draw() }
-        return nil
-    }
 }

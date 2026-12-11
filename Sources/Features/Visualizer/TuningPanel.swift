@@ -256,7 +256,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         }
         if showsChart {
             chart.show(
-                view.model.frames, nominal: 1 / Double(max(view.preferredFramesPerSecond, 1)))
+                view.frames, nominal: 1 / Double(max(view.preferredFramesPerSecond, 1)))
             meters.show(view.features)
         }
     }

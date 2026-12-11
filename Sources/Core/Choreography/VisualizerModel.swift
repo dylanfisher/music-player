@@ -38,7 +38,7 @@ package struct VisualizerModel {
     private var lastFrame: Double?
     private var lastStats: Double?
     /// The average interval between frames.
-    package private(set) var frameSeconds: Double?
+    private(set) var frameSeconds: Double?
     /// The timestep `TimestepMode.smoothed` gives.
     private var smoothedSeconds: Double?
     /// The intervals between the last frames, for the tuning panel.
@@ -140,18 +140,29 @@ package struct VisualizerModel {
     }
 
     /// The stats line, when it's shown and due to change at `now`.
-    package mutating func statsLine(now: Double, headroom: Double) -> String? {
-        guard showsStats else { return nil }
-        if let lastStats, now - lastStats < Self.statsSeconds { return nil }
+    mutating func statsLine(now: Double, headroom: Double) -> String? {
+        statsDue(now: now) ? statsText(headroom: headroom) : nil
+    }
+
+    /// Whether the stats line is shown and due to change at `now`; when it is, it's due next
+    /// `statsSeconds` later.
+    package mutating func statsDue(now: Double) -> Bool {
+        guard showsStats else { return false }
+        if let lastStats, now - lastStats < Self.statsSeconds { return false }
         lastStats = now
-        return Self.statsLine(
+        return true
+    }
+
+    /// The stats line for the frames so far.
+    package func statsText(headroom: Double) -> String {
+        Self.statsLine(
             frameSeconds: frameSeconds, particles: particles, note: particleNote,
             headroom: headroom,
             scaled: [scale.note, drawNote].compactMap { $0 }.joined(separator: "  "))
     }
 
     /// `scaled` says what the flock gave up for the frames' time, nil for nothing.
-    package static func statsLine(
+    static func statsLine(
         frameSeconds: Double?, particles: Int, note: String?, headroom: Double,
         scaled: String? = nil
     ) -> String {
