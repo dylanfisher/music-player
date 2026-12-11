@@ -1,6 +1,13 @@
 import Foundation
+import Testing
 
 @testable import Analysis
+
+/// The trackers' suites (ADR 0261), one test at a time. Each test synthesizes and analyzes
+/// many seconds of audio without awaiting, so it holds one of the threads Swift Testing's
+/// tests share until it ends; side by side they held them for two minutes, and the target's
+/// async tests, `LibraryAnalysisTests` and `StagedOriginTests`, missed their deadlines.
+@Suite(.serialized) struct TrackerTests {}
 
 /// Generated tones for the trackers' tests (ADR 0261), mono at `rateHz`: band-limited
 /// sawtooths, a resonant filter, and the live analyzer run over them a hop at a time.
@@ -65,6 +72,19 @@ enum TrackerAudio {
             return Float(low)
         }
     }
+
+    /// The first `seconds` of `samples`: the same as making them `seconds` long, since each
+    /// generator here runs from the first sample on.
+    static func first(_ seconds: Double, of samples: [Float]) -> [Float] {
+        Array(samples.prefix(Int(seconds * rateHz)))
+    }
+
+    /// A held A major chord of three sawtooths, A3, C♯4 and E4, for 20 s: made once, for the
+    /// melody's and the riff's tests.
+    static let heldChord = mix(
+        saw(seconds: 20, gain: 0.15) { _ in hz(57) },
+        saw(seconds: 20, gain: 0.15) { _ in hz(61) },
+        saw(seconds: 20, gain: 0.15) { _ in hz(64) })
 
     /// The sum of `parts`, as long as the longest.
     static func mix(_ parts: [Float]...) -> [Float] {
