@@ -488,3 +488,6 @@ per-hop loop. The director's use of the deep map is part 99v's part 2.
 - The map's beats, sections and character do not move: over the corpus the first part is
   byte for byte the same as before this part, four-on-the-floor tracks (08, 10, 17, 24, 25,
   26) included. Only the deep map's bars can sit at the double of `beats`.
+- A stored map's key holds `SongMapStore.analysisRevision`, bumped by hand in the commit of
+  any change to the analysis that changes a map's values, so maps of an older revision are
+  never found and age out under the store's trim.

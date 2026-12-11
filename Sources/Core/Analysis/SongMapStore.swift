@@ -13,17 +13,25 @@ private let logger = moduleLogger()
 public final class SongMapStore: Sendable {
     /// About 800 maps of ten minutes.
     static let capacityBytes = 20_000_000
+    /// The revision of the analysis that makes the maps. Bump it whenever a change to the
+    /// analysis changes a map's values: it is part of every key, so maps made by an older
+    /// revision are never found and age out under the trim.
+    static let analysisRevision = 1
     /// Bytes written between trims.
     static let trimEveryBytes = capacityBytes / 10
 
     private let folder: CacheFolder
+    private let revision: Int
     var directory: URL { folder.directory }
 
     public convenience init(directory: URL) {
-        self.init(directory: directory, capacityBytes: Self.capacityBytes)
+        self.init(
+            directory: directory, capacityBytes: Self.capacityBytes,
+            revision: Self.analysisRevision)
     }
 
-    init(directory: URL, capacityBytes: Int) {
+    init(directory: URL, capacityBytes: Int, revision: Int) {
+        self.revision = revision
         folder = CacheFolder(
             directory: directory, noun: "song map", capacityBytes: capacityBytes,
             trimEveryBytes: Self.trimEveryBytes, report: { logger.error("\($0)") })
@@ -31,7 +39,7 @@ public final class SongMapStore: Sendable {
 
     /// The stored map of `path`, made from the file as `stamp` describes it, or nil.
     func map(path: String, stamp: FileStamp) -> SongMap? {
-        let key = Self.key(path: path, stamp: stamp)
+        let key = key(path: path, stamp: stamp)
         guard let bytes = folder.data(key) else { return nil }
         do {
             let map = try PropertyListDecoder().decode(SongMap.self, from: bytes)
@@ -52,7 +60,7 @@ public final class SongMapStore: Sendable {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         do {
-            folder.store(try encoder.encode(map), Self.key(path: path, stamp: stamp), of: path)
+            folder.store(try encoder.encode(map), key(path: path, stamp: stamp), of: path)
         } catch {
             folder.fail("can't encode the song map of \(path): \(error)")
         }
@@ -64,10 +72,10 @@ public final class SongMapStore: Sendable {
 
     /// The file for one map, named by a hash of the path and the file's stamp.
     func fileURL(path: String, stamp: FileStamp) -> URL {
-        folder.fileURL(Self.key(path: path, stamp: stamp))
+        folder.fileURL(key(path: path, stamp: stamp))
     }
 
-    private static func key(path: String, stamp: FileStamp) -> [String] {
-        [path, "\(stamp.sizeBytes)", "\(stamp.modifiedSeconds.bitPattern)"]
+    private func key(path: String, stamp: FileStamp) -> [String] {
+        ["\(revision)", path, "\(stamp.sizeBytes)", "\(stamp.modifiedSeconds.bitPattern)"]
     }
 }
