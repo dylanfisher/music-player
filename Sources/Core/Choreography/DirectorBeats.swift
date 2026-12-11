@@ -145,8 +145,10 @@ extension Director {
             }
         } else if moment.began && count % Self.barBeats == 0 && !isIdle
             && drive >= Self.quietIntensity
-            && !macro.isActive
+            && (!macro.isActive || macro.isCompressing)
         {
+            // A drop's compression holds the flock through the drop's hardest bars: their
+            // accents still land, though its phrase events and new looks wait.
             direction.shock = base.float(.barAccent) * (1 - traits.calm)
             accent = 1
             event = event ?? .bar

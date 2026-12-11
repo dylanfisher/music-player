@@ -229,20 +229,22 @@ import Testing
         var formation: Formation { look.formation }
         var progress: Float
         var macro: Float
+        /// The bar accent's shock this step.
+        var shock: Float
     }
 
-    /// `map`'s largest drop at 10 s, played from 2 s before it with the first seed from 1 that
-    /// gives it `move`, a frame each from its burst to 3 bars after.
-    static func played(_ move: DropMove, _ map: SongMap = map(before: .breakdown)) throws
-        -> [After]
-    {
+    /// `map`'s largest drop at 10 s, played from `lead` seconds before it with the first seed
+    /// from 1 that gives it `move`, a frame each from its burst to 3 bars after.
+    static func played(
+        _ move: DropMove, _ map: SongMap = map(before: .breakdown), lead: Double = 2
+    ) throws -> [After] {
         let fps = 20.0
         for seed in 1...30 as ClosedRange<UInt32> {
-            var director = DirectorPhraseTests.director(map, seed: seed, at: 8)
+            var director = DirectorPhraseTests.director(map, seed: seed, at: 10 - lead)
             var frames: [After] = []
             var burst: Double?
-            for index in 1...Int((2 + 12 * beat + 1) * fps) {
-                let time = 8 + Double(index) / fps
+            for index in 1...Int((lead + 12 * beat + 1) * fps) {
+                let time = 10 - lead + Double(index) / fps
                 let direction = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                     base: TuningValues(), position: time)
@@ -255,7 +257,8 @@ import Testing
                     After(
                         since: time - burst, takeover: direction.look.shape.takeover,
                         look: director.looks.look,
-                        progress: director.looks.progress, macro: direction.macro.weight))
+                        progress: director.looks.progress, macro: direction.macro.weight,
+                        shock: direction.shock))
             }
             if !frames.isEmpty { return frames }
         }
@@ -360,6 +363,13 @@ import Testing
             moves.append(director.dropMoves.last)
         }
         #expect(!moves.contains(.compress), "\(moves)")
+    }
+
+    /// The bars' accents land through a compression's hold, the drop's hardest bars. Played
+    /// from 6 s before the drop, so the director's drive is up to the accents' by then.
+    @Test func aCompressionKeepsTheBarAccents() throws {
+        let held = try Self.played(.compress, lead: 6).filter { $0.macro >= 0.9 }
+        #expect(held.contains { $0.shock > 0 })
     }
 
     /// Before the deep map, every drop takes over and so gets a move, not the zoom alone over
