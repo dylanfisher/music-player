@@ -410,7 +410,7 @@ extension Formation {
         case .torusKnot, .mobius, .tunnel, .cymatics, .waveTerrain, .landscape, .attractor,
             .nova, .fountain, .subFlocks:
             nil
-        case .director, .ribbons, .field, .vortex, .shells, .mirror, .takeover: nil
+        case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
 }

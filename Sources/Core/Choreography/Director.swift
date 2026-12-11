@@ -34,7 +34,7 @@ package struct Director {
     /// The rare macro-events, where the flock gathers into one shape and lets go, and the
     /// swarm's physics by the kind of part (ADR 0259).
     package private(set) var macro = MacroEvents(seed: 1)
-    private var swarm = SwarmPhysics()
+    var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
@@ -872,6 +872,7 @@ package struct Director {
                 depth: base.float(.driftDepth), calm: shown.calm, hardness: shown.hardness,
                 drive: drive, isBreakdown: cues.isBreakdown, build: build.value,
                 sectionKind: outlook?.kind))
+        looks.cells.apply(to: &direction)
         let gesturalPassage =
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
         direction.ambience = ambience.step(

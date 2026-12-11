@@ -11,6 +11,9 @@ package enum Formation: String, TuneChoice {
     case helix, torusKnot, galaxy, sphere, torus, mobius, tunnel
     /// Its audio-reactive ones (ADR 0260, wave 2), each through `ShapeMix` too.
     case cymatics, waveTerrain, landscape, attractor, nova, fountain, subFlocks
+    /// The free flock's own dense cells streaming off with tails, from the conditions its
+    /// shape sets (ADR 0275).
+    case cells
 
     package var label: String {
         switch self {
@@ -42,6 +45,8 @@ package enum Formation: String, TuneChoice {
     /// attractor, whose flow doesn't fill its figure, and the nova, whose bursts spread a hard
     /// track's flock past the occupancy it keeps.
     static let awaitingOrganicPass: Set<Formation> = [.attractor, .nova]
+    /// The free ones: no shape and no force of their own (ADR 0275).
+    package static let free: Set<Formation> = [.ribbons, .field, .vortex, .shells, .cells]
 }
 
 /// How the particles are colored (ADR 0248).
@@ -181,6 +186,8 @@ package struct LookShape: Equatable {
     package var push: Float = 0
     package var above: Float = 0
     package var framing = CameraFraming.neutral
+    /// The cells look's share, whose conditions `CellsLook` lays over the frame (ADR 0275).
+    package var cells: Float = 0
 
     package static func of(_ look: Look) -> LookShape {
         var shape = LookShape()
@@ -274,6 +281,10 @@ package struct LookShape: Equatable {
             shape.spread = 0.4
             shape.attraction = 0.8
             shape.flow = 0.6
+        case .cells:
+            shape.spread = 0.2
+            shape.flow = 0.6
+            shape.cells = 1
         }
         shape.shapes = ShapeMix(look.formation.shapeKind, variant: look.formation.defaultVariant)
         shape.framing = look.formation.cameraFraming
@@ -301,7 +312,7 @@ package struct LookShape: Equatable {
             exponent: mix(exponent, other.exponent), inside: mix(inside, other.inside),
             within: mix(within, other.within), push: mix(push, other.push),
             above: mix(above, other.above),
-            framing: framing.mixed(with: other.framing, share))
+            framing: framing.mixed(with: other.framing, share), cells: mix(cells, other.cells))
     }
 
     /// Whether any formation that needs the geometry's axis is in it.

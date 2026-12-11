@@ -141,7 +141,7 @@ extension Formation {
         case .fountain: .fountain
         case .subFlocks: .subFlocks
         case .director, .ribbons, .field, .vortex, .shells, .sheets, .lattice, .mirror, .rings,
-            .columns, .takeover:
+            .columns, .takeover, .cells:
             .none
         }
     }

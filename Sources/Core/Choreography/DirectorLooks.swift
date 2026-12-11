@@ -11,6 +11,7 @@ extension Director {
         var draws = random
         next.ambient = ambience.variety
         next.measured = character.isMeasured
+        next.mood = swarm.frame.mood
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), random: &draws)

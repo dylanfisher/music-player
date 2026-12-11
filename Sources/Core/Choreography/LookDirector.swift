@@ -43,6 +43,9 @@ package struct LookDirector {
     static let hardLooks: Float = 0.6
     /// The share of a burst's new looks that are takeovers where drops matter fully.
     static let burstTakeover: Float = 0.6
+    /// What the cells look's weight is multiplied by in a calm part or a breakdown, where its
+    /// slow streaming cells belong most (ADR 0275).
+    static let calmCells: Float = 3
 
     package private(set) var look = Look.start
     private var lastFormation = Formation.ribbons
@@ -63,6 +66,10 @@ package struct LookDirector {
     /// Whether the track's character is measured yet: until it is, no hard formation or
     /// palette, which the neutral guess's low calm would let a calm track open on.
     package var measured = true
+    /// The swarm's mood when the look changes, which the cells look's weight follows.
+    package var mood = SwarmPhysics.Mood.main
+    /// The cells look's conditions, drawn as each of its showings starts (ADR 0275).
+    package private(set) var cells = CellsLook()
 
     /// The shape now, partway through a change.
     package var shape: LookShape {
@@ -80,6 +87,7 @@ package struct LookDirector {
     package mutating func step(dt: Float, fastest: Float? = nil) {
         let time = fastest.map { min(seconds, $0) } ?? seconds
         progress = min(progress + dt / max(time, 1e-3), 1)
+        cells.step(dt: dt, toward: shape.cells)
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {
@@ -118,6 +126,16 @@ package struct LookDirector {
     ) -> Look {
         let now = shape
         let ambient = self.ambient
+        let mood = self.mood
+        let was = look.formation
+        /// A formation from `choices`, weighted by the track, the ambience and the mood.
+        func pickFormation(_ choices: [Formation], avoiding: [Formation]) -> Formation {
+            func weight(_ formation: Formation) -> Float {
+                Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
+                    * unmeasured(formation) * Self.moodWeight(formation, mood)
+            }
+            return Self.pick(choices, avoiding: avoiding, random: &random, weight: weight)
+        }
         // A palette still easing keeps the one it eases to, so no color jumps.
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
         fromShape = now
@@ -135,20 +153,14 @@ package struct LookDirector {
                 next.orbs = pickOrbs(traits, &random)
             }
         case .drift where look.formation == .takeover, .gather:
-            next.formation = Self.pick(
-                Formation.framing, avoiding: [look.formation, lastFormation] + avoided,
-                random: &random
-            ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0) }
+            next.formation = pickFormation(
+                Formation.framing, avoiding: [look.formation, lastFormation] + avoided)
             next.camera = .orbit
         case .drift:
             switch Int(random.next() * 6) {
             case 0, 1:
-                next.formation = Self.pick(
-                    Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
-                    random: &random
-                ) {
-                    Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0)
-                }
+                next.formation = pickFormation(
+                    Formation.picks, avoiding: [look.formation, lastFormation] + avoided)
             case 2: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
             case 3: next.camera = pickCamera(traits, &random)
             case 4: next.law = pickLaw(traits, &random)
@@ -165,13 +177,9 @@ package struct LookDirector {
             next.formation =
                 takeover
                 ? .takeover
-                : Self.pick(
+                : pickFormation(
                     Formation.picks,
-                    avoiding: [look.formation, lastFormation] + avoided + trackAvoid,
-                    random: &random
-                ) {
-                    Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0)
-                }
+                    avoiding: [look.formation, lastFormation] + avoided + trackAvoid)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)
@@ -201,6 +209,9 @@ package struct LookDirector {
                 turns: random.next() < 0.4 ? 3 + min(Int(random.next() * 4), 3) : 0,
                 spacing: 0.2 + 0.1 * random.next())
             if geometry.turns > 0 { geometry.planes = 0 }
+        }
+        if look.formation == .cells && was != .cells {
+            cells.draw(&random, jump: cells.presence == 0)
         }
         progress = 0
         self.seconds = seconds
@@ -281,7 +292,14 @@ package struct LookDirector {
         case .nova: 0.2 + 0.8 * t.drops + 0.3 * t.hardness
         case .fountain: 0.3 + 0.4 * t.pace
         case .subFlocks: 0.3 + 0.7 * t.hardness
+        // Any music, and more in a calm part or a breakdown (`moodWeight`).
+        case .cells: 0.5 + 0.3 * t.calm
         }
+    }
+
+    /// What `formation`'s weight is multiplied by in `mood`.
+    static func moodWeight(_ formation: Formation, _ mood: SwarmPhysics.Mood) -> Float {
+        formation == .cells && (mood == .calm || mood == .breakdown) ? calmCells : 1
     }
 
     package static func weight(_ palette: Palette, _ t: TrackCharacter.Traits) -> Float {

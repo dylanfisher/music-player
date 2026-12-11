@@ -467,7 +467,8 @@ extension Tune {
                 + "the live spectrum as a landscape, a strange attractor the intensity speeds, "
                 + "a nova that bursts on the kick and falls back, rain or a fountain as dense as "
                 + "the onsets, or three to six sub-flocks, as many as the arrangement is busy, "
-                + "that chase and merge."
+                + "that chase and merge, or cells: dense clumps of the flock streaming off with "
+                + "tails."
         case .palette:
             "How the particles are colored: Director picks, or fix the orbs' hues, black and "
                 + "white with a few saturated streaks, tracer fire, two hues, embers or a hue "

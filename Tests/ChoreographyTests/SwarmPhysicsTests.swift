@@ -157,9 +157,13 @@ import simd
 
     /// With the director on and a map, the frame follows the section: the main part's noise
     /// near the transition, the breakdown's past it, and the build's under it. This track is
-    /// hard, 0.9, and keeps all of it: its noise circles, but for the breakdown's.
+    /// hard, 0.9, and keeps all of it: its noise circles, but for the breakdown's. The panel
+    /// holds the shells, since the cells look sets the swarm's noise in place of the part's.
     @Test func theDirectorGivesEachSectionsPhysics() {
-        let run = SongPlanTests.run(seconds: 79, map: Self.partsMap(), source: SongPlanTests.lull)
+        var base = TuningValues()
+        base[.formation] = Double(Formation.allCases.firstIndex(of: .shells)!)
+        let run = SongPlanTests.run(
+            seconds: 79, map: Self.partsMap(), base: base, source: SongPlanTests.lull)
         func swarm(_ seconds: Double) -> SwarmPhysics.Frame {
             run.frames[Int(seconds * SongPlanTests.fps)].direction.swarm
         }
