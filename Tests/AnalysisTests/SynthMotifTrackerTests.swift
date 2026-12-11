@@ -23,7 +23,7 @@ private func runSynth(
     _ samples: [Float], rate: Double = 48_000,
     onHop: (Double, SynthFeatures) -> Void
 ) {
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     samples.withUnsafeBufferPointer { all in
         var offset = 0
         while offset < all.count {

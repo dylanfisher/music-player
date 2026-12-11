@@ -35,7 +35,7 @@ private func measureVocal(
     left: [Float], right: [Float], rate: Double = 48_000, warmupSeconds: Double = 0.8,
     threshold: Float = 0.5
 ) -> VocalMeasurement {
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     let warmupSamples = Int(warmupSeconds * rate)
     var confidences: [Float] = []
     var vibratos: [Float] = []
@@ -306,7 +306,7 @@ private func pinkNoise(seconds: Double, rate: Double = 48_000) -> [Float] {
     }
 
     // Confidence disperses cleanly in a silence gap.
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     let phrase = harmonicTone(
         f0: 330, seconds: 1.5, rate: rate,
         vibratoHz: 6.0, vibratoSemitones: 0.35,
@@ -326,7 +326,7 @@ private func pinkNoise(seconds: Double, rate: Double = 48_000) -> [Float] {
 /// clears stale side power so mono vocal detection is not corrupted.
 @Test func switchingFromStereoToMonoAtSameRateClearsSidePower() {
     let rate = 48_000.0
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     // Populate `sidePower` with strong out-of-phase vocal-band energy.
     let loudSide = harmonicTone(f0: 330, seconds: 0.5, rate: rate).map { $0 * 2 }
     let inverted = loudSide.map { -$0 }

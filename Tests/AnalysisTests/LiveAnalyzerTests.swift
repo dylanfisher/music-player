@@ -39,7 +39,7 @@ private func loudest(_ bands: SIMD16<Float>) -> Int {
 @Test(arguments: [44_100.0, 48_000])
 func aSineLandsInItsBand(rate: Double) {
     for band in 0..<16 {
-        let analyzer = LiveAnalyzer()
+        let analyzer = LiveAnalyzer(trackers: false)
         feed(analyzer, tone(middleHz(band), seconds: 0.5, rate: rate), rate: rate)
         let bands = analyzer.features.bands
         #expect(loudest(bands) == band, "\(middleHz(band)) Hz at \(rate) Hz: \(bands)")
@@ -56,7 +56,7 @@ func aClickTrainsOnsetsLandWithinAFrameOfTheClicks(rate: Double) {
     var samples = [Float](repeating: 0, count: 12 * period)
     for click in clicks { samples[click] = 1 }
     var fired: [[Int]] = [[], [], []]
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     feed(analyzer, samples, rate: rate, piece: LiveAnalyzer.hopSamples) { analyzer, fed in
         for group in 0..<3 where analyzer.features.onsets[group] == 1 { fired[group].append(fed) }
     }
@@ -71,7 +71,7 @@ func aClickTrainsOnsetsLandWithinAFrameOfTheClicks(rate: Double) {
 
 /// Silence gives no bands, no level and no onsets, but reads as tapped.
 @Test func silenceGivesNothing() {
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     var onsets = 0
     feed(analyzer, [Float](repeating: 0, count: 96_000), rate: 48_000) { analyzer, _ in
         onsets += (0..<3).filter { analyzer.features.onsets[$0] > 0 }.count
@@ -84,7 +84,7 @@ func aClickTrainsOnsetsLandWithinAFrameOfTheClicks(rate: Double) {
 
 /// A steady tone raises an onset as it starts and none while it holds.
 @Test func aSteadyToneRaisesNoOnsetsWhileItHolds() {
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     var late = 0
     feed(analyzer, tone(1_000, seconds: 2, rate: 48_000), rate: 48_000, piece: 256) {
         analyzer, fed in
@@ -96,7 +96,7 @@ func aClickTrainsOnsetsLandWithinAFrameOfTheClicks(rate: Double) {
 
 /// Silence after a tone lets the bands and level fall, slowly.
 @Test func silenceAfterAToneLetsTheBandsFall() {
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     feed(analyzer, tone(1_000, seconds: 0.5, rate: 48_000), rate: 48_000)
     let band = loudest(analyzer.features.bands)
     let held = analyzer.features.bands[band]
@@ -139,25 +139,25 @@ private func feedStereo(
     let high = tone(6_000, seconds: 0.5, rate: rate)
 
     // Hard left mid tone.
-    let leftAnalyzer = LiveAnalyzer()
+    let leftAnalyzer = LiveAnalyzer(trackers: false)
     feedStereo(leftAnalyzer, left: mid, right: silence, rate: rate)
     #expect(leftAnalyzer.features.stereo.pan[1] < -0.95)
     #expect(abs(leftAnalyzer.features.stereo.width - 0.5) < 0.05)
 
     // Hard right mid tone.
-    let rightAnalyzer = LiveAnalyzer()
+    let rightAnalyzer = LiveAnalyzer(trackers: false)
     feedStereo(rightAnalyzer, left: silence, right: mid, rate: rate)
     #expect(rightAnalyzer.features.stereo.pan[1] > 0.95)
     #expect(abs(rightAnalyzer.features.stereo.width - 0.5) < 0.05)
 
     // Center mono: pan 0, width 0.
-    let centerAnalyzer = LiveAnalyzer()
+    let centerAnalyzer = LiveAnalyzer(trackers: false)
     feedStereo(centerAnalyzer, left: mid, right: mid, rate: rate)
     #expect(abs(centerAnalyzer.features.stereo.pan[1]) < 0.01)
     #expect(centerAnalyzer.features.stereo.width < 0.01)
 
     // Wide out-of-phase (L = +x, R = -x): width near 1, pan near 0.
-    let wideAnalyzer = LiveAnalyzer()
+    let wideAnalyzer = LiveAnalyzer(trackers: false)
     let inverted = mid.map { -$0 }
     feedStereo(wideAnalyzer, left: mid, right: inverted, rate: rate)
     #expect(wideAnalyzer.features.stereo.width > 0.95)
@@ -166,7 +166,7 @@ private func feedStereo(
     // Independent per-group pan: low left, mid center, high right simultaneously.
     let mixLeft = (0..<frames).map { low[$0] + 0.5 * mid[$0] }
     let mixRight = (0..<frames).map { 0.5 * mid[$0] + high[$0] }
-    let splitAnalyzer = LiveAnalyzer()
+    let splitAnalyzer = LiveAnalyzer(trackers: false)
     feedStereo(splitAnalyzer, left: mixLeft, right: mixRight, rate: rate)
     let pan = splitAnalyzer.features.stereo.pan
     #expect(pan[0] < -0.85, "expected low left pan, got \(pan)")
@@ -196,7 +196,7 @@ private func feedStereo(
         }
     }
     var biases: [Float] = []
-    let analyzer = LiveAnalyzer()
+    let analyzer = LiveAnalyzer(trackers: false)
     feedStereo(analyzer, left: left, right: right, rate: rate, piece: LiveAnalyzer.hopSamples) {
         analyzer, _ in
         if analyzer.features.onsets[1] == 1 {
