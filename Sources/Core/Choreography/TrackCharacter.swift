@@ -141,8 +141,9 @@ package struct TrackCharacter {
     private(set) var sound = Traits.neutral
     /// Seconds of sound heard since the start.
     private(set) var heardSeconds: Float = 0
-    /// Whether the traits say something of this track yet: once `untaggedSeconds` of sound
-    /// is heard, or a map leads them. Before, they are the prior or the neutral guess.
+    /// Whether the traits say something of this track yet: from the start when its tags
+    /// give a prior, else once a map leads them or `untaggedSeconds` of sound is heard.
+    /// Before, they are the neutral guess.
     private(set) var isMeasured = false
     /// What the pace is multiplied by, 1 down to 1 less the slowing.
     private(set) var paceScale: Float = 1
@@ -162,7 +163,7 @@ package struct TrackCharacter {
         traits = prior ?? .neutral
         sound = traits
         heardSeconds = 0
-        isMeasured = false
+        isMeasured = prior != nil
     }
 
     /// Steps `dt` with what the sound gave and the fast intensity, at a beat `beatSeconds`

@@ -25,13 +25,13 @@ extension DirectorTests {
         return looks
     }
 
-    /// Ambient music never gets a hard look, from its first, on six seeds, 0 for the
-    /// default. A takeover it gets gathers slowly, over the calm's ease, not in two beats on
-    /// a downbeat.
-    @Test(arguments: [0, 6, 7, 9, 10, 11] as [UInt32])
+    /// Ambient music with no tags never gets a hard look on any of twenty seeds, from its
+    /// first, picked before the character is measured, on. A takeover it gets gathers
+    /// slowly, over the calm's ease, not in two beats on a downbeat.
+    @Test(arguments: 0..<20 as Range<UInt32>)
     func ambientPicksNoHardLook(seed: UInt32) {
         var director = Director()
-        if seed > 0 { director.startTrack(nil, seed: seed) }
+        director.startTrack(nil, seed: seed)
         var shaping = AudioShaping()
         var looks: [Look] = []
         var gathers: [Float] = []
@@ -55,6 +55,55 @@ extension DirectorTests {
             #expect(!Palette.hard.contains(look.palette), "\(look.description)")
         }
         #expect(gathers.allSatisfy { $0 >= Float(Director.barBeats) }, "\(gathers)")
+    }
+
+    /// A takeover on ambient music, forced once the character is measured, ends gathering
+    /// over at least a bar, the calm's slow ease.
+    @Test func anAmbientTakeoverGathersSlowly() throws {
+        var director = Director()
+        director.startTrack(nil, seed: 1)
+        var shaping = AudioShaping()
+        var gather: Float?
+        for index in 0..<Int(300 * Self.fps) {
+            let time = Double(index) / Self.fps
+            let features = shaping.features(
+                live: Self.ambient(time), mode: .live, smoothingSeconds: 0.3, dt: 1 / Self.fps)
+            _ = director.step(
+                features: features, occupancy: nil, dt: Float(1 / Self.fps), base: TuningValues())
+            if index == Int(60 * Self.fps) {
+                let changed = director.changeLook(
+                    .burst, over: 1, base: TuningValues(), takeover: true)
+                #expect(changed)
+                #expect(director.looks.look.formation == .takeover)
+            } else if index > Int(60 * Self.fps), director.looks.look.formation != .takeover {
+                gather = director.looks.seconds / director.clock.beatSeconds
+                break
+            }
+        }
+        let beats = try #require(gather, "the takeover never ended")
+        #expect(beats >= Float(Director.barBeats), "\(beats) beats")
+    }
+
+    /// A track tagged techno opens on what its tags say from the first look: on some of
+    /// twenty seeds, a hard formation, which an untagged track waits to be measured for.
+    @Test func aHardTaggedTrackMayOpenHard() {
+        var opened: [Formation] = []
+        for seed in 0..<20 as Range<UInt32> {
+            var director = Director()
+            director.startTrack(
+                VisualizedTrack(title: "Kick", artist: nil, genre: "Techno"), seed: seed)
+            var shaping = AudioShaping()
+            for index in 0..<10 {
+                let features = shaping.features(
+                    live: Self.hard(Double(index) / Self.fps), mode: .live,
+                    smoothingSeconds: 0.3, dt: 1 / Self.fps)
+                _ = director.step(
+                    features: features, occupancy: nil, dt: Float(1 / Self.fps),
+                    base: TuningValues())
+            }
+            opened.append(director.looks.look.formation)
+        }
+        #expect(opened.contains { Formation.hard.contains($0) }, "\(opened)")
     }
 
     /// Hard techno cuts on phrases and leans geometric.
