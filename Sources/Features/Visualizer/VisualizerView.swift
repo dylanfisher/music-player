@@ -9,7 +9,8 @@ import QuartzCore
 /// It draws only while the model says so, with the tuning panel's values (ADR 0245). Keys: I
 /// shows and hides the stats line, T the tuning panel; P pauses, period steps one frame while
 /// paused, and holding D shows the defaults; S, B and C fire a shock from the low orb, a burst
-/// and a comet (ADR 0246); N goes to the director's next look (ADR 0248). A paused view still
+/// and a comet (ADR 0246); N goes to the director's next look (ADR 0248); M marks where the
+/// owner heard the music change and U takes the last mark back (ADR 0274). A paused view still
 /// draws, with no step, so the panel's changes and
 /// a resize show.
 @MainActor
@@ -25,6 +26,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case burst = "b"
         case comet = "c"
         case look = "n"
+        case mark = "m"
+        case unmark = "u"
     }
 
     private let renderer: FlockRenderer
@@ -34,6 +37,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     /// The song's map and the played position, from the app, when it gives them.
     private let song: SongFollower?
     private let tuning: TuningPanelModel
+    /// Where M appends the owner's marks.
+    var marks = ListeningMarks.standard
     /// The device's particle tier, which the Particles parameter's default stands for.
     private let tier: Int
     /// The particle count the renderer was last built for.
@@ -130,6 +135,46 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         case .burst: renderer.fire(.burst)
         case .comet: renderer.fire(.comet)
         case .look: renderer.nextLook()
+        case .mark: mark()
+        case .unmark: unmark()
+        }
+    }
+
+    /// Appends the track playing and how far into it playback is to the marks, off the main
+    /// thread; the director's log says what was marked, or why nothing was.
+    private func mark() {
+        guard let playing = track(), let seconds = song?.position(at: CACurrentMediaTime())?.seconds
+        else {
+            renderer.note("no mark: nothing is playing at a known position")
+            return
+        }
+        let marks = marks
+        Task.detached { [weak self] in
+            let note: String
+            do {
+                try marks.mark(
+                    seconds: seconds, path: playing.path, artist: playing.artist,
+                    title: playing.title)
+                note = String(format: "marked %.1f s into %@", seconds, playing.title)
+            } catch {
+                note = "couldn't mark: \(error)"
+            }
+            await MainActor.run { self?.renderer.note(note) }
+        }
+    }
+
+    /// Takes back the last mark, off the main thread.
+    private func unmark() {
+        let marks = marks
+        Task.detached { [weak self] in
+            let note: String
+            do {
+                let mark = try marks.undo()
+                note = String(format: "took back the mark %.1f s into %@", mark.seconds, mark.title)
+            } catch {
+                note = "couldn't take back a mark: \(error)"
+            }
+            await MainActor.run { self?.renderer.note(note) }
         }
     }
 

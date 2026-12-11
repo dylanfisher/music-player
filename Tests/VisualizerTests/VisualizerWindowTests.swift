@@ -55,6 +55,8 @@ import Testing
         #expect(key("S", [.shift]) == .shock)
         #expect(key("b", []) == .burst)
         #expect(key("c", [.command]) == nil)
+        #expect(key("m", []) == .mark)
+        #expect(key("U", [.shift]) == .unmark)
     }
 
     @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {
