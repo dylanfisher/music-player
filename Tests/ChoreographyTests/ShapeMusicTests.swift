@@ -219,9 +219,11 @@ import simd
         var director = Director()
         var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
         #expect(director.leadNote(features) == nil)
-        // A clear melody on an A4 sine: its pitch class, 9.
+        // A clear melody, a line of sines ending on A4: its pitch class, 9. A held sine alone
+        // is a drone, which the melody fades (ADR 0261).
         var melody = Melody()
-        for heard in CutsAndMelodyTests.analyzed(3, CutsAndMelodyTests.sine(440)) {
+        let line = CutsAndMelodyTests.line([392, 494, 523, 587, 659], last: 440)
+        for heard in CutsAndMelodyTests.analyzed(3, line) {
             _ = melody.step(heard, dt: 1 / 60, order: .fifths, inUse: false, perHour: 0)
         }
         director.melody = melody
