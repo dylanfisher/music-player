@@ -10,22 +10,25 @@ package struct PatternReading: Sendable, Equatable {
     package var confidence: Float
     /// A kick on at least 6 of the last 8 beats.
     package var fourOnTheFloor: Bool
+    /// How sure four on the floor is: the mean confidence of the kicks on those beats, so
+    /// at most `DrumTracker.kickTrust`; 0 when it isn't four on the floor.
+    package var fourOnTheFloorConfidence: Float
     /// The share of the last 8 beats with a kick on them.
     package var kickedShare: Float
     /// The kick came in as four on the floor at this hop.
     package var kickEntered: Bool
 
     package static let none = PatternReading(
-        cycleBeats: 0, accent: 0, confidence: 0, fourOnTheFloor: false, kickedShare: 0,
-        kickEntered: false)
+        cycleBeats: 0, accent: 0, confidence: 0, fourOnTheFloor: false,
+        fourOnTheFloorConfidence: 0, kickedShare: 0, kickEntered: false)
 }
 
 /// The accent pattern and four on the floor, from the drums' hits on the beat (ADR 0261):
 /// the hits' strengths folded by sixteenth modulo 4, 8 and 16 beats, each fold's sixteenths
 /// eased toward what each new cycle brings. An 8-beat cycle counts when its halves differ,
 /// and 16 when its halves do, so a pattern that is the same every 4 beats is 4. A kick
-/// within an eighth of a beat on 6 of the last 8 beats is four on the floor. Values in, values
-/// out; its folds are made once.
+/// within an eighth of a beat on 6 of the last 8 beats is four on the floor, as sure as those
+/// kicks were. Values in, values out; its folds are made once.
 struct DrumPattern {
     static let cycles = [4, 8, 16]
     static let stepsPerBeat = 4
@@ -54,6 +57,10 @@ struct DrumPattern {
     private var pending = SIMD4<Float>.zero
     private var folded: Int?
     private var lastKickBeat = -Double.infinity
+    private var lastKickConfidence: Float = 0
+    /// The confidence of the kick on each of the last `kickWindow` beats, newest first, 0 for
+    /// none.
+    private var kickConfidences = SIMD8<Float>.zero
     private var decidedBeat: Int?
     private var kicked: UInt8 = 0
     private var beatsHeard = 0
@@ -85,7 +92,10 @@ struct DrumPattern {
         hold(drums.kick, late: 0, at: beat)
         hold(drums.snare, late: drums.snareLateSeconds, at: beat)
         hold(drums.hat, late: drums.hatLateSeconds, at: beat)
-        if drums.kick > 0 { lastKickBeat = beat.beat }
+        if drums.kick > 0 {
+            lastKickBeat = beat.beat
+            lastKickConfidence = drums.kickConfidence
+        }
         decideBeats(beat.beat)
         accent(step)
         return reading
@@ -117,12 +127,18 @@ struct DrumPattern {
             let beat = decided + 1
             let hit = abs(lastKickBeat - Double(beat)) <= Self.onBeat
             kicked = kicked << 1 | (hit ? 1 : 0)
+            kickConfidences = SIMD8(
+                hit ? lastKickConfidence : 0, kickConfidences[0], kickConfidences[1],
+                kickConfidences[2], kickConfidences[3], kickConfidences[4], kickConfidences[5],
+                kickConfidences[6])
             beatsHeard += 1
             decidedBeat = beat
             let share = Float(kicked.nonzeroBitCount) / Float(Self.kickWindow)
             let four = beatsHeard >= Self.kickWindow && kicked.nonzeroBitCount >= Self.kickedBeats
             if four && !reading.fourOnTheFloor { reading.kickEntered = true }
             reading.fourOnTheFloor = four
+            reading.fourOnTheFloorConfidence =
+                four ? kickConfidences.sum() / Float(kicked.nonzeroBitCount) : 0
             reading.kickedShare = share
         }
     }

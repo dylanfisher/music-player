@@ -102,7 +102,11 @@ extension TrackerTests {
             }
             let bass = TrackerAudio.filtered(struck, q: 1.5) { _ in 800 }
             let readings = Self.readings(bass).filter { $0.seconds > 1 }
-            let kicks = readings.filter { $0.1.kickConfidence >= 0.25 }.count
+            // 0.25 when the kick's trust was 0.9, scaled with it.
+            let kicks = readings.filter {
+                $0.1.kickConfidence >= 0.25 * DrumTracker.kickTrust / 0.9
+            }
+            .count
             #expect(kicks < 30, "\(kicks) kicks in 11 s")
             withKnownIssue("a bass note falling to A1 reads as a kick") {
                 #expect(Double(kicks) / (11 / (4 * 60 / 110.0)) < 0.5, "\(kicks) kicks in 11 s")
@@ -146,10 +150,11 @@ extension TrackerTests {
             #expect(mean > 2, "accent \(mean) on the off-beat")
         }
 
-        /// Hits as values: a kick on every beat for `beats` beats from `from`, and a snare on
-        /// each beat `accentEvery` beats apart, at each hop of 10 ms.
+        /// Hits as values: a kick on every beat for `beats` beats from `from`, `kickConfidence`
+        /// sure, and a snare on each beat `accentEvery` beats apart, at each hop of 10 ms.
         static func pattern(
-            beats: Int, kicksFrom from: Int = 0, accentEvery: Int?
+            beats: Int, kicksFrom from: Int = 0, kickConfidence: Float = DrumTracker.kickTrust,
+            accentEvery: Int?
         ) -> [(beat: Double, PatternReading)] {
             var pattern = DrumPattern()
             var made: [(Double, PatternReading)] = []
@@ -161,7 +166,10 @@ extension TrackerTests {
                 let whole = Int(beat.rounded(.down))
                 if whole != lastBeat {
                     lastBeat = whole
-                    if whole >= from { drums.kick = 0.5 }
+                    if whole >= from {
+                        drums.kick = 0.5
+                        drums.kickConfidence = kickConfidence
+                    }
                     if let accentEvery, whole % accentEvery == accentEvery - 1 { drums.snare = 1 }
                 }
                 made.append(
@@ -196,11 +204,36 @@ extension TrackerTests {
         /// enter once.
         @Test func theKickEntersAsFourOnTheFloor() {
             let readings = Self.pattern(beats: 40, kicksFrom: 16, accentEvery: nil)
-            #expect(readings.filter { $0.beat < 21 }.allSatisfy { !$0.1.fourOnTheFloor })
-            #expect(readings.filter { $0.beat > 23.5 }.allSatisfy { $0.1.fourOnTheFloor })
+            #expect(
+                readings.filter { $0.beat < 21 }.allSatisfy {
+                    !$0.1.fourOnTheFloor && $0.1.fourOnTheFloorConfidence == 0
+                })
+            #expect(
+                readings.filter { $0.beat > 23.5 }.allSatisfy {
+                    $0.1.fourOnTheFloor
+                        && abs($0.1.fourOnTheFloorConfidence - DrumTracker.kickTrust) < 1e-6
+                })
             let entered = readings.filter(\.1.kickEntered)
             #expect(entered.count == 1)
             #expect(entered.first.map { $0.beat > 21 && $0.beat < 23.5 } == true)
+        }
+
+        /// Four on the floor is as sure as its kicks: half-sure kicks make it half sure.
+        @Test func fourOnTheFloorIsAsSureAsItsKicks() {
+            let half = DrumTracker.kickTrust / 2
+            let late = Self.pattern(beats: 16, kickConfidence: half, accentEvery: nil).filter {
+                $0.beat > 9
+            }
+            #expect(
+                late.allSatisfy {
+                    $0.1.fourOnTheFloor && abs($0.1.fourOnTheFloorConfidence - half) < 1e-6
+                })
+        }
+
+        /// The kick is a hint: however sure it is, it never reaches the confidence that leads,
+        /// since a sequenced bass with no drums still strikes kicks (ADR 0261).
+        @Test func theKickCannotLead() {
+            #expect(DrumTracker.kickTrust < TrackerRun.leading)
         }
     }
 }

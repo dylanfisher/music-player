@@ -191,7 +191,9 @@ to the director, through `Melody`; the others wait for 99v-c.
   A1 gains too little over 300 Hz to tell from a kick (a sawtooth's partials there are
   −12 dB under its lows), so a sequenced bass with no drums still strikes kicks; on 08
   Göttsching, which has none, it reads 5 kicks a bar (9.6 before the check) and four on the
-  floor on 92% of its hops. **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
+  floor on 92% of its hops. So the kick is a hint, as the sweep is: its confidence is at
+  most 0.4 (`DrumTracker.kickTrust`), under `TrackerRun.leading`, and four on the floor
+  carries the mean confidence of its kicks (`fourOnTheFloorConfidence`). **The hats** are `AccentTracker`'s, held 9 hops (52 ms) so a
   snare can claim the one at its onset. **The snare or clap**: a 150–600 Hz body and a
   2–8 kHz burst, each against its own 0.4 s median, rising within two hops of each other, and
   the burst still 2 dB over its median four hops (23 ms) on, where a kick's click and a hat

@@ -70,8 +70,10 @@ struct DrumTracker {
     static let ringHops = 4
     /// A hat waits this long, as long as a snare it might be part of takes to be found.
     static let hatHops = ringHops + 2 * togetherHops + 1
-    /// The most each confidence reaches: the snare is the hard one.
-    static let kickTrust: Float = 0.9
+    /// The most each confidence reaches: the snare is the hard one, and the kick stays under
+    /// `TrackerRun.leading`, a hint, since a sequenced bass with no drums still strikes kicks
+    /// (ADR 0261).
+    static let kickTrust: Float = 0.4
     static let hatTrust: Float = 0.7
     static let snareTrust: Float = 0.5
     /// A kick's rise, in the live analysis's 0-to-1 dB scale, at which its strength is whole.
@@ -242,10 +244,6 @@ struct DrumTracker {
         return scratch[lowFilled / 2]
     }
 
-    /// The rise over `riseHops` of how far the summed power of `bins` stands over its median
-    /// of the last `medianSeconds`, on the 0-to-1 scale: a band's level against itself, so
-    /// neither a held tone's flicker in a short window nor a hat's faint lows lift it the way
-    /// a snare does.
     /// Whether the power gained over the last `riseHops` is a kick's: nearly all in the lows,
     /// or with a snare's noise gaining as much as the harmonics. Each bin's gain counts on
     /// its own, so a new note's partials count while the last note's fade.
@@ -269,6 +267,10 @@ struct DrumTracker {
         return harmonics <= low * Self.harmonicShare || noise >= harmonics * Self.snareShare
     }
 
+    /// The rise over `riseHops` of how far the summed power of `bins` stands over its median
+    /// of the last `medianSeconds`, on the 0-to-1 scale: a band's level against itself, so
+    /// neither a held tone's flicker in a short window nor a hat's faint lows lift it the way
+    /// a snare does.
     private mutating func rise(
         _ spectrum: UnsafeBufferPointer<Float>, _ full: Float, bins: Range<Int>, band: Int
     ) -> Float {
