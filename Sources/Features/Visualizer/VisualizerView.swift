@@ -60,12 +60,16 @@ final class VisualizerView: MTKView, MTKViewDelegate {
     private(set) var headroom: CGFloat = 1
     /// The frame the snapshot shows, over the Metal layer a window snapshot can't read.
     private var still: NSImageView?
+    /// What asks for frames, in place of `MTKView`'s display link, which stays paused.
+    private let ticks: DisplayTicks
+    private let loop: RenderLoop<ViewFrames>
 
     init(
         renderer: FlockRenderer, audio: FlockAudio, track: @escaping () -> VisualizedTrack?,
         song: SongSource? = nil, marks: ListeningMarks? = nil, tuning: TuningPanelModel,
-        tier: Int
+        tier: Int, ticks: DisplayTicks
     ) {
+        self.ticks = ticks
         self.marks = marks
         self.renderer = renderer
         self.audio = audio
@@ -79,6 +83,8 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         self.tier = tier
         builtParticles = renderer.capacity
         model = VisualizerModel(particles: renderer.capacity)
+        let frames = ViewFrames()
+        loop = RenderLoop(body: frames) { _ in }
         super.init(frame: NSRect(x: 0, y: 0, width: 800, height: 500), device: renderer.device)
         delegate = self
         colorPixelFormat = FlockRenderer.pixelFormat
@@ -97,6 +103,7 @@ final class VisualizerView: MTKView, MTKViewDelegate {
             stats.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 10),
             stats.topAnchor.constraint(equalTo: topAnchor, constant: 8),
         ])
+        frames.view = self
     }
 
     @available(*, unavailable)
@@ -230,13 +237,25 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         model.isVisible = visible
         model.isMiniaturized = miniaturized
         audio.isTapping = model.isTapping
-        isPaused = !model.isDrawing
+        if model.isDrawing {
+            loop.open()
+            let loop = loop
+            ticks.start { loop.tick() }
+        } else {
+            loop.close()
+            ticks.stop()
+        }
     }
 
     /// Reads the screen's frame rate and headroom again, after the window moved to another
     /// screen or a screen's settings changed.
     func screenChanged() {
         guard let screen = window?.screen else { return }
+        if let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")]
+            as? CGDirectDisplayID
+        {
+            ticks.follow(display: display)
+        }
         preferredFramesPerSecond = screen.maximumFramesPerSecond
         headroom = screen.maximumExtendedDynamicRangeColorComponentValue
     }
@@ -393,5 +412,16 @@ final class VisualizerView: MTKView, MTKViewDelegate {
         view.autoresizingMask = [.width, .height]
         if still == nil { addSubview(view, positioned: .below, relativeTo: stats) }
         still = view
+    }
+}
+
+/// Draws the view's frame on the main thread, for its ticks.
+private final class ViewFrames: RenderBody {
+    weak var view: VisualizerView?
+
+    func frame() -> Void? {
+        let view = view
+        MainActor.assumeIsolated { view?.draw() }
+        return nil
     }
 }

@@ -63,7 +63,7 @@ final class VisualizerWindow: NSWindowController, NSWindowDelegate {
             renderer.tuning = tuning.effective
             let made = VisualizerView(
                 renderer: renderer, audio: FlockAudio(current: playedAudio), track: track,
-                song: song, marks: marks, tuning: tuning, tier: tier)
+                song: song, marks: marks, tuning: tuning, tier: tier, ticks: try DisplayTicks())
             view = made
             return made
         } catch {
