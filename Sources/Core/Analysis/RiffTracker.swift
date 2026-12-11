@@ -47,10 +47,12 @@ struct RiffTracker {
     /// The steps' mean match at the figure's lag from which its confidence rises, and where
     /// it is whole; and how different neighboring steps must be for a figure, not a drone.
     static let figureMatch: ClosedRange<Float> = 0.6...0.8
-    /// How far the figure's lag stands over the mean of every lag heard, where its confidence
+    /// How far the figure's lag stands over the match half a beat off, where its confidence
     /// starts and where it is whole: every lag matches alike in one key under a held pad, so
     /// only a lag that stands out is a figure (as REPET takes the beat spectrum's peak).
     static let standing: ClosedRange<Float> = 0.1...0.25
+    /// The lags half a beat off the beat's, in sixteenths: 0.5, 1.5 and 2.5 beats.
+    static let offLagSteps = [2, 6, 10]
     /// The twelve pitch classes' lanes of a chroma.
     static let classes = SIMD16<Float>(repeating: 1).replacing(
         with: 0, where: SIMD16<Int32>(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15) .>= 12)
@@ -163,22 +165,28 @@ struct RiffTracker {
     private mutating func evaluate() {
         let window = Self.windowBeats * Self.stepsPerBeat
         var trusted = 0
-        var baseline: Float = 0
         for (index, beats) in Self.lagBeats.enumerated() {
             let lag = beats * Self.stepsPerBeat
             guard filled >= Self.trustedCycles * lag + 1 else { break }
             lagMatches[index] = meanMatch(
                 lag: lag, count: min(filled - lag, window), centered: true)
-            baseline += lagMatches[index]
             trusted += 1
         }
-        baseline /= Float(max(trusted, 1))
+        // The baseline: the match half a beat off the beat's lags, where a figure on the beat
+        // doesn't line up and a held sound or one key's notes still do.
+        var baseline: Float = 0
+        var offCount = 0
+        for lag in Self.offLagSteps where filled >= Self.trustedCycles * lag + 1 {
+            baseline += meanMatch(lag: lag, count: min(filled - lag, window), centered: true)
+            offCount += 1
+        }
+        baseline /= Float(max(offCount, 1))
         // The shortest lag that matches, stands over the baseline, and matches better than
         // each shorter lag it is a multiple of.
         var figure: Int?
         var figureMatch: Float = 0
         var figureStanding: Float = 0
-        for index in 0..<(trusted > 1 ? trusted : 0) {
+        for index in 0..<(offCount > 0 ? trusted : 0) {
             let value = lagMatches[index]
             let beats = Self.lagBeats[index]
             guard value >= Self.figureMatch.lowerBound,
