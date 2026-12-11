@@ -133,6 +133,31 @@ import Testing
         }
     }
 
+    /// The same 4 s rest over a held sound, its level low but never silent: the drop doesn't
+    /// wait for the music, it fires on time, at the stop's end snapped to the beat.
+    @Test func aDropAfterARestOverAHeldSoundFiresOnTime() {
+        let fps = 20.0
+        let (back, rest) = (33 * Self.beat + 0.1, 4.0)
+        let held = LiveFeatures(
+            bands: SIMD16(repeating: 0.2), level: 0.2, onsets: .zero, isTapped: true)
+        let stop = DeepMap.Moment(
+            kind: .stop, seconds: back - rest, endSeconds: back, confidence: 0.81)
+        let map = Self.map(before: .main, at: back - rest, moments: [stop])
+        let from = back - rest - 6
+        var director = DirectorPhraseTests.director(map, at: from)
+        var bursts: [Double] = []
+        for index in 1...Int((rest + 8) * fps) {
+            let time = from + Double(index) / fps
+            let direction = director.step(
+                features: time >= back - rest && time < back ? held : DirectorTests.hard(time),
+                occupancy: nil, dt: Float(1 / fps), base: TuningValues(), position: time)
+            if direction.burst > 0 { bursts.append(time) }
+        }
+        let onTime = 33 * Self.beat
+        #expect(bursts.count == 1, "\(bursts)")
+        #expect(bursts.allSatisfy { $0 >= onTime && $0 <= onTime + 2 / fps }, "\(bursts)")
+    }
+
     /// The map whose drop at 10 s the deep map times from the end of a sure rest at 14.4 s.
     static let restedDrop = map(
         before: .main,
