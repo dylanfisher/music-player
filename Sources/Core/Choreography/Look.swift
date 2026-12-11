@@ -285,6 +285,9 @@ package struct LookShape: Equatable {
             shape.spread = 0.2
             shape.flow = 0.6
             shape.cells = 1
+            // Half seen from inside: the gathered flock's cells cross the frame instead of
+            // sitting as one object on black.
+            shape.within = 0.5
         }
         shape.shapes = ShapeMix(look.formation.shapeKind, variant: look.formation.defaultVariant)
         shape.framing = look.formation.cameraFraming

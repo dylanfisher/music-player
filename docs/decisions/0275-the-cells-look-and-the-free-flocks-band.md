@@ -27,12 +27,19 @@ the formation, with a single stretch of 394 s.
 
 `Formation.cells` is a free look like the shells or the field: no shape, no force. What it sets
 is the conditions the cells come from (`CellsLook`): the settling density, the swarm's escaping
-cells, its alignment, its noise, the Speed Spread and the streaks' frames. Each is a range,
-not a value. Each showing draws a place on two axes from the director's seed and wanders round
-it over half a minute: size, from many small cells to few large ones, sets the settling density
-and the trail; form, from barely forming to streaming, sets the escape and the alignment up and
-the noise and the Speed Spread down. Each value the look holds (`CellsLook.shown`) moves at
-most a tenth of its range a second, and the look's own weight comes in at a tenth a second.
+cells, its alignment, its noise, the Speed Spread, the streaks' frames, the spread and the
+cohesion. Each is a range, not a value. Each showing draws a place on two axes from the
+director's seed and wanders round it over half a minute: size, from many small cells to few
+large ones, sets the settling density and the trail up and the spread down; form, from barely
+forming to streaming, sets the escape, the alignment and the cohesion up and the noise and the
+Speed Spread down. A cell forms where the flock is denser than its settling density, so the
+look gathers the flock, to 0.15 to 0.4 of its spread, and lowers the settling density, to 0.35
+to 0.8 of it: a quiet part spreads the flock to its widest, and under the first ranges, which
+set neither, the cells look was the even haze it was meant to undo, at any noise. Its noise
+is low, 0.05 to 0.3, so a cell keeps its tail. Its camera comes to 0.65 of the free flock's
+distance and is half let inside the flock (`LookShape.within` 0.5), so the gathered flock's
+cells cross the frame instead of sitting as one object on black. Each value the look holds
+(`CellsLook.shown`) moves at most a tenth of its range a second, and the look's own weight comes in at a tenth a second.
 What it lays over the frame is the frame's value mixed toward the look's by that weight, so it
 moves faster than either, up to about a fifth of the range a second where the frame's value
 lies inside the range: the orchestrated densities, which must never jump (ADR 0267), still
@@ -106,6 +113,41 @@ look would have made common. The density grid moves a fraction of a cell each st
   the 2.5 the brief asked for is not reached, and the moderate reference still the cells
   look aims for measures 1.4. The contrast counts clumps across a coarse grid of the frame and
   doesn't tell a cell's head and tail from a patch of haze.
+- The gathered look: the frame's contrast was the wrong measure for it, and the 2.5 it was
+  to reach is dropped. Over the first 40 s of five corpus tracks held in the cells look at
+  300k particles, the contrast rose past 2 only as the flock drew into one compact object on
+  black, the picture the owner rejects; a frame of cells across it measures about the
+  moderate reference's 1.4, and a camera inside the flock reads lower than the shells. The
+  clump test now reads the flock's clumping where it is, not where the camera is: the share
+  of the particles in cells of a 16-a-side grid of the flock's space holding over twice the
+  mean of the cells it fills. Held on calm music at 65,536 particles, its median, and the
+  frame contrast's, for each version of the look, against the shells' 0.25 and 1.27:
+
+  | Cells look | Clumping | Frame contrast |
+  |---|---|---|
+  | The first ranges, not gathered | 0.14 | 1.30 |
+  | Gathered, noise 0 to 0.2, camera at the floor | 0.31 | 1.36 |
+  | Gathered, noise 0 to 0.2, camera half inside | 0.36 | 1.00 |
+  | Gathered, noise 0.05 to 0.3, camera half inside | 0.37 | 1.00 |
+
+  The camera moves the clumping a little, since the director reads the frame's occupancy.
+  The test asks the cells' median for a quarter over the shells'. It still counts frames past
+  a contrast of 3, the overwhelming clumping, at most a tenth of either look's.
+- The settled ranges' stills, five corpus tracks at 300k particles at 15, 28 and 38 s, in
+  `.build/emergent/cells/tuned2/`: distinct cells with tails crossing the frame on 20 and 07
+  and an inside view on 27 and 14 (on 14 a smoke more than cells), but 05 a white ball of
+  small cells in the middle of black, and one ring on black each on 27 and 07. The frame's
+  median contrast over the 40 s, 1.2 to 2.0.
+- The hard techno test's order, the flock's polarisation over 16 cells a side, measures 0.93
+  in the cells look (0.79 under the first ranges, 0.95 with a noise of 0 to 0.2, 0.88 with
+  0.15 to 0.6, where the cells mostly smoothed away), past the free looks' band of 0.3 to
+  0.75: a cell streams with its tail, so the look orders the flock by design, as a field form
+  does (0.86 to 0.89, ADR 0276). The test holds the cells look to 0.6 to 0.95 of its own,
+  short of one frozen stream.
+- The ambient test's spread, over 0.85, is the music's direction: it is read while no cells
+  look shows, since that look gathers the flock by design.
+- Three short corpus tracks, 20, 27 and 28 (100 to 137 s), get no cells: a showing of 20 s
+  would pass 12% of them. A known trade-off of the fit.
 
 - The section physics test fixes the shells, since the cells look sets the swarm's noise in
   place of the breakdown's.

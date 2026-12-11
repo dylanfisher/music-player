@@ -204,8 +204,8 @@ extension Formation {
         case .shells:
             CameraFraming(elevation: 0.15, elevationWeight: 0.25, distanceScale: 0.88)
         case .cells:
-            // Close enough that a cell's head and tail read, the flock still crossing the frame.
-            CameraFraming(elevation: 0.2, elevationWeight: 0.25, distanceScale: 0.8)
+            // Close enough that a cell's head and tail read, the flock crossing the frame.
+            CameraFraming(elevation: 0.2, elevationWeight: 0.25, distanceScale: 0.65)
         case .helix:
             // Side-on, to see the strands.
             CameraFraming(axisAlignment: -0.6)

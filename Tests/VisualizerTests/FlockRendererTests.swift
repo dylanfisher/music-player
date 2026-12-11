@@ -745,14 +745,19 @@ import simd
         let mean = samples.reduce(0, +) / Float(samples.count)
         let framedMean = framed.reduce(0, +) / Float(max(framed.count, 1))
         // Its noise sits at the flock's transition all the same, circling (ADR 0259): the
-        // order is about half way, not held to the ordered side.
+        // order is about half way, not held to the ordered side. The cells look lowers the
+        // noise and raises the alignment so each cell streams off with its tail, which
+        // orders the flock as a field form does (ADR 0275): measured 0.93, short of one
+        // frozen stream.
         let order = orders.reduce(0, +) / Float(max(orders.count, 1))
+        let orderBand: ClosedRange<Float> = formation == .cells ? 0.6...0.95 : 0.3...0.75
         let fieldOrder = fieldOrders.reduce(0, +) / Float(max(fieldOrders.count, 1))
         print(
             "hard \(formation): occupancy \(mean) framed \(framedMean) order \(order)"
                 + " under a field form \(fieldOrder)")
         #expect(
-            formation == .takeover || orders.isEmpty || (order > 0.3 && order < 0.75),
+            formation == .takeover || orders.isEmpty
+                || (order > orderBand.lowerBound && order < orderBand.upperBound),
             "\(formation): order \(order)")
         // Under a field form the flock streams along its guide, past the noise's band
         // (ADR 0276): measured 0.86 to 0.89, sampled where the step's field share is over

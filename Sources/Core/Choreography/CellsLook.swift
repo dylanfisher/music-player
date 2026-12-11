@@ -9,16 +9,21 @@ import simd
 package struct CellsLook {
     /// The values, in the order of `low` and `high`: what the settling density is multiplied
     /// by, the swarm's escaping cells, its alignment and its noise, in the swarm frame's units,
-    /// what the Speed Spread is multiplied by and what the streaks' frames are.
+    /// what the Speed Spread is multiplied by, what the streaks' frames are, and what the
+    /// spread and the cohesion are multiplied by.
     package enum Value: Int, CaseIterable {
-        case settle, escape, alignment, jitter, speedSpread, trail
+        case settle, escape, alignment, jitter, speedSpread, trail, gather, cohesion
     }
 
-    /// Each value's range. A high settling density gathers few large cells and a low one many
-    /// small; the escape, the alignment and a low noise and speed spread keep a cell streaming
-    /// with its tail, and the opposite end of each leaves the flock barely forming any.
-    package static let low = SIMD8<Float>(0.7, 0.5, 0.8, 0.15, 0.3, 1, 0, 0)
-    package static let high = SIMD8<Float>(1.8, 1.2, 2.5, 1, 0.85, 1.8, 0, 0)
+    /// Each value's range. A cell forms where the flock is denser than it settles at and
+    /// streams off with its tail (ADR 0259), so the look gathers the flock and lowers the
+    /// settling density: a spread flock under it, as before, was an even haze at any noise.
+    /// A higher settling density and a gathered flock make few large cells, a lower one and a
+    /// looser flock many small; the escape, the alignment, the cohesion and a low noise and
+    /// speed spread keep a cell streaming with its tail, and the opposite end of each leaves
+    /// the flock barely forming any.
+    package static let low = SIMD8<Float>(0.35, 1, 1.8, 0.05, 0.2, 1, 0.15, 2)
+    package static let high = SIMD8<Float>(0.8, 2, 4, 0.3, 0.5, 1.8, 0.4, 4)
     /// The most of its range a value moves in a second.
     package static let pace: Float = 0.1
     /// The two axes' wander within a showing, as a share of their whole span, and its periods
@@ -43,9 +48,10 @@ package struct CellsLook {
     static func aim(_ axes: SIMD2<Float>) -> SIMD8<Float> {
         let size = axes.x
         let form = axes.y
-        // 0 at the range's low end, 1 at its high: the settle and trail grow with the size;
-        // the escape and alignment grow with the form, the noise and speed spread fall.
-        let at = SIMD8<Float>(size, form, form, 1 - form, 1 - form, size, 0, 0)
+        // 0 at the range's low end, 1 at its high: the settle and the trail grow with the
+        // size and the spread falls; the escape, the alignment and the cohesion grow with the
+        // form, the noise and speed spread fall.
+        let at = SIMD8<Float>(size, form, form, 1 - form, 1 - form, size, 1 - size, form)
         return low + (high - low) * at
     }
 
@@ -95,5 +101,8 @@ package struct CellsLook {
         direction.swarm.noise = mix(direction.swarm.noise, self[.jitter])
         direction.speedSpread = scaled(.speedSpread, direction.speedSpread, self[.speedSpread])
         direction.streakFrames = scaled(.streakFrames, direction.streakFrames, self[.trail])
+        direction.spread = scaled(.spread, direction.spread, self[.gather])
+        direction.orchestrated.cohesion = scaled(
+            .cohesion, direction.orchestrated.cohesion, self[.cohesion])
     }
 }

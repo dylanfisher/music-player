@@ -106,13 +106,15 @@ import Testing
         #expect(abs(CameraFloor.fog(lit: 0.8, spread: 0.25) - 0.6) < 1e-6)
     }
 
-    /// The tunnel is seen from inside; the inside move alone isn't, nor any other formation.
-    @Test func onlyTheTunnelIsWithin() {
+    /// The tunnel is seen from inside, and the cells look half (ADR 0275); the inside move
+    /// alone isn't, nor any other formation.
+    @Test func onlyTheTunnelAndTheCellsAreWithin() {
         for formation in Formation.allCases where formation != .director {
             let look = Look(
                 formation: formation, palette: .hues, law: .bright, camera: .inside,
                 arrangement: .paths, orbs: 4)
-            #expect(LookShape.of(look).within == (formation == .tunnel ? 1 : 0), "\(formation)")
+            let within: Float = formation == .tunnel ? 1 : formation == .cells ? 0.5 : 0
+            #expect(LookShape.of(look).within == within, "\(formation)")
         }
         let tunnel = LookShape.of(
             Look(
