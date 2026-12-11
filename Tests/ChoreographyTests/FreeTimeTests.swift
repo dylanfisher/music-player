@@ -125,6 +125,17 @@ import Testing
             "stretch \(band.freeStretch) s, share \(band.freeShare ?? -1)")
     }
 
+    /// A look must be shown its least hold before its share forces it out: 60 s of ribbons,
+    /// then the shells 30 s hidden and 5 s shown, leaves the free looks over their aim, but the
+    /// shells have held 5 s, not 35.
+    @Test func hiddenTimeCountsTowardNoHold() {
+        var band = FreeTime()
+        for _ in 0..<60 { band.step(dt: 1, formation: .ribbons) }
+        for _ in 0..<30 { band.step(dt: 1, formation: .shells, hidden: true) }
+        for _ in 0..<5 { band.step(dt: 1, formation: .shells) }
+        #expect(!band.outOfAim, "held \(band.held) s")
+    }
+
     /// Looks that held each formation of `spans` its seconds in turn, with the track `length`
     /// seconds long when given.
     static func looks(_ spans: [(Formation, Int)], length: Float? = nil) -> LookDirector {

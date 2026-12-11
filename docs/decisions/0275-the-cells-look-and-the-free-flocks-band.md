@@ -53,8 +53,9 @@ others do.
 ### The band
 
 `FreeTime` counts each track's time in the free looks, the cells among them, and in the cells.
-Time a macro-event or a field takeover hides (`Director.takenOver`) counts toward no share and
-no stretch, since the look isn't what shows: a stretch that a takeover hides half of goes on
+Time a macro-event or a field takeover hides (`Director.takenOver`) counts toward no share, no
+stretch and not toward the 20 s a look holds before its share changes it, since the look isn't
+what shows: a stretch that a takeover hides half of goes on
 for as long again after it.
 The free looks keep to 15 to 35% of a track, with no stretch over 60 s; the cells look to 5 to
 15%, with none over 45 s. A change waits for a phrase's downbeat, and a share moves on while it
