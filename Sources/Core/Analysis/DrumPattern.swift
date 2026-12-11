@@ -40,13 +40,19 @@ struct DrumPattern {
     static let onBeat = 0.125
     static let kickedBeats = 6
     static let kickWindow = 8
+    /// A sixteenth is folded this many sixteenths after it, once a snare or a hat reported
+    /// late has had time to land in it.
+    static let holdSteps = 2
 
     private var folds: [[Float]] = cycles.map {
         [Float](repeating: 0, count: $0 * stepsPerBeat)
     }
     private var steps = 0
     private var lastStep: Int?
-    private var stepSum: Float = 0
+    /// The hits' strengths of the sixteenths not yet folded, by sixteenth modulo 4, and the
+    /// last sixteenth folded.
+    private var pending = SIMD4<Float>.zero
+    private var folded: Int?
     private var lastKickBeat = -Double.infinity
     private var decidedBeat: Int?
     private var kicked: UInt8 = 0
@@ -58,27 +64,39 @@ struct DrumPattern {
     /// Hears one hop's `drums` at `beat`; with no beat there is no pattern.
     mutating func advance(drums: DrumReading, beat: BeatTime?) -> PatternReading {
         guard let beat else {
-            self = DrumPattern()
+            // Started over once, not on every beatless hop: a fresh pattern makes its folds.
+            if steps > 0 || lastStep != nil { self = DrumPattern() }
             return .none
         }
         reading.kickEntered = false
         let step = Int((beat.beat * Double(Self.stepsPerBeat)).rounded())
-        if let lastStep, step != lastStep {
-            if step < lastStep || step - lastStep > 4 * Self.stepsPerBeat {
-                self = DrumPattern()
-            } else {
-                for skipped in lastStep..<step {
-                    fold(skipped, skipped == lastStep ? stepSum : 0)
-                }
-                stepSum = 0
-            }
+        if let lastStep, step < lastStep || step - lastStep > 4 * Self.stepsPerBeat {
+            self = DrumPattern()
         }
         lastStep = step
-        stepSum += drums.kick + drums.snare + drums.hat
+        let ready = step - Self.holdSteps
+        if folded == nil { folded = ready }
+        while let last = folded, last < ready {
+            let next = last + 1
+            fold(next, pending[next & 3])
+            pending[next & 3] = 0
+            folded = next
+        }
+        hold(drums.kick, late: 0, at: beat)
+        hold(drums.snare, late: drums.snareLateSeconds, at: beat)
+        hold(drums.hat, late: drums.hatLateSeconds, at: beat)
         if drums.kick > 0 { lastKickBeat = beat.beat }
         decideBeats(beat.beat)
         accent(step)
         return reading
+    }
+
+    /// Keeps a hit's `strength` for the sixteenth it struck in, `late` seconds before `beat`.
+    private mutating func hold(_ strength: Float, late: Float, at beat: BeatTime) {
+        guard strength > 0, let folded else { return }
+        let struck = beat.beat - Double(late) / beat.beatSeconds
+        let step = Int((struck * Double(Self.stepsPerBeat)).rounded())
+        if step > folded { pending[step & 3] += strength }
     }
 
     private mutating func fold(_ step: Int, _ strength: Float) {

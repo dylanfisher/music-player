@@ -9,6 +9,10 @@ package struct DrumReading: Sendable, Equatable {
     package var kickConfidence: Float
     package var snareConfidence: Float
     package var hatConfidence: Float
+    /// How long before this hop the snare and the hat struck: each is reported once it is
+    /// sure, the kick at once.
+    var snareLateSeconds: Float = 0
+    var hatLateSeconds: Float = 0
 
     package static let none = DrumReading(
         kick: 0, snare: 0, hat: 0, kickConfidence: 0, snareConfidence: 0, hatConfidence: 0)
@@ -19,7 +23,9 @@ package struct DrumReading: Sendable, Equatable {
             kick: max(kick, other.kick), snare: max(snare, other.snare), hat: max(hat, other.hat),
             kickConfidence: max(kickConfidence, other.kickConfidence),
             snareConfidence: max(snareConfidence, other.snareConfidence),
-            hatConfidence: max(hatConfidence, other.hatConfidence))
+            hatConfidence: max(hatConfidence, other.hatConfidence),
+            snareLateSeconds: max(snareLateSeconds, other.snareLateSeconds),
+            hatLateSeconds: max(hatLateSeconds, other.hatLateSeconds))
     }
 }
 
@@ -57,8 +63,7 @@ struct DrumTracker {
     /// A kick is loud in the lows: under -30 dB they hold none, and a tone's splatter there
     /// as its note changes is no kick.
     static let quietKick = LiveAnalyzer.scaled(1e-3)
-    /// A snare's body and burst rise within this many hops of each other, and a kick this
-    /// near takes the snare.
+    /// A snare's body and burst rise within this many hops of each other.
     static let togetherHops = 2
     /// How long a snare's burst must ring to be one, in hops of 5.8 ms: a kick's click and a
     /// hat have faded by then. The snare and the hats are reported this late.
@@ -76,6 +81,7 @@ struct DrumTracker {
     private let bodyBins: Range<Int>
     private let burstBins: Range<Int>
     private let medianHops: Int
+    private let hopSeconds: Float
     /// The power over the last `medianHops` of each kick bin, then of the body and the burst
     /// bands, a ring per row.
     private var lowHistory: [Float]
@@ -122,6 +128,7 @@ struct DrumTracker {
         harmonicBins = bins(Self.harmonicsHz)
         powers = [Float](repeating: 0, count: burstBins.upperBound * (Self.riseHops + 1))
         let hopSeconds = Double(hopSamples) / rateHz
+        self.hopSeconds = Float(hopSeconds)
         medianHops = max(3, Int((Self.medianSeconds / hopSeconds).rounded()))
         lowHistory = [Float](repeating: 0, count: (kickBins.count + 2) * medianHops)
         scratch = [Float](repeating: 0, count: medianHops)
@@ -171,6 +178,7 @@ struct DrumTracker {
                 if bandLevels[Self.riseHops + 1] >= Self.burstMinimum / 2 {
                     reading.snare = smoothstep(1, 2, pendingRise)
                     reading.snareConfidence = Self.snareTrust * smoothstep(1, 2, pendingRise)
+                    reading.snareLateSeconds = Float(waited) * hopSeconds
                     snareQuiet = refractoryHops + 1
                     pendingHat = nil
                 }
@@ -186,6 +194,7 @@ struct DrumTracker {
             if hatWaited >= Self.hatHops {
                 reading.hat = 1
                 reading.hatConfidence = Self.hatTrust
+                reading.hatLateSeconds = Float(hatWaited) * hopSeconds
                 pendingHat = nil
             } else {
                 pendingHat = hatWaited + 1

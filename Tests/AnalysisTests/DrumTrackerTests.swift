@@ -115,6 +115,35 @@ import Testing
         #expect(readings.allSatisfy { $0.1.kick == 0 && $0.1.snare == 0 })
     }
 
+    /// Hats on every off-beat at 175 BPM, each reported 52 ms late as the tracker reports
+    /// them: they fold into the off-beat's sixteenth they struck in, not the next one.
+    @Test func aLateHatFoldsWhereItStruck() {
+        var pattern = DrumPattern()
+        let beatSeconds = 60 / 175.0
+        let late = 0.052
+        var accents: [Float] = []
+        var seconds = 0.0
+        var lastHat = -1
+        while seconds < 40 * beatSeconds {
+            var drums = DrumReading.none
+            let struck = seconds - late
+            let hat = Int((struck / beatSeconds - 0.5).rounded(.down))
+            if struck >= 0, hat > lastHat, struck / beatSeconds >= Double(hat) + 0.5 {
+                lastHat = hat
+                drums.hat = 1
+                drums.hatLateSeconds = Float(late)
+            }
+            // An off-beat sixteenth's own accent, read where it begins.
+            let beat = seconds / beatSeconds
+            let reading = pattern.advance(
+                drums: drums, beat: BeatTime(beat: beat, beatSeconds: beatSeconds))
+            if beat > 20, Int((beat * 4).rounded()) % 4 == 2 { accents.append(reading.accent) }
+            seconds += 0.0058
+        }
+        let mean = accents.reduce(0, +) / Float(max(accents.count, 1))
+        #expect(mean > 2, "accent \(mean) on the off-beat")
+    }
+
     /// Hits as values: a kick on every beat for `beats` beats from `from`, and a snare on
     /// each beat `accentEvery` beats apart, at each hop of 10 ms.
     static func pattern(
