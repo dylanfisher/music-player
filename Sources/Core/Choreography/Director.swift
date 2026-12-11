@@ -972,7 +972,7 @@ package struct Director {
     ) -> Bool {
         var next = looks
         var draws = random
-        next.ambient = ambience.variety
+        (next.ambient, next.measured) = (ambience.variety, character.isMeasured)
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), random: &draws)

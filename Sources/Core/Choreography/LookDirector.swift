@@ -60,6 +60,9 @@ package struct LookDirector {
     package private(set) var geometry = Geometry()
     /// How the track's calm formations are weighed against each other (ADR 0257).
     package var ambient = AmbientVariety(seed: 1)
+    /// Whether the track's character is measured yet: until it is, no hard formation or
+    /// palette, which the neutral guess's low calm would let a calm track open on.
+    package var measured = true
 
     /// The shape now, partway through a change.
     package var shape: LookShape {
@@ -135,7 +138,7 @@ package struct LookDirector {
             next.formation = Self.pick(
                 Formation.framing, avoiding: [look.formation, lastFormation] + avoided,
                 random: &random
-            ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
+            ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0) }
             next.camera = .orbit
         case .drift:
             switch Int(random.next() * 6) {
@@ -143,7 +146,9 @@ package struct LookDirector {
                 next.formation = Self.pick(
                     Formation.picks, avoiding: [look.formation, lastFormation] + avoided,
                     random: &random
-                ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
+                ) {
+                    Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0)
+                }
             case 2: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
             case 3: next.camera = pickCamera(traits, &random)
             case 4: next.law = pickLaw(traits, &random)
@@ -164,7 +169,9 @@ package struct LookDirector {
                     Formation.picks,
                     avoiding: [look.formation, lastFormation] + avoided + trackAvoid,
                     random: &random
-                ) { Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) }
+                ) {
+                    Self.weight($0, traits) * ambient.weight($0, calm: traits.calm) * unmeasured($0)
+                }
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)
@@ -298,8 +305,14 @@ package struct LookDirector {
 
     private func pickPalette(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Palette {
         Self.pick(Palette.picks, avoiding: [look.palette], random: &random) {
-            Self.weight($0, t)
+            Self.weight($0, t) * (measured || !Palette.hard.contains($0) ? 1 : 0)
         }
+    }
+
+    /// What a formation's weight is multiplied by while the character isn't measured: 0 for a
+    /// hard one.
+    private func unmeasured(_ formation: Formation) -> Float {
+        measured || !Formation.hard.contains(formation) ? 1 : 0
     }
 
     private func pickLaw(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)
