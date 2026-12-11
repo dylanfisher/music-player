@@ -42,6 +42,8 @@ import simd
             }
             return points
         case .fountain:
+            // Rain, held back, has no figure: its drops' heights are only where they are.
+            guard variant >= 0.5 else { return nil }
             var points: [SIMD3<Float>] = []
             let tau = 2 * Float.pi
             for id in 0..<count {
@@ -53,23 +55,16 @@ import simd
                     continue
                 }
                 let out = SIMD2(cos(tau * h.y), sin(tau * h.y))
-                if variant < 0.5 {
-                    let home = 0.7 * r * h.y.squareRoot() * SIMD2(cos(tau * h.w), sin(tau * h.w))
-                    // Its place in its column, at the height it has fallen to, as the
-                    // tunnel's is on its wall at the angle it is at.
-                    let height = FlockMusicShapeTests.local(positions[id], step).x
-                    points.append(world(SIMD3(height, home.x, home.y)))
-                } else {
-                    // The flight from the mouth under gravity and drag to the bottom.
-                    var p = SIMD3(-0.85 * r, 0.05 * r * h.z.squareRoot() * out.x, 0)
-                    p.z = 0.05 * r * h.z.squareRoot() * out.y
-                    var v = SIMD3(r * (1.4 + 0.3 * h.w), 0.25 * r * out.x, 0.25 * r * out.y)
-                    let dt: Float = 1.0 / 60
-                    while p.x >= -0.9 * r && points.count < 40 * count {
-                        v += (SIMD3(-1.2 * r, 0, 0) - 0.2 * v) * dt
-                        p += v * dt
-                        points.append(world(p))
-                    }
+                // The flight from the mouth under the shader's gravity and drag, which keep
+                // their rate whatever the formation pull, to the bottom.
+                var p = SIMD3(-0.85 * r, 0.05 * r * h.z.squareRoot() * out.x, 0)
+                p.z = 0.05 * r * h.z.squareRoot() * out.y
+                var v = SIMD3(r * (1.4 + 0.3 * h.w), 0.25 * r * out.x, 0.25 * r * out.y)
+                let dt: Float = 1.0 / 60
+                while p.x >= -0.9 * r && points.count < 40 * count {
+                    v += (SIMD3(-1.2 * r, 0, 0) - 0.2 * v) * dt
+                    p += v * dt
+                    points.append(world(p))
                 }
             }
             return points
@@ -174,5 +169,66 @@ import simd
         step.shapeKinds.y = 0
         let falling = try Self.falling(renderer, step)
         #expect(falling > 0.8, "\(falling) of the rain's streaks fall along the axis")
+    }
+
+    /// The fog figure and white share of `formation` at 2 million particles and 1920 by 1080,
+    /// from its framing camera with the director on, after 8 s of hard or calm music.
+    static func fogAndWhite(_ formation: Formation, hard: Bool) throws -> (
+        fog: Double, white: Float
+    ) {
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
+        made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        made.tuning[.cameraOrbit] = 0
+        made.cameraElevation = 0.35
+        if formation == .landscape { Self.banded(made) }
+        let target = try made.makeTarget(width: 1920, height: 1080)
+        var shaping = AudioShaping()
+        for frame in 0..<480 {
+            try autoreleasepool {
+                let seconds = Double(frame) / 60
+                let live = hard ? DirectorTests.hard(seconds) : DirectorTests.ambient(seconds)
+                let features = shaping.features(
+                    live: live, mode: .live, smoothingSeconds: 0.3, dt: 1.0 / 60)
+                let commands = try #require(made.makeCommandBuffer())
+                made.encodeFrame(
+                    into: target, features: features, dt: 1.0 / 60, headroom: 1, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+        }
+        let pixels = try made.pixels(of: target)
+        let fog = Fog.of(pixels: pixels, width: 1920, height: 1080)
+        let white = FlockTrackTests.whiteShare(pixels)
+        print(
+            String(
+                format: "FOG %@ %@ fog %.3f white %.4f", formation.rawValue,
+                hard ? "hard" : "calm", fog, white))
+        if let stills = ShapeLegibilityTests.stills {
+            try FileManager.default.createDirectory(at: stills, withIntermediateDirectories: true)
+            try StillImage.writePNG(
+                StillImage.image(pixels, width: 1920, height: 1080),
+                to: stills.appendingPathComponent("fog-\(formation)-\(hard ? "hard" : "calm").png"))
+        }
+        return (fog, white)
+    }
+
+    /// Each audio-reactive shape on hard and on calm music, as `fogAndWhite` renders it, but
+    /// the ones a hard track never gets on hard: the fog figure stays in the scorecard's band,
+    /// 0 to 0.2, and the frame has no flat white core, its white share no more than the
+    /// sphere's on the same music and 0.02. A soak test: two runs of up to eight renders of
+    /// 480 frames at 2 million.
+    @Test(.soak, arguments: [true, false])
+    func eachShapeHasNoFogAndNoWhiteCore(hard: Bool) throws {
+        let sphere = try Self.fogAndWhite(.sphere, hard: hard)
+        for formation in FlockMusicShapeTests.shapes
+        where !(hard && Formation.calm.contains(formation)) {
+            let seen = try Self.fogAndWhite(formation, hard: hard)
+            let music = hard ? "hard" : "calm"
+            #expect(seen.fog <= 0.2, "\(formation) \(music): fog \(seen.fog)")
+            #expect(
+                seen.white <= sphere.white + 0.02,
+                "\(formation) \(music): white \(seen.white), the sphere's \(sphere.white)")
+        }
     }
 }

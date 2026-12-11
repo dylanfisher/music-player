@@ -237,7 +237,7 @@ package struct ShapeDrive {
         case .galaxy: [2, 3, 4]
         case .sphere: [0, 2, 3, 4]
         case .cymatics: (0..<12).map(Float.init)
-        case .attractor: [0, 1, 2]
+        case .attractor: Self.aizawaShows ? [0, 1] : [0]
         case .fountain: [0, 1]
         case .none, .torus, .mobius, .tunnel, .waveTerrain, .landscape, .nova, .subFlocks: []
         }
@@ -255,7 +255,7 @@ package struct ShapeDrive {
         variants[kind] =
             switch kind {
             case .cymatics: moment.note.map(Float.init) ?? random.pick(from: choices, avoiding: nil)
-            case .fountain: moment.calm > Self.rainCalm ? 0 : 1
+            case .fountain: Self.rainShows && moment.calm > Self.rainCalm ? 0 : 1
             default: random.pick(from: choices, avoiding: nil)
             }
     }
@@ -263,13 +263,18 @@ package struct ShapeDrive {
     /// The calm over which a track's streams are rain, not a fountain.
     static let rainCalm: Float = 0.5
 
+    /// Whether rain and the Aizawa attractor show. They don't: they wait for the organic
+    /// pass (ADR 0260, wave 2), so a calm track's streams are a fountain and the attractor
+    /// is Lorenz's.
+    static let rainShows = false
+    static let aizawaShows = false
+
     /// Starts a crossfade to another of the shape's variants: a torus knot or a sphere on a
     /// phrase's downbeat; cymatics a beat after the last change on the lead voice's new note,
-    /// or on a phrase's downbeat to a seeded mode with no note clear; an attractor on a
-    /// section's start. Not on the look's first frame, while the look still eases in from
-    /// another shape (the shader has two slots) or with a fade already running, and the
-    /// phrase's reties not while a burst, a comet or a gather is (rule 8: that phrase is
-    /// skipped).
+    /// holding its mode with no note clear; an attractor on a section's start. Not on the
+    /// look's first frame, while the look still eases in from another shape (the shader has
+    /// two slots) or with a fade already running, and the phrase's reties not while a burst,
+    /// a comet or a gather is (rule 8: that phrase is skipped).
     private mutating func retie(_ moment: Moment, started: Bool, look: ShapeMix) {
         let kind = moment.formation.shapeKind
         guard !started, fade == nil, look.second.weight == 0 else { return }
@@ -283,16 +288,12 @@ package struct ShapeDrive {
             guard phrase else { return }
             (next, beats) = (random.pick(from: Self.variants(of: kind), avoiding: current), 2)
         case .cymatics:
-            if let note = moment.note {
-                guard Float(note) != current, sinceFade >= beat else { return }
-                next = Float(note)
-            } else {
-                guard phrase else { return }
-                next = random.pick(from: Self.variants(of: kind), avoiding: current)
+            guard let note = moment.note, Float(note) != current, sinceFade >= beat else {
+                return
             }
-            beats = 1
+            (next, beats) = (Float(note), 1)
         case .attractor:
-            guard moment.sectionStart else { return }
+            guard moment.sectionStart, Self.variants(of: kind).count > 1 else { return }
             (next, beats) = (random.pick(from: Self.variants(of: kind), avoiding: current), 2)
         default:
             return

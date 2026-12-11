@@ -42,6 +42,8 @@ import simd
     @Test func cymaticsFollowsTheNoteAndHoldsWithoutOne() {
         let (frames, drive) = Self.run(.cymatics, frames: 240) { frame, moment in
             moment.note = frame < 60 ? 4 : (frame < 120 ? 9 : nil)
+            // A phrase's downbeat with no note changes nothing.
+            moment.phraseDownbeat = frame == 180
         }
         #expect(Self.variants(frames[59], .cymatics) == [4: 1])
         #expect(drive.variant(of: .cymatics) == 9)
@@ -103,15 +105,16 @@ import simd
         #expect(speed(1) > 0.7 && speed(1) > 3 * speed(0))
     }
 
-    /// The attractor drifts to another type on a section's start.
+    /// The attractor drifts to another type on a section's start, while it has another.
     @Test func theAttractorDriftsOnASection() {
         let (frames, drive) = Self.run(.attractor, frames: 120) { frame, moment in
             moment.sectionStart = frame == 30
         }
         let first = Self.variants(frames[29], .attractor)
+        let types = ShapeDrive.variants(of: .attractor).count
         #expect(first.count == 1)
-        #expect(Self.variants(frames[45], .attractor).count == 2)
-        #expect(drive.variant(of: .attractor) != first.keys.first)
+        #expect(Self.variants(frames[45], .attractor).count == min(types, 2))
+        #expect((drive.variant(of: .attractor) != first.keys.first) == (types > 1))
     }
 
     /// The streams' share follows the onset rate, eased.
@@ -124,11 +127,12 @@ import simd
         #expect(share(3) > 0.6 && share(6) > 0.95)
     }
 
-    /// Rain for a calm track, a fountain otherwise.
+    /// Rain for a calm track while rain shows, a fountain otherwise.
     @Test func calmMusicGetsRain() {
         let calm = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.8 }.drive
         let hard = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.1 }.drive
-        #expect(calm.variant(of: .fountain) == 0 && hard.variant(of: .fountain) == 1)
+        #expect(calm.variant(of: .fountain) == (ShapeDrive.rainShows ? 0 : 1))
+        #expect(hard.variant(of: .fountain) == 1)
     }
 
     /// A nova starts on a kick, rises to its full shell and falls back to rest; a second kick
@@ -209,16 +213,32 @@ import simd
         #expect(run(3) != run(4))
     }
 
-    /// The lead pitched voice is the piano's newest note while its glints are in, else a clear
-    /// melody's; none with neither.
+    /// The lead pitched voice is the piano's newest note while its glints are in, else the
+    /// synth's clear motif, else a clear melody's; none with none of them.
     @Test func theLeadNoteComesFromTheClearestVoice() {
-        let director = Director()
+        var director = Director()
         var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
         #expect(director.leadNote(features) == nil)
-        features.synth.motifConfidence = 0.9
-        // 440 Hz, an A, on the motif's log scale from 150 Hz to 5 kHz.
-        features.synth.motifFrequency = log(440 / 150) / log(5000 / 150)
+        // A clear melody on an A4 sine: its pitch class, 9.
+        var melody = Melody()
+        for heard in CutsAndMelodyTests.analyzed(3, CutsAndMelodyTests.sine(440)) {
+            _ = melody.step(heard, dt: 1 / 60, order: .fifths, inUse: false, perHour: 0)
+        }
+        director.melody = melody
         #expect(director.leadNote(features) == 9)
+        // The synth's motif over it: 659 Hz, an E, on the motif's log scale from 150 Hz to
+        // 5 kHz.
+        features.synth.motifConfidence = 0.9
+        features.synth.motifFrequency = log(659.255 / 150) / log(5000 / 150)
+        #expect(director.leadNote(features) == 4)
+        // The piano over both once its glints are in: its newest note, 84, a C.
+        let piano = PianoKeysTests.heard(piano: 0.9)
+        for _ in 0..<Int(60 * (PianoKeys.enterSeconds + 4 * PianoKeys.fadeSeconds)) {
+            _ = director.step(features: piano, occupancy: nil, dt: 1 / 60, base: TuningValues())
+        }
+        var both = piano
+        both.synth = features.synth
+        #expect(director.leadNote(both) == 0)
         #expect(director.leadNote(.untapped) == nil)
     }
 

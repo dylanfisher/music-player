@@ -363,41 +363,75 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 ## Amendment, 2026-12-10 (99u wave 2: the audio-reactive formations)
 
 - Seven formations join the library, kinds 8 to 14: cymatics (a Chladni plate's nodal
-  lines), wave terrain, spectrum landscape, attractor (Lorenz, Aizawa or Thomas), nova,
-  rain or fountain, and sub-flocks. Their Metal is in `FlockMusicShaders.swift`;
-  `shapeDelta` and `shapeHold` hand any kind from 8 up to it before doing other work, so a
-  mix with none of them costs a branch.
+  lines), wave terrain, spectrum landscape, attractor (Lorenz, or Aizawa), nova,
+  rain or fountain, and sub-flocks. Their Metal is in `FlockMusicShaders.swift`, which
+  `shapeDelta` hands any kind from 8 up to.
+- The steer kernel is built three ways from two function constants, `steerShapes` and
+  `steerMusic`, and `FlockPipelines.steer(for:)` picks one each frame: with no shape up, a
+  kernel without the shape library's code; with wave 1's shapes only, one without wave 2's;
+  with an audio-reactive kind in either slot, the whole. A branch alone wasn't free: the
+  shapes' code, inlined twice into `shapeHold`, held registers that lowered every
+  particle's occupancy, 0.2 to 0.3 ms at 2M on mbp2021 in states with no shape. `shapeHold`
+  now calls `shapeDelta` once, in a loop over the two slots kept rolled.
 - The music reaches them through three uniforms appended to `FlockUniforms`: `shapeExtra`
   (the nova's shell, the attractor's or rain's speed, the streams' share, the terrain's
   amplitude), `shapeBands` (16 bands, risen in 0.08 s and fallen in 0.25 s) and
   `shapeCenters` (six sub-flock centers). `ShapeMusic` makes them on the main thread; each
   is zero unless its kind is in the mix.
 - Cymatics follows the lead note: the piano's when sure, else the synth motif's, else the
-  melody's; with none, a seeded change on the phrase. The analysis gives no octave, so the
+  melody's; with none clear, it holds its mode. The analysis gives no octave, so the
   twelve modes are a pitch class's. Its places are projected onto the nodal lines by Newton
   steps, not reached by a flow down the pattern's gradient: a flow stalls on flat ground and
-  jitters across a line. A line has no width to hold, so its spring is 4 times a place's,
+  jitters across a line. A line has no width to hold, so its spring is 3 times a place's,
   which keeps the floor speed's swing under a pixel at 1080p.
 - The terrains lie on 12 or 16 rings, not rows, and are framed 57° off their axis, not side
   on: rows seen edge-on merge, and from the side a ring's ridge hides the next.
 - The attractor flows: its particles steer toward the field's direction at an even speed
-  (`shapeExtra.y`, 0.15 + 0.6 × intensity radii a second), 10 times a second at the default
-  pull, so they lag the flow by under 0.05 R and don't cut its loops' corners. Lorenz is
-  scaled by 28, Aizawa by 1.6, Thomas by 4.8, which fits each inside 0.97 R. The type drifts
-  on a section's start, 2 beats' fade, whether or not the director is busy.
-- Rain and the fountain re-enter: a stream particle past the floor is set back at the top
-  (rain) or at the mouth (fountain), and `previous` is rewritten with it, so its trail and
-  streak start fresh instead of drawing a line across the picture.
+  (`shapeExtra.y`, 0.15 + 0.6 × intensity radii a second), 10 times a second at the
+  shape's full weight, so they lag the flow by under 0.05 R and don't cut its loops'
+  corners. A flow's rates, and the fountain's gravity of 1.2 R/s² and drag of 0.2 a second,
+  are over the formation pull, which `shapeHold` multiplies a delta by and a flow divides
+  out, so the orchestrator's moves of the pull don't change them. Lorenz is
+  scaled by 28 and Aizawa by 1.6, which fits each inside 0.97 R. The type drifts on a
+  section's start, 2 beats' fade, whether or not the director is busy, while there is
+  another to drift to.
+- Pruned and held back, after the owner asked for gestural, organic shapes over ones that
+  read as a drawing: Thomas's attractor is gone (its particles settled onto small loops of
+  their own); Aizawa's and rain are built but not drawn (`ShapeDrive.aizawaShows`,
+  `rainShows`) and wait for the organic pass. Rain's drops each fall at 0.6 to 1.4 of its
+  speed, so drops that left the cloud together don't fall in bands, and a drop that leaves
+  the streams as their share falls keeps falling to re-enter, instead of springing up
+  through the rain to the cloud.
+- The fountain joins `Formation.calm`, the set a hard track never gets: on hard music its
+  free flock spread between the jets into a fog of 0.26 (the scorecard's band is 0 to 0.2),
+  where a calm track's is 0.
+- Rain and the fountain re-enter: a stream particle past the floor, on the streams' slot
+  by its own wipe, is set back at the top (rain) or at the mouth (fountain), and `previous`
+  is rewritten with it, so its trail and streak start fresh instead of drawing a line
+  across the picture.
 - Sub-flocks are three to six balls on a loop; their count changes only on a bar, with
   hysteresis, and a center moves under 0.05 R a frame as two merge.
 - A nova is a shell, not an event: it fires only on a kick when it is in the mix, the
-  director isn't busy, and 2 beats have passed, and touches no burst, comet or shock.
+  director isn't busy, and 2 beats have passed, and touches no burst, comet or shock. Its
+  kick is a low onset as `FlockEvents.isOnset` counts one, the threshold `ElementLayers`
+  uses too. Its shell is lit outward, so the far side is turned from the light.
+- Until the track's character is measured (12 s of sound, or a map), the director picks no
+  hard formation or palette: the neutral guess's calm is low enough to let an ambient
+  track open on one.
 - Spectrum landscape is built but weighted 0 (`Formation.awaitingOwner`) until the owner
   has seen a clip.
 - `SynthMotifTracker.motifFrequency` is public, for the lead note. `ShapeView.faceOn` names
   cymatics' face-on view, the one view that doesn't orbit off axis.
-- The steer kernel keeps 1024 threads a group at most on an M-series Mac17,6, before and
-  after. Frame times there, hard input at 1080p, were taken with the machine at a load of
-  about 75 and only bound the cost: GPU mean 1.42 ms before and 1.25 to 1.52 after at 1M
-  (none, attractor, cymatics, landscape), 2.18 before and 2.52 to 3.18 after at 2M.
-  `scripts/perf-lane` on mbp2021 is the ratchet.
+- The lane's ratchet on mbp2021, 2M, GPU mean ms at 3456×2234 and 5120×2880: before the
+  shaders (1131afb9), with them in one kernel, and with the three kernels.
+
+  | state | before | one kernel | three kernels |
+  |---|---|---|---|
+  | burst | 6.56, 7.51 | 6.83, 7.77 | 6.40, 7.36 |
+  | calm | 6.36, 7.79 | 6.65, 8.10 | 6.12, 7.57 |
+  | hard | 6.28, 6.78 | 6.47, 7.02 | 6.12, 6.61 |
+  | lightning | 6.33, 6.77 | 6.55, 6.99 | 6.12, 6.54 |
+  | macro | 5.32, 5.83 | 5.50, 5.96 | 5.10, 5.58 |
+  | takeover | 5.83, 6.76 | 6.12, 7.07 | 5.53, 6.47 |
+
+  Burst is over its recorded 6.11 and 7.18 before the shaders too.

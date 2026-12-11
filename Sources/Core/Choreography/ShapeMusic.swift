@@ -101,8 +101,11 @@ package struct ShapeMusic {
             streams +=
                 (Self.streamShare + (1 - Self.streamShare) * onsets - streams)
                 * SongCues.share(dt, Self.streamSeconds)
+            // The flows share one speed: the attractor's while it is the first flow shown,
+            // the stronger slot first, else the streams'.
+            let flow = kinds.first { $0 == .attractor || $0 == .fountain }
             let aim =
-                moment.formation == .attractor
+                flow == .attractor
                 ? Self.attractorSpeed + Self.attractorPerIntensity * moment.intensity
                 : Self.rainSpeed + Self.rainPerDrive * moment.drive
             speed += (aim - speed) * SongCues.share(dt, ShapeDrive.rateSeconds)

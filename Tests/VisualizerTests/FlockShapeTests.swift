@@ -271,7 +271,8 @@ import simd
                 mix.first.weight = weight
                 uniforms.shapeKinds = mix.kinds
                 uniforms.shapeWeights.x = weight * Float(Tune.formationPull.defaultValue)
-                uniforms.shapeLook = FlockRenderer.shapeLook(mix, share: uniforms.shapeWeights.w)
+                uniforms.shapeLook = FlockRenderer.shapeLook(
+                    mix, share: uniforms.shapeWeights.w, nova: uniforms.shapeExtra.x)
             }
             made.encodeStep(&uniforms, on: commands)
             last = uniforms

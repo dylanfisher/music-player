@@ -231,7 +231,7 @@ import simd
         #expect(calm.isDisjoint(with: Formation.hard), "\(calm)")
         #expect(hard.isDisjoint(with: Formation.calm), "\(hard)")
         let both: [Formation] = [
-            .helix, .galaxy, .sphere, .torus, .cymatics, .attractor, .fountain,
+            .helix, .galaxy, .sphere, .torus, .cymatics, .attractor,
         ]
         for formation in both {
             #expect(calm.contains(formation) && hard.contains(formation), "\(formation)")
@@ -239,7 +239,9 @@ import simd
         for formation in [Formation.torusKnot, .tunnel, .nova, .subFlocks] {
             #expect(hard.contains(formation), "\(formation): \(hard)")
         }
-        #expect(calm.contains(.mobius) && calm.contains(.waveTerrain), "\(calm)")
+        for formation in [Formation.mobius, .waveTerrain, .fountain] {
+            #expect(calm.contains(formation), "\(formation): \(calm)")
+        }
         // The spectrum landscape waits for the owner's word.
         #expect(!calm.contains(.landscape) && !hard.contains(.landscape))
     }
@@ -254,11 +256,11 @@ import simd
     /// little of the frame, so they don't stack to white; a shape that covers more keeps it,
     /// and halving the share held doubles the light each keeps until it is whole.
     @Test func aThinShapesLightIsDividedByItsCrowding() {
-        #expect(ShapeKind.helix.light(share: 0.5) < 0.5)
-        #expect(ShapeKind.sphere.light(share: 0.5) == 1)
-        #expect(ShapeKind.tunnel.light(share: 1) == 1)
-        let full = ShapeKind.torusKnot.light(share: 1)
-        #expect(abs(ShapeKind.torusKnot.light(share: 0.5) - min(2 * full, 1)) < 1e-6)
+        #expect(ShapeKind.helix.light(share: 0.5, nova: 0) < 0.5)
+        #expect(ShapeKind.sphere.light(share: 0.5, nova: 0) == 1)
+        #expect(ShapeKind.tunnel.light(share: 1, nova: 0) == 1)
+        let full = ShapeKind.torusKnot.light(share: 1, nova: 0)
+        #expect(abs(ShapeKind.torusKnot.light(share: 0.5, nova: 0) - min(2 * full, 1)) < 1e-6)
     }
 
     @Test func aShareOfZeroIsSelfAndOneIsTheOther() {

@@ -310,7 +310,7 @@ extension FlockRenderer {
     /// up their separation as the shape comes in, unless every one is held: then none is free
     /// to keep the flock from emptying the frame (ADR 0260). Their light and shading come in
     /// with the shape too, so neither jumps on the first or the last frame of a fade.
-    static func shapeLook(_ shapes: ShapeMix, share: Float, nova: Float = 1) -> SIMD4<Float> {
+    static func shapeLook(_ shapes: ShapeMix, share: Float, nova: Float) -> SIMD4<Float> {
         let free = min(max((1 - share) / freeToEase, 0), 1)
         let weight = min(shapes.weights.sum(), 1)
         return SIMD4(

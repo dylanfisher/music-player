@@ -32,8 +32,9 @@ package enum Formation: String, TuneChoice {
     static let hard: Set<Formation> = [
         .lattice, .columns, .torusKnot, .tunnel, .nova, .subFlocks,
     ]
-    /// The slow ones a hard track never gets.
-    package static let calm: Set<Formation> = [.mobius, .waveTerrain]
+    /// The slow ones a hard track never gets, and the fountain, whose free flock hard music
+    /// spreads into a fog between its jets (ADR 0260, wave 2).
+    package static let calm: Set<Formation> = [.mobius, .waveTerrain, .fountain]
     /// The ones the director doesn't pick until the owner has seen them: the spectrum
     /// landscape is a plain spectrum display, the owner's call (99u's wave 2 amendment).
     static let awaitingOwner: Set<Formation> = [.landscape]
