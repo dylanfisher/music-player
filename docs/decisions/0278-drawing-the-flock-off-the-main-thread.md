@@ -145,6 +145,8 @@ follow the window's size in pixels with `MTKView`'s resizing off; they pass with
 asleep, as checks left running unattended find them, since no test of theirs needs a tick. A
 window whose stand-in displays are all asleep shows the flock's view and makes no link; once
 the stand-in has a display active and the screens change, the link is made and started, its
-tick runs a frame whose report reaches main, and a display waking restarts it (fails with
-`DisplayTicks` throwing when no display is active, as it did, and with the wake not observed). The frame rate while typing in the app wasn't measured when this landed: that
+tick runs a frame whose report reaches main, and a display waking stops the running link and
+starts it again (fails with `DisplayTicks` throwing when no display is active, as it did, with
+the wake not observed, and with the stop left out: the stand-in link, like `CoreVideoLink`,
+starts nothing when started while it runs). The frame rate while typing in the app wasn't measured when this landed: that
 needs the app driven by hand.
