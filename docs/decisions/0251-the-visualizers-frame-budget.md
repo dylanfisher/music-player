@@ -995,6 +995,47 @@ On the way:
 - Clearing the counts with a blit between the frame's compute passes made the first frame that
   ranked after the warm-up 3 ms longer, once a run. The counts are now cleared by a kernel.
 
+### The lane's eighth round: the field forms' kernel (2026-12-11)
+
+**The cost.** The field forms (ADR 0276) made the shape row 0.55 ms slower and the landscape
+row 0.9, though neither runs a field: the torus knot and the spectrum landscape are shapes of
+places, and the landscape's prominence stays 0. The fields' code sat in the shapes' and the
+audio-reactive kinds' steer kernels, and its registers took both to 384 threads a group on
+mbp2021, from 576 and 448. A third function constant, `steerField`, now takes it out of them,
+and two more variants keep it. `FlockPipelines.steer(for:)` picks one with the fields only
+with a field form in either slot and the prominence over 0, the test `shapeHold` makes before
+it runs a field. The shapes' kernel is back to 512 threads, the music one to 448.
+
+The lane draws two more states, both under the director over hard music: helix, a field form,
+which runs the fields' kernel, and cells, the cells look (ADR 0275). Three runs a side, GPU ms
+at 3456×2234 and 5120×2880, frames over 8.33 ms of 720:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| shape | 6.44, 7.09 | 5.92, 6.59 | 7.71, 8.37 | 7.27, 7.96 | 8.07, 8.66 | 7.66, 8.27 | 0, 38 | 0, 0 |
+| landscape | 7.04, 7.69 | 6.38, 6.96 | 8.35, 9.02 | 7.71, 8.32 | 8.63, 9.35 | 7.95, 8.55 | 39, 76 | 0, 29 |
+| helix | 7.71, 8.26 | 7.69, 8.16 | 8.76, 9.23 | 8.70, 9.13 | 8.99, 9.78 | 9.11, 9.68 | 45, 202 | 45, 123 |
+| cells | 6.44, 7.03 | 6.41, 7.05 | 7.64, 8.24 | 7.61, 8.25 | 8.11, 8.56 | 8.01, 8.53 | 0, 29 | 0, 28 |
+
+The other rows stayed within the noise. The fixture takes the new figures for shape and
+landscape, and helix and cells join it. Helix is now the slowest row.
+
+**The picture moved by rounding, and that was accepted.** The digests of helix, cells and the
+six older states are the same to the bit; shape's and landscape's are not. Without the fields'
+code the compiler rounds the rest of the kernel differently: after one step from the same
+particles, landscape's velocities differ by at most 3.0e-8, a unit or two in the last place,
+and shape's lights by one half-float unit in 3 of 8M. The flock grows such a difference
+chaotically, to 75% of the positions apart by the 400th step, so a digest can't tell rounding
+from a change of behavior here. Two tests stand in for it.
+`theFieldKernelStepsAsThePlainOneWithNoProminence` steps the two variants from the same
+particles at prominence 0 and holds them within 1e-6 (0.21 s). `theKernelSwitchIsInvisibleInAFade` fades from the knot into the
+helix and back, the helix entering and leaving its slot at a weight above 0, beside the same
+fade on the fields' kernel throughout: the particles stay within 1e-6 and no frame's change of
+velocity stands out from its neighbours' (0.32 s). A pick a frame late put a particle 0.066
+apart in the frame the helix entered; a pick keyed to the first slot alone did too, and jumped
+2.7 times its neighbours as the helix left the first slot. The lane's base digests are
+recorded again at this commit; they aren't checked in.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
