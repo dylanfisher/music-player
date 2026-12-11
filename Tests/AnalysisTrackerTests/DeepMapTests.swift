@@ -470,31 +470,33 @@ import Testing
         #expect(fakeDrop < 0.5, "\(Self.describe(map))")
     }
 
-    /// A drop whose section starts 1.6 s before a rest of 2.6 s, as Ed Rush & Optical's Chubrub
-    /// has at 1:07: the drop is read from where the music comes back, so it is no fake, and
-    /// the rest is a stop.
+    /// A drop whose section starts 1.6 s before a rest of 2.4 s, as Ed Rush & Optical's Chubrub
+    /// has at 1:07, modeled on what the file holds: mastered loud, the build as loud as the
+    /// drop, and the rest, the bass out under a roll, only 10 dB down. The drop is read from
+    /// where the music comes back and is no fake, as its intensity climbs; the rest is a stop.
     @Test func aRestBeforeADropIsAStopAndTheDropIsReal() throws {
         let frameSeconds = SongMap.frameSeconds
         let count = 440
-        let energy = (0..<count).map { frame -> Float in
-            let seconds = Double(frame) * frameSeconds
-            return seconds < 21.6 ? 0.5 : seconds < 24.2 ? 0 : 0.8
-        }
+        let seconds = (0..<count).map { Double($0) * frameSeconds }
+        let energy = seconds.map { $0 >= 21.6 && $0 < 24.0 ? Float(0.76) : 0.9 }
+        let intensity = seconds.map { $0 < 24.0 ? Float(0.45) : 0.75 }
         let frames = MomentFinder.Frames(
-            level: energy, low: energy, intensity: energy, onsetRate: energy,
+            level: energy, low: energy, intensity: intensity, onsetRate: energy,
             bands: Array(repeating: 0, count: count * LiveAnalyzer.bandCount),
             frameSeconds: frameSeconds)
         let found = MomentFinder.fakeDrops(
             frames,
             sections: [
-                SongSection(startSeconds: 0, endSeconds: 20, kind: .build, intensity: 0.5, rise: 0),
                 SongSection(
-                    startSeconds: 20, endSeconds: 44, kind: .drop, intensity: 0.8, rise: 0.3),
+                    startSeconds: 0, endSeconds: 20, kind: .build, intensity: 0.45, rise: 0),
+                SongSection(
+                    startSeconds: 20, endSeconds: 44, kind: .drop, intensity: 0.75, rise: 0.3),
             ])
         let fake = try #require(found.sectionFakes[1])
         #expect(fake < 0.5)
         let rest = try #require(found.rests.first)
-        #expect(abs(rest.seconds - 21.6) < 0.15 && abs((rest.endSeconds ?? 0) - 24.2) < 0.15)
+        #expect(abs(rest.seconds - 21.6) < 0.15 && abs((rest.endSeconds ?? 0) - 24.0) < 0.15)
+        #expect(rest.confidence >= 0.4)
     }
 
     /// An outro whose beat cuts out every other bar, each return a jump in energy that falls

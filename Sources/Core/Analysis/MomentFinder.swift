@@ -54,10 +54,12 @@ enum MomentFinder {
     /// drop.
     static let buildSeconds = 8.0
     /// A rest before a drop: starting within `restReachSeconds` of a drop's start, at least
-    /// `restSeconds` of energy under `restShare` of the build's, then the music back.
+    /// `restSeconds` of energy `restFallDB` under the build's, then the music back. The energy
+    /// is on the level's dB scale, so the fall is in dB: a mastered drum and bass track's rest
+    /// with the bass out and a roll playing falls 10 dB, nowhere near silence.
     static let restReachSeconds = 4.0
     static let restSeconds = 0.5
-    static let restShare: Float = 0.5
+    static let restFallDB: Float = 6
     /// A stop: the level this far under the seconds around it, for this long.
     static let stopDrop: Float = 0.25
     /// How far before the end a fade can start.
@@ -234,10 +236,11 @@ enum MomentFinder {
     }
 
     /// Jumps into energy out of a build that fall back within `fakeWithinSeconds`; for each
-    /// drop of `sections` how likely it is a fake, as likely as the energy after it is no more
-    /// than the build's before it; and the rests before the drops, as stops. A drop's
-    /// boundary can fall before its rest, so the energy after it is read from where the music
-    /// comes back.
+    /// drop of `sections` how likely it is a fake, as likely as neither the energy nor the
+    /// intensity after it is more than the build's before it; and the rests before the drops,
+    /// as stops. A drop's boundary can fall before its rest, so what follows it is read from
+    /// where the music comes back. A mastered track's build can be as loud as its drop, so the
+    /// intensity, which hears the drums and the bass come in, counts too.
     static func fakeDrops(_ frames: Frames, sections: [SongSection]) -> (
         moments: [DeepMap.Moment], sectionFakes: [Float?], rests: [DeepMap.Moment]
     ) {
@@ -288,37 +291,43 @@ enum MomentFinder {
         let fakes: [Float?] = sections.map { section in
             guard section.kind == .drop else { return nil }
             var start = frames.frames(section.startSeconds)
-            let build = DeepMath.mean(energy[max(0, start - frames.frames(8))..<max(1, start)])
+            let buildRange = max(0, start - frames.frames(8))..<max(1, start)
+            let build = DeepMath.mean(energy[buildRange])
+            let rest = build - restFallDB / -LiveAnalyzer.floorDB
             // A rest that starts inside the section's start: the drop is where the music comes
             // back, which can be after the reach.
             var quiet = 0
             var restStart: Int?
             let reach = start + frames.frames(restReachSeconds)
             for frame in start..<min(frames.count, reach + frames.frames(fakeWithinSeconds)) {
-                if energy[frame] < restShare * build {
+                if energy[frame] < rest {
                     if quiet == 0 {
                         if frame >= reach { break }
                         restStart = frame
                     }
                     quiet += 1
-                } else if quiet >= frames.frames(restSeconds), energy[frame] >= build,
-                    let restStart
-                {
+                } else if quiet >= frames.frames(restSeconds), let restStart {
                     rests.append(
                         DeepMap.Moment(
                             kind: .stop, seconds: frames.seconds(restStart),
                             endSeconds: frames.seconds(frame),
+                            // Sure from twice the least fall.
                             confidence: DeepMath.clamp(
-                                1 - DeepMath.mean(energy[restStart..<frame]) / max(build, 1e-6))))
+                                (build - DeepMath.mean(energy[restStart..<frame]))
+                                    / (2 * (build - rest)))))
                     start = frame
                     break
                 } else {
                     quiet = 0
                 }
             }
-            let after = DeepMath.mean(
-                energy[min(start, frames.count - 1)..<min(frames.count, start + frames.frames(8))])
-            return DeepMath.clamp(1 - (after - build) / jumpEnergy)
+            let afterRange =
+                min(start, frames.count - 1)..<min(frames.count, start + frames.frames(8))
+            let rise = max(
+                DeepMath.mean(energy[afterRange]) - build,
+                DeepMath.mean(frames.intensity[afterRange])
+                    - DeepMath.mean(frames.intensity[buildRange]))
+            return DeepMath.clamp(1 - rise / jumpEnergy)
         }
         return (moments, fakes, rests)
     }

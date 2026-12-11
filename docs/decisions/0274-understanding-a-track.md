@@ -195,9 +195,15 @@ and each unit's surprise. `returnOf` stays beside the letters: the director read
 on the section and as a moment, only where the 8 s before it built to it (no second of them
 within half the jump of where it lands), so an outro whose beat cuts out every other bar is no
 fake; and only on a track with a beat grid, since in a string quartet the same shape is a
-swell. A drop section whose start holds a rest (half a second or more under half the build's
+swell. A drop section whose start holds a rest (half a second or more 6 dB under the build's
 energy, starting within 4 s of the boundary) is read from where the music comes back, and the
-rest is a stop: Chubrub's drop at 1:07 starts 1.6 s before a 2.6 s rest.
+rest is a stop: Chubrub's drop at 1:07 starts 1.6 s before a 2.4 s rest. A drop is real as its
+energy or its intensity over the 8 s after it stands over the build's. The first build asked
+the rest to fall under half the build's energy and the drop to be louder than the build, and
+on the file it read the drop a fake (1.00) with no stop: the energy is on the level's dB scale
+and the track is mastered loud, so the build is as loud as the drop (0.91 and 0.90), and the
+rest, the bass out under a roll, falls only 10 dB (to 0.76), while the intensity climbs from
+0.45 to about 0.7. Now it reads no fake (0.00) and a stop at 68.8 s.
 
 **Harmony**: the chroma is read from its own 4,096-point FFT every 2,048 samples, peaks from
 110 Hz to 2 kHz each to its nearest pitch class. The live analyzer's 1,024 points give 43 Hz
