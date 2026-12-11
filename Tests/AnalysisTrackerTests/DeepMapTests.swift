@@ -130,6 +130,33 @@ import Testing
             "\(Self.describe(map))")
     }
 
+    /// Four on the floor at 123 under a loud snare on 2 and 4, chords that change on each
+    /// bar's first beat and a stab every three beats, as a techno riff runs three against
+    /// four: a fold of 6 holds the backbeat's two beats as fully as a fold of 4, and the stab's
+    /// three, but only 4 holds the chords, so the meter is sure.
+    @Test func aBackbeatOverChordsOnTheBarIsSureOfItsMeter() throws {
+        let bpm = 123.0
+        let beat = 60 / bpm
+        var audio = SongAudio(seconds: 16)
+        let chords: [[Double]] = [[220, 277.2, 329.6], [196, 246.9, 293.7]]
+        for bar in 0..<9 {
+            for hz in chords[bar % 2] {
+                audio.tone(
+                    hz, from: Double(bar * 4) * beat, to: Double(bar * 4 + 4) * beat, gain: 0.03)
+            }
+        }
+        audio.drums(
+            bars: 0..<9, bpm: bpm, kick: [0, 4, 8, 12], snare: [4, 12], hat: [2, 6, 10, 14],
+            snareGain: 0.5)
+        for stab in stride(from: 0, to: 33, by: 3) {
+            audio.stab(at: Double(stab) * beat, gain: 0.5)
+        }
+        let map = audio.map
+        let bars = try #require(map.deep?.bars, "\(Self.describe(map))")
+        #expect(bars.beatsPerBar == 4, "\(Self.describe(map))")
+        #expect(bars.meterConfidence >= DeepMapBuilder.meterForStructure, "\(Self.describe(map))")
+    }
+
     /// A waltz: a kick on the bar's first beat and chords changing each bar of three.
     @Test func aWaltzHasBarsOfThree() throws {
         let bpm = 150.0

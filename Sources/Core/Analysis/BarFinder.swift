@@ -93,17 +93,20 @@ enum BarFinder {
         // The kick and the chords mark a downbeat, the snare a backbeat; the bands change on
         // any drum, so they weigh least.
         let weights: [Float] = [1, -1, 0.75, 0.25]
+        // Each fold's spread, summed over the accents, less what a fold of noise would leave,
+        // which grows with the places in the bar: the meters' and their common divisors'.
+        var folds: [Int: Float] = [1: 0]
+        for fold in Set(meters.flatMap { a in meters.map { gcd(a, $0) } }) where fold > 1 {
+            folds[fold] = z.reduce(Float(0)) {
+                $0 + foldSpread($1, meter: fold) - Float(fold - 1) / Float(grid.count)
+            }
+        }
         var bestMeter = 4
         var bestScore: Float = -.infinity
         var scores: [Int: Float] = [:]
         for meter in meters {
-            // Less what a fold of noise would leave, which grows with the places in the bar.
-            var spread: Float = 0
-            for series in z {
-                spread += foldSpread(series, meter: meter) - Float(meter - 1) / Float(grid.count)
-            }
-            scores[meter] = max(spread, 0)
-            let weighted = max(spread, 0) * meterPrior[meter]!
+            scores[meter] = max(folds[meter]!, 0)
+            let weighted = scores[meter]! * meterPrior[meter]!
             if weighted > bestScore { (bestScore, bestMeter) = (weighted, meter) }
         }
         // Accents that don't differ within the bar say nothing of its length: most music is in 4.
@@ -124,14 +127,21 @@ enum BarFinder {
             start += windowBeats
         }
         let agreement = windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
-        // How far the meter's spread stands over the next meter's, as a share of its own, and
+        // How far the meter's spread stands over each other meter's, as a share of its own, and
         // nothing where the spread is under the least that says a meter: accents that differ
-        // as much under another fold, or barely at all, leave the bar's length unsure. A fold
-        // at a multiple of the meter (6 for 3) reads its accents as well, so it isn't another.
-        let otherMeters =
-            scores.filter { $0.key != bestMeter && $0.key % bestMeter != 0 }.values.max() ?? 0
-        let meterSure = DeepMath.clamp(
-            (scores[bestMeter]! - otherMeters) / max(scores[bestMeter]!, leastMeterSpread))
+        // as much under another fold, or barely at all, leave the bar's length unsure. Both
+        // folds hold what repeats at the greatest common divisor of the two, a backbeat's two
+        // beats in 4 and in 6, which says nothing of which it is, so it is taken from both. A
+        // fold at a multiple of the meter (6 for 3) reads its accents as well, so it isn't
+        // another.
+        var meterSure: Float = 1
+        for other in meters where other != bestMeter && other % bestMeter != 0 {
+            let shared = max(folds[gcd(bestMeter, other)]!, 0)
+            let own = max(scores[bestMeter]! - shared, 0)
+            let theirs = max(scores[other]! - shared, 0)
+            meterSure = min(
+                meterSure, DeepMath.clamp((own - theirs) / max(own, leastMeterSpread)))
+        }
 
         let snare = (0..<bestMeter).map { place in
             meanOf(accents.snare, from: phase + place, step: bestMeter)
@@ -181,6 +191,8 @@ enum BarFinder {
         for mean in means { best += (mean - average) * (mean - average) }
         return best / Float(meter)
     }
+
+    private static func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
 
     private static func meanOf(_ values: [Float], from start: Int, step: Int) -> Float {
         var sum: Float = 0

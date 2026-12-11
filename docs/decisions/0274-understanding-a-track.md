@@ -169,17 +169,26 @@ the shortest length the changes gather on unless a longer one's bars change at l
 much again, so a phrase of 8 with a quieter change at its middle reads as 8. The bars keep
 two confidences: the meter's and the downbeat's (its margin over the next place, times how
 well kicks and chords agree on it). The meter's is how far the chosen fold's spread stands over
-the next meter's, as a share of its own, and 0 where the spread is under the least that says a
-meter (0.05). A fold at a multiple of the meter, 6 for 3, reads the same accents and isn't
-counted against it. A beat with nothing to set one beat of the bar apart, such as a kick on
-every beat under chords that change every five, reads near 0, and its sections aren't placed
-from what repeats. It first added 0.5 to twice that share, so it never fell under the gate's
-0.5 and every corpus track with bars read 1.00. Now the corpus reads 01 0.42, 06 0.34, 08 0.48,
-09 0.36, 10 0.41, 13 0.78, 14 0.25, 17 0.74, 18 0.43, 22 0.49, 23 0.99, 24 0.50, 25 0.75,
-26 0.43, 27 0.95, 28 0.30, 30 0.97: ten of the seventeen fall under the gate, four-on-the-floor
-tracks among them, because a fold of 6 holds a backbeat's period of two beats as fully as a
-fold of 4 does, and only what repeats every bar (a kick or chord on 1) tells 4 from 6. A track
-can be sure of its 4 and unsure where the bar starts, and structure needs only the first.
+each other meter's, as a share of its own, after what both folds hold is taken from both, and
+0 where that is under the least that says a meter (0.05). A fold's spread is the power of what
+repeats at the fold's length or a length that divides it, so a fold of 4 and one of 6 both hold
+a backbeat's two beats, and only what repeats every bar (a kick or chord on 1) tells them
+apart: the fold of 2 is taken from both before they are compared. A fold at a multiple of the
+meter, 6 for 3, reads the same accents and isn't counted against it. A beat with nothing to
+set one beat of the bar apart, such as a kick on every beat under chords that change every
+five, reads near 0, and its sections aren't placed from what repeats. It first added 0.5 to
+twice that share, so it never fell under the gate's 0.5 and every corpus track with bars read
+1.00. Without the added 0.5, and with the backbeat still in both folds, the corpus read 01 0.42,
+06 0.34, 08 0.48, 09 0.36, 10 0.41, 13 0.78, 14 0.25, 17 0.74, 18 0.43, 22 0.49, 23 0.99,
+24 0.50, 25 0.75, 26 0.43, 27 0.95, 28 0.30, 30 0.97, ten of the seventeen under the gate,
+four-on-the-floor tracks among them. Now 06 reads 0.93, 10 0.41 and the other fifteen 1.00. What
+is left of a fold of 4 once the backbeat is out, against a fold of 6's, is small on some: PCB's
+Delay Offset (10), a four-on-the-floor techno track whose accents barely differ from one beat
+of the bar to the next (0.020 of the 0.05 that says a meter), is honestly unsure and stays
+under the gate; Where 2D Meets 3D (01) has 0.053, just over the least, so its 1.00 rests on
+a faint accent on the bar; 18 has 0.075 and 24 0.088. On every one the fold of 6 holds nothing
+of its own (0.007 on 06, 0 on the rest). A track can be sure of its 4 and unsure where the bar
+starts, and structure needs only the first.
 
 **Structure** follows Serrà: a self-similarity matrix over bar-synchronous features (chroma,
 the bands less their mean, and the 16th-note rhythm of each group), with novelty from Foote's
