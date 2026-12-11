@@ -1,3 +1,4 @@
+import Fixtures
 import Metal
 import Testing
 
@@ -83,5 +84,66 @@ import Testing
         #expect(
             bits(try sorted.readPreviousPositions()) == bits(try unsorted.readPreviousPositions()))
         #expect(bits(try sorted.readLights()) == bits(try unsorted.readLights()))
+    }
+
+    /// One sort of particles spread over every block of cells the scan adds up, a quarter of
+    /// them crowded into a few cells, and a quarter not drawn: they come out in order of cell,
+    /// the ones not drawn last, and none lost or doubled.
+    @Test func theSortLaysTheParticlesOutByCell() throws {
+        let device = try FlockRenderer.systemDevice()
+        let count = 200_000
+        let drawn = count * 3 / 4
+        let side = FlockRenderer.gridCells
+        // Seeded, so a failure repeats.
+        var generator = SplitMix64(seed: 0x5047)
+        // Each particle at its cell's middle, so the cell it's sorted into isn't in doubt.
+        let cells = (0..<count).map { index in
+            index % 4 == 0
+                ? Int.random(in: 0..<8, using: &generator) * 37_000
+                : Int.random(in: 0..<ParticleSort.cells, using: &generator)
+        }
+        let positions = cells.map { cell -> SIMD4<Float> in
+            let at = SIMD3(Float(cell % side), Float(cell / side % side), Float(cell / side / side))
+            let p = ((at + 0.5) / Float(side) - 0.5) * 2 * FlockSpace.gridHalfWidth
+            return SIMD4(p, 0)
+        }
+        let previous = (0..<count).map { SIMD4<Float>(0, 0, 0, Float($0)) }
+        func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
+            try #require(
+                device.makeBuffer(
+                    bytes: values, length: values.count * MemoryLayout<SIMD4<Float>>.stride,
+                    options: .storageModeShared))
+        }
+        let lights = try #require(
+            device.makeBuffer(
+                length: count * 4 * MemoryLayout<UInt16>.size, options: .storageModeShared))
+        let sort = try ParticleSort(
+            device: device, pipelines: FlockPipelines.forDevice(device).sort, capacity: count)
+        let commands = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        let made = try #require(
+            sort.encodeSort(
+                (try buffer(positions), try buffer(positions), try buffer(previous), lights),
+                drawn: drawn, on: commands))
+        let length = count * MemoryLayout<SIMD4<Float>>.stride
+        let read = try [made.positions, made.previous].map { from in
+            let to = try #require(device.makeBuffer(length: length, options: .storageModeShared))
+            let blit = try #require(commands.makeBlitCommandEncoder())
+            blit.copy(from: from, sourceOffset: 0, to: to, destinationOffset: 0, size: length)
+            blit.endEncoding()
+            return to
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        let sorted = Array(
+            UnsafeBufferPointer(
+                start: read[1].contents().assumingMemoryBound(to: SIMD4<Float>.self), count: count)
+        ).map { Int($0.w) }
+        let order = sorted.map { $0 < drawn ? cells[$0] : ParticleSort.cells }
+        #expect(zip(order, order.dropFirst()).allSatisfy { $0 <= $1 })
+        #expect(sorted.sorted() == Array(0..<count))
+        let moved = Array(
+            UnsafeBufferPointer(
+                start: read[0].contents().assumingMemoryBound(to: SIMD4<Float>.self), count: count))
+        #expect(bits(moved) == bits(sorted.map { positions[$0] }))
     }
 }

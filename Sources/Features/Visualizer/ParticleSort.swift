@@ -17,15 +17,25 @@ final class ParticleSort {
     static let cells = FlockRenderer.gridCells * FlockRenderer.gridCells * FlockRenderer.gridCells
     /// The buffer index the shaders read `slots` at.
     static let slotsIndex = 15
+    /// The cells each thread of the scan adds up, the cells whose counts one threadgroup adds up,
+    /// and how many such blocks the cells and the one past them make.
+    static let cellsAThread = 4
+    static let block = cellsAThread * LineTiles.scanThreads
+    static let blocks = (cells + 1 + block - 1) / block
+    /// The buffer index the sort's kernels read the blocks' sums at.
+    static let blocksIndex = 16
 
     typealias Particles = (
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
     )
 
-    /// The sort's four compute pipelines, cached per device in `FlockPipelines`. Metal compute pipeline states are immutable once created.
+    /// The sort's compute pipelines, cached per device in `FlockPipelines`. Metal compute
+    /// pipeline states are immutable once created.
     struct Pipelines: @unchecked Sendable {
         let count: MTLComputePipelineState
+        let sums: MTLComputePipelineState
         let scan: MTLComputePipelineState
+        let starts: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let restore: MTLComputePipelineState
 
@@ -35,7 +45,9 @@ final class ParticleSort {
                     function: FlockRenderer.function(name, in: library))
             }
             count = try pipeline("sortCount")
+            sums = try pipeline("sortBlockSums")
             scan = try pipeline("sortScan")
+            starts = try pipeline("sortStarts")
             scatter = try pipeline("sortScatter")
             restore = try pipeline("sortRestore")
         }
@@ -46,7 +58,8 @@ final class ParticleSort {
     let slots: MTLBuffer
     /// The buffers a sort writes into, which then swap with the particles'.
     private var spare: Particles
-    /// Each cell's particles, then where its first goes, then the next free place in it.
+    /// Each cell's particles, then where its first goes, then the next free place in it; past
+    /// them, each block's particles, then where its first goes.
     private let counts: MTLBuffer
     private let capacity: Int
     /// Whether the particles are out of identity order.
@@ -57,7 +70,8 @@ final class ParticleSort {
         self.capacity = capacity
         guard
             let counts = device.makeBuffer(
-                length: (Self.cells + 1) * MemoryLayout<UInt32>.size, options: .storageModePrivate)
+                length: (Self.cells + 1 + Self.blocks) * MemoryLayout<UInt32>.size,
+                options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles' sort.") }
         self.counts = counts
         (slots, spare) = try Self.buffers(device, capacity)
@@ -96,10 +110,17 @@ final class ParticleSort {
         guard let encoder = commands.makeComputeCommandEncoder() else { return nil }
         bind(encoder, particles, drawn: drawn)
         dispatch(encoder, pipelines.count)
+        // The counts made into where each cell starts: each block summed, the blocks' sums
+        // scanned by one threadgroup, then each block scanned from its start.
+        let group = MTLSize(width: LineTiles.scanThreads, height: 1, depth: 1)
+        let blocks = MTLSize(width: Self.blocks, height: 1, depth: 1)
+        encoder.setComputePipelineState(pipelines.sums)
+        encoder.dispatchThreadgroups(blocks, threadsPerThreadgroup: group)
         encoder.setComputePipelineState(pipelines.scan)
         encoder.dispatchThreadgroups(
-            MTLSize(width: 1, height: 1, depth: 1),
-            threadsPerThreadgroup: MTLSize(width: LineTiles.scanThreads, height: 1, depth: 1))
+            MTLSize(width: 1, height: 1, depth: 1), threadsPerThreadgroup: group)
+        encoder.setComputePipelineState(pipelines.starts)
+        encoder.dispatchThreadgroups(blocks, threadsPerThreadgroup: group)
         dispatch(encoder, pipelines.scatter)
         encoder.endEncoding()
         sorted = true
@@ -136,6 +157,8 @@ final class ParticleSort {
         encoder.setBuffer(spare.previous, offset: 0, index: 12)
         encoder.setBuffer(spare.lights, offset: 0, index: 13)
         encoder.setBuffer(slots, offset: 0, index: Self.slotsIndex)
+        encoder.setBuffer(
+            counts, offset: (Self.cells + 1) * MemoryLayout<UInt32>.size, index: Self.blocksIndex)
     }
 
     /// One thread a particle the buffers hold, in whole threadgroups.
@@ -189,21 +212,63 @@ extension ParticleSort {
             }
         }
 
-        // The cells' counts made into where each cell's particles start, by one threadgroup:
-        // each thread sums a run of cells, the runs' sums are scanned, and each run written.
-        kernel void sortScan(device uint *counts [[buffer(8)]],
-                             uint lane [[thread_position_in_threadgroup]]) {
+        constant uint sortCellsAThread = \(cellsAThread)u;
+        constant uint sortBlock = \(block)u;
+        constant uint sortBlocks = \(blocks)u;
+
+        // Each block of sortBlock cells' particles added up, one threadgroup a block, each
+        // thread sortCellsAThread cells side by side.
+        kernel void sortBlockSums(const device uint *counts [[buffer(8)]],
+                                  device uint *blocks [[buffer(\(blocksIndex))]],
+                                  uint block [[threadgroup_position_in_grid]],
+                                  uint lane [[thread_position_in_threadgroup]]) {
             threadgroup uint sums[\(LineTiles.scanThreads)];
-            uint cells = sortCells + 1u;
-            uint run = (cells + \(LineTiles.scanThreads)u - 1u) / \(LineTiles.scanThreads)u;
-            uint first = lane * run;
-            uint last = min(first + run, cells);
+            uint first = block * sortBlock + lane * sortCellsAThread;
+            uint last = min(first + sortCellsAThread, sortCells + 1u);
             uint sum = 0u;
             for (uint cell = first; cell < last; cell++) sum += counts[cell];
             sums[lane] = sum;
             threadgroup_barrier(mem_flags::mem_threadgroup);
             scanSums(sums, lane);
+            if (lane == \(LineTiles.scanThreads - 1)u) blocks[block] = sums[lane];
+        }
+
+        // The blocks' sums made into where each block's particles start, by one threadgroup:
+        // each thread sums a run of blocks, the runs' sums are scanned, and each run written.
+        kernel void sortScan(device uint *blocks [[buffer(\(blocksIndex))]],
+                             uint lane [[thread_position_in_threadgroup]]) {
+            threadgroup uint sums[\(LineTiles.scanThreads)];
+            uint run = (sortBlocks + \(LineTiles.scanThreads)u - 1u) / \(LineTiles.scanThreads)u;
+            uint first = lane * run;
+            uint last = min(first + run, sortBlocks);
+            uint sum = 0u;
+            for (uint block = first; block < last; block++) sum += blocks[block];
+            sums[lane] = sum;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            scanSums(sums, lane);
             uint at = sums[lane] - sum;
+            for (uint block = first; block < last; block++) {
+                uint count = blocks[block];
+                blocks[block] = at;
+                at += count;
+            }
+        }
+
+        // Each block's counts made into where each of its cells' particles start, from where
+        // the block starts.
+        kernel void sortStarts(device uint *counts [[buffer(8)]],
+                               const device uint *blocks [[buffer(\(blocksIndex))]],
+                               uint block [[threadgroup_position_in_grid]],
+                               uint lane [[thread_position_in_threadgroup]]) {
+            threadgroup uint sums[\(LineTiles.scanThreads)];
+            uint first = block * sortBlock + lane * sortCellsAThread;
+            uint last = min(first + sortCellsAThread, sortCells + 1u);
+            uint sum = 0u;
+            for (uint cell = first; cell < last; cell++) sum += counts[cell];
+            sums[lane] = sum;
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            scanSums(sums, lane);
+            uint at = blocks[block] + sums[lane] - sum;
             for (uint cell = first; cell < last; cell++) {
                 uint count = counts[cell];
                 counts[cell] = at;
