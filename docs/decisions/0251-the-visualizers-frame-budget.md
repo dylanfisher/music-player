@@ -1058,6 +1058,44 @@ spread flock gives a group up to 32 cells and the loop as many rounds; only macr
 gained 0.34. It was dropped. The fixture is recorded again at the tip, every row by the
 ratchet itself, so each row is the moment the ratchet draws.
 
+### The lane's ninth round: the helix (2026-12-11)
+
+**The helix row moved before any change.** At cf04b672 the ratchet read helix 1.1 to 1.3 ms
+under its fixture (6.35 and 7.49 ms, p95 7.37 and 8.46) and every other row within 0.15. Its
+steer pass was unchanged, 3.68 ms; the particles pass fell from 2.64 to 1.57 ms at 3456×2234
+and from 2.38 to 1.98 at 5120×2880. ADR 0276's framing from inside and close, with its near
+fade and the dimmer free flock, draws far fewer streak pixels.
+
+**Where the helix's steer goes.** Four patches, each for measuring only, two runs each:
+
+| Patch | Steer, 3456×2234 | Frame mean / p95 / worst | Steer, 5120×2880 | Frame mean / p95 / worst |
+|---|---|---|---|---|
+| none | 3.69 | 6.31 / 7.33 / 7.63 | 3.64 | 7.66 / 8.77 / 8.88 |
+| the field returns at once | 2.93 | 5.79 / 6.79 / 7.22 | 2.91 | 6.91 / 8.00 / 8.31 |
+| no places' code | 3.31 | 5.96 / 6.95 / 7.33 | 3.30 | 7.27 / 8.40 / 8.51 |
+| no waves | 3.64 | 6.25 / 7.20 / 7.54 | 3.57 | 7.61 / 8.68 / 8.84 |
+| one strand | 3.53 | 6.20 / 7.15 / 7.46 | 3.55 | 7.51 / 8.55 / 8.75 |
+
+The waves' 24 sines a particle cost 0.05 to 0.07 ms, so a table or fewer octaves, which would
+change the picture, isn't worth it. The places' code costs a helix that never runs it 0.36 ms:
+its registers held the fields' kernel to 384 threads a group.
+
+**A kernel with the fields' code alone.** A fourth function constant, `steerPlaces`, takes the
+places' code out of a sixth variant, which `steer(for:)` picks with a field form up and no slot
+at a weight over 0 holding a kind that is neither a field nor none. That kernel runs 512
+threads a group. The picture is the same to the bit in all ten states, the helix's included.
+`theFieldOnlyKernelStepsAsTheFieldOne` steps both kernels one step from the same particles:
+measured 0 apart (0.05 s). Three runs a side:
+
+| State | Mean before | after | p95 before | after | Worst before | after | Over before | after |
+|---|---|---|---|---|---|---|---|---|
+| helix | 6.34, 7.64 | 5.93, 7.24 | 7.32, 8.72 | 6.93, 8.34 | 7.70, 8.85 | 7.26, 8.51 | 0, 45 | 0, 33 |
+
+The other rows stayed within the noise.
+
+Turning each strand's angle on from the last, with the radii and girths as constants, found
+the same guide to 5e-7 but took only 0.05 ms off the steer. It was dropped.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
