@@ -133,6 +133,18 @@ import simd
             out[2 * id] = float4(hold.pull, hold.bound);
             out[2 * id + 1] = float4(hold.give, 0.0, 0.0, 0.0);
         }
+
+        kernel void probeHelixField(constant FlockUniforms &u [[buffer(0)]],
+                                    constant float4 *points [[buffer(1)]],
+                                    constant float4 *velocities [[buffer(2)]],
+                                    device float4 *out [[buffer(3)]],
+                                    uint id [[thread_position_in_grid]]) {
+            float3 a = u.axis.xyz;
+            float3 b = sideOf(a);
+            ShapeHold hold = organicField(points[id].xyz, velocities[id].xyz, id, 1u, 1.0,
+                                          u.shapeWeights.x + u.shapeWeights.y, a, b, cross(a, b), u);
+            out[id] = float4(hold.pull, 0.0);
+        }
         """
 
     /// A kernel of `probes` over 4,096 particles at fixed places and velocities, in balls of
@@ -269,6 +281,38 @@ import simd
         }
         #expect(
             worst.x < 0.2 && worst.y < 0.2 && worst.z < 0.2, "a step moved \(worst) of the largest")
+    }
+
+    /// The helix field's pull on particles at fixed places and velocities as the strand count
+    /// grows from 1.9 to 2.1 in steps of 0.001: the mean change of pull in the steps around a
+    /// new strand's birth, at 2.001, stays within a few times the median step's. Every step
+    /// moves a few particles across the line between two strands, from one's pull to the
+    /// other's; one such particle lifted a step elsewhere to 3.7 times the median, so the test
+    /// reads only the birth's steps. A new strand is born on the first, so the particles that
+    /// find it nearer keep their pull; one weighted by its fraction took it from them there,
+    /// 183 times the median.
+    @Test func aNewStrandKeepsItsParticlesPull() throws {
+        var probe = try Probe(kernel: "probeHelixField", outputs: 1)
+        var changes: [Float] = []
+        var last: [SIMD4<Float>]?
+        for index in 0...200 {
+            probe.u.organicE.w = 1.9 + Float(index) * 0.001
+            let now = try probe.run()
+            if let last {
+                let change = zip(now, last).reduce(Float(0)) { sum, pair in
+                    sum
+                        + simd_length(
+                            SIMD3(pair.0.x, pair.0.y, pair.0.z)
+                                - SIMD3(pair.1.x, pair.1.y, pair.1.z))
+                }
+                changes.append(change / Float(now.count))
+            }
+            last = now
+        }
+        // The steps from 1.998 to 2.005, where the count's whole number changes.
+        let birth = changes[98..<105].max()!
+        let median = changes.sorted()[changes.count / 2]
+        #expect(birth < 4 * median, "\((birth, median))")
     }
 
     /// The helix's skeleton held 6 s at 10 to 120 frames a second turns its particles

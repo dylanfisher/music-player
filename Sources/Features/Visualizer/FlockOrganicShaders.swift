@@ -188,16 +188,15 @@ enum FlockOrganicShaders {
         // direction round the axis), a torus's core ring.
         static float3 organicGuide(uint kind, float variant, float3 q, float R,
                                    constant FlockUniforms &u, thread float3 &tangent,
-                                   thread float &weight, thread float &girth) {
+                                   thread float &girth) {
             float4 P = u.shapeParams;
-            weight = 1.0;
             girth = 1.0;
             if (kind == 1u) {
-                // `organicE.w` strands, continuous: strand k at a turn of k over the count, the
-                // last weighted by the count's fraction, so a new one parts from the first and
-                // drifts off as the count grows. Each its own radius and girth; a new one
-                // starts at the first's radius and takes its own with the fraction, so the
-                // first's particles don't find a nearer strand of no weight in a frame.
+                // `organicE.w` strands, continuous: strand k at a turn of k over the count, so
+                // a new one is born on the first and drifts off as the count grows. Each its
+                // own radius and girth; a new one starts with the first's and takes its own
+                // with the count's fraction. It has the first's whole pull from birth: the
+                // first's particles that find it nearer stay held.
                 float S = u.organicE.w > 0.0 ? u.organicE.w : max(round(variant), 1.0);
                 int count = min(int(ceil(S - 1e-3)), 6);
                 float fraction = S - float(count - 1);
@@ -208,10 +207,15 @@ enum FlockOrganicShaders {
                 float3 guide = float3(x, 0.0, 0.0);
                 tangent = float3(1.0, 0.0, 0.0);
                 float first = 0.32 * R * (1.0 + 0.2 * sin(0.7));
+                float firstGirth = 0.5 + fract(0.3);
                 for (int k = 0; k < count; k++) {
                     float angle = shapeTau * float(k) / S + base;
                     float r = 0.32 * R * (1.0 + 0.2 * sin(2.3 * float(k) + 0.7));
-                    if (k == count - 1) r = mix(first, r, saturate(fraction));
+                    float thick = 0.5 + fract(0.618 * float(k) + 0.3);
+                    if (k == count - 1) {
+                        r = mix(first, r, saturate(fraction));
+                        thick = mix(firstGirth, thick, saturate(fraction));
+                    }
                     float3 at = float3(x, r * cos(angle), r * sin(angle));
                     float d = distance(q, at);
                     if (d < best) {
@@ -219,8 +223,7 @@ enum FlockOrganicShaders {
                         guide = at;
                         tangent = normalize(float3(1.0, -r * sin(angle) * twist,
                                                    r * cos(angle) * twist));
-                        weight = k == count - 1 ? fraction : 1.0;
-                        girth = 0.5 + fract(0.618 * float(k) + 0.3);
+                        girth = thick;
                     }
                 }
                 return guide;
@@ -268,10 +271,8 @@ enum FlockOrganicShaders {
             float3 x = local / R;
             float3 warp = R * B.z * organicWave3(x * B.w, D.z);
             float3 tangent;
-            float weight;
             float girth;
-            float3 guide = organicGuide(kind, variant, local - warp, R, u, tangent, weight, girth)
-                + warp;
+            float3 guide = organicGuide(kind, variant, local - warp, R, u, tangent, girth) + warp;
             bool tight = organicSkeletal(id, u);
             if (tight) {
                 // Most of the skeleton's particles keep to the backbone; the rest each fall
@@ -297,7 +298,7 @@ enum FlockOrganicShaders {
             // Out with the prominence, whole from a tenth of it, so the field leaves as its
             // treatment does and nothing is left of it at 0.
             float present = saturate(A.x / 0.1) * mix(0.3, 1.0, A.x);
-            float strength = total * pull * smoothstep(0.2, 0.6, cover) * present * weight;
+            float strength = total * pull * smoothstep(0.2, 0.6, cover) * present;
             // From a filament a few particles wide to a billow several times the mean.
             float thick = girth * exp(1.8 * C.z * organicWave(x * 1.3, D.y, 5.0));
             // The skeleton's narrow well, the flesh's, and a wide weak one that funnels the

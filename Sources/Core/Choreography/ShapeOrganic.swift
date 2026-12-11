@@ -101,8 +101,8 @@ package struct ShapeOrganic {
         /// which looks at the center, shows it off-center and partly out of the frame.
         case offCenter
         /// How many strands a helix has, continuous: past a whole number the next strand
-        /// peels out of the first and drifts away, weighted by the fraction; going back, it
-        /// merges in again.
+        /// peels out of the first and drifts away with the fraction; going back, it merges in
+        /// again.
         case strands
         /// A coil's radius in shape radii and its turns along its length, signed by the hand:
         /// through 0 the strands run straight and the coil turns the other way. Nothing reads
