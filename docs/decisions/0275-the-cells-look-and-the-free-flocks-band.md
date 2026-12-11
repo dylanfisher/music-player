@@ -58,7 +58,10 @@ works through the mechanisms the looks already have, not beside them:
   choice at all, the picks go without it.
 - **A change of its own.** A stretch that would pass its cap before the next phrase, or a share
   out of its aim once the look has held 20 s, changes the formation on a phrase's downbeat, after
-  the hold floor and before a section's planned change. It never picks a takeover, which
+  the hold floor and before a section's planned change. The next phrase is taken to run as long
+  as the last did, or the phrase's beats at the clock's tempo if longer: a clock that hasn't
+  locked keeps 120 BPM while it counts beats more slowly. A phrase can still run longer than
+  the last, so on any beat a stretch within two beats of its cap changes too. It never picks a takeover, which
   belongs to a drop. A takeover ends on its own, and a formation the panel fixes is never
   changed.
 - **The calm drift.** On a calm track a share out of its aim waits for the drift instead of
@@ -75,11 +78,14 @@ look would have made common. The density grid moves a fraction of a cell each st
 
 ## Consequences
 
-- Over the 30 tracks' timelines (`./scripts/visualizer-corpus timeline`), the free looks, the
-  cells among them, take 23.5% of the time, every track between 17 and 33%; before, 12.7%, from
-  none to 88%. The cells look takes 8.2%, 25 tracks between 5 and 15%, three short ones over it
-  (17 to 20%) and two with none. Three free stretches pass 60 s (60.5, 61 and 77.5 s) and three
-  cells stretches 45 s (46 to 49.5 s), where a change waited past its phrase.
+- Over the 30 tracks' timelines (`./scripts/visualizer-corpus timeline`), counting only the
+  time no macro-event or field takeover hides (taken from the director's log, so a takeover's
+  fade-out counts as shown), the free looks, the cells among them, take 24.1% of the time,
+  every track between 17 and 34%; before the band, 12.7% of all the time, from none to 88%.
+  The cells look takes 7.0%: 20 tracks between 5 and 15%, three over it (17, 18 and 26%),
+  three under it (0.6 to 4.6%) and four with none. No free stretch passes 60 s (the longest
+  59.5 s) and no cells stretch 45 s (the longest 43.5 s). Counted with the hidden time, as
+  the timeline shows them, free stretches reach 90.5 s and cells stretches 46.5 s.
 - On generated calm, hard, sectioned and dropping tracks the band holds on both seeds tried:
   free 19 to 31%, cells 0 to 13%, the longest free stretch 42 s and cells stretch 42 s.
 - The frame's contrast in a cells showing is a little over a free look's, 1.90 to 1.72 at the

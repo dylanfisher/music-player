@@ -95,6 +95,10 @@ package struct Director {
     private var seconds: Float = 0
     /// Seconds into the track, for the log.
     private var trackSeconds: Float = 0
+    /// When the last phrase's downbeat came, in `trackSeconds`, and how long the phrase before
+    /// it ran: a clock that hasn't locked counts beats slower than its 120 BPM.
+    private var phraseAt: Float = 0
+    private var phraseSeconds: Float = 0
     private var hueTurns: Float = 0
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
@@ -201,6 +205,7 @@ package struct Director {
         sleep.trackChanged(seed: seed, hadTrack: seconds > 0)
         pendingTrackLook = true
         trackSeconds = 0
+        (phraseAt, phraseSeconds) = (0, 0)
         restartMelody()
         peak = 0
         kickRate = 0
@@ -591,6 +596,9 @@ package struct Director {
             : Self.slowestLook - (Self.slowestLook - Self.fastestLook) * traits.pace
         if began {
             let count = clock.beats
+            if count % phraseBeats == 0 {
+                (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
+            }
             if looks.look.formation == .takeover, count % phraseBeats == 0,
                 count - lookBeat >= Self.takeoverBeats
             {
@@ -603,13 +611,16 @@ package struct Director {
                 // A look that hasn't shown long enough to count is kept; and below, none
                 // starts under a macro-event or a field takeover, which would break its
                 // showing at once.
-            } else if count % phraseBeats == 0,
-                looks.band.isDue(within: Float(phraseBeats) * beat, calm: traits.calm),
-                LookFrame.fixedLook(base).formation == .director,
+            } else if LookFrame.fixedLook(base).formation == .director,
+                count % phraseBeats == 0
+                    ? looks.band.isDue(
+                        within: max(phraseSeconds, Float(phraseBeats) * beat), calm: traits.calm)
+                    : looks.band.atCap(within: 2 * max(beat, phraseSeconds / Float(phraseBeats))),
                 changeLook(.share, over: lookEase, base: base, hidden: takenOver)
             {
                 // A stretch at its cap before the next phrase, or the free flock's time out of
-                // its aim (ADR 0275).
+                // its aim, on a phrase's downbeat; a phrase longer than the last can bring the
+                // cap first, so on any beat a stretch two beats from it (ADR 0275).
                 event = event ?? .look(looks.look.formation)
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's

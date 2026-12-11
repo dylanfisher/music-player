@@ -124,4 +124,16 @@ import Testing
             band.freeStretch == 10 && band.freeShare == 1.0 / 6,
             "stretch \(band.freeStretch) s, share \(band.freeShare ?? -1)")
     }
+
+    /// On ambient music the beat clock never locks, so its beat is 120 BPM's while a phrase of
+    /// its counted beats runs over twice as long: the look-ahead for a stretch's cap is the
+    /// last phrase as it ran, and over 10 minutes no free stretch passes 60 s nor a cells
+    /// stretch 45 s.
+    @Test(arguments: [UInt32(8), 9])
+    func aStretchEndsBeforeItsCapWhenPhrasesRunLong(seed: UInt32) {
+        let run = Self.run(600, seed: seed, DirectorTests.ambient)
+        #expect(
+            run.longestFree <= FreeTime.longest && run.longestCells <= FreeTime.cellsLongest,
+            "\(run)")
+    }
 }
