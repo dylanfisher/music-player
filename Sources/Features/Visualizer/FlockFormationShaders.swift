@@ -36,12 +36,14 @@ enum FlockFormationShaders {
         }
 
         // Which steer kernel this is (`FlockPipelines.steer(for:)`): with the shape library's
-        // code at all, with the audio-reactive kinds' too, and with the field forms' (ADR 0276).
-        // A frame with no shape up runs the kernel without it, and one with no field form up
-        // the kernel without theirs: their registers would cost every particle.
+        // code at all, with the audio-reactive kinds' too, with the field forms' (ADR 0276),
+        // and with the shapes of places'. A frame with no shape up runs the kernel without it,
+        // one with no field form up the kernel without theirs, and one with only field forms
+        // up the kernel without the places': their registers would cost every particle.
         constant bool steerShapes [[function_constant(0)]];
         constant bool steerMusic [[function_constant(1)]];
         constant bool steerField [[function_constant(2)]];
+        constant bool steerPlaces [[function_constant(3)]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
@@ -70,6 +72,7 @@ enum FlockFormationShaders {
         static float3 shapeDelta(uint kind, float variant, float3 p, float3 v, float4 h,
                                  float3 a, float3 b, float3 c, constant FlockUniforms &u,
                                  thread float3 &normal, thread float &top) {
+            if (!steerPlaces) return float3(0.0);
             if (kind >= 8u) {
                 if (!steerMusic) return float3(0.0);
                 return shapeMusicDelta(kind, variant, p, v, h, a, b, c, u, normal, top);

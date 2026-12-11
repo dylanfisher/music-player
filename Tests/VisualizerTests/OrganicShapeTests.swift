@@ -57,7 +57,8 @@ import simd
 
     /// The steer kernel carries the fields' code exactly when `shapeHold` would run it: a field
     /// form in either slot with the prominence over 0. Without it, its registers cost every
-    /// particle of a shape of places (ADR 0251).
+    /// particle of a shape of places, and the places' code costs a field form alone, so with
+    /// no shape of places up the kernel has the fields' code alone (ADR 0251).
     @Test func onlyAFieldFormRunsTheKernelWithTheFields() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1024)
         let pipelines = try FlockPipelines.forDevice(made.device)
@@ -73,10 +74,13 @@ import simd
                     let music = [first, second].contains {
                         $0.rawValue >= ShapeKind.cymatics.rawValue
                     }
+                    let places = !first.organicField || (second != .none && !second.organicField)
+                    let fields =
+                        places ? pipelines.fieldSteerPipeline : pipelines.fieldOnlySteerPipeline
                     let expected =
                         music
                         ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
-                        : (field ? pipelines.fieldSteerPipeline : pipelines.shapeSteerPipeline)
+                        : (field ? fields : pipelines.shapeSteerPipeline)
                     #expect(
                         pipelines.steer(for: u) === expected,
                         "\(first), \(second), prominence \(prominence)")
@@ -117,6 +121,29 @@ import simd
             pipelines.steer(for: u) === pipelines.musicSteerPipeline
                 ? pipelines.musicSteerPipeline : pipelines.shapeSteerPipeline
         }
+        for renderer in made { try Self.step(renderer, frames: 1) }
+        let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
+        let velocities = Self.farthest(
+            try made[0].readVelocities(), try made[1].readVelocities())
+        let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
+        let apart = "positions \(positions), velocities \(velocities), lights \(lights)"
+        #expect(positions <= Self.rounding && velocities <= Self.rounding, "\(apart)")
+        #expect(lights <= Self.lightRounding, "\(apart)")
+    }
+
+    /// A field form alone steps on the kernel with the fields' code alone as on the one with
+    /// the places' code too, from the same particles, to the rounding (ADR 0251): the places'
+    /// code never runs for it. Measured: 0 apart, positions, velocities and lights (0.05 s).
+    @Test func theFieldOnlyKernelStepsAsTheFieldOne() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.helix, frames: 30, particles: 4_096, organic: true)
+        }
+        let u = try #require(made[0].lastStep)
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(pipelines.steer(for: u) === pipelines.fieldOnlySteerPipeline)
+        #expect(try made[0].readPositions() == made[1].readPositions())
+        made[0].steerKernel = { pipelines, _ in pipelines.fieldOnlySteerPipeline }
+        made[1].steerKernel = { pipelines, _ in pipelines.fieldSteerPipeline }
         for renderer in made { try Self.step(renderer, frames: 1) }
         let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
         let velocities = Self.farthest(
@@ -323,11 +350,8 @@ import simd
             options.languageVersion = .version2_4
             let library = try device.makeLibrary(
                 source: FlockShaders.source + OrganicShapeTests.probes, options: options)
-            let values = MTLFunctionConstantValues()
-            var (shapes, music, field) = (true, false, true)
-            values.setConstantValue(&shapes, type: .bool, index: FlockPipelines.steerShapesIndex)
-            values.setConstantValue(&music, type: .bool, index: FlockPipelines.steerMusicIndex)
-            values.setConstantValue(&field, type: .bool, index: FlockPipelines.steerFieldIndex)
+            let values = FlockPipelines.steerConstants(
+                shapes: true, music: false, field: true, places: true)
             pipeline = try device.makeComputePipelineState(
                 function: library.makeFunction(name: kernel, constantValues: values))
             queue = try #require(device.makeCommandQueue())

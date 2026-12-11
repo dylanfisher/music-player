@@ -274,6 +274,7 @@ struct FlockPerfTests {
             ("steerParticles music", pipelines.musicSteerPipeline),
             ("steerParticles field", pipelines.fieldSteerPipeline),
             ("steerParticles music field", pipelines.musicFieldSteerPipeline),
+            ("steerParticles field only", pipelines.fieldOnlySteerPipeline),
         ].map { "\($0) \($1.maxTotalThreadsPerThreadgroup)" }
         report.append(
             "# threads a group at most: " + (kernels + steers).joined(separator: ", ")
