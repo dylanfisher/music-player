@@ -125,6 +125,63 @@ import Testing
             "stretch \(band.freeStretch) s, share \(band.freeShare ?? -1)")
     }
 
+    /// Looks that held each formation of `spans` its seconds in turn, with the track `length`
+    /// seconds long when given.
+    static func looks(_ spans: [(Formation, Int)], length: Float? = nil) -> LookDirector {
+        var looks = LookDirector()
+        looks.trackLength = length
+        for (formation, seconds) in spans {
+            var base = TuningValues()
+            base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            _ = looks.hold(LookFrame.fixedLook(base), over: 1)
+            for _ in 0..<seconds { looks.step(dt: 1) }
+        }
+        return looks
+    }
+
+    /// The share of 400 changes for the free flock's share from `looks` that pick `picked`.
+    static func share(of picked: Set<Formation>, from looks: LookDirector) -> Float {
+        var count = 0
+        for seed in UInt32(1)...400 {
+            var next = looks
+            var random = SeededRandom(seed: seed)
+            next.change(
+                .share, traits: .neutral, fixed: nil, over: 1, random: &random)
+            if picked.contains(next.look.formation) { count += 1 }
+        }
+        return Float(count) / 400
+    }
+
+    /// With the free looks' share in its aim and no cells yet, the cells look is at least half
+    /// of the next picks: four times its weight among twenty formations was one pick in six,
+    /// and four of the corpus's thirty tracks got no cells at all.
+    @Test func aShortCellsShareIsHalfThePicks() {
+        let looks = Self.looks([(.sphere, 60), (.ribbons, 15)])
+        let cells = Self.share(of: [.cells], from: looks)
+        #expect(cells >= 0.45, "cells \(cells) of the picks")
+    }
+
+    /// With the other free looks past their part of the free looks' aim and no cells yet, a
+    /// pick leaves them out: they fill the aim's room before the cells look can take it.
+    @Test func theOtherFreeLooksLeaveTheCellsTheirRoom() {
+        let looks = Self.looks([(.sphere, 55), (.ribbons, 25)])
+        let others = Self.share(of: Formation.free.subtracting([.cells]), from: looks)
+        #expect(others == 0, "the other free looks were \(others) of the picks")
+    }
+
+    /// On a track under three minutes a cells showing alone takes the cells look past its
+    /// aim, so it never comes and no change is forced for its share; on a ten-minute track it
+    /// does. On the corpus, tracks of 100 to 137 s had 17 to 26% cells.
+    @Test(arguments: [(Float(150), false), (600, true)])
+    func aShowingTooLongForTheTrackNeverComes(length: Float, comes: Bool) {
+        let looks = Self.looks([(.sphere, 60), (.ribbons, 15)], length: length)
+        let cells = Self.share(of: [.cells], from: looks)
+        #expect(comes ? cells > 0 : cells == 0, "\(length) s: cells \(cells) of the picks")
+        // The free looks' share in its aim, a quarter, and a sphere held 20 s.
+        let held = Self.looks([(.sphere, 40), (.ribbons, 20), (.sphere, 20)], length: length)
+        #expect(held.band.outOfAim == comes, "\(length) s")
+    }
+
     /// On ambient music the beat clock never locks, so its beat is 120 BPM's while a phrase of
     /// its counted beats runs over twice as long: the look-ahead for a stretch's cap is the
     /// last phrase as it ran, and over 10 minutes no free stretch passes 60 s nor a cells

@@ -29,8 +29,10 @@ struct FreeTime {
     private(set) var cellsStretch: Float = 0
     private(set) var held: Float = 0
     private var formation = Formation.ribbons
+    /// The track's length in seconds, when its map gives it.
+    var length: Float?
 
-    init() {}
+    init(length: Float? = nil) { self.length = length }
 
     /// Counts `dt` seconds of `formation`; with `hidden`, under a macro-event or a field
     /// takeover, none of them toward a share or a stretch.
@@ -60,13 +62,44 @@ struct FreeTime {
         if let share = freeShare {
             if share < Self.aim.lowerBound && !isFree { return 0 }
             if share > Self.aim.upperBound && isFree { return 0 }
+            // The other free looks leave the cells look its room in the free looks' aim
+            // while its share is short.
+            if isFree && formation != .cells && cellsShort
+                && share - cells / seconds > Self.aim.upperBound - Self.cellsAim.lowerBound
+            {
+                return 0
+            }
         }
         guard formation == .cells else { return weight }
+        guard cellsFit else { return 0 }
         if let share = cellsShareNow {
             if share > Self.cellsAim.upperBound { return 0 }
             if share < Self.cellsAim.lowerBound { weight *= Self.underCells }
         }
         return weight
+    }
+
+    /// Whether a cells showing of `leastHold` keeps the cells look's share of the track's
+    /// length inside its aim; with no length known, always. On a track under about three
+    /// minutes a showing alone passes it.
+    var cellsFit: Bool {
+        guard let length else { return true }
+        return (cells + Self.leastHold) / length <= Self.cellsAim.upperBound
+    }
+
+    /// Whether the cells look's share is under its aim and a showing fits.
+    var cellsShort: Bool {
+        guard let share = cellsShareNow else { return false }
+        return share < Self.cellsAim.lowerBound && cellsFit
+    }
+
+    /// `weights`, a pick's formations and their weights, with the cells look's raised to all
+    /// the others' together while its share is short: four times its weight among twenty
+    /// formations still came up about one pick in six. A weight of 0 stays 0.
+    func lifted(_ weights: [(Formation, Float)]) -> [(Formation, Float)] {
+        guard cellsShort else { return weights }
+        let others = weights.reduce(0) { $0 + ($1.0 == .cells ? 0 : max($1.1, 0)) }
+        return weights.map { $0.0 == .cells && $0.1 > 0 ? ($0.0, max($0.1, others)) : $0 }
     }
 
     /// Whether the look's stretch reaches its cap within `lead` seconds: the free looks' or
@@ -79,7 +112,7 @@ struct FreeTime {
     /// Whether a share is out of its aim in a way the look's change would mend, once the look
     /// has held `leastHold`: the free looks' above it in a free look or below it in another,
     /// the cells look's above it in the cells, or below it in a look that isn't free while
-    /// the free looks have room. Never in a takeover, which ends on its own.
+    /// the free looks have room and a showing fits. Never in a takeover, which ends on its own.
     var outOfAim: Bool {
         guard formation != .takeover, held >= Self.leastHold, let share = freeShare,
             let cellsShare = cellsShareNow
@@ -88,6 +121,7 @@ struct FreeTime {
         if isFree ? share > Self.aim.upperBound : share < Self.aim.lowerBound { return true }
         if formation == .cells && cellsShare > Self.cellsAim.upperBound { return true }
         return !isFree && share < Self.aim.upperBound && cellsShare < Self.cellsAim.lowerBound
+            && cellsFit
     }
 
     /// Whether the look is due to change, a stretch at its cap within `lead` seconds or a

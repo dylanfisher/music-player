@@ -75,6 +75,11 @@ package struct LookDirector {
     package private(set) var cells = CellsLook()
     /// The free flock's time in the track so far (ADR 0275).
     private(set) var band = FreeTime()
+    /// The track's length in seconds, when its map gives it, which the band reads.
+    var trackLength: Float? {
+        get { band.length }
+        set { band.length = newValue }
+    }
 
     /// Whether the free flock's time is out of its aim in a way a change of formation would
     /// mend (`FreeTime.outOfAim`); never with a formation `fixed` holds, which no change moves.
@@ -141,7 +146,7 @@ package struct LookDirector {
         let ambient = self.ambient
         let mood = self.mood
         let was = look.formation
-        if reason == .track { band = FreeTime() }
+        if reason == .track { band = FreeTime(length: band.length) }
         let band = self.band
         /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
         /// the band where it leaves any choice.
@@ -153,8 +158,12 @@ package struct LookDirector {
             let banded = choices.contains {
                 !avoiding.contains($0) && weight($0) * band.weight($0) > 0
             }
-            return Self.pick(choices, avoiding: avoiding, random: &random) {
-                weight($0) * (banded ? band.weight($0) : 1)
+            let weights = band.lifted(
+                choices.filter { !avoiding.contains($0) }.map {
+                    ($0, weight($0) * (banded ? band.weight($0) : 1))
+                })
+            return Self.pick(weights.map(\.0), avoiding: [], random: &random) { formation in
+                weights.first { $0.0 == formation }!.1
             }
         }
         // A palette still easing keeps the one it eases to, so no color jumps.

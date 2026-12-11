@@ -54,8 +54,14 @@ waits, so the director steers for a narrower aim inside each band, 18 to 32% and
 works through the mechanisms the looks already have, not beside them:
 
 - **The picks.** A share under its aim leaves only the looks that raise it, one over it only the
-  others; the cells weigh four times as much under their aim. Where the band would leave no
-  choice at all, the picks go without it.
+  others; the cells weigh four times as much under their aim, and at least as much as all the
+  other looks of the pick together, since four times their weight among twenty formations was
+  one pick in seven. While the cells' share is under its aim, the other free looks leave it its
+  room: past the free looks' aim less the cells', 25%, they aren't picked, where they had
+  filled the aim and kept the cells out with it. A showing must fit: where the track's length
+  is known and a showing of 20 s would take the cells past 12% of it, as on a track under
+  about three minutes, the cells aren't picked and no change is forced for their share. Where
+  the band would leave no choice at all, the picks go without it.
 - **A change of its own.** A stretch that would pass its cap before the next phrase, or a share
   out of its aim once the look has held 20 s, changes the formation on a phrase's downbeat, after
   the hold floor and before a section's planned change. The next phrase is taken to run as long
@@ -82,10 +88,16 @@ look would have made common. The density grid moves a fraction of a cell each st
   time no macro-event or field takeover hides (taken from the director's log, so a takeover's
   fade-out counts as shown), the free looks, the cells among them, take 24.1% of the time,
   every track between 17 and 34%; before the band, 12.7% of all the time, from none to 88%.
-  The cells look takes 7.0%: 20 tracks between 5 and 15%, three over it (17, 18 and 26%),
-  three under it (0.6 to 4.6%) and four with none. No free stretch passes 60 s (the longest
-  59.5 s) and no cells stretch 45 s (the longest 43.5 s). Counted with the hidden time, as
-  the timeline shows them, free stretches reach 90.5 s and cells stretches 46.5 s.
+  The cells look took 7.0%: 19 tracks between 5 and 15%, three short ones over it (17, 18
+  and 26%), three under it (0.6 to 4.6%) and four with none. The four had none because the
+  cells were a pick in seven where the free looks' share was in its aim, and none at all
+  where it was over, which the other free looks filled first: on track 14 three picks
+  limited to the free looks all came up ribbons, and the free share then stayed over its aim.
+  The three over it are 100 to 137 s long, where any showing is over 15%. With the picks
+  above it takes 7.8%: 25 tracks between 5 and 15% (one at 15.3% by the log's count of hidden
+  time, which counts a takeover's fade-out as shown), the three short ones none, and track 15
+  at 4.98%. The free looks take 24.7%, every track between 18.5 and 35.6%. No cells stretch
+  passes 45 s (the longest 40 s); the longest free stretch is 60.5 s by the log's count.
 - On generated calm, hard, sectioned and dropping tracks the band holds on both seeds tried:
   free 19 to 31%, cells 0 to 13%, the longest free stretch 42 s and cells stretch 42 s.
 - The frame's contrast in a cells showing is a little over a free look's, 1.90 to 1.72 at the

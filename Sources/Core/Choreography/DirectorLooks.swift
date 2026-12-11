@@ -12,6 +12,9 @@ extension Director {
         next.ambient = ambience.variety
         next.measured = character.isMeasured
         next.mood = swarm.frame.mood
+        // With the switch off the director is the live one, which knows no length.
+        next.trackLength =
+            base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), random: &draws)
