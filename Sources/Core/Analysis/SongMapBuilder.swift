@@ -34,9 +34,12 @@ final class SongMapBuilder {
     private var onsetCounts: [Int] = []
     private var hitCounts: [Int] = []
     private var lastPulses = SIMD3<Float>.zero
-    /// The low and mid bands' flux of each hop, which the beat is found in.
-    private var lowFlux: [Float] = []
-    private var midFlux: [Float] = []
+    /// Each hop's flux and band groups' levels, and each frame's pitch classes, for the deep
+    /// map; its low and mid flux are what the beat is found in.
+    private var deep: DeepMapInput
+    private let chromaReader: ChromaReader
+    private var chromaSums: [Float] = []
+    private var chromaCounts: [Int] = []
 
     /// The map reads none of the analyzer's trackers, so they don't run unless `trackers`
     /// asks, as a test that they change nothing in the map does.
@@ -44,6 +47,13 @@ final class SongMapBuilder {
         analyzer = LiveAnalyzer(trackers: trackers)
         self.rateHz = rateHz
         self.startSeconds = startSeconds
+        chromaReader = ChromaReader(rateHz: rateHz)
+        // The flux of a click peaks in the hop where the click is a quarter of the window from
+        // its end, where the Hann window rises fastest.
+        deep = DeepMapInput(
+            hopSeconds: Double(LiveAnalyzer.hopSamples) / rateHz,
+            firstHopSeconds: startSeconds + Double(LiveAnalyzer.hopSamples) / rateHz
+                - Double(LiveAnalyzer.points / 4) / rateHz)
     }
 
     /// Adds the samples that follow the last ones.
@@ -77,10 +87,28 @@ final class SongMapBuilder {
             hopCounts.append(0)
             onsetCounts.append(0)
             hitCounts.append(0)
+            chromaSums.append(contentsOf: repeatElement(0, count: 12))
+            chromaCounts.append(0)
         }
         let features = analyzer.features
-        lowFlux.append(analyzer.flux[0])
-        midFlux.append(analyzer.flux[1])
+        deep.lowFlux.append(analyzer.flux[0])
+        deep.midFlux.append(analyzer.flux[1])
+        deep.highFlux.append(analyzer.flux[2])
+        let raw = analyzer.raw
+        for bands in DeepMap.Pulse.groupBands {
+            var sum: Float = 0
+            for band in bands { sum += raw[band] }
+            deep.groupLevels.append(sum / Float(bands.count))
+        }
+        if hop.withUnsafeBufferPointer({ chromaReader.add($0) }) {
+            // The chroma window's middle, half of it before the hop's end.
+            let middle = windowEnd(hop: hops) - Double(ChromaReader.points / 2) / rateHz
+            let chromaFrame = min(frame, max(0, Int(middle * SongMap.framesPerSecond)))
+            for pitch in 0..<12 {
+                chromaSums[chromaFrame * 12 + pitch] += chromaReader.chroma[pitch]
+            }
+            chromaCounts[chromaFrame] += 1
+        }
         var low: Float = 0
         for band in LiveAnalyzer.groups[0] { low += features.bands[band] }
         levelSums[frame] += features.level
@@ -105,19 +133,18 @@ final class SongMapBuilder {
         startSeconds + Double(hop * LiveAnalyzer.hopSamples) / rateHz
     }
 
-    /// The beat of the samples added: the felt grid the map keeps and the grid at the
-    /// track's tempo.
+    /// The beat of the samples added: the felt grid the map keeps and the tempo's grid the
+    /// deep map's bars are on.
     func beats() -> BeatGrid.Found {
-        // The flux of a click peaks in the hop where the click is a quarter of the window from
-        // its end, where the Hann window rises fastest.
         BeatGrid.find(
-            lowFlux: lowFlux, midFlux: midFlux,
-            firstSeconds: windowEnd(hop: 1) - Double(LiveAnalyzer.points / 4) / rateHz,
-            hopSeconds: Double(LiveAnalyzer.hopSamples) / rateHz)
+            lowFlux: deep.lowFlux, midFlux: deep.midFlux, firstSeconds: deep.firstHopSeconds,
+            hopSeconds: deep.hopSeconds)
     }
 
-    /// The map of the samples added, which last `durationSeconds`.
-    func finish(durationSeconds: Double) -> SongMap {
+    /// The map of the samples added, which last `durationSeconds`: its frames, beats, sections
+    /// and character, handed to `first` as soon as they are made, then with its deep map
+    /// (ADR 0274), which changes none of them.
+    func finish(durationSeconds: Double, first: (SongMap) -> Void = { _ in }) -> SongMap {
         let count = SongMap.frameCount(durationSeconds: durationSeconds)
         let bands = LiveAnalyzer.bandCount
         var level = [Float](repeating: 0, count: count)
@@ -125,6 +152,7 @@ final class SongMapBuilder {
         var bandMeans = [Float](repeating: 0, count: count * bands)
         var onsets = [Float](repeating: 0, count: count)
         var hits = [Float](repeating: 0, count: count)
+        var chroma = [Float](repeating: 0, count: count * 12)
         for frame in 0..<count {
             // A frame no hop centered in, as at the very end, holds the one before.
             guard frame < hopCounts.count, hopCounts[frame] > 0 else {
@@ -134,6 +162,9 @@ final class SongMapBuilder {
                     for band in 0..<bands {
                         bandMeans[frame * bands + band] = bandMeans[(frame - 1) * bands + band]
                     }
+                    for pitch in 0..<12 {
+                        chroma[frame * 12 + pitch] = chroma[(frame - 1) * 12 + pitch]
+                    }
                 }
                 continue
             }
@@ -142,6 +173,12 @@ final class SongMapBuilder {
             low[frame] = lowSums[frame] / hopsIn
             for band in 0..<bands {
                 bandMeans[frame * bands + band] = bandSums[frame * bands + band] / hopsIn
+            }
+            for pitch in 0..<12 {
+                chroma[frame * 12 + pitch] =
+                    chromaCounts[frame] > 0
+                    ? chromaSums[frame * 12 + pitch] / Float(chromaCounts[frame])
+                    : frame > 0 ? chroma[(frame - 1) * 12 + pitch] : 0
             }
             onsets[frame] = Float(onsetCounts[frame])
             hits[frame] = Float(hitCounts[frame])
@@ -171,26 +208,44 @@ final class SongMapBuilder {
         let found = beats()
         let beats = found.felt?.ending(by: durationSeconds)
         let calm = SongCharacter.calm(level: level, low: low, onsetRate: onsetRate)
-        let sections = SectionFinder.sections(
-            profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
-            hitRate: hitRate, level: level, frameSeconds: SongMap.frameSeconds,
-            durationSeconds: durationSeconds, beats: beats,
-            allowsDrops: calm < Self.calmWithoutDrops,
-            mergeShorterThan: calm < Self.calmWithoutDrops
-                ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds)
+        let sectionsFrom = { (extra: [Double], confirmed: [Double]) in
+            SectionFinder.sections(
+                profiles: profiles, dimensions: Self.profileDimensions, intensity: intensity,
+                hitRate: hitRate, level: level, frameSeconds: SongMap.frameSeconds,
+                durationSeconds: durationSeconds, beats: beats,
+                allowsDrops: calm < Self.calmWithoutDrops,
+                mergeShorterThan: calm < Self.calmWithoutDrops
+                    ? SectionFinder.shortestSeconds : SectionFinder.calmShortestSeconds,
+                extra: extra, confirmed: confirmed)
+        }
+        let sections = sectionsFrom([], [])
         let peakStretches = SectionFinder.peakStretches(
             intensity: intensity, frameSeconds: SongMap.frameSeconds,
             durationSeconds: durationSeconds)
-        let character = SongCharacter(
-            level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
-            intensity: intensity, beats: beats, sections: sections, calm: calm)
         let frames = (0..<count).map {
             SongMap.Frame(
                 intensity: intensity[$0], level: level[$0], low: low[$0], onsetRate: onsetRate[$0])
         }
+        let character = SongCharacter(
+            level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
+            intensity: intensity, beats: beats, sections: sections, calm: calm)
+        first(
+            SongMap(
+                durationSeconds: durationSeconds, frames: frames, beats: beats,
+                sections: sections, peakStretches: peakStretches, character: character))
+        deep.chroma = chroma
+        deep.bands = bandMeans
+        let deepMap = DeepMapBuilder.build(
+            deep, grid: found.tempo?.ending(by: durationSeconds),
+            doubledByMids: found.doubledByMids, sections: sections,
+            frames: MomentFinder.Frames(
+                level: level, low: low, intensity: intensity, onsetRate: onsetRate,
+                bands: bandMeans, frameSeconds: SongMap.frameSeconds),
+            durationSeconds: durationSeconds, sectionsFrom: sectionsFrom)
         return SongMap(
-            durationSeconds: durationSeconds, frames: frames, beats: beats, sections: sections,
-            peakStretches: peakStretches, character: character)
+            durationSeconds: durationSeconds, frames: frames, beats: beats,
+            sections: sections, peakStretches: peakStretches, character: character,
+            deep: deepMap)
     }
 }
 

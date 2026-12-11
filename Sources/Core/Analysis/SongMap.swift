@@ -59,10 +59,12 @@ public struct SongMap: Sendable, Equatable, Codable {
     public internal(set) var sections: [SongSection]
     package var peakStretches: [PeakStretch]
     package var character: SongCharacter
+    /// The deep map (ADR 0274); nil in a map handed on before it is made, never in a stored one.
+    var deep: DeepMap?
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
-        peakStretches: [PeakStretch] = [], character: SongCharacter
+        peakStretches: [PeakStretch] = [], character: SongCharacter, deep: DeepMap? = nil
     ) {
         precondition(
             frames.count == Self.frameCount(durationSeconds: durationSeconds),
@@ -79,6 +81,11 @@ public struct SongMap: Sendable, Equatable, Codable {
         self.sections = sections
         self.peakStretches = peakStretches
         self.character = character
+        self.deep = deep
+        if let deep {
+            precondition(
+                deep.fits(durationSeconds: durationSeconds), "a deep map that fits its map")
+        }
         findMixRange()
     }
 
@@ -134,7 +141,7 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
-        case character
+        case character, deep
     }
 
     public init(from decoder: any Decoder) throws {
@@ -160,6 +167,10 @@ public struct SongMap: Sendable, Equatable, Codable {
         sections = try container.decode([SongSection].self, forKey: .sections)
         peakStretches = try container.decode([PeakStretch].self, forKey: .peakStretches)
         character = try container.decode(SongCharacter.self, forKey: .character)
+        deep = try container.decodeIfPresent(DeepMap.self, forKey: .deep)
+        if let deep, !deep.fits(durationSeconds: durationSeconds) {
+            throw invalidMap(decoder, "a deep map that doesn't fit its map")
+        }
         if let beats, beats.seconds(ofBeat: beats.count - 1) > durationSeconds {
             throw invalidMap(decoder, "beats past the end")
         }
@@ -196,6 +207,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         try container.encode(sections, forKey: .sections)
         try container.encode(peakStretches, forKey: .peakStretches)
         try container.encode(character, forKey: .character)
+        try container.encodeIfPresent(deep, forKey: .deep)
     }
 }
 

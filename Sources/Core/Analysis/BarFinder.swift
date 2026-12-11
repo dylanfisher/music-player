@@ -1,0 +1,319 @@
+import Foundation
+
+/// Bars, downbeats and phrases on a beat grid, and the tempo over a track (ADR 0274).
+///
+/// The meter is the fold (3, 4 or 6 beats) under which the beats' accents differ most from one
+/// place in the bar to another: the kick, the snare, the chord changing and the bands changing.
+/// The downbeat is the place where the kick, the chords and the bands change most and the snare
+/// least, since a backbeat's snare is on 2 and 4. The phrase is the number of bars whose
+/// starts hold the largest changes of the bars' content.
+enum BarFinder {
+    static let meters = [4, 3, 6]
+    /// What a meter's fold must score against 4's to be taken over it: most music is in 4.
+    static let meterPrior: [Int: Float] = [4: 1, 3: 0.85, 6: 0.75]
+    /// The least spread of the accents over the bar's places, summed over the four accents in
+    /// standard deviations squared, that says which meter it is.
+    static let leastMeterSpread: Float = 0.05
+    static let phraseLengths = [4, 8, 16, 32]
+    /// The t statistic from which a length's bars change more than chance, and how much more a
+    /// longer length's bars must change, in standard deviations, to be the phrase instead.
+    static let surePhraseT: Float = 2
+    static let longerPhraseGain: Float = 1.5
+    /// How near a beat, as a share of one, its kick and snare are read.
+    static let accentReach = 0.1
+    /// Bars in a window whose downbeat is judged alone, to see the whole track agree.
+    static let agreementBars = 16
+    /// The windows the tempo over the track is judged in, and how far apart they start.
+    static let tempoWindowSeconds = 16.0
+    static let tempoStepSeconds = 8.0
+    /// Neighboring windows whose tempos are this near are one span; spans this far apart are
+    /// a change of tempo.
+    static let sameTempo = 0.02
+    static let tempoChange = 0.04
+    /// A change of tempo is read only between spans at least this sure.
+    static let sureSpan: Float = 0.5
+
+    /// One value for each beat of `grid`: its kick, snare, chord change and band change.
+    struct Accents {
+        var kick: [Float]
+        var snare: [Float]
+        var chordChange: [Float]
+        var bandChange: [Float]
+        var chroma: [[Float]]
+    }
+
+    static func accents(_ grid: BeatGrid, _ input: DeepMapInput, frameSeconds: Double)
+        -> Accents
+    {
+        let frames = input.chroma.count / 12
+        let reach = accentReach * grid.beatSeconds
+        var accents = Accents(kick: [], snare: [], chordChange: [], bandChange: [], chroma: [])
+        var lastBands = [Float](repeating: 0, count: LiveAnalyzer.bandCount)
+        for beat in 0..<grid.count {
+            let seconds = grid.seconds(ofBeat: beat)
+            accents.kick.append(input.peak(input.lowFlux, near: seconds, reach: reach))
+            accents.snare.append(input.peak(input.midFlux, near: seconds, reach: reach))
+            let first = min(frames - 1, max(0, Int(seconds / frameSeconds)))
+            let end = min(frames, max(first + 1, Int((seconds + grid.beatSeconds) / frameSeconds)))
+            var chroma = [Float](repeating: 0, count: 12)
+            var bands = [Float](repeating: 0, count: LiveAnalyzer.bandCount)
+            for frame in first..<end {
+                for pitch in 0..<12 { chroma[pitch] += input.chroma[frame * 12 + pitch] }
+                for band in bands.indices {
+                    bands[band] += input.bands[frame * LiveAnalyzer.bandCount + band]
+                }
+            }
+            let count = Float(end - first)
+            chroma = chroma.map { $0 / count }
+            bands = bands.map { $0 / count }
+            let unit = DeepMath.normalized(chroma)
+            let change = accents.chroma.last.map { 1 - DeepMath.dot($0, unit) } ?? 0
+            accents.chordChange.append(max(0, change))
+            let bandChange =
+                beat == 0
+                ? 0
+                : zip(bands, lastBands).reduce(Float(0)) {
+                    $0 + abs($1.0 - $1.1)
+                } / Float(bands.count)
+            accents.bandChange.append(bandChange)
+            accents.chroma.append(unit)
+            lastBands = bands
+        }
+        return accents
+    }
+
+    /// The bars of `grid`, or nil for a grid too short to hold two phrases' worth of
+    /// evidence. `doubledByMids` is the grid's own evidence for its tempo.
+    static func bars(_ grid: BeatGrid, _ accents: Accents, doubledByMids: Float) -> DeepMap.Bars? {
+        guard grid.count >= 16 else { return nil }
+        let z = [
+            standardized(accents.kick), standardized(accents.snare),
+            standardized(accents.chordChange), standardized(accents.bandChange),
+        ]
+        // The kick and the chords mark a downbeat, the snare a backbeat; the bands change on
+        // any drum, so they weigh least.
+        let weights: [Float] = [1, -1, 0.75, 0.25]
+        var bestMeter = 4
+        var bestScore: Float = -.infinity
+        var scores: [Int: Float] = [:]
+        for meter in meters {
+            // Less what a fold of noise would leave, which grows with the places in the bar.
+            var spread: Float = 0
+            for series in z {
+                spread += foldSpread(series, meter: meter) - Float(meter - 1) / Float(grid.count)
+            }
+            scores[meter] = max(spread, 0)
+            let weighted = max(spread, 0) * meterPrior[meter]!
+            if weighted > bestScore { (bestScore, bestMeter) = (weighted, meter) }
+        }
+        // Accents that don't differ within the bar say nothing of its length: most music is in 4.
+        if bestScore < leastMeterSpread { bestMeter = 4 }
+        let accent = (0..<grid.count).map { beat in
+            zip(z, weights).reduce(Float(0)) { $0 + $1.1 * $1.0[beat] }
+        }
+        let (phase, margin) = bestPhase(accent[...], meter: bestMeter)
+        // How many windows of the track agree on the downbeat.
+        var agree = 0
+        var windows = 0
+        let windowBeats = agreementBars * bestMeter
+        var start = 0
+        while start + windowBeats <= grid.count {
+            let local = bestPhase(accent[start..<(start + windowBeats)], meter: bestMeter).phase
+            if (local + start) % bestMeter == phase { agree += 1 }
+            windows += 1
+            start += windowBeats
+        }
+        let agreement = windows == 0 ? Float(0.5) : Float(agree) / Float(windows)
+        let otherMeters = scores.filter { $0.key != bestMeter }.values.max() ?? 0
+        let meterSure = DeepMath.clamp(
+            (scores[bestMeter]! - otherMeters) / max(scores[bestMeter]!, 1e-6) * 2 + 0.5)
+
+        let snare = (0..<bestMeter).map { place in
+            meanOf(accents.snare, from: phase + place, step: bestMeter)
+        }
+        var halfTime: Float = 0
+        if bestMeter == 4 {
+            let backbeat = max(snare[1], snare[3])
+            halfTime = DeepMath.clamp((snare[2] - backbeat) / max(snare[2], 1e-6))
+        }
+        return DeepMap.Bars(
+            grid: grid, beatsPerBar: bestMeter, firstDownbeat: phase, meterConfidence: meterSure,
+            downbeatConfidence: DeepMath.clamp(margin) * agreement,
+            phraseBars: 4, phraseFirstBar: 0, phraseConfidence: 0, doubledByMids: doubledByMids,
+            halfTimeFeel: halfTime)
+    }
+
+    /// The place in the bar whose accent is highest, and its lead over the next, in standard
+    /// deviations of the accent.
+    private static func bestPhase(_ accent: ArraySlice<Float>, meter: Int) -> (
+        phase: Int, margin: Float
+    ) {
+        var sums = [Float](repeating: 0, count: meter)
+        var counts = [Float](repeating: 0, count: meter)
+        for (offset, value) in accent.enumerated() {
+            sums[offset % meter] += value
+            counts[offset % meter] += 1
+        }
+        let means = zip(sums, counts).map { $0 / max($1, 1) }
+        let order = means.indices.sorted { means[$0] > means[$1] }
+        let base = accent.startIndex % meter
+        let phase = (order[0] + base) % meter
+        return (phase, means[order[0]] - means[order[1]])
+    }
+
+    /// The variance of `series`' means at each place of a `meter`-beat fold, against the
+    /// variance a fold of noise would leave.
+    private static func foldSpread(_ series: [Float], meter: Int) -> Float {
+        var best: Float = 0
+        var sums = [Float](repeating: 0, count: meter)
+        var counts = [Float](repeating: 0, count: meter)
+        for (index, value) in series.enumerated() {
+            sums[index % meter] += value
+            counts[index % meter] += 1
+        }
+        let means = zip(sums, counts).map { $0 / max($1, 1) }
+        let average = DeepMath.mean(means)
+        for mean in means { best += (mean - average) * (mean - average) }
+        return best / Float(meter)
+    }
+
+    private static func meanOf(_ values: [Float], from start: Int, step: Int) -> Float {
+        var sum: Float = 0
+        var count: Float = 0
+        var index = start
+        while index < values.count {
+            sum += values[index]
+            count += 1
+            index += step
+        }
+        return count > 0 ? sum / count : 0
+    }
+
+    /// Each value less the mean, over the standard deviation.
+    static func standardized(_ values: [Float]) -> [Float] {
+        let mean = DeepMath.mean(values)
+        let deviation = max(DeepMath.standardDeviation(values), 1e-6)
+        return values.map { ($0 - mean) / deviation }
+    }
+
+    /// The phrase of `bars`: the length in bars, of `phraseLengths`, and the first bar, at
+    /// which `change`, each bar's novelty against the bars around it, gathers most, as a t
+    /// statistic against all bars.
+    static func phrased(_ bars: DeepMap.Bars, change: [Float]) -> DeepMap.Bars {
+        var phrased = bars
+        guard change.count >= 8 else { return phrased }
+        let found = phrase(change)
+        phrased.phraseBars = found.bars
+        phrased.phraseFirstBar = found.first
+        phrased.phraseConfidence = found.confidence
+        return phrased
+    }
+
+    private static func phrase(_ change: [Float]) -> (bars: Int, first: Int, confidence: Float) {
+        let bars = change.count
+        let average = DeepMath.mean(change)
+        let deviation = max(DeepMath.standardDeviation(change), 1e-6)
+        // Each length's best first bar, by how far above the average its bars change.
+        let found = phraseLengths.filter { bars >= 2 * $0 }.map { length in
+            var best = (bars: length, first: 0, z: -Float.infinity, t: -Float.infinity)
+            for first in 0..<length {
+                var sum: Float = 0
+                var count: Float = 0
+                var bar = first
+                while bar < bars {
+                    sum += change[bar]
+                    count += 1
+                    bar += length
+                }
+                let z = (sum / count - average) / deviation
+                if z > best.z { best = (length, first, z, z * count.squareRoot()) }
+            }
+            return best
+        }
+        // The shortest length the changes gather on, and a longer one where its bars change
+        // clearly more than the shorter's: a phrase of 8 holds two of 4 whose middle changes less.
+        guard var chosen = found.first(where: { $0.t >= surePhraseT }) else {
+            return (4, 0, 0)
+        }
+        for longer in found where longer.bars > chosen.bars && longer.t >= surePhraseT {
+            if longer.z >= longerPhraseGain * chosen.z { chosen = longer }
+        }
+        return (chosen.bars, chosen.first, DeepMath.clamp((chosen.t - surePhraseT) / 4))
+    }
+
+    /// The tempo over the track from the low and mid peaks, in windows: each window's tempo,
+    /// folded to the octave nearest `reference` (the grid's) or the window before, joined into
+    /// spans where it holds.
+    static func tempoSpans(
+        _ input: DeepMapInput, reference: Double?, durationSeconds: Double
+    ) -> [DeepMap.TempoSpan] {
+        let low = BeatGrid.peaks(
+            input.lowFlux, firstSeconds: input.firstHopSeconds, hopSeconds: input.hopSeconds)
+        let mid = BeatGrid.peaks(
+            input.midFlux, firstSeconds: input.firstHopSeconds, hopSeconds: input.hopSeconds)
+        let merged = zip(low.times + mid.times, low.strengths + mid.strengths).sorted {
+            $0.0 < $1.0
+        }
+        var windows: [(start: Double, bpm: Double, score: Float)] = []
+        var start = 0.0
+        var previous = reference
+        while start + tempoWindowSeconds / 2 < durationSeconds {
+            let inside = merged.filter { $0.0 >= start && $0.0 < start + tempoWindowSeconds }
+            if inside.count >= 8,
+                let found = BeatGrid.localTempo(inside.map(\.0), strengths: inside.map(\.1))
+            {
+                var bpm = found.bpm
+                if let near = previous {
+                    bpm = [bpm / 2, bpm, bpm * 2].min { abs(log($0 / near)) < abs(log($1 / near)) }!
+                }
+                windows.append((start, bpm, found.score))
+                previous = reference ?? bpm
+            }
+            start += tempoStepSeconds
+        }
+        var spans: [DeepMap.TempoSpan] = []
+        var scores: [Float] = []
+        for window in windows where window.score >= 0.35 {
+            let end = min(durationSeconds, window.start + tempoWindowSeconds)
+            if var last = spans.last, abs(window.bpm / last.bpm - 1) < sameTempo,
+                window.start <= last.endSeconds
+            {
+                scores.append(window.score)
+                last.endSeconds = end
+                last.bpm += (window.bpm - last.bpm) / Double(scores.count)
+                last.confidence = DeepMath.clamp(DeepMath.mean(scores))
+                spans[spans.count - 1] = last
+            } else {
+                scores = [window.score]
+                spans.append(
+                    DeepMap.TempoSpan(
+                        startSeconds: max(window.start, spans.last?.endSeconds ?? 0),
+                        endSeconds: end, bpm: window.bpm,
+                        confidence: DeepMath.clamp(window.score)))
+                if spans.count > 1, spans[spans.count - 1].startSeconds >= end {
+                    spans.removeLast()
+                }
+            }
+        }
+        // A span of one window between two of another tempo is noise.
+        return spans.filter {
+            $0.endSeconds - $0.startSeconds >= tempoWindowSeconds + tempoStepSeconds - 0.01
+        }
+    }
+
+    /// The changes of tempo between neighboring spans that differ by more than
+    /// `tempoChange`, at the start of the later one.
+    static func tempoChanges(_ spans: [DeepMap.TempoSpan]) -> [DeepMap.Moment] {
+        zip(spans, spans.dropFirst()).compactMap { before, after in
+            guard abs(after.bpm / before.bpm - 1) >= tempoChange,
+                min(before.confidence, after.confidence) >= sureSpan
+            else { return nil }
+            // A window straddles the change: it is about half a window into the later span's
+            // first window.
+            let seconds = (before.endSeconds + after.startSeconds) / 2 - tempoStepSeconds / 2
+            return DeepMap.Moment(
+                kind: .tempoChange, seconds: max(seconds, before.startSeconds),
+                confidence: min(before.confidence, after.confidence))
+        }
+    }
+}

@@ -18,20 +18,24 @@ public final class SongMapper: Sendable {
     }
 
     /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
-    /// in the store. Throws what reading the file throws; nothing is stored then.
+    /// in the store. `first` hears the map without its deep map as soon as it is made, before
+    /// the deep map (ADR 0274), or a stored map whole. Throws what reading the file throws;
+    /// nothing is stored then.
     public func map(
-        of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in }
+        of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
+        first: @escaping @Sendable (SongMap) -> Void = { _ in }
     ) async throws -> SongMap {
         let stamp = try await offMain { try fileStamp(path) }
         if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
             progress(1)
+            first(kept)
             return kept
         }
         let latency = latency
         let map = try await offMain {
             try mapFile(
                 at: URL(fileURLWithPath: path, isDirectory: false), latency: latency,
-                progress: progress)
+                progress: progress, first: first)
         }
         await offMain { self.store.store(map, path: path, stamp: stamp) }
         return map
@@ -48,9 +52,10 @@ private let shortestRead = 0.98
 /// cancelled, `AnalysisError.dsd` for a DSD file, `.nonFiniteSample` for a float sample that
 /// isn't a number, `.noAudio` for a file with none and `.shortRead` for one that decodes to
 /// under 98% of its stated length. `progress` hears the share read, at
-/// most every hundredth.
+/// most every hundredth, and `first` the map before its deep map is made.
 package func mapFile(
-    at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in }
+    at url: URL, latency: FileLatency? = nil, progress: (Double) -> Void = { _ in },
+    first: (SongMap) -> Void = { _ in }
 ) throws -> SongMap {
     guard !dsdFileExtensions.contains(url.pathExtension.lowercased()) else {
         throw AnalysisError.dsd
@@ -90,5 +95,5 @@ package func mapFile(
     if decoder.lengthFrames > 0, Double(framesRead) < shortestRead * Double(decoder.lengthFrames) {
         throw AnalysisError.shortRead(read: framesRead, stated: decoder.lengthFrames)
     }
-    return builder.finish(durationSeconds: Double(framesRead) / rateHz)
+    return builder.finish(durationSeconds: Double(framesRead) / rateHz, first: first)
 }

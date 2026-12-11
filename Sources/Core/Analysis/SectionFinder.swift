@@ -74,21 +74,39 @@ enum SectionFinder {
     /// from the part before.
     static let profileTrimSeconds = 1.0
 
+    /// How near, in seconds, a boundary of the deep map's is the same as one of the profile's.
+    static let replacedWithin = 4.0
+
     /// The sections of a track of `intensity.count` frames `frameSeconds` long, each with its
     /// intensity, its hits a second and a profile of `dimensions` values, flat in `profiles`;
-    /// with no drops unless `allowsDrops`.
+    /// with no drops unless `allowsDrops`. `extra` are more boundaries, in seconds, which the
+    /// deep map finds from what repeats (ADR 0274), and `confirmed` those of them repetition
+    /// confirms, which no merge of alike neighbors removes: a verse and a chorus can share
+    /// their bands and intensity and still be two parts.
     static func sections(
         profiles: [Float], dimensions: Int, intensity: [Float], hitRate: [Float],
         level: [Float] = [],
         frameSeconds: Double, durationSeconds: Double, beats: BeatGrid?, allowsDrops: Bool,
-        mergeShorterThan shortMerged: Double = shortestSeconds
+        mergeShorterThan shortMerged: Double = shortestSeconds,
+        extra: [Double] = [], confirmed: [Double] = []
     ) -> [SongSection] {
         let count = intensity.count
         let boundaries = boundaryFrames(
             profiles: profiles, dimensions: dimensions, count: count, frameSeconds: frameSeconds)
+        // A boundary of the profile's near one of the deep map's keeps its place, which is the
+        // change itself where the deep map's is the bar it falls in, and takes its confirmation.
+        let found = boundaries.map { Double($0) * frameSeconds }
+        func nearest(_ extraSeconds: Double) -> Double? {
+            found.filter { abs($0 - extraSeconds) < replacedWithin }
+                .min { abs($0 - extraSeconds) < abs($1 - extraSeconds) }
+        }
+        let added = extra.filter { nearest($0) == nil }
+        let confirmed = confirmed.map { nearest($0) ?? $0 }
+        let candidates = (found + added).sorted()
         var starts = [0.0]
-        for frame in boundaries {
-            var seconds = Double(frame) * frameSeconds
+        var confirmedStarts: [Double] = []
+        for candidate in candidates {
+            var seconds = candidate
             if let beats, seconds >= beats.firstSeconds - beats.beatSeconds / 2,
                 seconds <= beats.seconds(ofBeat: beats.count - 1) + beats.beatSeconds / 2
             {
@@ -98,12 +116,15 @@ enum SectionFinder {
                 durationSeconds - seconds >= shortestSeconds / 2
             {
                 starts.append(seconds)
+                if confirmed.contains(where: { abs($0 - candidate) < frameSeconds / 2 }) {
+                    confirmedStarts.append(seconds)
+                }
             }
         }
         starts = merged(
             starts, profiles: profiles, dimensions: dimensions, intensity: intensity,
             frameSeconds: frameSeconds, durationSeconds: durationSeconds,
-            shortestSeconds: shortMerged)
+            shortestSeconds: shortMerged, confirmed: confirmedStarts)
         if level.count == count {
             starts = advancePastLeadingRests(
                 starts, level: level, frameSeconds: frameSeconds,
@@ -378,10 +399,12 @@ enum SectionFinder {
     }
 
     /// `starts` without those that begin a part like the one before it, the most alike pair
-    /// first, each merged part judged on its whole.
+    /// first, each merged part judged on its whole; those in `confirmed` only to remove a part
+    /// shorter than `shortestSeconds`.
     static func merged(
         _ starts: [Double], profiles: [Float], dimensions: Int, intensity: [Float],
-        frameSeconds: Double, durationSeconds: Double, shortestSeconds: Double
+        frameSeconds: Double, durationSeconds: Double, shortestSeconds: Double,
+        confirmed: [Double] = []
     ) -> [Double] {
         struct Part {
             var start: Double
@@ -419,7 +442,9 @@ enum SectionFinder {
                 let afterShort =
                     index + 1 < parts.count
                     && parts[index + 1].start - after.start < shortestSeconds
-                return beforeShort || afterShort ? score - 1_000 : score
+                if beforeShort || afterShort { return score - 1_000 }
+                let isConfirmed = confirmed.contains { abs($0 - after.start) < frameSeconds / 2 }
+                return isConfirmed ? score + 1 : score
             }
             guard let best = scores.indices.min(by: { scores[$0] < scores[$1] }),
                 scores[best] < 1

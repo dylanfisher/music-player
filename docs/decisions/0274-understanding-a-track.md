@@ -133,6 +133,159 @@ generated track whose four parts change at known times, mapped as the app maps i
 0.4 s after each change and one where nothing changes (the map's share 3 of 4, the stray
 listed).
 
+### 99v0c: the deep map
+
+The song map had no bars, no harmony, nothing of what repeats beyond `returnOf`, and no
+reading of how the volume moves with the beat. Its grid locked to the low band alone, so a
+drum and bass track, whose kick falls on 1 and the "and" of 2, read at half its tempo, and a
+2-step, whose kick skips beats 2 and 4, often had no grid. This part adds what can be read
+from the whole file with no live tracker. Key profiles are Krumhansl and Kessler's (1982),
+roughness Plomp and Levelt's (1965), the structure features Serrà, Müller, Grosche and
+Arcos's ("Unsupervised music structure annotation by time series structure features and
+segment similarity", IEEE TMM 2014).
+
+**The deep map is an optional part of the song map, `SongMap.deep`, made from the same single
+read of the file.** The builder collects, per hop, the mid and high onset groups' flux and four
+band groups' levels beside the low flux it already kept, and a chroma (below). At the end it
+first makes the map as before and hands it to a `first` callback, then makes the deep map.
+`SongMapper.map(of:first:)` passes the callback on, and the app's `SongSource` takes it, so the
+map's first part arrives at the same time as before only for a caller that passes `first`;
+without it the map arrives after the deep map. The deep map keeps its own sections, re-placed
+on its boundaries, beside its readings of them; the map's sections, character and beats stay
+the first part's. So the whole map is the first part with `deep` added, and the director, which
+takes the first part when it arrives and the whole map after it, sees no section, beat or
+intensity move: nothing on the timeline jumps. A first part that arrives after the whole map is
+dropped. The store keeps only maps with a deep map; one without is discarded and rebuilt, so
+the cache holds one shape.
+
+**Every reading has a confidence, from 0 to 1**, so the director uses only what is sure.
+
+**Bars and phrases** are read on the beat grid: each beat's kick and snare peaks, chord change
+and band change are its accents; the meter (3, 4 or 6) is the fold of the accents whose spread
+over the bar, less the spread chance would give, is largest, weighted toward 4; the downbeat is
+the place in the bar where kick and chord changes are strongest against the snare. A phrase is
+the bar length (4 to 32) at which the bars' novelty against the 4 bars on each side gathers,
+the shortest length the changes gather on unless a longer one's bars change at least half as
+much again, so a phrase of 8 with a quieter change at its middle reads as 8. The bars keep
+two confidences: the meter's (how far the best fold stands over the others) and the
+downbeat's (its margin over the next place, times how well kicks and chords agree on it). A
+track can be sure of its 4 and unsure where the bar starts, and structure needs only the
+first.
+
+**Structure** follows Serrà: a self-similarity matrix over bar-synchronous features (chroma,
+the bands less their mean, and the 16th-note rhythm of each group), with novelty from Foote's
+kernel at 4 and 12 bars and from the structure features. Without bars the units are 2 s
+blocks. Boundaries confirmed by both are kept by the section merge; others are offered to
+`SectionFinder` beside its own, and one of its own within 4 s of a deep boundary keeps its
+place, as its place is the change where the deep map's is the bar the change falls in. With
+a meter less sure than 0.5 only the tempo changes are offered. Sections get letters by how well
+their diagonals match (A, B, A′), a refrain (the letter heard most, weighted by its intensity)
+and each unit's surprise. `returnOf` stays beside the letters: the director reads it today.
+
+**Drops and fake drops**: a jump in energy that falls back within 8 s is a fake drop, marked
+on the section and as a moment, only where the 8 s before it built to it (no second of them
+within half the jump of where it lands), so an outro whose beat cuts out every other bar is no
+fake; and only on a track with a beat grid, since in a string quartet the same shape is a
+swell. A drop section whose start holds a rest (half a second or more under half the build's
+energy, starting within 4 s of the boundary) is read from where the music comes back, and the
+rest is a stop: Chubrub's drop at 1:07 starts 1.6 s before a 2.6 s rest.
+
+**Harmony**: the chroma is read from its own 4,096-point FFT every 2,048 samples, peaks from
+110 Hz to 2 kHz each to its nearest pitch class. The live analyzer's 1,024 points give 43 Hz
+bins, too wide to tell the classes apart below 500 Hz, so a chord's notes smeared into each
+other. Keys come from the Krumhansl-Kessler profiles over 30 s windows, joined by a cheapest
+path with a cost for each change; the chord-change rate per bar and a dissonance per second
+from the chroma's interval roughness. The roughness is read from pitch classes, not partials:
+it tells a consonant chord from a dissonant one, but not a detuned unison.
+
+**Volume pulsing**: each band group's level folded over two beats. A dip after the kick that
+recovers is a sidechain; a square on 8ths or 16ths a gate; a bass level moving at a part of the
+beat other than the beat itself a wobble; a modulation not locked to the beat, found as the one
+tall peak of the level's spectrum (Hann window, mean removed, taller than the rates beside it,
+not at a part of the beat, held over two 8 s windows at least), a tremolo, or in the low group
+a beating, as of a Reese bass. The corpus showed one-window free pulses on most acoustic
+tracks, from notes and chords, hence the two windows.
+
+**Rhythm** per section: four on the floor, half time, breakbeat, 2-step, tresillo or straight,
+from the kicks and snares folded over the bar. Kicks and snares are the low and mid peaks less
+those with a peak of the other group 1.5 times stronger within 30 ms, so a kick's click is not a
+snare. Swing from where the offbeats fall.
+
+**Texture**: reverb as the decay time of isolated hits' tails; grain as soft, narrow high
+spikes off the 16th notes over a quiet floor; the loudness range, the arc (ramp, arch,
+terraces, plateau, drone, through-composed) and the peak's time. Moments: stops, fills, the
+largest hit, the quietest point, key and tempo changes (a tempo change only between spans sure
+from 0.5), the fade's start (within the last 30 s), the last chord, risers (a climb in the
+centroid or highs that holds over each third of it), snare rolls (hits counted in steps of the
+bar, from peaks 25 ms apart), filter sweeps (the low bands emptied by 0.2 over 4 s at least
+while the mids hold), fake drops. Without the 0.2 and the 4 s the corpus had dozens of sweeps
+on the long ambient and gabber tracks, from slow fades of their low end; with them it has none
+there and 3 on the Beethoven quartet. Risers were many on the quartet (18), from its
+crescendos, so a riser is kept only on a track with a beat grid; the quartet now has none.
+No confidence has a floor: each runs from 0, so a reading just past its threshold is unsure.
+
+**Joins** (`TrackJoin.between`): a track whose last second's level and bands are near the next
+one's first, after 0.3 s for the analysis to settle, runs into it. A DJ mix cuts where a part
+comes in, so there the bands differ (Fabriclive's 27 to 28: the low bands jump by 0.3); what
+holds is the level and the beat, which runs on in phase across the cut, so a join is also sure
+when both grids reach the cut at one tempo and the next track's first beat falls within 0.15
+of a beat of where the last track's beat puts it. It keeps the beat clock when both keep one
+tempo. This is what rule 4's reset can keep across a segue: the clock, and the look's
+continuity, when the join is sure.
+
+**The grid's half and double time** is read inside `BeatGrid`, which returns two grids. The
+felt grid is the low band's, fitted as before; it is the map's `beats`, so a drum and bass
+track still reads at the pulse its bass and kick are felt at (87.5 on Chubrub), and no
+timeline figure moves. The tempo grid is the bars' (`DeepMap.Bars.grid`): the felt grid, its
+double, or, where the low band keeps no grid, the low and mid peaks fitted together. The double
+needs three things of the snares (mid peaks less the kick's): they fall halfway between the
+felt beats for 35 to 75% of them, they stand 1.2 to 2 times over the mid peaks on the beats, as
+a backbeat does, and 10 to 30% of the low peaks' weight falls a quarter beat off, the kick on
+the "and" of 2 of the doubled bar. Their product is `doubledByMids`; from 0.5 the bars double.
+Timing alone doubled a one-drop under an offbeat skank and a four-on-the-floor or boom-bap at
+76 with an offbeat stab (`doubledByMids` 1.00, before the backbeat and kick terms), and 80 BPM
+hip-hop under 8th-note keys to 160 (0.92); now none doubles. The fallback never doubles: it is
+fitted at whatever tempo the peaks together give.
+
+Over the corpus the map's first part, beats included, is byte for byte what it was before this
+part on all 31 tracks. The tempo grids: 23 and 30 read 170 (30 from the fallback, with no felt
+grid), but 27 and 28 stay at 87.5 (`doubledByMids` 0.02 and 0.03). On them the halfway snares
+stand only 1.26 and 1.33 times over the on-beat mids, under hats on every 8th; Coolio's
+Gangsta's Paradise, 80 BPM hip-hop that must not double, reads the same (coverage 0.71, ratio
+1.29, quarter kicks 0.20, against 28's 0.61, 1.33, 0.22), so no bound on these three tells them
+apart. Their bars stay at the felt tempo until a reading that can (left for later, below).
+
+**Cost.** The deep map adds a 4,096-point FFT every 2,048 samples during the read and the
+stage after it. On the corpus in a release build, with all 28 tracks mapped side by side, the
+stage after the map's first part took 0.40 to 0.51 s of thread time per 10 minutes of audio.
+The budget to hold it to is 0.5 s on Apple Silicon and 3 s on the old Mac for a 10-minute
+16/44.1 FLAC, the plan's row and the bench's "the deep map of a 10-minute 16/44.1 FLAC, after
+the map's first part"; the bench has not been run on a quiet Mac, so the figure is unmeasured
+there.
+
+**Left for 99v-b's trackers over the whole file:** the layers per bar (kick, bass, hats, pad,
+lead, piano, voice) and their entrances and exits, the voice's sections, the melody and riff, the
+kinds of bass beyond its pulses (an 808's glide), the stereo width, applause. Their interface is
+`DeepMap` fields beside these, each with a confidence, fed by the trackers from the builder's
+per-hop loop. The director's use of the deep map is part 99v's part 2.
+
+**Not yet for the director**, read but wrong too often on real music:
+- Rhythm names and pulses. Basic Channel's Quadrant Dub, a four-on-the-floor dub techno
+  track, reads breakbeat, 2-step and half time by section, with tremolos at 2.6 Hz over most
+  of it; Billie Jean reads breakbeat throughout, with a 28.7 dB gate on 8ths from 0:08 to
+  4:08 and seven wobbles that aren't there.
+- The double tempo on drum and bass whose snares barely stand over its hats (27, 28 above).
+- Risers on real music: Chubrub's riser before its drop is missed, and Higher State of
+  Consciousness has 6. Per track over the corpus: 01 4, 06 2, 10 3, 13 1, 17 6, 18 2, 22 3,
+  23 3, 24 4, 25 1, 28 1, 30 2, the rest none; rolls 04 12, 11 5, 07 4, 16 3; filter sweeps
+  07 3, 10 2, 02 1, 18 1, 31 1.
+- Letters across a long track: Caspa's Louder reads A B C D E, its second drop (3:05) a new
+  letter rather than the first drop's; PCB's Delay Offset reads nearly all A′.
+- On 27 and 28 the trackers' snare lands at one off-beat phase of a beat (0.625 and 0.375),
+  which points at a grid's phase. The felt grid holds almost no mid weight there (on 27, 4.6
+  of 352 at 5/8 of a beat), so the offset is in the grid the trackers read, not in `beats`;
+  not fixed here.
+
 ## Alternatives considered
 
 - **Drawing the sheet on the GPU** with the renders. It needs no GPU, and drawing with Core
@@ -157,3 +310,9 @@ listed).
   development build writes it; nothing else there is written by the app.
 - A change to `Sources/Core/Analysis` rebuilds the corpus's feature caches (ADR 0273), as any
   analysis change does.
+- A cached map without a deep map is discarded, so every corpus cache and every user's maps
+  are rebuilt once.
+- The map is larger by the chroma (12 bytes a beat) and the dissonance (one byte a second).
+- The map's beats, sections and character do not move: over the corpus the first part is
+  byte for byte the same as before this part, four-on-the-floor tracks (08, 10, 17, 24, 25,
+  26) included. Only the deep map's bars can sit at the double of `beats`.

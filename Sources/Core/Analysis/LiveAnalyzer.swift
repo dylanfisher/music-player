@@ -159,7 +159,8 @@ package final class LiveAnalyzer {
     private var pulseDecay: Float = 0
     private var thresholdFollow: Float = 0
     private var refractoryHops = 0
-    private var raw = SIMD16<Float>.zero
+    /// The bands of the last hop, unsmoothed, on the bands' scale.
+    private(set) var raw = SIMD16<Float>.zero
     private var previousRaw = SIMD16<Float>.zero
     private var leftRaw = SIMD16<Float>.zero
     private var previousLeftRaw = SIMD16<Float>.zero

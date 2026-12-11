@@ -6,7 +6,8 @@ import Metadata
 private let logger = moduleLogger()
 
 /// Song maps kept on disk between launches, beside the spectrograms (ADR 0249), so a track
-/// played before is mapped once: about 24 kB for ten minutes. A cache, not app state: a file
+/// played before is mapped once: about 24 kB for ten minutes, and as much again for its deep
+/// map (ADR 0274), which a stored map always has. A cache, not app state: a file
 /// that can't be read or written is logged and the song mapped again. Least recently used goes
 /// first once it holds more than `capacityBytes`. Safe to use from any thread.
 public final class SongMapStore: Sendable {
@@ -33,7 +34,12 @@ public final class SongMapStore: Sendable {
         let key = Self.key(path: path, stamp: stamp)
         guard let bytes = folder.data(key) else { return nil }
         do {
-            return try PropertyListDecoder().decode(SongMap.self, from: bytes)
+            let map = try PropertyListDecoder().decode(SongMap.self, from: bytes)
+            guard map.deep != nil else {
+                folder.discard(key, because: "has no deep map")
+                return nil
+            }
+            return map
         } catch {
             folder.discard(key, because: "doesn't decode (\(error))")
             return nil
@@ -42,6 +48,7 @@ public final class SongMapStore: Sendable {
 
     /// Stores `map`, made from `path` as `stamp` describes the file.
     func store(_ map: SongMap, path: String, stamp: FileStamp) {
+        precondition(map.deep != nil, "a stored map has its deep map")
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         do {
