@@ -176,9 +176,15 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerShapesIndex = 0
     static let steerMusicIndex = 1
     static let steerFieldIndex = 2
-    /// The kinds drawn as fields (`ShapeKind.organicField`), as the uniforms carry them.
-    private static let fieldKinds = ShapeKind.allCases.filter(\.organicField).map {
-        Float($0.rawValue)
+    /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).
+    private static let fieldKinds = ShapeKind.allCases.map(\.organicField)
+
+    /// Whether the uniforms' `kind` is drawn as a field, taken to the nearest kind as the
+    /// kernel's `organicHasField(uint(kind + 0.5))` does; a kind out of range, or not a number,
+    /// isn't.
+    private static func isField(_ kind: Float) -> Bool {
+        guard kind >= 0, kind + 0.5 < Float(fieldKinds.count) else { return false }
+        return fieldKinds[Int(kind + 0.5)]
     }
 
     /// The steer kernel for the uniforms `u`: with no shape up, the one without the shape
@@ -188,12 +194,9 @@ final class FlockPipelines: @unchecked Sendable {
     func steer(for u: FlockUniforms) -> MTLComputePipelineState {
         guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
         let music = Float(ShapeKind.cymatics.rawValue) - 0.5
-        let kinds = [u.shapeKinds.x, u.shapeKinds.z]
-        // Each kind taken to the nearest, as the kernel's `uint(kind + 0.5)` does.
         let field =
-            u.organicA.x > 0
-            && kinds.contains { kind in Self.fieldKinds.contains { abs($0 - kind) < 0.5 } }
-        if kinds.contains(where: { $0 > music }) {
+            u.organicA.x > 0 && (Self.isField(u.shapeKinds.x) || Self.isField(u.shapeKinds.z))
+        if u.shapeKinds.x > music || u.shapeKinds.z > music {
             return field ? musicFieldSteerPipeline : musicSteerPipeline
         }
         return field ? fieldSteerPipeline : shapeSteerPipeline
