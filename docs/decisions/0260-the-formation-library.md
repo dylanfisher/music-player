@@ -336,3 +336,45 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - `ShapeHoldTests.everyLookShowsLongEnoughToCount` holds every look's showing 8 beats on hard
   techno (camera cuts had broken them) and on ambient music with a map of sections 3 s apart
   (the next section's look had), over four seeds.
+
+## Amendment, 2026-12-10 (99u wave 2: the audio-reactive formations)
+
+- Seven formations join the library, kinds 8 to 14: cymatics (a Chladni plate's nodal
+  lines), wave terrain, spectrum landscape, attractor (Lorenz, Aizawa or Thomas), nova,
+  rain or fountain, and sub-flocks. Their Metal is in `FlockMusicShaders.swift`;
+  `shapeDelta` and `shapeHold` hand any kind from 8 up to it before doing other work, so a
+  mix with none of them costs a branch.
+- The music reaches them through three uniforms appended to `FlockUniforms`: `shapeExtra`
+  (the nova's shell, the attractor's or rain's speed, the streams' share, the terrain's
+  amplitude), `shapeBands` (16 bands, risen in 0.08 s and fallen in 0.25 s) and
+  `shapeCenters` (six sub-flock centers). `ShapeMusic` makes them on the main thread; each
+  is zero unless its kind is in the mix.
+- Cymatics follows the lead note: the piano's when sure, else the synth motif's, else the
+  melody's; with none, a seeded change on the phrase. The analysis gives no octave, so the
+  twelve modes are a pitch class's. Its places are projected onto the nodal lines by Newton
+  steps, not reached by a flow down the pattern's gradient: a flow stalls on flat ground and
+  jitters across a line. A line has no width to hold, so its spring is 4 times a place's,
+  which keeps the floor speed's swing under a pixel at 1080p.
+- The terrains lie on 12 or 16 rings, not rows, and are framed 57° off their axis, not side
+  on: rows seen edge-on merge, and from the side a ring's ridge hides the next.
+- The attractor flows: its particles steer toward the field's direction at an even speed
+  (`shapeExtra.y`, 0.15 + 0.6 × intensity radii a second), 10 times a second at the default
+  pull, so they lag the flow by under 0.05 R and don't cut its loops' corners. Lorenz is
+  scaled by 28, Aizawa by 1.6, Thomas by 4.8, which fits each inside 0.97 R. The type drifts
+  on a section's start, 2 beats' fade, whether or not the director is busy.
+- Rain and the fountain re-enter: a stream particle past the floor is set back at the top
+  (rain) or at the mouth (fountain), and `previous` is rewritten with it, so its trail and
+  streak start fresh instead of drawing a line across the picture.
+- Sub-flocks are three to six balls on a loop; their count changes only on a bar, with
+  hysteresis, and a center moves under 0.05 R a frame as two merge.
+- A nova is a shell, not an event: it fires only on a kick when it is in the mix, the
+  director isn't busy, and 2 beats have passed, and touches no burst, comet or shock.
+- Spectrum landscape is built but weighted 0 (`Formation.awaitingOwner`) until the owner
+  has seen a clip.
+- `SynthMotifTracker.motifFrequency` is public, for the lead note. `ShapeView.faceOn` names
+  cymatics' face-on view, the one view that doesn't orbit off axis.
+- The steer kernel keeps 1024 threads a group at most on an M-series Mac17,6, before and
+  after. Frame times there, hard input at 1080p, were taken with the machine at a load of
+  about 75 and only bound the cost: GPU mean 1.42 ms before and 1.25 to 1.52 after at 1M
+  (none, attractor, cymatics, landscape), 2.18 before and 2.52 to 3.18 after at 2M.
+  `scripts/perf-lane` on mbp2021 is the ratchet.
