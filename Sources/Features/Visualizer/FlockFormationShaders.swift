@@ -173,7 +173,7 @@ enum FlockFormationShaders {
             float3 normal;
             // The speed a flow needs past the flock's top speed, 0 for none.
             float top;
-            // How far the organic treatment's cover holds it, 0 to 1 (ADR 0275).
+            // How far the organic treatment's cover holds it, 0 to 1 (ADR 0276).
             float organic;
             // How much of the steering a bound particle gives up the hold lets it give, 1 for
             // all of `shapeGive`.
@@ -211,7 +211,7 @@ enum FlockFormationShaders {
             float second = shapeSecond(h, u);
             // One call site for both slots, in a loop kept rolled, so the shapes' code is
             // inlined once; the second slot's normal takes over past halfway. A field form
-            // (ADR 0275) moves every particle by its slot's share and never falls back to its
+            // (ADR 0276) moves every particle by its slot's share and never falls back to its
             // places; a shape of places holds the Shape Share's.
             float3 normal = float3(0.0);
             bool touched = false;

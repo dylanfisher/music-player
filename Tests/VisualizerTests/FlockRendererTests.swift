@@ -755,7 +755,7 @@ import simd
             formation == .takeover || orders.isEmpty || (order > 0.3 && order < 0.75),
             "\(formation): order \(order)")
         // Under a field form the flock streams along its guide, past the noise's band
-        // (ADR 0275): measured 0.86 to 0.89, sampled where the step's field share is over
+        // (ADR 0276): measured 0.86 to 0.89, sampled where the step's field share is over
         // half. It still moves as a flock, short of one frozen stream.
         #expect(
             fieldOrders.isEmpty || (fieldOrder > 0.6 && fieldOrder < 0.95),

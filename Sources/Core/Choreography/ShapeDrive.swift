@@ -121,7 +121,7 @@ package struct ShapeDrive {
     private var sinceFade = Float.infinity
     private(set) var music: ShapeMusic
     /// The organic treatment's values, drawn per showing from a seed of their own, so the
-    /// variants' draws stay as they were (ADR 0275).
+    /// variants' draws stay as they were (ADR 0276).
     var organic: ShapeOrganic
 
     package init(seed: UInt32 = 1) {

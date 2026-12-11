@@ -58,7 +58,7 @@ import simd
     /// drawn `frames` frames into a target as the app draws them. The organic treatment is off
     /// unless `organic`: the outline measures here guard the shapes' places and light under it,
     /// which the treatment loosens on purpose, and `OrganicShapeTests` checks what it changes
-    /// (ADR 0275).
+    /// (ADR 0276).
     static func shown(
         _ formation: Formation, particles: Int = FlockLookTests.particles, frames: Int = 600,
         width: Int = width, height: Int = height, organic: Bool = false,

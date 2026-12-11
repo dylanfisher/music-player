@@ -12,7 +12,7 @@ import simd
 
     /// A renderer with the director off and `formation`, `palette` and `law` fixed in the
     /// panel, stepped `frames` frames with no audio; the organic treatment off unless
-    /// `organic`, since these measure the formations' own pull (ADR 0275).
+    /// `organic`, since these measure the formations' own pull (ADR 0276).
     static func run(
         _ formation: Formation = .ribbons, palette: Palette = .hues,
         law: BrightnessLaw = .bright, frames: Int = 600, organic: Bool = false

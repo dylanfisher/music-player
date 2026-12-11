@@ -1,6 +1,6 @@
 import Choreography
 
-/// The shapes' organic treatment in Metal (ADR 0275), which `FlockFormationShaders` puts beside
+/// The shapes' organic treatment in Metal (ADR 0276), which `FlockFormationShaders` puts beside
 /// the shape library's pull. For the curves `shapeHold` hands the whole hold to
 /// `organicField`, a force field the flock moves through; the other shapes keep their places
 /// untreated. `organicFormation` passes the older formations' pull to `organicHold`, which
@@ -248,7 +248,7 @@ enum FlockOrganicShaders {
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));
         }
 
-        // Shape `kind` as a field the flock moves through (ADR 0275): no particle has a place.
+        // Shape `kind` as a field the flock moves through (ADR 0276): no particle has a place.
         // Near the guide a particle is drawn in, its motion across the guide damped, carried
         // along it and swirled round it; a kick throws it out. The tight share by identity
         // also feels a narrow strong well, the skeleton: thin bright lines. Everyone else feels
@@ -352,7 +352,7 @@ enum FlockOrganicShaders {
         }
 
         // The organic treatment on the older formations' springs, `pull` from
-        // `formationPull` (ADR 0275): every particle, with the sheets', lattice's, rings' and
+        // `formationPull` (ADR 0276): every particle, with the sheets', lattice's, rings' and
         // columns' summed weight as the spring.
         static float3 organicFormation(float3 pull, float3 p, float3 v, uint id,
                                        constant FlockUniforms &u) {

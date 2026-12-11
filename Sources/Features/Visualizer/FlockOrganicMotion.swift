@@ -1,6 +1,6 @@
 import Choreography
 
-/// The flock's own motion while a shape's organic field holds the form (ADR 0275). The
+/// The flock's own motion while a shape's organic field holds the form (ADR 0276). The
 /// director's looks set the flock's steering for a free flock: under a field, its strong
 /// separation, no alignment and low top speed made the held particles mill round the guide in a
 /// soft ball, where the panel's values let them stream along it as a coil. So the motion

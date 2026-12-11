@@ -157,7 +157,7 @@ extension TuningValues {
         #expect(direction.swarm.mood == .calm)
         #expect(uniforms.orbit.x == direction.planetGravity)
         #expect(uniforms.wave.z == direction.slimeTrails)
-        // A field form gives up the jitter by its share (ADR 0275), a share strictly between
+        // A field form gives up the jitter by its share (ADR 0276), a share strictly between
         // none and all, so the jitter is checked and not two zeros.
         let share = uniforms.organicD.w
         #expect(

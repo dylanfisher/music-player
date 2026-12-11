@@ -3,7 +3,7 @@ import Testing
 
 @testable import Choreography
 
-/// The organic treatment's values (ADR 0275): drawn per showing from the seed, eased within
+/// The organic treatment's values (ADR 0276): drawn per showing from the seed, eased within
 /// it, held in their ranges, and none of it for a look the treatment leaves alone.
 @Suite struct ShapeOrganicTests {
     static let fps: Float = 60

@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// The organic treatment of the formations (ADR 0275): a form is sensed, not drawn. A minority
+/// The organic treatment of the formations (ADR 0276): a form is sensed, not drawn. A minority
 /// of its particles sit tight on its filaments and the rest follow loosely, flowing along it
 /// and shedding from it; the form covers part of itself at a time, its guide bent by slow
 /// noise. Each showing draws its own parameters from the track's seed within wide ranges, so
@@ -169,7 +169,7 @@ package struct ShapeOrganic {
         character == .object ? 0.12...0.25 : 0.25...0.45
     }
 
-    /// What the shader reads (`organicA` to `organicF`, ADR 0275).
+    /// What the shader reads (`organicA` to `organicF`, ADR 0276).
     package struct Frame: Equatable {
         /// x prominence, y tight share, z looseness, w tendril reach.
         package var a = SIMD4<Float>.zero
@@ -198,7 +198,7 @@ package struct ShapeOrganic {
         package var distance: Float = 1
         package var alongAxis: Float = 0
 
-        /// No treatment: the forms as before ADR 0275.
+        /// No treatment: the forms as before ADR 0276.
         package static let legacy = Frame()
     }
 
@@ -399,7 +399,7 @@ package struct ShapeOrganic {
 }
 
 extension Formation {
-    /// The organic treatment's character for this formation (ADR 0275), nil for one it leaves
+    /// The organic treatment's character for this formation (ADR 0276), nil for one it leaves
     /// alone: the flock's own looks and the takeover, which read crisp.
     var organicCharacter: ShapeOrganic.Character? {
         switch self {
@@ -424,7 +424,7 @@ extension ShapeMix {
 
 extension ShapeKind {
     /// What a showing's looseness, warp depth and tendril reach are multiplied by for this
-    /// shape (ADR 0275): a surface spreads less than a curve before it reads as a blob, and a
+    /// shape (ADR 0276): a surface spreads less than a curve before it reads as a blob, and a
     /// tunnel seen from inside barely bends. The older formations, of no kind, take them
     /// whole; the audio-reactive kinds take half until they are tuned.
     var organicScale: SIMD3<Float> {

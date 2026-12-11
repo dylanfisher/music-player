@@ -6,7 +6,7 @@ import simd
 @testable import Choreography
 @testable import Visualizer
 
-/// The organic treatment on the GPU (ADR 0275): what it leaves alone stays as it was, a field
+/// The organic treatment on the GPU (ADR 0276): what it leaves alone stays as it was, a field
 /// form and an older formation under it draw finite, its fades are continuous for the flock
 /// and for each particle, and its skeleton holds alike at any frame rate.
 @Suite(.serialized) struct OrganicShapeTests {
