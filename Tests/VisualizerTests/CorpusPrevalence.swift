@@ -52,7 +52,9 @@ enum CorpusPrevalence {
             width: width, height: height)
         let every = Int(secondsApart * framesPerSecond)
         let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
-        var states: [Int: (formation: String, source: String, floored: Bool)] = [:]
+        var states:
+            [Int: (formation: String, source: String, floored: Bool, calm: Bool, fog: Double?)] =
+                [:]
         var tally = BallTally()
         var images: [(Double, String, [Float])] = []
         _ = try render.run(
@@ -66,7 +68,8 @@ enum CorpusPrevalence {
                     BallTally.Sample(
                         seconds: grid.seconds, formation: state.formation, source: state.source,
                         floored: state.floored, ball: ball,
-                        fog: Fog.of(pixels: image, width: width, height: height)))
+                        fog: Fog.of(pixels: image, width: width, height: height),
+                        calm: state.calm, countFog: state.fog))
                 if ball?.isBall == true { images.append((grid.seconds, state.source, image)) }
             },
             onStep: { frame, _ in
@@ -79,7 +82,7 @@ enum CorpusPrevalence {
                 }
                 states[frame] = (
                     renderer.director.trace(direction).formation.rawValue, source(direction),
-                    floored
+                    floored, direction.ambience.calm >= 0.5, renderer.measuredFog.map(Double.init)
                 )
             })
         try tally.text().write(

@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// The ball figure (ADR 0276's body amendment): whether a frame shows one compact object on
 /// black, how round and hard-edged it is, and where its center is. The owner finds a hard-edged
@@ -23,6 +24,11 @@ struct Ball: Equatable {
     static let leastBlack = 0.8
     static let leastInside = 0.5
     static let mostFrame = 0.7
+    /// A ball the frame cuts: as alone, some of its edge rays clipped and at least this share
+    /// in the frame, and its edge as round (`arcRoundness`), so it isn't a ball only because
+    /// the frame cuts it. A flock framed nearer than whole is cut by the frame's top and
+    /// bottom; its edge, hard or soft, still counts here.
+    static let leastClippedInside = 0.15
     /// A ball: a compact object this round or rounder. The owner's balls (2026-12-11) measure
     /// 0.95 to 0.99, the lattice's square emblem 0.91 and the cells look's clump on track 05
     /// 0.84 to 0.89; a ragged cloud of cells 0.3 to 0.8.
@@ -31,7 +37,8 @@ struct Ball: Equatable {
     /// outside within this share of its radius. The owner's hard balls (2026-12-11) measure
     /// 0.01 to 0.11 and the iridescent one 0.23, the soft one he likes 0.27: the last two are
     /// close, since the particles stop at the flock's bound in both and only the light inside
-    /// falls off differently.
+    /// falls off differently. Five screenshots set it, with 0.02 between the hardest soft one
+    /// and the softest hard one, so a ball near 0.25 could be either.
     static let hardWidth = 0.25
     /// The band round the blob the black share is read in, in its radii.
     static let around: ClosedRange<Double> = 1.15...1.6
@@ -48,6 +55,10 @@ struct Ball: Equatable {
     var inside: Double
     /// One less the spread of the edge's radius over its mean, of the rays inside the frame.
     var roundness: Double
+    /// One less the root mean square of the edge's distance from the circle that fits it best
+    /// over that circle's radius: as `roundness` on a whole ball, and right on a ball the
+    /// frame cuts, whose center of light isn't its center.
+    var arcRoundness = 0.0
     /// How far the edge's light takes to fall from 90% to 10%, in the blob's radii.
     var edgeWidth: Double
     /// The blob's center of light from the frame's, in frame halves: x to the right, y down.
@@ -61,6 +72,12 @@ struct Ball: Equatable {
     /// A compact object round enough to read as a ball.
     var isBall: Bool { isCompact && roundness >= Self.leastRoundness }
     var isHard: Bool { edgeWidth < Self.hardWidth }
+    /// A ball the frame cuts, its edge still in view (`leastClippedInside`).
+    var isClippedBall: Bool {
+        !isBall && blobShare >= Self.leastBlob && blackAround >= Self.leastBlack
+            && inside < 1 && inside >= Self.leastClippedInside
+            && arcRoundness >= Self.leastRoundness
+    }
     /// How far the center is from the frame's, in frame halves.
     var offset: Double { (center.x * center.x + center.y * center.y).squareRoot() }
     var isCentered: Bool { offset <= Self.centeredWithin }
@@ -107,14 +124,60 @@ struct Ball: Equatable {
             ? 0
             : (found.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(found.count))
                 .squareRoot()
+        var points: [SIMD2<Double>] = []
+        for (ray, edge) in blob.edges.enumerated() {
+            guard let edge else { continue }
+            let angle = 2 * Double.pi * Double(ray) / Double(angles)
+            points.append(blob.center + edge * SIMD2(cos(angle), sin(angle)))
+        }
         return Ball(
             blobShare: blob.share, blackAround: blob.blackAround,
             frameShare: Double(blob.cells) / Double(columns * rows),
             inside: Double(found.count) / Double(angles),
             roundness: mean > 0 ? max(1 - spread / mean, 0) : 0,
+            arcRoundness: arcRoundness(points),
             edgeWidth: Profile(values: profile, counts: counts).edgeWidth,
             center: SIMD2(
                 blob.center.x / Double(columns) * 2 - 1, blob.center.y / Double(rows) * 2 - 1))
+    }
+
+    /// The roundness of `points` about the circle that fits them best (a least-squares fit of
+    /// x² + y² + dx + ey + f = 0); 0 for under 6 points or none that fit.
+    static func arcRoundness(_ points: [SIMD2<Double>]) -> Double {
+        guard points.count >= 6 else { return 0 }
+        // The normal equations of the fit, solved by Cramer's rule.
+        var m = [[Double]](repeating: [0, 0, 0], count: 3)
+        var v = [0.0, 0.0, 0.0]
+        for p in points {
+            let row = [p.x, p.y, 1.0]
+            let target = -(p.x * p.x + p.y * p.y)
+            for i in 0..<3 {
+                for j in 0..<3 { m[i][j] += row[i] * row[j] }
+                v[i] += row[i] * target
+            }
+        }
+        func det(_ a: [[Double]]) -> Double {
+            a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+                - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+                + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0])
+        }
+        let whole = det(m)
+        guard abs(whole) > 1e-12 else { return 0 }
+        func solved(_ column: Int) -> Double {
+            var a = m
+            for i in 0..<3 { a[i][column] = v[i] }
+            return det(a) / whole
+        }
+        let (d, e, f) = (solved(0), solved(1), solved(2))
+        let center = SIMD2(-d / 2, -e / 2)
+        let squared = (center.x * center.x + center.y * center.y) - f
+        guard squared > 0 else { return 0 }
+        let radius = squared.squareRoot()
+        let residual = points.reduce(0.0) {
+            let off = simd_length($1 - center) - radius
+            return $0 + off * off
+        }
+        return max(1 - (residual / Double(points.count)).squareRoot() / radius, 0)
     }
 
     /// Each cell the mean of the 3 by 3 cells round it that lie in the frame.

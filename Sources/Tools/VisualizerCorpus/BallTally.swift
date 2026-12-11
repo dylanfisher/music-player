@@ -13,6 +13,10 @@ struct BallTally {
         var ball: Ball?
         /// The frame's fog (`Fog`), which framing the flock nearer may raise.
         var fog = 0.0
+        /// Whether the music was calm (`Ambience.Frame.calm` at least a half), and the fog
+        /// the GPU's count measured (`CameraFloor.fog`), nil before the first count.
+        var calm = false
+        var countFog: Double?
     }
 
     private(set) var samples: [Sample] = []
@@ -26,8 +30,8 @@ struct BallTally {
     static let offsetBins: [Double] = [0.1, 0.2, 0.3, 0.5, .infinity]
 
     /// One group's figures: its samples, the shares of them showing a compact object and a
-    /// ball, and of the balls the shares hard, centered and with the camera at the floor; and
-    /// the fog summed over all of them.
+    /// ball, and of the balls the shares hard, centered and with the camera at the floor; the
+    /// balls the frame cuts and how many of them are hard; and the fog summed over all of them.
     struct Row: Equatable {
         var samples = 0
         var compact = 0
@@ -35,11 +39,17 @@ struct BallTally {
         var hard = 0
         var centered = 0
         var floored = 0
+        var clipped = 0
+        var clippedHard = 0
         var fog = 0.0
 
         mutating func add(_ sample: Sample) {
             samples += 1
             fog += sample.fog
+            if let ball = sample.ball, ball.isClippedBall {
+                clipped += 1
+                if ball.isHard { clippedHard += 1 }
+            }
             guard let ball = sample.ball, ball.isCompact else { return }
             compact += 1
             guard ball.isBall else { return }
@@ -80,8 +90,9 @@ struct BallTally {
         }
         func table(_ title: String, _ rows: [(String, Row)]) -> String {
             var text = "| \(title) | seconds | compact % | ball % | hard ball % "
-            text += "| hard % of balls | centered % of balls | at floor % of balls | mean fog |\n"
-            text += "|---|---|---|---|---|---|---|---|---|\n"
+            text += "| hard % of balls | centered % of balls | at floor % of balls "
+            text += "| cut ball % | hard cut ball % | mean fog |\n"
+            text += "|---|---|---|---|---|---|---|---|---|---|---|\n"
             for (name, row) in rows + [("all", total)] {
                 text += "| \(name) | \(Int((Double(row.samples) * secondsApart).rounded())) "
                 text += "| \(percent(row.compact, of: row.samples)) "
@@ -90,6 +101,8 @@ struct BallTally {
                 text += "| \(percent(row.hard, of: row.balls)) "
                 text += "| \(percent(row.centered, of: row.balls)) "
                 text += "| \(percent(row.floored, of: row.balls)) "
+                text += "| \(percent(row.clipped, of: row.samples)) "
+                text += "| \(percent(row.clippedHard, of: row.samples)) "
                 text += String(format: "| %.3f |\n", row.fog / Double(max(row.samples, 1)))
             }
             return text
@@ -107,7 +120,7 @@ struct BallTally {
             }
             return text
         }
-        return table("what made it", rows { $0.source }) + "\n"
+        return fogTable() + "\n" + table("what made it", rows { $0.source }) + "\n"
             + table("formation", rows { $0.formation })
             + "\n"
             + bands("edge width, radii", Self.edgeBins, histogram(Self.edgeBins) { $0.edgeWidth })
@@ -117,10 +130,37 @@ struct BallTally {
                 histogram(Self.offsetBins) { $0.offset })
     }
 
+    /// The fog on calm music and on music that isn't: the shares of frames over 0.2 and over
+    /// 0.4, the median and the 90th percentile, of the frame's fog and of the count's.
+    func fogTable() -> String {
+        func quantile(_ values: [Double], _ q: Double) -> String {
+            guard !values.isEmpty else { return "-" }
+            let sorted = values.sorted()
+            let index = min(Int(q * Double(sorted.count)), sorted.count - 1)
+            return String(format: "%.3f", sorted[index])
+        }
+        func over(_ values: [Double], _ bound: Double) -> String {
+            guard !values.isEmpty else { return "-" }
+            let share = Double(values.filter { $0 > bound }.count) / Double(values.count)
+            return String(format: "%.1f", 100 * share)
+        }
+        var text = "| music | seconds | fog over 0.2 % | over 0.4 % | median | 90th "
+        text += "| count's fog median | count's 90th |\n|---|---|---|---|---|---|---|---|\n"
+        for (name, calm) in [("calm", true), ("not calm", false)] {
+            let group = samples.filter { $0.calm == calm }
+            let fog = group.map(\.fog)
+            let count = group.compactMap(\.countFog)
+            text += "| \(name) | \(group.count) | \(over(fog, 0.2)) | \(over(fog, 0.4)) "
+            text += "| \(quantile(fog, 0.5)) | \(quantile(fog, 0.9)) "
+            text += "| \(quantile(count, 0.5)) | \(quantile(count, 0.9)) |\n"
+        }
+        return text
+    }
+
     /// The samples a line each, tab-separated, for a reader.
     func text() -> String {
         var lines = [
-            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog"
+            "seconds\tformation\tsource\tfloored\tcompact\tball\tblob\tblack\tframe\tinside\tround\tedge\tx\ty\tfog\tcalm\tcount fog\tcut"
         ]
         for sample in samples {
             var line = String(format: "%.1f", sample.seconds)
@@ -134,7 +174,9 @@ struct BallTally {
             } else {
                 line += "\t0\t0" + String(repeating: "\t", count: 8)
             }
-            line += String(format: "\t%.3f", sample.fog)
+            line += String(format: "\t%.3f", sample.fog) + "\t\(sample.calm ? 1 : 0)"
+            line += sample.countFog.map { String(format: "\t%.3f", $0) } ?? "\t"
+            line += "\t\(sample.ball?.isClippedBall == true ? 1 : 0)"
             lines.append(line)
         }
         return lines.joined(separator: "\n") + "\n"

@@ -58,6 +58,19 @@ struct BallTests {
             pixels: Self.frame { x, y in Float(0.2 + 0.1 * sin(x / 18) * cos(y / 11)) },
             width: Self.width, height: Self.height)
         #expect(field?.isCompact == false)
+        #expect(field?.isClippedBall == false)
+    }
+
+    /// A hard ball framed nearer than whole, its lower part past the frame's bottom, isn't round
+    /// from its center of light, so isn't a ball, but still counts, as a ball the frame cuts.
+    @Test func aBallTheFrameCutsCountsApart() throws {
+        let cut = try #require(
+            Ball.of(
+                pixels: Self.ball(center: (120, 150), radius: 100, soft: 0), width: Self.width,
+                height: Self.height))
+        #expect(!cut.isBall)
+        #expect(cut.isClippedBall, "inside \(cut.inside), round \(cut.arcRoundness)")
+        #expect(cut.isHard, "edge \(cut.edgeWidth)")
     }
 
     @Test func theTallyCountsBallsBySourceAndTheirCenters() throws {
