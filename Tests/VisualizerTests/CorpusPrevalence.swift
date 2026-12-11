@@ -1,0 +1,99 @@
+import Foundation
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+@testable import VisualizerCorpus
+
+/// The ball's prevalence over a corpus track (ADR 0276's body amendment): the track's whole
+/// length stepped at a low frame rate with a small flock, a frame drawn small every
+/// `secondsApart` and read for the ball figure, beside the formation then shown and the
+/// mechanism the renderer's state names as the ball's source. A developer's tool, run through
+/// `./scripts/visualizer-corpus prevalence`, not a test. Results in `<id>/prevalence/`.
+enum CorpusPrevalence {
+    static let particles = 131_072
+    static let framesPerSecond = 30.0
+    static let secondsApart = 1.0
+    /// The frame drawn is the size the descriptors read, so no reduction is needed.
+    static let width = PictureDescriptors.width
+    static let height = PictureDescriptors.height
+    /// The camera counts as framing the flock's reach whole from this share of the floor's
+    /// distance.
+    static let floorShare: Float = 0.95
+    /// At most this many of a track's balls are kept as images, evenly through its balls.
+    static let imagesKept = 12
+
+    /// What made a frame's form, from the renderer's state as it drew it.
+    static func source(_ direction: Direction) -> String {
+        let shape = direction.look.shape
+        let shapes = shape.shapes
+        if direction.macro.weight > 0.3 { return "macro-event (\(direction.macro.kind))" }
+        if shape.takeover > 0.5 { return "takeover" }
+        let field = shapes.organicFieldWeight
+        let strongest = shapes.first.weight >= shapes.second.weight ? shapes.first : shapes.second
+        if field >= 0.5, direction.shapeOrganic.a.x > 0 {
+            return strongest.kind == .sphere
+                ? "sphere field form" : "field form (\(strongest.kind))"
+        }
+        if strongest.weight >= 0.5 { return "shape of places (\(strongest.kind))" }
+        if shape.cells >= 0.5 { return "cells look" }
+        if shape.sheets + shape.lattice + shape.rings + shape.columns + shape.mirror >= 0.5 {
+            return "older formation"
+        }
+        return "free flock"
+    }
+
+    /// The run of `loaded`, its samples and kept balls written under `folder`.
+    static func run(_ loaded: CorpusRun.Loaded, folder: URL) throws -> (BallTally, Double) {
+        let started = Date()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let render = try CorpusRender(
+            particles: particles, track: loaded.identity, seed: loaded.seed, map: loaded.cache.map,
+            width: width, height: height)
+        let every = Int(secondsApart * framesPerSecond)
+        let heard = CorpusRender.heard(loaded.cache, framesPerSecond: framesPerSecond)
+        var states: [Int: (formation: String, source: String, floored: Bool)] = [:]
+        var tally = BallTally()
+        var images: [(Double, String, [Float])] = []
+        _ = try render.run(
+            features: heard, framesPerSecond: framesPerSecond, draws: { $0 % every == 0 },
+            imageEvery: 1,
+            onGrid: { grid in
+                guard let state = states.removeValue(forKey: grid.frame), let image = grid.image
+                else { return }
+                let ball = Ball.of(pixels: image, width: width, height: height)
+                tally.add(
+                    BallTally.Sample(
+                        seconds: grid.seconds, formation: state.formation, source: state.source,
+                        floored: state.floored, ball: ball,
+                        fog: Fog.of(pixels: image, width: width, height: height)))
+                if ball?.isBall == true { images.append((grid.seconds, state.source, image)) }
+            },
+            onStep: { frame, _ in
+                guard frame % every == 0, let direction = render.renderer.direction else { return }
+                let renderer = render.renderer
+                var floored = false
+                if let reach = renderer.cameraFloor.reach, let step = renderer.lastStep {
+                    let least = CameraFloor.least(reach: reach, fieldOfView: direction.fieldOfView)
+                    floored = step.viewProjection.columns.3.w >= floorShare * least
+                }
+                states[frame] = (
+                    renderer.director.trace(direction).formation.rawValue, source(direction),
+                    floored
+                )
+            })
+        try tally.text().write(
+            to: folder.appendingPathComponent("samples.tsv", isDirectory: false), atomically: true,
+            encoding: .utf8)
+        let stride = max(images.count / imagesKept, 1)
+        for (index, kept) in images.enumerated() where index % stride == 0 {
+            let name = String(
+                format: "ball-%05.0fs-%@.png", kept.0,
+                kept.1.replacingOccurrences(of: " ", with: "-"))
+            try StillImage.writePNG(
+                StillImage.image(kept.2, width: width, height: height),
+                to: folder.appendingPathComponent(name, isDirectory: false))
+        }
+        return (tally, Date().timeIntervalSince(started))
+    }
+}

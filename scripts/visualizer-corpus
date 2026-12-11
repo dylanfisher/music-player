@@ -23,6 +23,10 @@
 #   ./scripts/visualizer-corpus full [id...]     GPU: each track's whole length at 2 million, in
 #                                                <id>/full/: flashes and their causes, motion,
 #                                                the picture's figures in picture-full.txt
+#   ./scripts/visualizer-corpus prevalence [id...]
+#                                                GPU: each track's whole length with a small
+#                                                flock, a small frame a second read for the
+#                                                ball figure; the tables in prevalence.md
 #   ./scripts/visualizer-corpus clips <list> [folder]
 #                                                GPU: the clips <list> names (id, start, seconds,
 #                                                name, note a line, tab-separated), SDR and HDR,
@@ -57,7 +61,7 @@ cd "$(dirname "$0")/.."
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
     "| reading [id...] | survey [id...]" \
-    "| sheets [id...] | full [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
+    "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
 }
@@ -99,7 +103,7 @@ case "${1-}" in
     shift
     corpus "$mode" "$@"
     ;;
-  sheets | full | controls)
+  sheets | full | controls | prevalence)
     mode=$1
     shift
     render "$mode" "$@"

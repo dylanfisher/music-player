@@ -1,0 +1,297 @@
+import Foundation
+
+/// The ball figure (ADR 0276's body amendment): whether a frame shows one compact object on
+/// black, how round and hard-edged it is, and where its center is. The owner finds a hard-edged
+/// ball centered on black too common; this measures how common. Read from a reduced frame, in
+/// linear Display P3 at headroom 1, as the fog is.
+///
+/// The frame's luminance goes to a grid of square cells, smoothed over 3 by 3 against the
+/// grain. A cell is lit over `litShare` of the frame's bright end; the largest 4-connected run
+/// of lit cells is the blob. From the blob's center of light its edge is found along `angles`
+/// rays; where a ray leaves the frame before the blob, that way is clipped. The edge's
+/// hardness is read from the pixels themselves, unsmoothed, averaged round the rays.
+struct Ball: Equatable {
+    static let rows = 54
+    /// The share of the brightest cells' light (`brightQuantile`) over which a cell is lit.
+    static let litShare: Float = 0.15
+    static let brightQuantile = 0.95
+    static let angles = 48
+    /// A compact object: this share of the lit cells in the blob or more, this share of the
+    /// band round it dark or more, at least this share of its edge inside the frame, and at
+    /// most this share of the frame.
+    static let leastBlob = 0.8
+    static let leastBlack = 0.8
+    static let leastInside = 0.5
+    static let mostFrame = 0.7
+    /// A ball: a compact object this round or rounder. The owner's balls (2026-12-11) measure
+    /// 0.95 to 0.99, the lattice's square emblem 0.91 and the cells look's clump on track 05
+    /// 0.84 to 0.89; a ragged cloud of cells 0.3 to 0.8.
+    static let leastRoundness = 0.85
+    /// A hard edge: the edge's light falls from 90% to 10% of the way from just inside it to
+    /// outside within this share of its radius. The owner's hard balls (2026-12-11) measure
+    /// 0.01 to 0.11 and the iridescent one 0.23, the soft one he likes 0.27: the last two are
+    /// close, since the particles stop at the flock's bound in both and only the light inside
+    /// falls off differently.
+    static let hardWidth = 0.25
+    /// The band round the blob the black share is read in, in its radii.
+    static let around: ClosedRange<Double> = 1.15...1.6
+    /// Centered: within this distance of the frame's center, in frame halves.
+    static let centeredWithin = 0.1
+
+    /// The share of the lit cells in the blob.
+    var blobShare: Double
+    /// The share of the band round the blob that is dark.
+    var blackAround: Double
+    /// The blob's share of the frame.
+    var frameShare: Double
+    /// The share of the blob's edge rays that end inside the frame.
+    var inside: Double
+    /// One less the spread of the edge's radius over its mean, of the rays inside the frame.
+    var roundness: Double
+    /// How far the edge's light takes to fall from 90% to 10%, in the blob's radii.
+    var edgeWidth: Double
+    /// The blob's center of light from the frame's, in frame halves: x to the right, y down.
+    var center: SIMD2<Double>
+
+    /// One compact object on black.
+    var isCompact: Bool {
+        blobShare >= Self.leastBlob && blackAround >= Self.leastBlack
+            && inside >= Self.leastInside && frameShare <= Self.mostFrame
+    }
+    /// A compact object round enough to read as a ball.
+    var isBall: Bool { isCompact && roundness >= Self.leastRoundness }
+    var isHard: Bool { edgeWidth < Self.hardWidth }
+    /// How far the center is from the frame's, in frame halves.
+    var offset: Double { (center.x * center.x + center.y * center.y).squareRoot() }
+    var isCentered: Bool { offset <= Self.centeredWithin }
+
+    /// The ball figure of RGBA `pixels`, `width` by `height`, rows from the top; nil for a
+    /// frame with nothing lit.
+    static func of(pixels: [Float], width: Int, height: Int) -> Ball? {
+        let rows = Self.rows
+        let columns = max(Int((Double(width) * Double(rows) / Double(height)).rounded()), 1)
+        var luminance = [Float](repeating: 0, count: width * height)
+        var sums = [Float](repeating: 0, count: columns * rows)
+        var sizes = [Float](repeating: 0, count: columns * rows)
+        for index in 0..<(width * height) {
+            let (r, g, b) = (pixels[4 * index], pixels[4 * index + 1], pixels[4 * index + 2])
+            let y = PictureDescriptors.luminance(
+                min(max(r, 0), 1), min(max(g, 0), 1), min(max(b, 0), 1))
+            luminance[index] = y
+            let cell = (index / width) * rows / height * columns + (index % width) * columns / width
+            sums[cell] += y
+            sizes[cell] += 1
+        }
+        let raw = zip(sums, sizes).map { $1 > 0 ? $0 / $1 : 0 }
+        let grid = Grid(columns: columns, rows: rows, light: smoothed(raw, columns, rows))
+        guard let blob = grid.blob() else { return nil }
+        // The radial profile from the pixels, in the blob's radii along each ray in the frame.
+        let (sx, sy) = (Double(width) / Double(columns), Double(height) / Double(rows))
+        var profile = [Double](repeating: 0, count: Profile.bins)
+        var counts = [Double](repeating: 0, count: Profile.bins)
+        for index in 0..<(width * height) {
+            let x = (Double(index % width) + 0.5) / sx - blob.center.x
+            let y = (Double(index / width) + 0.5) / sy - blob.center.y
+            guard let rho = blob.rho(x, y) else { continue }
+            let bin = Int(rho / Profile.binWidth)
+            if bin < Profile.bins {
+                profile[bin] += Double(luminance[index])
+                counts[bin] += 1
+            }
+        }
+        for bin in 0..<Profile.bins where counts[bin] > 0 { profile[bin] /= counts[bin] }
+        let found = blob.edges.compactMap { $0 }
+        let mean = found.isEmpty ? 0 : found.reduce(0, +) / Double(found.count)
+        let spread =
+            found.isEmpty
+            ? 0
+            : (found.reduce(0) { $0 + ($1 - mean) * ($1 - mean) } / Double(found.count))
+                .squareRoot()
+        return Ball(
+            blobShare: blob.share, blackAround: blob.blackAround,
+            frameShare: Double(blob.cells) / Double(columns * rows),
+            inside: Double(found.count) / Double(angles),
+            roundness: mean > 0 ? max(1 - spread / mean, 0) : 0,
+            edgeWidth: Profile(values: profile, counts: counts).edgeWidth,
+            center: SIMD2(
+                blob.center.x / Double(columns) * 2 - 1, blob.center.y / Double(rows) * 2 - 1))
+    }
+
+    /// Each cell the mean of the 3 by 3 cells round it that lie in the frame.
+    static func smoothed(_ light: [Float], _ columns: Int, _ rows: Int) -> [Float] {
+        var out = light
+        for y in 0..<rows {
+            for x in 0..<columns {
+                var sum: Float = 0
+                var count: Float = 0
+                for dy in -1...1 {
+                    for dx in -1...1
+                    where (0..<columns).contains(x + dx) && (0..<rows).contains(y + dy) {
+                        sum += light[(y + dy) * columns + x + dx]
+                        count += 1
+                    }
+                }
+                out[y * columns + x] = sum / count
+            }
+        }
+        return out
+    }
+
+    /// The light by the distance from the blob's center, in its radii.
+    struct Profile {
+        static let bins = 150
+        static let binWidth = 0.01
+        var values: [Double]
+        var counts: [Double]
+
+        /// The mean light over `range` of radii, nil for none there.
+        func level(_ range: ClosedRange<Double>) -> Double? {
+            var sum = 0.0
+            var n = 0.0
+            for (bin, value) in values.enumerated() where counts[bin] > 0 {
+                if range.contains((Double(bin) + 0.5) * Self.binWidth) {
+                    sum += value
+                    n += 1
+                }
+            }
+            return n > 0 ? sum / n : nil
+        }
+
+        /// How far, in radii, the light takes to fall from 90% to 10% of the way from just
+        /// inside the edge (0.8 to 0.9 radii) to outside it (1.3 to 1.5 radii), each crossing
+        /// found from outside in, so the inside's own dips don't count as the edge; infinity
+        /// where the light doesn't fall.
+        var edgeWidth: Double {
+            guard let inner = level(0.8...0.9), let outer = level(1.3...1.5), inner > outer else {
+                return .infinity
+            }
+            func crossing(_ share: Double) -> Double? {
+                let aim = outer + share * (inner - outer)
+                let start = Int(0.5 / Self.binWidth)
+                for bin in (start..<values.count).reversed()
+                where counts[bin] > 0 && values[bin] >= aim {
+                    return (Double(bin) + 0.5) * Self.binWidth
+                }
+                return nil
+            }
+            guard let high = crossing(0.9), let low = crossing(0.1) else { return .infinity }
+            return max(low - high, Self.binWidth)
+        }
+    }
+
+    /// The largest run of lit cells, seen from its center of light.
+    struct Blob {
+        var cells: Int
+        /// Its share of the lit cells, and the dark share of the band round it.
+        var share: Double
+        var blackAround: Double
+        /// Its center of light, in cells from the top left.
+        var center: SIMD2<Double>
+        /// Each ray's edge in cells from the center, nil for one the frame clips.
+        var edges: [Double?]
+
+        /// The distance of `x`, `y` from the center over its ray's edge, nil on a clipped ray.
+        func rho(_ x: Double, _ y: Double) -> Double? {
+            var angle = atan2(y, x)
+            if angle < 0 { angle += 2 * .pi }
+            let ray = Int((angle / (2 * .pi) * Double(Ball.angles)).rounded()) % Ball.angles
+            guard let edge = edges[ray], edge > 0 else { return nil }
+            return (x * x + y * y).squareRoot() / edge
+        }
+    }
+
+    /// The smoothed cells.
+    struct Grid {
+        var columns: Int
+        var rows: Int
+        var light: [Float]
+
+        func blob() -> Blob? {
+            let sorted = light.sorted()
+            let bright = sorted[
+                min(Int(Double(sorted.count) * Ball.brightQuantile), sorted.count - 1)]
+            let threshold = max(Ball.litShare * bright, Fog.blackLuminance)
+            guard bright > threshold else { return nil }
+            let lit = light.map { $0 > threshold }
+            let run = largestRun(lit)
+            guard !run.isEmpty else { return nil }
+            var inBlob = [Bool](repeating: false, count: light.count)
+            var weight = 0.0
+            var center = SIMD2<Double>.zero
+            for index in run {
+                inBlob[index] = true
+                let w = Double(light[index])
+                weight += w
+                center += w * SIMD2(Double(index % columns) + 0.5, Double(index / columns) + 0.5)
+            }
+            center /= weight
+            var blob = Blob(
+                cells: run.count, share: Double(run.count) / Double(lit.filter { $0 }.count),
+                blackAround: 0, center: center,
+                edges: (0..<Ball.angles).map { edge(ray: $0, from: center, inBlob) })
+            var around = 0.0
+            var dark = 0.0
+            for y in 0..<rows {
+                for x in 0..<columns {
+                    guard
+                        let rho = blob.rho(Double(x) + 0.5 - center.x, Double(y) + 0.5 - center.y),
+                        Ball.around.contains(rho)
+                    else { continue }
+                    around += 1
+                    if !lit[y * columns + x] { dark += 1 }
+                }
+            }
+            blob.blackAround = around > 0 ? dark / around : 0
+            return blob
+        }
+
+        /// The edge along `ray` from `center`: the last step in the blob before two cells out
+        /// of it, nil where the frame's edge comes first.
+        func edge(ray: Int, from center: SIMD2<Double>, _ inBlob: [Bool]) -> Double? {
+            let angle = 2 * Double.pi * Double(ray) / Double(Ball.angles)
+            let way = SIMD2(cos(angle), sin(angle))
+            let step = 0.25
+            var last = 0.0
+            var outside = 0.0
+            var d = 0.0
+            while true {
+                let at = center + d * way
+                let (x, y) = (Int(at.x.rounded(.down)), Int(at.y.rounded(.down)))
+                guard (0..<columns).contains(x), (0..<rows).contains(y) else { return nil }
+                if inBlob[y * columns + x] {
+                    last = d
+                    outside = 0
+                } else {
+                    outside += step
+                    if outside >= 2, last > 0 { return last + step }
+                }
+                d += step
+            }
+        }
+
+        /// The cells of the largest 4-connected run of `lit` cells.
+        func largestRun(_ lit: [Bool]) -> [Int] {
+            var seen = [Bool](repeating: false, count: lit.count)
+            var best: [Int] = []
+            for start in lit.indices where lit[start] && !seen[start] {
+                var run: [Int] = []
+                var stack = [start]
+                seen[start] = true
+                while let index = stack.popLast() {
+                    run.append(index)
+                    let (x, y) = (index % columns, index / columns)
+                    for (nx, ny) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                    where (0..<columns).contains(nx) && (0..<rows).contains(ny) {
+                        let next = ny * columns + nx
+                        if lit[next] && !seen[next] {
+                            seen[next] = true
+                            stack.append(next)
+                        }
+                    }
+                }
+                if run.count > best.count { best = run }
+            }
+            return best
+        }
+    }
+}

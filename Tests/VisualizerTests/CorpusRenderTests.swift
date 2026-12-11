@@ -20,6 +20,8 @@ import Testing
 ///   twice and with a second seed; records its figures and noise floor in the baseline, and for
 ///   the sheets, the judge's controls (`CorpusControls`).
 /// - `controls`: the judge's controls again from the last sheets baseline's stills.
+/// - `prevalence`: the ball's prevalence over each track (`CorpusPrevalence`), the tables in
+///   `prevalence.md`.
 ///
 /// The results go under `.build/visualizer-corpus/`, or `VISUALIZER_CORPUS_OUT`.
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated; `VISUALIZER_CORPUS_FOLDER` another
@@ -71,15 +73,45 @@ struct CorpusRenderTests {
             try report(
                 full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
         case "clips": try clips(manifest)
+        case "prevalence": try prevalence(tracks)
         case "baseline": try baseline(tracks, manifest)
         case "controls":
             let pairs = try CorpusControls.write(results: Self.results, ids: tracks.map(\.id))
             print("visualizer corpus: \(pairs) control pairs")
         default:
-            Issue.record(
-                "VISUALIZER_CORPUS_RENDER is sheets, full, clips, baseline or controls, not \(mode)"
-            )
+            let modes = "sheets, full, clips, baseline, controls or prevalence"
+            Issue.record("VISUALIZER_CORPUS_RENDER is \(modes), not \(mode)")
         }
+    }
+
+    /// The ball's prevalence over each track (`CorpusPrevalence`), each track's samples in
+    /// `<id>/prevalence/` and the tables over all of them in `prevalence.md`.
+    func prevalence(_ tracks: [CorpusManifest.Track]) throws {
+        let hash = try FeatureCache.sourceHash()
+        var all = BallTally()
+        var times = ""
+        for track in tracks {
+            let loaded = try Self.load(track, hash: hash)
+            let out = Self.results.appendingPathComponent(
+                "\(track.id)/prevalence", isDirectory: true)
+            let (tally, seconds) = try CorpusPrevalence.run(loaded, folder: out)
+            all.add(tally)
+            let line = String(
+                format: "%@: %d samples, %.1f%% balls, in %.1f s", track.id, tally.samples.count,
+                100 * Double(tally.total.balls) / Double(max(tally.total.samples, 1)), seconds)
+            print("visualizer corpus prevalence " + line)
+            times += "- " + line + "\n"
+        }
+        let text =
+            "# The ball's prevalence\n\nCommit \(Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "?"), "
+            + "\(CorpusPrevalence.particles) particles, a frame every "
+            + "\(CorpusPrevalence.secondsApart) s at \(CorpusPrevalence.width) by "
+            + "\(CorpusPrevalence.height).\n\n"
+            + all.markdown(secondsApart: CorpusPrevalence.secondsApart) + "\n" + times
+        try text.write(
+            to: Self.results.appendingPathComponent("prevalence.md", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        print(text)
     }
 
     /// One track's rendered figures and what it cost.
