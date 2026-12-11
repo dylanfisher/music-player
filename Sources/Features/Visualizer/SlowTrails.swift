@@ -18,6 +18,16 @@ extension FlockRenderer {
     /// The least share of their fade time the trails keep as they stop being drawn.
     static let stoppedFade: Float = 0.1
 
+    /// The slow trails' planes of 32-bit counts the size of `scene`.
+    static func rasterLength(_ scene: MTLTexture) -> Int {
+        trailPlanes * scene.width * scene.height * MemoryLayout<UInt32>.size
+    }
+
+    /// Whether `buffer` is an accumulator for `scene`; the width tells two of one length apart.
+    static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
+        buffer.length == rasterLength(scene) && buffer.label == "\(scene.width)"
+    }
+
     /// `seconds`, a fade time, held to `flushFade` while a change of track flushes the trails.
     func flushed(_ seconds: Float) -> Float {
         trailFlush > 0 ? min(seconds, Self.flushFade) : seconds

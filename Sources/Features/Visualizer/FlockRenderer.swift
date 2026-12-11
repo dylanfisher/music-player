@@ -933,16 +933,6 @@ final class FlockRenderer {
             && uniforms.lens.x == 0 && uniforms.lens.z == 0
     }
 
-    /// The slow trails' planes of 32-bit counts the size of `scene`.
-    static func rasterLength(_ scene: MTLTexture) -> Int {
-        trailPlanes * scene.width * scene.height * MemoryLayout<UInt32>.size
-    }
-
-    /// Whether `buffer` is an accumulator for `scene`; the width tells two of one length apart.
-    static func fits(_ buffer: MTLBuffer, _ scene: MTLTexture) -> Bool {
-        buffer.length == rasterLength(scene) && buffer.label == "\(scene.width)"
-    }
-
     /// A private buffer of `length` bytes, zeroed on the GPU before the next frame's work.
     func zeroed(_ length: Int) -> MTLBuffer? {
         guard let made = device.makeBuffer(length: length, options: .storageModePrivate) else {
