@@ -325,6 +325,43 @@ import Testing
         #expect(next.progress == 1 && DropMoves.dense.contains(next.formation), "\(next)")
     }
 
+    /// A macro-event gathering into the drop gets no compression, which would hold its shape
+    /// shut: over six seeds it lets go on the drop, into another move or none.
+    @Test func aMacroEventGatheringIntoTheDropIsNotCompressed() throws {
+        let map = Self.map(before: .breakdown)
+        let from = 10 - 14 * Self.beat
+        var moves: [DropMove?] = []
+        for seed in 1...6 as ClosedRange<UInt32> {
+            var director = DirectorPhraseTests.director(map, seed: seed, at: from)
+            let drop = try #require(director.plan?.events.first { $0.isDrop }).seconds
+            let beats = Float((drop - from) / Self.beat)
+            for macroSeed in 1...40 as ClosedRange<UInt32> where !director.macro.gathersIntoDrop {
+                var macro = MacroEvents(seed: macroSeed)
+                _ = macro.step(
+                    MacroEvents.Moment(
+                        beatBegan: true, beats: 0, phraseBeats: 16, beatSeconds: Float(Self.beat),
+                        trackSeconds: Float(from),
+                        outlook: MacroEvents.Outlook(
+                            kind: .breakdown, dropBeats: beats, dropSize: 1, eventBeats: beats),
+                        beatsSinceBurst: 100, fieldActive: false, isIdle: false, jumped: false,
+                        dt: 0.05, phraseDownbeat: true),
+                    chance: 1)
+                if macro.gathersIntoDrop { director.macro = macro }
+            }
+            try #require(director.macro.gathersIntoDrop)
+            for index in 1...Int((drop - from + 1) * 20) {
+                let time = from + Double(index) / 20
+                _ = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                    base: TuningValues(), position: time)
+            }
+            let lets = director.log.lines.contains { $0.contains("let go on the drop") }
+            #expect(lets, "\(seed)")
+            moves.append(director.dropMoves.last)
+        }
+        #expect(!moves.contains(.compress), "\(moves)")
+    }
+
     /// Before the deep map, every drop takes over and so gets a move, not the zoom alone over
     /// six seeds; once the deep map says nothing built up to it, it gets none.
     @Test func beforeTheDeepMapEveryDropGetsAMove() {

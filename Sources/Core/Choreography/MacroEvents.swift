@@ -155,6 +155,8 @@ package struct MacroEvents {
     }
 
     package var isActive: Bool { active }
+    /// Whether a sequence is gathering into the planned drop it ends on.
+    var gathersIntoDrop: Bool { active && endsOnDrop }
 
     /// The frame for `moment`, the panel's `chance` multiplier, and a note of what began or
     /// ended.

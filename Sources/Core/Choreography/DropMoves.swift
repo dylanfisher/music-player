@@ -40,6 +40,9 @@ struct DropMoves {
         /// Whether the next planned drop comes so soon that a compression would still hold the
         /// flock, or have let it go less than a bar before, when it fires.
         var dropSoon = false
+        /// Whether a macro-event is gathering into the drop: its gathered shape bursts open on
+        /// the drop, which a compression would hold shut instead.
+        var gathering = false
     }
 
     private var random: SeededRandom
@@ -69,7 +72,7 @@ struct DropMoves {
         switch move {
         case .zoom: moment.size >= 1 ? 1 : lesserZoom
         case .compress:
-            moment.fieldActive || moment.dropSoon
+            moment.fieldActive || moment.dropSoon || moment.gathering
                 ? 0
                 : LookShape.of(.start.with(moment.formation)).spread >= spreadLook
                     ? compressSpread : 1
@@ -125,7 +128,8 @@ extension Director {
             for: drop,
             at: DropMoves.Moment(
                 size: drop.size, formation: looks.look.formation, fieldActive: field.isActive,
-                dropSoon: next.map { $0.seconds - drop.seconds < room ?? 0 } == true))
+                dropSoon: next.map { $0.seconds - drop.seconds < room ?? 0 } == true,
+                gathering: macro.gathersIntoDrop))
         note("\(drop.description): drop move \(move.rawValue)")
         switch move {
         case .zoom:
