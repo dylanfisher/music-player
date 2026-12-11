@@ -709,7 +709,7 @@ final class FlockRenderer {
     /// ranked.
     private func encodeRanks(on commands: MTLCommandBuffer) {
         guard sortSteps > 1, !sortDue, sinceSort == sortSteps - 1 else { return }
-        pass("cell sort", commands) { commands in
+        pass("cell rank", commands) { commands in
             _ = sorter.encodeRanks(
                 (positions, velocities, previous, lights), drawn: particleCount, on: commands)
         }

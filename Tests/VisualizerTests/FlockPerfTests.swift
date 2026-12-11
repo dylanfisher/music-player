@@ -202,8 +202,8 @@ struct FlockPerfTests {
 
     /// The passes in the order a frame runs them; the tiles' totals are their kernels' sums.
     static let passOrder = [
-        "cell sort", "splat", "gradient", "swarm", "species", "count", "steer", "slow trails",
-        "particles", "sprites", "tone",
+        "cell sort", "splat", "gradient", "swarm", "species", "count", "steer", "cell rank",
+        "slow trails", "particles", "sprites", "tone",
     ]
     static let tileKernels = ["bin", "scan", "list", "raster"]
 
