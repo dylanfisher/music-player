@@ -191,8 +191,8 @@ struct FlockPerfTests {
 
     /// The passes in the order a frame runs them; the tiles' totals are their kernels' sums.
     static let passOrder = [
-        "splat", "gradient", "swarm", "species", "count", "steer", "slow trails", "particles",
-        "sprites", "tone",
+        "cell sort", "splat", "gradient", "swarm", "species", "count", "steer", "slow trails",
+        "particles", "sprites", "tone",
     ]
     static let tileKernels = ["bin", "scan", "list", "raster"]
 
@@ -240,11 +240,31 @@ struct FlockPerfTests {
         var report: [String] = [
             "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | passes, GPU mean p95 worst"
         ]
-        // The steer kernel's threads a group can hold, which falls as its registers grow.
-        let steer = try FlockPipelines.forDevice(FlockRenderer.systemDevice()).steerPipeline
+        // Each kernel's threads a group can hold, which falls as its registers grow. The steer
+        // kernel is specialized three ways by its function constants, so its three pipelines
+        // stand for it. A kernel whose pipeline can't be made is reported, and the lane goes on.
+        let device = try FlockRenderer.systemDevice()
+        let pipelines = try FlockPipelines.forDevice(device)
+        let library = pipelines.library
+        let kernels = library.functionNames.sorted().compactMap { name -> String? in
+            guard name != "steerParticles" else { return nil }
+            do {
+                let function = try FlockRenderer.function(name, in: library)
+                guard function.functionType == .kernel else { return nil }
+                let pipeline = try device.makeComputePipelineState(function: function)
+                return "\(name) \(pipeline.maxTotalThreadsPerThreadgroup)"
+            } catch {
+                return "\(name) failed (\(error))"
+            }
+        }
+        let steers = [
+            ("steerParticles", pipelines.steerPipeline),
+            ("steerParticles shapes", pipelines.shapeSteerPipeline),
+            ("steerParticles music", pipelines.musicSteerPipeline),
+        ].map { "\($0) \($1.maxTotalThreadsPerThreadgroup)" }
         report.append(
-            "# steer kernel: \(steer.maxTotalThreadsPerThreadgroup) threads a group at most, "
-                + "SIMD width \(steer.threadExecutionWidth)")
+            "# threads a group at most: " + (kernels + steers).joined(separator: ", ")
+                + "; SIMD width \(pipelines.steerPipeline.threadExecutionWidth)")
         for count in matrix.counts {
             for state in matrix.states {
                 let (renderer, source) = try Self.warmed(state, count: count)
