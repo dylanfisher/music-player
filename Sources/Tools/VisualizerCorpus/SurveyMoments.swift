@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import Foundation
 
 /// A moment of a track's structure that its map names, for the director's survey (99v-a): a
@@ -24,7 +25,7 @@ struct SurveyMoment: Equatable {
     var detail: String
 }
 
-/// The moments of a map (ADR 0274): the drops, builds and section changes of its first part,
+/// The moments of a map (ADR 0274): the drops, where the director fires them, builds and section changes of its first part,
 /// which the director plans from; the fake drops, stops and risers the deep map is sure of
 /// from `ReadingRow.drawnMoment`, as the reading sheet draws them; the changes of letter; and
 /// the downbeats of 8 and 16 bars counted from the deep map's first phrase.
@@ -44,7 +45,8 @@ enum SurveyMoments {
             if section.kind == .drop {
                 moments.append(
                     SurveyMoment(
-                        kind: .drop, seconds: section.startSeconds, confidence: 1,
+                        kind: .drop, seconds: SongPlan.dropSeconds(of: section, map: map),
+                        confidence: 1,
                         detail: String(
                             format: "rank %@, intensity %.2f%@%@",
                             section.dropRank.map(String.init) ?? "-", section.intensity,

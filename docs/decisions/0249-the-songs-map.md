@@ -331,3 +331,7 @@ the bar before, went from a median 0.44 to 0.76, and the share under 0.6 from 71
 Caspa's and Higher State's are drops a listener hears built up to, over a part the first map
 calls intro or main: the build-up the rule reads is the map's, and it is the next thing to read
 better.
+
+The survey times a drop where the director fires it (`SongPlan.dropSeconds(of:map:)`), so a
+drop out of a rest is judged from the music's return, not its boundary, and Chubrub's is in
+its window.

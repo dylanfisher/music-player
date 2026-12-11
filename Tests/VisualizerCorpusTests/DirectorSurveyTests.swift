@@ -93,6 +93,21 @@ struct DirectorSurveyTests {
         #expect(SurveyMoments.beatSeconds(first) == Self.beat)
     }
 
+    /// A drop out of a sure rest is timed where the director fires it, the beat the music
+    /// comes back on, not at its boundary.
+    @Test func aDropIsTimedWhereTheMusicComesBack() {
+        let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
+            (0, .main, 0.6), (20, .build, 0.5), (30, .drop, 0.9),
+        ]
+        let first = Self.map(duration: 60, parts)
+        let map = Self.map(
+            duration: 60, parts,
+            deep: Self.deep(
+                [DeepMap.Moment(kind: .stop, seconds: 29.5, endSeconds: 32.1, confidence: 0.8)],
+                sections: first.sections))
+        #expect(SurveyMoments.of(map).filter { $0.kind == .drop }.map(\.seconds) == [32])
+    }
+
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
     /// director, planning from the map, answers the largest drop at 24 s with its burst and a
     /// takeover, the camera zooming in to under 0.6 of its distance; and each move's nearest

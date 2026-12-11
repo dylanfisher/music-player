@@ -48,6 +48,13 @@ extension SongPlan {
         }
     }
 
+    /// When the drop `section` of `map` fires: where the music comes back after its rest, or
+    /// else its first beat.
+    package static func dropSeconds(of section: SongSection, map: SongMap) -> Double {
+        let at = beatOnOrAfter(section.startSeconds, in: map.beats)
+        return stop(at: at, in: map.deep).map { returns(after: $0, map: map) } ?? at
+    }
+
     /// Where the music comes back after `stop`: the beat of the bars' grid, or else the felt
     /// grid, nearest its end, within a quarter of a beat; else its end.
     static func returns(after stop: DeepMap.Moment, map: SongMap) -> Double {
