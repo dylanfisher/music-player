@@ -89,29 +89,29 @@ package struct Director {
     /// character doesn't jump them; and a build, eased back after its drop.
     package private(set) var shown = TrackCharacter.Traits.neutral
     package private(set) var build = Eased(0)
-    private var lastPhrase: PhraseEvent?
+    var lastPhrase: PhraseEvent?
     private var driftSeconds: Float = 0
     private var driftRate: Float = 1
     private var seconds: Float = 0
     /// Seconds into the track, for the log.
-    private var trackSeconds: Float = 0
+    private(set) var trackSeconds: Float = 0
     /// When the last phrase's downbeat came, in `trackSeconds`, and how long the phrase before
     /// it ran: a clock that hasn't locked counts beats slower than its 120 BPM.
-    private var phraseAt: Float = 0
-    private var phraseSeconds: Float = 0
+    var phraseAt: Float = 0
+    var phraseSeconds: Float = 0
     private var hueTurns: Float = 0
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
-    private var hueJump = Eased(0)
+    var hueJump = Eased(0)
     var paced = Paced()
-    private var spin = Eased(1)
-    private var flow = Eased(1)
-    private var spreadShift = Eased(0)
+    var spin = Eased(1)
+    var flow = Eased(1)
+    var spreadShift = Eased(0)
     /// The intensity's push on the spread, eased over two beats.
     private var spreadPush = Eased(0)
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
-    private var accent: Float = 0
+    var accent: Float = 0
     private var clumpedFor: Float = 0
     private(set) var sinceBurst: Float = .infinity
     private var sinceDrop: Float = .infinity
@@ -133,7 +133,7 @@ package struct Director {
     private var beatKick: Float = 0
     private var sinceLow: Float = .infinity
     private var quietFor: Float = 0
-    private var idlePhrases = 0
+    var idlePhrases = 0
     package private(set) var isIdle = true
     private var lastOnsets = SIMD3<Float>.zero
     /// The level and bands eased over `heardSeconds`; nil until the first step.
@@ -380,20 +380,6 @@ package struct Director {
             && traits.calm < LookDirector.calmLooks
 
         var event: Event?
-        func fire(_ kind: PhraseEvent, why: String) {
-            switch kind {
-            case .comet: direction.comet = orchestratedNow.directorComet
-            case .hueJump:
-                hueJump.target += orchestratedNow.directorShift * (0.25 + 0.2 * random.next())
-            case .spinFlip: spin.target = -spin.target
-            case .flowFlip: flow.target = -flow.target
-            case .spread:
-                spreadShift.target =
-                    spreadShift.target > 0
-                    ? 0 : orchestratedNow.directorShift * (0.55 + 0.3 * random.next())
-            }
-            note("\(why): \(kind.rawValue)")
-        }
         // Where drops matter, a drop's burst is the largest there is, with the thump.
         let heavy = TrackCharacter.smooth(traits.drops, Self.dropHeavy)
         let dropLed = plan?.dropLed == true
@@ -515,7 +501,9 @@ package struct Director {
             }
         case .surge:
             event = event ?? .cue(.surge)
-            if intense && !macro.isActive && !holdsLook { fire(.comet, why: "surge") }
+            if intense && !macro.isActive && !holdsLook {
+                fire(.comet, why: "surge", into: &direction, orchestrated: orchestratedNow)
+            }
         case .soundAfterSilence:
             event = event ?? .cue(.soundAfterSilence)
             character.startOver()
@@ -595,94 +583,12 @@ package struct Director {
             ? Float.infinity
             : Self.slowestLook - (Self.slowestLook - Self.fastestLook) * traits.pace
         if began {
-            let count = clock.beats
-            if count % phraseBeats == 0 {
-                (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
-            }
-            if looks.look.formation == .takeover, count % phraseBeats == 0,
-                count - lookBeat >= Self.takeoverBeats
-            {
-                // A takeover ends on a downbeat, gathering to a shape that fills the frame;
-                // a calm track's takeover gathers over its slow ease, with no snap.
-                let calm = traits.calm > LookDirector.calmLooks
-                changeLook(.gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base)
-                event = event ?? .look(looks.look.formation)
-            } else if holdsLook {
-                // A look that hasn't shown long enough to count is kept; and below, none
-                // starts under a macro-event or a field takeover, which would break its
-                // showing at once.
-            } else if LookFrame.fixedLook(base).formation == .director,
-                count % phraseBeats == 0
-                    ? looks.band.isDue(
-                        within: max(phraseSeconds, Float(phraseBeats) * beat), calm: traits.calm)
-                    : looks.band.atCap(within: 2 * max(beat, phraseSeconds / Float(phraseBeats))),
-                changeLook(.share, over: lookEase, base: base, hidden: takenOver)
-            {
-                // A stretch at its cap before the next phrase, or the free flock's time out of
-                // its aim, on a phrase's downbeat; a phrase longer than the last can bring the
-                // cap first, so on any beat a stretch two beats from it (ADR 0275).
-                event = event ?? .look(looks.look.formation)
-            } else if planning {
-                // A long section changes look within it on a phrase's downbeat, at the pace's
-                // rate: hard music one axis, the rest its formation.
-                if count % phraseBeats == 0, sinceLook >= withinSection,
-                    changeLook(
-                        hardCut > 0.5 ? .cut : .section, over: lookEase, base: base,
-                        hidden: takenOver)
-                {
-                    event = event ?? .look(looks.look.formation)
-                }
-            } else if count % Self.sectionBeats == 0 && count - lookBeat >= Self.lookHoldBeats {
-                if changeLook(.section, over: lookEase, base: base, hidden: takenOver) {
-                    event = event ?? .look(looks.look.formation)
-                }
-            } else if hardCut > 0.5, count % phraseBeats == 0, count - lookBeat >= phraseBeats {
-                // Hard music cuts on phrases: a new formation every other one, one other axis
-                // on the rest.
-                let reason: LookDirector.Reason =
-                    (count / phraseBeats) % 2 == 0 ? .section : .cut
-                if changeLook(reason, over: beat, base: base, hidden: takenOver) {
-                    event = event ?? .look(looks.look.formation)
-                }
-            }
-            if count % phraseBeats == 0 {
-                idlePhrases += 1
-                // Idle, every other phrase does nothing; nor does one while a macro-event holds
-                // the flock, whose release is its event.
-                if (!isIdle || idlePhrases % 2 == 1) && !macro.isActive {
-                    if !isIdle && sinceBurst < Self.mergeBeats * beat {
-                        // The drop's burst, on this downbeat or just before it, is its event.
-                        event = event ?? .cue(.drop)
-                    } else {
-                        // With the map, a comet lands on the first phrase of an intense
-                        // section, and only there: a hard track's every phrase had been
-                        // a chance of one, a dozen in a track. A look that hasn't shown
-                        // long enough to count gets a gentle event instead.
-                        let opens =
-                            planning && mappedPosition.map { plan!.opensSection(at: $0) } == true
-                        let choices =
-                            isIdle
-                            ? Self.idleEvents
-                            : intense && !planning && !holdsLook
-                                ? Self.phraseEvents : Self.gentleEvents
-                        let kind = Self.held(
-                            planning && intense && opens && lastPhrase != .comet && !holdsLook
-                                ? .comet : random.pick(from: choices, avoiding: lastPhrase),
-                            spin: Self.phraseSpin(looks))
-                        fire(kind, why: "phrase")
-                        lastPhrase = kind
-                        if event == nil || event == .look(looks.look.formation) {
-                            event = .phrase(kind)
-                        }
-                    }
-                }
-            } else if count % Self.barBeats == 0 && !isIdle && drive >= Self.quietIntensity
-                && !macro.isActive
-            {
-                direction.shock = base.float(.barAccent) * (1 - traits.calm)
-                accent = 1
-                event = event ?? .bar
-            }
+            onBeat(
+                &direction, event: &event, base: base,
+                moment: BeatMoment(
+                    beat: beat, lookEase: lookEase, withinSection: withinSection,
+                    hardCut: hardCut, planning: planning, mappedPosition: mappedPosition,
+                    intense: intense, traits: traits, orchestrated: orchestratedNow))
         }
         // A calm look holds no longer than the hold, then part of it changes by a slow fade:
         // never inside the last change's fade, nor where a section's change is due within it.
@@ -702,7 +608,7 @@ package struct Director {
         if clumpedFor >= Self.clumpSeconds, began || isIdle {
             clumpedFor = 0
             if intense && !holdsLook {
-                fire(.comet, why: "unclump")
+                fire(.comet, why: "unclump", into: &direction, orchestrated: orchestratedNow)
                 event = .unclump(.comet)
             } else {
                 loosenFor = Self.loosenSeconds
