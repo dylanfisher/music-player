@@ -70,8 +70,9 @@ package struct Director {
     /// Seconds since the last change of look.
     var sinceLook: Float = 0
     private(set) var lastEvent: Event?
-    /// The phrase length the last step used, for the readouts.
+    /// The phrase length the last step used, for the readouts, and the panel's, for a plan.
     private(set) var phraseBeats = PhraseLength.beats16.beats
+    private var tunedPhraseBeats = PhraseLength.beats16.beats
     /// What the dynamics read, the swell or after a comeback the fast intensity.
     private(set) var drive: Float = 0.5
     /// The beat of the last change of look.
@@ -229,7 +230,8 @@ package struct Director {
     /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`).
     package mutating func useMap(_ map: SongMap) {
         let made = SongPlan(
-            map: map, families: character.families, phraseBeats: phraseBeats, following: plan)
+            map: map, families: character.families, phraseBeats: tunedPhraseBeats,
+            following: plan)
         note((plan == nil ? "map: " : "deep map: ") + made.summary)
         plan = made
     }
@@ -312,7 +314,8 @@ package struct Director {
             }
         }
         let low = Orbs.lowMean(features.bands)
-        phraseBeats = base.choice(.phraseLength, as: PhraseLength.self).beats
+        tunedPhraseBeats = base.choice(.phraseLength, as: PhraseLength.self).beats
+        phraseBeats = tunedPhraseBeats
         if dt > 0 {
             quietFor = !tapped || features.level < SongCues.silentLevel ? quietFor + dt : 0
         }

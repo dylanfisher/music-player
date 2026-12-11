@@ -185,6 +185,40 @@ import Testing
         }
     }
 
+    /// A sure track started again, as the renderer's restart does, with its largest drop on
+    /// beat 40, where a count of 16 beats and the phrase's 32 differ, plays as it did the first
+    /// time, after the same track on unsure bars, up to the drop, whose size reads the
+    /// character eased over the play before: its plan's beat count is the panel's phrase's,
+    /// not the one the sure bars gave.
+    @Test func aRestartedSureTrackPlaysAsItsFirstPlay() {
+        let sure = DirectorDropTests.map(before: .breakdown, at: 40 * Self.beat)
+        var unsure = sure
+        unsure.deep?.bars?.downbeatConfidence = 0.1
+        var director = Director()
+        func play(_ map: SongMap) -> [String] {
+            let written = director.log.written
+            // A track's first look and phrase event avoid the ones before; each play starts
+            // from none.
+            (director.looks, director.lastPhrase) = (LookDirector(), nil)
+            director.startTrack(nil, seed: 1)
+            director.useMap(map)
+            for index in 0..<Int(17 * 20) {
+                let time = Double(index) / 20
+                _ = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                    base: TuningValues(), position: time)
+            }
+            return director.log.lines(after: written) ?? []
+        }
+        _ = play(unsure)
+        let first = play(sure)
+        let again = play(sure)
+        let differs = zip(first, again).first { $0 != $1 }
+        #expect(
+            !first.isEmpty && again == first,
+            "\(differs.map { "\($0)" } ?? "\(first.count) and \(again.count) lines")")
+    }
+
     /// A calm look due to drift waits for the sure phrase's downbeat 4.4 s on; on unsure bars
     /// it drifts at once.
     @Test func aCalmDriftWaitsForTheSurePhrase() throws {
