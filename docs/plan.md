@@ -563,6 +563,36 @@ another and the findings sent back.
 - **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
   phase's retrospective notes, to be written into the Results when the parts are archived.
 
+**Progress (2026-12-11).** The branch tip is bf653bd7. This block is newer than the one below
+it; where they disagree, this one holds.
+
+- **Landed:** the organic field forms (helix, galaxy, sphere, torus as force fields; ADR 0276),
+  the cells look and the free flock's band (ADRs 0275, 0277), the trackers (99v-b; only the melody
+  is wired, ADR 0261), the check tooling for a busy Mac, and the lane's rounds 6 and 8 (the cell
+  sort split over two frames; the field forms' code in steer kernels of its own).
+- **In fix rounds, not landed:** the organic framing (the calm path must tell a journey: open
+  outside, travel in, come back out; the owner's thirteenth note), the deep map (99v0c), the
+  cells look's tuning.
+- **Known at the tip:** `VisualizerTests` holds the GPU lock 12 to 15 s against its 8 s on a quiet
+  Mac (the window tests and one splat test); the library's deadline tests in `AnalysisTests` fail
+  about two runs in three, with or without this branch's suites, and are moving to a target of
+  their own; the lane's helix row misses the frame budget on 123 of 720 frames at 5120 on the
+  2021 MacBook Pro; the full gate has not run since these landed.
+- **The owner's fourteenth note** (from testing the build; word for word in
+  `specs/organic-shapes-spec.md`) adds a slice after the framing fix, **the form as a body**, in
+  this order:
+  1. Find where hard-edged spheres come from, measure how often one is on screen over the
+     corpus, and bound it; they are wanted sometimes, not often.
+  2. Edge hardness as a range drawn per showing, soft to hard.
+  3. Place: a defined shape is not always dead centre, and stays mostly in frame.
+  4. One motion: a form and the field around it never move as two layers. The older formations
+     (lattice, sheets, rings, columns) get their organic treatment here, the centred lattice
+     emblem first.
+  5. To explore, each judged on stills and a clip before it is kept: a form that drifts, bounces
+     and squashes like a soft body; several bands inside a sphere; tracers that escape a hard
+     boundary.
+  The coil family follows it.
+
 **Progress since that list (2026-12-10, evening).** The orchestrator's notes, the owner's words
 and the reviews are under `.build/orchestrator/` (`specs/`, `round1/`, `refs/`); a new session
 starts from this section and that folder. The branch tip is 5d037e7e.
