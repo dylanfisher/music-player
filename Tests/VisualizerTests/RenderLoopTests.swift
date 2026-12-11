@@ -60,6 +60,38 @@ final class CountingBody: RenderBody, @unchecked Sendable {
     }
 }
 
+/// A body whose frames each take `seconds`, counting those started and those finished.
+final class SlowBody: RenderBody, @unchecked Sendable {
+    private let seconds: Double
+    private let lock = NSLock()
+    private var started = 0
+    private var finished = 0
+
+    init(seconds: Double) {
+        self.seconds = seconds
+    }
+
+    var counts: (started: Int, finished: Int) { lock.withLock { (started, finished) } }
+
+    func take(_ inputs: [Int]) {}
+
+    func frame() -> Int? {
+        let number = lock.withLock {
+            started += 1
+            return started
+        }
+        Thread.sleep(forTimeInterval: seconds)
+        lock.withLock { finished += 1 }
+        return number
+    }
+}
+
+/// What main heard of the frames' reports, and whether it heard each on the main thread.
+@MainActor final class Delivered {
+    var reports: [Int] = []
+    var offMain = 0
+}
+
 /// A body that takes the frames' inputs and writes each block it takes as a line: a restart as
 /// R, a position's report as its seconds, nil as -, anything else as ?.
 final class InputLog: RenderBody, @unchecked Sendable {
@@ -94,9 +126,11 @@ final class InputLog: RenderBody, @unchecked Sendable {
         Thread.sleep(forTimeInterval: seconds)
     }
 
-    func running(_ body: CountingBody) -> (RenderLoop<CountingBody>, TimerTicks) {
+    func running<Body: RenderBody>(_ body: Body, every seconds: Double = 0.002) -> (
+        RenderLoop<Body>, TimerTicks
+    ) {
         let loop = RenderLoop(body: body) { _ in }
-        let ticks = TimerTicks(seconds: 0.002)
+        let ticks = TimerTicks(seconds: seconds)
         loop.open()
         ticks.start { loop.tick() }
         return (loop, ticks)
@@ -165,5 +199,59 @@ final class InputLog: RenderBody, @unchecked Sendable {
         try await wait { body.blocks.count == 2 }
         loop.sync { _ in }
         #expect(body.blocks == ["- 5.0", "- R 0.5"])
+    }
+
+    /// Mutation: `tick` queueing a frame whether or not one is queued backs ticks up behind
+    /// slow frames, which then run on after the ticks stop.
+    @Test func ticksDuringSlowFramesDontQueueUp() async throws {
+        let body = SlowBody(seconds: 0.005)
+        let (loop, ticks) = running(body, every: 0.0005)
+        defer { loop.close() }
+        try await Task.sleep(for: .milliseconds(30))
+        ticks.stop()
+        let stopped = body.counts.started
+        loop.sync { _ in }
+        // The frame queued when the ticks stopped starts after; so may one more, for a tick
+        // already on its way when they stopped.
+        #expect(body.counts.started - stopped <= 2)
+        #expect(stopped >= 3)
+    }
+
+    /// Mutation: a frame queued before `close` starting after it, the gate not checked again
+    /// when the frame starts.
+    @Test func closingWhileAFrameDrawsFinishesItAndStartsNoOther() async throws {
+        let body = SlowBody(seconds: 0.02)
+        let (loop, ticks) = running(body, every: 0.001)
+        defer { ticks.stop() }
+        try await wait { body.counts.started > body.counts.finished }
+        // A tick queues the next frame behind the one drawing.
+        try await Task.sleep(for: .milliseconds(3))
+        loop.close()
+        let closing = body.counts.started
+        loop.sync { _ in }
+        #expect(body.counts.finished == closing)
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(body.counts.started == closing)
+    }
+
+    /// Mutation: `deliver` taking the report without handing it on.
+    @Test func framesReportToMainInOrder() async throws {
+        let body = CountingBody()
+        let heard = Delivered()
+        let loop = RenderLoop(body: body) { report in
+            if !Thread.isMainThread { heard.offMain += 1 }
+            heard.reports.append(report)
+        }
+        let ticks = TimerTicks(seconds: 0.002)
+        loop.open()
+        ticks.start { loop.tick() }
+        defer {
+            ticks.stop()
+            loop.close()
+        }
+        try await wait { heard.reports.count >= 3 }
+        #expect(heard.reports.count >= 3)
+        #expect(heard.offMain == 0)
+        #expect(zip(heard.reports, heard.reports.dropFirst()).allSatisfy { $0 < $1 })
     }
 }
