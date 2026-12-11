@@ -140,12 +140,14 @@ package struct LookDirector {
     /// Changes the look for `reason` over `seconds`, weighted by `traits`, with the axes
     /// `fixed` holds, and returns it. `takeover` true makes a burst's look a takeover, false
     /// keeps every pick from one, as the plan holds it back for the song's largest moment
-    /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`.
+    /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`. With `outside`
+    /// the camera stays out of the flock: no inside camera and no tunnel, which is flown
+    /// through.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation] = Formation.picks,
-        random: inout SeededRandom
+        outside: Bool = false, random: inout SeededRandom
     ) -> Look {
         let now = shape
         let ambient = self.ambient
@@ -175,7 +177,7 @@ package struct LookDirector {
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
         fromShape = now
         var next = look
-        let avoided = allowed == false ? [Formation.takeover] : []
+        let avoided = (allowed == false ? [Formation.takeover] : []) + (outside ? [.tunnel] : [])
         func chance(_ share: Float) -> Bool { random.next() < share }
         switch reason {
         case .cut:
@@ -221,7 +223,9 @@ package struct LookDirector {
             if paletteDone && (all || reason == .burst || chance(0.5)) {
                 next.palette = pickPalette(traits, &random)
             }
-            if all || chance(0.5) { next.camera = pickCamera(traits, &random) }
+            if all || chance(0.5) || outside && look.camera == .inside {
+                next.camera = pickCamera(traits, &random, outside: outside)
+            }
             if all || chance(0.5) { next.law = pickLaw(traits, &random) }
             if all || chance(0.4) {
                 next.arrangement = pickArrangement(traits, &random)
@@ -394,10 +398,13 @@ package struct LookDirector {
         }
     }
 
-    private func pickCamera(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)
-        -> CameraMove
-    {
-        Self.pick(CameraMove.picks, avoiding: [look.camera], random: &random) { camera in
+    private func pickCamera(
+        _ t: TrackCharacter.Traits, _ random: inout SeededRandom, outside: Bool = false
+    ) -> CameraMove {
+        Self.pick(
+            CameraMove.picks, avoiding: [look.camera] + (outside ? [.inside] : []),
+            random: &random
+        ) { camera in
             switch camera {
             case .director: 0
             case .orbit: 1 + t.calm

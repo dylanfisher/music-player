@@ -221,11 +221,12 @@ import Testing
     }
 
     /// A frame after a drop's burst: the seconds since it, the look's takeover share, its
-    /// formation and how far it has eased in, and the macro-event's weight.
+    /// look and how far it has eased in, and the macro-event's weight.
     struct After {
         var since: Double
         var takeover: Float
-        var formation: Formation
+        var look: Look
+        var formation: Formation { look.formation }
         var progress: Float
         var macro: Float
     }
@@ -253,7 +254,7 @@ import Testing
                 frames.append(
                     After(
                         since: time - burst, takeover: direction.look.shape.takeover,
-                        formation: director.looks.look.formation,
+                        look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight))
             }
             if !frames.isEmpty { return frames }
@@ -301,11 +302,17 @@ import Testing
     }
 
     /// A compression pulls the flock into its sphere within a beat of the drop, holds it two
-    /// bars and lets it go; neither it nor a cut takes over, so the camera doesn't zoom in. A
-    /// cut is on a dense look, whole on the frame after the drop.
+    /// bars and lets it go; neither it nor a cut takes over or takes the camera into the
+    /// flock, so it doesn't zoom in. A cut is on a dense look, whole on the frame after the
+    /// drop.
     @Test func aCompressionOrACutDropsWithNoZoom() throws {
         let compressed = try Self.played(.compress)
-        #expect(compressed.allSatisfy { $0.takeover == 0 })
+        func outside(_ frames: [After]) -> Bool {
+            frames.allSatisfy {
+                $0.takeover == 0 && $0.look.camera != .inside && $0.formation != .tunnel
+            }
+        }
+        #expect(outside(compressed))
         let held = compressed.filter {
             $0.since >= Self.beat + 0.05 && $0.since <= 7 * Self.beat
         }
@@ -313,7 +320,7 @@ import Testing
         let after = compressed.filter { $0.since >= 8 * Self.beat + 0.4 }
         #expect(!after.isEmpty && after.allSatisfy { $0.macro < 0.05 }, "\(after.map(\.macro))")
         let cut = try Self.played(.cut)
-        #expect(cut.allSatisfy { $0.takeover == 0 })
+        #expect(outside(cut))
         let next = try #require(cut.dropFirst().first)
         #expect(next.progress == 1 && DropMoves.dense.contains(next.formation), "\(next)")
     }
@@ -338,5 +345,22 @@ import Testing
         let before = moves(early)
         #expect(before.allSatisfy { $0 != nil } && Set(before).count > 1, "\(before)")
         #expect(moves(Self.map(before: .intro)).allSatisfy { $0 == nil })
+    }
+
+    /// A compression's or a cut's new look keeps the camera out of the flock over twenty
+    /// seeds, from a tunnel seen from inside: neither the inside camera nor the tunnel.
+    @Test func aDropMovesLookKeepsTheCameraOutside() {
+        let inside = Look(
+            formation: .tunnel, palette: .director, law: .director, camera: .inside,
+            arrangement: .director, orbs: 0)
+        for seed in 0..<20 as Range<UInt32> {
+            var random = SeededRandom(seed: seed)
+            var looks = LookDirector()
+            _ = looks.hold(inside, over: 1, random: &random)
+            let look = looks.change(
+                .burst, traits: .neutral, fixed: nil, over: 1, takeover: false, outside: true,
+                random: &random)
+            #expect(look.camera != .inside && look.formation != .tunnel, "\(seed): \(look)")
+        }
     }
 }

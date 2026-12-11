@@ -439,5 +439,13 @@ A drop nothing built up to, or on bars that aren't sure, still gets no move and 
 isn't a takeover. Before the deep map comes every drop takes over, so every drop gets a move.
 A lesser drop used to take over by the look's own chance; now it gets a move like the largest.
 
+**A compression or a cut keeps the camera outside the flock.** The first survey of 06, 17, 24
+and 27 with the moves still had the camera at under 0.6 of its distance after 3 of the 5 drops
+with no takeover: the drop's new look had picked the inside camera, or the tunnel, which is
+flown through. Their new look now never picks either, and a look already inside leaves it. The
+median least distance after those drops went from 0.56 of the bar before's to 0.99. After a
+zoom, the gather's look is one that fills the frame (`Formation.framing`), as before, so the
+camera can stay close on its form for a phrase: a form, not the even field.
+
 The camera cut on the drop's frame, the strand count's jump, tracers past the boundary, the
 fast morph and squash and bounce are later moves.

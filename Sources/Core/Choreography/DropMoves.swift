@@ -4,10 +4,11 @@
 package enum DropMove: String, CaseIterable {
     /// The takeover's zoom into the spread flock, gone again within `DropMoves.zoomBeats`.
     case zoom
-    /// The flock pulled into a tight sphere over a beat, held two bars and let go, the camera
-    /// where it was (`MacroEvents.compress()`).
+    /// The flock pulled into a tight sphere over a beat, held two bars and let go, the new
+    /// look's camera outside the flock (`MacroEvents.compress()`).
     case compress
-    /// A cut on the drop's frame to a dense look (`DropMoves.dense`), the camera where it was.
+    /// A cut on the drop's frame to a dense look (`DropMoves.dense`), the camera outside the
+    /// flock.
     case cut
 }
 
@@ -131,10 +132,12 @@ extension Director {
             changeLook(.burst, over: seconds, base: base, takeover: true)
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
         case .compress:
-            changeLook(.burst, over: seconds, base: base, takeover: false)
+            changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
             note(macro.compress())
         case .cut:
-            changeLook(.burst, over: 0, base: base, takeover: false, among: DropMoves.dense)
+            changeLook(
+                .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,
+                outside: true)
         }
     }
 
