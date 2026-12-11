@@ -94,12 +94,13 @@ package struct LookDirector {
         return x * x * (3 - 2 * x)
     }
 
-    /// Eases the change by `dt`, over at most `fastest` seconds when given.
-    package mutating func step(dt: Float, fastest: Float? = nil) {
+    /// Eases the change by `dt`, over at most `fastest` seconds when given; `hidden` while a
+    /// macro-event or a field takeover hides the look, which the band doesn't count.
+    package mutating func step(dt: Float, fastest: Float? = nil, hidden: Bool = false) {
         let time = fastest.map { min(seconds, $0) } ?? seconds
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
-        band.step(dt: dt, formation: look.formation)
+        band.step(dt: dt, formation: look.formation, hidden: hidden)
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {

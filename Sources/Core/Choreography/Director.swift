@@ -728,7 +728,9 @@ package struct Director {
         spreadShift.step(SongCues.share(dt, beat))
         loosen.step(SongCues.share(dt, 1))
         // Coming back from a quiet part, a look's ease runs in two beats.
-        looks.step(dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil)
+        looks.step(
+            dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil,
+            hidden: takenOver)
         if looks.hold(LookFrame.fixedLook(base), over: Float(Self.barBeats) * beat) {
             note("look: \(looks.look.description), from the panel")
         }

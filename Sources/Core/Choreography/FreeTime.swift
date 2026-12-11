@@ -32,13 +32,15 @@ struct FreeTime {
 
     init() {}
 
-    /// Counts `dt` seconds of `formation`.
-    mutating func step(dt: Float, formation: Formation) {
+    /// Counts `dt` seconds of `formation`; with `hidden`, under a macro-event or a field
+    /// takeover, none of them toward a share or a stretch.
+    mutating func step(dt: Float, formation: Formation, hidden: Bool = false) {
         if formation != self.formation { (self.formation, held) = (formation, 0) }
         guard dt > 0 else { return }
+        held += dt
+        guard !hidden else { return }
         let isFree = Formation.free.contains(formation)
         seconds += dt
-        held += dt
         free += isFree ? dt : 0
         cells += formation == .cells ? dt : 0
         freeStretch = isFree ? freeStretch + dt : 0

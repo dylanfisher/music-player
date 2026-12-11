@@ -4,7 +4,8 @@ import Testing
 @testable import Choreography
 
 /// The band on the free flock's time (ADR 0275): over the director's timeline on generated
-/// tracks, the free looks and the cells look take their shares and no stretch outlasts its cap.
+/// tracks, the free looks and the cells look take their shares of the time the picture shows
+/// and no stretch outlasts its cap.
 @Suite struct FreeTimeTests {
     static let fps = 30.0
 
@@ -28,11 +29,16 @@ import Testing
         var run = Run()
         var free: Float = 0
         var cells: Float = 0
+        var shown: Float = 0
         for index in 0..<Int(seconds * fps) {
             let features = shaping.features(
                 live: source(Double(index) * dt), mode: .live, smoothingSeconds: 0.3, dt: dt)
             _ = director.step(
                 features: features, occupancy: nil, dt: Float(dt), base: TuningValues())
+            // What a macro-event or a field takeover hides counts toward neither, as the band
+            // counts it.
+            if director.takenOver { continue }
+            shown += Float(dt)
             let formation = director.looks.look.formation
             free = Formation.free.contains(formation) ? free + Float(dt) : 0
             cells = formation == .cells ? cells + Float(dt) : 0
@@ -41,8 +47,8 @@ import Testing
             run.longestFree = max(run.longestFree, free)
             run.longestCells = max(run.longestCells, cells)
         }
-        run.free /= Float(seconds)
-        run.cells /= Float(seconds)
+        run.free /= shown
+        run.cells /= shown
         return run
     }
 
@@ -104,5 +110,18 @@ import Testing
         #expect(
             unchanged <= 1 && changes >= 2,
             "after 60 s, \(changes) changes of look, \(unchanged) that changed nothing")
+    }
+
+    /// Time a macro-event or a field takeover hides counts toward no share and no stretch:
+    /// 50 s of a sphere, then a free look 40 s hidden and 10 s shown, is a free share of a
+    /// sixth and a stretch of 10 s.
+    @Test func hiddenTimeCountsTowardNoShareOrStretch() {
+        var band = FreeTime()
+        for _ in 0..<50 { band.step(dt: 1, formation: .sphere) }
+        for _ in 0..<40 { band.step(dt: 1, formation: .shells, hidden: true) }
+        for _ in 0..<10 { band.step(dt: 1, formation: .shells) }
+        #expect(
+            band.freeStretch == 10 && band.freeShare == 1.0 / 6,
+            "stretch \(band.freeStretch) s, share \(band.freeShare ?? -1)")
     }
 }
