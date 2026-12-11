@@ -224,7 +224,10 @@ extension FlockRenderer {
             viewProjection: viewProjection,
             look: SIMD4(
                 t.float(.brightness) * share
-                    * (1 + t.float(.beatPulse) * kick * beat * look.strobe)
+                    * (1
+                        + Direction.pump(
+                            t.float(.beatPulse) * kick * look.strobe,
+                            most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
                     * CameraFloor.light(look: framed.distance, floored: floored), streak,
                 t.float(.heat), t.float(.coreWhite)),

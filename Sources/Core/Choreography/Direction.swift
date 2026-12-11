@@ -89,6 +89,10 @@ package struct Direction: Equatable {
     /// How much of the Kick Hardness the low onset gets, from the intensity: about 1 at the
     /// most intense, nearly nothing in a quiet part.
     package var kick: Float = 1
+    /// The most the beat's pump may raise the particles' light, over 1 (quality round 1): a
+    /// third, which moves a quarter of the frame's light, in a main part, less as the music
+    /// calms (`pumpMost(calm:)`).
+    package var pumpMost: Float = Direction.mainPump
     /// The low onset the flock follows in place of the analysis's, nil for the analysis's:
     /// with the tempo locked and a kick heard, a pulse on each beat, since a real kick comes
     /// with a rolling bass whose onsets land all over the beat.
@@ -212,4 +216,20 @@ package struct DirectedTuning: TuningReading {
     }
 
     package func float(_ tune: Tune) -> Float { direction?.value(of: tune) ?? base.float(tune) }
+}
+
+extension Direction {
+    /// The pump's most in a main part: a beat raising the light by a third moves a quarter of
+    /// the frame's light (round 1's clip marks); at full calm a tenth, which moves about 9%.
+    static let mainPump: Float = 1.0 / 3
+    static let calmPump: Float = 0.1
+
+    /// The most the beat's pump may raise the light at `calm`, 0 to 1.
+    package static func pumpMost(calm: Float) -> Float {
+        mainPump + (calmPump - mainPump) * min(max(calm, 0), 1)
+    }
+
+    /// The pump's depth, `depth` at the top of the beat, held to `most`, so the beat keeps its
+    /// shape and only its top is lowered.
+    package static func pump(_ depth: Float, most: Float) -> Float { min(depth, most) }
 }

@@ -453,3 +453,15 @@ but still dim and tinted rather than bright white, with black gaps between banks
 the look asked for. The GPU's time a frame of the calm haze (`measureSlowTrails`, the banks
 on) is 5.44 ms at 1M with the slow trails, as before, and 5.10 without (4.88); at 2M 9.58
 (9.49) and 9.13 (8.51).
+
+## Quality round 1: the pump's most (2026-12-10)
+
+The beat's light pulse (Beat Pulse × the kick's hardness and the director's share of it × the
+strobe) reached 1.6 over the light on hard music with the strobe at 3, so the beat swung the
+whole frame: 58 pump flashes a minute on 01 and 52 on 06, the largest moving 0.53 to 1.0 of the
+frame, and round 0's clip marks fail a beat that moves more than a quarter of the frame's
+light. The director now gives the most the pump may raise the light, `Direction.pumpMost`: a
+third in a main part, which moves a quarter of the light, easing to a tenth at full calm with
+the shown calm. The renderer holds the pulse's top to it (`Direction.pump`), so the beat keeps
+its shape, and the flash accounting reads the same held depth. With the director off the panel's
+values are drawn as they are.

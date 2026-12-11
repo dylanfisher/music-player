@@ -933,6 +933,7 @@ package struct Director {
             pairing: base.float(.orbPairing) * max(0, 1.4 * w2(12) - 0.4) * fade,
             selfStir: direction.orchestrated.selfStir,
             strobe: 1 + base.float(.strobe) * shownCut, orbsAtOnce: orbsAtOnce)
+        direction.pumpMost = Direction.pumpMost(calm: shown.calm)
         orbsAtOnce = false
         direction.camera = cuts.step(
             dt: dt,

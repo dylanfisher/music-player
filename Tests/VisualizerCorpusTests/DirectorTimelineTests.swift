@@ -120,7 +120,8 @@ struct DirectorTimelineTests {
         }
         let pumped = pumps(locked: true, kick: 1)
         #expect(pumped.map(\.start) == stride(from: 0.5, through: 4, by: 0.5).map { $0 })
-        #expect(pumped.first?.detail == "0.45")
+        // 0.3 × 1.5 × 1 × 1 = 0.45 unbounded, held to the director's most in a main part.
+        #expect(pumped.first?.detail == "0.33")
         #expect(pumps(locked: false, kick: 1).isEmpty)
         #expect(pumps(locked: true, kick: 0.1).isEmpty)
     }
