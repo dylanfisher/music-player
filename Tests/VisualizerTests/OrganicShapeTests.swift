@@ -7,8 +7,8 @@ import simd
 @testable import Visualizer
 
 /// The organic treatment on the GPU (ADR 0275): what it leaves alone stays as it was, a field
-/// form draws finite, its fades are continuous for the flock and for each particle, and its
-/// skeleton holds alike at any frame rate.
+/// form and an older formation under it draw finite, its fades are continuous for the flock
+/// and for each particle, and its skeleton holds alike at any frame rate.
 @Suite(.serialized) struct OrganicShapeTests {
     static let particles = 20_000
 
@@ -40,6 +40,25 @@ import simd
             formation, frames: 240, particles: Self.particles, organic: true)
         let positions = try made.readPositions()
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
+    /// The older formations under the treatment (`organicHold`) on their own, with no shape
+    /// of the library in the mix: it runs, moving the flock from where it is untreated, keeps
+    /// every particle somewhere, and the flock still gathers, its occupancy between the hard
+    /// soak's collapse line and its tight bound. Untreated, they measured 0.11 to 0.13 and
+    /// treated at the least prominence 0.19 to 0.21.
+    @Test(arguments: [Formation.sheets, .lattice, .rings, .columns])
+    func anOlderFormationKeepsItsPlacesUnderTheTreatment(_ formation: Formation) throws {
+        let on = try FlockShapeTests.live(
+            formation, frames: 240, particles: Self.particles, organic: true)
+        let off = try FlockShapeTests.live(
+            formation, frames: 240, particles: Self.particles, organic: false)
+        let positions = try on.readPositions()
+        #expect(try #require(on.lastStep).organicA.x > 0)
+        #expect(positions != (try off.readPositions()), "the treatment didn't run")
+        #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+        let occupancy = try #require(on.occupancy)
+        #expect(occupancy > 0.05 && occupancy < 0.3, "occupancy \(occupancy)")
     }
 
     /// The frame a step is on, for a fade the steer uniforms play.

@@ -169,11 +169,14 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerShapesIndex = 0
     static let steerMusicIndex = 1
 
-    /// The steer kernel for the uniforms `u`: with no shape up, the one without the shape
-    /// library's code, whose registers would cost every particle; with an audio-reactive kind
-    /// in either slot, the one with theirs.
+    /// The steer kernel for the uniforms `u`: with no shape up and no organic treatment, the
+    /// one without the shape library's code, whose registers would cost every particle; with
+    /// an audio-reactive kind in either slot, the one with theirs. The older formations'
+    /// treatment (ADR 0275) is in the shapes' code, so it takes theirs.
     func steer(for u: FlockUniforms) -> MTLComputePipelineState {
-        guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
+        guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 || u.organicA.x > 0 else {
+            return steerPipeline
+        }
         let music = Float(ShapeKind.cymatics.rawValue) - 0.5
         return u.shapeKinds.x > music || u.shapeKinds.z > music
             ? musicSteerPipeline : shapeSteerPipeline
