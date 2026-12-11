@@ -120,6 +120,7 @@ enum FlockShaders {
                                   device float4 *previous [[buffer(3)]],
                                   device half4 *lights [[buffer(4)]],
                                   device uint *slots [[buffer(\(ParticleSort.slotsIndex))]],
+                                  device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                   uint id [[thread_position_in_grid]]) {
             if (id >= count) return;
             // Its alpha holds what's left of the last hit, which the first step reads.
@@ -132,8 +133,9 @@ enum FlockShaders {
             float3 offset = inBall(random01(id * 5u + 101u), random01(id * 5u + 102u),
                                    random01(id * 5u + 103u)) * 0.35;
             positions[id] = float4(center + offset, random01(id * 5u + 104u));
-            // Its identity, which the sort keeps with it, in the previous position's w.
-            previous[id] = float4(positions[id].xyz, float(id));
+            previous[id] = positions[id];
+            // Its identity, which the sort keeps with it.
+            identities[id] = id;
             slots[id] = id;
             velocities[id] = float4(cross(axis, offset) * 0.6, 0.0);
         }
@@ -620,16 +622,16 @@ enum FlockShaders {
                                    texture3d<float, access::sample> slimeSlope [[texture(4)]],
                                    texture3d<float, access::sample> waveSlope [[texture(5)]],
                                    texture3d<float, access::sample> speciesForces [[texture(6)]],
+                                   const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                    uint id [[thread_position_in_grid]]) {
             if (id >= uint(u.grid.w)) return;
             float4 stored = positions[id];
-            float4 before = previous[id];
-            uint identity = uint(before.w);
+            uint identity = identities[id];
             float3 p = stored.xyz;
             float3 v = velocities[id].xyz;
             float dt = u.motion.x;
             // A step of zero redraws a still flock, which must keep its last streaks.
-            if (dt > 0.0) previous[id] = float4(stored.xyz, before.w);
+            if (dt > 0.0) previous[id] = stored;
 
             // Under the mirror, a share of the particles that grows with its weight steer as
             // their image in the folded part would, so the halves become each other's image.
@@ -845,7 +847,7 @@ enum FlockShaders {
                                                           : float3(0, 0, floorSpeed);
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
-            if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, before.w);
+            if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
             // A hit at the top speeds can carry a particle several units in a step, past the
             // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
             // the speed along it.

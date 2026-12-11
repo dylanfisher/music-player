@@ -143,12 +143,7 @@ struct TileHarness {
         try tiles.resizeList(entries: entries)
         var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
         let positions = try buffer(lines.map { $0.to })
-        let previous = try buffer(
-            lines.enumerated().map { index, line in
-                var from = line.from
-                if share != nil { from.w = Float(index) }
-                return from
-            })
+        let previous = try buffer(lines.map { $0.from })
         let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
@@ -160,7 +155,8 @@ struct TileHarness {
         let encoded = tiles.encode(
             on: commands, uniforms: &uniforms,
             particles: (positions, velocities, previous, lights),
-            slots: try identities(lines.count), count: lines.count,
+            slots: try identities(lines.count), identities: try identities(lines.count),
+            count: lines.count,
             width: width, height: height,
             range: kind == .trails ? share ?? SIMD2(0, UInt32(lines.count)) : .zero,
             trails: kind == .trails ? trails : nil)
@@ -205,7 +201,8 @@ struct TileHarness {
             _ = tiles.encode(
                 on: commands, uniforms: &uniforms,
                 particles: (positions, velocities, positions, lights), slots: try identities(1),
-                count: 0, width: width, height: height, trails: trails)
+                identities: try identities(1), count: 0, width: width, height: height,
+                trails: trails)
             commands.commit()
             commands.waitUntilCompleted()
         }
@@ -231,7 +228,8 @@ struct TileHarness {
             _ = tiles.encode(
                 on: commands, uniforms: &uniforms,
                 particles: (positions, positions, positions, lights), slots: try identities(1),
-                count: 0, width: width, height: height, trails: trails)
+                identities: try identities(1), count: 0, width: width, height: height,
+                trails: trails)
             commands.commit()
             commands.waitUntilCompleted()
         }

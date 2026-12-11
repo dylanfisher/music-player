@@ -119,9 +119,7 @@ import simd
         next.commit()
         next.waitUntilCompleted()
         let previous = try renderer.readPreviousPositions()
-        // The previous position's w holds the particle's identity, its index read back.
-        #expect(previous.map { SIMD3($0.x, $0.y, $0.z) } == before.map { SIMD3($0.x, $0.y, $0.z) })
-        #expect(previous.indices.allSatisfy { previous[$0].w == Float($0) })
+        #expect(previous == before)
         let after = try renderer.readPositions()
         let velocities = try renderer.readVelocities()
         let worst =

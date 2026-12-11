@@ -133,6 +133,7 @@ extension FlockRenderer {
         let encoded = trailTiles.encode(
             on: commands, uniforms: &trailUniforms,
             particles: (positions, velocities, previous, lights), slots: slots,
+            identities: identities,
             count: count > 0 ? particleCount : 0, width: scene.width, height: scene.height,
             range: range, trails: trailRaster,
             stages: tileStages("slow trails", commands))

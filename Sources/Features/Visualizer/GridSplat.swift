@@ -46,7 +46,7 @@ final class GridSplat {
     /// Encodes the splat of the first `drawn` identities of the particles, by `uniforms`, into
     /// `atlas`, and with `species` their weights into it, on `commands`.
     func encode(
-        positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, drawn: Int,
+        positions: MTLBuffer, velocities: MTLBuffer, identities: MTLBuffer, drawn: Int,
         uniforms: inout FlockUniforms, atlas: MTLTexture, species: MTLTexture?,
         on commands: MTLCommandBuffer
     ) {
@@ -59,7 +59,7 @@ final class GridSplat {
         encoder.setBuffer(velocities, offset: 0, index: 1)
         encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
         encoder.setBytes(&kinds, length: MemoryLayout<UInt32>.size, index: 3)
-        encoder.setBuffer(previous, offset: 0, index: 4)
+        encoder.setBuffer(identities, offset: 0, index: 4)
         encoder.setBuffer(sums, offset: 0, index: 5)
         encoder.setTexture(atlas, index: 0)
         encoder.setTexture(species ?? atlas, index: 1)
@@ -98,7 +98,7 @@ extension GridSplat {
                              const device float4 *velocities [[buffer(1)]],
                              constant FlockUniforms &u [[buffer(2)]],
                              constant uint &kinds [[buffer(3)]],
-                             const device float4 *previous [[buffer(4)]],
+                             const device uint *identities [[buffer(4)]],
                              device atomic_int *sums [[buffer(5)]],
                              uint id [[thread_position_in_grid]],
                              ushort lane [[thread_index_in_simdgroup]],
@@ -113,7 +113,7 @@ extension GridSplat {
                     float2 at = atlasPixel(cell.xy, cell.z, u) - 0.5;
                     pixel = uint(at.y) * uint(u.grid.x * u.grid.y) + uint(at.x);
                 }
-                if (pixel != splatEmpty && uint(previous[id].w) % uint(u.tone.w) == 0u) {
+                if (pixel != splatEmpty && identities[id] % uint(u.tone.w) == 0u) {
                     add = int4(rint(float4(velocities[id].xyz, 1.0) * u.bounds.z * splatScale));
                     if (kinds != 0u) {
                         uint kind = speciesOf(stored.w, u);

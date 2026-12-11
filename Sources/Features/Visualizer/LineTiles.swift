@@ -198,7 +198,7 @@ final class LineTiles {
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
-        ), slots: MTLBuffer, count: Int, width: Int, height: Int,
+        ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
         range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, stages: Stage? = nil
     ) -> Bool {
         guard prepare(width: width, height: height), let counts, let starts else { return false }
@@ -234,6 +234,7 @@ final class LineTiles {
             encoder.setBuffer(trails, offset: 0, index: 14)
             encoder.setBuffer(packed, offset: 0, index: 16)
             encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
+            encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
             encoder.setTexture(scene, index: 0)
         }
         func zeroCounts(_ commands: MTLCommandBuffer) -> Bool {

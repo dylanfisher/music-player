@@ -4,10 +4,10 @@ import Metal
 /// The particles laid out in memory by the grid cell they're in, every `steps` steps
 /// (ADR 0251), so the steer pass's neighbors read the same cells of the grid and the tiles'
 /// lines arrive near each other. Each particle keeps its identity, its index at the seed, in
-/// `previous.w`; `slots` holds where each identity now is. Everything a particle's number
-/// picks reads its identity, and the draws whose sums depend on order go by identity: the
-/// sprites and lines through `slots`. The splat (`GridSplat`) adds whole numbers, in any
-/// order. So a sorted flock steps and draws to the bit as an unsorted one.
+/// `identities`, which the sort moves with it; `slots` holds where each identity now is.
+/// Everything a particle's number picks reads its identity, and the draws whose sums depend on
+/// order go by identity: the sprites and lines through `slots`. The splat (`GridSplat`) adds
+/// whole numbers, in any order. So a sorted flock steps and draws to the bit as an unsorted one.
 final class ParticleSort {
     /// Every how many steps the particles are sorted: the steer pass's gain from a sort holds
     /// in calm and macro flocks for 32 frames and more, and in a takeover's for 16.
@@ -24,6 +24,9 @@ final class ParticleSort {
     static let blocks = (cells + 1 + block - 1) / block
     /// The buffer index the sort's kernels read the blocks' sums at.
     static let blocksIndex = 16
+    /// The buffer indices the shaders read `identities` at, and the sort writes their spare at.
+    static let identitiesIndex = 17
+    static let spareIdentitiesIndex = 18
 
     typealias Particles = (
         positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
@@ -56,6 +59,9 @@ final class ParticleSort {
     private let pipelines: Pipelines
     /// Where each identity is now.
     let slots: MTLBuffer
+    /// Each particle's identity, where it lies.
+    private(set) var identities: MTLBuffer
+    private var spareIdentities: MTLBuffer
     /// The buffers a sort writes into, which then swap with the particles'.
     private var spare: Particles
     /// Each cell's particles, then where its first goes, then the next free place in it; past
@@ -74,7 +80,7 @@ final class ParticleSort {
                 options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles' sort.") }
         self.counts = counts
-        (slots, spare) = try Self.buffers(device, capacity)
+        (slots, spare, identities, spareIdentities) = try Self.buffers(device, capacity)
     }
 
     /// A sort for `capacity` particles, which the seed then fills in identity order.
@@ -83,19 +89,21 @@ final class ParticleSort {
     }
 
     private static func buffers(_ device: MTLDevice, _ capacity: Int) throws -> (
-        MTLBuffer, Particles
+        MTLBuffer, Particles, MTLBuffer, MTLBuffer
     ) {
         let length = capacity * MemoryLayout<SIMD4<Float>>.stride
+        let numbers = capacity * MemoryLayout<UInt32>.size
         guard
-            let slots = device.makeBuffer(
-                length: capacity * MemoryLayout<UInt32>.size, options: .storageModePrivate),
+            let slots = device.makeBuffer(length: numbers, options: .storageModePrivate),
+            let identities = device.makeBuffer(length: numbers, options: .storageModePrivate),
+            let spareIdentities = device.makeBuffer(length: numbers, options: .storageModePrivate),
             let positions = device.makeBuffer(length: length, options: .storageModePrivate),
             let velocities = device.makeBuffer(length: length, options: .storageModePrivate),
             let previous = device.makeBuffer(length: length, options: .storageModePrivate),
             let lights = device.makeBuffer(
                 length: capacity * 4 * MemoryLayout<UInt16>.size, options: .storageModePrivate)
         else { throw VisualizerError(description: "The GPU couldn't hold the particles' sort.") }
-        return (slots, (positions, velocities, previous, lights))
+        return (slots, (positions, velocities, previous, lights), identities, spareIdentities)
     }
 
     /// Encodes the sort of `particles`, the first `drawn` identities by cell and the rest after
@@ -141,6 +149,7 @@ final class ParticleSort {
     private func swap(_ particles: Particles) -> Particles {
         let made = spare
         spare = particles
+        (identities, spareIdentities) = (spareIdentities, identities)
         return made
     }
 
@@ -159,6 +168,8 @@ final class ParticleSort {
         encoder.setBuffer(slots, offset: 0, index: Self.slotsIndex)
         encoder.setBuffer(
             counts, offset: (Self.cells + 1) * MemoryLayout<UInt32>.size, index: Self.blocksIndex)
+        encoder.setBuffer(identities, offset: 0, index: Self.identitiesIndex)
+        encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
     }
 
     /// One thread a particle the buffers hold, in whole threadgroups.
@@ -181,8 +192,8 @@ extension ParticleSort {
 
         // The cell a particle is sorted into: its grid cell, z then y then x, or past them all
         // when its identity isn't drawn.
-        static uint sortCell(float3 p, float identity, uint drawn) {
-            if (uint(identity) >= drawn) return sortCells;
+        static uint sortCell(float3 p, uint identity, uint drawn) {
+            if (identity >= drawn) return sortCells;
             float side = \(FlockRenderer.gridCells).0;
             int3 cell = clamp(int3(floor((p / \(FlockSpace.gridHalfWidth) * 0.5 + 0.5) * side)),
                               0, \(FlockRenderer.gridCells - 1));
@@ -193,12 +204,12 @@ extension ParticleSort {
         // Counts each cell's particles. `sizes` holds the identities drawn and the particles
         // the buffers hold.
         kernel void sortCount(const device float4 *positions [[buffer(0)]],
-                              const device float4 *previous [[buffer(4)]],
                               device atomic_uint *counts [[buffer(8)]],
                               constant uint2 &sizes [[buffer(9)]],
+                              const device uint *identities [[buffer(\(identitiesIndex))]],
                               uint id [[thread_position_in_grid]]) {
             if (id >= sizes.y) return;
-            uint cell = sortCell(positions[id].xyz, previous[id].w, sizes.x);
+            uint cell = sortCell(positions[id].xyz, identities[id], sizes.x);
             atomic_fetch_add_explicit(&counts[cell], 1u, memory_order_relaxed);
         }
 
@@ -289,17 +300,20 @@ extension ParticleSort {
                                 device float4 *toPrevious [[buffer(12)]],
                                 device half4 *toLights [[buffer(13)]],
                                 device uint *slots [[buffer(\(slotsIndex))]],
+                                const device uint *identities [[buffer(\(identitiesIndex))]],
+                                device uint *toIdentities [[buffer(\(spareIdentitiesIndex))]],
                                 uint id [[thread_position_in_grid]]) {
             if (id >= sizes.y) return;
             float4 stored = positions[id];
-            float4 before = previous[id];
-            uint cell = sortCell(stored.xyz, before.w, sizes.x);
+            uint identity = identities[id];
+            uint cell = sortCell(stored.xyz, identity, sizes.x);
             uint at = atomic_fetch_add_explicit(&cursors[cell], 1u, memory_order_relaxed);
             toPositions[at] = stored;
             toVelocities[at] = velocities[id];
-            toPrevious[at] = before;
+            toPrevious[at] = previous[id];
             toLights[at] = lights[id];
-            slots[uint(before.w)] = at;
+            toIdentities[at] = identity;
+            slots[identity] = at;
         }
 
         // Moves each particle back to the index of its identity.
@@ -313,14 +327,16 @@ extension ParticleSort {
                                 device float4 *toPrevious [[buffer(12)]],
                                 device half4 *toLights [[buffer(13)]],
                                 device uint *slots [[buffer(\(slotsIndex))]],
+                                const device uint *identities [[buffer(\(identitiesIndex))]],
+                                device uint *toIdentities [[buffer(\(spareIdentitiesIndex))]],
                                 uint id [[thread_position_in_grid]]) {
             if (id >= sizes.y) return;
-            float4 before = previous[id];
-            uint identity = uint(before.w);
+            uint identity = identities[id];
             toPositions[identity] = positions[id];
             toVelocities[identity] = velocities[id];
-            toPrevious[identity] = before;
+            toPrevious[identity] = previous[id];
             toLights[identity] = lights[id];
+            toIdentities[identity] = identity;
             slots[identity] = identity;
         }
 

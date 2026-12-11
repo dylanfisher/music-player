@@ -134,15 +134,16 @@ import Testing
         _ flock: [Particle], renderer: FlockRenderer, uniforms: FlockUniforms, species kinds: Bool
     ) throws -> (atlas: [Float], species: [Float]) {
         let device = renderer.device
-        func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
+        func buffer<T: BitwiseCopyable>(_ values: [T]) throws -> MTLBuffer {
             try #require(
-                device.makeBuffer(
-                    bytes: values, length: values.count * MemoryLayout<SIMD4<Float>>.stride,
-                    options: .storageModeShared))
+                values.withUnsafeBytes {
+                    device.makeBuffer(
+                        bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+                })
         }
         let positions = try buffer(flock.map(position))
         let velocities = try buffer(flock.map { SIMD4($0.velocity, 0) })
-        let previous = try buffer(flock.map { SIMD4(0, 0, 0, Float($0.identity)) })
+        let identities = try buffer(flock.map { UInt32($0.identity) })
         func atlas() throws -> MTLTexture {
             let descriptor = MTLTextureDescriptor.texture2DDescriptor(
                 pixelFormat: FlockRenderer.pixelFormat, width: side, height: side,
@@ -157,7 +158,7 @@ import Testing
         var uniforms = uniforms
         let commands = try #require(renderer.makeCommandBuffer())
         splat.encode(
-            positions: positions, velocities: velocities, previous: previous,
+            positions: positions, velocities: velocities, identities: identities,
             drawn: flock.count, uniforms: &uniforms, atlas: grid, species: kinds ? species : nil,
             on: commands)
         commands.commit()

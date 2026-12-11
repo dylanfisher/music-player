@@ -107,7 +107,6 @@ import Testing
             let p = ((at + 0.5) / Float(side) - 0.5) * 2 * FlockSpace.gridHalfWidth
             return SIMD4(p, 0)
         }
-        let previous = (0..<count).map { SIMD4<Float>(0, 0, 0, Float($0)) }
         func buffer(_ values: [SIMD4<Float>]) throws -> MTLBuffer {
             try #require(
                 device.makeBuffer(
@@ -120,12 +119,22 @@ import Testing
         let sort = try ParticleSort(
             device: device, pipelines: FlockPipelines.forDevice(device).sort, capacity: count)
         let commands = try #require(device.makeCommandQueue()?.makeCommandBuffer())
+        // Each particle's identity, its index, as the seed leaves it.
+        let numbers = count * MemoryLayout<UInt32>.size
+        let seeded = try #require(
+            device.makeBuffer(
+                bytes: Array(UInt32(0)..<UInt32(count)), length: numbers,
+                options: .storageModeShared))
+        let seed = try #require(commands.makeBlitCommandEncoder())
+        seed.copy(
+            from: seeded, sourceOffset: 0, to: sort.identities, destinationOffset: 0, size: numbers)
+        seed.endEncoding()
         let made = try #require(
             sort.encodeSort(
-                (try buffer(positions), try buffer(positions), try buffer(previous), lights),
+                (try buffer(positions), try buffer(positions), try buffer(positions), lights),
                 drawn: drawn, on: commands))
-        let length = count * MemoryLayout<SIMD4<Float>>.stride
-        let read = try [made.positions, made.previous].map { from in
+        let read = try [(made.positions, count * 16), (sort.identities, numbers)].map {
+            from, length in
             let to = try #require(device.makeBuffer(length: length, options: .storageModeShared))
             let blit = try #require(commands.makeBlitCommandEncoder())
             blit.copy(from: from, sourceOffset: 0, to: to, destinationOffset: 0, size: length)
@@ -136,8 +145,8 @@ import Testing
         commands.waitUntilCompleted()
         let sorted = Array(
             UnsafeBufferPointer(
-                start: read[1].contents().assumingMemoryBound(to: SIMD4<Float>.self), count: count)
-        ).map { Int($0.w) }
+                start: read[1].contents().assumingMemoryBound(to: UInt32.self), count: count)
+        ).map { Int($0) }
         let order = sorted.map { $0 < drawn ? cells[$0] : ParticleSort.cells }
         #expect(zip(order, order.dropFirst()).allSatisfy { $0 <= $1 })
         #expect(sorted.sorted() == Array(0..<count))

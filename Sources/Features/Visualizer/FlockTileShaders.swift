@@ -102,6 +102,7 @@ extension FlockShaders {
                               device TileLine *lines [[buffer(6)]],
                               device atomic_uint *counts [[buffer(7)]],
                               constant uint &lineCount [[buffer(13)]],
+                              const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                               uint index [[thread_position_in_grid]],
                               ushort lane [[thread_index_in_simdgroup]]) {
             uint id = index;
@@ -110,7 +111,7 @@ extension FlockShaders {
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
             bool drawn = false;
-            if (index < lineCount && (range.x == 0u || uint(previous[id].w) >= range.x)) {
+            if (index < lineCount && (range.x == 0u || identities[id] >= range.x)) {
                 Streak streak = streakOf(id, positions, velocities, previous, lights, u);
                 if (streak.drawn && any(streak.color != 0.0h)) {
                     line.head = scenePixel(streak.head, u);
@@ -152,6 +153,7 @@ extension FlockShaders {
                                device atomic_uint *counts [[buffer(7)]],
                                constant uint &tileCount [[buffer(11)]],
                                constant uint &lineCount [[buffer(13)]],
+                               const device uint *identities [[buffer(\(ParticleSort.identitiesIndex))]],
                                uint index [[thread_position_in_grid]]) {
             uint id = index;
             uint drawn = uint(u.grid.w);
@@ -159,7 +161,7 @@ extension FlockShaders {
             line.color = half4(0.0h);
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
-            if (index < lineCount && (uint(previous[id].w) + drawn - range.x) % drawn < range.y) {
+            if (index < lineCount && (identities[id] + drawn - range.x) % drawn < range.y) {
                 float4 stored = positions[id];
                 float speed = length(velocities[id].xyz);
                 float weight = u.trail.x * (1.0 - smoothstep(0.6 * u.trail.y, u.trail.y, speed))

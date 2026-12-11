@@ -105,6 +105,7 @@ final class FlockRenderer {
     /// The particles' sort by cell (ADR 0251), and where each identity lies, for the draws.
     private var sorter: ParticleSort
     var slots: MTLBuffer { sorter.slots }
+    var identities: MTLBuffer { sorter.identities }
     /// Whether the particles lie out of identity order, for a test.
     var particlesSorted: Bool { sorter.sorted }
     /// Every how many steps the particles are sorted; 0 for never, for a test.
@@ -372,6 +373,7 @@ final class FlockRenderer {
         encoder.setBuffer(previous, offset: 0, index: 3)
         encoder.setBuffer(lights, offset: 0, index: 4)
         encoder.setBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
+        encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
         dispatch(encoder, seedPipeline)
         encoder.endEncoding()
         commands.commit()
@@ -573,7 +575,8 @@ final class FlockRenderer {
             if lineTiles.encode(
                 on: commands, uniforms: &lineUniforms,
                 particles: (positions, velocities, previous, lights), slots: slots,
-                count: particleCount, width: scene.width, height: scene.height,
+                identities: identities, count: particleCount, width: scene.width,
+                height: scene.height,
                 range: SIMD2(UInt32(spriteCount), 0), stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
@@ -732,7 +735,7 @@ final class FlockRenderer {
             && swarmGrid.makeSpecies(side: Self.gridCells * Self.atlasColumns)
         pass("splat", commands) { commands in
             splat.encode(
-                positions: positions, velocities: velocities, previous: previous,
+                positions: positions, velocities: velocities, identities: identities,
                 drawn: particleCount, uniforms: &uniforms, atlas: atlas,
                 species: kinds ? swarmGrid.speciesAtlas : nil, on: commands)
         }
@@ -776,6 +779,7 @@ final class FlockRenderer {
             setOrbs(encoder.setBytes, index: 3)
             encoder.setBuffer(previous, offset: 0, index: 4)
             encoder.setBuffer(lights, offset: 0, index: 5)
+            encoder.setBuffer(identities, offset: 0, index: ParticleSort.identitiesIndex)
             encoder.setTexture(grid, index: 0)
             encoder.setTexture(field, index: 1)
             encoder.setTexture(curl, index: 2)
