@@ -201,6 +201,13 @@ final class LineTiles {
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
         range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, stages: Stage? = nil
     ) -> Bool {
+        // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
+        // written past, into whatever memory lies beyond it.
+        if let trails {
+            let wanted = FlockRenderer.trailPlanes * width * height * MemoryLayout<UInt32>.size
+            precondition(
+                trails.length >= wanted, "trails of \(trails.length) bytes, \(wanted) wanted")
+        }
         guard prepare(width: width, height: height), let counts, let starts else { return false }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.

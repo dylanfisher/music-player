@@ -148,7 +148,8 @@ struct TileHarness {
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
         let plane = width * height
-        let trails = try buffer([UInt32](repeating: 0, count: 3 * plane))
+        let trails = try buffer(
+            [UInt32](repeating: 0, count: FlockRenderer.trailPlanes * plane))
         guard let commands = renderer.makeCommandBuffer() else {
             throw VisualizerError(description: "No command buffer.")
         }
@@ -190,7 +191,9 @@ struct TileHarness {
         let velocities = try buffer([SIMD4<Float>.zero])
         let lights = try buffer([SIMD4<UInt16>.zero])
         let plane = width * height
-        let trails = try buffer([UInt32](repeating: count, count: 3 * plane))
+        // Every plane the raster fades; the light's three are read.
+        let trails = try buffer(
+            [UInt32](repeating: count, count: FlockRenderer.trailPlanes * plane))
         for frame in 0..<frames {
             var uniforms = uniforms(dt: 1.0 / 120, particles: 1)
             uniforms.fadeKeep = SIMD4(repeating: fade)
