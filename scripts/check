@@ -11,6 +11,9 @@
 #                                   `./scripts/test --changed ref` as the test step (AGENTS.md)
 #   ./scripts/check <step>...       the named steps alone, such as the ones that just failed
 #   ./scripts/check --which [ref]   the steps for the paths on standard input, for check-test
+#   ./scripts/check --format-changed  formats the Swift files on standard input, for check-test
+# Under --changed the format step formats the changed Swift files in place before it lints, and
+# the summary names those it rewrote, to stage; every other form only reports (ADR 0180).
 # `steps` below says which step reads which path. scripts/affected.swift says which tests do.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -78,6 +81,40 @@ steps() {
   done | LC_ALL=C sort -u
 }
 
+# format_changed — formats in place the paths on standard input, one per line, that the format
+# step lints and that still exist, with the same .swift-format, and adds each it rewrote to
+# `formatted` (ADR 0180).
+formatted=()
+format_changed() {
+  local p s files=() before after
+  while IFS= read -r p; do
+    [ -f "$p" ] || continue
+    case "$p" in
+      Package.swift | Sources/*.swift | Tests/*.swift) files+=("$p") ;;
+      *) for s in "${format_scripts[@]}"; do if [ "$p" = "$s" ]; then files+=("$p"); fi; done ;;
+    esac
+  done
+  if [ ${#files[@]} -eq 0 ]; then echo "no changed Swift files to format"; return 0; fi
+  before=$(shasum "${files[@]}")
+  swift format format --in-place --parallel "${files[@]}" || return 1
+  after=$(shasum "${files[@]}")
+  # shasum puts two spaces after the hash.
+  while IFS= read -r p; do formatted+=("$p"); done < <(diff <(echo "$before") <(echo "$after") |
+    sed -n 's/^> [0-9a-f]*  //p')
+  if [ ${#formatted[@]} -eq 0 ]; then
+    echo "${#files[@]} changed Swift files, none needed formatting"
+    return 0
+  fi
+  printf 'formatted in place: %s\n' "${formatted[@]}"
+}
+
+# format_step — swift-format checks layout and its lint rules (.swift-format) in one pass, after
+# formatting the changed files under --changed.
+format_step() {
+  if [ -n "${changed_files+x}" ]; then format_changed <<<"$changed_files" || return 1; fi
+  swift format lint --strict --recursive --parallel Package.swift Sources Tests "${format_scripts[@]}"
+}
+
 failures=()
 chosen=("$@")
 ran=()
@@ -86,11 +123,13 @@ test_step=(./scripts/test)
 if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; fi
 case "${1-}" in
   --which) ref="${2:-HEAD}" && steps; exit ;;
+  --format-changed) format_changed; exit ;;
   --changed)
     if [ $# -gt 2 ]; then echo "usage: ./scripts/check --changed [ref]" >&2; exit 2; fi
     ref="${2:-HEAD}"
     changed=$(git diff --no-renames --name-only "$ref") || exit 2
-    picked=$( { printf '%s\n' "$changed"; git ls-files --others --exclude-standard; } | steps)
+    changed_files=$( { printf '%s\n' "$changed"; git ls-files --others --exclude-standard; })
+    picked=$(steps <<<"$changed_files")
     test_step=(./scripts/test --changed "$ref")
     if grep -qx all <<<"$picked"; then
       chosen=()
@@ -185,8 +224,7 @@ run residue bash -c '
   echo "no leftovers"
 ' residue "${residue_files[@]}"
 
-# swift-format checks layout and its lint rules (.swift-format) in one pass.
-run format    swift format lint --strict --recursive --parallel Package.swift Sources Tests "${format_scripts[@]}"
+run format    format_step
 # Strict concurrency and warnings-as-errors are set in Package.swift, so a clean build is the typecheck.
 run typecheck swift build --build-tests
 run arch      swift scripts/arch.swift
@@ -225,6 +263,10 @@ run test      "${test_step[@]}"
 for name in ${chosen[@]+"${chosen[@]}"}; do
   if [[ " ${ran[*]-} " != *" $name "* ]]; then failures+=("$name (no such step)"); fi
 done
+
+if [ ${#formatted[@]} -gt 0 ]; then
+  printf '\n\033[1mformatted in place, so stage them: %s\033[0m\n' "${formatted[*]}"
+fi
 
 if [ ${#failures[@]} -gt 0 ]; then
   printf '\n\033[31m✗ failed: %s\033[0m\n' "${failures[*]}" >&2

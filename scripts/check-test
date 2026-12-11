@@ -2,7 +2,8 @@
 # Runs `./scripts/check --which` on changed-path lists and checks the steps it picks: none for a
 # script no step reads, the doc checks for Markdown, the build and source checks for Sources and
 # Tests, a checker and its own test for a checker, map and links for a deleted path, map for a
-# new module folder and for Package.swift, and the whole gate for scripts/check itself.
+# new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
+# files --changed formats in place.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,5 +47,36 @@ expect 'Sources/Core/Snapshot/GzipFile.swift' \
   'arch dupes format map size surface trycomment typecheck unchecked' "$first"
 expect $'README.md\nscripts/check' 'all links residue'
 
-[ "$problems" = 0 ] && echo "check picks each planted case's steps"
+# --format-changed formats a changed Swift file the lint reads and names it, and leaves alone a
+# deleted path, a Swift file outside the lint's folders and one already formatted. A copy of
+# this script in a scratch folder formats that folder's files.
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$scratch/scripts" "$scratch/Sources/A" "$scratch/docs"
+cp scripts/check "$scratch/scripts/"
+cp .swift-format "$scratch/"
+printf 'let  a = 1\n' >"$scratch/Sources/A/Bad.swift"
+printf 'let b = 2\n' >"$scratch/Sources/A/Good.swift"
+printf 'let  c = 3\n' >"$scratch/docs/Outside.swift"
+# format <paths, one per line> <expected output>
+format() {
+  local out
+  out=$(printf '%s\n' "$1" | "$scratch/scripts/check" --format-changed 2>&1)
+  if [ "$out" != "$2" ]; then
+    printf 'check-test: --format-changed %s printed "%s", expected "%s"\n' "$1" "$out" "$2" >&2
+    problems=$((problems + 1))
+  fi
+}
+format $'Sources/A/Bad.swift\nSources/A/Good.swift\nSources/A/Gone.swift\ndocs/Outside.swift' \
+  'formatted in place: Sources/A/Bad.swift'
+format 'Sources/A/Bad.swift' '1 changed Swift files, none needed formatting'
+format $'README.md\nSources/A/Gone.swift' 'no changed Swift files to format'
+for f in Sources/A/Bad.swift:'let a = 1' docs/Outside.swift:'let  c = 3'; do
+  if [ "$(cat "$scratch/${f%%:*}")" != "${f#*:}" ]; then
+    printf 'check-test: %s is "%s" after --format-changed\n' "${f%%:*}" "$(cat "$scratch/${f%%:*}")" >&2
+    problems=$((problems + 1))
+  fi
+done
+
+[ "$problems" = 0 ] && echo "check picks each planted case's steps and formats the changed files"
 exit "$problems"
