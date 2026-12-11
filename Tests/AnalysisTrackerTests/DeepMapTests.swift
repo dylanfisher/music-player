@@ -520,28 +520,30 @@ import Testing
         #expect(!deep.moments.contains { $0.kind == .fakeDrop }, "\(Self.describe(map))")
     }
 
-    /// A bowed note swelling from near silence to loud over 12 s, brighter as it grows, as a
+    /// A bowed note swelling over 12 s, from quiet to loud and from dark to bright, as a
     /// string quartet's crescendo is, with no beat: no riser. Its brightness climbs as a
-    /// riser's does; without a beat there is no drop for it to build to.
+    /// riser's does, enough that the tension's reading finds one; without a beat there is no
+    /// drop for it to build to.
     @Test func aCrescendoIsNoRiser() throws {
         var audio = SongAudio(seconds: 30)
         audio.add(at: 4, length: 12) { t in
-            let gain = 0.005 + 0.3 * t / 12
-            let brightness = 0.1 + 0.7 * t / 12
+            let gain = 0.08 + 0.22 * t / 12
+            let brightness = 0.05 + 0.9 * t / 12
             var sample = 0.0
-            for harmonic in 1...10 {
+            for harmonic in 1...20 {
                 sample +=
                     pow(brightness, Double(harmonic - 1))
-                    * sin(2 * .pi * 220 * Double(harmonic) * t)
+                    * sin(2 * .pi * 110 * Double(harmonic) * t)
             }
-            return gain * sample / 3
+            return gain * sample / 4
         }
         audio.add(at: 16, length: 14) { t in
             var sample = 0.0
-            for harmonic in 1...10 {
-                sample += pow(0.8, Double(harmonic - 1)) * sin(2 * .pi * 220 * Double(harmonic) * t)
+            for harmonic in 1...20 {
+                sample +=
+                    pow(0.95, Double(harmonic - 1)) * sin(2 * .pi * 110 * Double(harmonic) * t)
             }
-            return 0.3 * sample / 3
+            return 0.3 * sample / 4
         }
         let map = audio.map
         let deep = try #require(map.deep)

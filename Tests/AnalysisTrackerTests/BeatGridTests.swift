@@ -57,6 +57,24 @@ import Testing
         #expect(abs(tempo.bpm - bpm) < 0.5, "\(Self.describe(found))")
     }
 
+    /// Keys struck on every beat at 76 and 86, the bar's first beat loudest, with no kick or
+    /// bass: the low band keeps no grid, and the fallback, the low and mid peaks fitted
+    /// together, keeps the keys' tempo. It never doubles, though the double is in range.
+    @Test(arguments: [76.0, 86])
+    func aBeatWithNoFeltGridIsNotDoubled(bpm: Double) throws {
+        var audio = SongAudio(seconds: Self.seconds)
+        let bars = Int((Self.seconds / (240 / bpm)).rounded(.up))
+        for bar in 0..<bars {
+            for step in [0, 4, 8, 12] {
+                audio.stab(at: Double(bar * 16 + step) * 15 / bpm, gain: step == 0 ? 0.5 : 0.3)
+            }
+        }
+        let found = audio.beats
+        #expect(found.felt == nil, "\(Self.describe(found))")
+        let tempo = try #require(found.tempo, "\(Self.describe(found))")
+        #expect(abs(tempo.bpm - bpm) < 1, "\(Self.describe(found))")
+    }
+
     /// Four on the floor, a snare on 2 and 4: felt and tempo the same, nothing doubled.
     @Test func fourOnTheFloorKeepsItsTempo() throws {
         var audio = SongAudio(seconds: Self.seconds)
