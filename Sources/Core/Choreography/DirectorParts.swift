@@ -85,7 +85,8 @@ extension Director {
     /// multiplier, a phrase's jump and the dynamics, which together can move faster than
     /// `fastestSpans`: at the drift's deepest and fastest, a vortex's spin of 2.2 carries
     /// Rotation past it. A value that would move faster eases into that pace rather than
-    /// stopping at it.
+    /// stopping at it. With no drift nothing is paced, so a drift depth of 0 leaves every value
+    /// as the looks, jumps and dynamics give it.
     struct Paced {
         static let tunes: [Tune] = [
             .spread, .topSpeed, .pathSpeed, .orbAttraction, .orbSpin, .flowStrength, .flowScale,
@@ -99,15 +100,15 @@ extension Director {
         var started = false
         var sinceComeback = Float.infinity
 
-        /// Paces `direction`'s drifted values from what was shown, `dt` on.
-        mutating func pace(_ direction: inout Direction, dt: Float) {
+        /// Paces `direction`'s drifted values from what was shown, `dt` on, when `drifting`.
+        mutating func pace(_ direction: inout Direction, dt: Float, drifting: Bool) {
             switch direction.event {
             case .entrance?, .cue(.drop)?, .burst?: sinceComeback = 0
             default: sinceComeback += dt
             }
             for (index, tune) in Self.tunes.enumerated() {
                 let target = direction.value(of: tune)!
-                guard started else {
+                guard started, drifting else {
                     shown[index] = target
                     continue
                 }
@@ -118,8 +119,13 @@ extension Director {
                 var gap = target - shown[index]
                 // The hue goes around the wheel.
                 if tune == .baseHue { gap -= gap.rounded() }
-                var next = shown[index] + Self.eased(gap, most: most)
-                if tune == .baseHue { next -= next.rounded(.down) }
+                let step = Self.eased(gap, most: most)
+                // A whole step lands on the target itself, not on a sum that rounds off it.
+                var next = target
+                if step != gap {
+                    next = shown[index] + step
+                    if tune == .baseHue { next -= next.rounded(.down) }
+                }
                 shown[index] = next
                 Self.set(tune, next, in: &direction)
             }

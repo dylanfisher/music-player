@@ -312,7 +312,11 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   step up to three quarters of the pace is taken whole, and past that it bends toward the
   pace, a twentieth under `fastestSpans` (3 spans a second, 6 for top speed and spread in
   the 2 s after a comeback), without reaching it. The worst step over the 16 runs is 2.85,
-  and the test runs all 16.
+  and the test runs all 16. A step within the knee lands on the target itself, and at a
+  drift depth of 0 nothing is paced: there the looks, jumps and dynamics alone still passed
+  the knee (the test pattern's spread at 236 s), and the sum `shown + gap` rounded 17 of
+  18,000 frames off the target. `DirectorTests.noDriftLeavesEveryValueUnpaced` needs depth 0
+  bit for bit unpaced over 300 s of the test pattern and of hard music.
 - With the drift paced, the hold covers every look. Across the corpus timeline (28 tracks),
   the share of showings that count, with the narrow hold (as at 7a4c7627), every look held
   but only a shape kept out of takeovers (A), and every look held and kept out (B, chosen):

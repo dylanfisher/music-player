@@ -99,7 +99,7 @@ package struct Director {
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
     private var hueJump = Eased(0)
-    private var paced = Paced()
+    var paced = Paced()
     private var spin = Eased(1)
     private var flow = Eased(1)
     private var spreadShift = Eased(0)
@@ -959,7 +959,7 @@ package struct Director {
             to: &direction, frame: sleepFrame, base: base, loosen: loosen.value,
             surge: contrastFrame.surge)
         direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
-        paced.pace(&direction, dt: dt)
+        paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
         return direction
     }
 
