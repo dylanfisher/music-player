@@ -41,6 +41,7 @@ enum ReadingRun {
             spectrogram: spectrogram, map: loaded.cache.map,
             features: loaded.cache.features,
             featuresPerSecond: loaded.cache.framesPerSecond, run: timeline.run,
+            trackers: try trackers(of: loaded.file, beats: loaded.cache.map.beats),
             marks: Self.marks(
                 on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: marks))
         try ReadingSheet.write(
@@ -51,6 +52,17 @@ enum ReadingRun {
             id: track.id, report: ReadingReport.make(reading), seconds: timeline.run.seconds,
             spectrogramSeconds: drawn.timeIntervalSince(started),
             sheetSeconds: Date().timeIntervalSince(drawn))
+    }
+
+    /// The trackers over `file`, the riff and the drums' pattern counted on `beats`.
+    static func trackers(of file: URL, beats: BeatGrid?) throws -> [TrackerHop] {
+        let source = try TrackFeatures(url: file)
+        var run: TrackerRun?
+        try source.readMono { mono, rateHz in
+            if run == nil { run = TrackerRun(rateHz: rateHz) }
+            run?.add(mono)
+        }
+        return run?.finish(beats: beats) ?? []
     }
 
     /// Each track's report and times, as `reading.txt` holds them.

@@ -22,6 +22,9 @@ struct ReadingRow: Sendable {
         ReadingRow(name: "layers", height: 16) { _, _ in "not in the map yet (99v0c)" },
         ReadingRow(name: "looks", height: 30, draw: looks),
         ReadingRow(name: "lead voices", height: 18, draw: leads),
+        ReadingRow(name: "melody key", height: 36, draw: melody),
+        ReadingRow(name: "drums K S H", height: 30, draw: drums),
+        ReadingRow(name: "sweep (hint)", height: 18, draw: sweep),
         ReadingRow(name: "bursts, comets", height: 22) { canvas, track in
             instants(canvas, causes(track, [.burst, .comet]), color: Self.burstColor)
         },
@@ -202,6 +205,63 @@ struct ReadingRow: Sendable {
             start = index + 1
         }
         return points.isEmpty ? "no lead voices (99u2); no hue lead" : nil
+    }
+
+    /// A reading this confident is drawn; the snare's whole is 0.5, so a hit needs less.
+    static let confident: Float = 0.5
+    static let hit: Float = 0.25
+    /// The melody's keys drawn, C2 to C7, bottom to top.
+    static let keys: ClosedRange<Float> = 36...96
+
+    /// The melody's confident keys, a dot a hop, the lowest keys at the bottom: where it falls
+    /// to the bass shows as dots under the tune.
+    static func melody(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
+        guard !track.trackers.isEmpty else { return "no trackers run" }
+        let color = ReadingCanvas.color(0.95, 0.6, 0.85)
+        var drawn = 0
+        for hop in track.trackers
+        where hop.melody.confidence >= confident && canvas.shows(hop.seconds) {
+            let key = min(max(hop.melody.key, keys.lowerBound), keys.upperBound)
+            let y =
+                canvas.height - 2
+                - CGFloat((key - keys.lowerBound) / (keys.upperBound - keys.lowerBound))
+                * (canvas.height - 4)
+            let x = canvas.x(hop.seconds).rounded(.down)
+            canvas.fill(x, x + 1, y - 1, y + 1, color)
+            drawn += 1
+        }
+        canvas.text(
+            "C2–C7", at: canvas.left + canvas.plotWidth - 36, baseline: 10, size: 9, gray: 0.6)
+        return drawn == 0 ? "no confident melody" : nil
+    }
+
+    /// The kicks, snares and hats in three lanes, a tick a hit.
+    static func drums(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
+        guard !track.trackers.isEmpty else { return "no trackers run" }
+        let lanes: [(KeyPath<DrumReading, Float>, CGColor)] = [
+            (\.kickConfidence, ReadingCanvas.color(1, 0.5, 0.35)),
+            (\.snareConfidence, ReadingCanvas.color(0.95, 0.9, 0.45)),
+            (\.hatConfidence, ReadingCanvas.color(0.55, 0.85, 1)),
+        ]
+        let lane = canvas.height / 3
+        for (index, (confidence, color)) in lanes.enumerated() {
+            for hop in track.trackers where hop.drums[keyPath: confidence] >= hit {
+                canvas.tick(
+                    hop.seconds, color, from: CGFloat(index) * lane + 1,
+                    to: CGFloat(index + 1) * lane - 1)
+            }
+        }
+        return nil
+    }
+
+    /// The sweep's confidence, a hint that never leads (ADR 0261).
+    static func sweep(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
+        guard let last = track.trackers.last, last.seconds > 0 else { return "no trackers run" }
+        canvas.curve(
+            track.trackers.map(\.sweep.confidence),
+            perSecond: Double(track.trackers.count) / last.seconds,
+            ReadingCanvas.color(0.5, 0.95, 0.55))
+        return nil
     }
 
     static func takeovers(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {

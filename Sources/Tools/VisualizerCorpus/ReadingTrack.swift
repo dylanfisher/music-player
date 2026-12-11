@@ -12,6 +12,8 @@ struct ReadingTrack {
     var features: [LiveFeatures]
     var featuresPerSecond: Double
     var run: DirectorTimeline.Run
+    /// The trackers' readings a hop (ADR 0261), as `TrackerRun` maps the file.
+    var trackers: [TrackerHop]
     /// The owner's marks on this track, in seconds.
     var marks: [Double]
 

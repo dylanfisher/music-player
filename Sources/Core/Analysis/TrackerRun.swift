@@ -1,19 +1,19 @@
 import Foundation
 
 /// What the trackers heard at one hop of the live analysis (ADR 0261), offline.
-struct TrackerHop: Sendable, Equatable {
+package struct TrackerHop: Sendable, Equatable {
     /// The seconds into the track the analysis has heard up to at this hop. Each reading
     /// describes audio a little earlier, the middle of its window: the melody's and the
     /// sweep's half of the struck notes' 4096 points, the drums' a quarter of the live 1024.
-    var seconds: Double
-    var melody: MelodyReading
-    var sweep: SweepReading
-    var drums: DrumReading
+    package var seconds: Double
+    package var melody: MelodyReading
+    package var sweep: SweepReading
+    package var drums: DrumReading
     /// The riff and the pattern, which count beats, from `finish`'s beat grid.
-    var riff = RiffReading.none
-    var pattern = PatternReading.none
+    package var riff = RiffReading.none
+    package var pattern = PatternReading.none
     /// The kick came in as four on the floor while a riff or a sweep led.
-    var surge = false
+    package var surge = false
 }
 
 /// The trackers over a whole file (ADR 0261): the live analyzer hears the track a hop at a
@@ -21,7 +21,7 @@ struct TrackerHop: Sendable, Equatable {
 /// each hop's readings are kept; the riff and the drums' pattern, which count beats, run over
 /// them once the beat grid is known. A caller that already runs an analyzer over the file
 /// hands it each hop's features with `record`; otherwise `add` runs one of its own.
-final class TrackerRun {
+package final class TrackerRun {
     /// A riff or a sweep this confident leads, and a kick entering up to `leadSeconds` after
     /// one led is a surge.
     static let leading: Float = 0.5
@@ -36,7 +36,7 @@ final class TrackerRun {
     private var hops: [TrackerHop] = []
     private var chroma: [SIMD16<Float>] = []
 
-    init(rateHz: Double, startSeconds: Double = 0) {
+    package init(rateHz: Double, startSeconds: Double = 0) {
         self.rateHz = rateHz
         self.startSeconds = startSeconds
     }
@@ -61,7 +61,7 @@ final class TrackerRun {
     }
 
     /// Adds the samples that follow the last ones, mono at the rate given.
-    func add(_ samples: UnsafeBufferPointer<Float>) {
+    package func add(_ samples: UnsafeBufferPointer<Float>) {
         var offset = 0
         while offset < samples.count {
             let count = min(samples.count - offset, hop.count - hopFill)
@@ -81,7 +81,7 @@ final class TrackerRun {
 
     /// Each hop's readings, in order, the riff and the pattern counted on `beats`; with no
     /// grid the riff counts in seconds and there is no pattern.
-    func finish(beats: BeatGrid?) -> [TrackerHop] {
+    package func finish(beats: BeatGrid?) -> [TrackerHop] {
         var riff = RiffTracker()
         var pattern = DrumPattern()
         var led = -Double.infinity

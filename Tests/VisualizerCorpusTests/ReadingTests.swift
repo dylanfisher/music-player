@@ -104,6 +104,8 @@ struct ReadingTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let track = try reading(
             GeneratedTrack.sections(in: folder), in: folder, marks: [GeneratedTrack.boundaries[0]])
+        // The trackers ran over the file, and the drums row has the groove's kicks to draw.
+        #expect(track.trackers.contains { $0.drums.kickConfidence >= ReadingRow.hit })
         let out = folder.appendingPathComponent("reading", isDirectory: true)
         try ReadingSheet.write(track, into: out)
         let sheet = try #require(image(out.appendingPathComponent("sheet.png")))
@@ -137,7 +139,8 @@ struct ReadingTests {
         return ReadingTrack(
             id: "generated", title: "generated", spectrogram: try ReadingSpectrogram.make(of: file),
             map: cache.map, features: cache.features,
-            featuresPerSecond: Self.framesPerSecond, run: run, marks: marks)
+            featuresPerSecond: Self.framesPerSecond, run: run,
+            trackers: try ReadingRun.trackers(of: file, beats: cache.map.beats), marks: marks)
     }
 
     private func image(_ url: URL) -> CGImage? {

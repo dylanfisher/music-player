@@ -130,6 +130,26 @@ struct TrackerFigures {
             Self.share(four, of: hops.count), Self.mode(cycles))
     }
 
+    /// Where in the grid's beat the kicks and the snares struck, in eighths of a beat, each a
+    /// share of its hits: a grid on the wrong phase moves both, a late snare only its own.
+    var phases: String {
+        guard let beats, beats.count > 8 else { return "no grid\n" }
+        let kickLag = Double(LiveAnalyzer.points / 4) / 44_100
+        let snareLag = kickLag + Double(DrumTracker.ringHops * LiveAnalyzer.hopSamples) / 44_100
+        func histogram(_ confidence: KeyPath<DrumReading, Float>, lag: Double) -> String {
+            var counts = [Int](repeating: 0, count: 8)
+            for hop in hops where hop.drums[keyPath: confidence] >= Self.hit {
+                let beat = (hop.seconds - lag - beats.firstSeconds) / beats.beatSeconds
+                counts[min(Int((beat - beat.rounded(.down)) * 8), 7)] += 1
+            }
+            let total = counts.reduce(0, +)
+            return counts.map { String(format: "%3.0f", Self.share($0, of: total)) }
+                .joined(separator: " ")
+        }
+        return "kick phases %:  " + histogram(\.kickConfidence, lag: kickLag) + "\n"
+            + "snare phases %: " + histogram(\.snareConfidence, lag: snareLag) + "\n"
+    }
+
     /// Each second: the share of its hops with a confident melody and their median key; the
     /// riff's figure and change; the sweep's peak confidence; and the drums' hits.
     var timeline: String {
@@ -164,6 +184,6 @@ struct TrackerFigures {
                     kicks, hats, snares))
             second += 1
         }
-        return lines.joined(separator: "\n") + "\n"
+        return phases + lines.joined(separator: "\n") + "\n"
     }
 }
