@@ -405,8 +405,12 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - The director doesn't pick the attractor either (`Formation.awaitingOrganicPass`): with its
   flow's rate no longer scaling with the pull, its Lorenz flow fills 0.87 of its figure from
   its framing camera, under the as-seen bar of 0.9, and the owner asked for organic shapes
-  over tuning toward that bar. Its as-seen test keeps the bar as a known issue until the
-  organic measures replace it.
+  over tuning toward that bar. Its as-seen test keeps the filled bar as a known issue
+  until the organic measures replace it; its placed bar still holds.
+- Two switches hold shapes back, by what they hold: `ShapeDrive.aizawaShows` and
+  `rainShows` hold a variant of a shape the director still picks (the attractor's Aizawa,
+  the fountain's rain), and `Formation.awaitingOrganicPass` holds a whole formation from
+  the director's picks, as `awaitingOwner` holds the landscape.
 - The fountain joins `Formation.calm`, the set a hard track never gets: on hard music its
   free flock spread between the jets into a fog of 0.26 (the scorecard's band is 0 to 0.2),
   where a calm track's is 0.
