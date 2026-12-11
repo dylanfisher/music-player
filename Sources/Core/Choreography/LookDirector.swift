@@ -22,6 +22,9 @@ package struct LookDirector {
         case drift
         /// A new track started: a fresh look eased smoothly over a dissolve.
         case track
+        /// The free flock's time out of its band, or a stretch at its cap (`FreeTime`): a new
+        /// formation, and each other axis by even chance, as a section's.
+        case share
     }
 
     /// The axis the geometric formations line up on, which planes or turns a mirror folds
@@ -70,6 +73,8 @@ package struct LookDirector {
     package var mood = SwarmPhysics.Mood.main
     /// The cells look's conditions, drawn as each of its showings starts (ADR 0275).
     package private(set) var cells = CellsLook()
+    /// The free flock's time in the track so far (ADR 0275).
+    private(set) var band = FreeTime()
 
     /// The shape now, partway through a change.
     package var shape: LookShape {
@@ -88,6 +93,7 @@ package struct LookDirector {
         let time = fastest.map { min(seconds, $0) } ?? seconds
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
+        band.step(dt: dt, formation: look.formation)
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {
@@ -128,13 +134,21 @@ package struct LookDirector {
         let ambient = self.ambient
         let mood = self.mood
         let was = look.formation
-        /// A formation from `choices`, weighted by the track, the ambience and the mood.
+        if reason == .track { band = FreeTime() }
+        let band = self.band
+        /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
+        /// the band where it leaves any choice.
         func pickFormation(_ choices: [Formation], avoiding: [Formation]) -> Formation {
             func weight(_ formation: Formation) -> Float {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
             }
-            return Self.pick(choices, avoiding: avoiding, random: &random, weight: weight)
+            let banded = choices.contains {
+                !avoiding.contains($0) && weight($0) * band.weight($0) > 0
+            }
+            return Self.pick(choices, avoiding: avoiding, random: &random) {
+                weight($0) * (banded ? band.weight($0) : 1)
+            }
         }
         // A palette still easing keeps the one it eases to, so no color jumps.
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
@@ -157,7 +171,8 @@ package struct LookDirector {
                 Formation.framing, avoiding: [look.formation, lastFormation] + avoided)
             next.camera = .orbit
         case .drift:
-            switch Int(random.next() * 6) {
+            // The free flock's time out of its band changes the formation (ADR 0275).
+            switch band.outOfAim ? 0 : Int(random.next() * 6) {
             case 0, 1:
                 next.formation = pickFormation(
                     Formation.picks, avoiding: [look.formation, lastFormation] + avoided)
@@ -168,7 +183,7 @@ package struct LookDirector {
                 next.arrangement = pickArrangement(traits, &random)
                 next.orbs = pickOrbs(traits, &random)
             }
-        case .section, .burst, .hand, .track:
+        case .section, .burst, .hand, .track, .share:
             let takeover =
                 reason == .burst && allowed != false
                 && (allowed == true || chance(Self.burstTakeover * traits.drops))

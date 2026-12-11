@@ -603,6 +603,14 @@ package struct Director {
                 // A look that hasn't shown long enough to count is kept; and below, none
                 // starts under a macro-event or a field takeover, which would break its
                 // showing at once.
+            } else if count % phraseBeats == 0,
+                looks.band.isDue(within: Float(phraseBeats) * beat, calm: traits.calm),
+                LookFrame.fixedLook(base).formation == .director,
+                changeLook(.share, over: lookEase, base: base, hidden: takenOver)
+            {
+                // A stretch at its cap before the next phrase, or the free flock's time out of
+                // its aim (ADR 0275).
+                event = event ?? .look(looks.look.formation)
             } else if planning {
                 // A long section changes look within it on a phrase's downbeat, at the pace's
                 // rate: hard music one axis, the rest its formation.
@@ -669,7 +677,8 @@ package struct Director {
         // never inside the last change's fade, nor where a section's change is due within it.
         let calmFade = base.float(.ambientFade)
         if Ambience.isCalm(traits.calm), !holdsLook,
-            sinceLook >= max(ambience.frame.hold, calmFade + Self.driftMargin),
+            sinceLook
+                >= max(looks.band.outOfAim ? 0 : ambience.frame.hold, calmFade + Self.driftMargin),
             !(planning
                 && mappedPosition.map { plan!.sectionStarts(after: $0, within: Double(calmFade)) }
                     == true)
