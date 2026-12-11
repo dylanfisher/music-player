@@ -25,7 +25,11 @@ import Testing
         #expect(visualizer.window == nil)
         // AppKit lets go of a closed window's views on a later turn of the run loop. The view
         // holds the only reference to the renderer, so that frees the GPU's resources too.
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.2))
+        // Turns of the run loop until it has, 0.2 s at most.
+        let deadline = Date(timeIntervalSinceNow: 0.2)
+        while view != nil && Date() < deadline {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
+        }
         #expect(view == nil)
     }
 

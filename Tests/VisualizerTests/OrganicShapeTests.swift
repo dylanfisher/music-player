@@ -9,7 +9,7 @@ import simd
 /// The organic treatment on the GPU (ADR 0276): what it leaves alone stays as it was, a field
 /// form draws finite, its fades are continuous for the flock and for each particle, and its
 /// skeleton holds alike at any frame rate.
-@Suite(.serialized) struct OrganicShapeTests {
+@Suite struct OrganicShapeTests {
     static let particles = 20_000
 
     static func step(_ made: FlockRenderer, frames: Int, dt: Float = 1.0 / 60) throws {
@@ -286,10 +286,11 @@ import simd
         }
         """
 
-    /// A kernel of `probes` over 4,096 particles at fixed places and velocities, in balls of
-    /// 1.2 and 0.5 shape radii, with the helix's uniforms from the panel, the treatment in.
+    /// A kernel of `probes` over `count` particles, 4,096 unless given, at fixed places and
+    /// velocities, in balls of 1.2 and 0.5 shape radii, with the helix's uniforms from the
+    /// panel, the treatment in.
     struct Probe {
-        static let count = 4_096
+        let count: Int
         var u: FlockUniforms
         let pipeline: MTLComputePipelineState
         let queue: MTLCommandQueue
@@ -298,8 +299,8 @@ import simd
         let out: MTLBuffer
         let outputs: Int
 
-        init(kernel: String, outputs: Int) throws {
-            let count = Self.count
+        init(kernel: String, outputs: Int, count: Int = 4_096) throws {
+            self.count = count
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: count)
             renderer.tuning[.director] = 0
@@ -354,12 +355,12 @@ import simd
             encoder.setBuffer(velocities, offset: 0, index: 2)
             encoder.setBuffer(out, offset: 0, index: 3)
             encoder.dispatchThreads(
-                MTLSize(width: Self.count, height: 1, depth: 1),
+                MTLSize(width: count, height: 1, depth: 1),
                 threadsPerThreadgroup: MTLSize(width: 64, height: 1, depth: 1))
             encoder.endEncoding()
             commands.commit()
             commands.waitUntilCompleted()
-            let total = outputs * Self.count
+            let total = outputs * count
             let pointer = out.contents().bindMemory(to: SIMD4<Float>.self, capacity: total)
             return Array(UnsafeBufferPointer(start: pointer, count: total))
         }
@@ -382,9 +383,11 @@ import simd
     func eachParticlesHoldFollowsItsShare(
         _ other: ShapeKind, _ entering: Bool, _ prominence: Float
     ) throws {
-        var probe = try Probe(kernel: "probeShapeHold", outputs: 2)
+        // 1,024 particles: each fails under either change above as 4,096 do, in a quarter of
+        // the time, which keeps VisualizerTests inside its GPU budget.
+        var probe = try Probe(kernel: "probeShapeHold", outputs: 2, count: 1_024)
         probe.u.organicA.x = prominence
-        let count = Probe.count
+        let count = probe.count
         let pull = probe.u.shapeWeights.x + probe.u.shapeWeights.y
         // Each particle's pull, how bound it is and how much of its steering it keeps, 1 less
         // its give: their largest and their largest step.

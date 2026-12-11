@@ -186,8 +186,15 @@ import Testing
         let flock = Self.flock()
         let expected = try Self.expected(flock)
         #expect(expected.atlas.contains { $0 != 0 })
+        // Bit for bit alike in one compare, which keeps the test inside its GPU budget; the
+        // values are counted one by one only when they aren't.
         func wrong(_ a: [Float], _ b: [Float]) -> Int {
-            zip(a, b).filter { $0.bitPattern != $1.bitPattern }.count
+            let alike =
+                a.count == b.count && !a.isEmpty
+                && a.withUnsafeBytes { a in
+                    b.withUnsafeBytes { memcmp(a.baseAddress!, $0.baseAddress!, a.count) == 0 }
+                }
+            return alike ? 0 : zip(a, b).filter { $0.bitPattern != $1.bitPattern }.count
         }
         for (name, order) in [("in runs", flock), ("shuffled", flock.shuffled())] {
             for species in [true, false] {

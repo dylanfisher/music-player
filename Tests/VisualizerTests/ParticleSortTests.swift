@@ -31,9 +31,17 @@ import Testing
         return made
     }
 
-    private func bits(_ values: [Float]) -> [UInt32] { values.map(\.bitPattern) }
-    private func bits(_ values: [SIMD4<Float>]) -> [UInt32] {
-        values.flatMap { [$0.x, $0.y, $0.z, $0.w].map(\.bitPattern) }
+    /// Each value's bits, in order: copied whole rather than value by value, which keeps
+    /// the tests inside their GPU budget.
+    private func bits(_ values: [Float]) -> [UInt32] { Self.words(values) }
+    private func bits(_ values: [SIMD4<Float>]) -> [UInt32] { Self.words(values) }
+    private static func words<T: BitwiseCopyable>(_ values: [T]) -> [UInt32] {
+        values.withUnsafeBytes { bytes in
+            [UInt32](unsafeUninitializedCapacity: bytes.count / 4) { words, count in
+                UnsafeMutableRawBufferPointer(words).copyMemory(from: bytes)
+                count = bytes.count / 4
+            }
+        }
     }
 
     /// Sorted every third step against never, through the lines drawn in tiles and as lines,
