@@ -590,6 +590,8 @@ it; where they disagree, this one holds.
   bound that is not a round ball), the lane's round 14.
 - **Next:** builds, stops and fake drops (99v-a slice 5), chorus recall (slice 6); the design is
   `specs/99v-A-design.md`. One entry per source in the feature cache, since worktrees thrash it.
+  HDR highlights (99t6, the owner's note of 2026-12-11): accents first; it waits on the GPU
+  and runs beside director work.
 - **Known at the tip:** the full gate has not run since these landed, and the last `--changed`
   check at a tip was at 20f47198; a riff that turns on beat 3 reads sure and wrong, slow tracks
   with open hats double wrongly, 6/8 reads as four, and the meter's confidence is a power
@@ -1111,6 +1113,42 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           [personal taste from few labels](https://arxiv.org/html/2407.07176v1),
           [tagging video color](https://developer.apple.com/documentation/avfoundation/tagging-media-with-video-color-information).
           Several were read as abstracts or snippets only; the ADR says which.
+- [ ] **99t6. HDR highlights: room for accents, a limit on bright area** (amends ADR 0257).
+      The owner, on 2026-12-11: the picture uses HDR more cautiously than it did. Since
+      32c53661 and b51fea2e, every pixel past the knee rolls off toward `highlightRoom`, 2
+      units over the knee, whatever the screen's headroom. On an XDR screen at headroom 8 to 16
+      the brightest pixel is therefore about 3 times SDR white. The cap prevents large areas of
+      peak white, glare in a dark room, and the panel's own limiter dimming the whole frame.
+      But it also holds orbs, hits and lightning to the same top as the dense flock, so they
+      bunch up there and stop standing out. The cap is aimed at bright area, not bright pixels,
+      so this part handles the two separately. It changes nothing on an SDR screen (headroom at
+      or under `sdrHeadroomEnd`).
+      - **Accents get their own room** (first). The tone pass adds `orbLight` to the flock's
+        light before the roll-off, so both go through one curve. Instead, the flock's light
+        rolls off at `highlightRoom` as now, and the orbs' light is added after it, on a curve
+        of its own toward `accentRoom`: a new tune, a share of the headroom (start at 0.75),
+        never under `highlightRoom`. An orb then reaches past the mass on a screen that has the
+        room. Lightning and beat hits are drawn into the scene with the flock. The part finds
+        where they get their light and either carries it to the tone pass in a channel of its
+        own or leaves it with the mass, and the ADR says which and why.
+      - **The room follows the bright area** (second, and only if the corpus still shows
+        slabs or a dull peak after the first). `LightCeiling` already counts the share of the
+        frame at `nearWhite` each frame and lowers exposure past White Ceiling. It also counts
+        the share past a second level, `brightLevel` (start at the knee plus 1), and from it
+        sets the frame's highlight room. A frame with little bright area gets up to
+        `maxHighlightRoom` (a tune, start at 6); a frame mostly bright gets `highlightRoom`. The
+        room is eased the way the ceiling is: down fast, up slow, with a band where it holds,
+        so a steady picture never pumps. It reaches the tone pass as a uniform in place of the
+        constant. The accents' room is limited by the same budget, so many orbs at once can't
+        fill the frame with peak white.
+      - Judged on 99t5's renders, before and after in both orders: HDR clips and stills at the
+        corpus's flagged moments, the white share and the new bright share at 2 million on the
+        scorecard, and offline stills at headroom 1, 2, 4 and 16. The lane times the tone pass
+        (mean, p95, worst frame).
+      - Tested: at headroom 16 an orb's peak passes the knee plus 2 and the flock's doesn't; at
+        headroom 1 the scorecard's figures stay within their noise floor; a frame whose bright
+        share is over its limit eases the room down to `highlightRoom`, and a single bright
+        frame doesn't move it; the room never passes the headroom.
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):
