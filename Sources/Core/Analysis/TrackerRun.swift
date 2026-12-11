@@ -12,7 +12,7 @@ package struct TrackerHop: Sendable, Equatable {
     /// The riff and the pattern, which count beats, from `finish`'s beat grid.
     var riff = RiffReading.none
     package var pattern = PatternReading.none
-    /// The kick came in as four on the floor while a riff or a sweep led.
+    /// The kick came in as four on the floor while a riff led.
     package var surge = false
 }
 
@@ -22,8 +22,9 @@ package struct TrackerHop: Sendable, Equatable {
 /// them once the beat grid is known. A caller that already runs an analyzer over the file
 /// hands it each hop's features with `record`; otherwise `add` runs one of its own.
 package final class TrackerRun {
-    /// A riff or a sweep this confident leads, and a kick entering up to `leadSeconds` after
-    /// one led is a surge.
+    /// A tracker's reading this confident leads; a kick entering up to `leadSeconds` after a
+    /// riff led is a surge. The sweep's confidence is capped under it (`SweepReading.trust`),
+    /// so of the readings here only the riff's can lead.
     static let leading: Float = 0.5
     static let leadSeconds = 1.0
 
@@ -99,11 +100,7 @@ package final class TrackerRun {
                 seconds: melodySeconds)
             hops[index].pattern = pattern.advance(
                 drums: hops[index].drums, beat: beat(at: drumSeconds))
-            if hops[index].riff.figureConfidence >= Self.leading
-                || hops[index].sweep.confidence >= Self.leading
-            {
-                led = hops[index].seconds
-            }
+            if hops[index].riff.figureConfidence >= Self.leading { led = hops[index].seconds }
             hops[index].surge =
                 hops[index].pattern.kickEntered && hops[index].seconds - led <= Self.leadSeconds
         }

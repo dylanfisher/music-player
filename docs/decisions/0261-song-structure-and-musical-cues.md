@@ -88,8 +88,8 @@ of 12 folded pitch classes, so a drone held it; the motif tracker found no cycle
 sweep was any prominent partial; `AccentTracker` found no pattern. Each is rebuilt in its own
 file in `Analysis`, as a value type that takes one hop's spectrum and holds its own state, so
 the same code runs live in `LiveAnalyzer` and offline over a whole file through `TrackerRun`,
-which 99v0c's deep map calls. Each reading carries a confidence; none is wired to the
-director here (99v-c does that).
+which 99v0c's deep map calls. Each reading carries a confidence. Only the melody is wired
+to the director, through `Melody`; the others wait for 99v-c.
 
 ### The melody (`MelodyTracker`, `HarmonicSalience`)
 
@@ -176,7 +176,8 @@ director here (99v-c does that).
   State's sweeps in places (2% of its hops), but also 23% of TMA3's and 35% of Harry Hunt's,
   where nothing sweeps, after reading the bass without the prominence check and following
   acid lines across notes. Its confidence is scaled to at most 0.4 (`SweepReading.trust`),
-  under the 0.5 that leads, until it tells a sweep from steady chords.
+  under the 0.5 that leads (`TrackerRun.leading`), so the sweep cannot lead until it tells a
+  sweep from steady chords.
 
 ### Drums and patterns (`DrumTracker`, `DrumPattern`)
 
@@ -205,7 +206,7 @@ director here (99v-c does that).
   easing 40% toward each new cycle; 8 counts when its halves differ by a quarter of its mean,
   16 likewise, else 4 when its sixteenths spread; each trusted after three cycles. **Four on
   the floor**: a kick within an eighth of a beat on 6 of the last 8 beats; its entrance is a
-  pulse, and in `TrackerRun` a surge when a riff or a sweep led (0.5 confident) within the
+  pulse, and in `TrackerRun` a surge when a riff led (`TrackerRun.leading`, 0.5) within the
   last second.
 
 ### What the trackers cost

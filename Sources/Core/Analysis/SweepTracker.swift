@@ -7,17 +7,18 @@ package struct SweepReading: Sendable, Equatable {
     package var bassHz: Float
     /// How far the resonance stands over the harmonics' trend, in dB, eased.
     package var prominenceDB: Float
-    /// How far the resonance has moved in the last two seconds while the pitch held, in
-    /// octaves.
+    /// How far the resonance has moved in the last two seconds, in octaves, followed in Hz
+    /// across the bass's note changes.
     package var extentOctaves: Float
     /// The time the resonance takes to go up and back, in seconds; 0 unknown.
     package var cycleSeconds: Float
-    /// 0 to 1: a resonance that stands out and moves while the pitch holds.
+    /// 0 to `trust`: a resonance that stands out and moves smoothly, whatever the notes
+    /// under it.
     package var confidence: Float
 
-    /// The most the confidence reaches, under the 0.5 a reader takes as leading: on the
-    /// corpus the tracker finds steady chords as often as acid sweeps (ADR 0261), so it is a
-    /// hint.
+    /// The most the confidence reaches, under `TrackerRun.leading`, so the sweep cannot
+    /// lead: on the corpus the tracker finds steady chords as often as acid sweeps (ADR
+    /// 0261), so it is a hint.
     package static let trust: Float = 0.4
 
     package static let none = SweepReading(

@@ -86,5 +86,10 @@ extension TrackerTests {
                 readings.allSatisfy { $0.confidence < 0.1 * SweepReading.trust },
                 "\(Self.share(readings, over: 0.1 * SweepReading.trust))")
         }
+
+        /// The sweep is a hint: however sure it is, it never reaches the confidence that leads.
+        @Test func theSweepCannotLead() {
+            #expect(SweepReading.trust < TrackerRun.leading)
+        }
     }
 }
