@@ -198,10 +198,15 @@ floor followed the whole flock's reach, haze included, and stood the camera back
 - **The camera floor acts on measured fog on calm music** (`CameraFloor.heed`). The count
   measures the frame's fog in the fog figure's form: the lit share times one less the spread of
   the frame cells' particles' cube roots over their mean. On music that isn't calm the floor is
-  whole, as in quality round 1. On calm music (`Ambience.Frame.calm`) it comes in while that
-  fog is over 0.55 and gives way while under, at 1 a second per unit. The calm signal held to
-  rings measures 0.43 to 0.65 with the floor off; with this, `theLitShareHoldsOnACalmSignal`
-  passes again (its median lit share was 0.418 under the whole floor).
+  whole, as in quality round 1. On calm music it comes in while that fog is over 0.55 and
+  gives way while under, at 1 a second per unit, eased in and out of its ends (a smoothstep
+  of the steady rate), so the camera starts to pull out gently. The gate is the track's calm,
+  `Ambience.Frame.calm`, the ambience's gate on the calm shown for the track, not the
+  moment's: a quiet bar in a hard track keeps the whole floor. The calm signal held to rings
+  measures 0.43 to 0.65 with the floor off; with this, `theLitShareHoldsOnACalmSignal` passes
+  again (its median lit share was 0.418 under the whole floor). The count's fog is the wrong
+  measure inside a form, where it sees no light and no perspective; the drawn frame's
+  luminance (`FrameGrid`) is the right input, not built yet.
 
 Tried first: the same gate on every music, at 0.55. On tracks 05, 06, 08 and 09 the stills'
 fog went from a median 0.000 (13 of 48 over 0.2) to 0.375 (35 over); the floor fully off gave

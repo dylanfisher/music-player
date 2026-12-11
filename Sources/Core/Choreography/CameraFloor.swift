@@ -26,8 +26,11 @@ package struct CameraFloor: Equatable {
     /// How much of the floor applies, 0 to 1. On music that isn't calm it is all in, as quality
     /// round 1 set it. On calm music, which the owner wants seen from inside or close, it
     /// comes in only while the measured fog is over `fogAllowed` and gives way while it is
-    /// under, so the camera stands back only as far as the frame needs.
-    private(set) var engaged: Float = 1
+    /// under, so the camera stands back only as far as the frame needs. It eases in and out
+    /// of its ends: `drive` moves at a steady rate and `engaged` is its smoothstep, so the
+    /// camera starts to pull out or in gently.
+    var engaged: Float { drive * drive * (3 - 2 * drive) }
+    private var drive: Float = 1
 
     package init() {}
 
@@ -46,7 +49,7 @@ package struct CameraFloor: Equatable {
         let calm = min(max(calm, 0), 1)
         // Music that isn't calm asks for the whole floor whatever the fog.
         let over = fog - Self.fogAllowed * calm + (1 - calm)
-        engaged = min(max(engaged + over * Self.fogRate * max(dt, 0), 0), 1)
+        drive = min(max(drive + over * Self.fogRate * max(dt, 0), 0), 1)
     }
 
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from

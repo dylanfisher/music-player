@@ -226,6 +226,31 @@ import simd
         #expect(tunnel.eye < Float(Tune.cameraDistance.defaultValue), "tunnel's eye \(tunnel.eye)")
     }
 
+    /// The renderer steps the camera floor by the fog it last counted and the calm the
+    /// ambience gates: the floor's give is what a floor heeding those two gives, and it gives
+    /// way on a calm frame counted clear.
+    @Test func theFloorHeedsTheCountedFogAndTheCalm() throws {
+        let renderer = try renderer(particles: 2048)
+        try step(renderer, 1)
+        try step(renderer, 1)
+        // The completion handler runs on a Metal thread, at most a little after the wait.
+        for _ in 0..<100 where renderer.measuredFog == nil {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+        let fog = try #require(renderer.measuredFog)
+        for calm: Float in [1, 0.9] {
+            renderer.ambience.calm = calm
+            renderer.cameraFloor = CameraFloor()
+            _ = renderer.makeUniforms(Self.quiet, dt: 0.5, headroom: 1, width: 96, height: 54)
+            var heeding = CameraFloor()
+            heeding.heed(fog: fog, calm: calm, dt: 0.5)
+            #expect(heeding.engaged < 1, "fog \(fog), calm \(calm)")
+            #expect(
+                abs(renderer.cameraFloor.engaged - heeding.engaged) < 1e-6,
+                "calm \(calm): \(renderer.cameraFloor.engaged) against \(heeding.engaged)")
+        }
+    }
+
     /// The lit share sees the frame: the seed's few clumps leave most of it black, a full
     /// field lights most of it, and none of it is lit with the flock behind the camera.
     @Test func theLitShareIsTheFrameTheFlockCovers() throws {

@@ -89,6 +89,14 @@ import Testing
         #expect(waiting.engaged > 0.99)
     }
 
+    /// The floor starts to give way gently: in the first tenth of a second of a calm frame
+    /// far under the fog allowed it moves under 0.005, where a steady rate moved it 0.025.
+    @Test func theFloorEasesOutOfItsEnds() {
+        var floor = CameraFloor()
+        for _ in 0..<6 { floor.heed(fog: 0.3, calm: 1, dt: 1 / 60) }
+        #expect(1 - floor.engaged < 0.005, "moved \(1 - floor.engaged)")
+    }
+
     /// The count's fog has the fog figure's form: none for a black frame or one whose cells
     /// differ as much as their mean, all of the lit share for an even one.
     @Test func theCountsFogIsTheLitShareOfAnEvenFrame() {
