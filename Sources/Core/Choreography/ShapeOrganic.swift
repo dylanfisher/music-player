@@ -88,10 +88,15 @@ package struct ShapeOrganic {
     }
     static let outsideRadii: Float = 1.7
 
-    /// How long the calm share the camera's path follows takes to ease to the music's.
+    /// How long the calm share the camera's journey follows takes to ease to the music's.
     static let calmSeconds: Float = 8
-    /// The calm camera's two waves' periods, in seconds, drawn per track.
-    static let pathPeriods: (ClosedRange<Float>, ClosedRange<Float>) = (60...90, 30...45)
+    /// How fast the calm camera turns about the form's axis with its flow, in radians a
+    /// second: the least, and what each unit of the flow's speed adds. Slower than a
+    /// particle's flow, so the form still passes the camera.
+    static let leastTurn: Float = 0.03
+    static let turnPerFlow: Float = 1
+    /// How long the turn takes to ease to a new rate.
+    static let turnSeconds: Float = 4
 
     /// How long the camera takes to ease to a new showing's view.
     static let viewSeconds: Float = 2
@@ -235,6 +240,14 @@ package struct ShapeOrganic {
         /// look's and the camera floor's (`CameraFraming.formDistance`).
         package var formRadii: Float = 1
         package var follow: Float = 0
+        /// How fast the camera turns about the form's axis with its flow, in radians a
+        /// second, signed (`CameraFraming.turned`).
+        package var turn: Float = 0
+
+        /// The field form's radius in world units in a flock of `sphereRadius`.
+        package func formRadius(sphereRadius: Float) -> Float {
+            ShapeKind.radiusShare * sphereRadius * size
+        }
 
         /// No treatment: the forms as before ADR 0276.
         package static let legacy = Frame()
@@ -274,11 +287,13 @@ package struct ShapeOrganic {
     private var formRadii: Float = View.oblique.radii
     private var fieldShare: Float = 0
     private var calmness: Float = 0
-    /// The calm camera's clock, which no showing restarts, and its path's waves
-    /// (`CameraFraming.calmRadii`), drawn per track from a stream of their own so the
-    /// showings' draws keep their order.
-    private var pathSeconds: Float = 0
-    private var pathWaves = SIMD4<Float>(75, 37, 0, 0)
+    /// The calm camera's journey for the track and how far into it the showing is: the
+    /// clock starts at each showing of a field form and runs by the calm share, so the
+    /// journey opens outside whenever calm comes to a new showing.
+    private var journey = CameraFraming.Journey(seed: 1)
+    private var journeySeconds: Float = 0
+    /// The camera's eased turn with the flow, in radians a second.
+    private var turn: Float = 0
     /// How much of the treatment is in, 0 to 1.
     private var amount: Float = 0
     private var seconds: Float = 0
@@ -292,24 +307,13 @@ package struct ShapeOrganic {
 
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
-        pathWaves = Self.pathWaves(seed)
+        journey = CameraFraming.Journey(seed: seed)
     }
 
     /// A new track: the next showing draws from `seed`.
     mutating func reseed(_ seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
-        pathWaves = Self.pathWaves(seed)
-    }
-
-    /// The calm camera's waves for a track of `seed`.
-    static func pathWaves(_ seed: UInt32) -> SIMD4<Float> {
-        var random = SeededRandom(seed: seed ^ 0x0276_CA3E)
-        func within(_ range: ClosedRange<Float>) -> Float {
-            range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
-        }
-        return SIMD4(
-            within(pathPeriods.0), within(pathPeriods.1), 2 * .pi * random.next(),
-            2 * .pi * random.next())
+        journey = CameraFraming.Journey(seed: seed)
     }
 
     /// Draws a showing's values for `formation` from the seed; the values shown ease to them.
@@ -328,6 +332,7 @@ package struct ShapeOrganic {
         let field = formation.shapeKind.organicField
         if view == .among, !formation.shapeKind.organicAmong { view = field ? .inside : .crossing }
         if view == .inside, !field { view = .crossing }
+        if field { journeySeconds = 0 }
         seconds = 0
         drawnOnce = true
         // Where the form stands, once a showing: a redraw within it moving it would jump the
@@ -439,18 +444,18 @@ package struct ShapeOrganic {
         let aimed = view.camera
         let aim = SIMD2(aimed.distance, aimed.axis)
         camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
-        // A field form's camera: the view's distance in its radii, and on calm music the slow
-        // path through and around it. The path's clock runs whatever is shown, so a new
-        // showing finds it where it was.
-        pathSeconds += dt
+        // A field form's camera: the view's distance in its radii, and on calm music the
+        // journey through it, turning with its flow.
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
         let radiiAim =
-            view.radii
-            + (CameraFraming.calmRadii(at: pathSeconds, waves: pathWaves) - view.radii)
-            * calmness
+            view.radii + (journey.radii(at: journeySeconds) - view.radii) * calmness
+        journeySeconds += dt * calmness
         calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
         formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
         fieldShare += (field - fieldShare) * SongCues.share(dt, Self.viewSeconds)
+        let turnAim =
+            flowSign * (Self.leastTurn + Self.turnPerFlow * value(.flow)) * calmness * fieldShare
+        turn += (turnAim - turn) * SongCues.share(dt, Self.turnSeconds)
         // A new showing stands elsewhere: the form moves there as the camera turns, not in a
         // frame.
         let stood = away * value(.offCenter)
@@ -476,7 +481,7 @@ package struct ShapeOrganic {
             g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
             size: 1 + field * amount * (value(.size) - 1),
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
-            formRadii: formRadii, follow: amount * fieldShare)
+            formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn)
     }
 }
 

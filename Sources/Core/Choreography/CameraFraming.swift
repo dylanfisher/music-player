@@ -39,22 +39,57 @@ package struct CameraFraming: Equatable {
         look + (formRadius * radii - look) * min(max(follow, 0), 1)
     }
 
-    /// The calm camera's path through and around a field form, in the form's radii: from
-    /// inside it out past its surface, at moments to the upper bound, short of the 1.74 that
-    /// frames it whole on black.
-    static let calmPath: ClosedRange<Float> = 0.35...1.5
+    /// The calm camera's journey through a field form, in the form's radii (ADR 0276): it opens
+    /// outside, where the form and its flow read, glides in, stays inside a while and comes
+    /// back out, then again. A track draws the stretches' lengths and the radii once; the
+    /// order is always the same, so the viewer knows where they are when the frame turns to
+    /// haze. Outside stands short of the 1.74 radii that frame the form whole on black.
+    struct Journey: Equatable {
+        static let outsideSeconds: ClosedRange<Float> = 10...20
+        static let glideSeconds: ClosedRange<Float> = 18...22
+        static let insideSeconds: ClosedRange<Float> = 3...8
+        static let farRadii: ClosedRange<Float> = 1.3...1.5
+        static let nearRadii: ClosedRange<Float> = 0.35...0.45
 
-    /// Where on `calmPath` the calm camera is at `seconds`, for two slow waves' periods in
-    /// seconds (x, y) and phases (z, w). The wave's share is squared, so the camera spends
-    /// most of its time inside or near the form and pulls back only at the crests.
-    static func calmRadii(at seconds: Float, waves: SIMD4<Float>) -> Float {
-        let wave =
-            0.65 * sin(2 * .pi * seconds / waves.x + waves.z)
-            + 0.35 * sin(2 * .pi * seconds / waves.y + waves.w)
-        let out = 0.5 + 0.5 * wave
-        return calmPath.lowerBound
-            * pow(calmPath.upperBound / calmPath.lowerBound, out * out)
+        var outside: Float = 15
+        var glide: Float = 20
+        var inside: Float = 5
+        var far: Float = 1.4
+        var near: Float = 0.4
+
+        /// A track's journey, from a seed stream of its own so the showings' draws keep their
+        /// order.
+        init(seed: UInt32) {
+            var random = SeededRandom(seed: seed ^ 0x0276_CA3E)
+            func within(_ range: ClosedRange<Float>) -> Float {
+                range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+            }
+            outside = within(Self.outsideSeconds)
+            glide = within(Self.glideSeconds)
+            inside = within(Self.insideSeconds)
+            far = within(Self.farRadii)
+            near = within(Self.nearRadii)
+        }
+
+        /// One round's length: out, in, inside and out again.
+        var period: Float { outside + 2 * glide + inside }
+
+        /// Where the camera is `seconds` into the journey. A glide eases in and out, and
+        /// moves by the radii's ratio, not their difference, so the form grows on screen at
+        /// an even pace as the camera nears it.
+        func radii(at seconds: Float) -> Float {
+            let t = max(seconds, 0).truncatingRemainder(dividingBy: period)
+            func glided(_ share: Float) -> Float {
+                let eased = 0.5 - 0.5 * cos(Float.pi * min(max(share, 0), 1))
+                return far * pow(near / far, eased)
+            }
+            if t < outside { return far }
+            if t < outside + glide { return glided((t - outside) / glide) }
+            if t < outside + glide + inside { return near }
+            return glided(1 - (t - outside - glide - inside) / glide)
+        }
     }
+
     /// Gentle bias ceilings so the camera still orbits freely while favoring the preferred view.
     static let axisBiasStrength: Float = 0.65
     static let elevationBiasStrength: Float = 0.55
@@ -73,10 +108,20 @@ package struct CameraFraming: Equatable {
             distanceScale: mix(distanceScale, other.distanceScale))
     }
 
-    /// Gently biases `camera` (at `azimuth` and `elevation`) toward this framing relative to
-    /// `axis`, preserving an orthonormal 360° quaternion basis.
+    /// `turn` turned a further `angle` in radians about `axis`: the calm camera's turn with a
+    /// field form's flow (ADR 0276), built up a frame at a time so a new look's axis turns
+    /// the camera on from where it is.
+    package static func turned(
+        _ turn: simd_quatf, by angle: Float, about axis: SIMD3<Float>
+    ) -> simd_quatf {
+        simd_normalize(simd_quatf(angle: angle, axis: FlockSpace.formationAxis(axis)) * turn)
+    }
+
+    /// Gently biases `camera` (at `azimuth` and `elevation`, then turned by `turn`) toward
+    /// this framing relative to `axis`, preserving an orthonormal 360° quaternion basis.
     package func apply(
-        to camera: FlockCamera, azimuth: Float, elevation: Float, axis: SIMD3<Float>
+        to camera: FlockCamera, azimuth: Float, elevation: Float, axis: SIMD3<Float>,
+        turn: simd_quatf = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     ) -> FlockCamera {
         // The sine of the way to the preferred elevation, not the wrapped way itself: the
         // wrapped way flips from π to -π when the camera is opposite the preference, which
@@ -88,7 +133,8 @@ package struct CameraFraming: Equatable {
             ? elevation
                 + sin(self.elevation - elevation) * (elevationWeight * Self.elevationBiasStrength)
             : elevation
-        var orientation = FlockCamera.orientation(azimuth: azimuth, elevation: biasedElevation)
+        var orientation = simd_normalize(
+            turn * FlockCamera.orientation(azimuth: azimuth, elevation: biasedElevation))
         if abs(axisAlignment) > 1e-4 {
             let unitAxis = FlockSpace.formationAxis(axis)
             let back = orientation.act(SIMD3(0, 0, 1))

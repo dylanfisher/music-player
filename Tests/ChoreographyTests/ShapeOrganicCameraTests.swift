@@ -1,11 +1,12 @@
 import Foundation
 import Testing
+import simd
 
 @testable import Choreography
 
 /// A field form's camera (ADR 0276): views set in the form's own radii, which the camera floor
-/// gives way to, a slow calm path through and around the form, and no jump in the camera's
-/// distance or turn across a change of look or view, at any frame rate.
+/// gives way to, a calm journey into the form and out that turns with its flow, and no jump
+/// in the camera's distance or turn across a change of look or view, at any frame rate.
 @Suite struct ShapeOrganicCameraTests {
     static let fieldOfView = Float(Tune.fieldOfView.defaultValue)
     static let lookDistance = Float(Tune.cameraDistance.defaultValue)
@@ -17,7 +18,7 @@ import Testing
         var floor = CameraFloor()
         floor.follow(1, dt: 1)
         let formed = CameraFraming.formDistance(
-            look: lookDistance * frame.distance, formRadius: ShapeKind.radiusShare * frame.size,
+            look: lookDistance * frame.distance, formRadius: frame.formRadius(sphereRadius: 1),
             radii: frame.formRadii, follow: frame.follow)
         return floor.distance(formed, fieldOfView: fieldOfView, outside: 1 - frame.follow)
     }
@@ -71,6 +72,144 @@ import Testing
         let loud = run(calm: 0)
         #expect(abs(loud.low - ShapeOrganic.View.oblique.radii) < 0.01, "\(loud)")
         #expect(abs(loud.high - ShapeOrganic.View.oblique.radii) < 0.01, "\(loud)")
+    }
+
+    /// The field forms the calm journey is checked on, and the seeds.
+    static let journeyForms: [Formation] = [.helix, .galaxy, .sphere, .torus]
+    static let journeySeeds = UInt32(1)...8
+
+    /// The camera's radii, each frame at 30 a second, over `seconds` of a showing of
+    /// `formation` on calm music drawn from `seed`, after `before` seconds of a torus's
+    /// showing on the same music.
+    static func journey(
+        _ formation: Formation, seed: UInt32, seconds: Float = 300, before: Float = 0
+    ) -> [Float] {
+        let fps: Float = 30
+        var organic = ShapeOrganic(seed: seed)
+        let calm = ShapeOrganic.Moment(dt: 1 / fps, calm: 1)
+        if before > 0 {
+            organic.draw(for: .torus)
+            for _ in 0..<Int(before * fps) { _ = organic.advance(calm, formation: .torus) }
+        }
+        organic.draw(for: formation)
+        return (0..<Int(seconds * fps)).map { _ in
+            organic.advance(calm, formation: formation).formRadii
+        }
+    }
+
+    /// A showing on calm music opens outside, where the form and its flow read: from 5 s to
+    /// 10 s into it the camera stands at 1.2 of the form's radii or farther, wherever the
+    /// last showing left it.
+    @Test func aShowingNeverOpensInside() {
+        var nearest = Float.infinity
+        for formation in Self.journeyForms {
+            for seed in Self.journeySeeds {
+                let before = 20 + 9 * Float(seed)
+                let opening = Self.journey(formation, seed: seed, seconds: 10, before: before)
+                nearest = min(nearest, opening[(5 * 30)...].min()!)
+            }
+        }
+        #expect(nearest >= 1.2, "nearest in a showing's opening: \(nearest) radii")
+    }
+
+    /// The camera's stretches under `radii`, in seconds, over a journey sampled at 30 fps.
+    static func stretches(under radii: Float, _ journey: [Float]) -> [Float] {
+        var stretches: [Float] = []
+        var run = 0
+        for value in journey + [.infinity] {
+            if value < radii {
+                run += 1
+            } else if run > 0 {
+                stretches.append(Float(run) / 30)
+                run = 0
+            }
+        }
+        return stretches
+    }
+
+    /// Inside the form is a place the journey goes to, not where it stays: over 5 minutes of
+    /// a calm showing the camera spends under 0.6 of the form's radii, among the strands and
+    /// nearer, at most 45% of the time, no stretch of it longer than 28 s.
+    @Test func theJourneySpendsLittleOfAShowingInside() {
+        var (share, longest): (Float, Float) = (0, 0)
+        for formation in Self.journeyForms {
+            for seed in Self.journeySeeds {
+                let journey = Self.journey(formation, seed: seed)
+                let inside = Self.stretches(under: 0.6, journey)
+                share = max(share, inside.reduce(0, +) * 30 / Float(journey.count))
+                longest = max(longest, inside.max() ?? 0)
+            }
+        }
+        #expect(share <= 0.45, "the most of a showing under 0.6 radii: \(share)")
+        #expect(longest <= 28, "the longest stretch under 0.6 radii: \(longest) s")
+    }
+
+    /// The camera comes back out: over 5 minutes of a calm showing it stands at 1.2 of the
+    /// form's radii or farther at least once in every 80 s.
+    @Test func theJourneyComesBackOut() {
+        var longest: Float = 0
+        for formation in Self.journeyForms {
+            for seed in Self.journeySeeds {
+                let away = Self.stretches(under: 1.2, Self.journey(formation, seed: seed))
+                longest = max(longest, away.max() ?? 0)
+            }
+        }
+        #expect(longest <= 80, "the longest stretch nearer than 1.2 radii: \(longest) s")
+    }
+
+    /// On calm music the camera turns about the form's axis with its flow, the flow's way, a
+    /// slow 0.03 to 0.15 radians a second, eased in; on music that isn't calm it doesn't turn.
+    @Test func theCalmCameraTurnsWithTheFlow() {
+        var (slowest, fastest, step): (Float, Float, Float) = (.infinity, 0, 0)
+        for formation in Self.journeyForms {
+            for seed in Self.journeySeeds {
+                var organic = ShapeOrganic(seed: seed)
+                organic.draw(for: formation)
+                var frame = ShapeOrganic.Frame.legacy
+                for _ in 0..<(60 * 60) {
+                    let last = frame.turn
+                    frame = organic.advance(
+                        ShapeOrganic.Moment(dt: 1 / 60, calm: 1), formation: formation)
+                    step = max(step, abs(frame.turn - last))
+                }
+                #expect(frame.turn * frame.d.x > 0, "\(formation) \(seed): \(frame.turn)")
+                slowest = min(slowest, abs(frame.turn))
+                fastest = max(fastest, abs(frame.turn))
+                var loud = ShapeOrganic(seed: seed)
+                loud.draw(for: formation)
+                for _ in 0..<(30 * 60) {
+                    frame = loud.advance(ShapeOrganic.Moment(dt: 1 / 60), formation: formation)
+                }
+                #expect(frame.turn == 0, "\(formation) \(seed) on loud music: \(frame.turn)")
+            }
+        }
+        #expect(slowest >= 0.03 && fastest <= 0.15, "\(slowest) to \(fastest) rad/s")
+        #expect(step < 0.001, "the turn's largest change in a frame: \(step) rad/s")
+    }
+
+    /// The turn built up a frame at a time is the same at 10 and 120 frames a second, keeps
+    /// the camera's angle to the axis, and moves it round the axis by the angle turned.
+    @Test func theTurnIsTheSameAtAnyFrameRate() {
+        let axis = simd_normalize(SIMD3<Float>(0.3, 1, -0.2))
+        let start = FlockCamera(azimuth: 0.7, elevation: 0.3, distance: 1)
+        func turned(fps: Float) -> SIMD3<Float> {
+            var turn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+            for _ in 0..<Int(10 * fps) {
+                turn = CameraFraming.turned(turn, by: 0.05 / fps, about: axis)
+            }
+            return CameraFraming.neutral.apply(
+                to: start, azimuth: 0.7, elevation: 0.3, axis: axis, turn: turn
+            ).back
+        }
+        let slow = turned(fps: 10)
+        let fast = turned(fps: 120)
+        #expect(simd_length(slow - fast) < 1e-4, "\(slow) against \(fast)")
+        #expect(abs(simd_dot(fast, axis) - simd_dot(start.back, axis)) < 1e-4)
+        func across(_ back: SIMD3<Float>) -> SIMD3<Float> {
+            simd_normalize(back - simd_dot(back, axis) * axis)
+        }
+        let angle = acos(min(simd_dot(across(fast), across(start.back)), 1))
+        #expect(abs(angle - 0.5) < 1e-3, "turned \(angle) rad")
     }
 
     /// The camera's largest change in distance, in world units, and in its turn to the axis,
@@ -137,7 +276,7 @@ import Testing
         return samples
     }
 
-    /// The calm camera's path and a change of view are the same at 10, 15, 30, 60 and 120
+    /// The calm camera's journey and a change of view are the same at 10, 15, 30, 60 and 120
     /// frames a second: each second's distance within 0.03 world units of 120's.
     @Test func theCamerasPathIsTheSameAtAnyFrameRate() {
         let reference = Self.path(fps: 120)

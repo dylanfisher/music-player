@@ -155,14 +155,32 @@ floor followed the whole flock's reach, haze included, and stood the camera back
   whole. How much the distance follows the form is the treatment's amount times the field
   forms' weight eased over 2 s (`Frame.follow`), and the floor gives way by as much. Inside
   and among views are 55% of an object's draws.
-- **Calm music moves the camera through and around the form.** On calm music (calm over 0.4,
-  full at 0.8, eased over 8 s) the camera's radii follow a slow path from 0.35 to 1.5 of the
-  form's radii, two waves of 60 to 90 s and 30 to 45 s drawn per track, squared so it stays
-  inside or close most of the time; measured under 0.1 radii a second. Around is the orbit's.
-  The path's clock runs across showings, so a new showing doesn't restart it.
+- **Calm music takes the camera on a journey through the form** (`CameraFraming.Journey`),
+  after the owner's thirteenth note: "if it's just a nebulous particle field, you don't
+  understand the form. but if we have some hint of form and flow through it, at some point it
+  will turn nebulous - but the user understands where they are". On calm music (calm over
+  0.4, full at 0.8, eased over 8 s) each showing of a field form opens outside, at 1.3 to 1.5
+  of its radii, for 10 to 20 s; glides in over 18 to 22 s to 0.35 to 0.45 radii; stays there
+  3 to 8 s; glides out as long; and goes round again. A track draws the lengths and the radii
+  once, from a seed stream of its own; the order never changes. A glide eases in and out and
+  moves by the radii's ratio, so the form grows on screen at an even pace. The journey's
+  clock starts at each showing of a field form and runs by the calm share, so a showing that
+  turns calm later still opens outside. Measured over 5 minutes, 4 forms and 8 seeds: a
+  showing's camera is at 1.31 radii or farther from 5 s in (the old path's free clock opened
+  one at 0.36), under 0.6 radii 38% of the time at most (was 67%), 23.3 s at most at a
+  stretch (was 56.6 s), and back out past 1.2 radii within 39.5 s (was 298 s); under 0.09
+  radii a second.
+- **The calm camera turns with the form's flow**: about the form's axis, the flow's way, at
+  0.03 radians a second plus the flow's speed (0.04 to 0.07 measured), eased over 4 s, by the
+  calm share and the field forms' weight. The turn is built up a frame at a time in the
+  renderer (`CameraFraming.turned`) and applied before the framing's bias, so a new look's
+  axis turns the camera on from where it is and the framing's angle to the axis holds. For a
+  galaxy and a torus that is along the arms and the ring; for a helix it is round its axis,
+  not along it, since the camera looks at the flock's center and can't travel along the axis
+  without a new camera target.
 - **No jump**: the radii, the follow and the turn to the axis ease; across a change of look
   the camera's distance moves under 0.04 world units a frame at 60 fps (0.029 leaving a field
-  form for a shape of places, as the treatment fades over its second), and the path is the
+  form for a shape of places, as the treatment fades over its second), and the journey is the
   same at 10 to 120 fps within 0.0013 units (`ShapeOrganicCameraTests`).
 - **The free flock's light rises with the camera in**: from 0.08 of its own to 0.6 as
   `organicE.z`, now how far in the camera is by the form's radii (0 from 1.7, 1 from 0.6), goes

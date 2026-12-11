@@ -235,6 +235,8 @@ final class FlockRenderer {
     var huePhase: Float = 0
     var cameraAngle: Float = 0
     var cameraElevation: Float = 0
+    /// The calm camera's turn with a field form's flow (`CameraFraming.turned`).
+    var flowTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     var overhead = OverheadView()
     /// The slow forces and trails, and the camera's cut, with the director off: none, unless a
     /// test sets them.

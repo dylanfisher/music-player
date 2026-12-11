@@ -155,7 +155,7 @@ extension FlockRenderer {
         // A field form's views stand in its own radii, and the floor gives way to them.
         let formDistance = CameraFraming.formDistance(
             look: lookDistance,
-            formRadius: ShapeKind.radiusShare * Self.sphereRadius * organic.size,
+            formRadius: organic.formRadius(sphereRadius: Self.sphereRadius),
             radii: organic.formRadii, follow: organic.follow)
         let rawCamera = FlockCamera(
             azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
@@ -163,8 +163,11 @@ extension FlockRenderer {
         let activeFraming = CameraFraming.neutral.mixed(
             with: shape.framing, min(max(ambience.formationPull, 0), 1)
         ).mixed(with: CameraFraming.downTheAxis, organic.alongAxis)
+        flowTurn = CameraFraming.turned(
+            flowTurn, by: organic.turn * dt, about: look.geometry.axis)
         let framed = activeFraming.apply(
-            to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis)
+            to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis,
+            turn: flowTurn)
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
         // view stands in its radii.
