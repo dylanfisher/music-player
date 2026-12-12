@@ -1453,6 +1453,69 @@ run at the round's tip: `zoom` 9.42 and 11.21 ms mean, 9.87 and 11.66 p95; `comp
 theirs. The takeover is still over the budget, the one state that is: its raster is the next
 thing to cut.
 
+### The lane's seventeenth round: the sprites' pixels (2026-12-11)
+
+**Where the raster went.** In the takeover the sprites' raster took 5.0 and 6.8 ms at
+3456×2234 and 5120×2880. One run each, with patches that draw a wrong picture, raster ms:
+
+| Patch | 3456 | 5120 |
+|---|---|---|
+| none | 4.99 | 6.79 |
+| no sprite drawn | 0.23 | 0.40 |
+| every capsule cut to a dot | 0.71 | 1.00 |
+| one atomic a pixel, not three | 4.35 | 5.89 |
+| no atomic, a sum kept instead | 4.03 | 5.38 |
+| no distance test, a falloff of 1 | 3.53 | 4.82 |
+
+So the cost was the pixels of streaks near the longest a sprite draws, and per pixel less
+the atomics (1.0 and 1.4 ms) than the work around them: the falloff's test and arithmetic,
+1.5 and 2.0 ms.
+
+**Kept: a sprite's rows without branches, a step apart.** Every pixel the raster takes lies
+in the tile, since its steps and rows are cut to it, so the check that it did is gone, and
+the next row of a column is a step on: its place in the tile's counts, and its distance along
+and across the streak, added rather than worked out again. A pixel past the radius adds 0
+rather than branching away. The sums round differently (the takeover's digests differ, the
+ten other states' don't); stills of the zoom at three moments, drawn by the hardware and by
+the tiles, keep the base's comparison to 0.03 in 3.8 million of the frame's light, with the
+same worst channel and the same channels past 1/255. Four runs a side, mean / p95 / worst,
+frames over 8.33 ms of 960:
+
+| State | Size | Before | After | Over before | after |
+|---|---|---|---|---|---|
+| zoom | 3456×2234 | 9.24 / 9.70 / 10.06 | 7.71 / 8.18 / 8.55 | 960 | 10 |
+| zoom | 5120×2880 | 11.19 / 11.64 / 11.83 | 9.22 / 9.68 / 9.84 | 960 | 960 |
+| formtake | 3456×2234 | 8.54 / 9.11 / 9.65 | 7.26 / 7.82 / 8.10 | 697 | 0 |
+| formtake | 5120×2880 | 10.81 / 11.38 / 11.66 | 9.06 / 9.62 / 9.80 | 960 | 960 |
+
+The compression and hard moved within 0.03. The takeover now holds the budget at 3456×2234
+but not at 5120×2880, where its raster still takes 4.7 ms.
+
+**A pile and the length cap.** `TiledSpriteTests` now draws 4,096 sprites on one spot astride
+four tiles, where the quads' half-float blend stops adding at 512 and the tiles read 791.5:
+the tiles' fixed-point counts are the reference there, and they hold 4,096 times one
+sprite's light in every channel; counts scaled by 2^24 overflow and fail it. And four
+streaks past the longest a sprite draws, each way and at a slant, across tiles. The stills
+show the same at one of three moments: 9,914 channels in 23 million where the quads, already
+before this round, lost light the tiles keep.
+
+**Dropped.** A SIMD group drawing a long capsule together, a lane a pixel: 2.2 to 2.6 times
+slower, at every length threshold. Skipping an atomic that adds 0: 1.2 and 1.75 ms slower,
+the branch costing more than the atomic. Three channels packed in fewer atomics: a pile needs
+26 bits a channel. A version of the flock's split into parts without its branch (below): no
+faster.
+
+**The ratchet's rows.** The flock's split into parts (ADR 0276's body) put code in the steer
+kernel that costs 0.06 to 0.11 ms of steer a frame whether the flock is split or not: with
+it taken out, hard -0.06 and -0.10 ms, calm -0.11 and -0.08, three runs a side; with the
+split held off by its uniforms, within 0.02. The takeover and helix rows rose 0.15 to 0.2 ms
+and failed about one run in two, so they were recorded again, from the median of six quiet
+runs: takeover 5.41 and 6.22 (were 5.23 and 6.06), helix 5.89 and 6.97 (5.72 and 6.81). The
+landscape row at 3456×2234, recorded 0.12 under its own median, failed about one quiet run in
+three: now 6.22, p95 6.77 (6.14, 6.68; its runs read 6.17 to 6.39). The zoom rows came down
+to 7.68 and 9.19, p95 8.18 and 9.66. Hard, calm and burst rose by less than their margins and
+kept theirs.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
