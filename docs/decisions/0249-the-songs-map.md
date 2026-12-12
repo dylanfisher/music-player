@@ -563,12 +563,22 @@ macro-event's abort, as it ends a compression. Each weighs 1, as a cut out of a 
 does, so with five moves no one is drawn more than a third of the time out of a spread look.
 The new kinds are a drop's only: a macro-event of its own still picks among the first four.
 
-**The zoom is dense from the drop.** Its takeover now opens on the sphere snapped shut over a
-quarter beat, the camera closing in on it as on a compression's, held two beats and let go into
-the takeover's field, which gathers onto a dense look by the bar's end as before. Not over a
-field takeover or a macro-event gathering into the drop. Its first beat is now a dense ball;
-its second still shows the field of grain on four of six drops, as the takeover's spread and
-the drop's scatter loosen the sphere while it is still held.
+**The zoom is dense from the drop.** It opens on the sphere snapped shut over a quarter beat,
+the camera closing in on it as on a compression's, held two beats; only then, as the sphere
+bursts, does the takeover come in, and it gathers onto a dense look a bar later. A first
+version took the takeover on the drop as before: its look's spread of 1 loosened the held
+sphere into an even grain at one and two beats on four of six drops, and gating the spread,
+the scatter and the takeover's sprites by the hold in the renderer changed nothing visible,
+so the look waits instead. The zoom weighs none while a field takeover holds the flock or a
+macro-event gathers into the drop, where its sphere can't snap shut and it was the old field
+of grain (06 at 0:55); with every other move unable to run, the cut comes again.
+
+**A drop that holds a mass doesn't pick the tracer palette.** On 17 at 3:19 the held mass
+read as a dim grey haze a beat on: not the light ceiling (its picture factor stayed 1.0) nor
+the camera (it framed the measured reach at 1.15, outside the mass), but the new look's
+tracer palette, whose grey majority buries its few lit tracers in a dense mass. The bright
+first half beat was the burst's hit light. A compression's, shatter's, bands' or zoom's new
+look now leaves the tracer palette out.
 
 The cost per particle: nothing when no macro-event is up (the pull's branch is on its weight);
 with one up, about 7 more operations for the snap, and in the target about 20 for a shatter's
@@ -576,7 +586,8 @@ clump and 22 for a band (a square root, sines and cosines). No new pass.
 
 The director's survey of the 30 corpus tracks, with no GPU, drew on 24 drops: no move 7 (a
 drop nothing built up to), cut 5, compression 4, shatter 4, bands 2, zoom 2, and no move twice
-running. Of the 17 drops with a move, none is drawn more than 29% of the time. Stills of each
+running. Of the 17 drops with a move, none is drawn more than 29% of the time (before the zoom's gate
+on a field takeover and a gathering macro-event). Stills of each
 move forced on the six drops of 06 and 17 are made by `DropStills`
 (`VISUALIZER_DROP_STILLS=<folder> VISUALIZER_DROP_MOVE=<move or drawn>`), which plays every
 drop with the move through `DropMoves.forced`, nil in the app.
