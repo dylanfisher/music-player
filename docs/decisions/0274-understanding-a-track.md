@@ -458,6 +458,58 @@ per-hop loop. The director's use of the deep map is part 99v's part 2.
   long. The bars' grid is right on both; the trackers' pattern on drum and bass waits for
   them to count the bars' grid.
 
+### 99v0c3: `SoundAnalysis`'s labels, measured
+
+**Amended 2026-12-11.** The owner approved `SoundAnalysis`, a system framework on macOS 12.
+**`./scripts/visualizer-corpus understanding [id…]`** runs
+`SNClassifySoundRequest(classifierIdentifier: .version1)` through `SNAudioFileAnalyzer` over
+each corpus copy, read only, one track at a time, and then the reading. It keeps 50 labels:
+the plan's 49 and `music`. A second takes the window whose middle is nearest its own, each
+score in a byte. It writes `<id>/understanding/` (`sounds.json`, the bytes in base64 with the
+labels, window and hop; `sounds.tsv`; `sounds-summary.tsv`, each label's share of seconds
+over 0.3 and 0.6 and its three strongest passages, gaps of 2 s bridged) and
+`understanding.md`. The reading sheet draws the three strongest labels a second, `music` left
+out, in a row under the deep map's layers. Music Understanding (99v0c2) is a second section of
+the same report and a second file in the same folder; nothing for it is built yet.
+`VISUALIZER_CORPUS_WINDOW` measures another window beside the 3 s one.
+
+**From the SDK (Xcode 27.2).** 303 labels; the plan's list matches them. Windows of 0.5 to
+15 s. The overlap factor is the share of a window the next repeats, so the hop is the window
+times one less the overlap: 2/3 for 3 s, measured 1 s apart. The analyzer reads only the
+file's first channel. Neither the request nor the analyzer picks a compute unit; only a
+request made from an `MLModel` could, and the built-in model isn't exposed.
+
+**Cost, on a Mac17,6 at load 6 to 12, `nice -n 10`.** 52 s for 30 tracks and 239 minutes of
+music: 0.19 to 0.30 s a minute of audio, 1 to 2 s a typical track, 9.3 s for 48 minutes. CPU
+time matches the wall clock, so it runs on one core. A `sample` of a run puts most of its main
+thread in Core ML's CPU convolutions (BNNS) and under 1% waiting on Metal command buffers: it
+sends a little work to the GPU the visualizer draws on, which can't be turned off.
+
+**What it reads.** Right: the string quartets (07, 31) as violin and cello in nearly every
+second; jazz (15, 19) as saxophone, brass and drum kit; rock (11, 12, 21) as electric guitar,
+bass guitar and drum kit; the solo piano (05); hip-hop (09, 13) as rapping and singing; the
+children's choir on Another Brick (21) as choir_singing; the applause ending Unplugged (16,
+4:30). Wrong: every electronic track is "synthesizer" and little else, with theremin on the
+ambient pads (02, 03, 04) and disc_scratching on filtered synth lines and basses (02 44%, 17
+43%, 28 65%, 23 60%); the quartets also read orchestra and double bass; Burial (22) reads tabla;
+Billie Jean (14) reads rapping 19%; Göttsching (08) reads piano and organ, not his guitar.
+Whistling, rain, thunder, sea_waves and silence never reach 0.3.
+
+**The voice.** Where there is a voice and little else under it, it is found: 09 95%, 13
+80 to 81%, 14 75%, 16 57%. Under distorted guitars it is mostly missed: Teen Spirit (12)
+reads singing in 21% of seconds, its verses unmarked; Black Dog (11) 20%. On the 19 tracks
+it hears no voice on, the instrumental ones among them, singing and rapping stay at 0 to 2%. So it gates a voice out reliably and in only
+on sparse mixes.
+
+**A 1.5 s window reads less, at the same cost.** On Teen Spirit (12) electric_guitar falls
+from 66% to 31% of seconds and singing from 21% to 10%; on Award Tour (13) singing from 80%
+to 63% and rapping from 81% to 71%. The 3 s window stays.
+
+So: good enough to tell a voice is absent, to tell acoustic families apart (strings,
+jazz, rock band, piano, hip-hop) and for applause; not good enough to name layers in
+electronic music, where it gives one label for everything, nor to confirm a sung voice
+under a dense rock mix.
+
 ## Alternatives considered
 
 - **Drawing the sheet on the GPU** with the renders. It needs no GPU, and drawing with Core
