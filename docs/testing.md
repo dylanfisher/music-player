@@ -56,4 +56,7 @@ over its budget at any load. On a busy Mac its notice says so instead of offerin
 **Heavy GPU work goes to mbp2021.** A second agent's `VisualizerTests` runs, the soak tests, the
 corpus renders and the frame-time runs go to the second Mac through `scripts/remote`, which runs
 a command there under that Mac's own GPU lock ([CLAUDE.md](../CLAUDE.md)). A single agent's
-edit-and-test loop stays here, where it is faster.
+edit-and-test loop stays here, where it is faster. An agent whose commands are cut off at 3
+minutes runs `./scripts/remote --start <host> <command…>` (or `./scripts/perf-lane --start
+run|ratchet …`), then `./scripts/remote --wait` each time it exits 75, as with `scripts/check`,
+and writes no polling loop of its own: on 2026-12-12 a hung one left mbp2021 idle for 40 minutes.

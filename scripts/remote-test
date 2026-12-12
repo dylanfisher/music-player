@@ -2,7 +2,8 @@
 # Checks scripts/remote on a stand-in host, localhost: it syncs the checkout without .git or
 # .build, removes what the checkout no longer has but keeps the host's .build, runs a command
 # with its env under the lock and passes on its status, copies a --back path home, and refuses
-# to send a music file, and tells ssh to give up on a host that stops answering. With no key
+# to send a music file, and tells ssh to give up on a host that stops answering; and that --start
+# and --wait end with a run's output and status, or 75 while it goes. With no key
 # login to localhost, a stand-in ssh runs each command here.
 # ./scripts/check runs it.
 set -uo pipefail
@@ -19,7 +20,7 @@ fail() {
   problems=$((problems + 1))
 }
 
-export REMOTE_ROOT=$root REMOTE_GPU_LOCK=$root/gpu.lock REMOTE_POLL_SECONDS=0.2
+export REMOTE_ROOT=$root REMOTE_GPU_LOCK=$root/gpu.lock REMOTE_POLL_SECONDS=0.2 REMOTE_JOB_DIR=$root/job
 if ! ssh -o BatchMode=yes -o ConnectTimeout=5 localhost true 2>/dev/null; then
   printf '#!/usr/bin/env bash\n# A stand-in ssh: drops its options and the host and runs the rest here.\nwhile [ "$1" = -o ]; do shift 2; done\nshift\nexec bash -c "$*"\n' \
     >"$root/ssh"
@@ -68,6 +69,27 @@ if ./scripts/remote --send remote-test-send/lane localhost true >/dev/null 2>&1;
 fi
 [ ! -e "$copy/.build/remote-test-send/lane/song.flac" ] || fail "a sent music file reached the host"
 
+# --start and --wait: nothing started, a run that outlasts the wait, a second --start beside it,
+# its output and status once it ends, and a failing run's status.
+./scripts/remote --wait >/dev/null 2>&1
+status=$?
+[ "$status" = 2 ] || fail "--wait with nothing started exited $status, expected 2"
+out=$(REMOTE_WAIT_SECONDS=1 ./scripts/remote --start localhost bash -c 'sleep 3; echo finished' 2>&1)
+status=$?
+[ "$status" = 75 ] || fail "--start of a run that outlasts the wait exited $status: $out"
+grep -qE '^… still running after [0-9]+ s, last line: .*: ./scripts/remote --wait$' <<<"$out" ||
+  fail "--start of a run that outlasts the wait printed: $out"
+./scripts/remote --start localhost true >/dev/null 2>&1
+status=$?
+[ "$status" = 2 ] || fail "a second --start beside a run still going exited $status, expected 2"
+out=$(REMOTE_WAIT_SECONDS=30 ./scripts/remote --wait 2>&1)
+status=$?
+[ "$status" = 0 ] || fail "--wait for the run exited $status: $out"
+grep -qx finished <<<"$out" || fail "--wait didn't print the run's output: $out"
+./scripts/remote --start localhost exit 3 >/dev/null 2>&1
+status=$?
+[ "$status" = 3 ] || fail "--start of a run with status 3 exited $status"
+
 touch "$planted"
 if out=$(./scripts/remote localhost true 2>&1); then
   fail "a music file was sent"
@@ -77,4 +99,4 @@ fi
 [ ! -e "$copy/$planted" ] || fail "the music file reached the host"
 
 if [ "$problems" -gt 0 ]; then exit 1; fi
-echo "remote: syncs, sends, runs under the lock, copies back, refuses music, keeps ssh alive"
+echo "remote: syncs, sends, runs under the lock, copies back, refuses music, keeps ssh alive, starts and waits"

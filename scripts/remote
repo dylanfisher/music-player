@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 # Run a command on another Mac, such as mbp2021, in a copy of this checkout (docs/plan.md 99t4).
 #   ./scripts/remote [--send <path>]... [--back <path>]... <host> <command...>
+#   ./scripts/remote --start <the arguments above>   the same run, apart from this command, for a
+#                                                    caller whose commands are cut off at 3 minutes
+#   ./scripts/remote --wait                          waits up to 170 s (REMOTE_WAIT_SECONDS) for it
+#
+# --start and --wait end the way scripts/check's do: with the run's output and status once it has
+# ended, or with 75 and a "still running" line if it hasn't, when the caller runs --wait again. One
+# started run at a time in a checkout (REMOTE_JOB_DIR moves its files); a queue of jobs is one
+# command that runs them in turn. Never a polling loop of your own.
 #
 # Syncs the checkout's tracked and untracked-but-not-ignored files, as they are now, to
 # ~/remote-worktrees/<checkout folder> on the host (REMOTE_ROOT moves it), without .build,
@@ -19,6 +27,60 @@
 # scripts/remote-test; REMOTE_GPU_LOCK replaces the lock's path.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# The started run's files: its output in `log`, its process in `pid`, when it started in
+# `started` and, once it has ended, its status in `status`.
+job_dir=${REMOTE_JOB_DIR:-.build/remote-job}
+
+job_going() {
+  [ -f "$job_dir/pid" ] && [ ! -f "$job_dir/status" ] && kill -0 "$(cat "$job_dir/pid")" 2>/dev/null
+}
+
+# wait_job — waits up to REMOTE_WAIT_SECONDS for the started run, then exits: with its status
+# after printing its output if it has ended, and with 75 after its last line if it hasn't.
+wait_job() {
+  local waited=0 limit=${REMOTE_WAIT_SECONDS:-170}
+  if [ ! -f "$job_dir/pid" ]; then
+    echo "no started run in this checkout: ./scripts/remote --start <host> <command...>" >&2
+    exit 2
+  fi
+  while job_going && [ "$waited" -lt "$limit" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if job_going; then
+    echo "… still running after $(($(date +%s) - $(cat "$job_dir/started"))) s, last line:" \
+      "$(tail -1 "$job_dir/log" | cut -c1-160): ./scripts/remote --wait"
+    exit 75
+  fi
+  cat "$job_dir/log"
+  if [ ! -f "$job_dir/status" ]; then
+    printf '\n\033[31m✗ the started run ended without a status: its process was killed\033[0m\n' >&2
+    exit 1
+  fi
+  exit "$(cat "$job_dir/status")"
+}
+
+case "${1-}" in
+  --start)
+    shift
+    if job_going; then
+      echo "a started run is still going in this checkout (process $(cat "$job_dir/pid")):" \
+        "./scripts/remote --wait" >&2
+      exit 2
+    fi
+    rm -rf "$job_dir"
+    mkdir -p "$job_dir"
+    date +%s >"$job_dir/started"
+    # The status is renamed into place, so --wait never reads one half written.
+    # shellcheck disable=SC2016 # the inner shell expands these
+    nohup bash -c './scripts/remote "$@" >"$0/log" 2>&1; echo $? >"$0/status.part"
+      mv "$0/status.part" "$0/status"' "$job_dir" "$@" </dev/null >/dev/null 2>&1 &
+    echo $! >"$job_dir/pid"
+    wait_job
+    ;;
+  --wait) wait_job ;;
+esac
 
 backs=()
 sends=()
