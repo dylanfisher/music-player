@@ -597,8 +597,9 @@ it; where they disagree, this one holds.
   with open hats double wrongly, 6/8 reads as four, and the meter's confidence is a power
   threshold, not calibrated (all in ADR 0274); a drop the plan fired while the player was idle
   counts as fired, and a deep map arriving between a letter change and its section's start leaves
-  that section's look unchanged; Reduce Motion is read nowhere in the visualizer yet;
-  `FlockRenderer.swift` is at 975 lines.
+  that section's look unchanged; `FlockRenderer.swift` is at 967 lines.
+- **Reduce Motion:** the visualizer does not read it and will not (the owner, on 2026-12-11:
+  motion is the whole point of the visualizer). It is not a gap to close.
 - **The owner's fourteenth note** (from testing the build; word for word in
   `specs/organic-shapes-spec.md`) adds a slice after the framing fix, **the form as a body**, in
   this order:
