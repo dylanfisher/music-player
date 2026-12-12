@@ -30,7 +30,7 @@ What made the fountain (kind 13, variant 1, ADR 0260) abrupt:
 
 ## Decision
 
-**One lever, Fountain Jet** (`Tune.fountainJet`, the Look group, 0 to 1, default 1), in
+**One lever, Fountain Jet** (`Tune.fountainJet`, the Look group, 0 to 1, default 0), in
 `FlockUniforms.fountain.x`. At 0 none of the new code runs and the fountain is the old one
 exactly: the shader's new branches all test the lever, and the old forces are returned
 untouched where it is 0. It is not Form and Field (ADR 0282): that lever makes a form's field
@@ -110,10 +110,12 @@ The fountain becomes one flow, set by where a particle is, in `FlockFountainShad
 - With the lever at 0 the picture is the old one bit for bit: a digest of the positions,
   velocities and pixels of the fountain over 10 s of hard and of calm music, 100,000 particles,
   equals the parent commit's.
-- Two soak tests measure the old fountain's figure and fail at the default lever of 1:
-  `theStreamsFlowAndReEnter(1)` (the streams' speed along the axis, 0.08 radii a second against
+- **Default 0 until the owner decides.** Two soak tests measure the old fountain's figure and
+  fail at a lever of 1: `theStreamsFlowAndReEnter(1)` (the streams' speed along the axis, 0.08 radii a second against
   its floor of 0.56) and `eachShapeReadsFromItsFramingCamera(.fountain)` (filled 0.69 against
-  0.9). They are left as they are, for the owner to decide. `eachShapeHasNoFogAndNoWhiteCore`
+  0.9), the fountain's row of the legibility suite. They are left as they are, for the owner to
+  decide whether they move; at the default of 0 the picture is today's fountain exactly, and
+  both pass. The wiring test and `FountainStills` set the lever themselves. `eachShapeHasNoFogAndNoWhiteCore`
   passes for the fountain: fog 0, white 0 on calm music.
 - Cost: a flow of about a dozen transcendental calls for every particle while the fountain shows
   at a lever above 0, none otherwise.

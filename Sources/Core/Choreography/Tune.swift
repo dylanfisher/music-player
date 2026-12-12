@@ -371,7 +371,7 @@ package enum Tune: String, CaseIterable {
         // A form and the field around it as one body (ADR 0282).
         case .formAndField: Self.number("Form and field", .look, 0...1, 1)
         // The fountain as an astrophysical jet (ADR 0283).
-        case .fountainJet: Self.number("Fountain jet", .look, 0...1, 1)
+        case .fountainJet: Self.number("Fountain jet", .look, 0...1, 0)
         // The share of the particles, by identity, that take a place on a shape (99u).
         case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.

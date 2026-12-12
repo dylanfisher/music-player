@@ -59,6 +59,7 @@ struct FountainStills {
             try OrganicStills.render(
                 .fountain, music: music, seed: seed, until: named.map(\.0).max()!,
                 frames: Set(names.keys),
+                configure: { $0.tuning[.fountainJet] = 1 },
                 frame: { index, pixels in
                     let name = try #require(names[index])
                     try FlockClipTests.writePNG(
