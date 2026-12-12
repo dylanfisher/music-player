@@ -566,38 +566,57 @@ another and the findings sent back.
 - **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
   phase's retrospective notes, to be written into the Results when the parts are archived.
 
-**Progress (2026-12-11).** The branch tip is 1923cc40. This block is newer than the one below
+**Progress (2026-12-11).** The branch tip is 1a2a4bb4. This block is newer than the one below
 it; where they disagree, this one holds.
 
-- **Landed:** the organic field forms (helix, galaxy, sphere, torus as force fields; ADR 0276),
-  the cells look with its gathering, its clump measure and the picker's share (ADRs 0275, 0277),
-  the trackers (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274) with
-  the drum and bass doubling, the meter and the fake drop's rule, the director's survey tool
-  (`./scripts/visualizer-corpus survey`), the check tooling for a busy Mac, the GPU budget's trim,
-  the trail raster harness fix, and the lane's rounds 6 and 8 to 13 (ADR 0251). Since the last
-  update: the director on the deep map (99v-a slices 1 to 3, ADR 0249: phrases on bars, drops
-  timed to the return, the takeover rule, the deep map delivered mid-track), the drop moves' first
-  part (slice 4: zoom, compress or cut, drawn per section), the downbeat read from where the
-  bar's content turns (9 of 30 tracks pass the director's gate, from 6), the analysis revision in
-  the song map store's key, the form as a body's first slice (aim, fill and edge softness per
-  showing: a centred ball is 5.8% of ball time, from 75.4%; hard balls 16.4% of frames, from
-  17.6%), and `scripts/remote` surviving a dropped connection.
-- **Built, not landed:** the flock drawn off the main thread (ADR 0278), for the owner's report
-  that typing in search, the command palette or find-as-you-type stutters the visualizer. It is
-  in review and has not been run as an app.
-- **Running:** the drop moves' second part (the owner's fifteenth and sixteenth notes: compress
-  stays full-frame, zoom rarer and dense, three new moves), the form as a body's second slice (a
-  bound that is not a round ball), the lane's round 14.
-- **Next:** builds, stops and fake drops (99v-a slice 5), chorus recall (slice 6); the design is
-  `specs/99v-A-design.md`. One entry per source in the feature cache, since worktrees thrash it.
-  HDR highlights (99t6, the owner's note of 2026-12-11): accents first; it waits on the GPU
-  and runs beside director work.
-- **Known at the tip:** the full gate has not run since these landed, and the last `--changed`
-  check at a tip was at 20f47198; a riff that turns on beat 3 reads sure and wrong, slow tracks
-  with open hats double wrongly, 6/8 reads as four, and the meter's confidence is a power
-  threshold, not calibrated (all in ADR 0274); a drop the plan fired while the player was idle
-  counts as fired, and a deep map arriving between a letter change and its section's start leaves
-  that section's look unchanged; `FlockRenderer.swift` is at 967 lines.
+- **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
+  (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
+  the deep map (99v-a slices 1 to 3, ADR 0249), the form as a body's first slice, the downbeat
+  from where the bar's content turns (9 of 30 tracks pass the director's gate), and the lane's
+  rounds 6 and 8 to 15 (ADR 0251). Since the last update:
+  - **The flock drawn off the main thread** (ADR 0278): typing in search or the command palette
+    no longer stutters it. The owner confirmed typing and both displays. Sleep and wake, replay
+    and seek, resize and full screen are not yet observed in a real run.
+  - **The drop moves** (99v-a slice 4, ADR 0249): compress follows its gather on every frame,
+    framed from just outside at 1.15 of the frame's height and off centre, and bursts on
+    release; zoom is picked half as often and lands on a dense look; cut no longer goes to the
+    sphere. Weak still: an even disc on beats 1 and 2, the cells look dim in the hold, the
+    zoom's first beat, and the light ceiling dipping after release.
+  - **`SoundAnalysis` measured** (99v0c3's first step): `./scripts/visualizer-corpus
+    understanding`. It reads no voice on the eight instrumental tracks and finds about a
+    quarter of the voice under dense rock; it names acoustic instruments and applause, and
+    reads electronic tracks as "synthesizer" with false scratching.
+  - The feature cache keeps each source hash's entries apart; the prevalence tool counts round
+    hard balls beside hard balls; `scripts/check` has `--start` and `--wait` for a caller cut
+    off at 3 minutes, formats in a named `format` step, and prints each step's seconds.
+- **Dropped:** the stretched, lumpy bound (the form as a body's second slice). It cut the
+  bound's volume to 5 to 12% and made crisper balls: ball time 35.1% to 41.2%.
+- **Running:** the form as a body's third slice (nearer framing, a looser edge with escaping
+  tracers, a split flock, each alone first); Music Understanding measured on `mbp2021` against
+  the corpus copies the owner allowed there (99v0c2); the lane's round 16.
+- **Next:** the drop moves that need the shader (fast morph, strand-count jump, tracers out, a
+  dense first beat for the zoom); the calm lit share (below); builds, stops and fake drops
+  (99v-a slice 5); HDR highlights (99t6); chorus recall (slice 6); the adopt step for
+  `SoundAnalysis` and Music Understanding.
+- **Known at the tip:**
+  - `AmbienceGPUTests.theLitShareHoldsOnACalmSignal`, a soak test, has failed since fcdc670d
+    (the form as a body's first slice): 20% of samples fall under the lit-share target by more
+    than 0.1, against a bound of 10%. Not yet decided whether the ambience compensates for the
+    drift or the bound is re-derived. The full gate fails on it, and has not run this session.
+  - The takeover formation takes 16 to 19 ms a frame on `mbp2021`, twice the budget; the
+    lane's ratchet never measured it. Round 16 is on it.
+  - A riff that turns on beat 3 reads sure and wrong, slow tracks with open hats double
+    wrongly, 6/8 reads as four, and the meter's confidence is not calibrated (ADR 0274); a drop
+    the plan fired while the player was idle counts as fired, and a deep map arriving between
+    a letter change and its section's start leaves that section's look unchanged.
+- **How slices are tested** (the owner, 2026-12-11). A slice about how the picture looks exits
+  on before and after stills at moments its brief names beforehand (track, time, what should
+  be visible), passed by the orchestrator or a reviewer and not by its builder, with one test
+  that the feature reaches the renderer through every stage that can override it; it gets no
+  numeric test of its look. Corpus numbers stay as measurements: one pass a slice, where the
+  decision is made. A slice of logic keeps a test per behaviour, and mutation checks are for
+  those. Soak tests run on `mbp2021` after each landing when it is idle, blocking nothing, and
+  a red one is decided at once. One slice per builder; review rounds per slice are counted.
 - **Reduce Motion:** the visualizer does not read it and will not (the owner, on 2026-12-11:
   motion is the whole point of the visualizer). It is not a gap to close.
 - **The owner's fourteenth note** (from testing the build; word for word in
