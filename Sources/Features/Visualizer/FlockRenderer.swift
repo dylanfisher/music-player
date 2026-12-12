@@ -206,6 +206,8 @@ final class FlockRenderer {
     private var comets = [Comet](repeating: .none, count: FlockEvents.cometCount)
     /// The weight of the frames the scene's running average holds; 0 for a scene with none.
     var trailWeight: Float = 0
+    /// Whether the last frame drew the HDR accents (`FlockAccentPipelines.Built.fade`).
+    private var drewAccents = false
     /// The slow trails' own picture (ADR 0248, 99i3), the size of the scene; whether it must
     /// start clear; and the seconds since a particle last left a trail in it, after which
     /// it's dark and is neither drawn nor added.
@@ -592,6 +594,8 @@ final class FlockRenderer {
         // (ADR 0251).
         var tiled: MTLTexture?
         let accented = accentPipelines(uniforms)
+        let fadePass = accented.flatMap { drewAccents ? nil : $0.fade } ?? fadePipeline
+        drewAccents = accented != nil
         if lines || spriteCount > 0, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
             if lineTiles.encode(
@@ -619,7 +623,7 @@ final class FlockRenderer {
                 }
                 if held > 0 {
                     let fade = held / trailWeight
-                    encoder.setRenderPipelineState(fadePipeline)
+                    encoder.setRenderPipelineState(fadePass)
                     encoder.setBlendColor(red: fade, green: fade, blue: fade, alpha: fade)
                     encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
                 }

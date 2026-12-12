@@ -18,6 +18,10 @@ final class FlockAccentPipelines: @unchecked Sendable {
         let draw: MTLRenderPipelineState
         let sprite: MTLRenderPipelineState
         let tone: MTLRenderPipelineState
+        /// The scene's fade that clears its alpha, for the first frame with the accents after
+        /// frames without: the plain pipelines leave 1 a particle in the alpha of the trails
+        /// the scene keeps, which the accents' tone pass would read as accent light.
+        let fade: MTLRenderPipelineState
         /// Nil where the particles aren't drawn in tiles.
         let tiles: LineTiles.Accented?
     }
@@ -116,6 +120,7 @@ final class FlockAccentPipelines: @unchecked Sendable {
         let lit = try FlockPipelines.lit(in: library, device: device)
         return Built(
             draw: lit.draw, sprite: lit.sprite, tone: lit.tone,
+            fade: try FlockPipelines.fade(in: library, device: device, clearsAlpha: true),
             tiles: tiles ? try LineTiles.Accented(device: device, library: library) : nil)
     }
 }

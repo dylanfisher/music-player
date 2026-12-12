@@ -606,6 +606,36 @@ import Testing
         #expect(!before.contains { $0 > cap + 1e-3 })
     }
 
+    /// With Trails on, the trail a run kept while it drew without the accents, at headroom 1,
+    /// isn't read as accent light once the headroom is 8: the first frame with the accents is
+    /// the frame of a run that had them all along, to the bit. Read as accent light, the plain
+    /// pipelines' alpha brightened the kept flock's brightest pixels by up to 0.19.
+    @Test func aTrailKeptWithoutTheAccentsIsNoAccent() async throws {
+        try await FlockPipelines.accentsBuilt()
+        func run(from first: Float) throws -> [Float] {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 16384)
+            renderer.tuning[.director] = 0
+            renderer.tuning.silenceSwarm()
+            renderer.tuning[.trails] = 1
+            let target = try renderer.makeTarget(width: 240, height: 160)
+            for frame in 0..<20 {
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeFrame(
+                    into: target, features: FlockRendererTests.loud, dt: 1.0 / 60,
+                    headroom: frame < 19 ? first : 8, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            return try renderer.pixels(of: target)
+        }
+        let switched = try run(from: 1)
+        let throughout = try run(from: 8)
+        #expect(throughout.contains { $0 > 1.5 }, "no pixel well past the knee")
+        let moved = zip(switched, throughout).map { abs($0 - $1) }.max() ?? .nan
+        #expect(moved == 0, "the first frame with the accents moved a pixel by \(moved)")
+    }
+
     /// Sets every `every`th particle's hit (the lights' alpha) to a whole one, the rest to
     /// none (none at all for 0), on `commands`.
     static func strike(_ renderer: FlockRenderer, every: Int, on commands: MTLCommandBuffer)

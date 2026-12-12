@@ -118,7 +118,7 @@ final class FlockPipelines: @unchecked Sendable {
         }
 
         (drawPipeline, spritePipeline, tonePipeline) = try Self.lit(in: library, device: device)
-        fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
+        fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         var mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState] = [:]
         // Each variant and its mingle twin, compiled together here, so a mingle's start
@@ -192,11 +192,22 @@ final class FlockPipelines: @unchecked Sendable {
         )
     }
 
+    /// The pass that fades the scene a frame keeps, in `library`; with `clearsAlpha`, one that
+    /// sets the scene's alpha to 0 as well.
+    static func fade(in library: MTLLibrary, device: MTLDevice, clearsAlpha: Bool = false) throws
+        -> MTLRenderPipelineState
+    {
+        try pipeline(
+            "screenVertex", "fadeFragment", blend: .blendColor, in: library, device: device,
+            clearsAlpha: clearsAlpha)
+    }
+
     /// The render pipeline of `vertex` and `fragment` in `library`. `blend`: what the
     /// destination is multiplied by before the fragment is added; nil to replace it.
+    /// `clearsAlpha`: with a blend, writes 0 to the alpha.
     static func pipeline(
         _ vertex: String, _ fragment: String, blend: MTLBlendFactor?, in library: MTLLibrary,
-        device: MTLDevice
+        device: MTLDevice, clearsAlpha: Bool = false
     ) throws -> MTLRenderPipelineState {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = try FlockRenderer.function(vertex, in: library)
@@ -208,9 +219,9 @@ final class FlockPipelines: @unchecked Sendable {
             color.rgbBlendOperation = .add
             color.alphaBlendOperation = .add
             color.sourceRGBBlendFactor = .one
-            color.sourceAlphaBlendFactor = .one
+            color.sourceAlphaBlendFactor = clearsAlpha ? .zero : .one
             color.destinationRGBBlendFactor = blend
-            color.destinationAlphaBlendFactor = blend
+            color.destinationAlphaBlendFactor = clearsAlpha ? .zero : blend
         }
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
