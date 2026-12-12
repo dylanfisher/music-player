@@ -11,6 +11,20 @@ private let logger = moduleLogger()
 /// slime are per-cell kernels over the density the splat already made, and the species cost
 /// four more sums a cell in the splat, an atlas of their own, and a per-cell kernel over it.
 final class SwarmGrid {
+    /// The grid's two compute pipelines, compiled with the rest in `FlockPipelines`, off the
+    /// main actor. Metal compute pipeline states are immutable once created.
+    struct Pipelines: @unchecked Sendable {
+        let wave: MTLComputePipelineState
+        let speciesField: MTLComputePipelineState
+
+        init(device: MTLDevice, library: MTLLibrary) throws {
+            wave = try device.makeComputePipelineState(
+                function: try FlockRenderer.function("swarmField", in: library))
+            speciesField = try device.makeComputePipelineState(
+                function: try FlockRenderer.function("speciesField", in: library))
+        }
+    }
+
     private let device: MTLDevice
     private let wavePipeline: MTLComputePipelineState
     private let speciesFieldPipeline: MTLComputePipelineState
@@ -27,12 +41,10 @@ final class SwarmGrid {
     /// the effects were off.
     private(set) var isClear = true
 
-    init(device: MTLDevice, library: MTLLibrary) throws {
+    init(device: MTLDevice, pipelines: Pipelines) throws {
         self.device = device
-        wavePipeline = try device.makeComputePipelineState(
-            function: try FlockRenderer.function("swarmField", in: library))
-        speciesFieldPipeline = try device.makeComputePipelineState(
-            function: try FlockRenderer.function("speciesField", in: library))
+        wavePipeline = pipelines.wave
+        speciesFieldPipeline = pipelines.speciesField
         guard
             let densest = device.makeBuffer(
                 length: MemoryLayout<UInt32>.size, options: .storageModeShared)

@@ -39,36 +39,108 @@ final class FlockPipelines: @unchecked Sendable {
     let seedPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
+    let swarm: SwarmGrid.Pipelines
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
-    /// `lock` guards `byDevice`, the cache's only mutable state.
-    private final class Cache: @unchecked Sendable {
-        private let lock = NSLock()
-        private var byDevice: [UInt64: FlockPipelines] = [:]
+    /// One set of pipelines a device, by its registry ID, made by `make`. `built(_:)` compiles
+    /// on a queue of its own, once a device however many wait; `get(_:)` compiles on the
+    /// caller's thread. A compile that fails keeps nothing, so the next asks again.
+    ///
+    /// `lock` guards `byDevice`, the cache's only mutable state; `make` is immutable.
+    final class Cache: @unchecked Sendable {
+        private enum Entry {
+            /// With the callers waiting on `built(_:)`.
+            case building([CheckedContinuation<FlockPipelines, Error>])
+            case built(FlockPipelines)
+        }
 
+        private let make: @Sendable (MTLDevice) throws -> FlockPipelines
+        private let lock = NSLock()
+        private var byDevice: [UInt64: Entry] = [:]
+
+        init(make: @escaping @Sendable (MTLDevice) throws -> FlockPipelines) {
+            self.make = make
+        }
+
+        /// The device's pipelines, compiled here if there are none yet. While `built(_:)`
+        /// compiles them this compiles its own and keeps neither: the queue's keeps its result.
         func get(_ device: MTLDevice) throws -> FlockPipelines {
             let key = device.registryID
-            lock.lock()
-            if let cached = byDevice[key] {
-                lock.unlock()
-                return cached
+            if case .built(let cached) = lock.withLock({ byDevice[key] }) { return cached }
+            let built = try make(device)
+            return lock.withLock {
+                switch byDevice[key] {
+                case .built(let existing): return existing
+                case .building: return built
+                case nil:
+                    byDevice[key] = .built(built)
+                    return built
+                }
             }
-            lock.unlock()
-            let built = try FlockPipelines(device: device)
-            lock.lock()
-            defer { lock.unlock() }
-            if let existing = byDevice[key] { return existing }
-            byDevice[key] = built
-            return built
+        }
+
+        /// The device's pipelines, compiled off the caller's thread if no one has.
+        func built(_ device: MTLDevice) async throws -> FlockPipelines {
+            let key = device.registryID
+            return try await withCheckedThrowingContinuation { waiting in
+                let now: FlockPipelines? = lock.withLock {
+                    switch byDevice[key] {
+                    case .built(let built): return built
+                    case .building(let waiters):
+                        byDevice[key] = .building(waiters + [waiting])
+                        return nil
+                    case nil:
+                        byDevice[key] = .building([waiting])
+                        start(device)
+                        return nil
+                    }
+                }
+                if let now { waiting.resume(returning: now) }
+            }
+        }
+
+        /// How many callers wait on the device's compile, for the tests.
+        func waiting(_ device: MTLDevice) -> Int {
+            lock.withLock {
+                guard case .building(let waiters) = byDevice[device.registryID] else { return 0 }
+                return waiters.count
+            }
+        }
+
+        /// Compiles on a queue of its own, off the caller's thread. Called with `lock` held.
+        private func start(_ device: MTLDevice) {
+            DispatchQueue.global(qos: .userInitiated).async { [self] in
+                let made = Result { try make(device) }
+                let key = device.registryID
+                let waiters: [CheckedContinuation<FlockPipelines, Error>] = lock.withLock {
+                    guard case .building(let waiters) = byDevice[key] else {
+                        preconditionFailure("the flock's pipelines compiled twice")
+                    }
+                    // A failure keeps nothing: its waiters get the error, and the next asks again.
+                    switch made {
+                    case .success(let built): byDevice[key] = .built(built)
+                    case .failure: byDevice[key] = nil
+                    }
+                    return waiters
+                }
+                for waiter in waiters { waiter.resume(with: made) }
+            }
         }
     }
 
-    private static let cache = Cache()
+    private static let cache = Cache(make: FlockPipelines.init(device:))
 
-    /// Returns the compiled pipelines for `device`, compiling once per device registry ID.
+    /// Returns the compiled pipelines for `device`, compiling once per device registry ID, on
+    /// the caller's thread: for tests and tools. The window takes `built(for:)`'s.
     static func forDevice(_ device: MTLDevice) throws -> FlockPipelines {
         try cache.get(device)
+    }
+
+    /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
+    /// actor never waits on the 58 compiles (the 2015 MacBook Pro's take 33 s).
+    static func built(for device: MTLDevice) async throws -> FlockPipelines {
+        try await cache.built(device)
     }
 
     /// Logs a line-tile setup failure and returns the fallback status message.
@@ -157,6 +229,7 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("seedParticles"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
+        swarm = try SwarmGrid.Pipelines(device: device, library: library)
 
         var particleTiles: LineTiles.Pipelines?
         var trailTiles: LineTiles.Pipelines?

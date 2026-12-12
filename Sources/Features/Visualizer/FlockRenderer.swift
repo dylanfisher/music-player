@@ -282,8 +282,8 @@ final class FlockRenderer {
     /// The device tier's count (`ParticleTier`).
     static func particleCount(for device: MTLDevice) -> Int { ParticleTier.count(for: device) }
 
-    /// Compiles (or reuses cached) shaders, or takes `pipelines`, and seeds `particleCount`
-    /// particles, the same ones every time.
+    /// Takes `pipelines`, as the window does, or `FlockPipelines.forDevice`'s (tests and tools),
+    /// and seeds `particleCount` particles, the same ones every time.
     init(device: MTLDevice, particleCount: Int, pipelines: FlockPipelines? = nil) throws {
         self.device = device
         capacity = particleCount
@@ -323,7 +323,7 @@ final class FlockRenderer {
         }
         occupancyCount = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         whiteCount = try WhiteCount(device: device)
-        swarmGrid = try SwarmGrid(device: device, library: pipelines.library)
+        swarmGrid = try SwarmGrid(device: device, pipelines: pipelines.swarm)
         let side = Self.gridCells * Self.atlasColumns
         let atlasDescriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: Self.pixelFormat, width: side, height: side, mipmapped: false)

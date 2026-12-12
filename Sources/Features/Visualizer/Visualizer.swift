@@ -86,9 +86,11 @@ public final class Visualizer {
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }
         }
-        made.view?.togglePanel = { [weak self] in self?.toggleTuning() }
-        made.view?.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
-        made.view?.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
+        made.attached = { [weak self] view in
+            view.togglePanel = { [weak self] in self?.toggleTuning() }
+            view.frameDrawn = { [weak self] now in self?.panel?.frameDrawn(now) }
+            view.panelShown = { [weak self] in self?.panel?.window?.isVisible == true }
+        }
         controller = made
         tuning.changed()
         made.showWindow(nil)

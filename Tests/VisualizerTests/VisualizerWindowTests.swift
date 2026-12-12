@@ -5,16 +5,25 @@ import Testing
 @testable import Visualizer
 
 @MainActor @Suite struct VisualizerWindowTests {
-    @Test func theWindowTapsWhileOpenAndReleasesEverythingOnClose() throws {
+    /// Shows the visualizer and waits for its flock to attach, which it does once the
+    /// pipelines have compiled off the main actor (ADR 0284).
+    private func shown(_ visualizer: Visualizer) async throws -> NSWindow {
+        visualizer.show()
+        let window = try #require(visualizer.window)
+        await (window.windowController as? VisualizerWindow)?.opening?.value
+        return window
+    }
+
+    @Test func theWindowTapsWhileOpenAndReleasesEverythingOnClose() async throws {
         let output = StandInAudio()
         let visualizer = Visualizer(
             playedAudio: { output }, track: { nil }, savedTuning: SavedTuning(),
             saveTuning: { _ in },
             settings: nil)
         weak var view: VisualizerView?
+        _ = try await shown(visualizer)
         // The pool lets go of what the window's getters handed back autoreleased.
         try autoreleasepool {
-            visualizer.show()
             let window = try #require(visualizer.window)
             #expect(output.taps == [true])
             view = window.contentView as? VisualizerView
@@ -26,11 +35,17 @@ import Testing
         // AppKit lets go of a closed window's views on a later turn of the run loop. The view
         // holds the only reference to the renderer, so that frees the GPU's resources too.
         // Turns of the run loop until it has, 0.2 s at most.
-        let deadline = Date(timeIntervalSinceNow: 0.2)
-        while view != nil && Date() < deadline {
+        Self.turnRunLoop(seconds: 0.2) { view != nil }
+        #expect(view == nil)
+    }
+
+    /// Turns the run loop while `going` holds, `seconds` at most. Not async, as
+    /// `RunLoop.run(until:)` must not be.
+    private static func turnRunLoop(seconds: Double, while going: () -> Bool) {
+        let deadline = Date(timeIntervalSinceNow: seconds)
+        while going() && Date() < deadline {
             RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.01))
         }
-        #expect(view == nil)
     }
 
     @Test func aNewWindowStartsUnpausedAndShowingTheTunedValues() throws {
@@ -63,13 +78,12 @@ import Testing
         #expect(key("U", [.shift]) == .unmark)
     }
 
-    @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() throws {
+    @Test func holdingDEndsWhenTheViewLosesFocusOrTheWindowOrAppResigns() async throws {
         let visualizer = Visualizer(
             playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
             settings: nil)
-        visualizer.show()
+        let window = try await shown(visualizer)
         defer { visualizer.window?.close() }
-        let window = try #require(visualizer.window)
         let view = try #require(visualizer.window?.contentView as? VisualizerView)
         let tuning = visualizer.tuning
         tuning.showsDefaults = true
@@ -97,13 +111,12 @@ import Testing
 
     /// The view sizes its drawables itself, under the frames' drawable lock (ADR 0278): they
     /// follow the window's size in pixels.
-    @Test func theDrawablesFollowTheWindowsSize() throws {
+    @Test func theDrawablesFollowTheWindowsSize() async throws {
         let visualizer = Visualizer(
             playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
             settings: nil)
-        visualizer.show()
+        let window = try await shown(visualizer)
         defer { visualizer.window?.close() }
-        let window = try #require(visualizer.window)
         let view = try #require(window.contentView as? VisualizerView)
         for size in [NSSize(width: 400, height: 300), NSSize(width: 640, height: 360)] {
             window.setContentSize(size)
@@ -122,6 +135,7 @@ import Testing
             tuning: TuningPanelModel(overriding: TuningValues()), displayLinks: displays.make)
         controller.showWindow(nil)
         defer { controller.window?.close() }
+        await controller.opening?.value
         let view = try #require(controller.window?.contentView as? VisualizerView)
         var frames = 0
         let drawn = Arrival()
@@ -149,6 +163,83 @@ import Testing
         #expect(Array(link.calls.dropFirst(before)) == [.stop, .start])
         #expect(link.isRunning)
         #expect(link.tick != nil)
+    }
+
+    /// The window comes back while its pipelines compile, with the preparing line where the
+    /// flock will be, and attaches the flock once they're ready (ADR 0284).
+    @Test func theWindowShowsAtOnceAndAttachesTheFlockWhenItsPipelinesAreReady() async throws {
+        let gate = GatedPipelines()
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), pipelines: gate.source)
+        var attached: VisualizerView?
+        controller.attached = { attached = $0 }
+        controller.showWindow(nil)
+        defer { controller.window?.close() }
+        #expect(controller.view == nil)
+        #expect(Self.line(in: controller.window) == VisualizerWindow.preparing)
+        gate.finish(.success(try await FlockPipelines.built(for: FlockRenderer.systemDevice())))
+        await controller.opening?.value
+        let view = try #require(controller.view)
+        #expect(controller.window?.contentView === view)
+        #expect(attached === view)
+        #expect(controller.window?.firstResponder === view)
+    }
+
+    /// A window closed while its pipelines compile drops them when they come.
+    @Test func closingWhileThePipelinesCompileDropsThem() async throws {
+        let gate = GatedPipelines()
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), pipelines: gate.source)
+        var attached = false
+        controller.attached = { _ in attached = true }
+        controller.showWindow(nil)
+        controller.window?.close()
+        gate.finish(.success(try await FlockPipelines.built(for: FlockRenderer.systemDevice())))
+        await controller.opening?.value
+        #expect(controller.view == nil)
+        #expect(!attached)
+        #expect(controller.window?.contentView == nil)
+    }
+
+    /// Pipelines that don't compile leave the error where the flock would be.
+    @Test func aCompileErrorShowsInTheWindow() async throws {
+        let gate = GatedPipelines()
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), pipelines: gate.source)
+        controller.showWindow(nil)
+        defer { controller.window?.close() }
+        gate.finish(.failure(VisualizerError(description: "The shaders didn't compile.")))
+        await controller.opening?.value
+        #expect(controller.view == nil)
+        #expect(Self.line(in: controller.window) == "The shaders didn't compile.")
+    }
+
+    /// A second ask while a device's pipelines compile waits for that compile, so opening the
+    /// window again meanwhile starts no second one.
+    @Test func aSecondAskWhileThePipelinesCompileWaitsForTheFirst() async throws {
+        let device = try FlockRenderer.systemDevice()
+        let compiles = Count()
+        let release = DispatchSemaphore(value: 0)
+        let cache = FlockPipelines.Cache { device in
+            compiles.add()
+            release.wait()
+            return try FlockPipelines.forDevice(device)
+        }
+        async let first = cache.built(device)
+        async let second = cache.built(device)
+        while cache.waiting(device) < 2 { await Task.yield() }
+        release.signal()
+        let (one, two) = try await (first, second)
+        #expect(one === two)
+        #expect(compiles.value == 1)
+    }
+
+    /// The text of the line shown in the window in place of the flock.
+    private static func line(in window: NSWindow?) -> String? {
+        (window?.contentView?.subviews.first as? NSTextField)?.stringValue
     }
 
     /// The panel opens beside the visualizer, fits a 1440 by 900 screen, and closes again.
@@ -208,6 +299,43 @@ import Testing
         visualizer.toggleTuning()
         visualizer.window?.close()
     }
+}
+
+/// A pipeline source that finishes only when the test calls `finish`.
+final class GatedPipelines: @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: CheckedContinuation<FlockPipelines, Error>?
+    private var result: Result<FlockPipelines, Error>?
+
+    var source: FlockPipelineSource { { _ in try await self.next() } }
+
+    func finish(_ result: Result<FlockPipelines, Error>) {
+        let waiter = lock.withLock {
+            self.result = result
+            defer { waiting = nil }
+            return waiting
+        }
+        waiter?.resume(with: result)
+    }
+
+    private func next() async throws -> FlockPipelines {
+        try await withCheckedThrowingContinuation { waiter in
+            let now = lock.withLock {
+                if result == nil { waiting = waiter }
+                return result
+            }
+            if let now { waiter.resume(with: now) }
+        }
+    }
+}
+
+/// A count that any thread may add to.
+final class Count: @unchecked Sendable {
+    private let lock = NSLock()
+    private var added = 0
+
+    var value: Int { lock.withLock { added } }
+    func add() { lock.withLock { added += 1 } }
 }
 
 /// Displays all asleep until `isActive`, and the link made once one is.
