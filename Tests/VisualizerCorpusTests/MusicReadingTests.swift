@@ -1,0 +1,228 @@
+import CoreGraphics
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import VisualizerCorpus
+
+/// Apple's Music Understanding (99v0c2, ADR 0274): its recorded results read back, compared
+/// with a hand-built deep map, summed up in the report's section, drawn on the sheet, and one
+/// run of the framework on a generated track on macOS 27.
+struct MusicReadingTests {
+    /// Results recorded on mbp2021 from a generated click track, trimmed by hand.
+    static let fixture = CorpusPaths.fixtures.appendingPathComponent(
+        "music-understanding.json", isDirectory: false)
+
+    static func reading() throws -> MusicReading {
+        try MusicReading.decode(Data(contentsOf: fixture))
+    }
+
+    static let facts = MusicReading.RunFacts(
+        durationSeconds: 60, wallSeconds: 3, cpuSeconds: 1.5, system: "Version 27.2",
+        machine: "MacBookPro18,2")
+
+    /// A reading at 120 BPM over 60 s, its bars every 2 s from `barStart`, its sections
+    /// starting at `sections`, its vocals over `vocal`.
+    static func reading(
+        bpm: Double = 120, barStart: Double = 0, sections: [Double], vocal: [MusicReading.Span]
+    ) -> MusicReading {
+        let beat = 60 / bpm
+        let beats = stride(from: barStart.truncatingRemainder(dividingBy: beat), to: 60, by: beat)
+            .map { $0 }
+        let starts = sections + [60]
+        return MusicReading(
+            beats: beats, bars: stride(from: barStart, to: 60, by: 4 * beat).map { $0 },
+            beatsPerMinute: bpm,
+            sections: zip(starts, starts.dropFirst()).map { MusicReading.Span(start: $0, end: $1) },
+            segments: [], phrases: [], keys: [], pace: [],
+            instruments: [
+                MusicReading.Instrument(name: MusicReading.vocal, ranges: vocal, activity: []),
+                MusicReading.Instrument(
+                    name: MusicReading.drum, ranges: [.init(start: 0, end: 30)], activity: []),
+            ], integratedLUFS: -9)
+    }
+
+    /// The deep map's: 120 BPM, bars of four from 0 s, sections at 0, 20 and 40 s.
+    static var map: SongMap {
+        let sections = [0.0, 20, 40].map {
+            SongSection(
+                startSeconds: $0, endSeconds: $0 + 20, kind: .main, intensity: 0.5, rise: 0.5)
+        }
+        return DirectorSurveyTests.map(
+            duration: 60, [(0, .main, 0.5)],
+            deep: DirectorSurveyTests.deep([], sections: sections))
+    }
+
+    /// The same grid at the same phase: every beat hit, every bar on our downbeat; a boundary
+    /// a bar off is a hit, three bars off isn't; marks count against each source.
+    @Test func theSameGridAgreesAndBoundariesHitWithinABar() {
+        let comparison = MusicComparison.make(
+            id: "t", reading: Self.reading(sections: [0, 21.5, 46], vocal: []), facts: Self.facts,
+            map: Self.map, marks: [20.5, 46.5, 10], sounds: nil)
+        #expect(comparison.deepBPM == 120)
+        #expect(comparison.ratio == 1)
+        #expect(comparison.beatHits == 1)
+        #expect(comparison.barRatio == 1)
+        #expect(comparison.barsOnBeat == 1)
+        #expect(comparison.downbeatAgreement == 1)
+        #expect(comparison.commonOffset == 0)
+        #expect(comparison.barSeconds == 2)
+        #expect(comparison.theirBoundaries == [21.5, 46])
+        #expect(comparison.ourBoundaries == [20, 40])
+        #expect(comparison.theirsHit == 1)
+        #expect(comparison.oursHit == 1)
+        #expect(comparison.marksNearTheirs == 2)
+        #expect(comparison.marksNearOurs == 1)
+        #expect(comparison.beatOffset == 0)
+        #expect(abs(comparison.chanceNearTheirs - 8.0 / 60) < 1e-9)
+        #expect(MusicComparison.coverage([1, 2], within: 2, duration: 10) == 0.4)
+        #expect(comparison.instrumentShares[MusicReading.drum] == 0.5)
+    }
+
+    /// Double the tempo still hits every beat; bars started on our third beat are on a beat,
+    /// none on the downbeat, offset 2.
+    @Test func doubleTimeAndAShiftedDownbeatAreNamed() {
+        let double = MusicComparison.make(
+            id: "t", reading: Self.reading(bpm: 240, sections: [0], vocal: []),
+            facts: Self.facts, map: Self.map, marks: [], sounds: nil)
+        #expect(double.ratio.flatMap(MusicComparison.ratioName) == "2")
+        #expect(double.beatHits == 1)
+        let shifted = MusicComparison.make(
+            id: "t", reading: Self.reading(barStart: 1, sections: [0], vocal: []),
+            facts: Self.facts, map: Self.map, marks: [], sounds: nil)
+        #expect(shifted.barsOnBeat == 1)
+        #expect(shifted.downbeatAgreement == 0)
+        #expect(shifted.commonOffset == 2)
+        #expect(MusicComparison.ratioName(1.3) == nil)
+        #expect(MusicComparison.ratioName(0.67) == "2/3")
+    }
+
+    /// Of the seconds `SoundAnalysis` hears a voice in, the share inside a vocal range.
+    @Test func theVoiceIsComparedSecondBySecond() throws {
+        let windows = SoundScoresTests.windows(11) { start, label in
+            label == "singing" && start < 4 ? 0.9 : 0
+        }
+        let sounds = try SoundScores.make(
+            windows, durationSeconds: 10, labels: SoundScoresTests.labels,
+            windowSeconds: 3, hopSeconds: 1)
+        // Window n is centered on second n + 1, so seconds 0 to 4 hear the voice.
+        let (share, both) = MusicComparison.voice(
+            sounds, vocal: [MusicReading.Span(start: 2, end: 8)])
+        #expect(share == 0.5)
+        #expect(both == 3.0 / 5)
+    }
+
+    /// The section replaces only itself: what comes before it, and a section after it, stay.
+    @Test func theReportsSectionReplacesOnlyItself() {
+        let section = MusicReport.section(
+            [
+                MusicComparison.make(
+                    id: "01-a", reading: Self.reading(sections: [0, 20], vocal: []),
+                    facts: Self.facts, map: Self.map, marks: [], sounds: nil)
+            ], missing: ["02-b"], commit: "abc")
+        #expect(section.hasPrefix(MusicReport.heading))
+        #expect(section.contains("| 01-a | 138.0 | 120.0 | 120.0 | 1 | 100% |"), "\(section)")
+        #expect(section.contains("No results for: 02-b."))
+        let sounds = "# Report\n\n## SoundAnalysis\n\n### by hand\n\nkept\n"
+        let merged = MusicReport.merge(section, into: sounds)
+        #expect(merged.hasPrefix(sounds + "\n" + MusicReport.heading))
+        #expect(MusicReport.extract(from: merged) == section)
+        let again = MusicReport.merge(
+            "\(MusicReport.heading)\n\nnew\n", into: merged + "\n## After\n\nstays\n")
+        #expect(again == sounds + "\n\(MusicReport.heading)\n\nnew\n\n## After\n\nstays\n")
+        #expect(MusicReport.extract(from: sounds) == nil)
+    }
+
+    /// The recorded JSON reads as seconds: a 120 BPM grid from 9 ms, a range for bass and drum
+    /// but none for the vocal, an A minor key; the summary says so.
+    @Test func theRecordedResultsRead() throws {
+        let reading = try Self.reading()
+        #expect(reading.beats.count == 6)
+        #expect(abs(reading.beats[0] - 410.0 / 44_100) < 1e-9)
+        #expect(abs(reading.bars[1] - 88_191.0 / 44_100) < 1e-9)
+        #expect(abs((reading.beatsPerMinute ?? 0) - 120.14) < 0.01)
+        #expect(reading.gridBPM(leastBeats: 16) == nil)
+        #expect(abs((reading.medianBarSeconds ?? 0) - 2) < 0.01)
+        #expect(reading.sections.count == 1)
+        #expect(abs(reading.sections[0].end - 8) < 0.01)
+        #expect(reading.keys.map(\.name) == ["a minor"])
+        #expect(reading.pace.map(\.value) == [30.02])
+        #expect(reading.instruments.map(\.name) == MusicReading.instrumentOrder)
+        #expect(reading.instrument(MusicReading.vocal)?.ranges == [])
+        #expect(reading.instrument(MusicReading.drum)?.activity.count == 3)
+        let shares = reading.instrumentShares(durationSeconds: 8)
+        #expect(shares[MusicReading.bass] == 1)
+        #expect(abs((shares[MusicReading.drum] ?? 0) - 0.95) < 1e-9)
+        let summary = reading.summary(Self.facts)
+        #expect(summary.contains("tempo 120.14 BPM, 6 beats, 3 bars"), "\(summary)")
+        #expect(summary.contains("keys: 0:00.0 a minor"), "\(summary)")
+    }
+
+    /// An analysis it gave no result for is named, its values empty; a time that isn't valid
+    /// fails the read.
+    @Test func aMissingResultIsNamedAndABadTimeFails() throws {
+        #expect(try Self.reading().missing.isEmpty)
+        var json = try #require(
+            JSONSerialization.jsonObject(with: Data(contentsOf: Self.fixture)) as? [String: Any])
+        json["key"] = nil
+        json["rhythm"] = nil
+        let reading = try MusicReading.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(reading.missing == ["rhythm", "key"])
+        #expect(reading.keys.isEmpty && reading.beats.isEmpty)
+        #expect(reading.summary(Self.facts).contains("no result for: rhythm, key"))
+        var text = try String(contentsOf: Self.fixture, encoding: .utf8)
+        text = text.replacingOccurrences(of: "\"flags\": 1", with: "\"flags\": 0")
+        #expect(throws: CorpusError.self) { try MusicReading.decode(Data(text.utf8)) }
+    }
+
+    /// The instruments' lanes: drums in the top lane where its activity is high, nothing where
+    /// it is 0 or in the lanes of instruments it doesn't name. The label is drawn at the left.
+    @Test func theSheetDrawsTheInstrumentsInLanes() throws {
+        let reading = MusicReading(
+            beats: [], bars: [], beatsPerMinute: nil, sections: [], segments: [], phrases: [],
+            keys: [], pace: [],
+            instruments: [
+                MusicReading.Instrument(
+                    name: MusicReading.drum, ranges: [],
+                    activity: [.init(seconds: 0, value: 1), .init(seconds: 4, value: 0)])
+            ], integratedLUFS: -9)
+        let context = try StillImage.context(width: 80, height: 30)
+        var canvas = ReadingCanvas(
+            context: context, imageHeight: 30, left: 0, plotWidth: 80, start: 0, end: 8)
+        canvas.height = 30
+        ReadingRow.instrumentLanes(canvas, reading)
+        let image = try #require(context.makeImage())
+        let pixels = try #require(image.dataProvider?.data as Data?)
+        func pixel(x: Int, y: Int) -> [UInt8] {
+            Array(pixels[(y * image.bytesPerRow + x * 4)..<(y * image.bytesPerRow + x * 4 + 3)])
+        }
+        #expect(pixel(x: 30, y: 4) != [0, 0, 0])
+        #expect(pixel(x: 60, y: 4) == [0, 0, 0])
+        #expect(pixel(x: 70, y: 25) == [0, 0, 0])
+    }
+
+    static var hasMusicUnderstanding: Bool {
+        if #available(macOS 27, *) { return true }
+        return false
+    }
+
+    /// The framework runs on 8 s of a generated track in a temporary folder, under 5 s, and
+    /// its JSON reads back. No real music is read.
+    @Test(.enabled(if: hasMusicUnderstanding)) func theFrameworkRunsOnAGeneratedTrack()
+        async throws
+    {
+        #if canImport(MusicUnderstanding)
+            guard #available(macOS 27, *) else { return }
+            let folder = try GeneratedTrack.folder()
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let file = try GeneratedTrack.make(rateHz: 44_100, seconds: 8, in: folder)
+            let started = Date()
+            let run = try await MusicAnalyzer.run(file)
+            #expect(Date().timeIntervalSince(started) < 5)
+            #expect(abs(run.facts.durationSeconds - 8) < 0.01)
+            let reading = try MusicReading.decode(run.json)
+            #expect(reading.beats.allSatisfy { (0...8).contains($0) })
+            #expect(reading.instruments.map(\.name).starts(with: MusicReading.instrumentOrder))
+        #endif
+    }
+}

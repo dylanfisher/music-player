@@ -68,6 +68,50 @@ enum UnderstandingRun {
         return try JSONDecoder().decode(SoundScores.self, from: Data(contentsOf: file))
     }
 
+    /// Music Understanding's files in a track's `understanding/`: its results as it encodes
+    /// them, what the run cost, and the summary.
+    static let musicResults = "music-understanding.json"
+    static let musicFacts = "music-run.json"
+    static let musicSummary = "music-summary.txt"
+
+    static func musicFolder(of id: String, results: URL) -> URL {
+        results.appendingPathComponent(id, isDirectory: true).appendingPathComponent(
+            folderName(windowSeconds: SoundClassifier.defaultWindowSeconds), isDirectory: true)
+    }
+
+    /// Writes one track's Music Understanding results, cost and summary; returns the reading.
+    @discardableResult
+    static func writeMusic(
+        _ json: Data, facts: MusicReading.RunFacts, of id: String,
+        results: URL = CorpusPaths.results
+    ) throws -> MusicReading {
+        let reading = try MusicReading.decode(json)
+        let out = musicFolder(of: id, results: results)
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        try json.write(to: out.appendingPathComponent(musicResults), options: .atomic)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(facts).write(
+            to: out.appendingPathComponent(musicFacts), options: .atomic)
+        try reading.summary(facts).write(
+            to: out.appendingPathComponent(musicSummary), atomically: true, encoding: .utf8)
+        return reading
+    }
+
+    /// The Music Understanding results a last run stored for `id`; nil before any run, and a
+    /// failure for results without their run's facts.
+    static func storedMusic(of id: String, results: URL = CorpusPaths.results) throws
+        -> (reading: MusicReading, facts: MusicReading.RunFacts)?
+    {
+        let folder = musicFolder(of: id, results: results)
+        let json = folder.appendingPathComponent(musicResults)
+        guard FileManager.default.fileExists(atPath: json.path) else { return nil }
+        let facts = try JSONDecoder().decode(
+            MusicReading.RunFacts.self,
+            from: Data(contentsOf: folder.appendingPathComponent(musicFacts)))
+        return (try MusicReading.decode(Data(contentsOf: json)), facts)
+    }
+
     /// The artist folder and the file's name, from the manifest's source path.
     static func title(of track: CorpusManifest.Track) -> String {
         let parts = track.source.split(separator: "/").map(String.init)

@@ -14,6 +14,7 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
     case badImage(String)
     case badRender(String)
     case badSoundAnalysis(String)
+    case badMusicUnderstanding(String)
 
     var description: String {
         switch self {
@@ -29,6 +30,7 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
         case .badImage(let what): "an image: \(what)"
         case .badRender(let why): "a render: \(why)"
         case .badSoundAnalysis(let why): "SoundAnalysis: \(why)"
+        case .badMusicUnderstanding(let why): "Music Understanding: \(why)"
         }
     }
 }

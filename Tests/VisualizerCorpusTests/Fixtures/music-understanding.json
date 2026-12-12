@@ -1,0 +1,386 @@
+{
+ "instrumentActivity": {
+  "activity": {
+   "bass": [
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     },
+     "value": 0.58935547
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 2205
+     },
+     "value": 0.6069336
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 4410
+     },
+     "value": 0.6274414
+    }
+   ],
+   "drum": [
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     },
+     "value": 0.44335938
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 2205
+     },
+     "value": 0.28833008
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 4410
+     },
+     "value": 0.12420654
+    }
+   ],
+   "other": [
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     },
+     "value": 0.17346191
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 2205
+     },
+     "value": 0.02734375
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 4410
+     },
+     "value": 0
+    }
+   ],
+   "vocal": [
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     },
+     "value": 0.0076026917
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 2205
+     },
+     "value": 0
+    },
+    {
+     "time": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 4410
+     },
+     "value": 0
+    }
+   ]
+  },
+  "ranges": {
+   "bass": [
+    {
+     "duration": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 352800
+     },
+     "start": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     }
+    }
+   ],
+   "drum": [
+    {
+     "duration": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 335160
+     },
+     "start": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     }
+    }
+   ]
+  }
+ },
+ "key": {
+  "ranges": [
+   {
+    "range": {
+     "duration": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 352800
+     },
+     "start": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 0
+     }
+    },
+    "value": {
+     "mode": "minor",
+     "tonic": "a"
+    }
+   }
+  ]
+ },
+ "loudness": {
+  "integrated": {
+   "time": {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 352800
+   },
+   "value": -19.387457
+  },
+  "momentary": [
+   {
+    "time": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 4410
+    },
+    "value": -13.199984
+   },
+   {
+    "time": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 8820
+    },
+    "value": -15.550529
+   }
+  ],
+  "peak": {
+   "time": {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 352800
+   },
+   "value": -0.158384
+  },
+  "shortTerm": [
+   {
+    "time": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 4410
+    },
+    "value": -13.199984
+   },
+   {
+    "time": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 8820
+    },
+    "value": -15.550529
+   }
+  ]
+ },
+ "pace": {
+  "ranges": [
+   {
+    "range": {
+     "duration": {
+      "epoch": 0,
+      "flags": 3,
+      "timescale": 44100,
+      "value": 352372
+     },
+     "start": {
+      "epoch": 0,
+      "flags": 1,
+      "timescale": 44100,
+      "value": 410
+     }
+    },
+    "value": 30.02
+   }
+  ]
+ },
+ "rhythm": {
+  "bars": [
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 410
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 88191
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 176410
+   }
+  ],
+  "beats": [
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 410
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 22105
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 44058
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 66153
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 88191
+   },
+   {
+    "epoch": 0,
+    "flags": 1,
+    "timescale": 44100,
+    "value": 110277
+   }
+  ],
+  "beatsPerMinute": 120.1396
+ },
+ "structure": {
+  "phrases": [
+   {
+    "duration": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 87781
+    },
+    "start": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 410
+    }
+   },
+   {
+    "duration": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 88219
+    },
+    "start": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 88191
+    }
+   }
+  ],
+  "sections": [
+   {
+    "duration": {
+     "epoch": 0,
+     "flags": 3,
+     "timescale": 44100,
+     "value": 352372
+    },
+    "start": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 410
+    }
+   }
+  ],
+  "segments": [
+   {
+    "duration": {
+     "epoch": 0,
+     "flags": 3,
+     "timescale": 44100,
+     "value": 352372
+    },
+    "start": {
+     "epoch": 0,
+     "flags": 1,
+     "timescale": 44100,
+     "value": 410
+    }
+   }
+  ]
+ }
+}

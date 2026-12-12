@@ -44,7 +44,8 @@ enum ReadingRun {
             trackers: try trackers(of: loaded.file, beats: loaded.cache.map.beats),
             marks: Self.marks(
                 on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: marks),
-            sounds: try UnderstandingRun.storedScores(of: track.id, results: results))
+            sounds: try UnderstandingRun.storedScores(of: track.id, results: results),
+            music: try UnderstandingRun.storedMusic(of: track.id, results: results)?.reading)
         try ReadingSheet.write(
             reading,
             into: results.appendingPathComponent(track.id, isDirectory: true)

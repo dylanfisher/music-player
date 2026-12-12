@@ -18,8 +18,15 @@ enum CorpusFolderCheck {
     /// The app's config file, where the app reads it.
     static func appConfig() throws -> URL { try AppPaths.standard().configFile }
 
-    /// The fences from the config file at `config`, Caches and the repository.
+    /// The fences from the config file at `config`, Caches and the repository. With no file at
+    /// `config`, as on a Mac where the app has never run, the app watches no folder and has no
+    /// sync folder, so only Caches and the repository.
     static func fences(config: URL) throws -> [Fence] {
+        guard FileManager.default.fileExists(atPath: config.path) else {
+            return try [
+                cachesFence(), Fence(path: CorpusPaths.repository.path, role: "repository"),
+            ]
+        }
         let object: Any
         do {
             object = try JSONSerialization.jsonObject(
@@ -35,11 +42,15 @@ enum CorpusFolderCheck {
         if let sync = try decoded(SyncFolder.self, settings.syncFolder.key, in: root) {
             fences.append(fence(path: sync.path, share: sync.share, role: "sync folder"))
         }
-        let caches = try FileManager.default.url(
-            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
-        fences.append(Fence(path: caches.path, role: "Caches folder"))
+        fences.append(try cachesFence())
         fences.append(Fence(path: CorpusPaths.repository.path, role: "repository"))
         return fences
+    }
+
+    private static func cachesFence() throws -> Fence {
+        let caches = try FileManager.default.url(
+            for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: false)
+        return Fence(path: caches.path, role: "Caches folder")
     }
 
     /// Throws `folderInside` for the first fence `folder` is inside, and returns the fences.

@@ -18,6 +18,8 @@ struct ReadingTrack {
     var marks: [Double]
     /// `SoundAnalysis`'s labels a second, from the last understanding run (99v0c3).
     var sounds: SoundScores? = nil
+    /// Music Understanding's results, from the last run on macOS 27 (99v0c2).
+    var music: MusicReading? = nil
 
     var durationSeconds: Double { spectrogram.durationSeconds }
 

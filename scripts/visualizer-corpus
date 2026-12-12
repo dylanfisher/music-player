@@ -44,7 +44,11 @@
 #   ./scripts/visualizer-corpus understanding [id...]
 #                                                SoundAnalysis's labels a second over each
 #                                                track, read only, in <id>/understanding/ and
-#                                                understanding.md (99v0c3); then the reading,
+#                                                understanding.md (99v0c3); on macOS 27 Apple's
+#                                                Music Understanding too, and its results, from
+#                                                this run or one brought back from mbp2021,
+#                                                against the deep map in its own section of
+#                                                understanding.md (99v0c2); then the reading,
 #                                                which draws them under the deep map's rows
 #   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
 #                                                the next track's, in .build/visualizer-corpus/lane/
@@ -54,6 +58,7 @@
 #                                                .build/remote/<host>/visualizer-corpus/; never music
 # The GPU runs take the GPU lock. VISUALIZER_CORPUS_OUT, VISUALIZER_CORPUS_SEED=second,
 # VISUALIZER_CORPUS_WINDOW (the understanding's window, 3 s by default, another beside it),
+# VISUALIZER_CORPUS_SOURCES (some of sounds, music and compare, for the understanding),
 # VISUALIZER_CORPUS_MOMENTS, VISUALIZER_CORPUS_LOOKS=own (with it, only the moments' bursts,
 # stretches and windows; the looks the render's own) and VISUALIZER_CORPUS_SECONDS pass
 # through: a before and after pair

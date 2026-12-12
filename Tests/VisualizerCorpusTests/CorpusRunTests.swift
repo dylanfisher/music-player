@@ -22,7 +22,11 @@ import Testing
 ///   `director-survey.md` and each track's `survey/`.
 /// - `understanding`: `SoundAnalysis`'s labels a second over each track's copy (99v0c3), read
 ///   only, one track at a time so each is timed alone, in each track's `understanding/` and
-///   `understanding.md`; `VISUALIZER_CORPUS_WINDOW` another window than 3 s, beside them.
+///   `understanding.md`; `VISUALIZER_CORPUS_WINDOW` another window than 3 s, beside them. On
+///   macOS 27, Apple's Music Understanding over each copy too, its results beside the labels;
+///   then its results, from this run or an earlier one, against the deep map, in its own
+///   section of `understanding.md` (99v0c2). `VISUALIZER_CORPUS_SOURCES` names some of
+///   `sounds`, `music` and `compare`, comma-separated, to do only those.
 /// - `lane`: each track's cached features, map and identity, and the next track's, in
 ///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
 ///
@@ -37,7 +41,7 @@ struct CorpusRunTests {
     }
     static let results = CorpusPaths.results
 
-    @Test func runTheCorpus() throws {
+    @Test func runTheCorpus() async throws {
         let mode = try #require(Self.environment["VISUALIZER_CORPUS"])
         let manifest = try CorpusManifest.load()
         let tracks = try manifest.tracks(
@@ -54,7 +58,7 @@ struct CorpusRunTests {
         case "reading": try reading(manifest, tracks)
         case "lane": try lane(manifest, tracks)
         case "survey": try survey(tracks)
-        case "understanding": try understanding(tracks)
+        case "understanding": try await understanding(manifest, tracks)
         default:
             Issue.record(
                 "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey or understanding, not \(mode)"
@@ -136,30 +140,119 @@ struct CorpusRunTests {
                 Self.results.appendingPathComponent("director-survey.md").path))
     }
 
+    static let understandingSources = ["sounds", "music", "compare"]
+
     /// `SoundAnalysis`'s labels over `tracks`, a track at a time, in each track's
-    /// `understanding/` and `understanding.md`, or with another window beside them.
-    func understanding(_ tracks: [CorpusManifest.Track]) throws {
+    /// `understanding/` and `understanding.md`, or with another window beside them; then Music
+    /// Understanding's results and their comparison with the deep map, at the default window.
+    func understanding(_ manifest: CorpusManifest, _ tracks: [CorpusManifest.Track]) async throws {
+        let sources =
+            Self.environment["VISUALIZER_CORPUS_SOURCES"].map {
+                $0.split(separator: ",").map(String.init)
+            } ?? Self.understandingSources
+        for source in sources where !Self.understandingSources.contains(source) {
+            Issue.record(
+                "VISUALIZER_CORPUS_SOURCES names \(source), not one of \(Self.understandingSources)"
+            )
+            return
+        }
         let window =
             try Self.environment["VISUALIZER_CORPUS_WINDOW"].map {
                 try #require(Double($0), "VISUALIZER_CORPUS_WINDOW is seconds, not \($0)")
             } ?? SoundClassifier.defaultWindowSeconds
-        let folder = Self.folder
-        let started = Date()
-        let results = try CorpusRun.eachTrack(tracks, width: 1) {
-            try UnderstandingRun.run($0, folder: folder, windowSeconds: window)
-        }
-        let text = UnderstandingRun.report(
-            results, windowSeconds: window, wall: Date().timeIntervalSince(started),
-            commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown")
         let report = Self.results.appendingPathComponent(
             UnderstandingRun.folderName(windowSeconds: window) + ".md")
-        try text.write(to: report, atomically: true, encoding: .utf8)
-        print(text)
-        print("visualizer corpus: the understanding of \(results.count) tracks in \(report.path)")
+        if sources.contains("sounds") {
+            let folder = Self.folder
+            let started = Date()
+            let results = try CorpusRun.eachTrack(tracks, width: 1) {
+                try UnderstandingRun.run($0, folder: folder, windowSeconds: window)
+            }
+            var text = UnderstandingRun.report(
+                results, windowSeconds: window, wall: Date().timeIntervalSince(started),
+                commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown")
+            if let music = try MusicReport.extract(from: Self.existing(report)) {
+                text = MusicReport.merge(music, into: text)
+            }
+            try text.write(to: report, atomically: true, encoding: .utf8)
+            print(text)
+            print(
+                "visualizer corpus: the understanding of \(results.count) tracks in \(report.path)")
+        }
+        guard window == SoundClassifier.defaultWindowSeconds else { return }
+        if sources.contains("music") { try await music(tracks) }
+        if sources.contains("compare") { try compare(manifest, tracks, report: report) }
+    }
+
+    /// The text of `file`, empty when there is none yet.
+    static func existing(_ file: URL) throws -> String {
+        FileManager.default.fileExists(atPath: file.path)
+            ? try String(contentsOf: file, encoding: .utf8) : ""
+    }
+
+    /// Music Understanding over `tracks`, a track at a time, on macOS 27; below it, says so.
+    func music(_ tracks: [CorpusManifest.Track]) async throws {
+        guard #available(macOS 27, *) else {
+            print(
+                "visualizer corpus: Music Understanding needs macOS 27; this is "
+                    + ProcessInfo.processInfo.operatingSystemVersionString)
+            return
+        }
+        #if canImport(MusicUnderstanding)
+            for track in tracks {
+                let run = try await MusicAnalyzer.run(
+                    CorpusManifest.file(of: track, in: Self.folder))
+                let reading = try UnderstandingRun.writeMusic(
+                    run.json, facts: run.facts, of: track.id)
+                print("\(track.id): " + reading.summary(run.facts))
+            }
+        #else
+            Issue.record("built without the macOS 27 SDK, which has Music Understanding")
+        #endif
+    }
+
+    /// Each track's stored Music Understanding results against its deep map, its marks and
+    /// its sound labels, in their section of `report`.
+    func compare(_ manifest: CorpusManifest, _ tracks: [CorpusManifest.Track], report: URL)
+        throws
+    {
+        let hash = try FeatureCache.sourceHash()
+        let marks = ListeningMarks.standard
+        _ = try CorpusFolderCheck.prove(
+            marks.file.deletingLastPathComponent(),
+            outside: CorpusFolderCheck.fences(config: CorpusFolderCheck.appConfig()))
+        let made = try marks.read()
+        var comparisons: [MusicComparison] = []
+        var missing: [String] = []
+        for track in tracks {
+            guard let (reading, facts) = try UnderstandingRun.storedMusic(of: track.id) else {
+                missing.append(track.id)
+                continue
+            }
+            let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
+            comparisons.append(
+                MusicComparison.make(
+                    id: track.id, reading: reading, facts: facts, map: loaded.cache.map,
+                    marks: ReadingRun.marks(
+                        on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file,
+                        among: made),
+                    sounds: try UnderstandingRun.storedScores(of: track.id)))
+        }
+        let section = MusicReport.section(
+            comparisons, missing: missing,
+            commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown")
+        try MusicReport.merge(section, into: Self.existing(report)).write(
+            to: report, atomically: true, encoding: .utf8)
+        print(section)
+        print("visualizer corpus: Music Understanding against the deep map in \(report.path)")
     }
 
     func check() throws {
         let config = try CorpusFolderCheck.appConfig()
+        if !FileManager.default.fileExists(atPath: config.path) {
+            print(
+                "visualizer corpus: no app config at \(config.path), so no watched or sync folder")
+        }
         let fences = try CorpusFolderCheck.prove(
             Self.folder, outside: CorpusFolderCheck.fences(config: config))
         print("visualizer corpus: \(Self.folder.path) is outside each of:")

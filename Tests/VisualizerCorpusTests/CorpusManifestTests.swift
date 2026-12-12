@@ -67,5 +67,9 @@ struct CorpusManifestTests {
             try CorpusFolderCheck.prove(
                 CorpusPaths.repository.appendingPathComponent(".build/corpus"), outside: fences)
         }
+        // A Mac where the app has no config, as mbp2021: Caches and the repository only.
+        let none = try CorpusFolderCheck.fences(
+            config: home.appendingPathComponent("absent/config.json"))
+        #expect(none.map(\.role) == ["Caches folder", "repository"])
     }
 }
