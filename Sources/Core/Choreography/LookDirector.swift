@@ -116,7 +116,7 @@ package struct LookDirector {
     }
 
     /// The mingle running now, by value; nil with none.
-    package var mingleState: LookMingle.State? {
+    var mingleState: LookMingle.State? {
         guard mingles, progress < 1 else { return nil }
         return LookMingle.State(
             from: fromLook, to: look, elapsed: progress * seconds, length: seconds)

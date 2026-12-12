@@ -377,7 +377,7 @@ package enum Tune: String, CaseIterable {
         case .cometSpinSeconds: Self.number("Comet wake time", .look, 0...12, 5, "s")
 
         // The look mingle (ADR 0281).
-        case .mingleBars: Self.number("Length", .mingle, 0...32, 8, "bars")
+        case .mingleBars: Self.number("Mingle length", .mingle, 0...32, 8, "bars")
         case .mingleChurn: Self.number("Side change", .mingle, 0.25...16, 2, "bars")
         case .mingleLoose: Self.number("Loosen at the middle", .mingle, 0...1, 0.4)
         case .mingleEdge: Self.number("Switch time", .mingle, 0.01...0.5, 0.12)

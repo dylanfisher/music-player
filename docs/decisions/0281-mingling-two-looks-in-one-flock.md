@@ -58,16 +58,20 @@ to none at the ends), switch time 0.12 of a side's cycle. They reach the directo
 frame. The director leaves them fixed in this slice (rule 7): the next slice drives them.
 
 **The mingle is readable by value.** `Director.mingleState` gives the look it leaves, the look
-it goes to, and its seconds so far and in all, for the panel's look line.
+it goes to, and its seconds so far and in all, for the panel's look line; it stays inside the
+module until that line reads it.
 
 **On the GPU**, six `float4` uniforms (`mingle`, `mingleFrom`, `mingleTo`, `formFrom`,
-`formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide` (new),
-`shapeSecond`, `orbAcceleration` and `formationPull` (a scale each), and the steer function's
-body. With no mingle, a particle pays one uniform branch in the steer function and one in
-`shapeSecond`, a `float4` multiply in `formationPull`, and a multiply each in the orbs'
-attraction and spin, the flow pull, the top speed and the shape's pull, all by 1, which change
-no pixel. In a mingle it pays `mingleSide` twice (a hash, a triangle wave and a smoothstep)
-and three `mix`es. No new buffer, grid channel or pass.
+`formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide` and `orbMingle`
+(new), `shapeSecond` (a branch, and the particle's identity), `formationPull` (its weights as
+a parameter, which may be below 0), and the steer function's body. A mingle's forces are added
+as one change after the flock's, under one branch, rather than as a scale in each force: a
+scale changed the steer kernels' rounding against each other, which
+`OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds to 1e-6. With no mingle, a particle
+pays two uniform branches in the steer function and one in `shapeSecond`, and changes no
+pixel. In a mingle it pays `mingleSide` twice (a hash, a triangle wave and a smoothstep), three
+`mix`es, a second pass over the orbs (`orbMingle`: a length, an exponential and a few
+multiplies an orb) and a second `formationPull`. No new buffer, grid channel or pass.
 
 ## Consequences
 

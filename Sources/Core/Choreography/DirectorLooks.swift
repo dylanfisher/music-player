@@ -28,9 +28,8 @@ extension Director {
         (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0
-        note(
-            "look: \(looks.look.description), \(reason.rawValue)"
-                + (mingle ? String(format: ", mingling over %.0f s", seconds) : ""))
+        let mingled = mingle ? String(format: ", mingled over %.0f s", seconds) : ""
+        note("look: \(looks.look.description)\(mingled), \(reason.rawValue)")
         return true
     }
 

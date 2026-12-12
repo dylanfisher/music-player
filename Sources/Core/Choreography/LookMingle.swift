@@ -22,9 +22,9 @@ package struct LookMingle: Equatable {
         /// How long a mingle takes, in bars; 0 for none.
         package var bars: Float
         /// The bars in which a particle changes side twice.
-        package var sideBars: Float
+        var sideBars: Float
         /// How far the formations' and shapes' pulls give at the blend's middle.
-        package var loosest: Float
+        var loosest: Float
         /// How long a particle's change of side takes, as a share of its side's cycle.
         package var edge: Float
 
@@ -38,11 +38,11 @@ package struct LookMingle: Equatable {
 
     /// A running mingle, by value: the look it leaves, the look it goes to, and its seconds
     /// so far and in all.
-    package struct State: Equatable {
-        package var from: Look
-        package var to: Look
-        package var elapsed: Float
-        package var length: Float
+    struct State: Equatable {
+        var from: Look
+        var to: Look
+        var elapsed: Float
+        var length: Float
     }
 
     /// How far the blend has gone to the new look, eased, 0 to 1.
@@ -133,7 +133,7 @@ extension ShapeMix.Entry {
 /// The director's mingles (ADR 0281), apart so its step stays short.
 extension Director {
     /// The mingle running now, by value; nil with none.
-    package var mingleState: LookMingle.State? { looks.mingleState }
+    var mingleState: LookMingle.State? { looks.mingleState }
 
     /// The values the mingles run by now: the panel's.
     func mingleValues(_ base: TuningValues) -> LookMingle.Values { .panel(base) }
