@@ -273,4 +273,70 @@ import Testing
         let drawn = director.log.lines.dropFirst(lines).filter { $0.contains("cast: ") }
         #expect(drawn.count <= 1, "\(drawn)")
     }
+
+    /// A measure hovering across the calm line for a minute, its pace moving with it, draws
+    /// the cast again once, as it first leans calm, and never moves the home hue: the margin
+    /// keeps it calm till the calm falls 0.1 under the line. Fails with no margin (`was: nil`
+    /// in `TrackCast.remeasured`), and with the hue of the new character
+    /// (`hueTraits = traits` in `TrackCast.init`).
+    @Test func aMeasureHoveringAtTheLineDrawsTheCastOnce() {
+        let start = Traits(hardness: 0.1, pace: 0.4, drops: 0.1, calm: 0.5)
+        var cast = TrackCast(seed: 7, traits: start, source: .sound)
+        let hue = cast.homeHue(tonic: 2, minorness: 0)
+        var (draws, since) = (0, Float(0))
+        for index in 1...600 {
+            let wave = sin(Float(index) / 10 * 2 * .pi / 9)
+            let traits = Traits(
+                hardness: 0.1, pace: 0.4 + 0.3 * wave, drops: 0.1, calm: 0.6 + 0.08 * wave)
+            since += 0.1
+            // A short section, 8 s, so the section's limit alone would allow seven draws.
+            if let drawn = cast.remeasured(traits, since: since, section: 8) {
+                (cast, draws, since) = (drawn, draws + 1, 0)
+            }
+            #expect(cast.homeHue(tonic: 2, minorness: 0) == hue)
+        }
+        #expect(draws == 1 && cast.leans.calm, "\(draws)")
+    }
+
+    /// A cast drawn from the map stays the map's for the track: playing on without the map,
+    /// to music the sound measures calm, and back to it, draws no other. Fails with the sound
+    /// drawing a map's cast again (`source == .guess || source == .sound` gone from
+    /// `TrackCast.remeasured`).
+    @Test func aCastFromTheMapStaysTheMaps() throws {
+        var first = DirectorRecallTests.map()
+        first.deep = nil
+        var director = DirectorPhraseTests.director(first, at: 0)
+        let mapped = try #require(director.cast)
+        #expect(mapped.source == .map)
+        let lines = director.log.lines.count
+        for index in 1...400 {
+            let time = Double(index) / 10
+            _ = director.step(
+                features: DirectorTests.ambient(time), occupancy: nil, dt: 0.1,
+                base: TuningValues(), position: index % 200 < 100 ? nil : time)
+        }
+        #expect(director.cast == mapped)
+        let drawn = director.log.lines.dropFirst(lines).filter { $0.contains("cast: ") }
+        #expect(drawn.isEmpty, "\(drawn)")
+    }
+
+    /// A takeover's end by a drift, as by a gather, keeps its orbit in a cast without one.
+    /// Fails with the gather alone exempt (`reason == .gather` for `ending` in
+    /// `LookDirector.change`).
+    @Test func aTakeoversEndKeepsItsOrbit() throws {
+        let cast = try #require(
+            Self.seeds.lazy.map { TrackCast(seed: $0, traits: Self.hard, source: .sound) }
+                .first { !$0.cameras.contains(.orbit) })
+        let takeover = Look(
+            formation: .takeover, palette: cast.home, law: .director, camera: cast.cameras[0],
+            arrangement: .director, orbs: 0)
+        for seed in 0..<20 as Range<UInt32> {
+            var random = SeededRandom(seed: seed)
+            var looks = LookDirector()
+            _ = looks.hold(takeover, over: 1, random: &random)
+            let end = looks.change(
+                .drift, traits: Self.hard, fixed: nil, over: 1, cast: cast, random: &random)
+            #expect(end.camera == .orbit && end.formation != .takeover, "\(end.description)")
+        }
+    }
 }

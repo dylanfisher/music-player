@@ -188,8 +188,14 @@ again from the same seed when the director knows the track better: at the first 
 from the map, with the map's character as the character takes it beside the tags, again when
 the deep map comes (only its key changes the cast, so only the home hue moves), and without a
 map when the sound has measured a character that was a guess, and again where the measure
-comes to lean plainly calm or hard, or stops, as the one drawn from didn't. A draw changes no
-look on screen; the next change picks inside it. The log notes each draw
+comes to lean plainly calm or hard, or stops, as the one drawn from didn't. That leaning has
+a margin, as the log's calm has (`Director.calmLeaving`): a cast that leans calm or hard stops
+only 0.1 under the line, so a measure hovering at it draws the cast once; and the sound draws
+it again at most once a section. A cast drawn from the map stays the map's for the track, so
+the plan's switching off and on doesn't flip it between the map's and the sound's. A draw
+changes no look on screen; the next change picks inside it; and the home hue keeps the
+character it was first drawn with until the key arrives or changes, so a draw for the
+character alone doesn't move it. The log notes each draw
 ("cast: …, from the map") and the tuning panel shows it under the lead line. The panel's "A
 cast for each track", on by default, turns it off: off, the director picks from everything
 and the key leads to its own hue, the old picture to the bit.
@@ -203,7 +209,8 @@ and the key leads to its own hue, the old picture to the bit.
   is short, and a free look only while the free share is under the middle of its aim, since a
   cast that turns through one free look and two others gives the free looks a third of the
   time, the top of their aim. Where nothing else of the cast suits the band, the last
-  formation may come back, and with that none either, the current one stays. A cast takes a
+  formation may come back, and with that none either, the current one stays; over 200 seeds of
+  10 minutes each, of hard and of ambient music, none of 4,794 picks came to that. A cast takes a
   hard formation or palette only for a track that is plainly hard already, and a calm one only
   for one plainly calm: the character still moves after a draw, and a weight that falls to 0
   leaves a member the looks can't pick. A calm cast takes no formation that drives the flock
@@ -241,7 +248,7 @@ palette and cameras. The director's own events are exempt, by design: a burst's 
 planned one or a live burst's by chance, is no member of any cast; a drop's move draws among
 all the dense forms it names (`DropMoves.dense`), since every cast holds the cells and a cut
 or a morph limited to the cast nearly always went to them, whose framing closes the camera
-in; and a takeover's gather keeps its orbit. A burst's palette is the cast's contrast and its
+in; and a takeover's end, by a gather or a drift, keeps its orbit. A burst's palette is the cast's contrast and its
 camera one of the cast's, outside the flock where the move asks. An axis a redraw left
 outside the cast comes back in with the next change. The N key ignores the cast, and the panel's fixed axes are held after the pick,
 as before. A recall brings back a section's look only while the cast holds it, so a look kept

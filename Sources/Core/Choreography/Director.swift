@@ -57,6 +57,8 @@ package struct Director {
     var hueLead = HueLead()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?
+    /// The track's seconds when the sound last drew the cast again.
+    var castSeconds: Float = 0
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).

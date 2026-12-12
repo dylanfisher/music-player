@@ -356,8 +356,10 @@ package struct LookDirector {
         }
         // An axis a cast drawn again since left outside it comes back in with the change.
         if let cast {
-            // A takeover's gather frames its shape from the orbit, the director's own move.
-            if !cast.cameras.contains(next.camera) && reason != .gather {
+            // A takeover's end, a gather or a drift, frames its shape from the orbit, the
+            // director's own move.
+            let ending = reason == .gather || reason == .drift && left.formation == .takeover
+            if !cast.cameras.contains(next.camera) && !ending {
                 next.camera = castCamera(self)
             }
             if ![cast.home, cast.contrast].contains(next.palette) {

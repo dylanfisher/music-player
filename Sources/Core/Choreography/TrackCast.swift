@@ -38,6 +38,11 @@ package struct TrackCast: Equatable, Sendable {
     /// The character it was drawn from, and the map's key, nil with none.
     package private(set) var traits: TrackCharacter.Traits
     package private(set) var key: Key?
+    /// Whether it leans hard and calm (`leaning`).
+    private(set) var leans: Leaning
+    /// The character its home hue is of: the first draw's, and the one the key arrived or
+    /// changed with, so a draw for the character alone leaves the hue where it was.
+    private var hueTraits: TrackCharacter.Traits
     /// A share drawn from the seed that places the home hue inside its arc beside the key,
     /// so two tracks of one character and key differ.
     private var place: Float
@@ -52,13 +57,16 @@ package struct TrackCast: Equatable, Sendable {
     static let energyRed: Float = 0.15
 
     /// The cast of a track `seed` names, whose character is `traits`, drawn from `source`,
-    /// and whose map gives `key`.
+    /// and whose map gives `key`; drawn again from `last`, it leans as `leaning` says from
+    /// last's leaning, and keeps last's home hue but where the key arrives or changes.
     init(
-        seed: UInt32, traits: TrackCharacter.Traits, source: Source, key: Key? = nil
+        seed: UInt32, traits: TrackCharacter.Traits, source: Source, key: Key? = nil,
+        last: TrackCast? = nil
     ) {
         let measured = source != .guess
         var random = SeededRandom(seed: seed)
-        let (hard, calm) = Self.leaning(traits, measured: measured)
+        let leans = Self.leaning(traits, measured: measured, was: last?.leans)
+        let (hard, calm) = (leans.hard, leans.calm)
         /// Whether `formation` drives the flock faster than its pace (the vortex): a calm
         /// cast's free look holds all its free time, and one that fast keeps the flock over
         /// the speed its slow trails end at all track long.
@@ -98,6 +106,8 @@ package struct TrackCast: Equatable, Sendable {
         (self.home, self.contrast) = (home, contrast)
         cameras = [first, second]
         (self.seed, self.source, self.traits, self.key) = (seed, source, traits, key)
+        self.leans = leans
+        hueTraits = last.map { $0.key == key ? $0.hueTraits : traits } ?? traits
         place = random.next()
     }
 
@@ -105,12 +115,35 @@ package struct TrackCast: Equatable, Sendable {
     /// times a track, while the character still moves, so it takes a hard or a calm formation
     /// or palette only where the track is plainly hard or calm already: a weight that falls to
     /// 0 later leaves a member the looks can't pick. A track that becomes plainly calm or hard
-    /// after its draw draws its cast again (`Director.stepCast`).
-    static func leaning(_ traits: TrackCharacter.Traits, measured: Bool) -> (Bool, Bool) {
-        (
-            measured && traits.hardness >= LookDirector.hardLooks,
-            traits.calm >= LookDirector.calmLooks
-        )
+    /// after its draw draws its cast again (`Director.stepCast`). A cast that `was` leaning
+    /// one way stops only `Director.calmLeaving` under the line, as the log's calm does, so a
+    /// trait hovering at the line doesn't draw it again at each crossing.
+    static func leaning(
+        _ traits: TrackCharacter.Traits, measured: Bool, was: Leaning? = nil
+    ) -> Leaning {
+        func over(_ value: Float, _ line: Float, _ leant: Bool?) -> Bool {
+            value >= line - (leant == true ? Director.calmLeaving : 0)
+        }
+        return Leaning(
+            hard: measured && over(traits.hardness, LookDirector.hardLooks, was?.hard),
+            calm: over(traits.calm, LookDirector.calmLooks, was?.calm))
+    }
+
+    /// This cast drawn again from the sound's measured `traits`, `since` seconds after it was
+    /// last drawn from the sound, in sections `section` seconds long: once the guess is
+    /// measured, and after where the leaning changes, at most once a section; nil where it
+    /// stays, as a cast drawn from the map does for the track.
+    func remeasured(_ traits: TrackCharacter.Traits, since: Float, section: Float) -> TrackCast? {
+        guard source == .guess || source == .sound else { return nil }
+        let leans = Self.leaning(traits, measured: true, was: self.leans)
+        guard !measured || leans != self.leans && since >= section else { return nil }
+        return TrackCast(seed: seed, traits: traits, source: .sound, key: key, last: self)
+    }
+
+    /// Whether a cast takes hard members, and calm ones.
+    struct Leaning: Equatable, Sendable {
+        var hard: Bool
+        var calm: Bool
     }
 
     /// Whether `look`'s formation, palette and camera are all in the cast.
@@ -138,6 +171,7 @@ package struct TrackCast: Equatable, Sendable {
     /// music goes with redder colors (Whiteford et al. 2018). With no key the seed places it.
     func homeHue(tonic: Int?, minorness: Float) -> Float {
         let mode = tonic == nil ? 0.5 : 1 - min(max(minorness, 0), 1)
+        let traits = hueTraits
         let warmth = 0.5 * traits.pace + 0.5 * mode
         let offset =
             tonic.map {
