@@ -170,6 +170,10 @@ struct MusicReadingTests {
         #expect(reading.missing == ["rhythm", "key"])
         #expect(reading.keys.isEmpty && reading.beats.isEmpty)
         #expect(reading.summary(Self.facts).contains("no result for: rhythm, key"))
+        // Silence's loudness, stored as a string.
+        let silent = try String(contentsOf: Self.fixture, encoding: .utf8).replacingOccurrences(
+            of: "\"value\": -19.387457", with: "\"value\": \"-inf\"")
+        #expect(try MusicReading.decode(Data(silent.utf8)).integratedLUFS == -.infinity)
         var text = try String(contentsOf: Self.fixture, encoding: .utf8)
         text = text.replacingOccurrences(of: "\"flags\": 1", with: "\"flags\": 0")
         #expect(throws: CorpusError.self) { try MusicReading.decode(Data(text.utf8)) }

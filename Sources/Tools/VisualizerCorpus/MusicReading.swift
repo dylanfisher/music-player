@@ -79,11 +79,19 @@ struct MusicReading: Equatable {
             })
     }
 
+    /// How the stored JSON spells the floats it has no number for: silence's loudness is minus
+    /// infinity.
+    static let infinity = "inf"
+    static let notANumber = "nan"
+
     /// The reading of the framework's JSON.
     static func decode(_ json: Data) throws -> MusicReading {
         let result: Encoded.Result
+        let decoder = JSONDecoder()
+        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
+            positiveInfinity: infinity, negativeInfinity: "-" + infinity, nan: notANumber)
         do {
-            result = try JSONDecoder().decode(Encoded.Result.self, from: json)
+            result = try decoder.decode(Encoded.Result.self, from: json)
         } catch {
             throw CorpusError.badMusicUnderstanding("its results don't read: \(error)")
         }

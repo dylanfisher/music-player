@@ -27,6 +27,11 @@
             let cpu = SoundClassifier.cpuSeconds() - cpuBefore
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.sortedKeys]
+            // Silence's loudness is minus infinity, which JSON has no number for.
+            encoder.nonConformingFloatEncodingStrategy = .convertToString(
+                positiveInfinity: MusicReading.infinity,
+                negativeInfinity: "-" + MusicReading.infinity,
+                nan: MusicReading.notANumber)
             return Run(
                 json: try encoder.encode(result),
                 facts: MusicReading.RunFacts(
