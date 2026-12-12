@@ -228,7 +228,8 @@ package struct LookDirector {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
             }
-            let casted = formationCast.map { cast in choices.filter(cast.formations.contains) } ?? choices
+            let casted =
+                formationCast.map { cast in choices.filter(cast.formations.contains) } ?? choices
             // The band's lift of the cells look brings it up among twenty formations; among a
             // cast's two or three left it would show the cells at nearly every change, so in a
             // cast the cells come only while the band finds their share short. A cast turning

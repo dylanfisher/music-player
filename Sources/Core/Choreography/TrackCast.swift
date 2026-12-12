@@ -107,8 +107,10 @@ package struct TrackCast: Equatable, Sendable {
     /// 0 later leaves a member the looks can't pick. A track that becomes plainly calm or hard
     /// after its draw draws its cast again (`Director.stepCast`).
     static func leaning(_ traits: TrackCharacter.Traits, measured: Bool) -> (Bool, Bool) {
-        (measured && traits.hardness >= LookDirector.hardLooks,
-            traits.calm >= LookDirector.calmLooks)
+        (
+            measured && traits.hardness >= LookDirector.hardLooks,
+            traits.calm >= LookDirector.calmLooks
+        )
     }
 
     /// Whether `look`'s formation, palette and camera are all in the cast.
