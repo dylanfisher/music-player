@@ -24,15 +24,14 @@ enum DirectorTimeline {
     }
 
     /// The director, seeded with `seed`, over `features`, which gives frame `n`'s features
-    /// (from 1) or nil past the end, with `map`, at `framesPerSecond`. `windows` join the
-    /// moments; `observe` sees each frame's time, direction and trace.
+    /// (from 1) or nil past the end, with `map`, at `framesPerSecond`, with the panel's `base`.
+    /// `windows` join the moments; `observe` sees each frame's time, direction and trace.
     static func run(
         track: VisualizedTrack, seed: UInt32, map: SongMap?, framesPerSecond: Double,
-        windows: [CorpusManifest.Window] = [],
+        base: TuningValues = TuningValues(), windows: [CorpusManifest.Window] = [],
         observe: (Double, Direction, DirectorTrace) -> Void = { _, _, _ in },
         features: (Int) throws -> LiveFeatures?
     ) rethrows -> Run {
-        let base = TuningValues()
         var director = Director(seed: seed)
         director.startTrack(track, seed: seed)
         var shaping = AudioShaping()
