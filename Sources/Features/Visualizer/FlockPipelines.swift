@@ -20,7 +20,7 @@ final class FlockPipelines: @unchecked Sendable {
     /// The steer kernel without the shape library's code, for a frame with no shape up, and
     /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
     /// forms' code and with it, and with the field forms' code alone, without the places', and
-    /// that with the helix's guide alone: `steer(for:)` picks.
+    /// that with the helix's guide alone or the sphere's: `steer(for:)` picks.
     let steerPipeline: MTLComputePipelineState
     let shapeSteerPipeline: MTLComputePipelineState
     let musicSteerPipeline: MTLComputePipelineState
@@ -28,6 +28,7 @@ final class FlockPipelines: @unchecked Sendable {
     let musicFieldSteerPipeline: MTLComputePipelineState
     let fieldOnlySteerPipeline: MTLComputePipelineState
     let helixSteerPipeline: MTLComputePipelineState
+    let sphereSteerPipeline: MTLComputePipelineState
     /// Each of those with a mingle's code (ADR 0281), by the one it is a twin of.
     private let mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState]
     let gradientPipeline: MTLComputePipelineState
@@ -160,6 +161,8 @@ final class FlockPipelines: @unchecked Sendable {
         fieldOnlySteerPipeline = try steer(shapes: true, music: false, field: true, places: false)
         helixSteerPipeline = try steer(
             shapes: true, music: false, field: true, places: false, kind: .helix)
+        sphereSteerPipeline = try steer(
+            shapes: true, music: false, field: true, places: false, kind: .sphere)
         self.mingleSteerPipelines = mingleSteerPipelines
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
@@ -229,11 +232,11 @@ final class FlockPipelines: @unchecked Sendable {
         return fieldKinds[Int(kind + 0.5)]
     }
 
-    /// Whether the uniforms' `kind` is a field form other than the helix. Only the helix has a
-    /// kernel of its own: the galaxy's, the torus's and the sphere's guides compiled alone
-    /// round a step's velocities up to 7e-7, 1e-5 and 2.2e-6 from the fields' kernel's.
-    private static func isOtherField(_ kind: Float) -> Bool {
-        isField(kind) && Int(kind + 0.5) != ShapeKind.helix.rawValue
+    /// Whether the uniforms' `kind` is a field form other than `form`. The helix and the
+    /// sphere have kernels of their own: the galaxy's and the torus's guides compiled alone
+    /// round a step's velocities up to 7e-7 and 1e-5 from the fields' kernel's.
+    private static func isField(_ kind: Float, other form: ShapeKind) -> Bool {
+        isField(kind) && Int(kind + 0.5) != form.rawValue
     }
 
     /// Whether a slot of kind `kind` at weight `weight` holds a shape of places, with the
@@ -248,7 +251,7 @@ final class FlockPipelines: @unchecked Sendable {
     /// in either slot, the one with theirs; with a field form in either slot and the
     /// treatment's prominence over 0, as `shapeHold` reads them, the one with the fields';
     /// and with fields and no shape of places up, the one with the fields' code alone, or with
-    /// no field form but the helix up, the helix's. While a mingle runs, that one's twin with
+    /// no field form but the helix up, the helix's, or but the sphere, the sphere's. While a mingle runs, that one's twin with
     /// the mingle's code: the director starts a mingle at its share 0 and ends it at 1, where
     /// it changes nothing, so the switch is invisible.
     func steer(for u: FlockUniforms) -> MTLComputePipelineState {
@@ -274,7 +277,10 @@ final class FlockPipelines: @unchecked Sendable {
             Self.holdsPlaces(u.shapeKinds.x, weight: u.shapeWeights.x)
             || Self.holdsPlaces(u.shapeKinds.z, weight: u.shapeWeights.y)
         guard !places else { return fieldSteerPipeline }
-        let others = Self.isOtherField(u.shapeKinds.x) || Self.isOtherField(u.shapeKinds.z)
-        return others ? fieldOnlySteerPipeline : helixSteerPipeline
+        func alone(_ form: ShapeKind) -> Bool {
+            !Self.isField(u.shapeKinds.x, other: form) && !Self.isField(u.shapeKinds.z, other: form)
+        }
+        if alone(.helix) { return helixSteerPipeline }
+        return alone(.sphere) ? sphereSteerPipeline : fieldOnlySteerPipeline
     }
 }

@@ -76,11 +76,16 @@ import simd
                         $0.rawValue >= ShapeKind.cymatics.rawValue
                     }
                     let places = !first.organicField || (second != .none && !second.organicField)
-                    let helix = [first, second].allSatisfy { !$0.organicField || $0 == .helix }
+                    func alone(_ form: ShapeKind) -> Bool {
+                        [first, second].allSatisfy { !$0.organicField || $0 == form }
+                    }
                     let fields =
                         places
                         ? pipelines.fieldSteerPipeline
-                        : helix ? pipelines.helixSteerPipeline : pipelines.fieldOnlySteerPipeline
+                        : alone(.helix)
+                            ? pipelines.helixSteerPipeline
+                            : alone(.sphere)
+                                ? pipelines.sphereSteerPipeline : pipelines.fieldOnlySteerPipeline
                     let expected =
                         music
                         ? (field ? pipelines.musicFieldSteerPipeline : pipelines.musicSteerPipeline)
@@ -164,16 +169,62 @@ import simd
         try Self.expectStepAlike(made)
     }
 
+    /// How far the sphere's kernel may step its particles from the fields-only kernel's, a
+    /// bound of its own: with the other guides' code compiled out the compiler orders the
+    /// sphere's arithmetic otherwise, which it doesn't for the helix's. Measured one step from
+    /// the same particles at 4,096 on an M5 Max: positions 3.0e-8, velocities 2.16e-6, lights
+    /// 4.9e-4 (an M1 Max within them); these are about twice that.
+    static let sphereRounding = (
+        positions: Float(1e-7), velocities: Float(5e-6), lights: Float(1e-3)
+    )
+
+    /// How far the sphere's kernel may step particles from the fields' kernel's in the fade
+    /// `theKernelSwitchIsInvisibleInAFade` plays, at its first step on it, from the same
+    /// particles: the worst particle's velocity, against speeds of several units a second, and
+    /// the mean over the flock, which says the difference is a few particles and not the flock.
+    /// Measured: worst 1.03e-4 on an M1 Max and 1.4e-6 on an M5 Max, mean 2.9e-8 and 4.2e-9;
+    /// these are about twice the M1's. What holds the switch invisible is the test's check on
+    /// each frame's change, which the sphere passes as the helix does.
+    static let sphereFadeStep = (worst: Float(2e-4), mean: Float(6e-8))
+
+    /// The mean distance between `a`'s and `b`'s vectors, element by element.
+    static func meanApart(_ a: [SIMD4<Float>], _ b: [SIMD4<Float>]) -> Float {
+        zip(a, b).reduce(Float(0)) { sum, pair in
+            sum
+                + simd_length(
+                    SIMD3(pair.0.x, pair.0.y, pair.0.z) - SIMD3(pair.1.x, pair.1.y, pair.1.z))
+        } / Float(max(a.count, 1))
+    }
+
+    /// The sphere alone steps on the kernel with its guide alone as on the one with every field
+    /// form's guide, from the same particles, to the sphere's own rounding (ADR 0251).
+    @Test func theSphereKernelStepsAsTheFieldOnlyOne() throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.sphere, frames: 30, particles: 4_096, organic: true)
+        }
+        let u = try #require(made[0].lastStep)
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(pipelines.steer(for: u) === pipelines.sphereSteerPipeline)
+        made[0].steerKernel = { pipelines, _ in pipelines.sphereSteerPipeline }
+        made[1].steerKernel = { pipelines, _ in pipelines.fieldOnlySteerPipeline }
+        try Self.expectStepAlike(made, within: Self.sphereRounding)
+    }
+
     /// Steps the two renderers once and expects their particles alike to the rounding.
-    static func expectStepAlike(_ made: [FlockRenderer]) throws {
+    static func expectStepAlike(
+        _ made: [FlockRenderer],
+        within bound: (positions: Float, velocities: Float, lights: Float) = (
+            rounding, rounding, lightRounding
+        )
+    ) throws {
         for renderer in made { try Self.step(renderer, frames: 1) }
         let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
         let velocities = Self.farthest(
             try made[0].readVelocities(), try made[1].readVelocities())
         let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
         let apart = "positions \(positions), velocities \(velocities), lights \(lights)"
-        #expect(positions <= Self.rounding && velocities <= Self.rounding, "\(apart)")
-        #expect(lights <= Self.lightRounding, "\(apart)")
+        #expect(positions <= bound.positions && velocities <= bound.velocities, "\(apart)")
+        #expect(lights <= bound.lights, "\(apart)")
     }
 
     /// The knot's share of the fade `theKernelSwitchIsInvisibleInAFade` plays at `frame`: whole
@@ -194,17 +245,20 @@ import simd
     /// neighbours'. A pick a frame late, the knot's kernel for the frame the helix enters,
     /// put a particle 0.066 apart in that frame; one keyed to the first slot alone did the
     /// same, 6.9 apart three frames on, and as the helix left the first slot the mean jumped
-    /// 2.7 times its neighbours'.
-    @Test func theKernelSwitchIsInvisibleInAFade() throws {
+    /// 2.7 times its neighbours'. The sphere, with a kernel of its own too, is held to its own
+    /// rounding there.
+    @Test(arguments: [Formation.helix, .sphere])
+    func theKernelSwitchIsInvisibleInAFade(_ formation: Formation) throws {
+        let field = formation == .sphere ? ShapeKind.sphere : .helix
         let made = try (0..<2).map { _ in
-            try FlockShapeTests.live(.helix, frames: 30, particles: 4_096, organic: true)
+            try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true)
         }
         let clock = Clock()
         for renderer in made {
             renderer.steerUniforms = { u in
                 let knot = Self.knotShare(clock.frame)
                 let pull = u.shapeWeights.x + u.shapeWeights.y
-                Self.trade(&u, share: knot, pull: pull)
+                Self.trade(&u, from: field, share: knot, pull: pull)
                 if knot >= 1 {
                     u.shapeKinds = SIMD4(Float(ShapeKind.torusKnot.rawValue), 2, 0, 0)
                     (u.shapeWeights.x, u.shapeWeights.y) = (pull, 0)
@@ -220,18 +274,35 @@ import simd
         let pipelines = try FlockPipelines.forDevice(made[0].device)
         var last = try made[0].readVelocities()
         var changes: [Float] = []
+        // The first frame the field form is alone, on its own kernel.
+        let alone = try #require((0..<70).first { Self.knotShare($0) == 0 })
         for frame in 0..<70 {
             for renderer in made { try Self.step(renderer, frames: 1) }
             let knot = Self.knotShare(clock.frame)
             let expected =
                 knot >= 1
                 ? pipelines.shapeSteerPipeline
-                : knot > 0 ? pipelines.fieldSteerPipeline : pipelines.helixSteerPipeline
+                : knot > 0
+                    ? pipelines.fieldSteerPipeline
+                    : field == .sphere
+                        ? pipelines.sphereSteerPipeline : pipelines.helixSteerPipeline
             #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the fields' kernel")
+            if field == .sphere {
+                // Up to the sphere kernel's first step, from the same particles; past it the
+                // two flocks part as any rounding grows.
+                if frame <= alone {
+                    let mean = Self.meanApart(now, try made[1].readVelocities())
+                    #expect(
+                        apart <= Self.sphereFadeStep.worst && mean <= Self.sphereFadeStep.mean,
+                        "frame \(frame): \(apart) at most, \(mean) on average from the fields' kernel"
+                    )
+                }
+            } else {
+                #expect(apart <= Self.rounding, "frame \(frame): \(apart) from the fields' kernel")
+            }
             let change = zip(now, last).reduce(Float(0)) { sum, pair in
                 sum
                     + simd_length(
@@ -258,12 +329,14 @@ import simd
         var picked: MTLComputePipelineState?
     }
 
-    /// `u`'s shapes the helix and `other`, `other` at `share` of the shapes' `pull`, the
-    /// stronger in the first slot, as `ShapeMix` puts them: the slots swap halfway.
+    /// `u`'s shapes `field`, the helix unless said, and `other`, `other` at `share` of the
+    /// shapes' `pull`, the stronger in the first slot, as `ShapeMix` puts them: the slots swap
+    /// halfway.
     static func trade(
-        _ u: inout FlockUniforms, to other: ShapeKind = .torusKnot, share: Float, pull: Float
+        _ u: inout FlockUniforms, from field: ShapeKind = .helix, to other: ShapeKind = .torusKnot,
+        share: Float, pull: Float
     ) {
-        let helix = SIMD2(Float(ShapeKind.helix.rawValue), u.shapeKinds.y)
+        let helix = SIMD2(Float(field.rawValue), u.shapeKinds.y)
         let next = SIMD2(Float(other.rawValue), 2)
         let nextLeads = share > 0.5
         u.shapeKinds = SIMD4(
