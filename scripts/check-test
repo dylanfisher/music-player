@@ -3,8 +3,8 @@
 # script no step reads, the doc checks for Markdown, the build and source checks for Sources and
 # Tests, a checker and its own test for a checker, map and links for a deleted path, map for a
 # new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
-# files --changed formats in place, what each form passes the test step, and the last line of a
-# pass whose GPU budget wasn't checked.
+# files --changed and a named format step format in place, what each form passes the test step,
+# and the last line of a pass whose GPU budget wasn't checked.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -118,13 +118,22 @@ grep -qx 'formatted in place: Sources/A/Late.swift' <<<"$out" ||
 [ "$(cat "$scratch/Sources/A/Late.swift")" = 'let e = 6' ] || problem "--changed left Late.swift unformatted"
 [ "$(cat "$scratch/test-env")" = 'TEST_FULL_GATE=unset TEST_LOAD=unset --changed HEAD' ] ||
   problem "--changed ran the test step as: $(cat "$scratch/test-env")"
-# The full gate sets TEST_FULL_GATE for the test step.
+# The full gate sets TEST_FULL_GATE for the test step, and rewrites no file.
+printf 'let  f = 7\n' >"$scratch/Sources/A/Named.swift"
 (cd "$scratch" && TEST_LOAD=1000 ./scripts/check >/dev/null 2>&1)
 [ "$(cat "$scratch/test-env")" = 'TEST_FULL_GATE=1 TEST_LOAD=unset ' ] ||
   problem "the full gate ran the test step as: $(cat "$scratch/test-env")"
+[ "$(cat "$scratch/Sources/A/Named.swift")" = 'let  f = 7' ] || problem "the full gate rewrote Named.swift"
+# A format step named on the command line formats what differs from HEAD.
+out=$(cd "$scratch" && ./scripts/check format 2>&1)
+grep -qx 'formatted in place: Sources/A/Named.swift' <<<"$out" ||
+  problem "a named format step didn't format Sources/A/Named.swift: $out"
+[ "$(cat "$scratch/Sources/A/Named.swift")" = 'let f = 7' ] ||
+  problem "a named format step left Named.swift unformatted"
 # A pass with a GPU budget not checked says so on its last line, not as a plain pass.
 echo VisualizerTests >"$scratch/unchecked"
-last=$(cd "$scratch" && ./scripts/check test 2>&1 | tail -1)
+out=$(cd "$scratch" && ./scripts/check test 2>&1)
+last=$(tail -1 <<<"$out")
 grep -q 'passed, but with the GPU budget NOT checked for VisualizerTests because the Mac was busy' <<<"$last" ||
   problem "a pass with an unchecked budget ended: $last"
 grep -q '32m' <<<"$last" && problem "a pass with an unchecked budget ended in green: $last"

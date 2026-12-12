@@ -13,7 +13,8 @@
 #   ./scripts/check --which [ref]   the steps for the paths on standard input, for check-test
 #   ./scripts/check --format-changed  formats the Swift files on standard input, for check-test
 # Under --changed the format step formats the changed Swift files in place before it lints, and
-# the summary names those it rewrote, to stage; every other form only reports (ADR 0180).
+# so does a format step named on the command line, for what differs from HEAD. The summary names
+# those it rewrote, to stage. The full gate only reports (ADR 0180).
 # `steps` below says which step reads which path. scripts/affected.swift says which tests do.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -151,6 +152,13 @@ case "${1-}" in
     else
       # shellcheck disable=SC2206 # step names have no spaces
       chosen=($picked test)
+    fi
+    ;;
+  *)
+    # A named format step formats what differs from HEAD, as --changed with no ref does.
+    if [[ " $* " == *" format "* ]]; then
+      changed=$(git diff --no-renames --name-only HEAD) || exit 2
+      changed_files=$( { printf '%s\n' "$changed"; git ls-files --others --exclude-standard; })
     fi
     ;;
 esac
