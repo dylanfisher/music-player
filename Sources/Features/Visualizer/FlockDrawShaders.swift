@@ -346,6 +346,8 @@ extension FlockShaders {
         constant uint whiteSlots = \(WhiteCount.slots);
         constant uint2 focusCells = uint2(\(FocusFigure.columns), \(FocusFigure.rows));
         constant float focusScale = \(WhiteCount.lightScale);
+        constant uint focusCopies = \(WhiteCount.cellCopies);
+        constant uint focusStride = \(WhiteCount.focusStride);
         // Display P3's relative luminance of linear red, green and blue, as `FrameGrid` reads it.
         constant float3 focusLuminance = float3(0.2289746, 0.6917385, 0.0792869);
         constant float nearWhite = \(LightCeiling.nearWhite);
@@ -496,8 +498,9 @@ extension FlockShaders {
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
-            // One pixel in whiteStride a side counted, into whiteSlots counters each, and its
-            // luminance into the frame cell it lies in, for the focus figure.
+            // One pixel in whiteStride a side counted, into whiteSlots counters each, and of
+            // those one in focusStride a side its luminance into the frame cell it lies in, over
+            // focusCopies counters, for the focus figure.
             uint2 place = uint2(in.position.xy);
             if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
                 uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
@@ -510,14 +513,18 @@ extension FlockShaders {
                     atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
                                               memory_order_relaxed);
                 }
-                // The target's size: the scene's over its share of the target's, which the
-                // scene's cap makes less than 1.
-                float2 target = max(u.view.xy / u.tone.z, 1.0);
-                uint2 cell = min(uint2(float2(place) * float2(focusCells) / target),
-                                 focusCells - 1u);
-                float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
-                atomic_fetch_add_explicit(&whites[3u * whiteSlots + cell.y * focusCells.x + cell.x],
-                                          uint(luma * focusScale + 0.5), memory_order_relaxed);
+                if (place.x % focusStride == 0u && place.y % focusStride == 0u) {
+                    // The target's size: the scene's over its share of the target's, which the
+                    // scene's cap makes less than 1.
+                    float2 target = max(u.view.xy / u.tone.z, 1.0);
+                    uint2 cell = min(uint2(float2(place) * float2(focusCells) / target),
+                                     focusCells - 1u);
+                    float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
+                    uint copy = (cell.y * focusCells.x + cell.x) * focusCopies
+                        + (place.x / focusStride + place.y / focusStride) % focusCopies;
+                    atomic_fetch_add_explicit(&whites[3u * whiteSlots + copy],
+                                              uint(luma * focusScale + 0.5), memory_order_relaxed);
+                }
             }
             return float4(light, 1.0);
         }

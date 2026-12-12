@@ -5,10 +5,10 @@ import Metal
 /// The share of the drawn frame near white, and the share the slow trails light (ADR 0252):
 /// the last pass counts one pixel in `stride` by `stride` into `buffer`, spread over `slots`
 /// so its atomics don't all meet on one address, and a command buffer's completion handler
-/// reads it, so reading never waits on the GPU. The same pixels' luminance, summed into the
-/// frame's 32 by 18 cells after the counts, gives the focus figure of the light drawn (99u2,
-/// ADR 0271). One count is on the GPU at a time, as in `OccupancyCount`; `lock` guards its
-/// state.
+/// reads it, so reading never waits on the GPU. The luminance of one pixel in `focusStride` a
+/// side, summed into the frame's 32 by 18 cells after the counts, gives the focus figure of
+/// the light drawn (99u2, ADR 0271). One count is on the GPU at a time, as in
+/// `OccupancyCount`; `lock` guards its state.
 final class WhiteCount: @unchecked Sendable {
     /// Every how many pixels a side one is counted, and the counters each value is spread over.
     static let stride = 4
@@ -19,8 +19,13 @@ final class WhiteCount: @unchecked Sendable {
     /// A counted pixel's luminance, 0 to 1, is added as a whole number of 1/`lightScale`: a
     /// cell of an 8K frame sums under 2,000 pixels, far inside a 32-bit counter.
     static let lightScale: Float = 4096
-    /// The counters: the values' slots, then the frame's cells.
-    static var counters: Int { values * slots + FocusFigure.cells }
+    /// Each cell's sum is spread over `cellCopies` counters, as the values are over `slots`:
+    /// every counted pixel of a cell adding into one address queued them all on it.
+    static let cellCopies = 8
+    /// Every how many pixels a side one's luminance is summed, a multiple of `stride`.
+    static let focusStride = 8
+    /// The counters: the values' slots, then the frame's cells, each's copies side by side.
+    static var counters: Int { values * slots + FocusFigure.cells * cellCopies }
 
     let buffer: MTLBuffer
     private let lock = NSLock()
@@ -73,7 +78,8 @@ final class WhiteCount: @unchecked Sendable {
         lastWhite = Float(sums[1]) / Float(sums[0])
         lastTrails = Float(sums[2]) / Float(sums[0])
         for index in 0..<FocusFigure.cells {
-            cells[index] = counts[Self.values * Self.slots + index]
+            let first = Self.values * Self.slots + index * Self.cellCopies
+            cells[index] = (first..<first + Self.cellCopies).reduce(0) { $0 + counts[$1] }
         }
         cellsFresh = true
         unseen = true
