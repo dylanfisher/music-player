@@ -204,3 +204,176 @@ import Testing
         return (made, line, half)
     }
 }
+
+/// Stills of the director's mingles (ADR 0281, slice 2) on a calm, a neutral and a hard corpus
+/// track beside the plain change, opt-in: `VISUALIZER_MINGLE_DIRECTED=<folder> ./scripts/test
+/// --filter MingleStills`. On each, look `from` from `settle`, then at `start` a change to `to`
+/// over the length the director's values give there, mingled or plain, the camera held to an
+/// orbit. A still at 25, 50 and 75% of the change, each named with its time and the director's
+/// values at that moment, at 2 million particles. One labelled sheet, `sheet.png`, the full
+/// frames, and `README.md`, in the folder.
+extension MingleStills {
+    struct Track {
+        var id: String
+        var character: String
+        var settle: Double
+        var start: Double
+        /// The most seconds a change may take here: the render stops at three quarters of it.
+        var most: Double
+    }
+
+    static let directed = [
+        Track(id: "03", character: "calm", settle: 150, start: 160, most: 120),
+        Track(id: "06", character: "neutral", settle: 80, start: 90, most: 30),
+        Track(id: "17", character: "hard", settle: 80, start: 90, most: 15),
+    ]
+    /// The first look's formation, and the second's: the first of each the director may
+    /// pick, which never repeats the look's formation or the one before it.
+    static let directedPair: (from: [Formation], to: [Formation]) = (
+        [.torusKnot, .helix], [.sphere, .galaxy]
+    )
+
+    @Test func renderTheDirectedMingles() throws {
+        guard let out = LayerStills.environment["VISUALIZER_MINGLE_DIRECTED"] else { return }
+        let folder = URL(fileURLWithPath: out, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let manifest = try CorpusManifest.load()
+        let hash = try FeatureCache.sourceHash()
+        var rows: [[DropStills.Still]] = []
+        var lines: [String] = []
+        for track in Self.directed {
+            let entry = try #require(manifest.tracks.first { $0.id.hasPrefix(track.id) })
+            let loaded = try CorpusRenderTests.load(entry, hash: hash)
+            let character = loaded.cache.map.character
+            lines.append(
+                String(
+                    format: "%@ (%@; its map: calm %.2f, hardness %.2f), from %.0f s, change at "
+                        + "%.0f s:", entry.id, track.character, character.calm,
+                    character.hardness, track.settle, track.start))
+            var length: Double?
+            for mingle in [true, false] {
+                let (row, notes, seconds) = try Self.directedStills(
+                    loaded, track: track, over: length, mingle: mingle, folder: folder)
+                length = seconds
+                rows.append(row)
+                lines.append(contentsOf: notes.map { "  - \($0)" })
+            }
+        }
+        try StillImage.writePNG(
+            try DropStills().sheet(
+                rows,
+                title: "a shape to a shape at 25, 50, 75% of the director's mingle, then plain"),
+            to: folder.appendingPathComponent("sheet.png", isDirectory: false))
+        let readme = """
+            # The director's mingles (ADR 0281, slice 2)
+
+            On each track the look is set to a torus knot (a helix where the director had just
+            shown one) at the first time, held there, and at the second changes to a sphere (or
+            a galaxy) over the length the director's values give at that
+            moment, the camera held to an orbit. Each pair of rows is one track: the mingle,
+            then the plain change over the same seconds (the forces blend and the shapes
+            wipe). A still at 25, 50 and 75% of the change, 2 million particles at 1920x1080;
+            the full frames are beside this file. Each still names its time and the director's
+            values then: the length the mingle took when it started, in bars and seconds; the
+            side change in bars (a particle changes side twice in it); the loosening at the
+            middle; the switch time, a share of a side's cycle. On the sheet: `b` bars, `s`
+            side change, `l` loosening, `e` switch time. "changes" counts the director's
+            other changes of look since the change began.
+
+            \(lines.joined(separator: "\n"))
+            """
+        try readme.write(
+            to: folder.appendingPathComponent("README.md", isDirectory: false), atomically: true,
+            encoding: .utf8)
+    }
+
+    /// The row of stills of `loaded` on `track` changing from one shape to another,
+    /// `mingle`d or not, over `over` seconds or the director's length at the change, their
+    /// notes for the README, and the change's seconds. Each full frame is written to `folder`.
+    static func directedStills(
+        _ loaded: CorpusRun.Loaded, track: Track, over: Double?, mingle: Bool, folder: URL
+    ) throws -> ([DropStills.Still], [String], Double) {
+        let fps = CorpusFull.framesPerSecond
+        let render = try CorpusRender(
+            particles: CorpusFull.particles, track: loaded.identity, seed: loaded.seed,
+            map: loaded.cache.map)
+        render.renderer.tuning[.cameraMove] = Double(CameraMove.allCases.firstIndex(of: .orbit)!)
+        let (settleFrame, startFrame) = (Int(track.settle * fps), Int(track.start * fps))
+        // The director's length is known at the change: step to it, then place the stills.
+        var seconds = over ?? 0
+        var bars: Float = 0
+        var at: [Int: Double] = [:]
+        let name = "\(track.id) " + (mingle ? "mingle" : "plain")
+        var first = Formation.ribbons
+        var changed = 0
+        var made: [DropStills.Still] = []
+        var notes: [String] = []
+        let last = startFrame + Int((0.75 * track.most * fps).rounded()) + 1
+        _ = try render.run(
+            features: CorpusRender.heard(loaded.cache, framesPerSecond: fps),
+            framesPerSecond: fps, last: last, draws: { at[$0] != nil },
+            holds: { at[$0] != nil },
+            onHeld: { frame, time in
+                let share = at[frame]!
+                let pixels = try render.pixels()
+                let image = try StillImage.image(
+                    pixels, width: CorpusRender.width, height: CorpusRender.height)
+                let percent = Int(share * 100)
+                try StillImage.writePNG(
+                    image,
+                    to: folder.appendingPathComponent(
+                        "\(track.id)-\(mingle ? "mingle" : "plain")-\(percent).png",
+                        isDirectory: false))
+                let director = render.renderer.director
+                let values = director.mingleValues(render.renderer.tuning)
+                let label = String(
+                    format: "%@ %d%% %.1fs %.1fb/%.1fs s%.2f l%.2f e%.2f", name, percent, time,
+                    bars, seconds, values.sideBars, values.loosest, values.edge)
+                let state = director.mingleState
+                notes.append(
+                    String(
+                        format: "%@ %d%%, %.1f s: length %.1f bars, %.1f s; side change %.2f "
+                            + "bars; loosening %.2f; switch time %.3f; %@ to %@, changes %d%@",
+                        name, percent, time, bars, seconds, values.sideBars, values.loosest,
+                        values.edge, first.rawValue, director.looks.look.formation.rawValue,
+                        director.looks.changes - changed,
+                        state.map {
+                            String(format: ", mingle %.1f of %.1f s", $0.elapsed, $0.length)
+                        }
+                            ?? ""))
+                made.append(
+                    DropStills.Still(
+                        label: label,
+                        image: try StillImage.scaled(image, longEdge: DropStills.edge)))
+            },
+            onStep: { frame, _ in
+                let renderer = render.renderer
+                if frame == settleFrame {
+                    renderer.director.changeLook(
+                        .hand, over: 2, base: renderer.tuning, among: Self.directedPair.from)
+                } else if frame > settleFrame && frame < startFrame {
+                    // The first look holds until the change: no phrase's change, burst or
+                    // comet starts while a look is this young.
+                    renderer.director.sinceLook = 0
+                } else if frame == startFrame {
+                    let director = renderer.director
+                    first = director.looks.look.formation
+                    bars = director.mingleValues(renderer.tuning).bars
+                    if over == nil {
+                        seconds = Double(bars * 4 * director.clock.beatSeconds)
+                    }
+                    guard seconds <= track.most else {
+                        throw CorpusError.badRender("a change of \(seconds) s, past \(track.most)")
+                    }
+                    renderer.director.changeLook(
+                        .hand, over: Float(seconds), base: renderer.tuning,
+                        among: Self.directedPair.to, mingle: mingle)
+                    changed = renderer.director.looks.changes
+                    for share in Self.shares {
+                        at[startFrame + Int((share * seconds * fps).rounded())] = share
+                    }
+                }
+            })
+        return (made, notes, seconds)
+    }
+}
