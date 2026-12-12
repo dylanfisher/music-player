@@ -25,6 +25,8 @@ enum FrameInput: Sendable {
     /// The track playing started again as another item.
     case restart
     case map(SongMap)
+    /// The map of the track playing, once it has its sound layers.
+    case layers(SongMap)
     /// A line for the director's log.
     case note(String)
     case fire(FlockRenderer.HandEvent)
@@ -145,6 +147,7 @@ final class FlockFrames: RenderBody {
             case .position(let report): position.take(report)
             case .restart: renderer.restartTrack()
             case .map(let map): renderer.useMap(map)
+            case .layers(let map): renderer.useLayers(map)
             case .note(let text): renderer.note(text)
             case .fire(let event): renderer.fire(event)
             case .nextLook: renderer.nextLook()
@@ -276,6 +279,7 @@ extension RenderLoop where Body.Input == FrameInput {
     /// position.
     @MainActor func follow(_ follower: SongFollower) {
         follower.mapped = { self.post(.map($0)) }
+        follower.layered = { self.post(.layers($0)) }
         follower.failed = { self.post(.note($0)) }
         follower.restarted = { self.post(.restart) }
         follower.reported = { self.post(.position($0)) }

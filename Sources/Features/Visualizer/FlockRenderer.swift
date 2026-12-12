@@ -531,6 +531,12 @@ final class FlockRenderer {
         director.useMap(map)
     }
 
+    /// The song's map of the track playing, once it has its sound layers.
+    func useLayers(_ map: SongMap) {
+        songMap = map
+        director.useLayers(map)
+    }
+
     /// N in the window: the director's next look.
     func nextLook() {
         director.nextLook(base: tuning)

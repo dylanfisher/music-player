@@ -38,6 +38,8 @@ package struct Director {
     var dropMoves = DropMoves(seed: 1)
     /// What a drop's build and stop do to the flock before it (99v-a).
     var leadIn = DropLeadIn()
+    /// What the flock does as the voice, the drums and the bass come and go (ADR 0279).
+    var layers = LayerAnswers()
     var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
@@ -199,6 +201,7 @@ package struct Director {
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)
         leadIn.startTrack()
+        layers.startTrack()
         shapes.startTrack(seed: seed)
         swarm.reset()
         intensity.startTrack()
@@ -234,13 +237,15 @@ package struct Director {
 
     /// The song's map for the track now (ADR 0249): from the next step with a position, the
     /// director plans from it. A map with its deep map, after one without, plans again from
-    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`).
+    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`). Its
+    /// sound layers, where it has them, are answered as `useLayers(_:)` answers them.
     package mutating func useMap(_ map: SongMap) {
         let made = SongPlan(
             map: map, families: character.families, phraseBeats: tunedPhraseBeats,
             following: plan)
         note((plan == nil ? "map: " : "deep map: ") + made.summary)
         plan = made
+        useLayers(map)
     }
 
     /// Writes `text` to the log at the time and beat now.
@@ -908,6 +913,7 @@ package struct Director {
         direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
         stepLeadIn(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
+        stepLayers(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
         return direction
     }

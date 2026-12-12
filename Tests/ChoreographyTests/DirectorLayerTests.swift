@@ -1,0 +1,139 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Choreography
+
+/// What the director answers of the map's sound layers (ADR 0279), on the hand-built maps of
+/// `DirectorPhraseTests`: one main part of 60 s with bars at 138 BPM.
+@Suite struct DirectorLayerTests {
+    static let duration = 60.0
+
+    /// A layer present over `stretches`.
+    static func layer(_ stretches: [(Double, Double)], duration: Double = duration)
+        -> SoundLayers.Layer
+    {
+        SoundLayers.Layer(
+            reader: .musicUnderstanding,
+            strength: Data(count: SoundLayers.secondCount(durationSeconds: duration)),
+            present: stretches.map { SoundLayers.Stretch(startSeconds: $0.0, endSeconds: $0.1) })
+    }
+
+    /// The main part with `layers`.
+    static func map(_ layers: SoundLayers?) -> SongMap {
+        var map = DirectorPhraseTests.map(duration: duration) {
+            DirectorPhraseTests.deep(
+                grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
+        }
+        map.layers = layers
+        return map
+    }
+
+    /// The drums out from 20 s to 36 s, the bass from 24 s to 34 s, and the voice in from
+    /// 20 s to 50 s, each alone.
+    static let drums = SoundLayers(drums: layer([(0, 20), (36, 60)]))
+    static let bass = SoundLayers(bass: layer([(0, 24), (34, 60)]))
+    static let voice = SoundLayers(voice: layer([(20, 50)]))
+
+    /// The values the renderer reads, `tunes`, at `at`, playing `map` from `at - 4`.
+    static func read(_ map: SongMap, at: Double, _ tunes: [Tune]) -> [Float] {
+        let read = DirectorLeadInTests.read(map, from: at - 4, at: [at], tunes)
+        return read[0]
+    }
+
+    /// The drums' dropout reaches the renderer: the current stirs the flock harder and its
+    /// streaks are longer than with no layers. Fails if `apply` drops the flow line.
+    @Test func theDrumsOutReachTheRenderer() {
+        let out = Self.read(Self.map(Self.drums), at: 30, [.flowStrength, .streakFrames])
+        let plain = Self.read(Self.map(nil), at: 30, [.flowStrength, .streakFrames])
+        #expect(out[0] > plain[0] && out[1] > plain[1], "\(out) \(plain)")
+    }
+
+    /// The bass's dropout reaches the renderer paler. Fails if `apply` drops the saturation
+    /// line.
+    @Test func theBassOutReachesTheRenderer() {
+        let out = Self.read(Self.map(Self.bass), at: 30, [.saturation])
+        let plain = Self.read(Self.map(nil), at: 30, [.saturation])
+        #expect(out[0] < plain[0], "\(out) \(plain)")
+    }
+
+    /// The voice reaches the renderer with less noise against the alignment. Fails if `apply`
+    /// drops the voice's share from the noise's line.
+    @Test func theVoiceReachesTheRenderer() {
+        let sung = Self.read(Self.map(Self.voice), at: 30, [.swarmJitter])
+        let plain = Self.read(Self.map(nil), at: 30, [.swarmJitter])
+        #expect(sung[0] < plain[0], "\(sung) \(plain)")
+    }
+
+    /// A seek into the middle of the drums' and the bass's dropouts shows them within a beat.
+    /// Fails if `followBeats` is a bar (4) in place of a quarter beat.
+    @Test func aSeekIntoADropoutShowsItWithinABeat() {
+        let map = Self.map(SoundLayers(drums: Self.drums.drums, bass: Self.bass.bass))
+        var director = DirectorPhraseTests.director(map, at: 10)
+        let beat = SongPlanTests.beat
+        for index in 1...Int(beat * 20) + 1 {
+            let time = 30 + Double(index) / 20
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                base: TuningValues(), position: time, seeks: 1)
+        }
+        #expect(director.layers.drums.value > 0.9 && director.layers.bass.value > 0.9)
+    }
+
+    /// The drums back within the give-way window of a fake are left to it, as is the end of
+    /// their dropout; the same return with a main part in place of the fake tightens the
+    /// flock. Fails if `target`'s `open` is always 1.
+    @Test func aReturnBesideAPlannedEventIsLeftToThePlan() {
+        let layers = SoundLayers(drums: Self.layer([(0, 70), (80, 120)], duration: 120))
+        func target(fake: Bool, at seconds: Double) -> LayerAnswers.Target {
+            var map = DirectorLeadInTests.onlyFake(fake)
+            map.layers = layers
+            return LayerAnswers.target(
+                at: seconds, events: LayerEvents(map: map),
+                plan: SongPlan(map: map, families: [], phraseBeats: 16))
+        }
+        #expect(target(fake: true, at: 80.2).back == 0 && target(fake: true, at: 79).drums == 0)
+        #expect(target(fake: false, at: 80.2).back > 0.5 && target(fake: false, at: 79).drums > 0.9)
+    }
+
+    /// A bass dropout of 6 s does nothing; one of 10 s does. Fails if `target` answers every
+    /// bass dropout (no `bassLeastSeconds`).
+    @Test func aShortBassDropoutDoesNothing() {
+        func bass(_ back: Double, at seconds: Double) -> Float {
+            let map = Self.map(SoundLayers(bass: Self.layer([(0, 24), (back, 60)])))
+            return LayerAnswers.target(
+                at: seconds, events: LayerEvents(map: map),
+                plan: SongPlan(map: map, families: [], phraseBeats: 16)
+            ).bass
+        }
+        #expect(bass(30, at: 27) == 0)
+        #expect(bass(34, at: 29) > 0.9)
+    }
+
+    /// A map with only a voice layer, as below macOS 27, answers the voice after a quiet
+    /// stretch, on over a gap of 7 s, and nothing of the drums or the bass. Fails if
+    /// `voiced` drops the `answering` branch that carries a stretch over a short gap.
+    @Test func aMapWithOnlyAVoiceAnswersTheVoice() {
+        let map = Self.map(SoundLayers(voice: Self.layer([(20, 40), (47, 58)])))
+        let events = LayerEvents(map: map)
+        let plan = SongPlan(map: map, families: [], phraseBeats: 16)
+        let sung = LayerAnswers.target(at: 50, events: events, plan: plan)
+        #expect(sung.voice > 0.9 && sung.drums == 0 && sung.back == 0 && sung.bass == 0)
+        #expect(LayerAnswers.target(at: 10, events: events, plan: plan) == LayerAnswers.Target())
+    }
+
+    /// A track change drops the last track's events and eases its answers out. Fails if
+    /// `Director.startTrack` doesn't start the layers over.
+    @Test func aTrackChangeClearsTheLayers() {
+        var director = DirectorPhraseTests.director(Self.map(Self.drums), at: 30)
+        #expect(director.layers.events != nil)
+        director.startTrack(nil, seed: 2)
+        #expect(director.layers.events == nil)
+        for index in 1...20 {
+            _ = director.step(
+                features: DirectorTests.hard(Double(index) / 20), occupancy: nil, dt: 0.05,
+                base: TuningValues())
+        }
+        #expect(director.layers.drums.value < 0.01)
+    }
+}

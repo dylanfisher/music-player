@@ -119,15 +119,44 @@ Another Brick fall every 68 s, a part of the song, not noise. On Higher State of
 Consciousness the drums go out at 4:19 for 72 s and come back at 5:31, the bass comes back
 at the same bar, the kind of change the director is to answer.
 
-**The director reads no event yet.** `layered` has no listener and `LayerEvents` no caller in
-the app; another step hands them to the director.
+**What the director answers.** `layered` posts the map to the frames, and the director builds
+the track's `LayerEvents` from it (`Director.useLayers`); `useMap` does the same for a map that
+already has layers, so a restart or the director switched on keeps them, and a track change
+drops them. `LayerAnswers`, shaped like `DropLeadIn`, works out each answer from the played
+position each step and follows it over a quarter beat, so a seek shows the state there within
+a beat and nothing carries over a seek or a track change. Every answer is times how much the
+flock is free: it gives way to a takeover, a macro-event, a field, a drop's move or its
+lead-in's build and stop, and to nothing at all within 4 beats of a planned event or a fake,
+coming back over the next 4, so the plan's own answer wins and a drop after a dropout lands
+as large as it would without it.
+
+| | how far | what moves |
+|---|---|---|
+| drums out | in over a bar from the dropout, whole until the return | the kick, the shocks, the pump's most and the beat's pulse × 0.1; the alignment × 0.3; the spread + 0.35; the current × 2; the streaks × 2.5 |
+| drums back | whole at the bar they return on, falling as a square over 2 beats; smaller after a dropout shorter than a bar | the spread − 0.4; the alignment × 7; the orbs' pull × 3; the noise × 0.3 |
+| bass out, 8 s or more | in over a bar, out over a bar from the return | the planets' gravity × 0.1; the saturation × 0.55; the spread + 0.2 |
+| voice in, after 8 s without one | in over 2 bars, on over gaps under 8 s, out over 2 bars | the noise × 0.5; the alignment × 3.5; the spread − 0.15 |
+
+The figures are each answer's whole. No answer lowers a speed: the build's stop that cut the
+speeds left the drop's compression landing as a small ball, so the drums' absence reads as
+slower through less alignment, more current and longer streaks instead, and the kick and the
+pulse go, not the motion. The drums' return raises no light, no kick and no camera punch, so
+it is the flock tightening, not a flash or a zoom. Bass dropouts under 8 s aren't answered:
+the corpus has 73 bass dropouts over 30 tracks at the 2 s hold, most of them a riff's gaps,
+and answering them would make the picture twitch; the 8 s is the lever's, not
+`LayerEvents`'. The constants are the lever's, not panel values, as the lead-in's are: they
+scale values the director already moves, which keep their markers.
+
+Left alone: the voice leaving has no gesture of its own, only the gather easing out; a
+dropout's state has no music signal past its layer (a drums-out stretch in calm music and in
+hard music get the same answer); below macOS 27 only the voice exists, and the drums and the
+bass give nothing. Stills of the answers at moments the slice named: `LayerStills`.
 
 **Not taken in this step:** Music Understanding's beats, bars, tempo, key and sections. Its
 beats agree with the deep map's on some tracks, sit half a beat off on 08 and 17, and its bars
 start on another beat of the deep map's bar on 01, 10, 23 and 26; its boundaries reach more of
 the owner's marks only by placing more of them. Until the sheets settle which is right, taking
-them would change the director's plan on evidence that cuts both ways. The director reads no
-layer yet.
+them would change the director's plan on evidence that cuts both ways.
 
 ## Consequences
 

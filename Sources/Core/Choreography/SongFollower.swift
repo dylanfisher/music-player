@@ -134,7 +134,7 @@ package final class SongFollower {
     /// map is; `failed` hears why there is none.
     package var mapped: (SongMap) -> Void = { _ in }
     /// Hears the map of the track playing once it has its sound layers.
-    var layered: (SongMap) -> Void = { _ in }
+    package var layered: (SongMap) -> Void = { _ in }
     package var failed: (String) -> Void = { _ in }
     /// Hears that the track playing started again as another item.
     package var restarted: () -> Void = {}
