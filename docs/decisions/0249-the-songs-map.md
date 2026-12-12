@@ -592,3 +592,67 @@ on a field takeover and a gathering macro-event). Stills of each
 move forced on the six drops of 06 and 17 are made by `DropStills`
 (`VISUALIZER_DROP_STILLS=<folder> VISUALIZER_DROP_MOVE=<move or drawn>`), which plays every
 drop with the move through `DropMoves.forced`, nil in the app.
+
+## Builds, stops and fake drops (99v-a, slice 5)
+
+Every drop the map found was played as real, and nothing answered what came before one. The
+deep map now reads each drop of the map's own sections (`DeepMap.drops`, a `DropReading` by
+section, in its own property so another slice's additions to the map rebase apart; the
+analysis revision is 2):
+
+- **A fake.** From the build's last two bars to the hit's first half bar, the energy (level and
+  low bands), the low bands and the onsets a second each rise; a measure that rose at least
+  0.06 on the level's scale (1 onset a second for the onsets) is read for how much of its rise
+  it keeps from one bar to two bars past the hit. Keeping 60% or more is a real drop, 10% or
+  less a sure fake, linear between, on the mean of the measures that rose. A fake no real drop
+  follows within 8 bars (the energy back within 30% of the rise of the hit's) is 0.7 as sure.
+  The hit is where the music comes back after the drop's stop. This is the drop "checked
+  against what follows it" of 99v0c's tension; the older readings stay as they were: the
+  section reading's `fakeDrop` (no louder than its build) and the `fakeDrop` moment (a jump
+  that falls back), which nothing plays from.
+- **A build.** The risers, rolls and filter sweeps that end within two bars of the build's end
+  (the stop's start, else the hit), and those ending within two bars of the start of one of
+  them, no further back than 16 bars or the last drop's hit. It starts at the earliest; its
+  tension is 1 − Π(1 − share) over the kinds present, each kind's share 0.4 to 0.8 by its
+  surest moment. With none, a build part of the map before the drop is a build of tension
+  0.35 from its start.
+- **A stop.** The deep map's rest the drop hits out of (`DeepMap.rest(at:)`, moved from
+  `SongPlan` so both read one rule), else a gap just before the hit, ending within a quarter
+  beat of it, whose low bands stay 6 dB under the hit's and either its low bands or its level
+  6 dB under the bar before it: near silence, or the bass out. Half a beat to two bars; longer
+  is a build without its bass. Its start and its length in beats.
+
+**A fake fires nothing.** A drop read as a fake, sure from 0.5, leaves the plan's events for
+`SongPlan.fakes`: no burst, look, move, kick or preparation, nothing gathers into it, it is not
+the next drop for a move's room, its part is read as the build it pulls back into, and its
+section start keeps the look. The real drop after it builds up from what came before the fake.
+Each drop's move is now drawn from the track's seed and its section (`DropMoves.draw`), not
+from one stream in the order drops fire, so a fake, a drop a seek passed or a plan made again
+moves no other drop's draw; the picks for a seed differ from before this slice once. The
+earlier design gave a fake a half-size move that reverts within a bar; the brief for this
+slice asked for none.
+
+**The build and the stop on the flock** (`DropLeadIn`), from the played position alone, so a
+seek shows the state there within a beat. Over a build the weight rises with its progress to
+0.5 + 0.5 × tension: the swarm's noise falls by up to 0.8 and its alignment rises up to 4
+times, the streaks lengthen up to 2.2 times, the top speed rises up to 1.5 times, the spread
+falls to 0.7 of itself and the camera leans in by 0.15 of its distance. In a stop, eased in over
+a quarter of it, the speeds fall by 0.85, the spread by 0.7, the swarm's noise by 0.9 and the
+streaks by 0.7, the attraction rises 1.5 times and the camera comes in by 0.2, so the condensed
+flock fills more of the frame; it lets go over a quarter beat at the hit, into the drop's
+move. Both act after the pacing and before the drop's move, times one less the share a
+takeover, a macro-event, a field or a drop's move holds; no light is raised. Their strengths
+are fixed, as the build's gather and slow are (`Director.buildGather`): they shape one moment
+the music names, and a value that wandered would blur it; no panel row.
+
+The director's survey of the 30 corpus tracks read 21 of the 24 drops (11's two and 15's have
+no grid, so no reading). **No drop is read as a fake.** The survey's first pass read
+Chubrub's drop at 1:11 (27) as a sure fake: its mastered build is as loud as its drop, so only
+the onsets rose into the hit, with the roll that ends the build; a drop is now read only where
+its energy or low bands rise, which leaves every other reading as it was. The four drops the
+earlier survey called false are entrances, not fakes: 09 (0:11.8) and 13 (0:08.2) hold up past
+their hit and read 0, 13 with a build of 3.7 s; 11 and 15 have no grid. Eleven drops have a
+build: 1.8 to 3.7 s for the seven from risers and rolls just before the hit (01, 13, 17, 23
+twice, 30 twice), 8.4 s on 30 at 1:30, and 13.9 s (22) and 27.1 s (17 at 2:48) from a build
+part alone. Three have a stop: 06 at 3:12 (7.7 beats), 27 at 1:11 (7.3 beats) and 23 at 5:17
+(0.9 beats). The fake reading is so far tested only on written frames.
