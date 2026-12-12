@@ -29,6 +29,9 @@ final class WhiteCount: @unchecked Sendable {
     private var generation = 0
     private var lastWhite: Float?
     private var lastTrails: Float?
+    /// The last count's frame cells, and their figure, worked out when first asked for.
+    private var cells = [UInt32](repeating: 0, count: FocusFigure.cells)
+    private var cellsFresh = false
     private var lastFocus: FocusFigure?
 
     init(device: MTLDevice) throws {
@@ -60,7 +63,6 @@ final class WhiteCount: @unchecked Sendable {
         for value in 0..<Self.values {
             for slot in 0..<Self.slots { sums[value] += Int(counts[value * Self.slots + slot]) }
         }
-        let focus = FocusFigure.of(counts: counts + Self.values * Self.slots)
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
@@ -68,7 +70,10 @@ final class WhiteCount: @unchecked Sendable {
         guard sums[0] > 0 else { return }
         lastWhite = Float(sums[1]) / Float(sums[0])
         lastTrails = Float(sums[2]) / Float(sums[0])
-        lastFocus = focus
+        for index in 0..<FocusFigure.cells {
+            cells[index] = counts[Self.values * Self.slots + index]
+        }
+        cellsFresh = true
     }
 
     /// The focus figure of the light the last frame counted drew, nil before the first or for a
@@ -76,6 +81,10 @@ final class WhiteCount: @unchecked Sendable {
     var focus: FocusFigure? {
         lock.lock()
         defer { lock.unlock() }
+        if cellsFresh {
+            lastFocus = cells.withUnsafeBufferPointer { FocusFigure.of(counts: $0.baseAddress!) }
+            cellsFresh = false
+        }
         return lastFocus
     }
 

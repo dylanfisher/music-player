@@ -38,19 +38,18 @@ package struct FocusFigure: Equatable, Sendable {
     }
 
     /// The figure of the cells `value` gives, rows from the top, `columns` a row; nil for no
-    /// light. It reads each cell through `value` and keeps nothing, so it allocates nothing.
+    /// light. It keeps one sorted copy of the cells, as the live figure is worked out on each
+    /// count the tone pass reads back.
     package static func of(_ value: (Int) -> Float) -> FocusFigure? {
         let n = cells
         var total: Float = 0
         for index in 0..<n { total += value(index) }
         guard total > 0 else { return nil }
-        // The Gini index as the mean absolute difference over twice the mean, which needs no
-        // sorted copy of the cells.
+        // The Gini index as the mean absolute difference over twice the mean. Over the cells
+        // sorted, the differences of all pairs sum to the sum of (2i − n + 1) times the i-th.
+        let sorted = (0..<n).map(value).sorted()
         var differences: Float = 0
-        for i in 0..<n {
-            let a = value(i)
-            for j in (i + 1)..<n { differences += abs(a - value(j)) }
-        }
+        for (index, cell) in sorted.enumerated() { differences += Float(2 * index - n + 1) * cell }
         let gini = differences / (Float(n) * total)
         let least = darkOfMean * total / Float(n)
         var dark = 0
