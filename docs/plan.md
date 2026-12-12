@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is 26e6ca68.
+**Progress (2026-12-12).** The branch tip is 4c2f41df.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -546,15 +546,25 @@ Decided up front, each recorded in its part's ADR:
     8.33 ms, most of it the sphere's own steer (3.37 ms against 1.8 for a knot).
   - A mingle barely shows on a still: its frames sit close to the plain change's. It is judged
     in motion, by the owner, in the app.
-- **Running:** HDR accents on a curve of their own (99t6, `agent-a9508b7d112af427f`, built and
-  reviewed, waiting on the lane's timing; the plan's first design gave the room to the tone
-  pass's orbs, which are a diagnostic and off by default, so the particles' accent light is
-  carried in the scene's alpha instead); the fast morph and the shockwave among the drop moves
-  (`agent-aed4eb87c22dfe90b`); the lane on `mbp2021`: that timing, then the mingle twins
-  reusing the main sum's terms, then why a sphere's steer costs twice a knot's.
-- **Next:** the mingle's third slice (against mud) only if the owner sees mud in motion;
-  making the pulse and the build read; Music Understanding's grid as a candidate on the 13
-  tracks with none; 99u2.
+- **Landed after that** (to 4c2f41df): the fast morph and the shockwave among the drop moves
+  (ADR 0249; both under budget on `mbp2021`; the shockwave's front does not read on stills, it
+  is a snap to a ball and a ringing star by beat 4); the lane's mingle round (ADR 0281: a
+  shape to shape mingle 8.3 to 8.07 ms mean at 3456 wide, 58 of 960 frames over). The soak
+  suites are green on `mbp2021` at 4c2f41df.
+- **Shelved: HDR accents (99t6).** Three versions were built on branch
+  `worktree-agent-a9508b7d112af427f` and none landed. The plan's design gave the room to the
+  tone pass's orbs, which are a diagnostic and off by default; the accents the owner sees are
+  the particles' own light. Carried per pixel in the scene's alpha, it reads well (a drop
+  burst's shard cores reach 7.9 at headroom 8, 1.6% of the frame) and costs 0.6 to 1.3 ms a
+  frame on `mbp2021` at 3456 wide whatever the frame holds, the zoom going over budget.
+  Carried per tile it costs about 0.2 ms there and shows nothing: the tile's mean dilutes a
+  hit and the bright-area hold catches every tile. Below a headroom of about 3.1 there is no
+  room to give in any version. The owner decides whether a costlier version is wanted.
+- **Running:** Music Understanding's grid as a stored candidate (`agent-abb53ab6acf9ce5ce`);
+  the lane on `mbp2021`: round 18's raster A/B and the takeover and helix bisect, then the
+  sphere's steer (3.37 ms against 1.8 for a knot).
+- **Next:** the full gate, then a fresh orchestrator session; the mingle's third slice only if
+  the owner sees mud in motion; making the pulse and the build read; 99u2.
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
