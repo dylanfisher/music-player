@@ -51,6 +51,19 @@ import Testing
         #expect(strip.strip.layout.markers.map(\.label) == ["D2", "D1"])
     }
 
+    /// N in the window changes the renderer's director's look, which reaches the panel's look
+    /// line through `FlockFrames.panel`. Fails if the panel part leaves the look out.
+    @Test func aChangeOfLookReachesThePanelsLine() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        let frames = FlockFrames(
+            renderer: renderer, tier: 0, tuning: TuningValues(), gpuTimes: GPUTimes()
+        ) { _ in }
+        frames.take([.nextLook])
+        let look = try #require(frames.panel.look)
+        #expect(look == renderer.director.lookStatus && look.reason == .hand)
+        #expect(look.lines[0] == "look Ribbons/Hues/Orbit → " + LookStatus.label(look.look))
+    }
+
     /// The layers come last (ADR 0279): the map the follower has, which the panel reads from
     /// the view, reaches the lanes before and after them, and the map with its layers replaces
     /// the image drawn before it, which the same map again keeps. The map before the layers
@@ -187,11 +200,109 @@ import Testing
             to: folder.appendingPathComponent("sheet.png", isDirectory: false))
     }
 
+    /// The track the look stills are of, and the shortest change of look they show, so the
+    /// middle of one is a still apart from its ends.
+    static let lookTrack = "06-caspa-louder"
+    static let shortestChange = 1.5
+
+    /// `VISUALIZER_LOOK_STILLS=<folder> ./scripts/test --filter SongStripViewTests`: the panel's
+    /// top with the director's lines and the look line, and the strip with the look's mark, on
+    /// one corpus track at three moments around the first change of look after 30 s that lasts
+    /// `shortestChange` or more with no other from 3 s before it to 4 s after it: 3 s before
+    /// it, its middle, and 4 s after it finished. One PNG each, `sheet.png`, and the lines of
+    /// each in `lines.txt`.
+    @Test func renderTheLookLine() throws {
+        guard let out = ProcessInfo.processInfo.environment["VISUALIZER_LOOK_STILLS"] else {
+            return
+        }
+        let folder = URL(fileURLWithPath: out, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let track = try #require(try CorpusManifest.load().tracks([Self.lookTrack]).first)
+        let loaded = try CorpusRenderTests.load(track, hash: try FeatureCache.sourceHash())
+        let cache = loaded.cache
+        let base = TuningValues()
+        let lead = Double(base.float(.mapLead))
+        let steps = Int(Double(cache.features.count) / cache.framesPerSecond * 60)
+        /// The track played from its start, `visit` hearing each step's seconds and director
+        /// until it returns false.
+        func play(_ visit: (Double, Director) -> Bool) {
+            var director = Director()
+            director.startTrack(loaded.identity, seed: loaded.seed)
+            director.useMap(cache.map)
+            for step in 0..<steps {
+                let seconds = Double(step) / 60
+                let frame = min(Int(seconds * cache.framesPerSecond), cache.features.count - 1)
+                _ = director.step(
+                    features: cache.features[frame], occupancy: nil, dt: 1.0 / 60, base: base,
+                    position: seconds + lead)
+                if !visit(seconds, director) { return }
+            }
+        }
+        // Each change's start and length.
+        var changes: [(start: Double, seconds: Double)] = []
+        var counted = 0
+        play { seconds, director in
+            if director.looks.changes != counted {
+                counted = director.looks.changes
+                changes.append((seconds, Double(director.lookStatus.change.seconds)))
+            }
+            return true
+        }
+        let picked = try #require(
+            changes.indices.first { index in
+                let change = changes[index]
+                return change.start > 30 && change.seconds >= Self.shortestChange
+                    && (index == 0 || changes[index - 1].start < change.start - 3)
+                    && (index + 1 == changes.count
+                        || changes[index + 1].start > change.start + change.seconds + 4)
+            }, "no change of look to show: \(changes)")
+        let change = changes[picked]
+        let times = [
+            (change.start - 3, "3 s before a change of look"),
+            (change.start + change.seconds / 2, "the middle of the change"),
+            (change.start + change.seconds + 4, "4 s after it finished"),
+        ]
+        var moments: [(what: String, seconds: Double, director: Director)] = []
+        play { seconds, director in
+            let next = times[moments.count]
+            if seconds >= next.0 { moments.append((next.1, seconds, director)) }
+            return moments.count < times.count
+        }
+        var stills: [(label: String, image: CGImage)] = []
+        var text = ""
+        for (index, moment) in moments.enumerated() {
+            let frame = min(Int(moment.seconds * cache.framesPerSecond), cache.features.count - 1)
+            let readouts = TuningReadouts(
+                nominalSeconds: 1.0 / 60, particles: 0, headroom: 1, timestep: .fixed,
+                stepSeconds: 0, features: cache.features[frame],
+                director: moment.director.readout, beatSource: moment.director.beatSource,
+                look: moment.director.lookStatus,
+                analysis: AnalysisStatus(map: cache.map, playing: true), gpuName: "", system: "")
+            // The readouts' lines from the director's on, as the panel shows them.
+            let lines = Array(readouts.lines.dropFirst(4))
+            text += "\(moment.what):\n" + lines.joined(separator: "\n") + "\n\n"
+            let image = try Self.panel(
+                plan: moment.director.plan, layers: cache.map, seconds: moment.seconds,
+                features: cache.features[frame], lines: lines, look: moment.director.lookStatus)
+            try StillImage.writePNG(
+                image,
+                to: folder.appendingPathComponent("look-\(index + 1).png", isDirectory: false))
+            let at = ContactSheet.clock(moment.seconds)
+            stills.append(("\(track.id.prefix(2)) at \(at): \(moment.what)", image))
+        }
+        try text.write(
+            to: folder.appendingPathComponent("lines.txt", isDirectory: false), atomically: true,
+            encoding: .utf8)
+        try StillImage.writePNG(
+            try Self.sheet(stills),
+            to: folder.appendingPathComponent("sheet.png", isDirectory: false))
+    }
+
     /// The chart, the meters, the readout `lines` and the strip as the panel stacks them, on a
     /// dark window's gray.
     static func panel(
         plan: SongPlan?, layers: SongMap?, seconds: Double, features: LiveFeatures,
-        lines: [String]
+        lines: [String], look: LookStatus? = nil
     ) throws -> CGImage {
         let chart = FrameChartView()
         let meters = AudioMeterView()
@@ -219,7 +330,7 @@ import Testing
         meters.show(features)
         strip.show(
             plan: plan, layers: layers, seconds: seconds,
-            leadBeats: TuningValues().float(.planLead))
+            leadBeats: TuningValues().float(.planLead), look: look)
         let size = container.bounds.size
         let bitmap = try #require(
             NSBitmapImageRep(

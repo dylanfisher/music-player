@@ -333,4 +333,88 @@ import Testing
         _ = strip.show(Self.plan(SongPlanTests.dropMap), layers: layered, width: Self.width)
         #expect(strip.layout.lanes.count == 3)
     }
+
+    // MARK: The look
+
+    static let sheets = Look(
+        formation: .sheets, palette: .mono, law: .bright, camera: .orbit, arrangement: .paths,
+        orbs: 6)
+
+    static func look(progress: Float, since: Float, from: Look = .start) -> LookStatus {
+        LookStatus(
+            look: sheets, from: from, reason: .section, change: .ease(seconds: 3),
+            progress: progress, since: since, arrived: 40)
+    }
+
+    /// The look line for a look coming in, with its progress, the moment it is in, and some
+    /// time after; a wipe where both looks are library shapes. Fails if the elapsed seconds are
+    /// the progress alone (`progress * change.seconds` to `progress`), if the line reads as
+    /// done while it eases (`progress < 1` to `progress <= 0`), or if a change between a
+    /// library shape and an older formation reads as a wipe (`look.formation.shapeKind !=
+    /// .none` dropped).
+    @Test func theLookLineReadsTheLookAndItsChange() {
+        #expect(
+            Self.look(progress: 0.4, since: 1.2).lines == [
+                "look Ribbons/Hues/Orbit → Sheets/Mono/Orbit",
+                "  ease ■■■■□□□□□□ 1.20 of 3.00 s, section start",
+            ])
+        #expect(
+            Self.look(progress: 1, since: 3).lines == [
+                "look Sheets/Mono/Orbit  (was Ribbons/Hues/Orbit)",
+                "  arrived 3.0 s ago, section start, ease of 3.00 s",
+            ])
+        #expect(Self.look(progress: 1, since: 75).lines[1].hasPrefix("  arrived 1:15 ago"))
+        var helix = Self.look(progress: 0.5, since: 1.5, from: Self.sheets)
+        helix.look.formation = .helix
+        #expect(helix.lines[1].hasPrefix("  ease "))
+        helix.from.formation = .galaxy
+        #expect(helix.lines[1].hasPrefix("  wipe ■■■■■□□□□□ 1.50 of 3.00 s"))
+        helix.look.formation = .sheets
+        #expect(helix.lines[1].hasPrefix("  ease "))
+    }
+
+    /// The look's arrival on the strip, at 40 s of 120 in 480 points, and while it comes in
+    /// a band from there to the playhead. Fails if the band runs to the arrival's x
+    /// (`max(playhead, x)` to `x`), or stays once the look has come in (`look.isChanging ?
+    /// … : nil` to the band always).
+    @Test func theLookMarkSitsAtItsArrivalWithItsBandToThePlayhead() {
+        var strip = SongStrip()
+        _ = strip.show(Self.plan(SongPlanTests.dropMap), layers: nil, width: Self.width)
+        let coming = strip.now(at: 41, leadBeats: 8, look: Self.look(progress: 0.3, since: 1))
+        #expect(coming.look == SongStrip.LookMark(x: 160, bandTo: 164))
+        let come = strip.now(at: 50, leadBeats: 8, look: Self.look(progress: 1, since: 10))
+        #expect(come.look == SongStrip.LookMark(x: 160, bandTo: nil))
+        var unknown = Self.look(progress: 1, since: 10)
+        unknown.arrived = nil
+        #expect(strip.now(at: 50, leadBeats: 8, look: unknown).look == nil)
+    }
+
+    /// The director's look status is its own state at its last step: the look and the one it
+    /// left, the change's progress and length, and where in the track it came, known from the
+    /// next step with a position. Fails if `from` isn't set in `LookDirector.change`, or if
+    /// the arrival is that step's position (`- Double(sinceLook)` dropped).
+    @Test func theDirectorsLookStatusIsItsLastSteps() {
+        var director = Director()
+        let base = TuningValues()
+        func step(at position: Double?) {
+            _ = director.step(
+                features: .untapped, occupancy: nil, dt: 0.25, base: base, position: position)
+        }
+        step(at: 10)
+        director.nextLook(base: base)
+        let before = director.looks.look
+        director.nextLook(base: base)
+        var status = director.lookStatus
+        #expect(status.look == director.looks.look && status.from == before)
+        #expect(status.reason == .hand && status.progress == 0 && status.arrived == nil)
+        step(at: nil)
+        step(at: 10.5)
+        status = director.lookStatus
+        #expect(status.progress == director.looks.progress && status.progress > 0)
+        #expect(status.change == .ease(seconds: director.looks.seconds))
+        #expect(status.since == director.sinceLook && status.since == 0.5)
+        let lead = Double(base.float(.mapLead))
+        #expect(
+            abs(status.arrived! - (10.25 - lead)) < 1e-9, "\(String(describing: status.arrived))")
+    }
 }

@@ -51,6 +51,8 @@ package struct LookDirector {
     static let calmCells: Float = 3
 
     package private(set) var look = Look.start
+    /// The look `look` is changing or changed from, for the panel's look line.
+    package private(set) var from = Look.start
     private var lastFormation = Formation.ribbons
     private var fromShape = LookShape.of(.start)
     package private(set) var fromPalette = Palette.hues
@@ -239,6 +241,7 @@ package struct LookDirector {
         next = Self.holding(next, to: fixed)
         let palette = next.palette
         next.palette = look.palette
+        from = look
         look = next
         if palette != look.palette {
             if paletteDone {
@@ -287,6 +290,7 @@ package struct LookDirector {
         if held.formation == .cells && look.formation != .cells {
             cells.draw(&random, jump: cells.presence == 0)
         }
+        from = look
         look = held
         progress = 0
         self.seconds = seconds

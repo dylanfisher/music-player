@@ -101,10 +101,50 @@ and the stage with the layers is heard only inside it.
 SoundAnalysis ran a request on. Which units they use is to be measured once on `mbp2021`, with Instruments,
 and recorded here.
 
+### The look line and the look's mark
+
+The owner asked for the panel to "always show the current look and when a new look transitions
+in, and the transition time while the look transition is in progress".
+
+**Two lines under the beat source, read from the director's state** (`LookStatus`, as
+`BeatSource` is): the look by the panel's names for its formation, palette and camera
+("Rings/Complement/Orbit"). While it comes in, the look it leaves and the one arriving, then
+the kind of change, a bar of ten cells, the seconds elapsed of its seconds and the cause:
+`ease ■■■■■□□□□□ 0.90 of 1.76 s, free flock's share`. After it, the look it was, how long ago
+it arrived, the cause and the change's length. The lines are two in every state, so the panel
+below them doesn't move by a line at each change of look.
+
+- The progress and length are `LookDirector.progress` and `seconds`; the elapsed seconds are
+  their product. While a comeback shortens a change (`step`'s `fastest`), it ends before the
+  seconds shown.
+- The cause is the `LookDirector.Reason` the director already keeps (`lastReason`); a panel's
+  fixed axis taking over (`hold`) changes the look but keeps the last cause and time.
+- The kind is "wipe" where both looks are shapes of the shape library, which the steer pass
+  hands over particle by particle (`shapeSecond`), else "ease". A change is a case of
+  `LookStatus.Change` with its own length, so a later kind of change is a case beside `ease`.
+- The time since is `Director.sinceLook`. The look it leaves is one stored value in
+  `LookDirector` (`from`), and where in the track it arrived one in `Director`
+  (`lookArrival`), set at the start of the step after the change, from the position less the
+  seconds since. Both cross from the render queue in the panel's part of the frame report,
+  only while the panel is open, as numbers and enums: the text is made on main.
+
+**On the strip,** the arrival is a magenta line through the track, edged in black, with a head
+in the tick row; while the look comes in, a band in the tick row from there to the playhead,
+drawn each refresh with the playhead, not in the cached image. Most changes take a second or
+two, a point or two on a whole track, so the band is mostly under the playhead; the line says
+how far through it is.
+
+**The lanes wait for the plan's track.** The plan comes through the render queue and the lanes'
+map from main, so for a refresh or two after a track change, longer with the render loop
+stalled, the new track's lanes would be drawn under the old track's strip. The strip draws the
+lanes only where the plan's map and theirs are the same length, else it says it is waiting for
+the map.
+
 ## Consequences
 
 - The panel's top is 90 points taller for the strip, and 36 more for its lanes and two lines
-  of text for the beat source and the analysis; the sections below scroll in what's left.
+  of text for the beat source and the analysis, and two more for the look; the sections below
+  scroll in what's left.
 - The strip follows the director's plan, so a change to how the director plans shows on it
   with no change to the strip.
 - The labels are kept apart in two rows; three events within a label's width of each other

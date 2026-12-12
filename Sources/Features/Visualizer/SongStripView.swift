@@ -20,6 +20,10 @@ final class SongStripView: NSView {
     static let smallFont = NSFont.systemFont(ofSize: 9)
     static let dropColor = NSColor.systemYellow
     static let arrivalColor = NSColor.systemTeal
+    /// The look's arrival and its band, apart from the lead window's white and yellow.
+    static let lookColor = NSColor(srgbRed: 1, green: 0.3, blue: 1, alpha: 1)
+    /// The look band's height, in the tick row under the track.
+    static let lookBandHeight: CGFloat = 4
     /// The strip's words, on its black in either appearance.
     static let quietColor = NSColor.white.withAlphaComponent(0.6)
 
@@ -31,11 +35,15 @@ final class SongStripView: NSView {
     override var isFlipped: Bool { true }
 
     /// `plan`, with the position the director plans from at `seconds`, preparing `leadBeats`
-    /// before each event, and the lanes of `layers`, the map the app has. The same plan and
-    /// map again only move the playhead and the lead window.
-    func show(plan: SongPlan?, layers: SongMap?, seconds: Double?, leadBeats: Float) {
+    /// before each event, the lanes of `layers`, the map the app has, and the arrival of
+    /// `look`. The same plan and map again only move the playhead, the lead window and the
+    /// look's mark.
+    func show(
+        plan: SongPlan?, layers: SongMap?, seconds: Double?, leadBeats: Float,
+        look: LookStatus? = nil
+    ) {
         if strip.show(plan, layers: layers, width: Double(bounds.width)) { image = nil }
-        let next = strip.now(at: seconds, leadBeats: leadBeats)
+        let next = strip.now(at: seconds, leadBeats: leadBeats, look: look)
         guard next != now || image == nil else { return }
         now = next
         needsDisplay = true
@@ -344,6 +352,27 @@ final class SongStripView: NSView {
                 context.setFillColor(Self.dropColor.cgColor)
                 context.fill(
                     CGRect(x: lead.from, y: track.minY - 2, width: lead.to - lead.from, height: 2))
+            }
+        }
+        // The look's arrival as a line through the track, edged in black so it reads on any
+        // section's color, with a head in the tick row under it; while the look comes in, a
+        // band in that row from there to the playhead.
+        if let look = now.look {
+            let foot = track.maxY
+            context.setFillColor(NSColor.black.cgColor)
+            context.fill(CGRect(x: look.x - 2, y: track.minY, width: 4, height: track.height))
+            context.setFillColor(Self.lookColor.cgColor)
+            context.fill(CGRect(x: look.x - 1, y: track.minY, width: 2, height: track.height))
+            context.move(to: CGPoint(x: look.x - 4, y: foot + Self.tickHeight))
+            context.addLine(to: CGPoint(x: look.x + 4, y: foot + Self.tickHeight))
+            context.addLine(to: CGPoint(x: look.x, y: foot))
+            context.closePath()
+            context.fillPath()
+            if let to = look.bandTo {
+                context.fill(
+                    CGRect(
+                        x: look.x, y: foot, width: max(to - look.x, 2),
+                        height: Self.lookBandHeight))
             }
         }
         if let playhead = now.playhead {

@@ -75,6 +75,9 @@ package struct Director {
     package var cameraAlong: Float = 1
     /// Seconds since the last change of look.
     var sinceLook: Float = 0
+    /// The change of look on screen (`LookDirector.changes`) and where in the track it came,
+    /// in the seconds the director plans from, for the panel.
+    private(set) var lookArrival: (change: Int, seconds: Double)?
     private(set) var lastEvent: Event?
     /// The phrase length the last step used, for the readouts, and the panel's, for a plan.
     private(set) var phraseBeats = PhraseLength.beats16.beats
@@ -263,6 +266,9 @@ package struct Director {
         base: TuningValues, position reported: Double? = nil, seeks: Int = 0
     ) -> Direction {
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
+        if let position, lookArrival?.change != looks.changes {
+            lookArrival = (looks.changes, position - Double(sinceLook))
+        }
         let jumped = seeks != self.seeks
         self.seeks = seeks
         if jumped {

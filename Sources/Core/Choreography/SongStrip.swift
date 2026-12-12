@@ -64,11 +64,21 @@ package struct SongStrip {
         package var playhead: Double?
         /// The preparation before the next event, nil with none ahead.
         package var lead: Lead?
+        /// Where the look on screen arrived, nil where that isn't known.
+        package var look: LookMark?
 
-        package init(playhead: Double? = nil, lead: Lead? = nil) {
+        package init(playhead: Double? = nil, lead: Lead? = nil, look: LookMark? = nil) {
             self.playhead = playhead
             self.lead = lead
+            self.look = look
         }
+    }
+
+    /// The look's arrival, and while it comes in, the band from there to the playhead.
+    package struct LookMark: Equatable {
+        package var x: Double
+        /// The band's end, nil once the look has come in.
+        package var bandTo: Double?
     }
 
     package struct Lead: Equatable {
@@ -199,20 +209,25 @@ package struct SongStrip {
 
     /// The playhead at `seconds`, the position the director plans from, and the lead window
     /// before the next event for a lead of `leadBeats`, as the director prepares
-    /// (`SongPlan.advance`).
-    package func now(at seconds: Double?, leadBeats: Float) -> Now {
+    /// (`SongPlan.advance`); and where `look` arrived, with its band while it comes in.
+    package func now(at seconds: Double?, leadBeats: Float, look: LookStatus? = nil) -> Now {
         guard let plan, let seconds, seconds.isFinite, layout.width > 0,
             plan.map.durationSeconds > 0
         else { return Now() }
         let duration = plan.map.durationSeconds
         let width = layout.width
-        var now = Now(playhead: Self.x(at: seconds, duration: duration, width: width))
+        let playhead = Self.x(at: seconds, duration: duration, width: width)
+        var now = Now(playhead: playhead)
         if let next = plan.events.first(where: { $0.seconds > seconds }) {
             let start = next.seconds - plan.lead(next, leadBeats: leadBeats)
             now.lead = Lead(
                 from: Self.x(at: start, duration: duration, width: width),
                 to: Self.x(at: next.seconds, duration: duration, width: width),
                 preparing: seconds > start)
+        }
+        if let look, let arrived = look.arrived {
+            let x = Self.x(at: arrived, duration: duration, width: width)
+            now.look = LookMark(x: x, bandTo: look.isChanging ? max(playhead, x) : nil)
         }
         return now
     }
