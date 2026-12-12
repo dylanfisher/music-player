@@ -105,6 +105,8 @@ package struct SongPlan {
     /// Where each section's look changes on sure bars: its start, or the deep map's change
     /// of letter within `snapSeconds` of it, which is the bar the change falls in.
     let sectionLooks: [Double]?
+    /// Each section's root, the earlier section whose look it brings back (`roots(of:at:deep:)`).
+    let roots: [Int?]
     /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
     private let sectionStarts: [Double]
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
@@ -162,6 +164,7 @@ package struct SongPlan {
         }
         sectionStarts = aligned
         sectionLooks = phrases.map { _ in Self.looks(at: aligned, deep: map.deep) }
+        roots = Self.roots(of: sections, at: sectionLooks ?? aligned, deep: map.deep)
         let readings = map.deep?.drops ?? []
         func reading(_ index: Int) -> DeepMap.DropReading? {
             readings.first { $0.section == index }

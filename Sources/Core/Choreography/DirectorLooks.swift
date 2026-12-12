@@ -6,11 +6,13 @@ extension Director {
     /// `hidden`, while a macro-event or a field takeover holds the picture, the look would be
     /// broken as it starts: it waits, and nothing changes, nor the draws. `among` limits a new
     /// formation to those, `outside` keeps the camera out of the flock, and `massed` keeps
-    /// the tracer palette from a drop that holds the flock in one mass (`LookDirector.change`).
+    /// the tracer palette from a drop that holds the flock in one mass, and a recall starts
+    /// from `recalling` (`LookDirector.change`).
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
-        outside: Bool = false, massed: Bool = false, mingle: Bool = false
+        outside: Bool = false, massed: Bool = false, mingle: Bool = false,
+        recalling: Look? = nil
     ) -> Bool {
         var next = looks
         var draws = random
@@ -23,7 +25,8 @@ extension Director {
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
-            outside: outside, massed: massed, mingle: mingle, random: &draws)
+            outside: outside, massed: massed, mingle: mingle, recalling: recalling,
+            random: &draws)
         if hidden { return false }
         (looks, random) = (next, draws)
         lookBeat = clock.beats

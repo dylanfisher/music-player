@@ -12,10 +12,11 @@ import Testing
 
     /// A deep map whose bars are on `grid` from its `firstDownbeat`, its phrases from bar
     /// `phraseFirstBar`, at the downbeat's confidence `downbeat`, with `moments`, over
-    /// `sections`, each its own letter.
+    /// `sections`, each its own letter or the one `letters` gives it, sure at `confidence`.
     static func deep(
         grid: BeatGrid, firstDownbeat: Int = 0, phraseFirstBar: Int, downbeat: Float,
-        moments: [DeepMap.Moment] = [], sections: [SongSection]
+        moments: [DeepMap.Moment] = [], sections: [SongSection], letters: [Int]? = nil,
+        confidence: Float = 0.7
     ) -> DeepMap {
         let edge = DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: false)
         return DeepMap(
@@ -27,7 +28,8 @@ import Testing
             dissonance: Data(), sections: sections,
             readings: sections.indices.map {
                 DeepMap.SectionReading(
-                    letter: $0, prime: false, letterConfidence: 0.7, rhythm: .fourOnTheFloor,
+                    letter: letters?[$0] ?? $0, prime: false, letterConfidence: confidence,
+                    rhythm: .fourOnTheFloor,
                     swing: 0, rhythmConfidence: 0.5, fakeDrop: nil)
             }, refrain: nil, refrainConfidence: 0, pulses: [], reverbSeconds: 0,
             reverbConfidence: 0, grain: 0, grainConfidence: 0, moments: moments,

@@ -663,3 +663,43 @@ build: 1.8 to 3.7 s for the seven from risers and rolls just before the hit (01,
 twice, 30 twice), 8.4 s on 30 at 1:30, and 13.9 s (22) and 27.1 s (17 at 2:48) from a build
 part alone. Three have a stop: 06 at 3:12 (7.7 beats), 27 at 1:11 (7.3 beats) and 23 at 5:17
 (0.9 beats). The fake reading is so far tested only on written frames.
+
+## A section that returns (99v-a, slice 6)
+
+A section heard again got a new look like any other. Now a section that returns to one heard
+before brings back the look that one showed, with one axis moved.
+
+- **Where it returns** (`SongPlan.roots`). The deep map's letters say what repeats; each plan
+  section is read in the deep section that starts within 4 s of its look time, else the one it
+  falls in, since the deep map's sections are another list with more boundaries. A section's
+  root is the first earlier section of its letter, where the letter differs from the section's
+  before (an A′ straight after A is one part going on) and covers no more than two thirds of
+  the deep map's sections (Delay Offset's nearly all A′ is its ground, not a return). The
+  letter must be sure from 0.3 (`leastReturn`), or the first part's `returnOf` must name a
+  section of the same letter. A repeat's letter confidence is its match over the threshold,
+  median about 0.15 on the corpus, so `leastLetter`'s 0.5 let three sections through; at 0.3
+  alone nine pass, and agreement alone seven, the two signals being independent. With no deep
+  map nothing returns: `returnOf` alone stands for nothing (the note's recommended answer to
+  the owner's question).
+- **What comes back** (`LookRecall`). Each section played into from its look time keeps the
+  look showing as the next section's look comes due, the one it settled on after its bursts,
+  cuts and drifts; never a takeover, which belongs to its drop, and nothing for a section a
+  seek put the position in. Kept across a seek and a plan made again with the deep map; a new
+  track starts with none.
+- **The recall** (`LookDirector.Reason.recall`). At a returning section's look time, where its
+  section change would happen and under the same conditions, the root's look comes back with
+  one of palette, camera, law or orbs moved as a phrase's cut moves it, picked off the
+  recalled look's own value; its formation is the recalled one, even where that is the
+  formation two looks back, the one exception to "never the last formation". Where the free
+  flock's band gives that formation no weight, it is a section's new look instead. Its draws
+  are the director's, so a seed plays the same recalls.
+- **What wins.** A drop's section, a fake's too, keeps its drop's rules and recalls nothing;
+  a takeover holding the picture holds it; a burst or the N key within the bar before takes
+  the section's change, and nothing is recalled, as no section change would happen; within
+  the section, bursts, cuts and the N key change the look as before.
+
+The director's survey of the 30 corpus tracks (maps made by effe795994e8314a) recalls 9
+times on 7 tracks: 02 1, 07 1, 11 1, 12 1, 15 1, 24 1, 31 3. On the earlier cached maps
+(8c7dee079aa021c9) the roots alone come to 11 on the same 7 tracks, 0.3 alone giving 9 on 5
+and agreement alone 7 on 7. Louder (06), Delay Offset (10) and the tracks whose letters never
+return recall nothing. 99v0e's score takes this over as its return rule.

@@ -25,6 +25,9 @@ package struct LookDirector {
         /// The free flock's time out of its band, or a stretch at its cap (`FreeTime`): a new
         /// formation, and each other axis by even chance, as a section's.
         case share
+        /// A section that returns to one heard before: that section's look, one axis moved, as
+        /// a cut moves it (`Director.changeSectionLook`).
+        case recall
     }
 
     /// The axis the geometric formations line up on, which planes or turns a mirror folds
@@ -181,12 +184,13 @@ package struct LookDirector {
     /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`, by default the
     /// reason's own: `Formation.framing` for a gather, else `Formation.picks`. With `outside`
     /// the camera stays out of the flock: no inside camera and no tunnel, which is flown
-    /// through.
+    /// through. A recall starts from `recalling`.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
+        recalling: Look? = nil,
         random: inout SeededRandom
     ) -> Look {
         let now = shape
@@ -221,13 +225,16 @@ package struct LookDirector {
         let avoided = (allowed == false ? [Formation.takeover] : []) + (outside ? [.tunnel] : [])
         func chance(_ share: Float) -> Bool { random.next() < share }
         switch reason {
-        case .cut:
+        case .cut, .recall:
+            // A recall's axis moves off the recalled look's, not off the look it leaves.
+            var picks = self
+            if let recalling { (next, picks.look) = (recalling, recalling) }
             switch Int(random.next() * 4) {
-            case 0: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
-            case 1: next.camera = pickCamera(traits, &random)
-            case 2: next.law = pickLaw(traits, &random)
+            case 0: next.palette = paletteDone ? picks.pickPalette(traits, &random) : look.palette
+            case 1: next.camera = picks.pickCamera(traits, &random)
+            case 2: next.law = picks.pickLaw(traits, &random)
             default:
-                next.arrangement = pickArrangement(traits, &random)
+                next.arrangement = picks.pickArrangement(traits, &random)
                 next.orbs = pickOrbs(traits, &random)
             }
         case .drift where look.formation == .takeover, .gather:

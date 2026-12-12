@@ -278,7 +278,9 @@ blocks. Boundaries confirmed by both are kept by the section merge; others are o
 place, as its place is the change where the deep map's is the bar the change falls in. With
 a meter less sure than 0.5 only the tempo changes are offered. Sections get letters by how well
 their diagonals match (A, B, A′), a refrain (the letter heard most, weighted by its intensity)
-and each unit's surprise. `returnOf` stays beside the letters: the director reads it today.
+and each unit's surprise. `returnOf` stays beside the letters: the director reads the letters
+for a section that returns, and `returnOf` only where it agrees with them (ADR 0249, "A
+section that returns").
 
 **Drops and fake drops**: a jump in energy that falls back within 8 s is a fake drop, marked
 on the section and as a moment, only where the 8 s before it built to it (no second of them

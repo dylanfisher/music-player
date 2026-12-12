@@ -104,6 +104,7 @@ package struct LookStatus: Equatable, Sendable {
         case .drift: "drift"
         case .track: "new track"
         case .share: "free flock's share"
+        case .recall: "recall"
         }
     }
 

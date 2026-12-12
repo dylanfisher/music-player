@@ -36,6 +36,8 @@ package struct Director {
     package internal(set) var macro = MacroEvents(seed: 1)
     /// Each planned drop's move besides its burst (99v-a).
     var dropMoves = DropMoves(seed: 1)
+    /// The looks a returning section brings back (99v-a).
+    var recall = LookRecall()
     /// What a drop's build and stop do to the flock before it (99v-a).
     var leadIn = DropLeadIn()
     /// What the flock does as the voice, the drums and the bass come and go (ADR 0279).
@@ -203,6 +205,7 @@ package struct Director {
         }
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)
+        recall = LookRecall()
         leadIn.startTrack()
         layers.startTrack()
         shapes.startTrack(seed: seed)
@@ -606,10 +609,12 @@ package struct Director {
         // With the map a look changes where a section starts, unless the drop that opens it
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.
-        if let index = phrases != nil ? planned.sectionLook : planned.entered,
-            plan?.opensWithDrop(index) != true,
+        let lookDue = phrases != nil ? planned.sectionLook : planned.entered
+        recall.step(
+            due: lookDue, sought: planned.sought, position: mappedPosition, look: looks.look)
+        if let index = lookDue, plan?.opensWithDrop(index) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
-            changeLook(.section, over: lookEase, base: base, hidden: takenOver)
+            changeSectionLook(index, over: lookEase, base: base, hidden: takenOver)
         {
             event = event ?? .look(looks.look.formation)
         }
