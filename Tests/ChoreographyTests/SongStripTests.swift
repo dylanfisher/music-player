@@ -319,4 +319,18 @@ import Testing
             features: .untapped, occupancy: nil, dt: 1.0 / 60, base: off, position: 10.1)
         #expect(!isGrid())
     }
+
+    /// The lanes come from the follower's map on main and the plan through the render queue,
+    /// so after a track change the two can be of different tracks: the lanes wait for the
+    /// plan's. Fails if `show` lays out the lanes of any map (`sameTrack ? layers : nil` to
+    /// `layers`).
+    @Test func theLanesWaitForThePlansTrack() {
+        let layered = Self.layered(SoundLayers(voice: Self.layer([(20, 60)])))
+        let last = SongPlanTests.map(duration: 90, [Part(start: 0, kind: .main, intensity: 0.5)])
+        var strip = SongStrip()
+        _ = strip.show(Self.plan(last), layers: layered, width: Self.width)
+        #expect(strip.layout.lanes.isEmpty && strip.layout.lanesMessage == SongStrip.noLayersMap)
+        _ = strip.show(Self.plan(SongPlanTests.dropMap), layers: layered, width: Self.width)
+        #expect(strip.layout.lanes.count == 3)
+    }
 }

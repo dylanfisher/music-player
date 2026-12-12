@@ -103,7 +103,11 @@ package struct SongStrip {
         self.plan = plan
         self.layers = layers
         layout = Self.layout(of: plan, width: width)
-        (layout.lanes, layout.lanesMessage) = Self.lanes(of: layers, width: width)
+        // The plan comes through the render queue and the layers' map from main, so for a
+        // refresh or two after a track change they are of two tracks: the lanes wait for the
+        // plan's.
+        let sameTrack = plan?.map.durationSeconds == layers?.durationSeconds
+        (layout.lanes, layout.lanesMessage) = Self.lanes(of: sameTrack ? layers : nil, width: width)
         return true
     }
 
