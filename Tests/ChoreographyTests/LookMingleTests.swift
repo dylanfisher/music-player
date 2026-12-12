@@ -43,11 +43,12 @@ import simd
         return base
     }
 
-    /// The changes `director` makes playing on from `from` to `to` with `base`, `each` run
-    /// before every step.
+    /// The changes `director` makes playing on from `from` to `to` with `base` and the
+    /// features `heard`, `each` run before every step.
     static func play(
         _ director: inout Director, from: Double, to: Double, base: TuningValues,
-        each: (inout Director) -> Void = { _ in }
+        each: (inout Director) -> Void = { _ in },
+        heard: (Double) -> LiveFeatures = DirectorTests.hard
     ) -> [Change] {
         var changes: [Change] = []
         var count = director.looks.changes
@@ -55,8 +56,7 @@ import simd
             let time = from + Double(index) / 20
             each(&director)
             _ = director.step(
-                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: base,
-                position: time)
+                features: heard(time), occupancy: nil, dt: 0.05, base: base, position: time)
             if director.looks.changes != count {
                 changes.append(
                     Change(
@@ -154,25 +154,12 @@ import simd
     /// On a neutral track a section's start, a drop's burst and a takeover's end change the
     /// look quickly: none of them mingles.
     @Test func aBoundaryChangesQuicklyOnNeutralMusic() throws {
-        let letter = 24 * Self.beat
-        var sectioned = Self.map(
-            duration: 20,
-            [
-                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9),
-                SongPlanTests.Part(start: 12, kind: .main, intensity: 0.8),
-            ], calm: 0.5)
-        sectioned.sections[0].endSeconds = letter
-        sectioned.sections[1].startSeconds = letter
-        sectioned.deep?.sections = sectioned.sections
-        var director = DirectorPhraseTests.director(sectioned, at: 6)
+        var director = DirectorPhraseTests.director(Self.sectioned(), at: 6)
         let section = Self.play(&director, from: 6, to: 14, base: Self.base())
         #expect(section.contains { $0.reason == .section }, "\(section)")
         #expect(section.allSatisfy { $0.mingle == nil }, "\(section)")
 
-        var dropped = DirectorDropTests.map(before: .breakdown)
-        dropped.character.calm = 0.5
-        dropped.character.hardness = 0.5
-        director = DirectorPhraseTests.director(dropped, at: 8)
+        director = DirectorPhraseTests.director(Self.dropped(), at: 8)
         let drop = Self.play(&director, from: 8, to: 12, base: Self.base())
         #expect(drop.contains { $0.reason == .burst }, "\(drop)")
         #expect(drop.allSatisfy { $0.mingle == nil }, "\(drop)")
@@ -217,6 +204,141 @@ import simd
         let state = try #require(director.mingleState, "the mingle ended early")
         #expect(state.length == length)
         #expect(abs(state.elapsed - Float(16 * Self.beat)) < 0.06, "\(state)")
+    }
+
+    /// What arrives partway through a mingle.
+    enum Arrival: CaseIterable {
+        case section, burst, takeover, track, noLength
+    }
+
+    /// A section's start, a drop's burst, a takeover, a new track and the panel's length cut
+    /// to 0, each arriving partway through a mingle, end it at once with their own quick
+    /// change.
+    @Test(arguments: Arrival.allCases)
+    func aBoundaryEndsAMingleAtOnce(_ arrival: Arrival) throws {
+        let base = Self.base()
+        let (map, at): (SongMap, Double) =
+            switch arrival {
+            case .section: (Self.sectioned(), 6)
+            case .burst: (Self.dropped(), 8)
+            default: (Self.map(calm: 0.5), 6)
+            }
+        var director = DirectorPhraseTests.director(map, at: at)
+        director.nextLook(base: base)
+        let length = try #require(director.mingleState?.length)
+        var changes: [Change] = []
+        switch arrival {
+        case .section:
+            changes = Self.play(&director, from: at, to: 14, base: base)
+        case .burst:
+            changes = Self.play(&director, from: at, to: 12, base: base)
+        case .takeover:
+            _ = Self.play(&director, from: at, to: at + 1, base: base)
+            director.changeLook(.burst, over: 1, base: base, takeover: true)
+            #expect(director.mingleState == nil)
+            changes = [
+                Change(seconds: at + 1, reason: .burst, mingle: nil, ease: 1, formation: .takeover)
+            ]
+        case .track:
+            _ = Self.play(&director, from: at, to: at + 1, base: base)
+            director.startTrack(nil, seed: 2)
+            changes = Self.play(&director, from: at + 1, to: at + 1.1, base: base)
+        case .noLength:
+            _ = Self.play(&director, from: at, to: at + 1, base: base)
+            _ = Self.play(&director, from: at + 1, to: at + 1.1, base: Self.base(bars: 0))
+            #expect(director.mingleState == nil, "the mingle runs on")
+            let beat = director.clock.beatSeconds
+            _ = Self.play(
+                &director, from: at + 1.1, to: at + 1.2 + Double(beat), base: Self.base(bars: 0))
+            #expect(director.looks.progress == 1, "\(director.looks.progress)")
+            return
+        }
+        let reason: LookDirector.Reason =
+            switch arrival {
+            case .section: .section
+            case .track: .track
+            default: .burst
+            }
+        let change = try #require(changes.first { $0.reason == reason }, "\(changes)")
+        #expect(change.mingle == nil, "\(change)")
+        #expect(change.ease < length / 2, "\(change)")
+    }
+
+    /// The hand-built map with a section starting at bar 7, on a neutral track.
+    static func sectioned() -> SongMap {
+        let letter = 24 * Self.beat
+        var map = Self.map(
+            duration: 20,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9),
+                SongPlanTests.Part(start: 12, kind: .main, intensity: 0.8),
+            ], calm: 0.5)
+        map.sections[0].endSeconds = letter
+        map.sections[1].startSeconds = letter
+        map.deep?.sections = map.sections
+        return map
+    }
+
+    /// `DirectorDropTests`' drop out of a breakdown, on a neutral track.
+    static func dropped() -> SongMap {
+        var map = DirectorDropTests.map(before: .breakdown)
+        map.character.calm = 0.5
+        map.character.hardness = 0.5
+        return map
+    }
+
+    /// A mingle's length in seconds holds when the clock unlocks partway through and its beat
+    /// changes: it ends when it was due, not by the new beat.
+    @Test func aMinglesSecondsHoldThroughAChangeOfBeat() throws {
+        // No map: the clock locks on what it hears, and unlocks when the music stops.
+        var director = Director()
+        director.startTrack(nil, seed: 1)
+        _ = Self.play(&director, from: 0, to: 6, base: Self.base())
+        #expect(director.clock.isLocked)
+        let beat = director.clock.beatSeconds
+        director.nextLook(base: Self.base())
+        let length = try #require(director.mingleState?.length)
+        _ = Self.play(&director, from: 6, to: 8, base: Self.base(), heard: { _ in .untapped })
+        #expect(abs(director.clock.beatSeconds - beat) > 0.02, "the beat held")
+        let state = try #require(director.mingleState, "the mingle ended early")
+        #expect(state.length == length && abs(state.elapsed - 2) < 0.06, "\(state)")
+        let end = 6 + Double(length)
+        _ = Self.play(
+            &director, from: 8, to: end - 0.1, base: Self.base(), heard: { _ in .untapped })
+        #expect(director.mingleState != nil, "the mingle ended early")
+        _ = Self.play(
+            &director, from: end - 0.1, to: end + 0.1, base: Self.base(), heard: { _ in .untapped })
+        #expect(director.mingleState == nil, "the mingle ran late")
+    }
+
+    /// A mingle holds phrases' changes off for its length only: a 4-bar mingle from one
+    /// phrase's downbeat is over by the next, which changes the look again.
+    @Test func phrasesChangeAgainOnceAMingleEnds() throws {
+        var director = DirectorPhraseTests.director(Self.map(duration: 60, calm: 0.5), at: 6)
+        let next = Self.downbeat + 32 * Self.beat
+        let changes = Self.play(&director, from: 6, to: next + 0.5, base: Self.base(bars: 4)) {
+            $0.sinceLook = 200
+        }
+        #expect(changes.count == 2, "\(changes)")
+        #expect(changes.allSatisfy { $0.mingle != nil }, "\(changes)")
+        #expect(changes.last.map { abs($0.seconds - next) <= 2 / 20 } == true, "\(changes)")
+    }
+
+    /// The new look's shape is the slot whose kind and variant are the ones drawn for it, not
+    /// the old look's variant of the same kind still showing beside it; with neither showing
+    /// it has none.
+    @Test func aMinglesShapeMatchesItsVariant() {
+        var mix = ShapeMix()
+        mix.first = ShapeMix.Entry(kind: .sphere, variant: 2, weight: 0.6)
+        mix.second = ShapeMix.Entry(kind: .sphere, variant: 4, weight: 0.4)
+        var mingle = LookMingle.none
+        mingle.toShape = ShapeMix.Entry(kind: .sphere, variant: 0, weight: 1).code
+        var drawn = mingle
+        drawn.drawn(mix, variant: 4)
+        #expect(drawn.toShape == mix.second.code)
+        drawn = mingle
+        drawn.drawn(mix, variant: 3)
+        #expect(drawn.toShape == -1)
     }
 
     /// The share of the flock on the new side is the mean of the shader's `mingleSide` over

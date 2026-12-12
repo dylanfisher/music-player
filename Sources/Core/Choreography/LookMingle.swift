@@ -105,17 +105,17 @@ package struct LookMingle: Equatable {
         return whole + 2 * edge * (integral(t(low)) - integral(t(high)))
     }
 
-    /// Takes the new look's shape as `shapes` draws it: the director draws each shape's
-    /// variant (`Director.driveShapes`), which the look alone doesn't know, and the shader
-    /// finds the new look's slot by its kind and variant.
-    mutating func drawn(_ shapes: ShapeMix) {
+    /// Takes the new look's shape in the variant the director drew for it, `variant`, or
+    /// with none drawn the look's own (`Director.driveShapes`), and the shader finds the new
+    /// look's slot by that code. With no slot of `shapes` showing it, as when the old
+    /// look's variant of the same kind still shows alone, it has none, and the shapes wipe.
+    mutating func drawn(_ shapes: ShapeMix, variant: Float?) {
         guard toShape >= 0 else { return }
-        let kind = (toShape / 16).rounded(.down)
-        if let entry = [shapes.first, shapes.second].first(where: {
-            $0.weight > 0 && Float($0.kind.rawValue) == kind
-        }) {
-            toShape = entry.code
-        }
+        let code =
+            (toShape / 16).rounded(.down) * 16
+            + (variant ?? toShape.truncatingRemainder(dividingBy: 16))
+        let showing = [shapes.first, shapes.second].contains { $0.weight > 0 && $0.code == code }
+        toShape = showing ? code : -1
     }
 
     /// `look`'s forces against `sides`'.
@@ -164,18 +164,30 @@ extension Director {
         return bars * Float(Self.barBeats) * beat
     }
 
-    /// Turns the particles' clock of sides by `dt`.
-    mutating func turnSides(dt: Float, beat: Float, base: TuningValues) {
-        mingleTurns += dt / (mingleValues(base).sideBars * Float(Self.barBeats) * beat)
-        mingleTurns -= mingleTurns.rounded(.down)
-    }
+    /// The share of each look's forces a loud part takes toward none, at `loud` from -1
+    /// at the quietest to 1 at the most intense.
+    static func loudShare(_ loud: Float) -> Float { loudMoodShare * max(loud, 0) }
 
-    /// The frame's mingle, with `loud` of each look's forces taken toward none; `.none`
-    /// while no mingle runs.
-    func mingleFrame(loud: Float, base: TuningValues) -> LookMingle {
-        guard let mingle = looks.mingle else { return .none }
-        return .between(
-            mingle.from, mingle.to, share: mingle.share, loud: loud, turns: mingleTurns,
-            values: mingleValues(base))
+    /// Turns the particles' clock of sides by `dt` and writes the frame's mingle to
+    /// `direction`, `.none` while no mingle runs, its new shape the one in `shapes`, which
+    /// has the variants the director drew. The panel's length at 0 ends a running mingle,
+    /// its rest a quick change over a beat, as N's.
+    mutating func mingle(
+        _ direction: inout Direction, _ shapes: ShapeMix, dt: Float, beat: Float, loud: Float,
+        base: TuningValues
+    ) {
+        let values = mingleValues(base)
+        if values.bars <= 0 { looks.unmingle(over: beat) }
+        looks.mingleTurns += dt / (values.sideBars * Float(Self.barBeats) * beat)
+        looks.mingleTurns -= looks.mingleTurns.rounded(.down)
+        guard let mingle = looks.mingle else {
+            direction.mingle = .none
+            return
+        }
+        direction.mingle = .between(
+            mingle.from, mingle.to, share: mingle.share, loud: Self.loudShare(loud),
+            turns: looks.mingleTurns, values: values)
+        let kind = mingle.to.shapes.first.kind
+        direction.mingle.drawn(shapes, variant: self.shapes.variant(of: kind))
     }
 }

@@ -110,8 +110,6 @@ package struct Director {
     var phraseAt: Float = 0
     var phraseSeconds: Float = 0
     private var hueTurns: Float = 0
-    /// The particles' clock of sides in a mingle, in turns (ADR 0281).
-    var mingleTurns: Float = 0
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
     var hueJump = Eased(0)
@@ -684,7 +682,6 @@ package struct Director {
         flow.step(ease)
         spreadShift.step(SongCues.share(dt, beat))
         loosen.step(SongCues.share(dt, 1))
-        turnSides(dt: dt, beat: beat, base: base)
         // Coming back from a quiet part, a look's ease runs in two beats.
         looks.step(
             dt: dt, fastest: comeback > 0.5 ? Self.comebackLookBeats * beat : nil,
@@ -749,9 +746,7 @@ package struct Director {
         // shells' attraction and spin and weak flow packed hard techno into a clump. The
         // formations' own forces stay whole.
         var lookShape = looks.shape
-        let loudShare = Self.loudMoodShare * max(loud, 0)
-        let shaped = lookShape.mixed(with: LookShape(), loudShare)
-        direction.mingle = mingleFrame(loud: loudShare, base: base)
+        let shaped = lookShape.mixed(with: LookShape(), Self.loudShare(loud))
         // Quiet fills the picture: the field is fully spread up to `Self.fullField`'s low end,
         // eases to none at its top, and a loud part's tightening goes on from there.
         // A calm track's field holds that much further up: its loud parts stay a field, and
@@ -887,8 +882,7 @@ package struct Director {
         driveShapes(
             &direction, &lookShape.shapes, features: features, dt: dt, beat: beat, began: began,
             kicked: lowRose, phrase: phrased, section: planned.entered != nil,
-            lowOnset: direction.lowOnset ?? onsets[0])
-        direction.mingle.drawn(lookShape.shapes)
+            lowOnset: direction.lowOnset ?? onsets[0], loud: loud, base: base)
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
             palette: looks.look.palette, paletteShare: looks.paletteShare,

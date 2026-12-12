@@ -29,10 +29,12 @@ extension Director {
 
     /// Steps `shapes` a frame on what the director heard and planned, writes the shapes'
     /// phase, twist, pump and spin and the audio-reactive shapes' music to `direction`, and
-    /// `look` with the variants it drew.
+    /// `look` with the variants it drew, then the frame's mingle (ADR 0281), whose new shape
+    /// is one of those, with a loud part's share of each look's forces taken toward none.
     mutating func driveShapes(
         _ direction: inout Direction, _ look: inout ShapeMix, features: LiveFeatures, dt: Float,
-        beat: Float, began: Bool, kicked: Bool, phrase: Bool, section: Bool, lowOnset: Float
+        beat: Float, began: Bool, kicked: Bool, phrase: Bool, section: Bool, lowOnset: Float,
+        loud: Float, base: TuningValues
     ) {
         let tapped = features.isTapped
         let presence = colorist.layers.presence
@@ -57,6 +59,7 @@ extension Director {
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body
         direction.body.aim *= direction.ambience.aim
+        mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
     }
 
     /// The lead pitched voice's pitch class for cymatics (rule 12): the newest struck note

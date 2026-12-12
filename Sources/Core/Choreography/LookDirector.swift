@@ -67,6 +67,8 @@ package struct LookDirector {
     /// Whether the change easing now is a mingle (ADR 0281), and the look it leaves.
     private var mingles = false
     private var fromLook = Look.start
+    /// The particles' clock of sides in a mingle, in turns.
+    var mingleTurns: Float = 0
     /// The palette's change eases on its own, since two palettes are all the picture mixes: a
     /// change while it eases doesn't start it over, and a palette the panel fixes meanwhile
     /// waits in `heldPalette` until it's done.
@@ -120,6 +122,14 @@ package struct LookDirector {
         guard mingles, progress < 1 else { return nil }
         return LookMingle.State(
             from: fromLook, to: look, elapsed: progress * seconds, length: seconds)
+    }
+
+    /// Ends the mingle easing now, if one is, as a plain change whose rest eases over
+    /// `seconds` at most.
+    mutating func unmingle(over seconds: Float) {
+        guard mingles else { return }
+        mingles = false
+        self.seconds = min(self.seconds, seconds / max(1 - progress, 1e-3))
     }
 
     /// How far the palette has gone from `fromPalette` to the look's, eased.
