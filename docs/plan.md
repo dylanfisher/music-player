@@ -706,8 +706,12 @@ Decided up front, each recorded in its part's ADR:
   that the feature reaches the renderer through every stage that can override it; it gets no
   numeric test of its look. Corpus numbers stay as measurements: one pass a slice, where the
   decision is made. A slice of logic keeps a test per behaviour, and mutation checks are for
-  those. Soak tests run on `mbp2021` after each landing when it is idle, blocking nothing, and
-  a red one is decided at once. One slice per builder; review rounds per slice are counted.
+  those. A slice that changes a shader or a steer kernel lands only after the soak tests of the
+  suites it touches pass on `mbp2021` (`./scripts/remote --start mbp2021 ./scripts/test --filter
+  '^VisualizerTests\.<Suite>'`), started when its review starts so neither waits on the other:
+  on 2026-12-12 the mingle's first commit landed with a soak test it broke, found after landing
+  and bisected there for 35 minutes. Every other slice's soak runs on `mbp2021` after it lands,
+  blocking nothing, and a red one is decided at once. One slice per builder; review rounds per slice are counted.
 - **Reduce Motion:** the visualizer does not read it and will not (the owner, on 2026-12-11:
   motion is the whole point of the visualizer). It is not a gap to close.
 - **The owner's fourteenth note** (from testing the build; word for word in
@@ -757,7 +761,10 @@ a standing performance lane runs there round after round, and its backlog and fi
 take over from them. A lane round gets its own independent review only when it changes state that
 lasts across frames, adds a fallback path, or changes the ratchet's fixture, tolerance or keep rule.
 A change that stays inside one frame, with the picture digest identical, the default tests passing
-and the keep rule met, lands on the orchestrator's reading of the diff. One review at the end of
+and the keep rule met, lands on the orchestrator's reading of the diff. A builder's slice that adds
+work for every particle (a shader pass, a kernel term, a new buffer read) gets the lane's ratchet
+rows on `mbp2021` while its review runs, not after: on 2026-12-12 the HDR accents' cost turned up
+after review and sent 99t6 slice 1 back, which then ran 166 minutes. One review at the end of
 each part covers the lane's commits that had none. A builder takes one slice the size of a commit,
 with a test or stills as its exit, and it is reviewed before the next. A slice lands only on
 `./scripts/check --changed` passing on a quiet Mac, and the full gate runs at the end of each part.
