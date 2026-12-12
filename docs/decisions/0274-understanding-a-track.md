@@ -483,7 +483,9 @@ request made from an `MLModel` could, and the built-in model isn't exposed.
 music: 0.19 to 0.30 s a minute of audio, 1 to 2 s a typical track, 9.3 s for 48 minutes. CPU
 time matches the wall clock, so it runs on one core. A `sample` of a run puts most of its main
 thread in Core ML's CPU convolutions (BNNS) and under 1% waiting on Metal command buffers: it
-sends a little work to the GPU the visualizer draws on, which can't be turned off.
+sends a little work to the GPU the visualizer draws on, which can't be turned off. The run
+doesn't take the GPU test lock (ADR 0270): under 1% of its time waits on Metal, too little to
+disturb a GPU test.
 
 **What it reads.** Right: the string quartets (07, 31) as violin and cello in nearly every
 second; jazz (15, 19) as saxophone, brass and drum kit; rock (11, 12, 21) as electric guitar,
@@ -495,20 +497,33 @@ ambient pads (02, 03, 04) and disc_scratching on filtered synth lines and basses
 Billie Jean (14) reads rapping 19%; Göttsching (08) reads piano and organ, not his guitar.
 Whistling, rain, thunder, sea_waves and silence never reach 0.3.
 
-**The voice.** Where there is a voice and little else under it, it is found: 09 95%, 13
-80 to 81%, 14 75%, 16 57%. Under distorted guitars it is mostly missed: Teen Spirit (12)
-reads singing in 21% of seconds, its verses unmarked; Black Dog (11) 20%. On the 19 tracks
-it hears no voice on, the instrumental ones among them, singing and rapping stay at 0 to 2%. So it gates a voice out reliably and in only
-on sparse mixes.
+**The voice**, sorted by what is known of each track, not by its scores. The figure is the
+share of seconds where any of singing, rapping, speech, choir_singing or humming is over 0.3
+(over 0.6 in brackets).
+
+| group | tracks |
+|---|---|
+| (a) a sung, rapped or spoken voice for a real part | 09 95% (90%), 13 93% (78%), 14 75% (24%), 16 58% (20%), 24 52% (16%), 18 40% (18%), 21 27% (14%), 20 25% (10%), 11 22% (5%), 12 22% (1%) |
+| (b) instrumental | 01, 07, 08, 15, 19, 26, 31 0%; 05 (solo piano, by its album) 1% |
+| (c) vocal samples or chops, or not known | 22 30% (1%), 28 5%, 03 1%; 02, 04, 06, 10, 17, 23, 25, 27, 30 0% |
+
+The (c) group is the electronic tracks whose vocals, if any, this reading can't vouch for:
+Burial's chopped vocal (22), the techno and drum and bass tracks, the two unknown ambient and
+gabber tracks; no claim is made on them. On the eight instrumental tracks the false-voice
+rate is 0 to 1%. Every (a) track reads a voice in at least 22% of its seconds, so none falls
+under 10%, but the rock tracks (11, 12, 20, 21) read 22 to 27% and Teen Spirit's verses go
+unmarked, so on dense rock mixes it finds only part of the voice. Eight instrumental tracks
+are too few to call the gate reliable: it reads no voice where there is none on them, and on
+the hip-hop, pop and sparse tracks of (a) it finds most of it.
 
 **A 1.5 s window reads less, at the same cost.** On Teen Spirit (12) electric_guitar falls
 from 66% to 31% of seconds and singing from 21% to 10%; on Award Tour (13) singing from 80%
 to 63% and rapping from 81% to 71%. The 3 s window stays.
 
-So: good enough to tell a voice is absent, to tell acoustic families apart (strings,
-jazz, rock band, piano, hip-hop) and for applause; not good enough to name layers in
-electronic music, where it gives one label for everything, nor to confirm a sung voice
-under a dense rock mix.
+So: good enough to tell acoustic families apart (strings, jazz, rock band, piano, hip-hop)
+and for applause, and, on these tracks, to read no voice on instrumental music; not good
+enough to name layers in electronic music, where it gives one label for everything, nor to
+find the whole of a sung voice under a dense rock mix.
 
 ## Alternatives considered
 
