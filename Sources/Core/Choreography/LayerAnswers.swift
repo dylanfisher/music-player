@@ -2,7 +2,7 @@ import Analysis
 import Foundation
 
 /// What the flock does when the map's sound layers change (ADR 0279): with the drums out, the
-/// pulse leaves the picture and the flock loosens and drifts; when they come back it tightens
+/// pulse leaves the picture and the flock opens and loosens; when they come back it gathers
 /// at once, on the bar; with the bass out a while, it loses weight; and while a voice sings
 /// after a quiet stretch, it gathers toward a more coherent figure.
 /// All of it comes from the played position and the track's `LayerEvents`, so a seek shows the
@@ -30,30 +30,25 @@ struct LayerAnswers {
     /// The beats every answer follows its target over, so a seek eases in within a beat.
     static let followBeats: Float = 0.25
 
-    /// With the drums out: the kick, the shocks, the beat's pulse and its pump taken off; the
-    /// alignment taken off and the spread and the current added, so the flock loosens and
-    /// drifts; and the streaks added, so its motion reads as continuous.
+    /// The answers move only the values a sweep of single values pushed to an extreme showed
+    /// changing the picture (ADR 0279): the spread, the orbs' pull and the swarm's noise.
+    /// With the drums out: the kick, the shocks, the beat's pulse and its pump taken off, and
+    /// the spread and the noise added, so the flock opens and loosens.
     static let drumsPulse: Float = 0.9
-    static let drumsAlignment: Float = 0.7
-    static let drumsSpread: Float = 0.35
-    static let drumsFlow: Float = 1
-    static let drumsTrails: Float = 1.5
-    /// The drums' return: the spread taken off and the alignment and orbs' pull added, so the
-    /// flock tightens; the noise taken off, so it orders.
-    static let backSpread: Float = 0.4
-    static let backAlignment: Float = 6
-    static let backPull: Float = 2
-    static let backStill: Float = 0.7
-    /// With the bass out: the planets' gravity and the saturation taken off and the spread
-    /// added, so the flock is lifted out of its disk, paler and thinner.
-    static let bassGravity: Float = 0.9
-    static let bassSaturation: Float = 0.45
-    static let bassSpread: Float = 0.2
-    /// While the voice sings: the noise taken off, the alignment added and the spread taken
-    /// off, so the flock reads as one figure.
-    static let voiceStill: Float = 0.5
-    static let voiceAlignment: Float = 2.5
-    static let voiceSpread: Float = 0.15
+    static let drumsSpread: Float = 0.4
+    static let drumsNoise: Float = 1
+    /// The drums' return: the spread taken off and the orbs' pull added, so the flock
+    /// gathers and tightens.
+    static let backSpread: Float = 0.6
+    static let backPull: Float = 3
+    /// With the bass out: the spread added and the orbs' pull taken off, so the flock thins
+    /// and lifts away from its centres.
+    static let bassSpread: Float = 0.3
+    static let bassPull: Float = 0.6
+    /// While the voice sings: the orbs' pull added and the spread taken off, so the flock
+    /// gathers into one figure; at four times the pull it closed into a ball.
+    static let voicePull: Float = 1
+    static let voiceSpread: Float = 0.2
 
     /// How far each answer is in, 0 to 1.
     struct Target: Equatable {
@@ -72,6 +67,9 @@ struct LayerAnswers {
     /// Whether it acts on the flock: false only for the stills that show a moment without it
     /// (`LayerStills`), as the app always has it true.
     var shown = true
+    /// A change pushed onto every step's direction after the answers, only for the stills
+    /// that measure which values change the picture (`LayerStills`); nil in the app.
+    var sweep: (@Sendable (inout Direction) -> Void)?
 
     /// A new track has no events until its map's layers arrive; what is shown eases out.
     mutating func startTrack() {
@@ -186,21 +184,14 @@ struct LayerAnswers {
         direction.shockScale *= pulse
         direction.pumpMost *= pulse
         direction.lowOnset = direction.lowOnset.map { $0 * pulse }
-        direction.swarm.alignment *=
-            (1 - Self.drumsAlignment * out) * (1 + Self.backAlignment * tight)
-            * (1 + Self.voiceAlignment * sung)
         direction.spread = min(
             max(
                 direction.spread + Self.drumsSpread * out - Self.backSpread * tight
                     + Self.bassSpread * light - Self.voiceSpread * sung, 0), 1)
-        scale(&direction.flowStrength, .flowStrength, 1 + Self.drumsFlow * out)
-        scale(&direction.streakFrames, .streakFrames, 1 + Self.drumsTrails * out)
-        scale(&direction.orbAttraction, .orbAttraction, 1 + Self.backPull * tight)
+        scale(&direction.swarmJitter, .swarmJitter, 1 + Self.drumsNoise * out)
         scale(
-            &direction.swarmJitter, .swarmJitter,
-            (1 - Self.backStill * tight) * (1 - Self.voiceStill * sung))
-        scale(&direction.planetGravity, .planetGravity, 1 - Self.bassGravity * light)
-        scale(&direction.saturation, .saturation, 1 - Self.bassSaturation * light)
+            &direction.orbAttraction, .orbAttraction,
+            (1 + Self.backPull * tight) * (1 - Self.bassPull * light) * (1 + Self.voicePull * sung))
     }
 }
 
@@ -230,5 +221,6 @@ extension Director {
             direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
             dropMoves.closing, leadIn.build.value, leadIn.stop.value)
         layers.apply(to: &direction, giveWay: giveWay)
+        layers.sweep?(&direction)
     }
 }

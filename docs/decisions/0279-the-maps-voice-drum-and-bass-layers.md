@@ -132,20 +132,36 @@ as large as it would without it.
 
 | | how far | what moves |
 |---|---|---|
-| drums out | in over a bar from the dropout, whole until the return | the kick, the shocks, the pump's most and the beat's pulse × 0.1; the alignment × 0.3; the spread + 0.35; the current × 2; the streaks × 2.5 |
-| drums back | whole at the bar they return on, falling as a square over 2 beats; smaller after a dropout shorter than a bar | the spread − 0.4; the alignment × 7; the orbs' pull × 3; the noise × 0.3 |
-| bass out, 8 s or more | in over a bar, out over a bar from the return | the planets' gravity × 0.1; the saturation × 0.55; the spread + 0.2 |
-| voice in, after 8 s without one | in over 2 bars, on over gaps under 8 s, out over 2 bars | the noise × 0.5; the alignment × 3.5; the spread − 0.15 |
+| drums out | in over a bar from the dropout, whole until the return | the kick, the shocks, the pump's most and the beat's pulse × 0.1; the spread + 0.4; the noise × 2 |
+| drums back | whole at the bar they return on, falling as a square over 2 beats; smaller after a dropout shorter than a bar | the spread − 0.6; the orbs' pull × 4 |
+| bass out, 8 s or more | in over a bar, out over a bar from the return | the spread + 0.3; the orbs' pull × 0.4 |
+| voice in, after 8 s without one | in over 2 bars, on over gaps under 8 s, out over 2 bars | the orbs' pull × 2; the spread − 0.2 |
 
 The figures are each answer's whole. No answer lowers a speed: the build's stop that cut the
-speeds left the drop's compression landing as a small ball, so the drums' absence reads as
-slower through less alignment, more current and longer streaks instead, and the kick and the
-pulse go, not the motion. The drums' return raises no light, no kick and no camera punch, so
-it is the flock tightening, not a flash or a zoom. Bass dropouts under 8 s aren't answered:
+speeds left the drop's compression landing as a small ball, so the drums' absence opens and
+loosens the flock instead, and the kick and the pulse go, not the motion. The drums' return
+raises no light, no kick and no camera punch, so it is the flock gathering, not a flash or a
+zoom. Bass dropouts under 8 s aren't answered:
 the corpus has 73 bass dropouts over 30 tracks at the 2 s hold, most of them a riff's gaps,
 and answering them would make the picture twitch; the 8 s is the lever's, not
 `LayerEvents`'. The constants are the lever's, not panel values, as the lead-in's are: they
 scale values the director already moves, which keep their markers.
+
+**Which values read.** A first round moved the alignment, the current, the streaks, the
+planets' gravity and the saturation, and its stills with and without the answers looked the
+same. A sweep (`LayerStills.renderTheSweep`) then pushed one value at a time to an extreme for
+3 s, on Higher State at 5:00 with the drums out and on Gangsta's Paradise at 0:30 with the
+voice in, with nothing holding the flock. What changed the frame, most first: the spread
+(taken off, the open fan on Higher State closed to a bright core; added, the figure on
+Gangsta's Paradise opened into a soft field), the orbs' pull (× 4 closed that figure into a
+ball, so the voice takes × 2), and the swarm's noise (× 0.1 ragged, × 3 smoother). Pushing a
+shape's weight and prominence to 1 dimmed the frame rather than gathering it. What didn't read
+at either moment: the beat's pulse, kick and shocks off; the alignment × 10; the shape's
+weight to 0; the body's edge hard or soft; its parts apart; the streaks × 4; the saturation ×
+0.4; the current × 3 changed the figure's outline a little on Gangsta's Paradise only. The
+answers use the three that read. The spread is often already at its most on hard music, where
+adding to it shows nothing; there the drums' absence shows only through the noise, and their
+return through the spread taken off.
 
 Left alone: the voice leaving has no gesture of its own, only the gather easing out; a
 dropout's state has no music signal past its layer (a drums-out stretch in calm music and in

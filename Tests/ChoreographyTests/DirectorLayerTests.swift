@@ -41,28 +41,29 @@ import Testing
         return read[0]
     }
 
-    /// The drums' dropout reaches the renderer: the current stirs the flock harder and its
-    /// streaks are longer than with no layers. Fails if `apply` drops the flow line.
+    /// The drums' dropout reaches the renderer with the swarm's noise higher than with no
+    /// layers (the spread is at its most on this hard part either way). Fails if `apply`
+    /// drops the noise line.
     @Test func theDrumsOutReachTheRenderer() {
-        let out = Self.read(Self.map(Self.drums), at: 30, [.flowStrength, .streakFrames])
-        let plain = Self.read(Self.map(nil), at: 30, [.flowStrength, .streakFrames])
-        #expect(out[0] > plain[0] && out[1] > plain[1], "\(out) \(plain)")
+        let out = Self.read(Self.map(Self.drums), at: 30, [.swarmJitter])
+        let plain = Self.read(Self.map(nil), at: 30, [.swarmJitter])
+        #expect(out[0] > plain[0], "\(out) \(plain)")
     }
 
-    /// The bass's dropout reaches the renderer paler. Fails if `apply` drops the saturation
-    /// line.
+    /// The bass's dropout reaches the renderer with the orbs' pull lower. Fails if `apply`
+    /// drops the bass's share from the pull's line.
     @Test func theBassOutReachesTheRenderer() {
-        let out = Self.read(Self.map(Self.bass), at: 30, [.saturation])
-        let plain = Self.read(Self.map(nil), at: 30, [.saturation])
+        let out = Self.read(Self.map(Self.bass), at: 30, [.orbAttraction])
+        let plain = Self.read(Self.map(nil), at: 30, [.orbAttraction])
         #expect(out[0] < plain[0], "\(out) \(plain)")
     }
 
-    /// The voice reaches the renderer with less noise against the alignment. Fails if `apply`
-    /// drops the voice's share from the noise's line.
+    /// The voice reaches the renderer with the orbs' pull higher. Fails if `apply` drops the
+    /// voice's share from the pull's line.
     @Test func theVoiceReachesTheRenderer() {
-        let sung = Self.read(Self.map(Self.voice), at: 30, [.swarmJitter])
-        let plain = Self.read(Self.map(nil), at: 30, [.swarmJitter])
-        #expect(sung[0] < plain[0], "\(sung) \(plain)")
+        let sung = Self.read(Self.map(Self.voice), at: 30, [.orbAttraction])
+        let plain = Self.read(Self.map(nil), at: 30, [.orbAttraction])
+        #expect(sung[0] > plain[0], "\(sung) \(plain)")
     }
 
     /// A seek into the middle of the drums' and the bass's dropouts shows them within a beat.
