@@ -34,7 +34,7 @@ func writeSnapshot(of window: NSWindow, to url: URL) throws {
 extension AppDelegate {
     /// Draws `snapshotOf` into a PNG; the palette gets a second to list its items first.
     func snapshot(to url: URL) {
-        let target: () throws -> NSWindow? =
+        let target: () async throws -> NSWindow? =
             switch snapshotOf {
             case .main, .health, .stats: { [weak self] in self?.window?.window }
             case .review: { [weak self] in self?.browser?.yearReviewWindow }
@@ -54,8 +54,8 @@ extension AppDelegate {
                 }
             case .toolbarSheet: { [weak self] in self?.window?.window.attachedSheet }
             case .downloads: { [weak self] in self?.downloads.window }
-            case .visualizer: { [weak self] in try self?.visualizer.snapshotWindow() }
-            case .tuning: { [weak self] in self?.visualizer.tuningSnapshotWindow() }
+            case .visualizer: { [weak self] in try await self?.visualizer.snapshotWindow() }
+            case .tuning: { [weak self] in try await self?.visualizer.tuningSnapshotWindow() }
             }
         // The palette lists its items, and the tag editor reads its files, first.
         // The downloads wait for their first poll too.
@@ -89,12 +89,17 @@ extension AppDelegate {
         case .tuning: dispatcher?.run(.visualizerTuning)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) {
-            do {
-                guard let window = try target() else { throw SnapshotError(path: url.path) }
-                try writeSnapshot(of: window, to: url)
-            } catch {
-                logger.error("\(error)")
-                printError(error)
+            // The visualizer's targets wait for its flock to attach (ADR 0284).
+            Task { @MainActor in
+                do {
+                    guard let window = try await target() else {
+                        throw SnapshotError(path: url.path)
+                    }
+                    try writeSnapshot(of: window, to: url)
+                } catch {
+                    logger.error("\(error)")
+                    printError(error)
+                }
             }
         }
     }

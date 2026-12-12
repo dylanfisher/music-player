@@ -59,8 +59,11 @@ compile with a semaphore on the main thread would keep the hang.
 - Playback, the library and the menus keep working while the flock compiles; the window shows
   the preparing line for the 33 s the 2015 Mac's compiles take, and on a Mac with the cache
   warm, for one turn of the main run loop.
-- `--snapshot-of visualizer` waits its fixed 1 s; with the pipelines not yet compiled it draws
-  the preparing line.
+- `--snapshot-of visualizer` and `--snapshot-of tuning` wait for the flock to attach after
+  their fixed 1 s, then take the still; if it didn't attach they fail with an error, so a
+  snapshot never succeeds showing the preparing line.
+- Keys pressed while the window shows the preparing line are dropped: there is no view to take
+  them yet.
 - Drawing sooner, with the plain steer pipeline first and the other 15 compiled alongside it,
   is the next step: `FlockPipelines` is built whole on the queue, and that step splits it.
 
@@ -73,6 +76,7 @@ view not put in the window). Closing the window before the source finishes leave
 after it does (fails with the close not cancelling `opening`). A source that throws leaves its
 error's text in the window (fails with the error not shown). Two callers of `Cache.built`
 while its compile is held get the same pipelines from one compile (fails with a caller during
-the compile starting its own). The window's older tests, which need the view, await `opening`
+the compile starting its own). The snapshot doesn't finish while the source hasn't, and fails
+when it throws (fails with the snapshot not awaiting `opening`). The window's older tests, which need the view, await `opening`
 before they read it. The 2015 Mac's stall wasn't measured when this landed: the
 owner checks it.

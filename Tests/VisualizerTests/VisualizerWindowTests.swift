@@ -217,6 +217,27 @@ import Testing
         #expect(Self.line(in: controller.window) == "The shaders didn't compile.")
     }
 
+    /// The snapshot waits for the flock to attach and fails if it doesn't, so it never draws
+    /// the preparing line.
+    @Test func theSnapshotWaitsForTheFlockAndFailsWithoutIt() async throws {
+        let gate = GatedPipelines()
+        let visualizer = Visualizer(
+            playedAudio: { nil }, track: { nil }, savedTuning: SavedTuning(), saveTuning: { _ in },
+            settings: nil)
+        visualizer.pipelines = gate.source
+        visualizer.show()
+        defer { visualizer.window?.close() }
+        var finished = false
+        let snapshot = Task {
+            defer { finished = true }
+            return try await visualizer.snapshotWindow()
+        }
+        for _ in 0..<10 { await Task.yield() }
+        #expect(!finished)
+        gate.finish(.failure(VisualizerError(description: "The shaders didn't compile.")))
+        await #expect(throws: VisualizerError.self) { try await snapshot.value }
+    }
+
     /// A second ask while a device's pipelines compile waits for that compile, so opening the
     /// window again meanwhile starts no second one.
     @Test func aSecondAskWhileThePipelinesCompileWaitsForTheFirst() async throws {

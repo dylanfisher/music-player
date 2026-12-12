@@ -18,6 +18,8 @@ public final class Visualizer {
     private var controller: VisualizerWindow?
     let tuning: TuningPanelModel
     private var panel: TuningPanel?
+    /// Where each window takes the flock's pipelines from; tests replace it.
+    var pipelines: FlockPipelineSource = FlockPipelines.built(for:)
 
     /// `playedAudio` is the played audio of the output in use now, and `track` the track
     /// playing, each read again each frame; `song` maps the track playing and says where it is,
@@ -63,10 +65,25 @@ public final class Visualizer {
         made.showWindow(nil)
     }
 
-    /// The tuning panel with its readouts filled in, for `--snapshot-of tuning`.
-    public func tuningSnapshotWindow() -> NSWindow? {
+    /// The tuning panel with its readouts filled in, for `--snapshot-of tuning`, once the flock
+    /// has attached; throws if it didn't.
+    public func tuningSnapshotWindow() async throws -> NSWindow? {
+        _ = try await attachedView()
         panel?.showReadouts(text: true, chart: true)
         return tuningWindow
+    }
+
+    /// The flock's view once it has attached (ADR 0284), or why there's none: a snapshot taken
+    /// before would show the preparing line.
+    private func attachedView() async throws -> VisualizerView {
+        guard let controller else {
+            throw VisualizerError(description: "The visualizer's window isn't open.")
+        }
+        await controller.opening?.value
+        guard let view = controller.view else {
+            throw VisualizerError(description: "The visualizer's flock didn't attach.")
+        }
+        return view
     }
 
     /// Writes the tuning panel's values, before the app quits.
@@ -81,7 +98,8 @@ public final class Visualizer {
             return
         }
         let made = VisualizerWindow(
-            playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning)
+            playedAudio: playedAudio, track: track, song: song, marks: marks, tuning: tuning,
+            pipelines: pipelines)
         made.closed = { [weak self, weak made] in
             self?.tuning.save()
             if self?.controller === made { self?.controller = nil }
@@ -97,9 +115,10 @@ public final class Visualizer {
     }
 
     /// The window with a still of the flock in it after `snapshotSteps` frames, and the stats
-    /// line, for `--snapshot-of visualizer`: a window snapshot can't read a Metal layer.
-    public func snapshotWindow() throws -> NSWindow? {
-        guard let view = controller?.view else { return window }
+    /// line, for `--snapshot-of visualizer`: a window snapshot can't read a Metal layer. Waits
+    /// for the flock to attach, and throws if it didn't.
+    public func snapshotWindow() async throws -> NSWindow? {
+        let view = try await attachedView()
         if !view.model.showsStats { view.toggleStats() }
         try view.showStill(afterSteps: Self.snapshotSteps)
         return window
