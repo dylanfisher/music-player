@@ -262,7 +262,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
             chart.show(view.frames, nominal: view.nominalSeconds)
             meters.show(view.features)
             strip.show(
-                plan: view.plan, seconds: view.planSeconds,
+                plan: view.plan, layers: view.songMap, seconds: view.planSeconds,
                 leadBeats: model.effective.float(.planLead))
         }
     }

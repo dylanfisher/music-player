@@ -51,12 +51,60 @@ to the strip at the chart's 15 refreshes a second. A plan is a value whose array
 storage, so the copy allocates nothing, and comparing the same map with itself costs next to
 nothing.
 
-**Not in the strip yet:** the analyzers' lanes, the beat source and the analyzers' status
-(99v0c4's later slices).
+### The analyzers' lanes, the beat source and the analysis line
+
+The owner asked to "see the results of the Music Understanding and SoundAnalysis, in addition
+to the new strip", and "which of the beat detections is going on, and if the Apple Neural
+Engine is being used".
+
+**Three lanes under the strip, on its time axis.** Voice, drums and bass, 12 points each, in
+the strip's cached image, with its playhead running through them. Each lane draws the reader's
+strength a second as an area from its foot, over a tint where the reader calls the part
+present, and the part's changes from `LayerEvents` as ticks, the head at the top for an
+entrance or a return and at the foot for an exit or a dropout; these are the changes the
+director answers, after the holds and the bar lines, so a tick can sit off the edge of a tinted
+stretch. The lane's name is at its left and the reader's tag at its right: "MU" for Music
+Understanding and "SA" for SoundAnalysis (`SoundLayers.Reader.tag`, beside its `name`, which
+the analysis line uses). The layout is `SongStrip.lanes(of:width:)`, with the strip's
+`x(at:duration:width:)`, so a lane and the strip put a time at one x.
+
+A part no reader on this Mac gives is hatched and says "absent: no reader on this Mac gives
+it", with no zero line; a part the reader read and heard nowhere keeps its zero line and says
+"none heard". Before the layers are read, the lanes give way to one line saying they are still
+being read, or that the reader failed on the file (`SongMap.layersFailed`, now `package`).
+
+**The lanes read the map the app has, not the plan.** The layers arrive after the deep map,
+and on this branch nothing hands the director a map with layers for a track mapped fresh:
+`SongFollower.layered` has no listener. So the panel reads `SongFollower.map` on main, where
+the follower keeps the latest map, through the view's `songMap`, at the chart's 15 refreshes
+a second; the plan still comes through the frame report. A new map, with or without layers,
+draws the image again; the same map again only moves the playhead. The render thread does
+nothing for the lanes.
+
+**A beat-source line** under the director's lines: `BeatSource`, read from the director's
+choice at its last step (`Director.wasPlanning`, now readable), not worked out again. Where the
+director planned from a map with a grid, the map's grid counts the beats, with its tempo and
+confidence; otherwise the live beat clock, locked or searching, with its tempo. Phrases are the
+deep map's bars where the plan has them, else the director's own count. Where the clock counts
+and the map's tempo (its grid's, else its deep map's bars') differs from the clock's by more
+than 2% (`BeatSource.tempoTolerance`), the line gives both. A half or double tempo counts as a
+difference: it counts other beats, which is what the owner asked to see. The source crosses
+from the render queue as a few numbers in the panel's part of the frame report, built only
+while the panel is open, as the director's lines already are.
+
+**An analysis line:** `AnalysisStatus`, from the same map as the lanes: the map being made,
+the deep map being made, the layers being read, the reader failed, or done with the reader and
+the parts it gave. It has no seconds: the follower, where the stages arrive, keeps no times,
+and the stage with the layers is heard only inside it.
+
+**No Neural Engine light.** Apple gives no way to ask which compute unit Music Understanding or
+SoundAnalysis ran a request on. Which units they use is to be measured once on `mbp2021`, with Instruments,
+and recorded here.
 
 ## Consequences
 
-- The panel's top is 90 points taller; the sections below scroll in what's left.
+- The panel's top is 90 points taller for the strip, and 36 more for its lanes and two lines
+  of text for the beat source and the analysis; the sections below scroll in what's left.
 - The strip follows the director's plan, so a change to how the director plans shows on it
   with no change to the strip.
 - The labels are kept apart in two rows; three events within a label's width of each other

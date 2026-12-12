@@ -415,6 +415,9 @@ final class VisualizerView: MTKView {
     /// The director's plan and the position it plans from, for the panel's song strip.
     var plan: SongPlan? { panelReport.plan }
     var planSeconds: Double? { panelReport.planSeconds }
+    /// The map the app has of the track playing, for the strip's lanes and the analysis line:
+    /// it gains its sound layers after the deep map, read here on main, where they arrive.
+    var songMap: SongMap? { song?.map }
 
     /// What the tuning panel's top shows now.
     func readouts() -> TuningReadouts {
@@ -430,6 +433,8 @@ final class VisualizerView: MTKView {
             timestep: tuning.effective.choice(.timestep, as: TimestepMode.self),
             stepSeconds: Double(panelReport.lastStep), features: report.features,
             occupancy: panelReport.occupancy, director: panelReport.directorReadout,
+            beatSource: panelReport.beatSource,
+            analysis: song.map { AnalysisStatus(map: $0.map, playing: track()?.path != nil) },
             gpuName: gpuName,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)
     }

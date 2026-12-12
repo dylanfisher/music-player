@@ -1,12 +1,17 @@
+import Analysis
 import AppKit
 import Choreography
 
 /// The song strip under the panel's charts (ADR 0280): the whole track from the director's
 /// plan, `SongStrip`'s layout drawn once a plan into an image it keeps, and over it, each
-/// refresh, only the lead window before the next event and the playhead.
+/// refresh, only the lead window before the next event and the playhead. Under the track, in
+/// the same image, a lane each for the voice, the drums and the bass on its time axis.
 @MainActor
 final class SongStripView: NSView {
-    static let height: CGFloat = 84
+    /// The strip above its lanes.
+    static let stripHeight: CGFloat = 84
+    static let laneHeight: CGFloat = 12
+    static let height = stripHeight + CGFloat(SongStrip.Part.allCases.count) * laneHeight
     /// The marker labels' two rows, above the track.
     static let labelRowHeight: CGFloat = 13
     static let tickHeight: CGFloat = 5
@@ -21,14 +26,15 @@ final class SongStripView: NSView {
     private(set) var strip = SongStrip()
     private var now = SongStrip.Now()
     /// The static part at the scale it was drawn, nil once stale.
-    private var image: CGImage?
+    private(set) var image: CGImage?
 
     override var isFlipped: Bool { true }
 
     /// `plan`, with the position the director plans from at `seconds`, preparing `leadBeats`
-    /// before each event. The same plan again only moves the playhead and the lead window.
-    func show(plan: SongPlan?, seconds: Double?, leadBeats: Float) {
-        if strip.show(plan, width: Double(bounds.width)) { image = nil }
+    /// before each event, and the lanes of `layers`, the map the app has. The same plan and
+    /// map again only move the playhead and the lead window.
+    func show(plan: SongPlan?, layers: SongMap?, seconds: Double?, leadBeats: Float) {
+        if strip.show(plan, layers: layers, width: Double(bounds.width)) { image = nil }
         let next = strip.now(at: seconds, leadBeats: leadBeats)
         guard next != now || image == nil else { return }
         now = next
@@ -46,7 +52,14 @@ final class SongStripView: NSView {
     private var track: CGRect {
         let top = 2 * Self.labelRowHeight
         return CGRect(
-            x: 0, y: top, width: bounds.width, height: bounds.height - top - Self.tickHeight)
+            x: 0, y: top, width: bounds.width, height: Self.stripHeight - top - Self.tickHeight)
+    }
+
+    /// The band of the lane `index` sits in, a point's gap above the next.
+    private func lane(_ index: Int) -> CGRect {
+        CGRect(
+            x: 0, y: Self.stripHeight + CGFloat(index) * Self.laneHeight, width: bounds.width,
+            height: Self.laneHeight - 1)
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -88,8 +101,12 @@ final class SongStripView: NSView {
         let layout = strip.layout
         context.setFillColor(NSColor.black.withAlphaComponent(0.85).cgColor)
         context.fill(bounds)
+        drawLanes(layout, in: context)
         if let message = layout.message {
-            text(message, centeredIn: bounds, font: TuningPanel.labelFont, color: Self.quietColor)
+            text(
+                message,
+                centeredIn: CGRect(x: 0, y: 0, width: bounds.width, height: Self.stripHeight),
+                font: TuningPanel.labelFont, color: Self.quietColor)
             return
         }
         let track = track
@@ -201,6 +218,118 @@ final class SongStripView: NSView {
                 note, at: CGPoint(x: 3, y: track.maxY - 12), font: Self.smallFont,
                 color: Self.quietColor)
         }
+    }
+
+    /// A part's color in its lane.
+    static func laneColor(_ part: SongStrip.Part) -> NSColor {
+        switch part {
+        case .voice: NSColor(srgbRed: 1, green: 0.45, blue: 0.7, alpha: 1)
+        case .drums: NSColor(srgbRed: 0.95, green: 0.62, blue: 0.2, alpha: 1)
+        case .bass: NSColor(srgbRed: 0.55, green: 0.55, blue: 1, alpha: 1)
+        }
+    }
+
+    /// Each lane: the reader's strength over the stretches it calls present, the part's
+    /// changes as ticks, an arrival's head at the top and a departure's at the foot, and the
+    /// reader's tag at the right. A part no reader gives is hatched and says so; one the reader
+    /// heard nothing in keeps its zero line. Without lanes, why, across them.
+    private func drawLanes(_ layout: SongStrip.Layout, in context: CGContext) {
+        let parts = SongStrip.Part.allCases
+        if let message = layout.lanesMessage {
+            for index in parts.indices {
+                context.setFillColor(NSColor.white.withAlphaComponent(0.04).cgColor)
+                context.fill(lane(index))
+            }
+            text(
+                message,
+                centeredIn: CGRect(
+                    x: 0, y: Self.stripHeight, width: bounds.width,
+                    height: CGFloat(parts.count) * Self.laneHeight),
+                font: TuningPanel.labelFont, color: Self.quietColor)
+            return
+        }
+        for (index, lane) in layout.lanes.enumerated() {
+            let band = self.lane(index)
+            let color = Self.laneColor(lane.part)
+            guard let reading = lane.reading else {
+                hatch(band, in: context)
+                label(
+                    "\(lane.part.rawValue)  absent: no reader on this Mac gives it", at: band.minX,
+                    in: band, color: Self.quietColor)
+                continue
+            }
+            context.setFillColor(color.withAlphaComponent(0.2).cgColor)
+            for stretch in reading.present {
+                context.fill(
+                    CGRect(
+                        x: stretch.from, y: band.minY, width: max(stretch.to - stretch.from, 1),
+                        height: band.height))
+            }
+            // The strength from the lane's foot, and its zero line, so a part heard nowhere
+            // still shows a lane read.
+            context.setFillColor(color.withAlphaComponent(0.85).cgColor)
+            context.fill(CGRect(x: 0, y: band.maxY - 0.5, width: bounds.width, height: 0.5))
+            if reading.strength.count > 1 {
+                context.move(to: CGPoint(x: 0, y: band.maxY))
+                for (step, value) in reading.strength.enumerated() {
+                    context.addLine(
+                        to: CGPoint(
+                            x: Double(step) * SongStrip.curveStep,
+                            y: band.maxY - CGFloat(value) * band.height))
+                }
+                context.addLine(
+                    to: CGPoint(
+                        x: Double(reading.strength.count - 1) * SongStrip.curveStep,
+                        y: band.maxY))
+                context.closePath()
+                context.fillPath()
+            }
+            context.setFillColor(NSColor.white.cgColor)
+            for tick in reading.ticks {
+                context.fill(CGRect(x: tick.x - 0.5, y: band.minY, width: 1, height: band.height))
+                let tip = tick.arrives ? band.minY : band.maxY
+                let base = tick.arrives ? band.minY + 4 : band.maxY - 4
+                context.move(to: CGPoint(x: tick.x - 3, y: tip))
+                context.addLine(to: CGPoint(x: tick.x + 3, y: tip))
+                context.addLine(to: CGPoint(x: tick.x, y: base))
+                context.closePath()
+                context.fillPath()
+            }
+            label(
+                reading.present.isEmpty ? "\(lane.part.rawValue)  none heard" : lane.part.rawValue,
+                at: band.minX, in: band, color: color)
+            let tag = reading.reader.tag
+            let width = (tag as NSString).size(withAttributes: [.font: Self.smallFont]).width + 4
+            label(tag, at: band.maxX - width, in: band, color: color)
+        }
+    }
+
+    /// Thin diagonal lines across `band`.
+    private func hatch(_ band: CGRect, in context: CGContext) {
+        context.saveGState()
+        context.clip(to: band)
+        context.setStrokeColor(NSColor.white.withAlphaComponent(0.18).cgColor)
+        context.setLineWidth(1)
+        var x = band.minX - band.height
+        while x < band.maxX {
+            context.move(to: CGPoint(x: x, y: band.maxY))
+            context.addLine(to: CGPoint(x: x + band.height, y: band.minY))
+            x += 6
+        }
+        context.strokePath()
+        context.restoreGState()
+    }
+
+    /// `string` in the small font at `x` in `band`, on a dark backing so the lane's drawing
+    /// under it doesn't hide it.
+    private func label(_ string: String, at x: CGFloat, in band: CGRect, color: NSColor) {
+        let size = (string as NSString).size(withAttributes: [.font: Self.smallFont])
+        let backing = CGRect(x: x, y: band.minY, width: size.width + 4, height: band.height)
+        NSColor.black.withAlphaComponent(0.65).setFill()
+        backing.fill(using: .sourceOver)
+        text(
+            string, at: CGPoint(x: x + 2, y: band.midY - size.height / 2), font: Self.smallFont,
+            color: color)
     }
 
     private func drawNow(in context: CGContext) {

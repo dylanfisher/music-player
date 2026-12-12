@@ -73,7 +73,7 @@ public struct SongMap: Sendable, Equatable, Codable {
     }
     /// The reader of the layers failed on this file, so they aren't read again at this
     /// revision; a map with neither this nor `layers` hasn't had them read yet.
-    var layersFailed = false {
+    package var layersFailed = false {
         didSet {
             precondition(layers == nil || !layersFailed, "layers or a failed reader, not both")
         }

@@ -53,6 +53,10 @@ package struct SongStrip {
         package var message: String?
         /// Said in a corner beside the track.
         package var note: String?
+        /// The voice, the drums and the bass under the track, on its time axis
+        /// (`lanes(of:width:)`), and said in their place when there are none.
+        package var lanes: [Lane] = []
+        package var lanesMessage: String?
     }
 
     /// What moves each refresh.
@@ -84,22 +88,28 @@ package struct SongStrip {
 
     package private(set) var layout = Layout()
     private var plan: SongPlan?
+    /// The map the lanes are of.
+    private var layers: SongMap?
 
     package init() {}
 
-    /// Shows `plan` in `width`; true where the layout changed and the drawn image is stale.
-    /// The same plan again, which the panel hands over each refresh, changes nothing: it is
-    /// the same map's plan, and comparing maps of shared storage costs next to nothing.
-    package mutating func show(_ plan: SongPlan?, width: Double) -> Bool {
-        guard plan?.map != self.plan?.map || width != layout.width else { return false }
+    /// Shows `plan` in `width`, with the lanes of `layers`, the map the app has, which gains
+    /// its sound layers after the plan's; true where the layout changed and the drawn image is
+    /// stale. The same plan and map again, which the panel hands over each refresh, change
+    /// nothing, and comparing maps of shared storage costs next to nothing.
+    package mutating func show(_ plan: SongPlan?, layers: SongMap?, width: Double) -> Bool {
+        guard plan?.map != self.plan?.map || layers != self.layers || width != layout.width
+        else { return false }
         self.plan = plan
+        self.layers = layers
         layout = Self.layout(of: plan, width: width)
+        (layout.lanes, layout.lanesMessage) = Self.lanes(of: layers, width: width)
         return true
     }
 
-    /// Lays the plan shown out again in `width`; true where that changed the layout.
+    /// Lays the plan and lanes shown out again in `width`; true where that changed the layout.
     package mutating func resize(to width: Double) -> Bool {
-        show(plan, width: width)
+        show(plan, layers: layers, width: width)
     }
 
     /// The layout of `plan` in `width`, empty with a message where there's nothing to draw.

@@ -33,6 +33,10 @@ package struct TuningReadouts {
     package var occupancy: Double?
     /// The director's readout (ADR 0246) as its lines, nil with it off.
     package var director: [String]?
+    /// What drives the director's count and phrases, nil with it off.
+    package var beatSource: BeatSource?
+    /// How far the analysis of the track playing has come.
+    package var analysis: AnalysisStatus?
     package var gpuName: String
     package var system: String
 
@@ -41,7 +45,8 @@ package struct TuningReadouts {
         particles: Int, particleNote: String? = nil, sceneSize: Size? = nil,
         drawableSize: Size? = nil, headroom: Double, timestep: TimestepMode, stepSeconds: Double,
         features: LiveFeatures, occupancy: Double? = nil, director: [String]? = nil,
-        gpuName: String, system: String
+        beatSource: BeatSource? = nil, analysis: AnalysisStatus? = nil, gpuName: String,
+        system: String
     ) {
         self.frames = frames
         self.nominalSeconds = nominalSeconds
@@ -56,6 +61,8 @@ package struct TuningReadouts {
         self.features = features
         self.occupancy = occupancy
         self.director = director
+        self.beatSource = beatSource
+        self.analysis = analysis
         self.gpuName = gpuName
         self.system = system
     }
@@ -93,7 +100,7 @@ package struct TuningReadouts {
         ]
             + (director.map { ["director " + $0[0]] + $0.dropFirst().map { "  " + $0 } } ?? [
                 "director off"
-            ])
+            ]) + (beatSource.map { ["  " + $0.text] } ?? []) + (analysis.map { [$0.text] } ?? [])
     }
 
     /// The readouts as one comment line of the settings text.
@@ -103,6 +110,7 @@ package struct TuningReadouts {
             + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
             + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
             + " occupancy \(occupied), director \(director?.joined(separator: "  ") ?? "off"),"
+            + (beatSource.map { " \($0.text)," } ?? "") + (analysis.map { " \($0.text)," } ?? "")
             + " \(gpuName), \(system)"
     }
 }

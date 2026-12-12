@@ -61,7 +61,7 @@ package struct Director {
     /// The plan from the song's map, once the app hands it over, for this track only.
     package private(set) var plan: SongPlan?
     /// Whether the last step planned from the map, for the log.
-    private var wasPlanning = false
+    private(set) var wasPlanning = false
     /// Whether the takeover is held back for the strongest section, this step.
     var heldBack = false
     /// A planned swell, and the size it fades from.

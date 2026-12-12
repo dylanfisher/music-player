@@ -4,7 +4,8 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// The tuning panel's song strip laid out from a plan (ADR 0280), on the hand-built maps of
+/// The tuning panel's song strip laid out from a plan, its lanes from the map's sound layers,
+/// and the panel's beat-source and analysis lines (ADR 0280), on the hand-built maps of
 /// `SongPlanTests`, 120 s at 138 BPM in 480 points: 4 points a second.
 @Suite struct SongStripTests {
     typealias Part = SongPlanTests.Part
@@ -86,7 +87,7 @@ import Testing
         _ = strip.show(
             Self.plan(
                 SongPlanTests.map(duration: 120, [Part(start: 0, kind: .main, intensity: 0.5)])),
-            width: Self.width)
+            layers: nil, width: Self.width)
         #expect(strip.layout.markers.isEmpty)
         #expect(strip.layout.spans.count == 1 && strip.layout.message == nil)
         #expect(strip.layout.curve.count == Int(Self.width / SongStrip.curveStep) + 1)
@@ -107,7 +108,7 @@ import Testing
 
     @Test func theLeadWindowRunsTheLeadBeatsBeforeTheNextEvent() throws {
         var strip = SongStrip()
-        _ = strip.show(Self.plan(SongPlanTests.dropMap), width: Self.width)
+        _ = strip.show(Self.plan(SongPlanTests.dropMap), layers: nil, width: Self.width)
         let early = try #require(strip.now(at: 70, leadBeats: 8).lead)
         #expect(abs(early.to - 320) < 0.01)
         #expect(abs(early.from - 4 * (80 - 8 * SongPlanTests.beat)) < 0.01, "\(early)")
@@ -119,18 +120,203 @@ import Testing
 
     @Test func onlyAReplacedPlanOrWidthLaysTheStripOutAgain() {
         var strip = SongStrip()
-        let first = strip.show(Self.plan(SongPlanTests.dropMap), width: Self.width)
+        let first = strip.show(Self.plan(SongPlanTests.dropMap), layers: nil, width: Self.width)
         // The same map's plan, made again as a restart makes it.
-        let again = strip.show(Self.plan(SongPlanTests.dropMap), width: Self.width)
+        let again = strip.show(Self.plan(SongPlanTests.dropMap), layers: nil, width: Self.width)
         #expect(first && !again)
         var deep = SongPlanTests.dropMap
         deep.deep = DirectorPhraseTests.deep(
             grid: deep.beats!, phraseFirstBar: 0, downbeat: 0.8, sections: deep.sections)
-        let replaced = strip.show(Self.plan(deep), width: Self.width)
+        let replaced = strip.show(Self.plan(deep), layers: nil, width: Self.width)
         #expect(replaced && !strip.layout.ticks.isEmpty)
         let resized = strip.resize(to: 300)
         #expect(resized && strip.layout.spans.last?.to == 300)
-        let gone = strip.show(nil, width: 300)
+        let gone = strip.show(nil, layers: nil, width: 300)
         #expect(gone && strip.layout.message == SongStrip.noPlan)
+    }
+
+    // MARK: Lanes
+
+    /// `SongPlanTests.dropMap` with `layers`.
+    static func layered(_ layers: SoundLayers) -> SongMap {
+        var map = SongPlanTests.dropMap
+        map.layers = layers
+        return map
+    }
+
+    /// A layer over the 120 s map, at full strength inside `stretches` and none outside.
+    static func layer(
+        _ stretches: [(Double, Double)], reader: SoundLayers.Reader = .musicUnderstanding
+    ) -> SoundLayers.Layer {
+        SoundLayers.Layer(
+            reader: reader,
+            strength: Data(
+                (0..<SoundLayers.secondCount(durationSeconds: 120)).map { second in
+                    stretches.contains { Double(second) >= $0.0 && Double(second) < $0.1 }
+                        ? 255 : 0
+                }),
+            present: stretches.map { SoundLayers.Stretch(startSeconds: $0.0, endSeconds: $0.1) })
+    }
+
+    /// The lanes are on the strip's time axis: the voice present from 20 s to 60 s spans
+    /// 80 to 240 points, and its entrance and exit tick there; the drums out at 40 s and back
+    /// at 50 s tick at 160 and 200. Fails if a tick's x is its seconds unscaled
+    /// (`x(event.seconds)` to `event.seconds`), if a stretch ends at its start
+    /// (`x($0.endSeconds)` to `x($0.startSeconds)`), or if arrivals and departures swap (the
+    /// `true` and `false` of `arrives(_:in:)` exchanged).
+    @Test func eachLaneSharesTheStripsTimeAxis() throws {
+        var strip = SongStrip()
+        let map = Self.layered(
+            SoundLayers(
+                voice: Self.layer([(20, 60)]), drums: Self.layer([(0, 40), (50, 120)]),
+                bass: Self.layer([(0, 120)])))
+        _ = strip.show(Self.plan(map), layers: map, width: Self.width)
+        #expect(strip.layout.lanes.map(\.part) == [.voice, .drums, .bass])
+        #expect(strip.layout.lanesMessage == nil)
+        let voice = try #require(strip.layout.lanes[0].reading)
+        #expect(voice.reader == .musicUnderstanding)
+        #expect(voice.present == [SongStrip.Stretch(from: 80, to: 240)])
+        #expect(
+            voice.ticks == [
+                SongStrip.Tick(x: 80, kind: .voiceEnters, arrives: true),
+                SongStrip.Tick(x: 240, kind: .voiceLeaves, arrives: false),
+            ])
+        // The strength every 2 points, as the curve: none at 5 s, full at 25 s.
+        #expect(voice.strength.count == strip.layout.curve.count)
+        #expect(voice.strength[10] == 0 && voice.strength[50] == 1)
+        let drums = try #require(strip.layout.lanes[1].reading)
+        #expect(drums.ticks.map(\.x) == [160, 200] && drums.ticks.map(\.arrives) == [false, true])
+        // Present all through, the bass never changes.
+        #expect(strip.layout.lanes[2].reading?.ticks == [])
+    }
+
+    /// SoundAnalysis, as on a Mac before macOS 27: a voice read and heard nowhere is a lane of
+    /// zeros with no stretch, and the drums and the bass, which it doesn't give, are absent.
+    /// Fails if a part without a layer gets a reading (`layer(part, of: layers)` to
+    /// `layer(part, of: layers) ?? layers.voice`).
+    @Test func anAbsentLayerIsNotASilentOne() {
+        let silent = SoundLayers.Layer(
+            reader: .soundAnalysis,
+            strength: Data(count: SoundLayers.secondCount(durationSeconds: 120)), present: [])
+        let (lanes, message) = SongStrip.lanes(
+            of: Self.layered(SoundLayers(voice: silent)), width: Self.width)
+        #expect(message == nil && lanes.map(\.part) == [.voice, .drums, .bass])
+        let voice = lanes[0].reading
+        #expect(voice?.reader == .soundAnalysis && voice?.present == [] && voice?.ticks == [])
+        #expect(voice?.strength.isEmpty == false && voice?.strength.allSatisfy { $0 == 0 } == true)
+        #expect(lanes[1].reading == nil && lanes[2].reading == nil)
+    }
+
+    /// Before the layers are read the lanes say so; the map with them, after the same plan,
+    /// lays the lanes out again; a reader that failed says so. Fails if a new map under the
+    /// same plan isn't laid out again (`layers != self.layers ||` dropped from `show`), or if
+    /// a failed read reads as one still running (its `layersFailed` return dropped).
+    @Test func theLanesWaitForTheLayersAndSayWhenTheReaderFailed() {
+        #expect(SongStrip.lanes(of: nil, width: Self.width).message == SongStrip.noLayersMap)
+        let map = SongPlanTests.dropMap
+        var strip = SongStrip()
+        _ = strip.show(Self.plan(map), layers: map, width: Self.width)
+        #expect(strip.layout.lanes.isEmpty && strip.layout.lanesMessage == SongStrip.layersWaiting)
+        let layered = Self.layered(SoundLayers(voice: Self.layer([(20, 60)])))
+        let read = strip.show(Self.plan(map), layers: layered, width: Self.width)
+        #expect(read && strip.layout.lanes.count == 3 && strip.layout.lanesMessage == nil)
+        let again = strip.show(Self.plan(map), layers: layered, width: Self.width)
+        #expect(!again)
+        var failed = map
+        failed.layersFailed = true
+        let failing = strip.show(Self.plan(map), layers: failed, width: Self.width)
+        #expect(failing)
+        #expect(strip.layout.lanes.isEmpty && strip.layout.lanesMessage == SongStrip.layersFailed)
+    }
+
+    // MARK: The panel's lines
+
+    /// The analysis line through each stage the map arrives in. Fails if a failed reader
+    /// reads as still running (the `layersFailed` branch dropped), if a first part reads as
+    /// waiting for its layers (the `map.deep == nil` branch dropped), or if the parts listed
+    /// are all three whatever the reader gave (`filter` dropped).
+    @Test func theAnalysisLineFollowsTheMapsStages() {
+        var deep = SongPlanTests.dropMap
+        deep.deep = SongFollowerTests.deepened(deep).deep
+        func status(_ map: SongMap?) -> AnalysisStatus { AnalysisStatus(map: map, playing: true) }
+        #expect(AnalysisStatus(map: nil, playing: false) == .nothingPlaying)
+        #expect(status(nil) == .mapping)
+        #expect(status(SongPlanTests.dropMap) == .deepMapping)
+        #expect(status(deep) == .readingLayers)
+        var failed = deep
+        failed.layersFailed = true
+        #expect(status(failed) == .layersFailed)
+        var heard = deep
+        heard.layers = SoundLayers(voice: Self.layer([(20, 60)], reader: .soundAnalysis))
+        #expect(status(heard) == .done(.soundAnalysis, [.voice]))
+        #expect(status(heard).text == "analysis done, layers from SoundAnalysis: voice")
+        heard.layers = SoundLayers(
+            voice: Self.layer([]), drums: Self.layer([(0, 120)]), bass: Self.layer([(0, 120)]))
+        #expect(status(heard) == .done(.musicUnderstanding, [.voice, .drums, .bass]))
+        heard.layers = SoundLayers()
+        #expect(status(heard).text == "analysis done, no layer reader on this Mac")
+        #expect(status(deep).text == "analysis map and deep map done, layers being read")
+    }
+
+    /// The beat source for each thing the director can count by. Fails if the grid is taken
+    /// while the director isn't planning (`planning ? plan : nil` to `plan`), if the map's
+    /// tempo shows where it agrees (`> Self.tempoTolerance` to `>= 0`), or if a half tempo
+    /// reads as agreeing.
+    @Test func theBeatSourceIsWhatTheDirectorCountsBy() {
+        let grid = Self.plan(SongPlanTests.dropMap)
+        let bpm = grid.map.beats!.bpm
+        func source(_ planning: Bool, _ plan: SongPlan?, _ clock: Double, locked: Bool = true)
+            -> BeatSource
+        {
+            BeatSource(
+                planning: planning, plan: plan, clockBPM: clock, locked: locked, phraseBeats: 16)
+        }
+        let gridded = source(true, grid, bpm)
+        #expect(gridded.beat == .grid(bpm: bpm, confidence: 0.8) && gridded.mapBPM == nil)
+        #expect(gridded.text == "beats map grid 138.0 BPM conf 0.80  phrases counted, 16 beats")
+        // Not planning, as with Plan from Map off: the live clock, the map's tempo beside it
+        // where they differ.
+        let live = source(false, grid, 128)
+        #expect(live.beat == .clock(bpm: 128, locked: true) && live.mapBPM == bpm)
+        #expect(
+            live.text
+                == "beats live clock locked 128.0 BPM, map 138.0 BPM  phrases counted, 16 beats")
+        #expect(source(false, grid, 137).mapBPM == nil)
+        #expect(source(false, grid, bpm / 2).mapBPM == bpm)
+        #expect(
+            source(false, nil, 120, locked: false).text
+                == "beats live clock searching 120.0 BPM  phrases counted, 16 beats")
+        // The deep map's sure bars phrase only while the director plans; without a grid the
+        // clock counts beside the bars' tempo.
+        var barred = DirectorPhraseTests.map(duration: 120) { map in
+            DirectorPhraseTests.deep(
+                grid: map.beats!, phraseFirstBar: 0, downbeat: 0.8, sections: map.sections)
+        }
+        #expect(source(true, Self.plan(barred), bpm).phrase == .bars(SongPlan.Phrases.bars))
+        #expect(source(false, Self.plan(barred), bpm).phrase == .counted(beats: 16))
+        barred.beats = nil
+        let bars = source(true, Self.plan(barred), 100)
+        #expect(bars.beat == .clock(bpm: 100, locked: true) && bars.mapBPM == bpm)
+        #expect(bars.phrase == .bars(SongPlan.Phrases.bars))
+    }
+
+    /// The director's source is its last step's choice: none planned before a step, the map's
+    /// grid while it plans, the clock with Plan from Map off. Fails if `beatSource` reads
+    /// `plan != nil` for whether the director planned.
+    @Test func theDirectorsBeatSourceIsItsLastSteps() {
+        var director = Director()
+        director.useMap(SongPlanTests.dropMap)
+        func isGrid() -> Bool {
+            if case .grid = director.beatSource.beat { true } else { false }
+        }
+        #expect(!isGrid())
+        _ = director.step(
+            features: .untapped, occupancy: nil, dt: 1.0 / 60, base: TuningValues(), position: 10)
+        #expect(isGrid())
+        var off = TuningValues()
+        off[.planFromMap] = 0
+        _ = director.step(
+            features: .untapped, occupancy: nil, dt: 1.0 / 60, base: off, position: 10.1)
+        #expect(!isGrid())
     }
 }
