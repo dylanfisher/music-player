@@ -15,8 +15,16 @@ enum FlockPerfLane {
     static let sizes: [(width: Int, height: Int)] = [(3456, 2234), (5120, 2880)]
     /// What an XDR screen's headroom is while EDR content shows, between about 2 and 16 with
     /// its brightness. Any headroom past `sdrHeadroomEnd` and 1 over the knee's share takes the
-    /// last pass's same branches: no SDR compensation, and the knee at 1.
-    static let headroom: Float = 4
+    /// last pass's same branches: no SDR compensation, and the knee at 1. Past about 3.1 the
+    /// frame draws the HDR accents (99t6); `VISUALIZER_PERF_HEADROOM` sets another, such as 1
+    /// for an SDR screen or 8 for an XDR one at low brightness.
+    static var headroom: Float {
+        guard let raw = FlockPerfTests.environment["VISUALIZER_PERF_HEADROOM"] else { return 4 }
+        guard let value = Float(raw) else {
+            preconditionFailure("VISUALIZER_PERF_HEADROOM=\(raw) isn't a number")
+        }
+        return value
+    }
     static let states = [
         "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape", "helix",
         "cells", "zoom", "compress", "sphere",
