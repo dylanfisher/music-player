@@ -208,11 +208,16 @@ the dense flock. The cap is meant for large areas of peak white, not for small b
   unchanged up to 7.4: an accent of 3 stays 3, of 4 stays 4, of 8 maps to 7.75, and a hit of 6
   over a mass of 2 maps to 7.67. At 3.2 the room past the flock's cap is 0.1, so an accent
   stands out there by being drawn as bright as it is up to 2.6, where the mass is already
-  bending at 1.
+  bending at 1. Below a headroom of about 3.1 the accents' peak equals the flock's cap,
+  because both are the headroom itself, so on a screen at high brightness there is no
+  difference in peak to see. The tile path stores a line's share in a half, so a hit under
+  about 0.0005 of a particle's light carries no accent there.
 - **Bright area.** A hit across the whole flock would otherwise put the whole flock near the
   accent's peak. Where a pixel holds accent light, the tone pass reads the accent light at
-  eight points `accentReach` (2% of the frame's height) away. Each point is a linear sample at
-  a pixel corner, the mean of four pixels. Where their mean is 0.3 to 0.6 of the pixel's own
+  eight points `accentReach` (2% of the frame's height) away, at fixed offsets. Each point is
+  a linear sample at a pixel corner, the mean of four pixels; points off the frame, or off the
+  scene where the lens bends them, don't count, so a hit is held at the frame's edge as
+  inside it. Where their mean is 0.3 to 0.6 of the pixel's own
   accent light (`accentHeld`), the peak eases down to the flock's cap and the curve's start to
   the knee: the hit goes back on the mass's curve. A line of lightning, a filament narrower
   than the reach or a few struck particles light two of the eight points at most and keep
