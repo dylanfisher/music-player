@@ -63,29 +63,33 @@ struct TileHarness {
 
     /// The particles' lines drawn by the hardware, as `drawVertex` and `drawFragment` do, into
     /// a target the scene's size: the rgb light of every pixel, rows from the top, and the
-    /// total of it.
-    func drawn(lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float) throws -> (
-        pixels: [Float], total: Float
-    ) {
+    /// total of it. With `sprite`, each is a sprite of that radius, as `spriteVertex` and
+    /// `spriteFragment` draw it.
+    func drawn(
+        lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float, sprite: Float? = nil
+    ) throws -> (pixels: [Float], total: Float) {
         try drawn(
             world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
-            viewProjection: simd_float4x4(1))
+            viewProjection: simd_float4x4(1), sprite: sprite)
     }
 
     /// As above for lines between world positions, seen through `viewProjection`.
     func drawn(
         world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
-        viewProjection: simd_float4x4
+        viewProjection: simd_float4x4, sprite: Float? = nil
     ) throws -> (pixels: [Float], total: Float) {
         var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
+        if let sprite { uniforms.draw.y = sprite }
         let positions = try buffer(lines.map { $0.to })
         let previous = try buffer(lines.map { $0.from })
         let velocities = try buffer([SIMD4<Float>](repeating: .zero, count: lines.count))
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
         let descriptor = MTLRenderPipelineDescriptor()
-        descriptor.vertexFunction = library.makeFunction(name: "drawVertex")
-        descriptor.fragmentFunction = library.makeFunction(name: "drawFragment")
+        descriptor.vertexFunction = library.makeFunction(
+            name: sprite == nil ? "drawVertex" : "spriteVertex")
+        descriptor.fragmentFunction = library.makeFunction(
+            name: sprite == nil ? "drawFragment" : "spriteFragment")
         let color = descriptor.colorAttachments[0]!
         color.pixelFormat = FlockRenderer.pixelFormat
         color.isBlendingEnabled = true
@@ -110,7 +114,12 @@ struct TileHarness {
         encoder.setVertexBuffer(lights, offset: 0, index: 5)
         encoder.setVertexBuffer(
             try identities(lines.count), offset: 0, index: ParticleSort.slotsIndex)
-        encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 2 * lines.count)
+        if sprite == nil {
+            encoder.drawPrimitives(type: .line, vertexStart: 0, vertexCount: 2 * lines.count)
+        } else {
+            encoder.drawPrimitives(
+                type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: lines.count)
+        }
         encoder.endEncoding()
         commands.commit()
         commands.waitUntilCompleted()
@@ -123,20 +132,22 @@ struct TileHarness {
     /// The scene `kind`'s lines make, one per `(from, to)` pair in pixels, over `dt` seconds:
     /// the rgb light of every pixel, rows from the top, and the total of it. With `share`, the
     /// trails' first identity and count, each line's identity is its index and only the share
-    /// trails; without, every line trails.
+    /// trails; without, every line trails. With `sprite`, each particle's is a sprite's capsule
+    /// of that radius.
     func run(
         _ kind: LineTiles.Kind, lines: [(from: SIMD2<Float>, to: SIMD2<Float>)], dt: Float,
-        entries: Int = 4096, share: SIMD2<UInt32>? = nil
+        entries: Int = 4096, share: SIMD2<UInt32>? = nil, sprite: Float? = nil
     ) throws -> (pixels: [Float], total: Float) {
         try run(
             kind, world: lines.map { (world($0.from), world($0.to)) }, dt: dt,
-            viewProjection: simd_float4x4(1), entries: entries, share: share)
+            viewProjection: simd_float4x4(1), entries: entries, share: share, sprite: sprite)
     }
 
     /// As above for lines between world positions, seen through `viewProjection`.
     func run(
         _ kind: LineTiles.Kind, world lines: [(from: SIMD4<Float>, to: SIMD4<Float>)], dt: Float,
-        viewProjection: simd_float4x4, entries: Int = 4096, share: SIMD2<UInt32>? = nil
+        viewProjection: simd_float4x4, entries: Int = 4096, share: SIMD2<UInt32>? = nil,
+        sprite: Float? = nil
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
             device: device, library: library, particles: lines.count, kind: kind)
@@ -159,7 +170,9 @@ struct TileHarness {
             slots: try identities(lines.count), identities: try identities(lines.count),
             count: lines.count,
             width: width, height: height,
-            range: kind == .trails ? share ?? SIMD2(0, UInt32(lines.count)) : .zero,
+            range: kind == .trails
+                ? share ?? SIMD2(0, UInt32(lines.count))
+                : sprite.map { SIMD2(UInt32(lines.count), $0.bitPattern) } ?? .zero,
             trails: kind == .trails ? trails : nil)
         commands.commit()
         commands.waitUntilCompleted()

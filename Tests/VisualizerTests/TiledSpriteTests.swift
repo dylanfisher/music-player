@@ -75,4 +75,62 @@ import Testing
         #expect(worst < 0.02, "worst pixel \(worst) of the brighter of it and the frame's")
         #expect(abs(light.tiled / light.drawn - 1) < 0.001, "\(light)")
     }
+
+    /// The takeover's sprite radius, in pixels.
+    static let radius: Float = 2.2
+
+    /// 4,096 sprites on one spot astride four tiles: the hardware's half-float blend stops
+    /// adding once a pixel's light is past 2,048 times a sprite's share of it, so the tiles'
+    /// fixed-point counts are the reference there. They hold 4,096 times one sprite's light in
+    /// every pixel but for the rounding of a half; the quads fall short of them.
+    @Test func aPileOfSpritesKeepsEveryOnesLight() throws {
+        let harness = try TileHarness(width: 64, height: 64)
+        let count = 4096
+        let spot = SIMD2<Float>(31.6, 32.3)
+        func pile(_ count: Int) -> [(from: SIMD2<Float>, to: SIMD2<Float>)] {
+            Array(repeating: (spot, spot), count: count)
+        }
+        let one = try harness.run(.particles, lines: pile(1), dt: 1, sprite: Self.radius)
+        let tiled = try harness.run(
+            .particles, lines: pile(count), dt: 1, entries: 4 * count, sprite: Self.radius)
+        let drawn = try harness.drawn(lines: pile(count), dt: 1, sprite: Self.radius)
+        let n = Float(count)
+        var lit = 0
+        for at in one.pixels.indices where at % 4 != 3 {
+            let wanted = n * one.pixels[at]
+            if wanted > 0 { lit += 1 }
+            #expect(
+                abs(tiled.pixels[at] - wanted) <= wanted / 1024 + n / FlockRenderer.rasterScale,
+                "pixel \(at / 4) channel \(at % 4): \(tiled.pixels[at]) against \(wanted)")
+        }
+        #expect(lit >= 3 * 12, "\(lit) channels lit")
+        func brightest(_ pixels: [Float]) -> Float {
+            pixels.indices.filter { $0 % 4 != 3 }.map { pixels[$0] }.max() ?? 0
+        }
+        let peak = (tiled: brightest(tiled.pixels), drawn: brightest(drawn.pixels))
+        #expect(peak.drawn < peak.tiled * 0.8, "\(peak)")
+        #expect(drawn.total < tiled.total, "\(drawn.total) against \(tiled.total)")
+    }
+
+    /// A streak past the longest a sprite draws is cut to it from its head, in the tiles as by
+    /// the hardware, along each axis and at a slant, across tiles.
+    @Test func aStreakAtTheLengthCapIsCutAsTheQuadsCutIt() throws {
+        let harness = try TileHarness(width: 256, height: 128)
+        let streaks: [(from: SIMD2<Float>, to: SIMD2<Float>)] = [
+            (SIMD2(10.3, 20.6), SIMD2(130.2, 22.1)),
+            (SIMD2(200.7, 10.4), SIMD2(190.1, 120.3)),
+            (SIMD2(60.5, 120.2), SIMD2(150.4, 40.7)),
+            (SIMD2(250.1, 70.9), SIMD2(170.6, 60.2)),
+        ]
+        let tiled = try harness.run(.particles, lines: streaks, dt: 1, sprite: Self.radius)
+        let drawn = try harness.drawn(lines: streaks, dt: 1, sprite: Self.radius)
+        let brightest = drawn.pixels.max() ?? 0
+        #expect(brightest > 0)
+        let worst =
+            drawn.pixels.indices.filter { $0 % 4 != 3 }.map {
+                abs(tiled.pixels[$0] - drawn.pixels[$0]) / max(drawn.pixels[$0], brightest * 0.05)
+            }.max() ?? 0
+        #expect(worst < 0.02, "worst pixel \(worst) of the brighter of it and the frame's")
+        #expect(abs(tiled.total / drawn.total - 1) < 0.001, "\(tiled.total) against \(drawn.total)")
+    }
 }
