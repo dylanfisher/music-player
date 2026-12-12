@@ -4,7 +4,8 @@
 # Tests, a checker and its own test for a checker, map and links for a deleted path, map for a
 # new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
 # files --changed and a named format step format in place, what each form passes the test step,
-# the last line of a pass whose GPU budget wasn't checked, and each step's seconds.
+# the last line of a pass whose GPU budget wasn't checked, each step's seconds, and what --start
+# and --wait print and exit with for a run that ends in time, outlasts the wait or is killed.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -49,8 +50,8 @@ expect 'Sources/Core/Snapshot/GzipFile.swift' \
 expect $'README.md\nscripts/check' 'all links residue'
 
 # The rest runs a copy of this script in a scratch repository, with a stand-in scripts/test that
-# records what the test step was given and plays back a list of GPU targets not checked. The
-# gate's other steps find nothing there and fail at once.
+# records what the test step was given, plays back a list of GPU targets not checked and sleeps
+# the seconds in `slow`. The gate's other steps find nothing there and fail at once.
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/scripts" "$scratch/Sources/A" "$scratch/docs"
@@ -61,6 +62,7 @@ cat >"$scratch/scripts/test" <<'EOF'
 cd "$(dirname "$0")/.."
 if [ "${1-}" = --budget-unchecked ]; then cat unchecked 2>/dev/null; exit 0; fi
 echo "TEST_FULL_GATE=${TEST_FULL_GATE-unset} TEST_LOAD=${TEST_LOAD-unset} $*" >test-env
+if [ -f slow ]; then sleep "$(cat slow)"; fi
 EOF
 chmod +x "$scratch/scripts/test"
 printf 'let b = 2\n' >"$scratch/Sources/A/Good.swift"
@@ -139,6 +141,42 @@ grep -q 'passed, but with the GPU budget NOT checked for VisualizerTests because
   problem "a pass with an unchecked budget ended: $last"
 grep -q '32m' <<<"$last" && problem "a pass with an unchecked budget ended in green: $last"
 grep -qxE 'seconds a step: test [0-9]+' <<<"$out" || problem "the summary gave no seconds for the test step: $out"
+rm "$scratch/unchecked"
 
-[ "$problems" = 0 ] && echo "check picks each planted case's steps, formats the changed files and reports the test step"
+# started <expected status> <what> <check arguments...> — runs the arguments in the scratch
+# repository into `out`, without the seconds line, which differs from run to run.
+started() {
+  local want=$1 what=$2 status
+  shift 2
+  out=$(cd "$scratch" && "$@" 2>&1)
+  status=$?
+  out=$(grep -v '^seconds a step: ' <<<"$out")
+  [ "$status" = "$want" ] || problem "$what exited $status, expected $want: $out"
+}
+# --wait with nothing started says so. --start prints what the run in the foreground prints and
+# exits with its status, pass or fail.
+started 2 '--wait with nothing started' ./scripts/check --wait
+started 0 'a named test step' ./scripts/check test
+foreground=$out
+started 0 '--start of a passing run' ./scripts/check --start test
+[ "$out" = "$foreground" ] || problem "--start printed \"$out\", the foreground run \"$foreground\""
+started 1 '--start of a failing run' ./scripts/check --start nosuch
+grep -q 'failed: nosuch (no such step)' <<<"$out" || problem "--start of a failing run printed: $out"
+# A run that outlasts the wait names its step and exits 75, a second --start is refused while it
+# goes, and --wait then prints the run's output and exits with its status.
+echo 3 >"$scratch/slow"
+started 75 '--start of a run that outlasts the wait' env CHECK_WAIT_SECONDS=1 ./scripts/check --start test
+grep -qxE '… still running after [0-9]+ s, on step test: ./scripts/check --wait' <<<"$out" ||
+  problem "--start of a run that outlasts the wait printed: $out"
+started 2 'a second --start beside a run still going' ./scripts/check --start test
+started 0 '--wait for the run' env CHECK_WAIT_SECONDS=30 ./scripts/check --wait
+[ "$out" = "$foreground" ] || problem "--wait printed \"$out\", the foreground run \"$foreground\""
+# A started run whose process is killed fails, saying so.
+started 75 '--start of a run to kill' env CHECK_WAIT_SECONDS=1 ./scripts/check --start test
+kill "$(cat "$scratch/.build/check-run/pid")"
+started 1 '--wait for a killed run' ./scripts/check --wait
+grep -q 'ended without a status' <<<"$out" || problem "--wait for a killed run printed: $out"
+rm "$scratch/slow"
+
+[ "$problems" = 0 ] && echo "check picks each planted case's steps, formats the changed files, reports the test step and waits for a started run"
 exit "$problems"

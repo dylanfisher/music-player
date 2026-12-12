@@ -10,6 +10,15 @@
 #                                   HEAD), uncommitted and untracked files included, and
 #                                   `./scripts/test --changed ref` as the test step (AGENTS.md)
 #   ./scripts/check <step>...       the named steps alone, such as the ones that just failed
+#   ./scripts/check --start [...]   any form above, for a caller whose commands are cut off
+#                                   before the check ends, as a subagent's are at 3 minutes: it
+#                                   starts the run apart from the caller and waits for it as
+#                                   --wait does
+#   ./scripts/check --wait          waits up to 170 s (CHECK_WAIT_SECONDS) for the started run.
+#                                   Once it has ended it prints the run's whole output and exits
+#                                   with its status, as the run in the foreground would have. If
+#                                   it is still going it names the step it is on and exits 75:
+#                                   call it again. No polling loop.
 #   ./scripts/check --which [ref]   the steps for the paths on standard input, for check-test
 #   ./scripts/check --format-changed  formats the Swift files on standard input, for check-test
 # Under --changed the format step formats the changed Swift files in place before it lints, and
@@ -129,6 +138,63 @@ format_step() {
     status=1
   return "$status"
 }
+
+# The started run's files, under this checkout's own .build: its output in `log`, its process in
+# `pid`, when it started in `started` and, once it has ended, its exit status in `status`.
+run_dir=.build/check-run
+
+# run_going — whether the started run is still going.
+run_going() {
+  [ -f "$run_dir/pid" ] && [ ! -f "$run_dir/status" ] && kill -0 "$(cat "$run_dir/pid")" 2>/dev/null
+}
+
+# wait_run — waits up to CHECK_WAIT_SECONDS (default 170, under the 3 minutes a subagent's
+# command gets) for the started run, then exits: with the run's status after printing its whole
+# output if it has ended, and with 75 after naming the step it is on if it hasn't.
+wait_run() {
+  local waited=0 limit=${CHECK_WAIT_SECONDS:-170} step
+  if [ ! -f "$run_dir/pid" ]; then
+    echo "no started run in this checkout: ./scripts/check --start [--changed [ref] | <step>...]" >&2
+    exit 2
+  fi
+  while run_going && [ "$waited" -lt "$limit" ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if run_going; then
+    step=$(sed -n $'s/^\033\\[1m▸ \\(.*\\)\033\\[0m$/\\1/p' "$run_dir/log" | tail -1)
+    echo "… still running after $(($(date +%s) - $(cat "$run_dir/started"))) s, on step" \
+      "${step:-(none yet)}: ./scripts/check --wait"
+    exit 75
+  fi
+  cat "$run_dir/log"
+  if [ ! -f "$run_dir/status" ]; then
+    printf '\n\033[31m✗ the started run ended without a status: its process was killed\033[0m\n' >&2
+    exit 1
+  fi
+  exit "$(cat "$run_dir/status")"
+}
+
+case "${1-}" in
+  --start)
+    shift
+    if run_going; then
+      echo "a started run is still going in this checkout (process $(cat "$run_dir/pid")):" \
+        "./scripts/check --wait" >&2
+      exit 2
+    fi
+    rm -rf "$run_dir"
+    mkdir -p "$run_dir"
+    date +%s >"$run_dir/started"
+    # The status is renamed into place, so --wait never reads one half written.
+    # shellcheck disable=SC2016 # the inner shell expands these
+    nohup bash -c './scripts/check "$@" >"$0/log" 2>&1; echo $? >"$0/status.part"
+      mv "$0/status.part" "$0/status"' "$run_dir" "$@" </dev/null >/dev/null 2>&1 &
+    echo $! >"$run_dir/pid"
+    wait_run
+    ;;
+  --wait) wait_run ;;
+esac
 
 failures=()
 chosen=("$@")
