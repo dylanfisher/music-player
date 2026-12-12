@@ -614,7 +614,7 @@ second table. Checked against the code at this slice:
 
 1. `Sources/Core/Choreography/LeadVoice.swift`: a case in `LeadVoice.Driver` at its place in the
    order, since the first driver over its floor leads; where it goes is a decision to record.
-   The lanes are `SIMD16`, so the table holds 16 drivers (6 now).
+   The lanes are `SIMD16`, so the table holds 16 drivers (10 now).
 2. The same file, `Driver.row`: its `Row`, the label, the channels it may lead, its floor and
    keep (else `LeadVoice.floor` and `keep`), and `fast` if it speaks in notes.
 3. `Sources/Core/Choreography/DirectorLead.swift`, `leadReports`: its confidence, 0 to 1, and 0
@@ -624,14 +624,57 @@ second table. Checked against the code at this slice:
 5. The same file, `leadHue`'s target: its hue if it may lead the hue. A driver with no hue of
    its own must not list the hue among its channels: leading it with none only holds it still,
    as the layers did on Wormhole.
-6. The same file, `stepLeads`'s `target`: only the layers give the orbs a value that isn't a
-   key; a new driver that may lead the orbs needs its value there.
+6. The same file, `orbsTarget`: the orbs' value, 0 to 1, which their paths' radius goes
+   toward. A driver with a key gives its height on `PitchMap`'s diagonal; one without needs a
+   case there.
 7. A strength of its own, if it gets one, is a `Tune` with its panel row, `TuneHelp` text and
    saved setting, at 0 the old picture; Lead voice already scales every lead.
 8. Tests: a case in `Tests/ChoreographyTests/LeadVoiceTests.swift` for its place in the order
    and its floor. The test that a Lead voice of 0 is the old direction covers it as it is. The
    log, the panel's lead line, the timeline (`TimelineRecorder.leads`) and `LeadStills`'
    channel shares read `label` and need nothing.
+
+### 99v-c's drivers: the riff, the sweep, the accents and the surge
+
+The trackers of ADR 0261 that count beats run live on the beat clock (`BeatTrackers`,
+`Director.trackers`), and four of their readings are rows of the table. Each takes a channel at
+`TrackerRun.leading` and loses it under the same value, so it leads only while its tracker is
+as sure as `TrackerRun` calls leading; the floor is that constant, not a copy. The warm-up is the
+tracker's own: the riff's and the accents' confidence is 0 until three of their cycles were
+heard.
+
+| Driver | Reports | Channels | Value | After |
+|---|---|---|---|---|
+| riff | `RiffReading.figureConfidence` | hue, shape, orbs | the melody's note's hue and key; the key's height for the orbs | the melody |
+| sweep | `SweepReading.confidence`, at most `trust` (0.4) | shape, orbs | its resonance's key; the key's height for the orbs | the riff |
+| accents | `PatternReading.confidence` | orbs | the accent the pattern expects at this sixteenth, the cycle's mean at a half | the layers |
+| surge | the kick's four-on-the-floor confidence, at most `DrumTracker.kickTrust` (0.4), from a surge while four on the floor holds (`BeatTrackers.surging`) | orbs | 1, the paths open whole | the accents |
+
+The order is piano, motif, melody, riff, sweep, key, layers, accents, surge, timbre.
+
+- **The riff after the melody.** A riff is the melody's notes repeating, so when both are sure
+  they give one key. The melody's values are the ones wired now; the riff's own (a twist or
+  tilt that steps at its changes, an orb nudge) come with the next slice. Put first, the riff
+  would take the hue and the shape from the melody at each section's start and give the same
+  note. After it, the riff leads where the melody isn't sure, and the orbs, which the melody
+  never leads.
+- **The accents and the surge after the layers.** All three are hard music's, on the orbs, and
+  the layers' lead is the one the corpus has seen work.
+- **The sweep and the surge never lead on real music.** Their trackers cap them under the floor
+  (ADR 0261: the sweep finds steady chords as often as sweeps, and a retriggered bass strikes
+  kicks). They are wired and tested on scripted readings; neither cap nor floor moved to make
+  them lead.
+- **The surge lasts.** `BeatTrackers.surge` is the one hop the kick came in; a lead chosen on it
+  would go the next frame. `surging` holds from that hop while four on the floor does.
+- **Silent, they change nothing.** A driver at 0 is under its floor, so the leads, the shares and
+  the picture are the old ones: a test pins the director's frames over hard music and a
+  wandering melody to values recorded before the rows came, and `Director` stayed 5,552 bytes.
+
+How often each leads on the corpus is not measured yet: the director over the 30 tracks' cached
+features did not finish in ten minutes at a load of 50, and a run of `./scripts/visualizer-corpus
+timeline` after this change makes new caches, since the analysis's sources changed. ADR 0261's
+figures say what to expect: the riff finds a figure on under 1% of hops, and the sweep and the
+surge cannot lead.
 
 ## Consequences
 
