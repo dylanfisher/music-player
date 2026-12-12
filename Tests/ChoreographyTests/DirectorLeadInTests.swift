@@ -129,12 +129,13 @@ import Testing
         }
     }
 
-    /// A stop's middle reaches the renderer slower and more condensed than the same moment
-    /// with no stop.
+    /// A stop's middle reaches the renderer slower and stiller than the same moment with no
+    /// stop.
     @Test func aStopReachesTheRenderer() {
         let middle = 10 - Self.beat
-        let stopped = Self.read(Self.leadIn(true), from: 6, at: [middle], [.topSpeed, .spread])
-        let plain = Self.read(Self.leadIn(false), from: 6, at: [middle], [.topSpeed, .spread])
+        let stopped = Self.read(
+            Self.leadIn(true), from: 6, at: [middle], [.topSpeed, .swarmJitter])
+        let plain = Self.read(Self.leadIn(false), from: 6, at: [middle], [.topSpeed, .swarmJitter])
         #expect(stopped[0][0] < plain[0][0] && stopped[0][1] < plain[0][1], "\(stopped) \(plain)")
     }
 }

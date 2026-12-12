@@ -189,8 +189,20 @@ import Testing
             onHeld: { frame, seconds in
                 let image = try StillImage.image(
                     render.pixels(), width: CorpusRender.width, height: CorpusRender.height)
+                // The lead-in's build and stop, and the share a takeover, macro-event, field
+                // or drop's move holds, which fades them (`Director.stepLeadIn`).
+                let director = render.renderer.director
+                let held =
+                    render.renderer.direction.map {
+                        max(
+                            $0.look.shape.takeover, $0.macro.weight, $0.field.weight,
+                            director.dropMoves.closing)
+                    } ?? 0
                 let label =
                     "\(id) \(ContactSheet.clock(seconds)) \(at[frame]!)\(shown ? "" : " (none)")"
+                    + String(
+                        format: " b%.2f s%.2f held %.2f", director.leadIn.build.value,
+                        director.leadIn.stop.value, held)
                 stills.append(
                     Still(label: label, image: try StillImage.scaled(image, longEdge: Self.edge)))
             },

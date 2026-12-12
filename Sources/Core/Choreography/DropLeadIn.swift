@@ -2,9 +2,11 @@ import Analysis
 import Foundation
 
 /// What the flock does before a drop the deep map read (99v-a, ADR 0249): over its build,
-/// order, trails and speed rise with the tension toward the drop, the flock tightening and the
-/// camera leaning in, a plainly different state from the part before; in its stop, the flock
-/// condenses and all but stops, held for the rest, so the drop's move lands out of stillness.
+/// order, trails and speed rise with the tension toward the drop, a plainly different state
+/// from the part before; in its stop, the flock holds its breath: its motion all but stops,
+/// held for the rest, so the drop's move lands out of stillness. Neither changes the flock's
+/// size or the camera, and both are gone within a tenth of a beat of the hit, so the drop
+/// lands as large as it would without them.
 /// Both come from the played position alone, so a seek into a build or a stop shows its state
 /// there within a beat, and give way to a takeover, a macro-event or a drop's move holding the
 /// flock. No light is raised for either.
@@ -13,29 +15,24 @@ struct DropLeadIn {
     /// full tension gets all.
     static let leastTension: Float = 0.5
     /// At a build's end: the swarm's noise against the transition's taken off, the alignment
-    /// added, the streaks and the top speed added, the spread taken off and the camera's
-    /// distance.
-    static let buildOrder: Float = 0.8
-    static let buildAlignment: Float = 3
-    static let buildTrails: Float = 1.2
-    static let buildSpeed: Float = 0.5
-    static let buildTighten: Float = 0.3
-    static let buildLean: Float = 0.15
-    /// In a stop: the speeds, the spread, the swarm's noise and the streaks taken off, the
-    /// attraction added and the camera's distance taken off, so the condensed flock fills the
-    /// frame rather than sitting as a ball on black.
+    /// added, and the streaks and the top speed added. The build's weight rises as the square
+    /// root of its progress, so its last two bars are near the whole.
+    static let buildOrder: Float = 0.9
+    static let buildAlignment: Float = 6
+    static let buildTrails: Float = 3
+    static let buildSpeed: Float = 0.6
+    /// In a stop: the speeds, the swarm's noise and the streaks taken off. A stop that also
+    /// condensed the flock and brought the camera in left the drop landing as a small ball:
+    /// the flock's own pull takes longer than the hit to spread it again.
     static let stopSlow: Float = 0.85
-    static let stopCondense: Float = 0.7
     static let stopStill: Float = 0.9
     static let stopTrails: Float = 0.7
-    static let stopPull: Float = 0.5
-    static let stopLean: Float = 0.2
-    /// The share of a stop it takes to condense, and the fewest seconds; the beats a build
-    /// eases over and the share of a beat a stop eases over, letting go at the hit.
+    /// The share of a stop it takes to come in, and the fewest seconds; the beats a build
+    /// eases in over, and the share of a beat either lets go over at the hit.
     static let stopInShare = 0.25
     static let stopInLeast = 0.05
     static let buildEaseBeats: Float = 1
-    static let releaseBeats: Float = 0.25
+    static let releaseBeats: Float = 0.1
 
     var build = Director.Eased(0)
     var stop = Director.Eased(0)
@@ -61,16 +58,20 @@ struct DropLeadIn {
         guard let start = next.buildStart, seconds >= start else { return (0, 0) }
         let end = next.stopStart ?? next.seconds
         let progress = Float((seconds - start) / max(end - start, 1e-3))
-        return (progress * (leastTension + (1 - leastTension) * next.tension), 0)
+        return (progress.squareRoot() * (leastTension + (1 - leastTension) * next.tension), 0)
     }
 
-    /// Eases toward `target` over `dt`, the build over a beat of `beat` seconds and the stop
-    /// over a quarter of one, so it lets go at the hit and a seek into one eases in.
+    /// Eases toward `target` over `dt`: the build in over a beat of `beat` seconds, the stop
+    /// in and either out over `releaseBeats`, so both let go at the hit and a seek into one
+    /// eases in.
     mutating func step(_ target: (build: Float, stop: Float), dt: Float, beat: Float) {
         build.target = target.build
         stop.target = target.stop
-        build.step(SongCues.share(dt, Self.buildEaseBeats * beat))
-        stop.step(SongCues.share(dt, Self.releaseBeats * beat))
+        let release = SongCues.share(dt, Self.releaseBeats * beat)
+        build.step(
+            build.target >= build.value
+                ? SongCues.share(dt, Self.buildEaseBeats * beat) : release)
+        stop.step(release)
     }
 
     /// The build and the stop on `direction`, each times `1 - giveWay`, the share of the
@@ -98,13 +99,6 @@ struct DropLeadIn {
         scale(&direction.pathSpeed, .pathSpeed, slow)
         scale(&direction.flowSpeed, .flowSpeed, slow)
         scale(&direction.orbitSpeed, .orbitSpeed, slow)
-        scale(
-            &direction.spread, .spread,
-            (1 - Self.buildTighten * built) * (1 - Self.stopCondense * held))
-        scale(&direction.orbAttraction, .orbAttraction, 1 + Self.stopPull * held)
-        scale(
-            &direction.cameraDistance, .cameraDistance,
-            (1 - Self.buildLean * built) * (1 - Self.stopLean * held))
     }
 }
 
