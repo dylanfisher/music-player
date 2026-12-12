@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import CoreGraphics
 import Foundation
 
@@ -57,14 +58,8 @@ struct ReadingRow: Sendable {
     static let leastTickPixels = 3.0
 
     static func sectionColor(_ kind: SongSection.Kind) -> CGColor {
-        switch kind {
-        case .intro: ReadingCanvas.color(0.35, 0.45, 0.6)
-        case .build: ReadingCanvas.color(0.85, 0.55, 0.15)
-        case .breakdown: ReadingCanvas.color(0.2, 0.45, 0.85)
-        case .drop: ReadingCanvas.color(0.85, 0.2, 0.2)
-        case .main: ReadingCanvas.color(0.25, 0.6, 0.3)
-        case .outro: ReadingCanvas.color(0.4, 0.4, 0.45)
-        }
+        let color = SongStrip.sectionColor(kind)
+        return ReadingCanvas.color(color.red, color.green, color.blue)
     }
 
     /// The map's values ten times a second.
