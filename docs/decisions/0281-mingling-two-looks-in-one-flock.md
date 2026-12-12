@@ -100,13 +100,68 @@ and a few multiplies an orb) and a second `formationPull`. No new buffer, grid c
   to the first-run look of calm tracks.
 - The free flock's time counts the old look's formation until the new one has half the flock.
 
+## Slice 2: the director sets the mingle from the music
+
+The owner, after the prototype: "the director should be able to control the length, side
+change, loosen, switch time etc and dynamically change these like the rest of the parameters to
+match the music and vibe."
+
+**The rows.** Mingle length, side change, loosening and switch time are rows in
+`ParameterOrchestrator.specs` (ADR 0267): the panel's value is the centre, the calm and hard
+factors set the range a slow wanderer moves it in, and the table's ease and rate limit move it.
+Their markers show on the panel rows through `Direction.value(of:)`. `Director.mingleValues`
+reads them; with the panel's length at 0 it gives the panel's values, so a mingle stops at once
+instead of waiting for the orchestrator to ease the length down. The length is read once, when
+a mingle starts; the side change, loosening and switch time are read each frame and reach the
+steer pass's uniforms in the same step.
+
+**The ranges**, as factors of the panel's value, with the panel's defaults in brackets. A
+track's calm and hardness blend the ranges, as for every row, so a track between the
+characters lies between them.
+
+| Value | Calm | Neutral | Hard | Build | Breakdown |
+|---|---|---|---|---|---|
+| Length (8 bars) | 2 to 4 (16 to 32 bars) | 0.85 to 1.2 (7 to 10) | 0.125 to 0.5 (1 to 4) | | +0.75 |
+| Side change (2 bars) | 2 to 4 (4 to 8 bars) | 0.85 to 1.2 | 0.25 to 1 (0.5 to 2 bars) | -0.6 | |
+| Loosening (0.4) | 0.5 to 1.2 (0.2 to 0.48) | 0.85 to 1.2 | 0 to 0.25 (0 to 0.1) | | |
+| Switch time (0.12) | 1.5 to 2.5 (0.18 to 0.3) | 0.85 to 1.2 | 0.3 to 0.7 (0.04 to 0.08) | | |
+
+A particle changes side twice in the side change, so hard music's 0.5 to 2 bars changes sides
+on the beat to on the bar. A spec may now set its own floor for the factor, lifts and morph
+included (`Spec.floor`, 0.2 as before for the other rows): the length's is 0.1 and the side
+change's 0.25, so a hard mingle reaches a bar and its sides a beat through a build; the
+loosening's is 0. The calm loosening reaches 1.2 of the panel's because a row's neutral range
+is cut to the calm's and hard's together, and with a calm top under 1.2 neutral music's
+loosening would not wander; it stays under neutral music's on average. The length's slider
+stops at 32 bars, which cuts a calm breakdown's stretch short. The ranges are at a Drift Depth
+of 1: like every row, a value moves off the panel's by the depth's share of them, so at the
+default 0.6 a calm mingle takes about 13 to 22 bars and a hard one about 4 to 6. The stills
+took 12.3 bars on corpus track 03 (calm 0.87, hardness 0.28), 6.7 on 06 and 6.0 on 17
+(hardness 0.93).
+
+**What mingles, by character.** A change that marks no boundary:
+
+- on a calm or a neutral track (`hardCut` at most 0.5), every phrase's change: the free flock's
+  turn and the change within a long section; a calm track's drift too, over the director's
+  length in place of the panel's 30 s crossfade (`Director.driftSeconds`), which also spaces the
+  drift;
+- on a hard track (`hardCut` over 0.5), every other phrase's change, counted from the track's
+  start (`Director.trackPhrases`), so half of its phrase cuts become 1 to 4 bar mingles. A
+  mingle holds off the next phrase's change while it runs and starts none of its own, so a hard
+  track changes look no more often than before: on the tests' hard map with every phrase's look
+  past its hold, 4 changes in 70 s with the mingle and without, 2 of them mingled.
+
+N mingles where every phrase's change does, calm and neutral tracks, and stays the one-beat
+change on hard ones. Section starts (a recall among them), drops, bursts, takeovers, contrast
+surges and a new track keep their quick changes, as in slice 1.
+
+**The look line** names a mingle as its own kind of change, with its seconds and the side
+change at the last step: `mingle ■■■□□□□□□□ 5.10 of 13.70 s, sides every 2.0 bars, phrase cut`.
+
+No shader change: the four values already reached the steer pass as uniforms.
+
 ## Deferred
 
-- **The director sets the values from the music** (slice 2): length, side change, loosening and
-  switch time as rows in `ParameterOrchestrator.specs` (ADR 0267), the panel's value the
-  centre: long and slow on calm music, about these values on neutral, short with sides changing
-  on the beat or the bar on hard music, where a mingle may replace some phrase cuts; the side
-  change quickening through a build and the length stretching in a breakdown.
 - **Against mud in a long mingle** (slice 3), each kept only if stills earn it: sides that hold
   between downbeats and cross as a wave on a beat, bar or phrase; sides decided by place, a
   front that grows through the flock; shapes as ADR 0276's field forms while a mingle runs. If
