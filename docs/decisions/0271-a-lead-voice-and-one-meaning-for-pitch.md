@@ -1,8 +1,8 @@
 # 0271. A lead voice, and one meaning for pitch
 
 - **Date:** 2026-12-12
-- **Status:** accepted (slices 0 to 3 of 99u2; the cast, the director holding the focus in a
-  band and the lead on shape, orbs and place are to come)
+- **Status:** accepted (slices 0 to 4 of 99u2; the director holding the focus in a band
+  and the lead on shape, orbs and place are to come)
 
 ## Context
 
@@ -181,6 +181,85 @@ inside its floor, because the black edge of the frame makes even a wall unequal.
 floor should be nearer 0.4. That would put 74% of C U Soon under the band, and 1% of Breathe and
 of Wormhole. Slice 5 sets the band, by look, from these figures.
 
+### A cast for each track (slice 4)
+
+`TrackCast` is drawn as a track starts, from its seed and the character known then, and drawn
+again from the same seed when the director knows the track better: at the first step planning
+from the map, with the map's character as the character takes it beside the tags, again when
+the deep map comes (only its key changes the cast, so only the home hue moves), and without a
+map once, when the sound has measured a character that was a guess. The log notes each draw
+("cast: …, from the map") and the tuning panel shows it under the lead line. The panel's "A
+cast for each track", on by default, turns it off: off, the director picks from everything
+and the key leads to its own hue, the old picture to the bit.
+
+- **Four formations:** a free look (`Formation.free` but the cells), the cells look, one of
+  the shape library's, and one more with a shape or a force of its own, each drawn by the
+  character's weights from what is left. The plan asks for 3 or 4; it is always 4, because the
+  free flock's band (ADR 0275) needs them: a change never takes the current or the last
+  formation, so a band that asks for a look with a shape needs two of them besides the free
+  ones. Inside a cast the band is narrowed to fit so few: the cells come only while their share
+  is short, and a free look only while the free share is under the middle of its aim, since a
+  cast that turns through one free look and two others gives the free looks a third of the
+  time, the top of their aim. Where nothing else of the cast suits the band, the last
+  formation may come back, and with that none either, the current one stays. A cast takes a
+  hard formation or palette only for a track that is plainly hard already, and a calm one only
+  for one plainly calm: the character still moves after a draw, and a weight that falls to 0
+  leaves a member the looks can't pick.
+- **Two palettes:** a home, drawn from those whose every particle takes its color from the base
+  hue (the orbs' hues, duotone, complement, triad), and a contrast, drawn from the rest. A burst
+  takes the contrast; any other change takes the home, or the contrast for a quarter of them if
+  it too takes its color from the base hue. So a contrast that ignores the base hue (ember,
+  heading, shadows) shows only from a burst to the next change. This is the smallest design
+  that keeps the hue's lead in sight: no palette is gone from the app, none of their shaders
+  changed, and the panel's Color palette still sets any of them.
+- **Two camera moves**, at least one outside the flock.
+- **The home hue.** The mode and the tempo set its arc, as listeners match them (Palmer et al.
+  2013): warmth = half the pace plus half the mode (major 1, minor 0, unknown ½), and the arc's
+  middle is `Colorist.hue(warmth:)`, blue for slow and minor, orange for fast and major. The
+  key's hue through `PitchMap` places it within 0.16 of a turn, the seed within 0.06 more, and
+  the energy (0.7 hardness, 0.3 drops) takes it up to 0.15 of the way to red (Whiteford et al.
+  2018). With no key the seed places it across the arc. The home hue is what the key leads to:
+  while the key leads the hue, its target is the home hue of the key heard now and its
+  minorness, not `KeyHue.hue`, which gave a minor key its relative major's hue. With no lead
+  the director's own hue is as before, so the home hue shows only through the key's lead. The
+  energy sets the hue, not the saturation the plan names: the saturation is the panel's and the
+  director's and is left to a later slice.
+
+`LookDirector.change` takes the cast: the formations of `among` that are in the cast (a
+planned drop's dense looks, a gather's framing ones), else, logged as "outside the cast", the
+reason's own; the cast's palette and cameras; and a takeover only where the plan asks for one,
+not a live burst's by chance. An axis a redraw left outside the cast comes back in with the
+next change. The N key ignores the cast, and the panel's fixed axes are held after the pick,
+as before. A recall brings back a section's look only while the cast holds it, so a look kept
+before a redraw gives a section's new look instead. A mingle's two looks are the look on screen
+and a pick, both of the cast.
+
+Over the three corpus tracks, the director alone, the cast off against on, the share of time
+whose palette takes all its color from the base hue, a few particles' or none (`CastStills`):
+
+| Track | Off | On | Cast |
+|---|---|---|---|
+| C U Soon | 1 / 1 / 98% | 100 / 0 / 0% | shells, cells, cymatics, rings · hues, heading · orbit, push · home 329° |
+| Breathe | 32 / 51 / 17% | 100 / 0 / 0% | vortex, cells, helix, sphere · hues, triad · orbit, push · home 15° |
+| Wormhole | 39 / 23 / 38% | 100 / 0 / 0% | ribbons, cells, torus knot, mirror · triad, duotone · inside, above · home 314° |
+
+A first pass let the home be mono or tracer too ("a few"); C U Soon then drew mono, 84% of its
+time, and the stills showed it gray: a few particles in the piano's hue don't read. So the home
+takes all its color from the base hue.
+
+Over 200 seeds each of a calm, a neutral and a hard character there are 193, 198 and 199
+different casts, and 112, 88 and 140 different sets of formations (`TrackCastTests`).
+
+The renderer's own swing of the hue is not changed here. The tone pass and the orbs show the
+base hue plus Hue band × sin(2π × phase), the phase turning once a Hue drift period
+(`FlockRendererUniforms.swift`, the `stir` uniform's third lane, and `Orbs.swift`'s `hue`): ±48°
+over 48 s at the defaults, the band itself moved by the director's wander (`octaves(12, 1)`).
+So a led hue is shown swinging up to 48° either side of the lead's, more than a fifth's step on
+the wheel (30°). The proposal: scale `direction.hueBand` by the hue's `free` share where the
+director sets it, so a led hue holds and the swing comes back as the lead lets go. It is not
+one line: `free` is worked out after that line in the step, and the parts' pacing writes the
+band too (`DirectorParts`).
+
 ## Consequences
 
 - The hue now means one thing at a time, and which thing is in the log and the panel.
@@ -196,6 +275,7 @@ of Wormhole. Slice 5 sets the band, by look, from these figures.
 
 ## Deferred
 
-- `TrackCast` and the home hue from the mode, tempo and energy (slice 4); the director holding
-  the focus figure in a band, and the scorecard's figure and baseline with it (slice 5); the lead on shape, orbs and place, with
-  `ParameterOrchestrator`'s per-value holds (slice 6).
+- The director holding the focus figure in a band, and the scorecard's figure and baseline
+  with it (slice 5); the renderer's hue swing held while a lead owns the hue; the home
+  hue's saturation; the lead on shape, orbs and place, with `ParameterOrchestrator`'s
+  per-value holds (slice 6).
