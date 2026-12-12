@@ -48,8 +48,11 @@ enum FlockPerfLane {
     /// own frames go through. The director runs in hard, burst and lightning. For a takeover and
     /// a macro-event it's off, as in calm, since its own frame would replace the one set: a
     /// fog takeover at full weight over hard music, and the flock pulled whole into the
-    /// macro-event's sphere.
+    /// macro-event's sphere. Where the director runs it mingles nothing (ADR 0281), so each row
+    /// times its own look: over hard music it mingles every other phrase's change, which put a
+    /// mingle in some runs' timed frames and not others'.
     static func set(_ state: String, on renderer: FlockRenderer) {
+        renderer.tuning[.mingleBars] = 0
         switch state {
         case "takeover":
             renderer.tuning[.director] = 0
