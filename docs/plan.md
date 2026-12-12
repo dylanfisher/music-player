@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is 0d2ecf7c. Everything landed up to d9d3a770 is in
+**Progress (2026-12-12).** The branch tip is 9f0d35fe. Everything landed up to d9d3a770 is in
 [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under the progress
 blocks retired on 2026-12-12.
 
@@ -491,14 +491,21 @@ pushed less so the legibility test passes (placed 0.88, 0.89). It costs 0.5 ms o
 sphere on `mbp2021`; those two ratchet rows are re-recorded in round 20. The window opening at
 once (ADR 0284) and 99v-c's first slice landed too. Not checked together at the tip yet.
 
+Landed to 9f0d35fe on 2026-12-12, none checked together at the tip beyond a typecheck: the two
+compile stages (ADR 0284; the 2015 Mac's time to the first frame is not measured); the orbs' lead
+giving way on hard music (ADR 0271; the rings soak test reads 0.2853 against 0.3); 99v-c's riff,
+sweep, accents and surge as rows in `LeadVoice` (the sweep and the surge never reach the floor on
+real music; the corpus figure is not taken); the fountain as a jet (ADR 0283) with its five forces
+drawn per showing, at lever 0 by default because two soak tests measure the old fountain: the
+owner decides whether they run against lever 0 so the jet can be the default. Compiled in, the
+jet's code costs the landscape's steer 0.2 ms at lever 0 on `mbp2021`.
+
 In flight:
 
-1. **The fountain as a jet** (the owner's seventeenth and eighteenth notes, ADR 0283 on its
-   branch): a disc feeding two jets that flare into lobes, its power, collimation, lobes, disc
-   and symmetry drawn per showing and moved by the music. Round 1 did not read as jets (the
-   camera too close); round 2 repairs the framing and shows three draws. Two soak tests measure
-   the old fountain and fail with the lever on: it lands at lever 0 unless the owner says to run
-   them against the old fountain.
+1. **One body for the older formations** (lattice, sheets, rings, columns), with their fixed
+   measures drawn per showing; one round of stills.
+1a. **Nothing jumps in a frame, parts 1 and 4** (item 7 below): the third shape in a blend, and
+   the slower rise.
 2. **The lane on `mbp2021`:** `LightCeilingTests` at the tip, the bisect of the red soak test, then round 20
    (the splat's two speeds, the splat rise since 4e9e983f, the lane director's determinism, rows
    that time a real mingle).
