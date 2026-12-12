@@ -194,8 +194,9 @@ package struct LookDirector {
     /// reason's own: `Formation.framing` for a gather, else `Formation.picks`. With `outside`
     /// the camera stays out of the flock: no inside camera and no tunnel, which is flown
     /// through. A recall starts from `recalling`. With a `cast` (99u2) every pick but the N
-    /// key's is one of the cast's, a formation outside it only where the cast has none of
-    /// `among` to give, and a takeover only where `allowed` asks for one.
+    /// key's is one of the cast's, a formation outside it only where the cast has none to
+    /// give; the director's own events keep theirs: a burst's takeover, a drop's move's forms
+    /// (`among`) and a gather's orbit.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
@@ -214,6 +215,9 @@ package struct LookDirector {
         if reason == .track { band = FreeTime(length: band.length) }
         let band = self.band
         let (current, last) = (look.formation, lastFormation)
+        // A drop's move names the forms it needs (`among`, `DropMoves.dense`): the director's
+        // event, drawn among all of them whatever the cast.
+        let formationCast = among == nil ? cast : nil
         /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
         /// the band where it leaves any choice. In a cast, the last formation comes back where
         /// nothing else of the cast suits the band, and with that none either, the current one
@@ -224,13 +228,13 @@ package struct LookDirector {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
             }
-            let casted = cast.map { cast in choices.filter(cast.formations.contains) } ?? choices
+            let casted = formationCast.map { cast in choices.filter(cast.formations.contains) } ?? choices
             // The band's lift of the cells look brings it up among twenty formations; among a
             // cast's two or three left it would show the cells at nearly every change, so in a
             // cast the cells come only while the band finds their share short. A cast turning
             // through its free look and two others gives the free looks a third of the time,
             // the top of their aim, so it takes a free look only under the aim's middle.
-            let lifts = cast == nil
+            let lifts = formationCast == nil
             func banding(_ formation: Formation) -> Float {
                 guard !lifts else { return band.weight(formation) }
                 if formation == .cells && !band.cellsShort { return 0 }
@@ -246,7 +250,7 @@ package struct LookDirector {
                 casted.contains { !avoiding.contains($0) && weight($0) * banding($0) > 0 }
             }
             var avoiding = avoiding
-            if cast != nil, !suits(avoiding) {
+            if formationCast != nil, !suits(avoiding) {
                 if last != current, suits(avoiding.filter { $0 != last }) {
                     avoiding.removeAll { $0 == last }
                 } else if casted.contains(current), weight(current) * banding(current) > 0 {
@@ -255,7 +259,7 @@ package struct LookDirector {
                 }
             }
             let inCast = casted.contains { !avoiding.contains($0) && weight($0) > 0 }
-            if cast != nil && !inCast { outsideCast = true }
+            if formationCast != nil && !inCast { outsideCast = true }
             let choices = inCast ? casted : choices
             let banded = choices.contains {
                 !avoiding.contains($0) && weight($0) * banding($0) > 0
@@ -325,7 +329,7 @@ package struct LookDirector {
         case .section, .burst, .hand, .track, .share:
             let takeover =
                 reason == .burst && allowed != false
-                && (allowed == true || cast == nil && chance(Self.burstTakeover * traits.drops))
+                && (allowed == true || chance(Self.burstTakeover * traits.drops))
                 && look.formation != .takeover && lastFormation != .takeover
             // A takeover belongs to a drop: never a new track's look, nor a change for the
             // free flock's share.
@@ -351,7 +355,10 @@ package struct LookDirector {
         }
         // An axis a cast drawn again since left outside it comes back in with the change.
         if let cast {
-            if !cast.cameras.contains(next.camera) { next.camera = castCamera(self) }
+            // A takeover's gather frames its shape from the orbit, the director's own move.
+            if !cast.cameras.contains(next.camera) && reason != .gather {
+                next.camera = castCamera(self)
+            }
             if ![cast.home, cast.contrast].contains(next.palette) {
                 next.palette = castPalette(self)
             }

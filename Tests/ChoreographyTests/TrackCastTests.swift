@@ -19,8 +19,9 @@ import Testing
     /// Over 200 seeds of a calm, a neutral and a hard character every cast has 3 or 4
     /// formations, a free one besides the cells and one of the shape library's, a home palette
     /// that takes all its color from the base hue, two camera moves, one outside the flock,
-    /// and nothing its character never gets; and the casts differ. Fails without the shape library's draw in
-    /// `TrackCast.init`.
+    /// and nothing its character never gets, nor for a calm one a formation faster than its
+    /// pace; and the casts differ. Fails without the shape library's draw in `TrackCast.init`,
+    /// and without its `fast` check.
     @Test func everyCastHasAFieldAndAShapeAndTheCastsDiffer() {
         for traits in [Self.calm, .neutral, Self.hard] {
             var casts = Set<String>()
@@ -36,6 +37,13 @@ import Testing
                 #expect(cast.cameras.count == 2 && cast.cameras.contains { $0 != .inside })
                 if traits == Self.calm {
                     #expect(!all.contains(where: Formation.hard.contains), "\(all)")
+                    // Nothing that outruns the slow trails' end speed (`Ambience`).
+                    #expect(
+                        !all.contains {
+                            var look = Look.start
+                            look.formation = $0
+                            return LookShape.of(look).pace > 1
+                        }, "\(all)")
                     #expect(![cast.home, cast.contrast].contains(where: Palette.hard.contains))
                 }
                 if traits == Self.hard {
@@ -86,7 +94,8 @@ import Testing
     }
 
     /// 10 minutes of hard and of ambient music, stepped at 10 fps, change the look many times,
-    /// every change but the N key's inside the cast as it was then, and after the N key's
+    /// every change but the N key's, a takeover's formation and its gather's camera inside
+    /// the cast as it was then, and after the N key's
     /// the next change comes back into it. Fails with no cast given to the looks
     /// (`cast: nil` in `Director.changeLook`).
     @Test(arguments: [(UInt32(3), true), (8, false)])
@@ -112,8 +121,14 @@ import Testing
             count = director.looks.changes
             let cast = try #require(director.cast)
             let look = director.looks.look
-            #expect(cast.formations.contains(look.formation), "\(time) s: \(look.description)")
-            #expect(cast.cameras.contains(look.camera), "\(time) s: \(look.description)")
+            // A burst's takeover is the director's event, not one of the cast's looks.
+            #expect(
+                look.formation == .takeover || cast.formations.contains(look.formation),
+                "\(time) s: \(look.description)")
+            // And its gather's orbit.
+            #expect(
+                director.looks.lastReason == .gather || cast.cameras.contains(look.camera),
+                "\(time) s: \(look.description)")
             // The palette eases on its own; the one it eases to is the look's.
             #expect([cast.home, cast.contrast].contains(look.palette), "\(look.description)")
             changes += 1
@@ -137,6 +152,34 @@ import Testing
             #expect(cast.formations.contains(mingle.from.formation), "\(seed): \(mingle.from)")
             #expect(cast.formations.contains(mingle.to.formation), "\(seed): \(mingle.to)")
         }
+    }
+
+    /// A drop's move draws among all the dense forms it names, whatever the cast: a cast
+    /// holding the cells alone of them still lets a cut reach the shells and the torus knot,
+    /// and a takeover's gather keeps its orbit. Fails with the cast limiting a drop's forms
+    /// (`let formationCast = cast` in `LookDirector.change`).
+    @Test func aDropsMoveDrawsItsFormsWhateverTheCast() throws {
+        let traits = Self.hard
+        let cast = try #require(
+            Self.seeds.lazy.map { TrackCast(seed: $0, traits: traits, source: .deepMap) }
+                .first {
+                    Set(DropMoves.dense).intersection($0.formations) == [.cells]
+                        && !$0.cameras.contains(.orbit)
+                })
+        var formations = Set<Formation>()
+        for seed in 0..<40 as Range<UInt32> {
+            var random = SeededRandom(seed: seed)
+            var looks = LookDirector()
+            let cut = looks.change(
+                .burst, traits: traits, fixed: nil, over: 0, takeover: false,
+                among: DropMoves.dense, outside: true, cast: cast, random: &random)
+            formations.insert(cut.formation)
+            #expect([cast.home, cast.contrast].contains(cut.palette), "\(cut.description)")
+            let gather = looks.change(
+                .gather, traits: traits, fixed: nil, over: 1, cast: cast, random: &random)
+            #expect(gather.camera == .orbit, "\(gather.description)")
+        }
+        #expect(formations.isSubset(of: DropMoves.dense) && formations.count == 3, "\(formations)")
     }
 
     /// A returning section recalls a look of the cast; one whose cast was drawn again since
@@ -184,5 +227,50 @@ import Testing
                 base: TuningValues())
         }
         #expect(director.cast?.source == .sound && director.cast?.seed == 1)
+    }
+
+    /// A cast drawn again changes nothing on screen, only what the next change picks among:
+    /// at the step the sound's measure draws it again, and at the step a deep map arriving
+    /// late does, the look and the count of changes stay. The late deep map draws it once,
+    /// and gives it the same formations, palettes and cameras, a home hue of its key alone.
+    /// Fails with the deep map's draw from another seed (`cast.seed &+ 1` in
+    /// `Director.stepCast`).
+    @Test func aCastDrawnAgainChangesNoLookOnScreen() throws {
+        var director = Director(seed: 1)
+        director.startTrack(nil, seed: 1)
+        for index in 1...150 where director.cast?.source == .guess {
+            let (look, changes) = (director.looks.look, director.looks.changes)
+            _ = director.step(
+                features: DirectorTests.hard(Double(index) / 10), occupancy: nil, dt: 0.1,
+                base: TuningValues())
+            if director.cast?.source == .sound {
+                #expect(director.looks.look == look && director.looks.changes == changes)
+            }
+        }
+        #expect(director.cast?.source == .sound)
+
+        let whole = DirectorRecallTests.map()
+        var first = whole
+        first.deep = nil
+        director = DirectorPhraseTests.director(first, at: 0)
+        DirectorRecallTests.playOn(&director, from: 0, to: DirectorRecallTests.second + 2)
+        let mapped = try #require(director.cast)
+        #expect(mapped.source == .map)
+        let (look, changes) = (director.looks.look, director.looks.changes)
+        let lines = director.log.lines.count
+        director.useMap(whole)
+        let time = DirectorRecallTests.second + 2.05
+        _ = director.step(
+            features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: TuningValues(),
+            position: time)
+        let deep = try #require(director.cast)
+        #expect(deep.source == .deepMap)
+        #expect(director.looks.look == look && director.looks.changes == changes)
+        #expect(deep.formations == mapped.formations && deep.cameras == mapped.cameras)
+        #expect(deep.home == mapped.home && deep.contrast == mapped.contrast)
+        DirectorRecallTests.playOn(
+            &director, from: time, to: DirectorRecallTests.third + 1)
+        let drawn = director.log.lines.dropFirst(lines).filter { $0.contains("cast: ") }
+        #expect(drawn.count <= 1, "\(drawn)")
     }
 }

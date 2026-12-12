@@ -92,8 +92,11 @@ import simd
             duration: 600,
             starts.map { SongPlanTests.Part(start: $0, kind: .main, intensity: 0.2) },
             grid: false, calm: 0.9)
+        // Seed 2: on seed 1 the track's cast (99u2) leaves the free flock's band three of the
+        // ten minutes' changes and the drifts three, too few to read the waits by; with no
+        // cast, seeds 5 and 6 leave three as well.
         let run = SongPlanTests.run(
-            seconds: 600, map: map, base: base, source: DirectorTests.ambient)
+            seconds: 600, map: map, base: base, seed: 2, source: DirectorTests.ambient)
         // Each change of look the log notes, with its time, whether it was a drift, and its
         // fade: a mingle's seconds, or the panel's crossfade.
         let changes = run.director.log.lines.filter { $0.contains("look:") }.map { line in

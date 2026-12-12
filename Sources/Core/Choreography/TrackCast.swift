@@ -8,7 +8,7 @@ import Foundation
 /// needs that many: a look out of its aim changes to one that is neither the current nor the
 /// last, of the kind the band asks for, free, the cells or neither. Two palettes, a home that
 /// takes all its color from the base hue, so the hue's lead shows in every particle, and a
-/// contrast for the peaks;
+/// contrast, any palette, for the peaks and a quarter of the other changes;
 /// two camera moves, one at least outside the flock; and a home hue.
 /// `LookDirector` picks inside it, but for the N key, the panel's fixed picks and a planned
 /// drop's move that the cast has nothing for. Values in, values out: a draw from the same seed
@@ -42,8 +42,8 @@ package struct TrackCast: Equatable, Sendable {
     /// so two tracks of one character and key differ.
     private var place: Float
 
-    /// The share of a change that isn't a burst's in which a contrast that takes its color
-    /// from the base hue comes in. A contrast that doesn't comes with a burst alone.
+    /// The share of a change that isn't a burst's in which the contrast comes in, any palette,
+    /// so the palettes that ignore the base hue still mark one track from the next.
     static let contrastShare: Float = 0.25
     /// How wide the arc is that the key places the home hue in, and the seed beside it, in
     /// turns; and how far toward red the energy takes it.
@@ -58,14 +58,18 @@ package struct TrackCast: Equatable, Sendable {
     ) {
         let measured = source != .guess
         var random = SeededRandom(seed: seed)
-        // A cast is drawn once or twice a track, while the character still moves, so it
-        // takes a hard or a calm formation or palette only where the track is plainly hard or
-        // calm already: a weight that falls to 0 later leaves a member the looks can't pick.
-        let hard = measured && traits.hardness >= LookDirector.hardLooks
-        let calm = traits.calm >= LookDirector.calmLooks
+        let (hard, calm) = Self.leaning(traits, measured: measured)
+        /// Whether `formation` drives the flock faster than its pace (the vortex): a calm
+        /// cast's free look holds all its free time, and one that fast keeps the flock over
+        /// the speed its slow trails end at all track long.
+        func fast(_ formation: Formation) -> Bool {
+            var look = Look.start
+            look.formation = formation
+            return LookShape.of(look).pace > 1
+        }
         func formationWeight(_ formation: Formation) -> Float {
             formation == .takeover || !hard && Formation.hard.contains(formation)
-                || !calm && Formation.calm.contains(formation)
+                || !calm && Formation.calm.contains(formation) || calm && fast(formation)
                 ? 0 : LookDirector.weight(formation, traits)
         }
         /// One of `choices` with a weight, by weight, none of `chosen`.
@@ -97,6 +101,16 @@ package struct TrackCast: Equatable, Sendable {
         place = random.next()
     }
 
+    /// Whether a cast of `traits` takes hard members, and calm ones. A cast is drawn a few
+    /// times a track, while the character still moves, so it takes a hard or a calm formation
+    /// or palette only where the track is plainly hard or calm already: a weight that falls to
+    /// 0 later leaves a member the looks can't pick. A track that becomes plainly calm or hard
+    /// after its draw draws its cast again (`Director.stepCast`).
+    static func leaning(_ traits: TrackCharacter.Traits, measured: Bool) -> (Bool, Bool) {
+        (measured && traits.hardness >= LookDirector.hardLooks,
+            traits.calm >= LookDirector.calmLooks)
+    }
+
     /// Whether `look`'s formation, palette and camera are all in the cast.
     func holds(_ look: Look) -> Bool {
         formations.contains(look.formation) && [home, contrast].contains(look.palette)
@@ -104,13 +118,12 @@ package struct TrackCast: Equatable, Sendable {
     }
 
     /// The palette of a change: the contrast for a burst, unless `massed` keeps the tracer
-    /// from it; for any other change, the home, or by `contrastShare` a contrast that takes its
-    /// color from the base hue, so a contrast that ignores it is seen only at the peaks.
+    /// from it; for any other change, the home, or by `contrastShare` the contrast.
     func palette(burst: Bool, massed: Bool, random: inout SeededRandom) -> Palette {
         let roll = random.next()
         if massed && contrast == .tracer { return home }
         if burst { return contrast }
-        return contrast.hueUse != .none && roll < Self.contrastShare ? contrast : home
+        return roll < Self.contrastShare ? contrast : home
     }
 
     // MARK: The home hue

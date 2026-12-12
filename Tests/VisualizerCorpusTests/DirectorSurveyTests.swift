@@ -113,10 +113,13 @@ struct DirectorSurveyTests {
     /// burst and the move the seed gives it: a zoom's takeover takes the camera in to under 0.6
     /// of its distance, and so does a compression's, a shatter's, bands' or a shockwave's
     /// closing in on its mass with no takeover; a cut or a morph takes it nowhere near; and
-    /// each move's nearest moment is found.
+    /// each move's nearest moment is found. Seeds 32, 5 and 29 give the same move with and
+    /// without the track's cast (99u2): under it seed 4's look before the drop is a dense one,
+    /// which draws a compression, and seeds 19 and 20 show a shape framed close before the
+    /// drop, whose bar before leaves the closing in over 0.6 of it.
     @Test(
         arguments: [
-            (UInt32(6), DropMove.zoom), (19, .compress), (4, .cut), (1, .shatter), (20, .bands),
+            (UInt32(6), DropMove.zoom), (32, .compress), (5, .cut), (1, .shatter), (29, .bands),
             (8, .morph), (12, .shockwave),
         ])
     func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {

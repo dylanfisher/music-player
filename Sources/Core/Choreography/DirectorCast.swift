@@ -17,8 +17,11 @@ extension Director {
     /// Draws the cast again, from the same seed, as the director comes to know the track:
     /// while `planning`, from the map's character as the character takes it beside the tags,
     /// and its deep map's longest key, at the first step with the map and again with its deep
-    /// map, which changes only the home hue; else once, when the guess it was drawn from is
-    /// measured by the sound, so no cast keeps a formation the track's character never gets.
+    /// map, which changes only the home hue; else when the guess it was drawn from is
+    /// measured by the sound, and again where the measure comes to lean plainly calm or hard,
+    /// or stops, as the one drawn from didn't (`TrackCast.leaning`), so no cast keeps a
+    /// formation the track's character never gets, nor misses the calm ones it gets. A draw
+    /// changes no look on screen: the next change picks inside it.
     mutating func stepCast(planning: Bool) {
         guard let cast else { return }
         if planning, let plan {
@@ -30,7 +33,11 @@ extension Director {
             drawCast(
                 TrackCast(seed: cast.seed, traits: traits, source: source, key: key),
                 why: source == .map ? "the map" : "the deep map")
-        } else if !cast.measured, character.isMeasured {
+        } else if character.isMeasured,
+            !cast.measured
+                || TrackCast.leaning(character.traits, measured: true)
+                    != TrackCast.leaning(cast.traits, measured: true)
+        {
             drawCast(
                 TrackCast(
                     seed: cast.seed, traits: character.traits, source: .sound, key: cast.key),
