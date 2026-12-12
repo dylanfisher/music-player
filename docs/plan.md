@@ -474,23 +474,24 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is d9d3a770. Everything landed up to it is in
+**Progress (2026-12-12).** The branch tip is 736de846. Everything landed up to d9d3a770 is in
 [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under the progress
 blocks retired on 2026-12-12.
 
 **Build order.** Work in flight first, then what follows, in the order it will be built. A
 line is deleted when its work lands; its history goes to the archive.
 
+HDR accents (99t6) landed at 736de846: free at headroom 1, compiled only when a frame first has
+room. On `mbp2021` at headroom 8 they cost 0.3 to 0.75 ms at 3456 wide and 0.7 to 1.4 ms at 5120
+wide, where burst and zoom go over 8.33 ms in about half the frames: the performance passes'
+first item. Its Intel compile and its look on a real HDR screen are not yet seen.
+
 In flight:
 
 1. **Form and field as one body** (the owner's sixteenth note): the helix and the shells read as
    figures drawn over a separate field. Forces and light make the form and the free flock one
    motion; one lever, one round of stills.
-2. **HDR accents** (99t6, branch `worktree-agent-a13d44064bfcecbad`): the brightest particles
-   past the light ceiling on a screen with room, compiled only when first wanted. Reviewed; one
-   finding in repair (a held trail's alpha read as accent light at the switch); then the soak on
-   `mbp2021`.
-3. **The lane on `mbp2021`:** that soak, then the bisect of the red soak test, then round 20
+2. **The lane on `mbp2021`:** `LightCeilingTests` at the tip, the bisect of the red soak test, then round 20
    (the splat's two speeds, the splat rise since 4e9e983f, the lane director's determinism, rows
    that time a real mingle).
 
