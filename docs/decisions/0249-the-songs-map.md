@@ -725,9 +725,11 @@ compression's ball over a quarter beat, snapped as the shatter's is; a front sta
 on the ball's surface, drawn per drop (`DropMoves.drawAim`'s variant), and travels four radii
 from it over two and a half beats, so it is partway through the ball at half a beat and at a
 beat. Each particle's place in the ball (from its own number, as every `macroTarget` shape) is
-pushed away from that point as the front passes it, then pulled back past it and out again,
-dying out over half a radius behind the front: a ring the snapped spring overshoots and adds
-to. The front's distance is bent by a slow ripple across the ball, so it is uneven, not a
+pushed away from that point once the front has passed it, by 0.9 of its distance behind the
+front times `exp(-2 × behind)` in radii: those just behind bunch at the crest, those half a
+radius to two radii back are drawn thin, and the snapped spring overshoots and rings. A first
+version rang each place by a sine behind the front; the ball only swelled evenly, no front
+showed on the stills (round 1), and the crest replaced it. The front's distance is bent by a slow ripple across the ball, so it is uneven, not a
 circle. It holds six beats, still one mass a bar on, and lets go with no burst, as the
 compression does. It stays as light as the compression: the ball's size, no frames spent wide.
 **It replaces the drop's burst**: on its drop the burst's shock and scatter don't start in the
@@ -737,12 +739,19 @@ compression's camera, with its front's travel in `macro.z` and the point's angle
 the lanes the shatter and the bands use for their own numbers; the uniforms keep their size.
 
 **The morph eases the look over a beat to a dense form**, the cut's torus knot, cells or shells,
-with the camera outside the flock and no tracer palette, as a held mass's look. Not the helix,
+with the camera outside the flock and no tracer palette, as a held mass's look. Its form is
+framed on the flock's measured reach for its beat and one more, as the compression's mass
+is (`compressFill`, off center by `drawAim`), then the camera eases back over a beat, and its
+drop's burst starts no shock or scatter in the flock. On round 1's stills 06's two morphs read
+as a field of pixels for two beats: the burst's scatter threw the flock to the bounding
+sphere (half of it past 1.2 world units against a form of about 0.6 to 1), and the look's
+own camera stood inside it (92% of the particles beyond the camera on 06 at 0:55, 89% on 17
+at 5:47, whose dark middle was that view from inside) or at its edge. Not the helix,
 galaxy, sphere or torus of the first morph, which read near black: those field forms draw the
 flock off their guide at `organicFreeLight`, and the light uniform that would lift it is not
-built. The look's shapes and a field form's treatment give way through the morph's beat and
-come back over the next, as they do for a held mass, so the form it leaves doesn't dim the
-flock while it eases. It weighs as the cut does, half out of a look already dense, but none
+built. A first version gave the look's shapes way through the beat, as for a held mass; it
+only held the new form's pull off while it eased, and the field forms' treatment was 0 on
+every drop measured, so it is gone. It weighs as the cut does, half out of a look already dense, but none
 while a field takeover holds the flock, which keeps any form from landing within the beat: the
 cut alone answers a drop there, so the cut still comes again when no other move can run.
 

@@ -137,8 +137,9 @@ enum SwarmShaders {
         // `u.macro.z` along ways spread over the sphere, each as far as its own number says,
         // or one of `u.macroAt.x` bands stacked through a ball tilted `u.macro.z` about x, or
         // its place in a ball pushed away from a point on its surface, at `u.macroAt.x` turns
-        // about y, as a front `u.macro.z` of the way over four radii passes it, rings and dies
-        // out half a radius behind; the front's distance is bent by a slow ripple.
+        // about y, toward a front `u.macro.z` of the way over four radii once it has passed:
+        // those just behind it bunch at its crest and those further back are drawn thin, back
+        // in place about two radii behind; the front's distance is bent by a slow ripple.
         static float3 macroTarget(float number, constant FlockUniforms &u) {
             float a = fract(number * 37.13);
             float b = fract(number * 193.7);
@@ -183,8 +184,8 @@ enum SwarmShaders {
                 float ripple = 0.1 + 0.1 * sin(4.0 * at.y / radius) * cos(3.0 * at.z / radius + 1.7);
                 float behind = 4.0 * u.macro.z - far / radius - ripple;
                 if (behind <= 0.0) return at;
-                float ring = 0.7 * sin(7.85 * behind) * exp(-2.0 * behind);
-                return at + (ring * radius / max(far, 1e-4)) * away;
+                float crest = 0.9 * behind * exp(-2.0 * behind);
+                return at + (crest * radius / max(far, 1e-4)) * away;
             }
             if (kind == 3u) {
                 uint index = min(uint(fract(number * 53.7) * 27.0), 26u);

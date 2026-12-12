@@ -642,8 +642,9 @@ Decided up front, each recorded in its part's ADR:
     Implementation plan:
     - The shockwave's design in ADR 0249: a front through a held ball that rings behind it,
       replacing the drop's burst; the morph to the cut's dense forms; no light uniform.
-    - `DropMove.morph`: `changeLook` over a beat among `DropMoves.dense`, the look's shapes
-      giving way through it; weighs as the cut.
+    - `DropMove.morph`: `changeLook` over a beat among `DropMoves.dense`, its form framed on
+      the measured reach as the compression's mass, its burst's scatter withheld; weighs as the
+      cut.
     - `DropMove.shockwave` and `MacroEvents.Kind.shockwave`: its timing in `stepDropShape`, a
       `kind == 6u` branch in `macroTarget`, the burst's shock withheld on its drop.
     - Seeds re-found, the weights and wiring tests, stills of 06 and 17, the corpus re-survey.

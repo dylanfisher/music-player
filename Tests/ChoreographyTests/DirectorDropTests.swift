@@ -615,12 +615,13 @@ import Testing
     }
 
     /// A morph eases the look over a beat, not on the drop's frame, to a dense form, over the
-    /// first five seeds that morph: no takeover, no held shape, the camera outside, and the
-    /// look's shapes given way through its beat and back the beat after.
-    @Test func aMorphEasesOverABeatToADenseForm() throws {
+    /// first five seeds that morph: no takeover, no held shape, the camera outside. Its drop's
+    /// burst starts no shock or scatter in the flock, and the renderer frames its form on the
+    /// measured reach, through the floor, for two beats, easing back after.
+    @Test func aMorphEasesOverABeatToADenseFormFramedFromOutside() throws {
         var after: UInt32 = 0
         for _ in 0..<5 {
-            let played = try Self.seeded(.morph, after: after, beats: 3)
+            let played = try Self.seeded(.morph, after: after, beats: 4)
             after = played.seed
             let frames = played.frames
             let landed = try #require(frames.first { $0.since >= Self.beat + 0.1 })
@@ -632,24 +633,17 @@ import Testing
                 frames.allSatisfy {
                     $0.takeover == 0 && $0.macro == 0 && $0.look.camera != .inside
                 })
+            let first = try #require(frames.first)
+            #expect(first.burst > 0 && !first.burstShock)
+            let framed = frames.filter { $0.since > 0.05 && $0.since < 1.9 * Self.beat }
+            #expect(!framed.isEmpty && framed.allSatisfy { $0.compression > 0.99 })
+            let mass = CameraFloor.least(
+                reach: try #require(framed.last).reach, fieldOfView: framed.last!.fieldOfView,
+                fill: DropMoves.compressFill)
+            #expect(abs(framed.last!.floored - mass) < 0.05 * mass, "\(framed.last!)")
+            let later = frames.filter { $0.since > 3.5 * Self.beat }
+            #expect(!later.isEmpty && later.allSatisfy { $0.compression < 0.5 })
         }
-        var director = DirectorPhraseTests.director(Self.map(before: .breakdown), at: 5)
-        let direction = director.step(
-            features: DirectorTests.hard(5), occupancy: nil, dt: 0.05, base: TuningValues(),
-            position: 5)
-        (director.dropMoves.morphLeft, director.dropMoves.giving) = (1, 1)
-        func given(after beats: Float) -> Float {
-            var stepped = direction
-            stepped.look.shape.shapes = ShapeMix(.torusKnot)
-            director.stepDropMove(
-                &stepped, base: TuningValues(), dt: beats * Float(Self.beat),
-                beat: Float(Self.beat))
-            return stepped.look.shape.shapes.weights.sum()
-        }
-        #expect(given(after: 0.5) < 0.01)
-        #expect(given(after: 0.6) < 0.01)
-        _ = given(after: 1)
-        #expect(given(after: 0.05) > 0.5, "back the beat after")
     }
 
     /// A shockwave's ball snaps shut within half a beat, its front a fifth of the way at half

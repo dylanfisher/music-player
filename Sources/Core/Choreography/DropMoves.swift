@@ -21,8 +21,9 @@ package enum DropMove: String, CaseIterable {
     /// The flock packed into a ball of bands whose count jumps on each beat, 2, 3, 5 and 8,
     /// each jump snapping it into the new bands with an overshoot, held two bars.
     case bands
-    /// The look eased over a beat to a dense one (`DropMoves.dense`), the camera outside the
-    /// flock, the look's shapes giving way while it lands.
+    /// The look eased over a beat to a dense one (`DropMoves.dense`), its form framed from
+    /// just outside on its measured reach as a compression's mass is, off center; the drop's
+    /// burst starts no shock or scatter in the flock, which would throw it from the form.
     case morph
     /// The flock snapped into a ball that a front travels through from a point on its
     /// surface, ringing behind it, held six beats; the front is the drop's one shock, its
@@ -70,6 +71,8 @@ struct DropMoves {
     /// lets go.
     static let compressFill: Float = 1.15
     static let releaseBeats: Float = 1
+    /// The beats a morph's form is framed for before the camera eases back: its ease and one.
+    static let morphFramedBeats: Float = 2
     /// How far across the frame a compression puts the mass's center, in frame halves, drawn
     /// per drop between these either side, so it is never dead center.
     static let compressAim: ClosedRange<Float> = 0.12...0.25
@@ -116,11 +119,12 @@ struct DropMoves {
     /// The last drop's draw for its shatter's clumps, its bands' tilt or its shockwave's
     /// start, 0 to 1.
     private(set) var variant: Float = 0
-    /// The beats left of a morph's ease, and how far the look's shapes give way to it, 0 to
-    /// 1, held through the ease and then eased back over `releaseBeats`.
+    /// The beats left of a morph's framing, and how far the camera frames its form, 0 to 1,
+    /// held through the ease and a beat on and then eased back over `releaseBeats`.
     var morphLeft: Float = 0
-    var giving: Float = 0
-    /// Whether the drop this step plays a shockwave, whose front stands for its burst's shock.
+    var framing: Float = 0
+    /// Whether the drop this step plays a shockwave or a morph, whose burst starts no shock
+    /// or scatter in the flock.
     var shocking = false
     /// A move every drop plays instead of its pick, for the stills that show one move on the
     /// corpus's drops; nil, as the app always has it, to pick.
@@ -274,15 +278,18 @@ extension Director {
             changeLook(
                 .burst, over: clock.beatSeconds, base: base, takeover: false,
                 among: DropMoves.dense, outside: true, massed: true)
-            (dropMoves.morphLeft, dropMoves.giving) = (1, 1)
+            dropMoves.drawAim(for: drop)
+            (dropMoves.morphLeft, dropMoves.framing, dropMoves.shocking) =
+                (DropMoves.morphFramedBeats, 1, true)
         }
     }
 
     /// A drop's move in a step's finished `direction`, over `dt` of a beat `beat` long: the
     /// camera closing in on a compression with its sphere's pull, framing the gathered mass
     /// large and off center (`CameraFloor.framed`), and easing back out over
-    /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile,
-    /// and through a morph's ease; a shockwave's drop starting no burst shock of its own.
+    /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile;
+    /// a morph's form framed the same way; a shockwave's or a morph's drop starting no burst
+    /// shock of its own.
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
@@ -293,7 +300,8 @@ extension Director {
         if dropMoves.morphLeft > 0 {
             dropMoves.morphLeft -= dt / beat
         } else {
-            dropMoves.giving -= dropMoves.giving * SongCues.share(dt, DropMoves.releaseBeats * beat)
+            dropMoves.framing -=
+                dropMoves.framing * SongCues.share(dt, DropMoves.releaseBeats * beat)
         }
         if dropMoves.zoomOpens && !macro.isCompressing {
             // A zoom's sphere burst at its hold's end: its takeover opens, and is gone a bar
@@ -322,16 +330,19 @@ extension Director {
             direction.look.shape.within = within + (1 - within) * dropMoves.closing
             direction.compression = dropMoves.closing
             direction.compressionAim = dropMoves.aim * dropMoves.closing
-        }
-        // A shape lights the particles it holds, or a field form the flock it doesn't, for a
-        // share of the flock spread over it, and the sphere holds all of it: two stills drew it
-        // dim. The look's shapes give way while it is compressed, or a morph eases the look,
-        // and come back as the flock bursts out into them or the new look has landed.
-        let open = 1 - max(dropMoves.closing, dropMoves.giving)
-        if open < 0.999 {
+            // A shape lights the particles it holds, or a field form the flock it doesn't, for
+            // a share of the flock spread over it, and the sphere holds all of it: two stills
+            // drew it dim. The look's shapes give way while it is compressed, and come back
+            // as the flock bursts out into them.
+            let open = 1 - dropMoves.closing
             direction.shapeOrganic.a.x *= open
             direction.look.shape.shapes.first.weight *= open
             direction.look.shape.shapes.second.weight *= open
+        } else if dropMoves.framing > 0.001 {
+            // A morph's form, framed on its reach as measured: on 06's two drops the look's
+            // own camera stood inside the flock or at its edge for two beats.
+            direction.compression = dropMoves.framing
+            direction.compressionAim = dropMoves.aim * dropMoves.framing
         }
     }
 
