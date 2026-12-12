@@ -43,9 +43,13 @@ package enum SoundLabels {
         try analyzer.file.add(
             request(windowSeconds: defaultWindowSeconds), withObserver: collector)
         await withTaskCancellationHandler {
-            await offMain { analyzer.file.analyze() }
+            await offMain {
+                // A cancel before `analyze()` starts would find nothing to cancel.
+                guard !analyzer.cancelled, !Task.isCancelled else { return }
+                analyzer.file.analyze()
+            }
         } onCancel: {
-            analyzer.file.cancelAnalysis()
+            analyzer.cancel()
         }
         try Task.checkCancellation()
         return try collector.windows()
@@ -53,10 +57,20 @@ package enum SoundLabels {
 
     /// The analyzer, reached from the task that runs it and from the cancel handler: Apple
     /// documents `cancelAnalysis()` as the way to stop an `analyze()` running on another
-    /// thread, and the reference is set once and immutable.
+    /// thread. `file` is set once and immutable; `cancelled` is guarded by `lock`.
     private final class Analyzer: @unchecked Sendable {
         let file: SNAudioFileAnalyzer
+        private let lock = NSLock()
+        private var wasCancelled = false
+
         init(_ file: SNAudioFileAnalyzer) { self.file = file }
+
+        var cancelled: Bool { lock.withLock { wasCancelled } }
+
+        func cancel() {
+            lock.withLock { wasCancelled = true }
+            file.cancelAnalysis()
+        }
     }
 
     /// For each of `seconds` seconds, the index in `sorted`, windows in order of their starts,

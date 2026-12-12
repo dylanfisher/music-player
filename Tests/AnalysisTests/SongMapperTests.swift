@@ -121,6 +121,7 @@ private final class HeldReader: @unchecked Sendable {
     }
     var callCount: Int { lock.withLock { calls } }
     var mostAtOnce: Int { lock.withLock { most } }
+    var runningCount: Int { lock.withLock { running } }
     var sawCancel: Bool { lock.withLock { cancels > 0 } }
     func release() { lock.withLock { holding = false } }
 
@@ -194,19 +195,33 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     #expect(again.layers?.voice != nil)
 }
 
-/// The next track's reader starts only once the last one's has stopped.
+/// The next track's reader starts only once the last one's has stopped. Tracks skipped while
+/// they wait for their turn leave at once and never start a reader.
 @Test func successiveTracksDontReadAtOnce() async throws {
     let reader = HeldReader()
     let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
     let next = scratch.directory.appendingPathComponent("next.wav", isDirectory: false)
     try clicks(bpm: 100, seconds: 6).writeWAV(to: next)
-    let task = Task { try await scratch.mapper.map(of: scratch.file.path) }
+    func waiting(_ count: Int) async throws {
+        for _ in 0..<6000 where await scratch.mapper.waitingReaders != count {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+    }
+    let playing = Task { try await scratch.mapper.map(of: scratch.file.path) }
     try await waitFor { reader.callCount == 1 }
-    task.cancel()
+    let skipped = (0..<3).map { _ in Task { try await scratch.mapper.map(of: next.path) } }
+    try await waiting(3)
+    for task in skipped { task.cancel() }
+    for task in skipped {
+        await #expect(throws: CancellationError.self) { try await task.value }
+    }
+    #expect(reader.runningCount == 1 && reader.callCount == 1)
+    let last = Task { try await scratch.mapper.map(of: next.path) }
+    try await waiting(1)
+    playing.cancel()
     reader.release()
-    let mapped = try await scratch.mapper.map(of: next.path)
-    #expect(mapped.layers?.voice != nil)
-    #expect(reader.mostAtOnce == 1)
+    #expect(try await last.value.layers?.voice != nil)
+    #expect(reader.callCount == 2 && reader.mostAtOnce == 1)
 }
 
 /// A reader that fails leaves the map whole without its layers, stored as failed, and isn't

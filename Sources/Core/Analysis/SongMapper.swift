@@ -76,11 +76,21 @@ public final class SongMapper: Sendable {
         let mapping = mapping
         async let read = read(file)
         let map = try await offMain { try mapping(file, latency, progress, first) }
-        await offMain { self.store.store(map, path: path, stamp: stamp) }
+        await offMain {
+            // Another ask for the file may have stored it whole meanwhile.
+            guard let kept = self.store.map(path: path, stamp: stamp),
+                kept.layers != nil || kept.layersFailed
+            else { return self.store.store(map, path: path, stamp: stamp) }
+        }
         first(map)
         let reading: Result<LayerReaders.Reading, any Error>
         do { reading = .success(try await read) } catch { reading = .failure(error) }
         return try await withLayers(map, reading: reading, path: path, stamp: stamp)
+    }
+
+    /// How many readers wait for their turn.
+    var waitingReaders: Int {
+        get async { await turns.waitingCount }
     }
 
     private func read(_ file: URL) async throws -> LayerReaders.Reading {
@@ -110,21 +120,47 @@ public final class SongMapper: Sendable {
     }
 }
 
-/// Runs one body at a time, in the order they ask.
+/// Runs one body at a time, in the order they ask. A task cancelled while it waits leaves the
+/// queue at once, and one cancelled as its turn comes hands the turn on without running.
 private actor Turns {
     private var busy = false
-    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var waiting: [(id: UUID, turn: CheckedContinuation<Void, any Error>)] = []
+
+    /// How many wait for a turn.
+    var waitingCount: Int { waiting.count }
 
     func take<T: Sendable>(_ body: @Sendable () async throws -> T) async throws -> T {
         if busy {
-            await withCheckedContinuation { waiting.append($0) }
+            let id = UUID()
+            try await withTaskCancellationHandler {
+                try await queue(id)
+            } onCancel: {
+                Task { await self.leave(id) }
+            }
         } else {
             busy = true
         }
         defer {
-            if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
+            if waiting.isEmpty { busy = false } else { waiting.removeFirst().turn.resume() }
         }
+        try Task.checkCancellation()
         return try await body()
+    }
+
+    private func queue(_ id: UUID) async throws {
+        try await withCheckedThrowingContinuation {
+            (turn: CheckedContinuation<Void, any Error>) in
+            if Task.isCancelled {
+                turn.resume(throwing: CancellationError())
+            } else {
+                waiting.append((id, turn))
+            }
+        }
+    }
+
+    private func leave(_ id: UUID) {
+        guard let index = waiting.firstIndex(where: { $0.id == id }) else { return }
+        waiting.remove(at: index).turn.resume(throwing: CancellationError())
     }
 }
 
