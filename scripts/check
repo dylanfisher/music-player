@@ -201,8 +201,9 @@ chosen=("$@")
 ran=()
 step_seconds=()
 test_step=(./scripts/test)
-# The full gate needs a quiet Mac: its tests get no leniency for load (ADR 0272).
-if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; fi
+# The full gate needs a quiet Mac: its tests get no leniency for load (ADR 0272). A run with
+# arguments inside a full gate, as check-test's, is not one.
+if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; else unset TEST_FULL_GATE; fi
 # A stand-in load is for scripts/test-test alone.
 unset TEST_LOAD
 case "${1-}" in
