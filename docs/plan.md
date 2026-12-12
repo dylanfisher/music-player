@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is 4c2f41df.
+**Progress (2026-12-12).** The branch tip is f34b87b4.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -560,11 +560,35 @@ Decided up front, each recorded in its part's ADR:
   Carried per tile it costs about 0.2 ms there and shows nothing: the tile's mean dilutes a
   hit and the bright-area hold catches every tile. Below a headroom of about 3.1 there is no
   room to give in any version. The owner decides whether a costlier version is wanted.
-- **Running:** Music Understanding's grid as a stored candidate (`agent-abb53ab6acf9ce5ce`);
-  the lane on `mbp2021`: round 18's raster A/B and the takeover and helix bisect, then the
-  sphere's steer (3.37 ms against 1.8 for a knot).
-- **Next:** the full gate, then a fresh orchestrator session; the mingle's third slice only if
-  the owner sees mud in motion; making the pulse and the build read; 99u2.
+- **Landed after that** (to 810a6148): Music Understanding's grid, measured only and not stored
+  (its beats sit half a beat off on tracks 17, 01 and 26, and the gate passes 5 of the 13
+  gridless tracks; storing it waits for an onset phase check, ADR 0279); `scripts/check` no
+  longer passes the full gate's flag to a nested run with arguments; the lane's round 18, which
+  splits a long sprite's tile entry into 8-step chunks and puts zoom and form take under budget
+  at both sizes with the same picture (ADR 0251).
+- **The full gate has not passed end to end.** Its one run, at d54ee8ca, failed `check-test`
+  (fixed) and `UPnPOutputTests` ("Address already in use"; 68 of 68 pass alone). Rerun it on a
+  quiet Mac with the owner's app closed.
+- **99u2, landed to f34b87b4** (ADR 0271): `PitchMap`; `LeadVoice`, its line in the panel; the
+  hue through the lead (`HueLead`, Lead voice strength, default 1); the focus figure, measured
+  only; `TrackCast` and the home hue, its line in the panel; the lead on the shape, the orbs
+  and the place (`LeadChannels`). Found on the way: the layers have no hue, so they lead the
+  orbs only; the base hue colours the picture only through palettes that read it, so a cast's
+  home palette is one that does and its contrast may be any; a drop's move draws its dense
+  forms whatever the cast; the place's lead moves a form about 0.2 of the frame's width over
+  the register played lately, behind a 2 s glide, so stills two seconds apart barely show it.
+- **Running:** the focus hold (99u2 slice 5, branch `worktree-agent-ad7d0b1786e4c0b4e`, tip
+  5e205dc8, reviewed): the live figure now reads the drawn light in the tone pass, which cost
+  0.15 to 0.39 ms; the lane is spreading its counters to bring that under 0.05 ms before it
+  lands. The lane's round 19 on `mbp2021` (branch `worktree-agent-aa6d11001d34c3948`): the
+  sphere's own steer kernel (reviewed: land; about 0.25 ms off a held sphere, not bit-identical,
+  bounds of its own), the macro row re-recorded upward (the flock split's code and a bimodal
+  splat), Mingle Bars 0 on the lane's director-run states, new sphere and mingle rows.
+  `mbp2021` reports an M1 Max; earlier notes' "M1 Pro" meant the same machine.
+- **Next:** land the focus hold and round 19; 99u2's last slice (real-music reports on three
+  tracks, the renderer's ±48° hue swing scaled by the hue's free share, the plan's tick); the
+  full gate, then a fresh orchestrator session; 99v-c; the mingle's third slice only if the
+  owner sees mud in motion; making the pulse and the build read.
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
