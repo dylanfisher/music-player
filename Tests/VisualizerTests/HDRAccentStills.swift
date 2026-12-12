@@ -16,10 +16,13 @@ import Testing
 /// hit across the flock. Each still is shown divided by its headroom, so the headroom is
 /// white; a third picture marks green every pixel past the flock's cap, the knee plus
 /// `highlightRoom`. Into `.build/hdr/round1/<label>/`, and with both labels there, the sheet,
-/// `.build/hdr/round1/sheet.png`.
+/// `.build/hdr/round1/sheet.png`. `VISUALIZER_HDR_ROUND` names another round's folder, and
+/// `VISUALIZER_HDR_BASE` the label the sheet sets `after` against, `before` without it.
 @Suite struct HDRAccentStills {
+    static let environment = ProcessInfo.processInfo.environment
     static let folder = CorpusPaths.repository.appendingPathComponent(
-        ".build/hdr/round1", isDirectory: true)
+        ".build/hdr/\(environment["VISUALIZER_HDR_ROUND"] ?? "round1")", isDirectory: true)
+    static let base = environment["VISUALIZER_HDR_BASE"] ?? "before"
     static let headrooms: [Float] = [3.2, 8]
     static let edge = 960
 
@@ -59,7 +62,7 @@ import Testing
         try stats.joined(separator: "\n").write(
             to: out.appendingPathComponent("stats.tsv"), atomically: true, encoding: .utf8)
         if FileManager.default.fileExists(
-            atPath: Self.folder.appendingPathComponent("before").path),
+            atPath: Self.folder.appendingPathComponent(Self.base).path),
             FileManager.default.fileExists(atPath: Self.folder.appendingPathComponent("after").path)
         {
             try StillImage.writePNG(
@@ -150,16 +153,16 @@ import Testing
         return lines
     }
 
-    /// A row a moment: before and after at each headroom, then after at the last, marked.
+    /// A row a moment: `base` and after at each headroom, then after at the last, marked.
     static func sheet() throws -> CGImage {
-        let before = folder.appendingPathComponent("before", isDirectory: true)
+        let before = folder.appendingPathComponent(base, isDirectory: true)
         let after = folder.appendingPathComponent("after", isDirectory: true)
         let names = try FileManager.default.contentsOfDirectory(atPath: before.path)
             .filter { $0.hasSuffix("-h\(headrooms[0]).png") }
             .map { String($0.dropLast("-h\(headrooms[0]).png".count)) }.sorted()
         var columns: [(String, URL, String)] = []
         for headroom in headrooms {
-            columns.append(("before \(headroom)", before, "-h\(headroom)"))
+            columns.append(("\(base) \(headroom)", before, "-h\(headroom)"))
             columns.append(("after \(headroom)", after, "-h\(headroom)"))
         }
         columns.append(
