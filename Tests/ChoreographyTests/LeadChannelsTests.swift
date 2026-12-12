@@ -197,6 +197,60 @@ import Testing
         for step in 0..<Int(10 * fps) { _ = voice.step(reports, sectionStart: step == 0, dt: dt) }
     }
 
+    /// A new track or a seek mid-pull moves the aim no faster than the notes' ease allows:
+    /// the old notes ease to the new track's, no step. Fails if `restart` forgets the notes
+    /// shown too (`notes = nil` in `LeadChannels.restart`).
+    @Test func aRestartMidPullMovesTheAimWithoutAStep() {
+        var voice = LeadVoice()
+        Self.pianoLeads(&voice)
+        var channels = LeadChannels()
+        var keys: [Float] = []
+        for index in 0..<Int(20 * Self.fps) { keys.append(index % 60 < 30 ? 40 : 52) }
+        func play(_ keys: [Float]) -> Float {
+            var largest: Float = 0
+            for key in keys {
+                let before = channels.aim.x
+                channels.step(
+                    voice: voice, targets: (nil, nil, key), strength: 1, busy: false,
+                    onsetRate: 1, dt: Self.dt)
+                largest = max(largest, abs(channels.aim.x - before))
+            }
+            return largest
+        }
+        _ = play(keys)
+        #expect(channels.place.pull > 0.98)
+        channels.restart()
+        let largest = play(Array(repeating: 84, count: Int(4 * Self.fps)))
+        // A whole swing over the ease's own pace, with room for the notes' ends moving too.
+        let bound = 2 * LeadChannels.placeReach.x * 2 * Self.dt / LeadVoice.easeSeconds
+        #expect(largest < bound, "\(largest) against \(bound)")
+    }
+
+    /// A lead with no note heard yet pulls nothing, so the lean and the aim don't go to the
+    /// low end of the keyboard; the first note's pull then eases in. Fails if the pull acts
+    /// before a note (`self.pull = pull`, not `pull * heard`, in `Follow.step`).
+    @Test func noPullBeforeTheFirstNote() {
+        var voice = LeadVoice()
+        Self.pianoLeads(&voice)
+        var channels = LeadChannels()
+        for _ in 0..<Int(5 * Self.fps) {
+            channels.step(
+                voice: voice, targets: (nil, nil, nil), strength: 1, busy: false, onsetRate: 1,
+                dt: Self.dt)
+        }
+        #expect(channels.shape.pull == 0 && channels.place.pull == 0)
+        var largest: Float = 0
+        for _ in 0..<Int(10 * Self.fps) {
+            let before = channels.place.pull
+            channels.step(
+                voice: voice, targets: (70, nil, 70), strength: 1, busy: false, onsetRate: 1,
+                dt: Self.dt)
+            largest = max(largest, channels.place.pull - before)
+        }
+        #expect(channels.place.pull > 0.98)
+        #expect(largest <= Self.dt / LeadVoice.easeSeconds * 1.01, "\(largest)")
+    }
+
     /// One stray low note widens the place's notes at once, and a minute of a line between
     /// keys 60 and 72 draws them back in, so the line's ends take the frame's sides again
     /// rather than sitting near its middle. Fails if the notes never draw in (`inward` 0 in
@@ -286,7 +340,8 @@ import Testing
             }
             return largest
         }
-        _ = step(busy: false, seconds: 2)
+        // Long enough for the first note's ease in as well.
+        _ = step(busy: false, seconds: 10)
         #expect(channels.place.pull > 0.98 && channels.shape.pull > 0.98)
         let down = step(busy: true, seconds: 3)
         #expect(channels.place.pull < 0.01 && channels.shape.pull < 0.01)

@@ -310,7 +310,8 @@ old one to the bit.
   the treatment paces every value, so a new note moves the dense part along the form over a
   second or two. It reads as the form leaning with the line, not an object moved. Cymatics
   shows the shape's lead's note's mode while a voice takes the shape, and the director's own
-  note (`Director.ownNote`, the priority list it used before) while none does. The formation's
+  note (`Director.ownNote`, the priority list it used before) while none does, retuning a
+  beat after a change as before. The formation's
   pull, an orchestrated value, is held where it is while a voice leads
   the shape. Only the organically treated forms lean (the helix, the galaxy, the sphere, the
   torus, the columns, sheets, lattice and rings) and only cymatics takes a note; on the other
@@ -330,6 +331,11 @@ old one to the bit.
   version took the side on `PitchMap`'s whole keyboard within the drift's reach; the stills
   showed no move, because the drift moves the form as far as that did, so before and after
   looked alike, and the pairs drawn were moments the note hardly moved.
+  - A new track or a seek forgets the notes reached, and the notes shown ease from the old
+    ones to the new track's first while the pulls ease out, so the aim takes no step. A lead
+    pulls nothing until its first note is heard, then eases in over 2 s; until then the
+    lean and the aim would go to the low end of the keyboard. A key that isn't a number or
+    lies off the keyboard the analysis hears is no note.
   - Which looks show it: the aim moves the frame as far as the camera stands outside the
     flock, so a view from inside isn't pushed sideways by the drift. Cymatics, the rings, the
     shells and the torus knot are seen from outside and show all of it. A view from inside

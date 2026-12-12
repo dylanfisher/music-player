@@ -423,9 +423,11 @@ import Testing
 
     /// With no driver leading the hue, the default gives the old hue to the bit, the key's and
     /// the timbre's pulls whole: every direction's base hue and color equal those of a Lead
-    /// voice of 0 (the layers lead the orbs here, which moves the orbs' values). Fails if
-    /// the pulls shrink by the panel's strength (`*= 1 - strength`, not `*= free`, in
-    /// `HueLead.step`).
+    /// voice of 0. The layers lead the orbs here, and every other field is the old one too
+    /// but `orchestrated.pathRadius` and `orchestrated.orbRadius`, the rows their lead holds.
+    /// Fails if the pulls shrink by the panel's strength (`*= 1 - strength`, not `*= free`,
+    /// in `HueLead.step`), or the place's pull acts with no lead of it (`place.mixed` taking
+    /// the orbs' pull in `driveShapes`).
     @Test func withNoLeadTheDefaultIsTheOldHue() {
         var plain = Director(seed: 3)
         var old = Director(seed: 3)
@@ -433,7 +435,7 @@ import Testing
         old.startTrack(nil, seed: 3)
         var zero = TuningValues()
         zero[.leadVoice] = 0
-        var differing = 0
+        var (differing, otherwise) = (0, 0)
         for index in 0..<Int(20 * Self.fps) {
             let features = DirectorTests.hard(Double(index) / Self.fps)
             let dt = Float(1 / Self.fps)
@@ -443,9 +445,16 @@ import Testing
             if direction.baseHue != before.baseHue || direction.color != before.color {
                 differing += 1
             }
+            // Every other field too, but the orbs' two rows the layers' lead holds.
+            var rest = direction
+            rest.orchestrated.pathRadius = before.orchestrated.pathRadius
+            rest.orchestrated.orbRadius = before.orchestrated.orbRadius
+            if rest != before { otherwise += 1 }
             #expect(plain.leadVoice.owned(.hue) == 0)
         }
+        #expect(plain.leadVoice.lead(of: .orbs) == .layers)
         #expect(differing == 0)
+        #expect(otherwise == 0)
         #expect(plain.colorist.ramp == 1, "the timbre's pull came in")
     }
 

@@ -284,6 +284,30 @@ import simd
         #expect(director.ownNote(.untapped) == nil)
     }
 
+    /// A key that isn't a number, or off the keyboard the analysis hears, is no lead's note:
+    /// a follow that took one would hold it for good. Fails without the keyboard's guard
+    /// (`return key` in `Director.leadKey`).
+    @Test func aKeyOffTheKeyboardIsNoNote() {
+        let director = Director()
+        var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
+        features.synth.motifFrequency = 0.5
+        #expect(director.leadKey(.motif, features) != nil)
+        for frequency: Float in [.nan, .infinity, -.infinity, 1.2] {
+            features.synth.motifFrequency = frequency
+            #expect(director.leadKey(.motif, features) == nil, "\(frequency)")
+        }
+    }
+
+    /// With no note from the shape's lead, cymatics takes the director's own note at its old
+    /// pace, a beat, even while the lead's pull eases; the lead's own note keeps the lead's
+    /// pace. Fails if the fallback takes the lead's pace (`(own, fast)` in
+    /// `Director.cymaticsNote`).
+    @Test func cymaticsFallsBackAtTheOldPace() {
+        #expect(Director.cymaticsNote(led: nil, own: 5, fast: false) == (5, true))
+        #expect(Director.cymaticsNote(led: 3, own: 5, fast: false) == (3, false))
+        #expect(Director.cymaticsNote(led: 3, own: 5, fast: true) == (3, true))
+    }
+
     /// A nova is the shape's own motion, never an event's (rule 3): on hard techno a held nova
     /// bursts on kicks, and the director's bursts, comets and shocks are the same as under a
     /// held sphere.

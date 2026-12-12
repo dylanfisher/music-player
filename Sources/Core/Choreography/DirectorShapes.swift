@@ -39,6 +39,9 @@ extension Director {
         let tapped = features.isTapped
         let presence = colorist.layers.presence
         let onsets = min(intensity.onsetRate / ShapeMusic.streamOnsets, 1)
+        let note = Self.cymaticsNote(
+            led: leadChannels.shape.pull > 0 ? shapeNote(features) : nil,
+            own: ownNote(features), fast: leadChannels.shape.fast)
         let driven = shapes.advance(
             ShapeDrive.Moment(
                 dt: dt, bpm: clock.bpm, isLocked: clock.isLocked, beatSeconds: beat,
@@ -53,12 +56,7 @@ extension Director {
                 arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
                 barBegan: began && clock.beats % Self.barBeats == 0,
                 sectionStart: sectionStarts(entered: section, began: began),
-                // The shape's lead's note while a voice takes the shape, else the director's own.
-                note: (leadChannels.shape.pull > 0 ? shapeNote(features) : nil)
-                    ?? ownNote(features),
-                // The old wait a beat while no lead takes the shape, so a Lead voice of 0 is
-                // the old cymatics.
-                noteFast: leadChannels.shape.fast || leadChannels.shape.pull == 0,
+                note: note.key, noteFast: note.fast,
                 lean: leadChannels.lean, leanPull: leadChannels.shape.pull),
             look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
@@ -70,6 +68,14 @@ extension Director {
         direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
         direction.body.held = leadChannels.place.pull
         mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
+    }
+
+    /// The pitch class cymatics shows and whether it retunes a beat after a change: the
+    /// shape's lead's note, `led`, while a voice takes the shape, at its pace (`fast`, else
+    /// 2 s); else the director's own, `own`, with the old wait of a beat, so a Lead voice of 0
+    /// is the old cymatics.
+    static func cymaticsNote(led: Int?, own: Int?, fast: Bool) -> (key: Int?, fast: Bool) {
+        led.map { ($0, fast) } ?? (own, true)
     }
 
     /// The pitch class cymatics shows with no voice taking the shape (rule 12): the newest

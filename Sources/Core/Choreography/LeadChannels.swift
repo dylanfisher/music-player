@@ -30,11 +30,17 @@ struct LeadChannels: Equatable, Sendable {
         private(set) var pull: Float = 0
         /// Whether it follows its lead's events one by one.
         private(set) var fast = false
+        /// How far the pull may act, 0 to 1: 0 until a lead's first value is heard, then
+        /// eased to 1 over `LeadVoice.easeSeconds`, so a lead with nothing heard yet takes
+        /// nothing toward a value that isn't its own.
+        private var heard: Float = 0
         private var started = false
 
         /// A frame of `dt` toward `target`, the lead's value now, nil with none heard.
         mutating func step(target: Float?, pull: Float, fast: Bool, dt: Float) {
-            (self.pull, self.fast) = (pull, fast)
+            defer { self.pull = pull * heard }
+            self.fast = fast
+            if started { heard += (1 - heard) * SongCues.share(dt, LeadVoice.easeSeconds) }
             guard let target else { return }
             guard started else {
                 (value, started) = (target, true)
@@ -92,8 +98,10 @@ struct LeadChannels: Equatable, Sendable {
     private(set) var notes: ClosedRange<Float>?
     private var reached: ClosedRange<Float>?
 
-    /// A new track: its notes say nothing of the last one's.
-    mutating func restart() { (notes, reached) = (nil, nil) }
+    /// A new track or a seek: its notes say nothing of the last one's. The notes shown ease
+    /// from the old ones to the new track's first over `LeadVoice.easeSeconds`, while the
+    /// pulls ease out, so the aim takes no step.
+    mutating func restart() { reached = nil }
 
     subscript(channel: LeadVoice.Channel) -> Follow {
         get {

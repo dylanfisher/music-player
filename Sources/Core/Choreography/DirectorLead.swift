@@ -51,12 +51,18 @@ extension Director {
     /// synth's motif's, the melody's; nil for a driver with no pitch or none heard.
     func leadKey(_ driver: LeadVoice.Driver, _ features: LiveFeatures) -> Float? {
         guard features.isTapped else { return nil }
-        return switch driver {
-        case .piano: piano.struck ? piano.key : nil
-        case .motif: PitchMap.key(ofMotifFrequency: features.synth.motifFrequency)
-        case .melody: melody.key
-        case .key, .layers, .timbre: nil
-        }
+        let key: Float? =
+            switch driver {
+            case .piano: piano.struck ? piano.key : nil
+            case .motif: PitchMap.key(ofMotifFrequency: features.synth.motifFrequency)
+            case .melody: melody.key
+            case .key, .layers, .timbre: nil
+            }
+        // A key off the keyboard the analysis hears, or not a number, is no note: a follow
+        // that took one would hold it for good.
+        guard let key, key.isFinite else { return nil }
+        let keys = LiveFeatures.noteKeys
+        return Float(keys.lowerBound)...Float(keys.upperBound) ~= key ? key : nil
     }
 
     /// The pitch class cymatics shows (rule 12), 0 for C to 11 for B: the shape's lead's
