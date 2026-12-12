@@ -246,8 +246,10 @@ struct FlockPerfTests {
             .appendingPathComponent(".build/visualizer-perf", isDirectory: true)
     }
 
-    @Test func measureThePasses() throws {
+    @Test func measureThePasses() async throws {
         let label = try #require(Self.environment["VISUALIZER_PERF"])
+        // Frames at the lane's headroom draw the accents from the first.
+        try await FlockPipelines.accentsBuilt()
         let matrix = Matrix.chosen
         var report: [String] = [
             "state     count    size       | CPU mean   p95  worst | GPU mean   p95  worst | over | passes, GPU mean p95 worst"

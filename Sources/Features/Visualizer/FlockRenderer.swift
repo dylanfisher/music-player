@@ -122,7 +122,7 @@ final class FlockRenderer {
     /// The splat of the particles into the atlas, in compute.
     private let splat: GridSplat
     private let gradientPipeline: MTLComputePipelineState
-    private let pipelines: FlockPipelines
+    let pipelines: FlockPipelines
     private let seedPipeline: MTLComputePipelineState
     private let drawPipeline: MTLRenderPipelineState
     private let spritePipeline: MTLRenderPipelineState
@@ -280,13 +280,13 @@ final class FlockRenderer {
     /// The device tier's count (`ParticleTier`).
     static func particleCount(for device: MTLDevice) -> Int { ParticleTier.count(for: device) }
 
-    /// Compiles (or reuses cached) shaders and seeds `particleCount` particles, the same ones
-    /// every time.
-    init(device: MTLDevice, particleCount: Int) throws {
+    /// Compiles (or reuses cached) shaders, or takes `pipelines`, and seeds `particleCount`
+    /// particles, the same ones every time.
+    init(device: MTLDevice, particleCount: Int, pipelines: FlockPipelines? = nil) throws {
         self.device = device
         capacity = particleCount
         self.particleCount = particleCount
-        let pipelines = try FlockPipelines.forDevice(device)
+        let pipelines = try pipelines ?? FlockPipelines.forDevice(device)
         tileProblem = pipelines.tileProblem
         guard let queue = device.makeCommandQueue() else {
             throw VisualizerError(description: "The GPU has no command queue.")
@@ -591,7 +591,7 @@ final class FlockRenderer {
         // the sort scatters over the screen, 2M of them took the hardware 13 to 15 ms a frame
         // (ADR 0251).
         var tiled: MTLTexture?
-        let accents = drawsAccents(uniforms)
+        let accented = accentPipelines(uniforms)
         if lines || spriteCount > 0, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
             if lineTiles.encode(
@@ -599,7 +599,8 @@ final class FlockRenderer {
                 particles: (positions, velocities, previous, lights), slots: slots,
                 identities: identities, count: particleCount, width: scene.width,
                 height: scene.height,
-                range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern), accents: accents,
+                range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
+                accented: accented?.tiles,
                 stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
@@ -630,8 +631,7 @@ final class FlockRenderer {
                 if spriteCount > 0 && tiled == nil {
                     var spriteUniforms = uniforms
                     spriteUniforms.draw.y = spriteRadius
-                    encoder.setRenderPipelineState(
-                        accents ? pipelines.accented.sprite : spritePipeline)
+                    encoder.setRenderPipelineState(accented?.sprite ?? spritePipeline)
                     encoder.setVertexBytes(
                         &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                     encoder.drawPrimitives(
@@ -640,7 +640,7 @@ final class FlockRenderer {
                 }
                 if lines && tiled == nil {
                     var lineUniforms = uniforms
-                    encoder.setRenderPipelineState(accents ? pipelines.accented.draw : drawPipeline)
+                    encoder.setRenderPipelineState(accented?.draw ?? drawPipeline)
                     encoder.setVertexBytes(
                         &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                     encoder.drawPrimitives(
@@ -660,8 +660,7 @@ final class FlockRenderer {
             if let counted {
                 commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(counted) }
             }
-            encoder.setRenderPipelineState(
-                Self.hasAccentRoom(uniforms) ? pipelines.accented.tone : tonePipeline)
+            encoder.setRenderPipelineState(Self.accentTone(uniforms, accented) ?? tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
             encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
             var toned = uniforms
@@ -683,7 +682,7 @@ final class FlockRenderer {
             tonePass.colorAttachments[0].texture = second
             if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
                 encoder.setRenderPipelineState(
-                    Self.hasAccentRoom(uniforms) ? pipelines.accented.tone : tonePipeline)
+                    Self.accentTone(uniforms, accented) ?? tonePipeline)
                 encoder.setFragmentTexture(scene, index: 0)
                 encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
                 var toned = uniforms

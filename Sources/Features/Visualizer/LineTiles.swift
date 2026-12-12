@@ -43,7 +43,6 @@ final class LineTiles {
     private let scanPipeline: MTLComputePipelineState
     private let scatterPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
-    private let accentPipelines: (line: MTLComputePipelineState, raster: MTLComputePipelineState)?
     private var lines: MTLBuffer
     private var list: MTLBuffer
     private var particles: Int
@@ -73,38 +72,37 @@ final class LineTiles {
         let scan: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let raster: MTLComputePipelineState
-        /// `line` and `raster` from `accentLibrary`, with the HDR accents' code (99t6); nil
-        /// without one, and for the trails, which carry none.
-        let accented: (line: MTLComputePipelineState, raster: MTLComputePipelineState)?
 
-        init(device: MTLDevice, library: MTLLibrary, kind: Kind, accentLibrary: MTLLibrary? = nil)
-            throws
-        {
-            func pipeline(_ name: String, in from: MTLLibrary = library) throws
-                -> MTLComputePipelineState
-            {
+        init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
+            func pipeline(_ name: String) throws -> MTLComputePipelineState {
                 try device.makeComputePipelineState(
-                    function: FlockRenderer.function(name, in: from))
+                    function: FlockRenderer.function(name, in: library))
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             scan = try pipeline("tileScan")
             scatter = try pipeline("tileScatter")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
-            accented = try accentLibrary.flatMap {
-                kind == .particles
-                    ? (try pipeline("tileLines", in: $0), try pipeline("tileRaster", in: $0)) : nil
-            }
         }
     }
 
-    /// Tiles for `kind`'s lines, at most one a particle of `particles`, and with
-    /// `accentLibrary`, the HDR accents' kernels.
-    convenience init(
-        device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind,
-        accentLibrary: MTLLibrary? = nil
-    ) throws {
-        let pipelines = try Pipelines(
-            device: device, library: library, kind: kind, accentLibrary: accentLibrary)
+    /// The particles' bin and raster from a library with the HDR accents' code (99t6), made by
+    /// `FlockAccentPipelines`; the trails carry no accents. Metal compute pipeline states are
+    /// immutable once created.
+    struct Accented: @unchecked Sendable {
+        let line: MTLComputePipelineState
+        let raster: MTLComputePipelineState
+
+        init(device: MTLDevice, library: MTLLibrary) throws {
+            line = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tileLines", in: library))
+            raster = try device.makeComputePipelineState(
+                function: FlockRenderer.function("tileRaster", in: library))
+        }
+    }
+
+    /// Tiles for `kind`'s lines, at most one a particle of `particles`.
+    convenience init(device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind) throws {
+        let pipelines = try Pipelines(device: device, library: library, kind: kind)
         try self.init(device: device, pipelines: pipelines, particles: particles, kind: kind)
     }
 
@@ -116,7 +114,6 @@ final class LineTiles {
         scanPipeline = pipelines.scan
         scatterPipeline = pipelines.scatter
         rasterPipeline = pipelines.raster
-        accentPipelines = pipelines.accented
         guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
             throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
         }
@@ -218,14 +215,15 @@ final class LineTiles {
     /// are its second; the trails', the trailing share from `range`'s first particle, into
     /// `trails`. The four
     /// kernels share one encoder on `commands`, or with `stages` each goes through it, named
-    /// "bin", "scan", "list" and "raster". With `accents`, the particles' bin and raster carry
-    /// the HDR accents into the scene's alpha. False when the GPU couldn't make what it needs.
+    /// "bin", "scan", "list" and "raster". With `accented`, the particles' bin and raster
+    /// carry the HDR accents into the scene's alpha. False when the GPU couldn't make what it
+    /// needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
-        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, accents: Bool = false,
+        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, accented: Accented? = nil,
         stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
@@ -278,8 +276,7 @@ final class LineTiles {
             blit.endEncoding()
             return true
         }
-        precondition(!accents || accentPipelines != nil, "accents asked of tiles without them")
-        let accented = accents ? accentPipelines : nil
+        precondition(accented == nil || kind == .particles, "accents asked of the trails")
         let kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (
                 "bin", accented?.line ?? linePipeline,

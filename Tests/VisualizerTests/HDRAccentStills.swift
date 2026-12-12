@@ -43,10 +43,11 @@ import Testing
         Plan(id: "17", seconds: 150, from: 20, strikes: 2, burst: false),
     ]
 
-    @Test func renderTheAccents() throws {
+    @Test func renderTheAccents() async throws {
         guard let label = ProcessInfo.processInfo.environment["VISUALIZER_HDR_STILLS"] else {
             return
         }
+        try await FlockPipelines.accentsBuilt()
         let out = Self.folder.appendingPathComponent(label, isDirectory: true)
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let manifest = try CorpusManifest.load()

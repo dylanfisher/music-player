@@ -163,8 +163,15 @@ struct TileHarness {
         sprite: Float? = nil, accents: Bool = false
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
-            device: device, library: library, particles: lines.count, kind: kind,
-            accentLibrary: accentLibrary)
+            device: device, library: library, particles: lines.count, kind: kind)
+        let accented =
+            try accents
+            ? accentLibrary.map {
+                try LineTiles.Accented(device: device, library: $0)
+            } : nil
+        if accents && accented == nil {
+            throw VisualizerError(description: "No accents' library: make the harness with them.")
+        }
         try tiles.resizeList(entries: entries)
         var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
         let positions = try buffer(lines.map { $0.to })
@@ -187,7 +194,7 @@ struct TileHarness {
             range: kind == .trails
                 ? share ?? SIMD2(0, UInt32(lines.count))
                 : sprite.map { SIMD2(UInt32(lines.count), $0.bitPattern) } ?? .zero,
-            trails: kind == .trails ? trails : nil, accents: accents)
+            trails: kind == .trails ? trails : nil, accented: accented)
         commands.commit()
         commands.waitUntilCompleted()
         var pixels = [Float](repeating: 0, count: 4 * plane)

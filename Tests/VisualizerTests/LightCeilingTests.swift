@@ -500,7 +500,8 @@ import Testing
     /// the tiles and by the hardware.
     @Test(arguments: [false, true]) func atHeadroomOneTheDrawnAccentsChangeNothing(
         hardware: Bool
-    ) throws {
+    ) async throws {
+        try await FlockPipelines.accentsBuilt()
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 65536)
         renderer.tuning[.director] = 0
@@ -530,14 +531,38 @@ import Testing
         #expect(accented == plain)
     }
 
+    /// A run at headroom 1 throughout, as on an SDR screen, never compiles the HDR accents'
+    /// library, even with struck particles; the first frame with room for them starts it.
+    @Test func atHeadroomOneTheAccentsAreNeverCompiled() throws {
+        let device = try FlockRenderer.systemDevice()
+        let pipelines = try FlockPipelines(device: device)
+        let renderer = try FlockRenderer(device: device, particleCount: 4096, pipelines: pipelines)
+        renderer.tuning[.director] = 0
+        let target = try renderer.makeTarget(width: 120, height: 80)
+        func frame(_ headroom: Float) throws {
+            let commands = try #require(renderer.makeCommandBuffer())
+            try Self.strike(renderer, every: 8, on: commands)
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.loud, dt: 1.0 / 60, headroom: headroom,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        for _ in 0..<30 { try frame(1) }
+        #expect(!pipelines.accents.wasAsked)
+        try frame(8)
+        #expect(pipelines.accents.wasAsked)
+    }
+
     /// A headroom that rises past the accents' room mid-run, as when the window moves to an
     /// XDR screen or the brightness goes down, switches the frame to the accents' pipelines
     /// with no jump under the knee: a struck flock's pixels that were under it are what they
     /// were, to a half's rounding, and the struck particles pass the flock's cap. Drawn in
     /// the tiles and by the hardware.
     @Test(arguments: [false, true]) func aHeadroomChangeMakesNoJumpUnderTheKnee(hardware: Bool)
-        throws
+        async throws
     {
+        try await FlockPipelines.accentsBuilt()
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 65536)
         renderer.tuning[.director] = 0
@@ -651,7 +676,8 @@ import Testing
     /// pixels, at its rims and between its clumps, where without the hold (`accentHeld`) nearly
     /// all of them do; and the second tone splits the accents at its own headroom, the
     /// screen's at 1.
-    @Test func aHitsLightPassesTheFlocksCapWhereItIsSmall() throws {
+    @Test func aHitsLightPassesTheFlocksCapWhereItIsSmall() async throws {
+        try await FlockPipelines.accentsBuilt()
         let cap = 1 + FlockRenderer.highlightRoom
         for headroom: Float in [3.2, 8] {
             let unstruck = try Self.struck(every: 0, headroom: headroom)[0]
@@ -678,6 +704,18 @@ import Testing
                     brightest <= headroom * (1 + 1e-6),
                     "\(brightest) at \(headroom), margin \(margin)")
             }
+        }
+    }
+}
+
+extension FlockPipelines {
+    /// Waits for the HDR accents' pipelines on the system's device, which a frame with room
+    /// for them only starts compiling, for a test or a run that draws them from its first
+    /// frame.
+    static func accentsBuilt() async throws {
+        let accents = try forDevice(FlockRenderer.systemDevice()).accents
+        guard await accents.built() != nil else {
+            throw VisualizerError(description: "The HDR accents' pipelines didn't compile.")
         }
     }
 }

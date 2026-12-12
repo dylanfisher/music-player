@@ -205,10 +205,10 @@ import Testing
     /// lines and sprites leave the scene's alpha at 1, as before the accents.
     @Test(arguments: [nil, Self.radius]) func withoutTheAccentsTheTilesAreAsBefore(
         sprite: Float?
-    ) throws {
-        let tiles = try #require(
-            try FlockPipelines.forDevice(FlockRenderer.systemDevice()).particleTiles)
-        let accented = try #require(tiles.accented)
+    ) async throws {
+        let pipelines = try FlockPipelines.forDevice(FlockRenderer.systemDevice())
+        let tiles = try #require(pipelines.particleTiles)
+        let accented = try #require(await pipelines.accents.built()?.tiles)
         let plane = LineTiles.tileSide * LineTiles.tileSide * MemoryLayout<UInt32>.size
         #expect(tiles.raster.staticThreadgroupMemoryLength == 3 * plane)
         #expect(accented.raster.staticThreadgroupMemoryLength == 4 * plane)

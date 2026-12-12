@@ -57,7 +57,7 @@ struct CorpusRenderTests {
         return try RenderLane.load(track, lane: url, hash: hash, secondSeed: secondSeed)
     }
 
-    @Test func renderTheCorpus() throws {
+    @Test func renderTheCorpus() async throws {
         let mode = try #require(Self.environment["VISUALIZER_CORPUS_RENDER"])
         let manifest = try CorpusManifest.load()
         let tracks = try manifest.tracks(
@@ -72,7 +72,10 @@ struct CorpusRenderTests {
         case "full":
             try report(
                 full(tracks, manifest, secondSeed: second), depth: "full", manifest: manifest)
-        case "clips": try clips(manifest)
+        case "clips":
+            // The HDR clips draw the accents from their first frame.
+            try await FlockPipelines.accentsBuilt()
+            try clips(manifest)
         case "prevalence": try prevalence(tracks)
         case "baseline": try baseline(tracks, manifest)
         case "controls":

@@ -1,7 +1,10 @@
+import Metal
+
 /// Which frames draw the HDR accents (ADR 0257, 99t6): only those whose screen has room for
 /// them past the flock's cap. Every other frame runs the pipelines made without the accents'
-/// code (`FlockPipelines.accented`), so an SDR screen, or an HDR one at high brightness, pays
-/// nothing for them.
+/// code, and the accents' are compiled only when a frame first has room for them
+/// (`FlockAccentPipelines`), so an SDR screen, or an HDR one at high brightness, pays nothing
+/// for them.
 extension FlockRenderer {
     /// Over how much room past the flock's cap the accents ease onto their own curve, in
     /// units of the headroom (the shaders' `accentSplit`). At no room the accents' pipelines
@@ -35,5 +38,20 @@ extension FlockRenderer {
         var second = u
         second.tone = Self.secondTone(u.tone, headroom: secondTone.headroom)
         return Self.hasAccentRoom(u) || Self.hasAccentRoom(second)
+    }
+
+    /// The accents' pipelines for a frame with the uniforms `u`: nil unless it draws the accents
+    /// and they're built. The first frame that would draw them starts their compile, and draws
+    /// with the plain pipelines, as every frame does till it's done.
+    func accentPipelines(_ u: FlockUniforms) -> FlockAccentPipelines.Built? {
+        drawsAccents(u) ? pipelines.accents.ready(wanted: true) : nil
+    }
+
+    /// The accents' tone pipeline for a tone pass with the uniforms `u`, in a frame drawn with
+    /// `accented`, where the pass has room for them; else nil, for the plain one.
+    static func accentTone(_ u: FlockUniforms, _ accented: FlockAccentPipelines.Built?)
+        -> MTLRenderPipelineState?
+    {
+        hasAccentRoom(u) ? accented?.tone : nil
     }
 }

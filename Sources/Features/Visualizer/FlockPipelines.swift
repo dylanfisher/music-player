@@ -17,9 +17,9 @@ final class FlockPipelines: @unchecked Sendable {
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
-    /// The draw, sprite and tone pipelines with the HDR accents' code (99t6), for a frame with
-    /// room for them (`FlockRenderer.hasAccentRoom`); the ones above have none of it.
-    let accented: Accented
+    /// The draw, sprite, tone and tile pipelines with the HDR accents' code (99t6), compiled
+    /// the first time a frame has room for them; the ones above have none of it.
+    let accents: FlockAccentPipelines
     /// The steer kernel without the shape library's code, for a frame with no shape up, and
     /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
     /// forms' code and with it, and with the field forms' code alone, without the places', and
@@ -77,7 +77,8 @@ final class FlockPipelines: @unchecked Sendable {
         return "line tiles couldn't be made: lines drawn singly"
     }
 
-    private init(device: MTLDevice) throws {
+    /// Compiles the pipelines for `device`; `forDevice` keeps one set a device.
+    init(device: MTLDevice) throws {
         let options = Self.compileOptions(accents: false)
         let library: MTLLibrary
         var compiledTiles = false
@@ -106,54 +107,19 @@ final class FlockPipelines: @unchecked Sendable {
         }
         self.library = library
         self.compiledTiles = compiledTiles
-        // The same source again with the HDR accents' code in, for the draw, tone and tile
-        // passes alone.
-        let accentLibrary: MTLLibrary
-        do {
-            accentLibrary = try device.makeLibrary(
-                source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
-                options: Self.compileOptions(accents: true))
-        } catch {
-            throw VisualizerError(
-                description:
-                    "The HDR accents' shaders didn't compile:\n\(error.localizedDescription)")
-        }
 
         func function(_ name: String) throws -> MTLFunction {
             try FlockRenderer.function(name, in: library)
         }
-        /// `blend`: what the destination is multiplied by before the fragment is added; nil
-        /// to replace it. `accents`: from the library with the HDR accents' code.
-        func pipeline(
-            _ vertex: String, _ fragment: String, blend: MTLBlendFactor?, accents: Bool = false
-        ) throws -> MTLRenderPipelineState {
-            let from = accents ? accentLibrary : library
-            let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = try FlockRenderer.function(vertex, in: from)
-            descriptor.fragmentFunction = try FlockRenderer.function(fragment, in: from)
-            let color = descriptor.colorAttachments[0]!
-            color.pixelFormat = FlockRenderer.pixelFormat
-            if let blend {
-                color.isBlendingEnabled = true
-                color.rgbBlendOperation = .add
-                color.alphaBlendOperation = .add
-                color.sourceRGBBlendFactor = .one
-                color.sourceAlphaBlendFactor = .one
-                color.destinationRGBBlendFactor = blend
-                color.destinationAlphaBlendFactor = blend
-            }
-            return try device.makeRenderPipelineState(descriptor: descriptor)
+        func pipeline(_ vertex: String, _ fragment: String, blend: MTLBlendFactor?) throws
+            -> MTLRenderPipelineState
+        {
+            try Self.pipeline(vertex, fragment, blend: blend, in: library, device: device)
         }
 
-        drawPipeline = try pipeline("drawVertex", "drawFragment", blend: .one)
-        spritePipeline = try pipeline("spriteVertex", "spriteFragment", blend: .one)
+        (drawPipeline, spritePipeline, tonePipeline) = try Self.lit(in: library, device: device)
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
-        tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
-        accented = Accented(
-            draw: try pipeline("drawVertex", "drawFragment", blend: .one, accents: true),
-            sprite: try pipeline("spriteVertex", "spriteFragment", blend: .one, accents: true),
-            tone: try pipeline("screenVertex", "toneFragment", blend: nil, accents: true))
         var mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState] = [:]
         // Each variant and its mingle twin, compiled together here, so a mingle's start
         // never waits on one.
@@ -197,8 +163,7 @@ final class FlockPipelines: @unchecked Sendable {
         if compiledTiles {
             do {
                 particleTiles = try LineTiles.Pipelines(
-                    device: device, library: library, kind: .particles,
-                    accentLibrary: accentLibrary)
+                    device: device, library: library, kind: .particles)
                 trailTiles = try LineTiles.Pipelines(
                     device: device, library: library, kind: .trails)
             } catch {
@@ -210,6 +175,44 @@ final class FlockPipelines: @unchecked Sendable {
         self.particleTiles = particleTiles
         self.trailTiles = trailTiles
         self.tileProblem = tileProblem
+        accents = FlockAccentPipelines(
+            device: device, source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
+            tiles: particleTiles != nil)
+    }
+
+    /// The draw, sprite and tone pipelines in `library`, the passes the HDR accents change.
+    static func lit(in library: MTLLibrary, device: MTLDevice) throws -> (
+        draw: MTLRenderPipelineState, sprite: MTLRenderPipelineState, tone: MTLRenderPipelineState
+    ) {
+        (
+            try pipeline("drawVertex", "drawFragment", blend: .one, in: library, device: device),
+            try pipeline(
+                "spriteVertex", "spriteFragment", blend: .one, in: library, device: device),
+            try pipeline("screenVertex", "toneFragment", blend: nil, in: library, device: device)
+        )
+    }
+
+    /// The render pipeline of `vertex` and `fragment` in `library`. `blend`: what the
+    /// destination is multiplied by before the fragment is added; nil to replace it.
+    static func pipeline(
+        _ vertex: String, _ fragment: String, blend: MTLBlendFactor?, in library: MTLLibrary,
+        device: MTLDevice
+    ) throws -> MTLRenderPipelineState {
+        let descriptor = MTLRenderPipelineDescriptor()
+        descriptor.vertexFunction = try FlockRenderer.function(vertex, in: library)
+        descriptor.fragmentFunction = try FlockRenderer.function(fragment, in: library)
+        let color = descriptor.colorAttachments[0]!
+        color.pixelFormat = FlockRenderer.pixelFormat
+        if let blend {
+            color.isBlendingEnabled = true
+            color.rgbBlendOperation = .add
+            color.alphaBlendOperation = .add
+            color.sourceRGBBlendFactor = .one
+            color.sourceAlphaBlendFactor = .one
+            color.destinationRGBBlendFactor = blend
+            color.destinationAlphaBlendFactor = blend
+        }
+        return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
     /// The indices of the steer kernel's function constants, `steerShapes`, `steerMusic`,
@@ -220,13 +223,6 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerPlacesIndex = 3
     static let steerFieldKindIndex = 4
     static let steerMingleIndex = 5
-
-    /// The draw, sprite and tone pipelines from the library with the HDR accents' code.
-    struct Accented {
-        let draw: MTLRenderPipelineState
-        let sprite: MTLRenderPipelineState
-        let tone: MTLRenderPipelineState
-    }
 
     /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
     static func compileOptions(accents: Bool) -> MTLCompileOptions {

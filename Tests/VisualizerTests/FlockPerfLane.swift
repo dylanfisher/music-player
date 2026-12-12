@@ -300,7 +300,9 @@ enum FlockPerfLane {
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_RATCHET"] != nil),
     .serialized)
 struct FlockPerfRatchet {
-    @Test func noRowIsSlowerThanItsRecordedFrames() throws {
+    @Test func noRowIsSlowerThanItsRecordedFrames() async throws {
+        // Frames at the lane's headroom draw the accents from the first.
+        try await FlockPipelines.accentsBuilt()
         let recording = FlockPerfTests.environment["VISUALIZER_PERF_RATCHET"] == "record"
         let model = FlockPerfLane.model
         let text = try String(contentsOf: FlockPerfLane.baselineFile, encoding: .utf8)
@@ -394,8 +396,10 @@ struct FlockPerfPicture {
         return String(hash, radix: 16)
     }
 
-    @Test func drawTheMatrixAsDigests() throws {
+    @Test func drawTheMatrixAsDigests() async throws {
         let label = try #require(FlockPerfTests.environment["VISUALIZER_PERF_PICTURE"])
+        // Frames at the lane's headroom draw the accents from the first.
+        try await FlockPipelines.accentsBuilt()
         let matrix = FlockPerfLane.matrix
         let size = matrix.sizes[0]
         var report: [String] = []
@@ -417,7 +421,7 @@ struct FlockPerfPicture {
                     into: target, features: features, dt: Float(1 / FlockPerfTests.fps),
                     headroom: matrix.headroom, on: commands)
                 commands.commit()
-                commands.waitUntilCompleted()
+                await commands.completed()
                 #expect(commands.error == nil)
                 if index % 5 == 4 { frames.append(Self.digest(try renderer.pixels(of: target))) }
             }
