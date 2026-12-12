@@ -89,11 +89,11 @@ package struct LeadVoice: Equatable, Sendable {
 
     /// Each driver's confidence, one lane a driver by its raw value.
     package struct Reports: Equatable, Sendable {
-        package var confidences = SIMD16<Float>.zero
+        var confidences = SIMD16<Float>.zero
 
         package init() {}
 
-        package subscript(driver: Driver) -> Float {
+        subscript(driver: Driver) -> Float {
             get { confidences[driver.rawValue] }
             set { confidences[driver.rawValue] = newValue }
         }
