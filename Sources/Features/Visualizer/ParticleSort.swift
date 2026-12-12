@@ -355,6 +355,15 @@ extension ParticleSort {
                               uint width [[threads_per_simdgroup]]) {
             bool held = id < sizes.y;
             uint cell = held ? sortCell(positions[id].xyz, identities[id], sizes.x) : ~0u;
+            // The runs' masks are 32 lanes wide: a wider SIMD group (an AMD GPU's 64) takes an
+            // atomic a particle instead.
+            if (width > 32u) {
+                if (held) {
+                    ranks[id] = uint2(cell, atomic_fetch_add_explicit(&counts[cell], 1u,
+                                                                      memory_order_relaxed));
+                }
+                return;
+            }
             bool first = lane == 0u || simd_shuffle_up(cell, 1) != cell;
             uint firsts = uint(static_cast<simd_vote::vote_t>(simd_ballot(first)));
             // The lanes up to this one, and the first lane of the run after this one's.
