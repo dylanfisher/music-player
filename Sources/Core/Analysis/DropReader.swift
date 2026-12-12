@@ -157,7 +157,8 @@ enum DropReader {
         hit: Double, cut: Double, _ frames: MomentFinder.Frames, energy: [Float], bar: Double
     ) -> Float {
         func range(_ from: Double, _ to: Double) -> Range<Int> {
-            max(0, frames.frames(from))..<min(frames.count, frames.frames(to))
+            let upper = min(frames.count, max(0, frames.frames(to)))
+            return min(max(0, frames.frames(from)), upper)..<upper
         }
         let before = range(cut - 2 * bar, cut)
         let head = range(hit, hit + bar / 2)
@@ -235,7 +236,8 @@ enum DropReader {
         before hit: Double, _ frames: MomentFinder.Frames, beat: Double, bar: Double
     ) -> (Double, Double)? {
         let at = frames.frames(hit)
-        let head = at..<min(frames.count, frames.frames(hit + bar / 2))
+        let headEnd = min(frames.count, frames.frames(hit + bar / 2))
+        let head = min(at, headEnd)..<headEnd
         guard at > 0, !head.isEmpty else { return nil }
         let fall = MomentFinder.restFallDB / -LiveAnalyzer.floorDB
         let line = DeepMath.mean(frames.low[head]) - fall

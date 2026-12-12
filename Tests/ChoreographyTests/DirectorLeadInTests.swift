@@ -62,22 +62,91 @@ import Testing
         #expect(played.director.log.lines.contains { $0.contains("a fake, sure 0.90") })
     }
 
-    /// A drop's draw of the moves' is its own, the same however many drops picked before it:
-    /// a fake that picks nothing, or a drop a seek passed, moves no later drop's draw.
+    /// A drop's move is its own: each section draws its own (two sections of a seed differ
+    /// on some seed), and a drop asked alone picks the same move whatever order the drops
+    /// come in, so a fake that picks nothing, or a drop a seek passed, moves no other's.
     @Test func aDropsDrawIsItsOwn() {
-        for seed: UInt32 in 1...8 {
-            var fresh = DropMoves(seed: seed)
-            var played = DropMoves(seed: seed)
-            for section in 0..<4 {
-                _ = played.pick(
-                    for: SongPlan.Event(
-                        kind: .drop(rank: 1), seconds: Double(section), section: section,
-                        size: 1),
-                    at: DropMoves.Moment(size: 1, formation: .sphere, fieldActive: false))
-            }
-            #expect(fresh.draw(5) == played.draw(5), "seed \(seed)")
-            fresh.startTrack(seed: nil)
+        func drop(_ section: Int) -> SongPlan.Event {
+            SongPlan.Event(
+                kind: .drop(rank: 1), seconds: Double(section), section: section, size: 1)
         }
+        let moment = DropMoves.Moment(size: 1, formation: .sphere, fieldActive: false)
+        var differ = false
+        for seed: UInt32 in 1...8 {
+            var moves = DropMoves(seed: seed)
+            differ = differ || moves.draw(0) != moves.draw(1)
+            func picks(_ order: [Int]) -> [Int: DropMove] {
+                var picked: [Int: DropMove] = [:]
+                for section in order {
+                    // Each drop asked as the first, so no last move rules one out.
+                    moves.startTrack(seed: nil)
+                    picked[section] = moves.pick(for: drop(section), at: moment)
+                }
+                return picked
+            }
+            #expect(picks([0, 1, 2, 3]) == picks([3, 1, 0, 2]), "seed \(seed)")
+        }
+        #expect(differ)
+    }
+
+    /// A main part, a breakdown, and a drop at 80 s the deep map reads as a fake, its only
+    /// drop, when `fake`, else a main part, with the largest arrival at 100 s.
+    static func onlyFake(_ fake: Bool = true) -> SongMap {
+        var map = DirectorPhraseTests.map(
+            duration: 120,
+            [
+                SongPlanTests.Part(start: 0, kind: .main, intensity: 0.9),
+                SongPlanTests.Part(start: 60, kind: .breakdown, intensity: 0.15),
+                SongPlanTests.Part(
+                    start: 80, kind: fake ? .drop : .main, intensity: 0.95,
+                    dropRank: fake ? 1 : nil),
+                SongPlanTests.Part(start: 100, kind: .main, intensity: 0.9, arrivalRank: 1),
+            ]
+        ) {
+            DirectorPhraseTests.deep(
+                grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
+        }
+        map.deep?.drops = fake ? [DeepMap.DropReading(section: 2, seconds: 80, fake: 0.9)] : []
+        return map
+    }
+
+    /// A live drop cue at a fake's hit, with no real drop within 32 beats, is no burst the
+    /// map vouches for, however strong; the same track with a main part there in place of
+    /// the fake vouches for it.
+    @Test func aLiveDropCueAtAFakeFiresNoBurst() {
+        let fake = SongPlan(map: Self.onlyFake(), families: [], phraseBeats: 16)
+        #expect(!fake.allowsLiveBurst(at: 80.5, fast: 1))
+        let plain = SongPlan(map: Self.onlyFake(false), families: [], phraseBeats: 16)
+        #expect(plain.allowsLiveBurst(at: 80.5, fast: 1))
+    }
+
+    /// The real drop announced before the deep map reads the drop before it as a fake isn't
+    /// announced again by the plan made with the reading, though the fake leaving the events
+    /// moves the real drop's place among them.
+    @Test func aDropAnnouncedBeforeAFakeIsReadIsAnnouncedOnce() {
+        var unread = Self.fakeThenReal(fake: true)
+        unread.deep?.drops = []
+        var plan = SongPlan(map: unread, families: [], phraseBeats: 16)
+        var announced: [Int] = []
+        func play(from: Double, to: Double) {
+            for frame in Int(from * 60)..<Int(to * 60) {
+                let step = plan.advance(to: Double(frame) / 60, dt: 1 / 60, leadBeats: 8)
+                if let event = step.announced { announced.append(event.section) }
+            }
+        }
+        play(from: 9, to: Self.real - 1)
+        plan = SongPlan(
+            map: Self.fakeThenReal(fake: true), families: [], phraseBeats: 16, following: plan)
+        play(from: Self.real - 1, to: Self.real)
+        #expect(announced == [1, 2], "\(announced)")
+    }
+
+    /// A track whose only drop is a fake plans its largest arrival's swell, as a track with no
+    /// drop does, and keeps the fake apart.
+    @Test func aTrackOfFakesSwellsAsOneWithNoDrop() {
+        let plan = SongPlan(map: Self.onlyFake(), families: [], phraseBeats: 16)
+        #expect(plan.events.map(\.section) == [3], "\(plan.events)")
+        #expect(plan.fakes.map(\.section) == [2])
     }
 
     /// `DirectorDropTests`' drop at 10 s after a breakdown, read with a build from 3 s and a

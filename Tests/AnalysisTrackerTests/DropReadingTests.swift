@@ -56,6 +56,14 @@ import Testing
         #expect(readings[1].fake == 0, "\(readings)")
     }
 
+    /// A drop as the last part, half a second from the end, where the bars it is checked
+    /// against lie past the last frame, is read as no fake, and reading it doesn't trap.
+    @Test func aDropAtTheEndIsReadWithoutTheBarsAfterIt() throws {
+        let frames = Self.frames { $0 >= 59.5 ? Self.full : Self.build }
+        let last = try #require(Self.read(frames, drops: [59.5]).first)
+        #expect(last.fake == 0, "\(last)")
+    }
+
     /// A riser from 12 s to the drop and a roll over its last two bars build to it: the build
     /// starts with the riser and is more tense than the map's build part alone; a main part
     /// with neither has no build.

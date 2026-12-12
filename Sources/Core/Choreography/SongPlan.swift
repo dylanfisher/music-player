@@ -114,7 +114,9 @@ package struct SongPlan {
     /// The furthest the position has been since the last jump; events up to it have fired.
     private var reached: Double?
     private var section = 0
-    private var announcedEvent: Int?
+    /// The section of the event last announced, which a plan made again carries over by
+    /// section, as the events' order can change when a fake leaves them.
+    private var announcedSection: Int?
     /// The sections of the events fired since the last jump, by this plan or an earlier plan
     /// of the track at the times it gave them, which fire no more
     /// (`init(map:families:phraseBeats:following:)`). Only a firing counts: a position that
@@ -152,7 +154,6 @@ package struct SongPlan {
         self.map = map
         phrases = Phrases(map.deep?.bars)
         let sections = map.sections
-        let hasDrops = sections.contains { $0.dropRank != nil }
         let grid = map.beats
         let aligned = sections.indices.map { index in
             index == 0
@@ -168,6 +169,8 @@ package struct SongPlan {
         func isFake(_ index: Int) -> Bool {
             sections[index].dropRank != nil && (reading(index)?.fake ?? 0) >= Self.leastFake
         }
+        // A track whose drops are all fakes swells as one with none does.
+        let hasDrops = sections.indices.contains { sections[$0].dropRank != nil && !isFake($0) }
         let planned = sections.indices.compactMap { index -> Event? in
             let section = sections[index]
             let at = Self.beatOnOrAfter(section.startSeconds, in: grid)
@@ -197,7 +200,7 @@ package struct SongPlan {
         if let old {
             beatOffset = old.beatOffset
             (position, reached, section) = (old.position, old.reached, old.section)
-            announcedEvent = old.announcedEvent
+            announcedSection = old.announcedSection
             firedBefore = old.firedBefore
             lookedSection = old.phrases == nil ? old.enteredSection ?? 0 : old.lookedSection
         } else if let grid, let top {
@@ -286,7 +289,7 @@ package struct SongPlan {
             seconds >= reached - Self.jumpSeconds
         else {
             step.sought = true
-            announcedEvent = nil
+            announcedSection = nil
             firedBefore = []
             (enteredSection, lookedSection) = (nil, 0)
             reached = seconds
@@ -309,14 +312,13 @@ package struct SongPlan {
             }
             self.reached = seconds
         }
-        if let index = events.firstIndex(where: { $0.seconds > seconds }) {
-            let next = events[index]
+        if let next = events.first(where: { $0.seconds > seconds }) {
             let lead = lead(next, leadBeats: leadBeats)
             let into = 1 - (next.seconds - seconds) / lead
             if into > 0 {
                 step.prepare = Float(into) * next.size
-                if announcedEvent != index {
-                    announcedEvent = index
+                if announcedSection != next.section {
+                    announcedSection = next.section
                     step.announced = next
                 }
             }
@@ -326,14 +328,14 @@ package struct SongPlan {
 
     /// Whether a live burst at `seconds`, with the fast intensity at `fast`, is one the map
     /// vouches for: in a track with drops, in an intense drop or main part, away from every
-    /// planned event. In a track with none, the map may have missed one, so a return that
-    /// comes near the top, in an intense part of a track the map doesn't call calm, still
-    /// bursts.
+    /// planned event and fake drop. In a track with none, the map may have missed one, so a
+    /// return that comes near the top, in an intense part of a track the map doesn't call
+    /// calm, still bursts.
     func allowsLiveBurst(at seconds: Double, fast: Float) -> Bool {
         let section = map.sections[sectionIndex(at: seconds)]
         let away = self.seconds(ofBeats: Self.liveBurstBeats)
         guard section.intensity >= Self.liveBurstIntensity,
-            !events.contains(where: { abs($0.seconds - seconds) < away })
+            !(events + fakes).contains(where: { abs($0.seconds - seconds) < away })
         else { return false }
         guard events.contains(where: \.isDrop) else {
             return traits.calm < LookDirector.calmLooks && fast >= Self.strongReturn
