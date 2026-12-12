@@ -258,11 +258,11 @@ import simd
     }
 
     /// How far a step in the mingle's kernel, where the mingle changes nothing, may put the
-    /// flock from the step a kernel without its code takes from the same particles: a
-    /// hundred times `OrganicShapeTests.rounding`. Measured here 6e-8; an M1 Pro's compiler
-    /// put steer kernels that differ only in code neither runs up to 7e-5 apart, and a
-    /// particle moves about 1e-2 a frame, the mingle's own change at its middle about 0.4.
-    static let mingleSwitchRounding: Float = 1e-4
+    /// flock from the step a kernel without its code takes from the same particles:
+    /// `OrganicShapeTests.rounding`'s order. Measured 6e-8 here and 3e-8 on an M1 Pro, one
+    /// ulp at that scale; a particle moves about 1e-2 a frame, the mingle's own change at
+    /// its middle about 0.4.
+    static let mingleSwitchRounding: Float = 1e-6
 
     /// The switch into and out of the mingle's steer kernel is invisible: a sphere's flock
     /// enters a mingle out of the sphere at share 0, or into it at share 1, for one frame,
