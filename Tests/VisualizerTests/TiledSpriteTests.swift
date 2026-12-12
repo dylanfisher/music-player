@@ -169,7 +169,7 @@ import Testing
     @Test(arguments: [nil, Self.radius]) func bothPathsCarryAHitsLightInTheAlpha(sprite: Float?)
         throws
     {
-        let harness = try TileHarness(width: 256, height: 128)
+        let harness = try TileHarness(width: 256, height: 128, accents: true)
         let streaks: [(from: SIMD2<Float>, to: SIMD2<Float>)] = [
             (SIMD2(10.3, 20.6), SIMD2(60.2, 22.1)), (SIMD2(200.7, 10.4), SIMD2(190.1, 70.3)),
             (SIMD2(60.5, 120.2), SIMD2(110.4, 40.7)), (SIMD2(80.2, 60.4), SIMD2(80.2, 60.4)),

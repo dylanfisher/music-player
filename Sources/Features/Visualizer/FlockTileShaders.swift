@@ -569,7 +569,8 @@ extension FlockShaders {
         }
 
         // One threadgroup a tile, its light in threadgroup memory: three planes, or with the
-        // accents four, the fourth's 4 KB only in the accents' pipeline.
+        // accents four, the fourth's 4 KB only in the accents' library.
+        constant uint tilePlanes = drawAccents ? 4u : 3u;
         kernel void tileRaster(constant uint2 &range [[buffer(3)]],
                                const device TileLine *lines [[buffer(6)]],
                                const device uint *cursors [[buffer(7)]],
@@ -579,15 +580,9 @@ extension FlockShaders {
                                uint2 tile [[threadgroup_position_in_grid]],
                                uint2 tiles [[threadgroups_per_grid]],
                                uint lane [[thread_index_in_threadgroup]]) {
-            if (drawAccents) {
-                threadgroup atomic_uint light[4u * tileSide * tileSide];
-                rasterTile<4u>(light, range, lines, cursors, list, starts, scene, tile, tiles,
-                               lane);
-            } else {
-                threadgroup atomic_uint light[3u * tileSide * tileSide];
-                rasterTile<3u>(light, range, lines, cursors, list, starts, scene, tile, tiles,
-                               lane);
-            }
+            threadgroup atomic_uint light[tilePlanes * tileSide * tileSide];
+            rasterTile<tilePlanes>(light, range, lines, cursors, list, starts, scene, tile, tiles,
+                                   lane);
         }
 
         // A number in [0, 1) from a pixel and the time, to round a faded count up or down by

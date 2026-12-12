@@ -78,8 +78,7 @@ final class FlockPipelines: @unchecked Sendable {
     }
 
     private init(device: MTLDevice) throws {
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
+        let options = Self.compileOptions(accents: false)
         let library: MTLLibrary
         var compiledTiles = false
         var tileProblem: String?
@@ -107,21 +106,31 @@ final class FlockPipelines: @unchecked Sendable {
         }
         self.library = library
         self.compiledTiles = compiledTiles
+        // The same source again with the HDR accents' code in, for the draw, tone and tile
+        // passes alone.
+        let accentLibrary: MTLLibrary
+        do {
+            accentLibrary = try device.makeLibrary(
+                source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
+                options: Self.compileOptions(accents: true))
+        } catch {
+            throw VisualizerError(
+                description:
+                    "The HDR accents' shaders didn't compile:\n\(error.localizedDescription)")
+        }
 
         func function(_ name: String) throws -> MTLFunction {
             try FlockRenderer.function(name, in: library)
         }
         /// `blend`: what the destination is multiplied by before the fragment is added; nil
-        /// to replace it. `accents`: with the HDR accents' code.
+        /// to replace it. `accents`: from the library with the HDR accents' code.
         func pipeline(
             _ vertex: String, _ fragment: String, blend: MTLBlendFactor?, accents: Bool = false
         ) throws -> MTLRenderPipelineState {
-            let constants = Self.accentConstants(accents)
+            let from = accents ? accentLibrary : library
             let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = try library.makeFunction(
-                name: vertex, constantValues: constants)
-            descriptor.fragmentFunction = try library.makeFunction(
-                name: fragment, constantValues: constants)
+            descriptor.vertexFunction = try FlockRenderer.function(vertex, in: from)
+            descriptor.fragmentFunction = try FlockRenderer.function(fragment, in: from)
             let color = descriptor.colorAttachments[0]!
             color.pixelFormat = FlockRenderer.pixelFormat
             if let blend {
@@ -188,7 +197,8 @@ final class FlockPipelines: @unchecked Sendable {
         if compiledTiles {
             do {
                 particleTiles = try LineTiles.Pipelines(
-                    device: device, library: library, kind: .particles)
+                    device: device, library: library, kind: .particles,
+                    accentLibrary: accentLibrary)
                 trailTiles = try LineTiles.Pipelines(
                     device: device, library: library, kind: .trails)
             } catch {
@@ -210,22 +220,20 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerPlacesIndex = 3
     static let steerFieldKindIndex = 4
     static let steerMingleIndex = 5
-    /// The index of the drawing passes' function constant `drawAccents` (99t6).
-    static let drawAccentsIndex = 6
 
-    /// The draw, sprite and tone pipelines made with `drawAccents` on.
+    /// The draw, sprite and tone pipelines from the library with the HDR accents' code.
     struct Accented {
         let draw: MTLRenderPipelineState
         let sprite: MTLRenderPipelineState
         let tone: MTLRenderPipelineState
     }
 
-    /// The drawing passes' function constants: with the HDR accents' code or without it.
-    static func accentConstants(_ accents: Bool) -> MTLFunctionConstantValues {
-        let values = MTLFunctionConstantValues()
-        var accents = accents
-        values.setConstantValue(&accents, type: .bool, index: drawAccentsIndex)
-        return values
+    /// The shaders' compile options, with the HDR accents' code in (99t6) or without it.
+    static func compileOptions(accents: Bool) -> MTLCompileOptions {
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        if accents { options.preprocessorMacros = [FlockShaders.accentMacro: NSNumber(value: 1)] }
+        return options
     }
 
     /// The steer kernel's function constants for a variant: with the shape library's code,

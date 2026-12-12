@@ -1,15 +1,20 @@
 /// The HDR accents (ADR 0257, 99t6): the light a hit adds to a particle, carried to the last
 /// pass in the scene's alpha, and the orbs' light, rolled off on a curve of their own toward
 /// the screen's headroom less a margin, above the flock's, which keeps `highlightRoom`. Spliced
-/// into `FlockShaders.source` before the drawing passes, which use it. Only the pipelines made
-/// with `drawAccents` on run any of it (`FlockPipelines.accented`).
+/// into `FlockShaders.source` before the drawing passes, which use it. Only the library
+/// compiled with `accentMacro` at 1 runs any of it (`FlockPipelines.accented`).
 extension FlockShaders {
+    /// The preprocessor macro that compiles the accents' code in, 1, or leaves it out, 0.
+    static let accentMacro = "DRAW_ACCENTS"
+
     static let accents = """
-        // Whether this pipeline draws the accents. A screen with no room for them runs the
-        // pipelines made with it off, where every line that reads it compiles away, so its
-        // draw, tile and tone passes are the ones from before the accents.
-        constant bool drawAccents [[function_constant(\(FlockPipelines.drawAccentsIndex))]];
-        constant bool plainDraw = !drawAccents;
+        // Whether this library draws the accents. A screen with no room for them runs the
+        // library compiled without, where every line that reads it is left out, so its draw,
+        // tile and tone passes are the ones from before the accents.
+        #ifndef \(accentMacro)
+        #define \(accentMacro) 0
+        #endif
+        constant bool drawAccents = \(accentMacro);
         constant float accentEase = \(FlockRenderer.accentEase);
         constant float highlightRoom = \(FlockRenderer.highlightRoom);
         constant float accentShoulder = \(FlockRenderer.accentShoulder);

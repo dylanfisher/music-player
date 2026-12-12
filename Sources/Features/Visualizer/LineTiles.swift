@@ -73,34 +73,38 @@ final class LineTiles {
         let scan: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let raster: MTLComputePipelineState
-        /// `line` and `raster` with the HDR accents' code (99t6), for the particles; nil for
-        /// the trails, which carry none.
+        /// `line` and `raster` from `accentLibrary`, with the HDR accents' code (99t6); nil
+        /// without one, and for the trails, which carry none.
         let accented: (line: MTLComputePipelineState, raster: MTLComputePipelineState)?
 
-        init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
-            func pipeline(_ name: String, accents: Bool = false) throws
+        init(device: MTLDevice, library: MTLLibrary, kind: Kind, accentLibrary: MTLLibrary? = nil)
+            throws
+        {
+            func pipeline(_ name: String, in from: MTLLibrary = library) throws
                 -> MTLComputePipelineState
             {
                 try device.makeComputePipelineState(
-                    function: library.makeFunction(
-                        name: name, constantValues: FlockPipelines.accentConstants(accents)))
+                    function: FlockRenderer.function(name, in: from))
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             scan = try pipeline("tileScan")
             scatter = try pipeline("tileScatter")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
-            accented =
+            accented = try accentLibrary.flatMap {
                 kind == .particles
-                ? (
-                    try pipeline("tileLines", accents: true),
-                    try pipeline("tileRaster", accents: true)
-                ) : nil
+                    ? (try pipeline("tileLines", in: $0), try pipeline("tileRaster", in: $0)) : nil
+            }
         }
     }
 
-    /// Tiles for `kind`'s lines, at most one a particle of `particles`.
-    convenience init(device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind) throws {
-        let pipelines = try Pipelines(device: device, library: library, kind: kind)
+    /// Tiles for `kind`'s lines, at most one a particle of `particles`, and with
+    /// `accentLibrary`, the HDR accents' kernels.
+    convenience init(
+        device: MTLDevice, library: MTLLibrary, particles: Int, kind: Kind,
+        accentLibrary: MTLLibrary? = nil
+    ) throws {
+        let pipelines = try Pipelines(
+            device: device, library: library, kind: kind, accentLibrary: accentLibrary)
         try self.init(device: device, pipelines: pipelines, particles: particles, kind: kind)
     }
 
@@ -274,6 +278,7 @@ final class LineTiles {
             blit.endEncoding()
             return true
         }
+        precondition(!accents || accentPipelines != nil, "accents asked of tiles without them")
         let accented = accents ? accentPipelines : nil
         let kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
             (

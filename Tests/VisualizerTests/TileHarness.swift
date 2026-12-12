@@ -11,15 +11,22 @@ import simd
 struct TileHarness {
     let device: MTLDevice
     let library: MTLLibrary
+    /// The library with the HDR accents' code, made with `accents`.
+    let accentLibrary: MTLLibrary?
     let renderer: FlockRenderer
     let width: Int
     let height: Int
 
-    init(width: Int, height: Int) throws {
+    init(width: Int, height: Int, accents: Bool = false) throws {
         device = try FlockRenderer.systemDevice()
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
-        library = try device.makeLibrary(source: FlockShaders.tileSource, options: options)
+        library = try device.makeLibrary(
+            source: FlockShaders.tileSource, options: FlockPipelines.compileOptions(accents: false))
+        accentLibrary =
+            accents
+            ? try device.makeLibrary(
+                source: FlockShaders.tileSource,
+                options: FlockPipelines.compileOptions(accents: true))
+            : nil
         renderer = try FlockRenderer(device: device, particleCount: 64)
         self.width = width
         self.height = height
@@ -87,11 +94,13 @@ struct TileHarness {
         let lights = try buffer(
             [SIMD4<UInt16>](repeating: SIMD4(0x3C00, 0x3C00, 0x3C00, 0x3C00), count: lines.count))
         let descriptor = MTLRenderPipelineDescriptor()
-        let constants = FlockPipelines.accentConstants(accents)
-        descriptor.vertexFunction = try library.makeFunction(
-            name: sprite == nil ? "drawVertex" : "spriteVertex", constantValues: constants)
-        descriptor.fragmentFunction = try library.makeFunction(
-            name: sprite == nil ? "drawFragment" : "spriteFragment", constantValues: constants)
+        guard let from = accents ? accentLibrary : library else {
+            throw VisualizerError(description: "No accents' library: make the harness with them.")
+        }
+        descriptor.vertexFunction = from.makeFunction(
+            name: sprite == nil ? "drawVertex" : "spriteVertex")
+        descriptor.fragmentFunction = from.makeFunction(
+            name: sprite == nil ? "drawFragment" : "spriteFragment")
         let color = descriptor.colorAttachments[0]!
         color.pixelFormat = FlockRenderer.pixelFormat
         color.isBlendingEnabled = true
@@ -154,7 +163,8 @@ struct TileHarness {
         sprite: Float? = nil, accents: Bool = false
     ) throws -> (pixels: [Float], total: Float) {
         let tiles = try LineTiles(
-            device: device, library: library, particles: lines.count, kind: kind)
+            device: device, library: library, particles: lines.count, kind: kind,
+            accentLibrary: accentLibrary)
         try tiles.resizeList(entries: entries)
         var uniforms = uniforms(dt: dt, particles: lines.count, viewProjection: viewProjection)
         let positions = try buffer(lines.map { $0.to })

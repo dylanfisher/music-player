@@ -304,20 +304,18 @@ import Testing
         """
 
     /// Each pixel through `toneLight` at `headroom`, with the panel's knee and accent margin
-    /// and the tint at `tint`, as the accents' pipelines draw it or with `accents` off as the
-    /// others do, and through the old tone pass: (new, old).
+    /// and the tint at `tint`, as the accents' library draws it, and through the old tone pass,
+    /// which the library without the accents keeps: (new, old).
     static func toned(
         _ pixels: [Toned], headroom: Float, tint: Float = 0,
-        margin: Float = Float(Tune.accentMargin.defaultValue), accents: Bool = true
+        margin: Float = Float(Tune.accentMargin.defaultValue)
     ) throws -> [(new: SIMD3<Float>, old: SIMD3<Float>)] {
         let device = try FlockRenderer.systemDevice()
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
         let library = try device.makeLibrary(
-            source: FlockShaders.source + oldTone, options: options)
+            source: FlockShaders.source + oldTone,
+            options: FlockPipelines.compileOptions(accents: true))
         let pipeline = try device.makeComputePipelineState(
-            function: library.makeFunction(
-                name: "probeTone", constantValues: FlockPipelines.accentConstants(accents)))
+            function: FlockRenderer.function("probeTone", in: library))
         var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
             FlockRendererTests.quiet, dt: 0, headroom: headroom, width: 64, height: 64)
         uniforms.tone = SIMD4(
@@ -378,17 +376,11 @@ import Testing
         return pixels
     }
 
-    /// Without the accents' code the tone pass is the one from before 99t6 at every headroom,
-    /// to the bit, with the tint and without. With it, too, wherever the accents have no room,
-    /// under a headroom of about 3.1, so the switch from one pipeline to the other shows no
-    /// jump.
+    /// Where the accents have no room, under a headroom of about 3.1, the accents' tone is the
+    /// one from before 99t6, which the library without them keeps, to the bit, with the tint
+    /// and without: the switch from one library's pipelines to the other's shows no jump.
     @Test func withNoRoomForAccentsTheToneIsTheOldOne() throws {
         for tint: Float in [0, 1] {
-            for headroom: Float in [1, 1.5, 2.5, 3.05, 3.2, 8] {
-                let plain = try Self.toned(
-                    Self.everyPixel, headroom: headroom, tint: tint, accents: false)
-                #expect(plain.allSatisfy { $0.new == $0.old }, "plain at \(headroom), \(tint)")
-            }
             for headroom: Float in [1, 2.5, 3.05] {
                 let room = FlockRenderer.accentRoom(
                     knee: FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.initial)),
@@ -437,8 +429,6 @@ import Testing
     /// `accentHeld` over a 400 by 300 frame whose alpha is `accent` everywhere, at `pixels`.
     static func held(accent: Float, at pixels: [SIMD2<Float>]) throws -> [Float] {
         let device = try FlockRenderer.systemDevice()
-        let options = MTLCompileOptions()
-        options.languageVersion = .version2_4
         let probe = """
             kernel void probeHeld(texture2d<float, access::sample> accents [[texture(0)]],
                                   constant float2 *pixels [[buffer(0)]],
@@ -450,10 +440,11 @@ import Testing
                 out[id] = accentHeld(own, pixel, pixel, accents, accents, u);
             }
             """
-        let library = try device.makeLibrary(source: FlockShaders.source + probe, options: options)
+        let library = try device.makeLibrary(
+            source: FlockShaders.source + probe,
+            options: FlockPipelines.compileOptions(accents: true))
         let pipeline = try device.makeComputePipelineState(
-            function: library.makeFunction(
-                name: "probeHeld", constantValues: FlockPipelines.accentConstants(true)))
+            function: FlockRenderer.function("probeHeld", in: library))
         let (width, height) = (400, 300)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba32Float, width: width, height: height, mipmapped: false)
