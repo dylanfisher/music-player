@@ -210,7 +210,7 @@ the dense flock. The cap is meant for large areas of peak white, not for small b
   stands out there by being drawn as bright as it is up to 2.6, where the mass is already
   bending at 1. Below a headroom of about 3.1 the accents' peak equals the flock's cap,
   because both are the headroom itself, so on a screen at high brightness there is no
-  difference in peak to see. The tile path stores a line's share in a half, so a hit under
+  difference in peak to see, and the frame draws without the accents (below). The tile path stores a line's share in a half, so a hit under
   about 0.0005 of a particle's light carries no accent there.
 - **Bright area.** A hit across the whole flock would otherwise put the whole flock near the
   accent's peak. Where a pixel holds accent light, the tone pass reads the accent light at
@@ -231,15 +231,52 @@ the dense flock. The cap is meant for large areas of peak white, not for small b
   the reach: their cores pass the cap, 1.6% of the frame at headroom 8, as many small spots,
   not one slab. The room that follows the frame's bright area (`maxHighlightRoom`) is not
   built.
-- **SDR unchanged.** The split is `1 - sdr`, the same smoothstep from headroom 1 to
-  `sdrHeadroomEnd`: at headroom 1 everything goes through the old path. At headroom 1 the tone
-  pass's output is the old one's to the bit (`LightCeilingTests`, against the old path kept in
-  the test). The draw passes' colors are as before; the scene's alpha is read only past
-  headroom 1.
 - **Cost.** Per particle: the accent share (a multiply, an add, a divide) in `streakOf`,
   `spriteLine` and `spriteVertex`, and one more half varying. Per tile pixel: one more
   threadgroup plane (16 KB a tile instead of 12), cleared and read, and one atomic where a
-  struck line crosses it. In the tone pass at headroom over 1, for a pixel holding accent
-  light: eight bilinear samples of each drawn texture, a divide and one `exp`; other pixels
-  pay a compare. The lane's timing of the tone pass, sprites and particles raster passes at
-  headroom 8 (mean, p95, worst frame): _to be filled in from the lane._
+  struck line crosses it. In the tone pass, for a pixel holding accent light: eight bilinear
+  samples of each drawn texture, a divide and one `exp`; other pixels pay a compare. Timed by
+  the lane on `mbp2021` at 3456 wide, it cost 0.6 to 1.3 ms a frame whatever the frame held,
+  and took the zoom over budget. That is paid only where the screen has room for the
+  accents (below).
+
+### The owner's decision (2026-12-12)
+
+The owner, after the per-pixel and per-tile versions: "i do want the hdr accents for displays
+that support hdr, and we'll continue trying to keep the frame under budget in other ways". The
+per-pixel version above lands, for screens with room for it, and costs nothing elsewhere.
+
+- **Only where there is room.** The draw, sprite and tone pipelines and the particles' tile
+  bin and raster take a function constant, `drawAccents`, and `FlockPipelines` makes each
+  twice. With it off every line that reads it compiles away: the share is 0, the vertex
+  outputs have no accent, the fragments write 1 to the alpha as before, the raster declares
+  three planes (12 KB a tile, which `TiledSpriteTests` reads from the pipeline), and the tone
+  pass reads the tiles as a read-only texture and none of the alpha. A frame uses the
+  accents' pipelines only where `FlockRenderer.hasAccentRoom` finds the accents' peak over
+  the flock's cap, past a headroom of the knee plus `highlightRoom` plus the margin, about 3.1,
+  for the screen's tone pass or a clip's second tone; the second tone picks its own tone
+  pipeline. An SDR screen, a screen with HDR off, and an XDR screen at high brightness draw
+  with the other pipelines, so on them the frame and its cost are what they were before the
+  accents. The 2015 MacBook Pro on macOS 12 never reaches that headroom and runs those whole.
+  Making the five extra pipelines at launch is the price on every Mac.
+- **No jump at the switch.** In the accents' pipelines the split onto their own curve eases
+  in over the first 0.1 of room past the cap (`accentEase`), so where the switch happens both
+  pipelines draw the same picture; at no room the accents' tone pass is the old one to the
+  bit. Under the knee the two curves are the same line, so a change of headroom across the
+  switch (HDR turned on, the window moved to an XDR screen, the brightness turned down) moves
+  no pixel there beyond what the headroom itself moves (`LightCeilingTests`). With Trails on,
+  the scene the frame keeps holds the overdraw count in its alpha from the frames before a
+  switch, which the accents' tone pass reads as accent light until it fades: everywhere at
+  once, so the bright-area hold keeps it on the flock's curve.
+- **The negative margin that turned the accents off for a test is gone**: a frame with no room
+  is the path without them.
+- **The per-tile versions, refused.** A share per tile (`LineTiles.means`, one texel a tile,
+  the scan's mean of each tile's struck lines) cost about 0.2 ms a frame on `mbp2021` and
+  showed nothing: the tile's mean dilutes a hit among the tile's other lines, and the
+  bright-area hold, which compared a tile with its neighbors, caught every tile of Louder's
+  drop burst, whose shards fill a tile's neighbors. At headroom 8 no pixel passed the flock's
+  cap; without the hold the brightest was 5.6 and 0.07% of the frame passed it, against 1.6%
+  drawn per pixel. A fourth plane only for the tiles a struck line falls in
+  (`tileRasterAccents` over a list of marked tiles) cost the lane's rows 0.35 to 0.75 ms on the
+  M1 scaled from this Mac, since the lane's rows, Louder's build and its drop mark 52 to 100%
+  of the tiles. Neither reads as the owner wants; the per-pixel version does.
