@@ -1,7 +1,7 @@
 # 0271. A lead voice, and one meaning for pitch
 
 - **Date:** 2026-12-12
-- **Status:** accepted (slices 0 to 6 of 99u2)
+- **Status:** accepted (slices 0 to 7 of 99u2)
 
 ## Context
 
@@ -293,7 +293,7 @@ the wheel (30°). The proposal: scale `direction.hueBand` by the hue's `free` sh
 director sets it, so a led hue holds and the swing comes back as the lead lets go. It is not
 one line: `free` is worked out after that line in the step, the parts' pacing writes the band
 too (`DirectorParts`), and `Direction`, what the renderer reads, doesn't carry `free`. So the
-swing is left as it is.
+swing is left as it is here; slice 7 scales it (below).
 
 ### The director holds the focus in its band (slice 5)
 
@@ -507,6 +507,117 @@ The lean lags its note by the treatment's pace, a second or two, which keeps its
 under the place's. Wormhole's layers share hardly moves (its spread is 0.08) and its bursts
 stand the pull down often (mean pull 0.62), so the orbs' radius follows it weakly there.
 
+### The renderer's swing held under the lead (slice 7)
+
+`Direction` carries the hue's free share (`hueFree`, `HueLead.free`), and gives the hue band
+through it (`value(of: .hueBand)`), which the tone pass's `stir` and the orbs' hue both read.
+So the swing is the band times the free share: an owned hue holds and an unowned one swings as
+before. The share is applied where the band is read rather than where the director sets it,
+since the parts' pacing writes the band later in the step. No shader changed. At a Lead voice
+of 0 the share is 1 and every uniform is the old one; the panel's Hue band marker shows the
+scaled band, which is what is drawn.
+
+Default picture: this changes it wherever a lead owns the hue. Stills of C U Soon at the start
+and end of the two 20 s stretches where the piano holds the hue closest (3:02 to 3:22, 4:42 to
+5:02; `LeadStills` with `VISUALIZER_LEAD_SWING`): before, the picture is lavender at all four
+moments whatever the piano's hue (291°, 195°, 172°, 179°); after, it takes the piano's hue,
+magenta at 291° and pale cyan at 195° and 179°. A cymatics frame drawn near white looks alike
+in both. The render's own director moved the base hue 96° across the first stretch, so
+there the picture moves with the piano after, where before it barely moved.
+
+### What the part did, on three tracks (slice 7)
+
+Over the three corpus tracks at the defaults: the director alone at 120 frames a second for
+the leads, the cast, the base hue and the palettes (`LeadStills`); a render at 2 million
+particles, drawn four times a second after the first 10 s, for the picture's dominant hue
+(the drawn frame's hues averaged around the wheel, weighted by chroma; `FocusRun`), before
+(the swing unscaled) and after. Leads are each channel's share of the
+track; "none" is the director's own.
+
+C U Soon. Cast: shells, cells, cymatics, rings · hues, heading · orbit, push · home 329°.
+
+| Figure | Value |
+|---|---|
+| Hue | piano 90%, melody 8%, timbre 1% |
+| Shape, place | piano 90%, melody 8%, none 1% |
+| Orbs | none 100% |
+| Base hue, Lead voice 0 → 1: spread, changes a minute | 112° → 62°, 12.8 → 33.0 |
+| Picture's hue, swing unscaled → scaled: spread, changes a minute | 136° → 112°, 30.1 → 31.3 |
+| Palettes: all / a few / none from the base hue | 85 / 0 / 15% |
+| Focus at a Focus hold of 1 (slice 5): Gini; under / in / over the band | 0.439; 32 / 68 / 0% |
+
+Breathe. Cast: vortex, cells, helix, sphere · hues, triad · orbit, push · home 15°.
+
+| Figure | Value |
+|---|---|
+| Hue | none 44%, key 27%, melody 25%, timbre 4% |
+| Shape, place | none 68%, melody 29%, motif 4% |
+| Orbs | layers 84%, none 16% |
+| Base hue, Lead voice 0 → 1: spread, changes a minute | 123° → 67°, 22.3 → 22.6 |
+| Picture's hue, swing unscaled → scaled: spread, changes a minute | 64° → 68°, 24.5 → 21.5 |
+| Palettes: all / a few / none from the base hue | 100 / 0 / 0% |
+| Focus at a Focus hold of 1 (slice 5): Gini; under / in / over the band | 0.596; 8 / 92 / 0% |
+
+Wormhole. Cast: ribbons, cells, torus knot, mirror · triad, duotone · inside, above · home 314°.
+
+| Figure | Value |
+|---|---|
+| Hue | none 85%, melody 7%, piano 7%, timbre 2% |
+| Shape, place | none 87%, melody 7%, piano 7% |
+| Orbs | layers 95%, none 5% |
+| Base hue, Lead voice 0 → 1: spread, changes a minute | 112° → 117°, 44.3 → 40.9 |
+| Picture's hue, swing unscaled → scaled: spread, changes a minute | 102° → 110°, 37.4 → 38.2 |
+| Palettes: all / a few / none from the base hue | 100 / 0 / 0% |
+| Focus at a Focus hold of 1 (slice 5): Gini; under / in / over the band | 0.788; 0 / 98 / 2% |
+
+The Lead voice 0 figures here are with the cast on, so they differ from slice 3's, taken
+before the cast. The render's base hue is the same before and after the swing (spreads 62°,
+80° and 89°), so the picture's figures differ by the swing alone. The focus figure barely
+moved with the swing (Gini within 0.004 in this slice's renders, taken before the focus
+hold landed), so the focus rows are slice 5's run with the hold, on the band of 0.4 to 0.95.
+
+What the part achieved against its goal, one lead per channel that can be seen: every channel
+now has one named lead at a time, in the log, the panel and the timeline, and an owned value
+stops wandering; the hue on all three tracks is taken from a palette that shows it all the
+time (85 to 100%, against 1 to 39% before the cast); where the piano leads, the place follows
+its notes (r 0.98) and the color of the picture follows its hue, now without the swing. What
+it did not: the place's lead barely shows on C U Soon's fast piano line, because the aim
+glides over 2 s and moves about a fifth of the frame's width, so stills two seconds apart
+look alike; Breathe's melody leads only in short flicks (29% of the track, its pull averaging
+0.47), so its shape and place mostly show the ease in and out; Wormhole's layers lead the orbs
+95% of the time, but their share hardly moves (spread 0.08), so the orbs barely change; on
+Wormhole the hue is the director's own 85% of the time, and the picture's hue changes as
+often as before; the piano's hue changes over 30° about 33 times a minute, since a semitone is
+five twelfths of the wheel, so a held lead does not mean a held color; and the focus hold
+moves only C U Soon, a sixth of its frames under the floor into the band, leaving 32% of the
+track an even field under it.
+
+### The seam for 99v-c: a new driver
+
+A new driver (99v-c's riff, sweep, accents or surge, 99w's voice) is a case and a row, never a
+second table. Checked against the code at this slice:
+
+1. `Sources/Core/Choreography/LeadVoice.swift`: a case in `LeadVoice.Driver` at its place in the
+   order, since the first driver over its floor leads; where it goes is a decision to record.
+   The lanes are `SIMD16`, so the table holds 16 drivers (6 now).
+2. The same file, `Driver.row`: its `Row`, the label, the channels it may lead, its floor and
+   keep (else `LeadVoice.floor` and `keep`), and `fast` if it speaks in notes.
+3. `Sources/Core/Choreography/DirectorLead.swift`, `leadReports`: its confidence, 0 to 1, and 0
+   while it hears nothing.
+4. The same file, `leadKey`: its MIDI key if it may lead the shape or the place, nil
+   otherwise. The switch is exhaustive, so the compiler asks.
+5. The same file, `leadHue`'s target: its hue if it may lead the hue. A driver with no hue of
+   its own must not list the hue among its channels: leading it with none only holds it still,
+   as the layers did on Wormhole.
+6. The same file, `stepLeads`'s `target`: only the layers give the orbs a value that isn't a
+   key; a new driver that may lead the orbs needs its value there.
+7. A strength of its own, if it gets one, is a `Tune` with its panel row, `TuneHelp` text and
+   saved setting, at 0 the old picture; Lead voice already scales every lead.
+8. Tests: a case in `Tests/ChoreographyTests/LeadVoiceTests.swift` for its place in the order
+   and its floor. The test that a Lead voice of 0 is the old direction covers it as it is. The
+   log, the panel's lead line, the timeline (`TimelineRecorder.leads`) and `LeadStills`'
+   channel shares read `label` and need nothing.
+
 ## Consequences
 
 - The hue now means one thing at a time, and which thing is in the log and the panel.
@@ -522,7 +633,6 @@ stand the pull down often (mean pull 0.62), so the orbs' radius follows it weakl
 
 ## Deferred
 
-- The renderer's hue swing held while a lead owns the hue; the home hue's
-  saturation.
+- The home hue's saturation.
 - A shape lead on the looks no treatment leans and that aren't cymatics; a lead the orbs follow
   that moves more than the layers' share does on hard music.
