@@ -168,7 +168,7 @@ import Testing
             sort: {
                 sort.bindSplat(
                     $0, (positions, velocities, positions, lights), scatters: false,
-                    previous: false)
+                    previous: false, slots: false)
             }, on: commands)
         commands.commit()
         commands.waitUntilCompleted()

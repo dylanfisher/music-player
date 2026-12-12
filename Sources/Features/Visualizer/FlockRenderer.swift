@@ -770,6 +770,7 @@ final class FlockRenderer {
         pass("splat", commands) { commands in
             let particles = (positions, velocities, previous, lights)
             let scatters = scattersInSplat
+            let writesSlots = drawsBySlot(uniforms)
             let encoded = splat.encode(
                 positions: positions, velocities: velocities, identities: identities,
                 drawn: particleCount, threads: scatters == nil ? particleCount : capacity,
@@ -777,10 +778,11 @@ final class FlockRenderer {
                 sort: { [sorter] encoder in
                     sorter.bindSplat(
                         encoder, particles, scatters: scatters != nil,
-                        previous: scatters ?? false)
+                        previous: scatters ?? false, slots: writesSlots)
                 }, on: commands)
             if scatters != nil && encoded {
-                (positions, velocities, previous, lights) = sorter.scattered(particles)
+                (positions, velocities, previous, lights) = sorter.scattered(
+                    particles, slots: writesSlots)
             }
             scattersInSplat = nil
         }
@@ -933,6 +935,13 @@ final class FlockRenderer {
     func canRaster(_ uniforms: FlockUniforms) -> Bool {
         rasterizes && lineTiles != nil && trailTiles != nil && uniforms.tone.z == 1
             && uniforms.lens.x == 0 && uniforms.lens.z == 0
+    }
+
+    /// Whether a frame with `uniforms` draws by the slots: sprites, a takeover's morph, or lines
+    /// and trails drawn as lines. A frame this misses writes them in a pass of its own.
+    func drawsBySlot(_ uniforms: FlockUniforms) -> Bool {
+        tuning.choice(.streaks, as: StreakMode.self) == .sprites || uniforms.axis.w > 0
+            || !canRaster(uniforms) || tuning.isOn(.trails)
     }
 
     /// A private buffer of `length` bytes, zeroed on the GPU before the next frame's work.

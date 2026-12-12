@@ -72,12 +72,14 @@ final class ParticleSort {
     }
 
     private let pipelines: Pipelines
-    /// Where each identity is now, once `encodeSlots` has run since the splat last gathered.
+    /// Where each identity is now, once `encodeSlots` has run since the splat last gathered
+    /// without writing them.
     let slots: MTLBuffer
     /// Whether the splat gathered the particles since `slots` were written. Only the draws
     /// that go by identity read the slots, and a frame of the tiles has none: written in the
     /// gather, far apart, they made the sort's frame, the one that sets the p95, up to 0.3 ms
-    /// longer (ADR 0251).
+    /// longer (ADR 0251). A frame known to draw by them has the gather write them, which costs
+    /// less than a pass of their own.
     private(set) var slotsStale = false
     /// Each particle's identity, where it lies.
     private(set) var identities: MTLBuffer
@@ -220,21 +222,24 @@ final class ParticleSort {
     /// With, it first encodes the particle each place takes (`sortInvert`), so the splat fills
     /// each place in order, gathering, where a scatter wrote far apart: the sort's frame was
     /// the burst's slowest, its particles having changed cells most (ADR 0251).
-    /// `previous` as in `encodeScatter`.
+    /// `previous` as in `encodeScatter`. With `slots`, the gather writes the slots too, for a
+    /// frame that draws by them: `encodeSlots` would read the identities again in a pass of
+    /// its own.
     func bindSplat(
         _ encoder: MTLComputeCommandEncoder, _ particles: Particles, scatters: Bool,
-        previous: Bool
+        previous: Bool, slots writesSlots: Bool
     ) {
         let drawn = scatters ? ranked ?? 0 : 0
+        let gathers = scatters && ranked != nil
         var sizes = SIMD4(
-            UInt32(drawn), UInt32(capacity), previous ? 1 : 0, scatters && ranked != nil ? 1 : 0)
+            UInt32(drawn), UInt32(capacity), previous ? 1 : 0, gathers ? (writesSlots ? 2 : 1) : 0)
         encoder.setBytes(&sizes, length: MemoryLayout<SIMD4<UInt32>>.size, index: 9)
-        guard scatters && ranked != nil else {
+        guard gathers else {
             // The splat reads none of the sort's buffers then, so one of them stands in for
             // all: bound on every frame, the particles' spares and the rest made each frame of
             // a calm flock at 5120×2880 0.3 ms longer in the ratchet (ADR 0251).
             for index in [
-                8, 10, 11, 12, 13, Self.spareIdentitiesIndex, Self.ranksIndex,
+                8, 10, 11, 12, 13, Self.slotsIndex, Self.spareIdentitiesIndex, Self.ranksIndex,
                 Self.sourcesIndex, Self.splatPreviousIndex, Self.splatLightsIndex,
             ] {
                 encoder.setBuffer(sources, offset: 0, index: index)
@@ -248,6 +253,7 @@ final class ParticleSort {
         encoder.setBuffer(spare.velocities, offset: 0, index: 11)
         encoder.setBuffer(spare.previous, offset: 0, index: 12)
         encoder.setBuffer(spare.lights, offset: 0, index: 13)
+        encoder.setBuffer(writesSlots ? slots : sources, offset: 0, index: Self.slotsIndex)
         encoder.setBuffer(spareIdentities, offset: 0, index: Self.spareIdentitiesIndex)
         encoder.setBuffer(ranks, offset: 0, index: Self.ranksIndex)
         encoder.setBuffer(sources, offset: 0, index: Self.sourcesIndex)
@@ -255,11 +261,11 @@ final class ParticleSort {
     }
 
     /// The buffers the splat moved `particles` into, sorted, after `bindSplat` with
-    /// `scatters`; `particles` become the spare.
-    func scattered(_ particles: Particles) -> Particles {
+    /// `scatters`, and with `slots` if it wrote them; `particles` become the spare.
+    func scattered(_ particles: Particles, slots: Bool) -> Particles {
         sorted = true
         ranked = nil
-        slotsStale = true
+        slotsStale = !slots
         return swap(particles)
     }
 
@@ -465,15 +471,16 @@ extension ParticleSort {
 
         // Fills place `at` with the particle `sortInvert` gave it, as `sortScatterOne` moves
         // that particle there, reading it where it lies and writing the place in order. The
-        // slots are left to `sortSlots`, for a draw that reads them.
+        // slots are written only with `sizes.w` 2, for a frame known to draw by them, and
+        // otherwise left to `sortSlots`, for a draw that reads them.
         static void sortGatherOne(uint at, const device float4 *positions,
                                   const device float4 *velocities,
                                   const device float4 *previous, const device half4 *lights,
                                   constant uint4 &sizes,
                                   device float4 *toPositions, device float4 *toVelocities,
                                   device float4 *toPrevious, device half4 *toLights,
-                                  const device uint *identities, device uint *toIdentities,
-                                  const device uint *sources) {
+                                  device uint *slots, const device uint *identities,
+                                  device uint *toIdentities, const device uint *sources) {
             // Held inside the buffers, should the places be left from a frame that failed.
             uint id = min(sources[at], sizes.y - 1u);
             uint identity = identities[id];
@@ -482,6 +489,7 @@ extension ParticleSort {
             if (sizes.z != 0u || identity >= sizes.x) toPrevious[at] = previous[id];
             toLights[at] = lights[id];
             toIdentities[at] = identity;
+            if (sizes.w == 2u) slots[identity] = at;
         }
 
         // Where each identity lies, from the identities as they lie, after a gather.
