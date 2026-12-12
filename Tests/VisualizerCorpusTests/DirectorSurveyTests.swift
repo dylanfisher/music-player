@@ -109,20 +109,14 @@ struct DirectorSurveyTests {
     }
 
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
-    /// director, planning from the map with `seed`, answers the largest drop at 24 s with its
-    /// burst and the move the seed gives it: a zoom's takeover takes the camera in to under 0.6
-    /// of its distance, and so does a compression's, a shatter's, bands' or a shockwave's
-    /// closing in on its mass with no takeover; a cut or a morph takes it nowhere near; and
-    /// each move's nearest moment is found. Seeds 32, 5 and 29 give the same move with and
-    /// without the track's cast (99u2): under it seed 4's look before the drop is a dense one,
-    /// which draws a compression, and seeds 19 and 20 show a shape framed close before the
-    /// drop, whose bar before leaves the closing in over 0.6 of it.
-    @Test(
-        arguments: [
-            (UInt32(6), DropMove.zoom), (32, .compress), (5, .cut), (1, .shatter), (29, .bands),
-            (8, .morph), (12, .shockwave),
-        ])
-    func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {
+    /// director, planning from the map, answers the largest drop at 24 s with its burst and
+    /// the move the seed gives it: a zoom's takeover takes the camera in to under 0.6 of its
+    /// distance, and so does a compression's, a shatter's, bands' or a shockwave's closing in
+    /// on its mass with no takeover; a cut or a morph takes it nowhere near; and each move's
+    /// nearest moment is found. It misses on some seeds, such as a shape framed close before
+    /// the drop leaving the closing in over 0.6 of the bar before, so it is held on a share of
+    /// the seeds (docs/testing.md), with every move among them.
+    @Test func theLargestDropIsAnsweredByItsMove() async throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
             (0, .main, 0.9), (12, .breakdown, 0.15), (24, .drop, 0.95),
         ]
@@ -130,6 +124,15 @@ struct DirectorSurveyTests {
         var deep = Self.deep([], sections: first.sections)
         deep.bars?.grid = try #require(first.beats)
         let map = Self.map(duration: 40, parts, deep: deep)
+        let moves = try await SeedShare.expect(0.8, "the drop answered by its move") {
+            try Self.answer(map, seed: $0)
+        }
+        #expect(Set(moves) == Set(DropMove.allCases.map(\.rawValue)), "\(Set(moves).sorted())")
+    }
+
+    /// The move the director, planning from `map` with `seed`, answers the largest drop with,
+    /// if the survey reads it as `theLargestDropIsAnsweredByItsMove` claims.
+    static func answer(_ map: SongMap, seed: UInt32) throws -> String? {
         let fps = 60.0
         var recorder = MoveRecorder(framesPerSecond: fps)
         let run = DirectorTimeline.run(
@@ -142,31 +145,32 @@ struct DirectorSurveyTests {
         let survey = DirectorSurvey.analyse(
             id: "generated", title: "generated", character: "hard", map: map, note: "made",
             recorder: recorder, seconds: run.seconds, log: run.log)
-        let drop = try #require(survey.answers.first { $0.moment.kind == .drop })
-        #expect(drop.signature.contains("burst: drop"), "\(drop.signature)")
-        let move = try #require(DirectorSurveyReport.move(drop), "\(drop.signature)")
-        #expect(move == expected.rawValue, "\(seed)")
+        guard let drop = survey.answers.first(where: { $0.moment.kind == .drop }),
+            drop.signature.contains("burst: drop"), let move = DirectorSurveyReport.move(drop),
+            !drop.lookAfter.hasPrefix("takeover/")
+        else { return nil }
+        let camera: Bool
         if move == DropMove.zoom.rawValue {
-            #expect(drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
-            #expect(drop.signature.contains(SurveyMove.zoomIn), "\(drop.signature)")
-            #expect(drop.camera.ratio < DirectorSurvey.deepIn, "\(drop.camera)")
-        } else {
-            #expect(!drop.signature.contains(SurveyMove.takeover), "\(drop.signature)")
+            camera =
+                drop.signature.contains(SurveyMove.takeover)
+                && drop.signature.contains(SurveyMove.zoomIn)
+                && drop.camera.ratio < DirectorSurvey.deepIn
+        } else if drop.signature.contains(SurveyMove.takeover) {
+            camera = false
+        } else if move == DropMove.shatter.rawValue {
             // A shatter's camera closes in less deep: its clumps fly out over its first beat,
             // and the renderer frames them on their measured reach.
-            if move == DropMove.shatter.rawValue {
-                #expect(drop.camera.ratio < 1, "\(drop.camera)")
-            } else {
-                let closes = move != DropMove.cut.rawValue && move != DropMove.morph.rawValue
-                #expect((drop.camera.ratio < DirectorSurvey.deepIn) == closes, "\(drop.camera)")
-            }
+            camera = drop.camera.ratio < 1
+        } else {
+            let closes = move != DropMove.cut.rawValue && move != DropMove.morph.rawValue
+            camera = (drop.camera.ratio < DirectorSurvey.deepIn) == closes
         }
-        #expect(drop.lookAfter.hasPrefix("takeover/") == false, "\(move): \(drop.lookAfter)")
-        let burst = try #require(survey.nearest.first { $0.move.name == "burst: drop" })
-        #expect(burst.moment?.kind == .drop || burst.moment?.kind == .section)
-        #expect(abs(burst.beats) < 1)
-        let text = DirectorSurveyReport.text([survey], commit: "test", listed: ["generated"])
-        #expect(text.contains("burst: drop"))
+        guard camera, let burst = survey.nearest.first(where: { $0.move.name == "burst: drop" }),
+            burst.moment?.kind == .drop || burst.moment?.kind == .section, abs(burst.beats) < 1,
+            DirectorSurveyReport.text([survey], commit: "test", listed: ["generated"])
+                .contains("burst: drop")
+        else { return nil }
+        return move
     }
 
     /// A kick and bass on every beat at 138 BPM, the low bands and the kick gone in `lull`.

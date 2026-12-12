@@ -3,6 +3,21 @@
 How the test runner behaves, for whoever reads its output. The commands are in
 [AGENTS.md](../AGENTS.md), and `scripts/test` explains each of its forms at its top.
 
+## Share tests of the director
+
+A claim about what the visualizer's director picks (a look, a formation, a drop's move, a
+drift) is a share test: it runs on a fixed range of seeds, 80 by default, and must hold on a
+stated share of them, with `SeedShare.expect` in `VisualizerCorpusTests`, which runs the seeds
+side by side and names the share and the seeds that failed. A test pinned to one seed the
+director happened to pick for breaks whenever a change redraws the picks, though the claim
+still holds on most seeds. To set the bar, measure the share at the tip and take a round figure
+a little under it: 86% measured is a bar of 80%, 100% a bar of 95%. A claim that holds on under
+75% of seeds is a question about the claim, not the test: don't convert it, raise it. Fewer
+seeds, down to 40, when 80 take too long. Rules the director keeps on every pick stay checked on
+every seed. Three kinds stay as they are: a test that the same seed gives the same result, one
+whose claim holds on every seed by construction, and an exact match (a strength of 0 gives the
+old picture exactly). The owner approved this on 2026-12-12.
+
 ## Tests on a busy Mac
 
 Several agents building and testing in their own worktrees push the Mac's load average far past
