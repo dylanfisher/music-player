@@ -1511,12 +1511,68 @@ it taken out, hard -0.06 and -0.10 ms, calm -0.11 and -0.08, three runs a side; 
 split held off by its uniforms, within 0.02. The takeover and helix rows rose 0.15 to 0.2 ms
 and failed about one run in two, so they were recorded again, from the median of six quiet
 runs: takeover 5.41 and 6.22 (were 5.23 and 6.06), helix 5.89 and 6.97 (5.72 and 6.81). Of that
-rise, 0.05 to 0.10 ms is not explained: the split's measured cost is 0.06 to 0.11 ms, and the
-old rows sat at their own medians. Round 18 looks for the rest. The
+rise, 0.05 to 0.10 ms was not explained: the split's measured cost is 0.06 to 0.11 ms, and the
+old rows sat at their own medians. Round 18 found the rest in the split's own commit, 35eb9b0b:
+timed at each commit from 5057f1e2 to df859bf6, two runs each on mbp2021, the takeover and
+helix rows hold within 0.05 ms through 5b5b1b8b and step up at 35eb9b0b, and nowhere else
+(takeover 5.24 → 5.38 and 6.06 → 6.21, helix 5.75 → 5.93 and 7.00 → 7.17). The step is the
+steer pass, 0.12 and 0.13 ms in the takeover and 0.17 and 0.21 in the helix's kernel, which
+holds the fields' code too, with the splat 0.04 to 0.05 beside it. Holding the parts off in
+every pass at the branch's tip moves neither row (within 0.03), so it is the code's presence
+in the kernel, as round 17 found for hard and calm, larger in these two kernels. No cheap win:
+the split without its branch was no faster, and kernels without it would double the steer
+pipelines again. The
 landscape row at 3456×2234, recorded 0.12 under its own median, failed about one quiet run in
 three: now 6.22, p95 6.77 (6.14, 6.68; its runs read 6.17 to 6.39). The zoom rows came down
 to 7.68 and 9.19, p95 8.18 and 9.66. Hard, calm and burst rose by less than their margins and
 kept theirs.
+
+### The lane's eighteenth round: a long sprite in chunks (2026-12-12)
+
+**Where the raster went.** After round 17 the zoom and the takeover formation held without the
+director (`formtake`, a lane state of the round's own) were the rows still over the budget at
+5120×2880, 9.2 and 9.1 ms, their raster 4.7 and 4.1. A lane takes a whole capsule piece in a
+tile, 1 to 32 columns, so a SIMD group waits on its longest: with every piece cut to 8 columns
+the raster fell to 1.7 ms (a wrong picture).
+
+**Kept.** The bin and list give a sprite one entry per 8 steps along its longer axis in each
+tile it crosses, the chunk's number in the entry's high bits; the last chunk runs to the
+capsule's end, so coverage is whole whatever a bin counts (6b8ffe09). Then the raster counts a
+column's rows once and loops over an integer (872a23f8). The counts are integer atomics, so the
+picture is the same bit for bit: digests of all 13 states match. Three runs a side, mean / p95
+/ worst ms, frames over 8.33 ms of 720:
+
+| Row | Before | After |
+|---|---|---|
+| zoom 3456×2234 | 7.69 / 8.16 / 8.44, 3 | 6.36 / 6.84 / 7.10, 0 |
+| zoom 5120×2880 | 9.16 / 9.62 / 9.80, 720 | 7.47 / 7.93 / 8.06, 0 |
+| formtake 3456×2234 | 7.53 / 8.12 / 9.10, 22 | 6.13 / 6.70 / 6.87, 0 |
+| formtake 5120×2880 | 9.06 / 9.62 / 9.81, 720 | 7.37 / 7.95 / 8.10, 0 |
+
+The other eleven states moved within 0.07 ms. The list pass at zoom 5120 rose 0.38 → 0.53 ms
+for 3.6 entries a line, under the list's 8; a list over its size now thins chunks, so a long
+streak loses pieces rather than whole streaks.
+
+**Dropped.** The long capsules queued in the tile behind a barrier, the lanes taking chunks
+from a shared counter: the counter's contention lost the win (raster 4.2 at best against 3.1).
+Its threads walking the tile transposed: no gain. Chunks of 12 and 16: fewer entries, slower;
+of 4 and 6: 0.05 ms faster at 5120, but 6.7 entries a line, near the list's cap.
+
+**The mingle (ADR 0281).** Its twins' second pass over the flow, the orbs and the formations
+became scales on the sums' own terms (4c2f41df): steer 3.77 → 3.55 ms between two shapes,
+2.18 → 1.97 from a shape to a free flock (1.90 with none), the plain kernels unchanged. A
+mingle into the sphere stays over the budget at 3456×2234 (8.07 mean, 58 frames of 960 over),
+the sphere's own steer, 3.37 ms against about 1.8 for a torus knot, held plainly 7.66 mean,
+being most of it: the next round's.
+
+**The ratchet's rows.** The zoom rows were recorded again from the medians of five quiet runs
+at 872a23f8: 6.37 and 7.50, p95 6.85 and 7.95 (were 7.68 and 9.19). The macro row's median over
+the same five runs is 5.02 and 5.45 (runs 4.95 to 5.06 and 5.36 to 5.52) against 4.85 and 5.30
+recorded, where it has sat since round 17; it is left for the orchestrator's review rather than
+recorded upward here. Beside them, burst, cells and helix at 5120×2880 read 0.12 to 0.32 ms over
+round 18's first runs (cells 6.42 → 6.74, helix 6.95 → 7.19), across the drop's shockwave and
+morph moves (30c15e62 to 2ee8d581), which the two kernel commits here don't touch: not
+attributed yet.
 
 ## Consequences
 
