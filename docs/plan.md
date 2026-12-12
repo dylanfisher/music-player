@@ -1510,41 +1510,57 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         that 99v-c and 99w add rows to. Rule 12's "most confident" or "a fixed order with a floor":
         the ADR picks one. A voice driver's floor assumes 12 to 15% false alarms (Lee, Choi and Nam
         2018).
-- [ ] **99u3. Mingling two looks in one flock** (ADR 0281). The owner, on 2026-12-11: stretch
-      a change of look that marks no boundary, on neutral music, and play with what emerges as
-      the two looks mix; "they need to allow flocking together, so particles can swap between
-      them". It must never look like one set of particles as a separate drawing over the other
-      (the owner's screenshot: a lattice emblem of glyph-like lines on a field).
-      - **What changes:** today every change of look blends one set of forces over about 2 s
-        (`lookEase`), and two shapes wipe each particle across once, in an order fixed by its
-        place on the shape. A mingle instead gives each particle a side, old look or new, from
-        its own phase on a triangle wave. The share of the flock on the new side follows the
-        blend, and every particle keeps crossing both ways, twice in `churnBars` (2 bars). Only
-        a particle's own forces follow its side: pace, orb spin and attraction, flow pull, the
-        older formations' pulls and the shape's weight, all as ratios to the blend, so the
-        flock's mean is the blend. Alignment and cohesion read the one shared density grid, so
-        the sides flock as one body. The formation and shape pulls loosen by up to 40% at the
-        middle, so neither look holds hard lines.
-      - **Where:** the free flock's turn (`.share`) and the change within a long section, on
-        a track with calm at most `LookDirector.calmLooks` and `hardCut` at most 0.5, over a
-        panel value **Look mingle** (0 to 32 bars, 8 by default, 0 off). Section starts, drops,
-        bursts, takeovers and hard-music cuts keep their quick changes. A mingle holds off other
-        phrase changes until it ends. `FreeTime` counts the old formation until the new one
-        has half the flock.
-      - **Fixes or cuts:** the wipe's drawn look (one shape erased along its length while the
-        other is drawn in) on these changes.
-      - **A draft exists** in `git stash` ("look mingle draft (ADR 0281)", on
-        `phase/99-visualizer` at 5985e5ad): `LookMingle`, the director's choice, six new
-        `float4` uniforms and the steer kernel's side. It builds; nothing in it has been run
-        or tested. Apply it in the builder's worktree and check it rather than trusting it.
-      - **Exit:** logic tests that fail without the change: neutral, calm, hard and 0-bar
-        tracks; a phrase during a mingle changes no look; the sides' forces average to the
-        blend. One wiring test that a mingle reaches the uniforms through `makeUniforms`.
-        Stills at 25, 50 and 75% of a mingle, on a neutral corpus track at a change between a
-        shape formation and a free one, and between two shapes, named in the brief and passed
-        by a reviewer. The worst frames on `mbp2021`, since two shapes are up for 8 bars, not
-        2 s. Then a clip for the owner: whether it is interesting decides whether ambient
-        (the drift's 30 s crossfade) and hard music get it too.
+- [ ] **99u3. Mingling two looks in one flock** (ADR 0281; the spec, with the owner's words,
+      is `/Users/dylanfisher/projects/music-player/.build/orchestrator/specs/99u3-mingle-spec.md`).
+      The owner, on 2026-12-11: "at least for neutral music and when it isn't a clear boundary
+      from the director, can we stretch out transition longer and play with the emergent
+      behavior that would happen mixing them"; "the key is they need to allow flocking
+      together, so particles and swap between them"; it must never look like "one set of
+      particles is a completely separate drawing". After trying a prototype: "i do think this
+      is worthwhile to implement … the director should be able to control the length, side
+      change, loosen, switch time etc and dynamically change these like the rest of the
+      parameters to match the music and vibe." It builds after the director answers the sound
+      layers, which is in the same director files, and beside no other steer-kernel slice.
+      - **What a mingle is:** a change of look that marks no boundary gives each particle a
+        side, the old look or the new, from its own phase on a triangle wave. The share on the
+        new side follows the blend and every particle keeps crossing both ways. Only a
+        particle's own forces follow its side (pace, orb spin and attraction, flow pull, the
+        older formations' pulls, the shape's weight), as ratios to the blend, so the flock's
+        mean is the blend. Alignment and cohesion read the one density grid: one flock.
+      - **The prototype** is branch `proto/look-mingle` (commits 267128e3 and a4c8ef28 on
+        5985e5ad), the starting point and not for landing as it is: it has no tests, its
+        shader has never compiled in a test run, the N key always mingles, and its panel
+        group sits first. The owner's values there: length 8 bars, side change 2 bars,
+        loosening 0.4 at the middle, switch time 0.12.
+      - **Slice 1, the mingle made real:** the prototype's pieces with tests, the shader
+        compiled in the GPU tests, N back to its one-beat change unless the director would
+        mingle, the panel group in its place. Section starts, drops, bursts, takeovers and
+        hard-music cuts keep their quick changes; a mingle holds off other phrase changes.
+      - **Slice 2, the director sets it from the music:** length, side change, loosening and
+        switch time are rows in `ParameterOrchestrator.specs` (ADR 0267), the panel's value
+        the centre. Starting ranges, judged on stills and not defended: calm 16 to 32 bars
+        with a side change of 4 to 8 bars, taking over the drift's 30 s crossfade; neutral
+        about the prototype's; hard 1 to 4 bars with sides changing on the beat or the bar,
+        replacing some phrase cuts and adding none. The side change quickens through a build
+        and the length stretches in a breakdown. Length is read once, when a mingle starts;
+        the others move live.
+      - **Slice 3, against mud in a long mingle,** each tried as an option and kept only if
+        the stills earn it: sides that hold between downbeats and cross as a wave on a beat,
+        bar or phrase; sides decided by place, a front that grows through the flock with
+        crossing at the seam; shapes as ADR 0276's field forms while a mingle runs. If one
+        works, the loosening goes.
+      - **Fixes or cuts:** the wipe's drawn look on the changes that mingle, and on calm
+        tracks the drift's plain crossfade.
+      - **Exit:** logic tests that fail without the change (the ranges by character and
+        section, which changes mingle on calm, neutral and hard tracks and with the panel at
+        0, no phrase change during a mingle, the sides' forces averaging to the blend, length
+        read once); one wiring test that a mingle and its live values reach `FlockUniforms`
+        through `makeUniforms`; stills at 25, 50 and 75% of a mingle on a calm, a neutral and
+        a hard corpus track, between a shape and a free flock and between two shapes, named
+        in the brief and passed by a reviewer: one flock or a separate drawing, and is the
+        middle mud. Worst frames and p95 on `mbp2021`, and the 2015 MacBook Pro's budget,
+        since two shapes are up for up to 32 bars. A clip of each character's mingle for the
+        owner.
 - [ ] **99v0. Understanding a track: at once, then deeply, then as a score** (ADR 0274). The
       owner, on 2026-12-10: "a distinct step for focusing on refining director behavior:
       overall shape and song structure ahead of time, making sure we identify the first part
