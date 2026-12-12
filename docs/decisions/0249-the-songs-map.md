@@ -681,25 +681,30 @@ before brings back the look that one showed, with one axis moved.
   alone nine pass, and agreement alone seven, the two signals being independent. With no deep
   map nothing returns: `returnOf` alone stands for nothing (the note's recommended answer to
   the owner's question).
-- **What comes back** (`LookRecall`). Each section played into from its look time keeps the
-  look showing as the next section's look comes due, the one it settled on after its bursts,
-  cuts and drifts; never a takeover, which belongs to its drop, and nothing for a section a
-  seek put the position in. Kept across a seek and a plan made again with the deep map; a new
-  track starts with none.
+- **What comes back** (`LookRecall`). Each section played into keeps the look it opened
+  with: the one showing once its look time's change is made, the first section's the track's
+  look. Not the look it ends on, the simpler choice and the one that keeps a drop's or a
+  burst's look within the section from standing for it. A first hearing's look is never
+  replaced by a later pass after a seek back. Nothing is kept for a drop's section, whose look
+  is its drop's, for a takeover, or for a section a seek put the position in. Kept across a
+  seek and a plan made again with the deep map; a new track starts with none.
 - **The recall** (`LookDirector.Reason.recall`). At a returning section's look time, where its
   section change would happen and under the same conditions, the root's look comes back with
   one of palette, camera, law or orbs moved as a phrase's cut moves it, picked off the
-  recalled look's own value; its formation is the recalled one, even where that is the
+  recalled look's own value, a palette waiting for one still easing; its formation is the
+  recalled one, even where that is the
   formation two looks back, the one exception to "never the last formation". Where the free
   flock's band gives that formation no weight, it is a section's new look instead. Its draws
-  are the director's, so a seed plays the same recalls.
+  are the director's, so a seed plays the same recalls. A recalled geometric or cells
+  formation draws a fresh geometry (axis, planes, turns) or cells showing, as any change into
+  one does, so the look returns but not its exact geometry.
 - **What wins.** A drop's section, a fake's too, keeps its drop's rules and recalls nothing;
   a takeover holding the picture holds it; a burst or the N key within the bar before takes
   the section's change, and nothing is recalled, as no section change would happen; within
   the section, bursts, cuts and the N key change the look as before.
 
 The director's survey of the 30 corpus tracks (maps made by effe795994e8314a) recalls 9
-times on 7 tracks: 02 1, 07 1, 11 1, 12 1, 15 1, 24 1, 31 3. On the earlier cached maps
+times on 7 tracks: 02 1, 07 2, 11 1, 12 1, 15 1, 24 1, 31 2. On the earlier cached maps
 (8c7dee079aa021c9) the roots alone come to 11 on the same 7 tracks, 0.3 alone giving 9 on 5
 and agreement alone 7 on 7. Louder (06), Delay Offset (10) and the tracks whose letters never
 return recall nothing. 99v0e's score takes this over as its return rule.

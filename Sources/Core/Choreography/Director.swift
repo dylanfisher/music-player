@@ -610,14 +610,13 @@ package struct Director {
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.
         let lookDue = phrases != nil ? planned.sectionLook : planned.entered
-        recall.step(
-            due: lookDue, sought: planned.sought, position: mappedPosition, look: looks.look)
         if let index = lookDue, plan?.opensWithDrop(index) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
             changeSectionLook(index, over: lookEase, base: base, hidden: takenOver)
         {
             event = event ?? .look(looks.look.formation)
         }
+        recordLook(due: lookDue, sought: planned.sought, position: mappedPosition)
         let withinSection =
             traits.calm > LookDirector.calmLooks
             ? Float.infinity

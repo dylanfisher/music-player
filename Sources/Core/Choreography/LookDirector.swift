@@ -230,7 +230,11 @@ package struct LookDirector {
             var picks = self
             if let recalling { (next, picks.look) = (recalling, recalling) }
             switch Int(random.next() * 4) {
-            case 0: next.palette = paletteDone ? picks.pickPalette(traits, &random) : look.palette
+            // A recall's palette waits for one still easing (`heldPalette`), so its axis moves.
+            case 0:
+                next.palette =
+                    paletteDone || recalling != nil
+                    ? picks.pickPalette(traits, &random) : look.palette
             case 1: next.camera = picks.pickCamera(traits, &random)
             case 2: next.law = picks.pickLaw(traits, &random)
             default:

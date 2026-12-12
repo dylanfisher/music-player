@@ -1,26 +1,22 @@
-/// The looks a track's sections showed, which a section that returns brings back (99v-a,
-/// ADR 0249): each section played into from its look time keeps the look it showed as the
-/// next section's look came due, the look it settled on after its bursts, cuts and drifts.
-/// A section a seek put the position in keeps none, nor one that ended on a takeover, which
-/// belongs to its drop. Kept by the plan's section, across a seek and a plan made again with
-/// the deep map, whose sections stay the first part's; a new track starts with none.
+/// The looks a track's sections opened with, which a section that returns brings back (99v-a,
+/// ADR 0249): each section played into keeps the look it showed once its look time's change
+/// was made, its first hearing's, which a later pass after a seek back never replaces. The
+/// opening look, not the one a section ends on: a drop or a burst within it changes the look,
+/// and that look is the drop's. A section a seek put the position in keeps none, nor a drop's
+/// section, nor a takeover. Kept by the plan's section, across a seek and a plan made again
+/// with the deep map, whose sections stay the first part's; a new track starts with none.
 struct LookRecall {
     /// A track's position under this on the plan's first step, or a seek's, is its start: the
-    /// first section is played from its look time, the track's look.
+    /// first section opens there, on the track's look.
     static let startSeconds = 1.0
 
-    /// The look each section showed, by its index in the plan.
+    /// The look each section opened with, by its index in the plan.
     private(set) var looks: [Int: Look] = [:]
-    /// The section whose look time the position last played through, nil after a seek.
-    private var playing: Int?
 
-    /// Follows the plan's step: `due` the section whose look came due, `sought` whether the
-    /// position, at `position`, jumped, and `look` the look showing.
-    mutating func step(due: Int?, sought: Bool, position: Double?, look: Look) {
-        if sought { playing = (position ?? .infinity) < Self.startSeconds ? 0 : nil }
-        guard let due else { return }
-        if let playing, look.formation != .takeover { looks[playing] = look }
-        playing = due
+    /// Keeps `look` as section `index`'s opening look, unless it has one or is a takeover.
+    mutating func record(_ look: Look, of index: Int) {
+        guard looks[index] == nil, look.formation != .takeover else { return }
+        looks[index] = look
     }
 }
 
@@ -39,5 +35,14 @@ extension Director {
         else { return false }
         note("recall: section \(index + 1) returns to section \(root + 1)")
         return true
+    }
+
+    /// Keeps the look on screen as the opening look of the section whose look time came due,
+    /// `due`, or of the first where the plan's step, `sought`, put the position at the track's
+    /// start; never of a drop's section, whose look is its drop's.
+    mutating func recordLook(due: Int?, sought: Bool, position: Double?) {
+        let opened = sought ? ((position ?? .infinity) < LookRecall.startSeconds ? 0 : nil) : due
+        guard let opened, plan?.opensWithDrop(opened) != true else { return }
+        recall.record(looks.look, of: opened)
     }
 }

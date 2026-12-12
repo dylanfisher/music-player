@@ -27,7 +27,11 @@ extension SongPlan {
                 Float(counts[reading.letter] ?? 0) <= groundShare * Float(deep.readings.count),
                 let root = (0..<index).first(where: { letters[$0].letter == reading.letter })
             else { return nil }
-            let agrees = sections[index].returnOf.map { letters[$0].letter == reading.letter }
+            // `returnOf` names an earlier section, which the map's decoding holds it to; any
+            // other is no return here rather than a trap on the render thread.
+            let agrees = sections[index].returnOf.map {
+                (0..<index).contains($0) && letters[$0].letter == reading.letter
+            }
             return reading.letterConfidence >= leastReturn || agrees == true ? root : nil
         }
     }
