@@ -63,7 +63,9 @@ panel say who leads what.
 
 - **The lead's hue.** The key's hue, the melody's note's, the piano's strongest struck note's
   (glided as the melody's is) or the timbre's warmth's hue. The element layers have no hue of
-  their own: while they lead, the hue holds where it is and their accents recolor on top. The
+  their own, so their row leads the orbs only: led by them, the hue only stood still (on
+  Wormhole, where they led most of the time, its spread fell from 123° to 7°, one hue for the
+  whole track). With no lead the director's own hue turns, wanders and jumps as before. The
   hue shown for the lead glides to the lead's over `LeadVoice.easeSeconds`, so a new note or a
   handover moves around the wheel at most half a turn over 2 s, never in one frame, and many
   short notes give the region of the notes' hues, not a flash a note.
@@ -93,14 +95,45 @@ changes of over 30 degrees a minute, Lead voice 0 against 1 (`LeadStills`):
 | Track | Spread | Changes a minute |
 |---|---|---|
 | C U Soon (the piano leads) | 142° → 62° | 9.6 → 33.0 |
-| Breathe (layers, key, some melody) | 85° → 67° | 22.4 → 7.2 |
-| Wormhole (the layers most of the time) | 123° → 7° | 41.8 → 0.6 |
+| Breathe (timbre, key, melody, none) | 85° → 77° | 22.4 → 21.4 |
+| Wormhole (melody, piano, timbre, none) | 123° → 104° | 41.8 → 38.0 |
 
-The hue holds on Breathe. On the piano track it narrows to the region of the notes played but
-changes more often, since a semitone is five twelfths of the wheel. On Wormhole the layers hold
-the hue nearly the whole track: one hue. Not built here, the table change this points to: the
-layers lead the orbs only, not the hue, so that their accents carry the drums and the hue stays
-with the key, the timbre or the director's drift.
+On the piano track the hue narrows to the region of the notes played but changes more often:
+each struck key pulls the base hue toward its pitch class through the 2 s ease, and a semitone
+is five twelfths of the wheel. Two seconds apart it moved 5° in the stills (199° to 194°), and
+the picture before and after looks alike, for the reason below; it is left as it is.
+
+### What the base hue governs, and what it doesn't
+
+The lead's hue governs the base hue only. The picture's color is the base hue as the look's
+palette uses it, and the palettes use it unequally: the orbs' hues, duotone, complement and
+triad take every particle's color from it; mono, tracer and melody put a few particles in it
+and leave the rest gray or dark; ember, heading and shadows ignore it (a ramp by speed, a hue
+by direction of travel, blue and orange by speed). On top of it the renderer swings the hue by
+the hue band (±48° over 48 s by default), the orbs step their hues apart, the element layers
+recolor up to 12% of the particles, and depth and density tint it. A mingle or a recall moves
+the palette, not the base hue.
+
+Over each track at the default, weighted by the palettes' blend, the share of time whose
+palette takes all its color from the base hue, a few particles' or none:
+
+| Track | All | A few | None |
+|---|---|---|---|
+| C U Soon | 1% | 1% | 98% |
+| Breathe | 32% | 51% | 17% |
+| Wormhole | 39% | 23% | 38% |
+
+So the base hue is the picture's color for a third of the time at most on these tracks, and on
+the piano track almost never: there the lead's hue is all but invisible. That is the main
+finding of this slice. Which palettes a look may use while a lead holds the hue is left to
+`TrackCast` and the home hue.
+
+The first round's Wormhole figure (a spread of 7°) disagreed with its stills, which showed four
+quite different hues. The figure was the director alone at 120 frames a second; the stills'
+labels were the render's own director at 60, which hears the GPU's counts and so makes other
+looks, bursts and leads. With the layers holding the hue the two runs could freeze it at
+different hues and for different stretches. Measured over the same stretch in the second round,
+the two agree: spreads of 96° and 110°, 35.5 and 35.3 changes a minute on Wormhole.
 
 ## Consequences
 
@@ -108,6 +141,8 @@ with the key, the timbre or the director's drift.
 - The piano's notes and the melody's are far apart on the wheel a semitone apart (five
   twelfths), so a chromatic line moves the hue a long way; the 2 s glide is what keeps it from
   flashing.
+- At the default, music with no confident hue driver still turns the hue around the whole
+  wheel, and a steady key holds it within 10° of the key's hue; tests hold both.
 - `PitchMapTests.aFrameWithNoPianoIsUnchanged`, which pinned the base hue to values recorded
   before `PitchMap`, holds at a Lead voice of 0.
 - The chord's bend of the palettes and the layers' accents still apply as before: they are not
