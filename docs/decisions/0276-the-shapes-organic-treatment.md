@@ -322,3 +322,115 @@ Not done here: a sphere that moves, bounces or squashes as a soft body; several 
 escaping the bound; the older formations' own organic treatment. The cells look's ball (a
 shell of cells swimming outward, seen from the floor) is left to the camera: a camera nearer
 to the cells, as `CameraFraming`'s cells distance, is the next proposal.
+
+
+## Amendment: the body's fourth round (2026-12-11)
+
+The hard ball still showed in 18.8% of the corpus's time, 10.6% as round as a circle. The last
+round's ellipsoid and lumps cut the bound's volume and packed the flock into a brighter, harder
+egg, and are not tried again. This round tried the three levers its review named, each alone on
+six tracks (02, 06, 08, 11, 15 and 26, 2,903 frames, all of it music that isn't calm by the
+prevalence tool's gate), then the kept ones together on the corpus. Two runs of the same build
+differed by 0.4 points at most, the noise. Stills: `.build/organic/body/round4/`, the 15 pairs at
+round 3's moments in `contact-before-after.jpg`.
+
+| six tracks, % of time | before | A, 1.3 by hardness | B, escapees | C, parts | A and C |
+|---|---|---|---|---|---|
+| ball | 52.1 | 41.4 | 51.8 | 51.4 | 45.8 |
+| hard ball | 27.3 | 16.4 | 23.6 | 21.7 | 13.7 |
+| round hard ball | 15.9 | 7.5 | 13.3 | 10.1 | 4.9 |
+| compact | 86.9 | 80.4 | 86.8 | 86.9 | 83.2 |
+| fog over 0.2 / 0.4 | 3.7 / 1.2 | 4.3 / 1.3 | 3.5 / 1.2 | 3.6 / 1.2 | 4.4 / 1.4 |
+
+**Kept, A: a hard edge is framed nearer on music that isn't calm**
+(`CameraFloor.fill(nearer:calm:hardness:)`, `notCalmFill` 1.3). The floor's fill rises from the
+whole ball's 0.9 toward 1.3 of the half height by how hard the showing's edge is (`hardness`, one
+less its drawn softness, 0 with no showing, so the director off keeps the whole ball), so a hard ball is cut by the frame rather than held whole on black, and a soft
+one may still sit whole; the off-center aim stays. Calm music is as it was. The count's fog takes
+the nearness back from 0.25 on music that isn't calm (was 0.4).
+
+Why nearness raised fog: not the camera entering the mass. Over the frames that turned foggy with
+the fill up to 1.5, the camera stood at 0.76 of the whole ball's distance (median), outside the
+flock at about 1.5 reaches; the body covered 60 to 75% of the frame with even grain, its edge
+past the frame's sides, mostly older formations and the sub-flocks' and torus knot's free haze.
+Tried: the showing's nearness up to 1.5 (hard ball 14.5%, fog 6.1/1.4), up to 1.3 (16.4%,
+4.9/1.4), by hardness to 1.5 (12.7%, 5.5/1.4) and with the count's bound at 0.25 (13.3%,
+5.1/1.4). The count's fog sees the even body loosely: over 0.25 in 78% of the foggy frames and
+25% of the rest.
+
+**Kept, C: the flock splits into parts** (`FormBody.centers`, `scale`, `uniforms.parts`). Each
+showing draws from a stream of its own whether the flock stays one body (40%) or splits into two
+or three parts. Each particle keeps to its own part's bound by its number, with the same spring;
+the parts drift apart and merge again over 30 to 60 s in a plane that turns half a turn a period,
+their centers at most 0.8 reaches out, where two parts just touch. Each part's radius is
+`1 - apart + apart * parts^(-1/3)` of the whole one's, so apart their volumes sum to it. The
+count of parts eases, so particles move between parts a few at a time. One round bound is kept
+for views from inside (a takeover's too), the cells look, a field the panel's own spread fills
+the sphere with (from 0.8, `FlockRenderer.partsApart`), and a drop's compression, which frames
+one mass on its measured reach. A first exemption by every spread, linear, the director's spread
+and a burst's scatter included, cost the most: the director spreads most music past 0.8 (74 to
+96% of the split frames on tracks 02, 11, 17 and 26), and on the six tracks hard balls were 13.8%
+without it and 16.9% with it. Split, the panel's full spread left the frame's corners dark
+(`aStruckNoteLightsTheFlockAtItsPlace` found it). In the stills the split reads as a body that
+is wider, lumpier or waisted, not as separate objects; it lowers the round hard balls most.
+
+**Dropped, B: escapees.** A share of the particles by their accent, the colored tracers first, up
+to 30 or 50% on the softest showings, none under the hard softness, given a looser bound: 1.5 to
+1.8 times the reach at 15 to 30% of the pull, then each its own wall up to that. Hard balls fell
+to 20.5 to 23.6%, fog didn't rise, and on track 26 the tracers reached out as tendrils, which is
+what the owner described. But the escapees move the reach the floor frames (80% of the light), so
+the camera stood back: on track 11 at 255 s a soft field that filled the frame became a ball on
+black with a crisp green rim, the tracers at their farthest walls or, at 1.8 reaches, at the
+grid's clamp of 1.57. Spreading their walls and keeping them under 0.75 of the grid's half
+width thinned the rim but kept the ball. A crisper ball is the fault this round is for, so B is
+dropped; tendrils that don't move the framed reach are left for later.
+
+**Measured** (the corpus, a frame a second): before and after are
+`.build/organic/body/round4/full-*/prevalence.md`, both on the phase branch with the drop
+compression, after taken before any exemption from the split; final is
+`.build/organic/body/round5/full-final/prevalence.md`, with the exemptions above, on the phase
+branch at 30f094f7 (the before column wasn't run again there). On the six tracks the final is
+hard balls 13.8%, round hard 5.3%, fog over 0.2 3.8%, as without the exemptions.
+
+| the corpus, % | before | after | final |
+|---|---|---|---|
+| ball, of time | 34.6 | 30.4 | 30.6 |
+| hard ball, of time | 18.3 | 8.9 | 9.2 |
+| round hard ball, of time | 10.8 | 3.4 | 3.5 |
+| hard, of balls | 52.9 | 29.5 | 29.9 |
+| centered, of balls | 6.0 | 7.2 | 10.5 |
+| at the whole ball's floor, of balls | 89.3 | 22.8 | 23.7 |
+| compact, of time | 64.4 | 63.1 | 63.8 |
+| ball the frame cuts, of time | 10.2 | 13.6 | 12.9 |
+| fog over 0.2 / 0.4, music not calm | 4.2 / 1.5 | 5.0 / 1.8 | 5.0 / 1.7 |
+| fog over 0.2, calm music | 13.9 | 10.5 | 11.8 |
+
+Centered balls rose from 6.0% of the balls to 10.5% at the final; the fog of music that isn't
+calm rose 0.8 and 0.3 points, under the 5.1 and 2.1 the corpus
+measured before the drop compression landed; the calm music's fell, the split's doing, since the
+calm framing is unchanged.
+
+**Stills of the final** (`.build/organic/body/round5/sheet.jpg`, before left, at 7a0dd159):
+02 at 68 s the cells' ball is larger and crosses the frame's top; 02 at 80 s the ring is larger
+and cut by the top and right; 11 at 255 s stays the soft field with its crossing lines, the same
+as before; 17 at 33 s, in a drop's compression hold, is one mass, larger; 11 at 128 s and 26 at
+60 s, a three-part split at its widest on music that isn't calm, read as one wide field with
+one core, no hole at the center and no part leaving the frame, so the centers' distance stays.
+
+**Stills**, the 15 pairs (before left): 02 at 44, 50, 59 s (calm, from inside) are the same; 02
+at 68 s the cells' ball is nearer and crosses the frame's left and top, better; 74 s the soft ball
+is nearer and larger, better though more of the frame is grain; 80 s the torus is cut by the
+frame's top and right, better; 179 and 188 s the same; 308 s the clump a little larger, the same;
+06 at 35, 175 and 178 s, 11 at 25 s, 12 at 140 s and 24 at 118 s the same. None is worse; none is
+a crisper centered ball. On the six tracks' sheets the kept levers' bodies are larger and cut by
+the frame more often, and the split ones wider or waisted.
+
+**Cost**: the bound's split adds, a particle a step, a uniform test and a multiply, and while
+split a `fract`, two multiplies, a conversion, a `min`, an indexed load and a vector subtract;
+no transcendental. At 4 million particles and 1920 by 1080 the steer pass measured
+1.04/1.07/1.21 ms (mean, p95, worst) hard and 1.00/1.01/1.26 calm before, 1.04/1.06/1.09 and
+1.00/1.01/1.04 after, the load under 3; the perf states needn't be split at the moment measured,
+so the split's own cost is the count above. The uniforms carry `parts`, 48 B more.
+
+**The calm signal's soak** (`theLitShareHoldsOnACalmSignal`, failing since fcdc670d): under the
+line 20.3% of the time before and after (bound 10%); this round leaves calm framing as it was.
