@@ -64,6 +64,32 @@ import Testing
         #expect(look.lines[0] == "look Ribbons/Hues/Orbit → " + LookStatus.label(look.look))
     }
 
+    /// The renderer's director's lead voice reaches the panel's lead line, under the look's
+    /// lines, through `FlockFrames.panel`. Fails if the panel part leaves the leads out.
+    @Test func theLeadsReachThePanelsLine() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        let frames = FlockFrames(
+            renderer: renderer, tier: 0, tuning: TuningValues(), gpuTimes: GPUTimes()
+        ) { _ in }
+        var voice = LeadVoice()
+        var reports = LeadVoice.Reports()
+        reports[.melody] = 0.82
+        _ = voice.step(reports, sectionStart: true, dt: 1.0 / 60)
+        renderer.director.leadVoice = voice
+        let panel = frames.panel
+        #expect(panel.leads == voice)
+        let lines = TuningReadouts(
+            nominalSeconds: 1.0 / 60, particles: 0, headroom: 1, timestep: .fixed,
+            stepSeconds: 0, features: .untapped, look: panel.look, leads: panel.leads,
+            gpuName: "", system: ""
+        ).lines
+        #expect(
+            lines.last
+                == "  lead  hue: melody 0.82 · shape: melody 0.82 · orbs: none · place: melody 0.82"
+        )
+        #expect(lines.dropLast().last?.hasPrefix("    arrived") == true, "under the look's lines")
+    }
+
     /// The layers come last (ADR 0279): the map the follower has, which the panel reads from
     /// the view, reaches the lanes before and after them, and the map with its layers replaces
     /// the image drawn before it, which the same map again keeps. The map before the layers

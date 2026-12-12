@@ -37,6 +37,8 @@ package struct TuningReadouts {
     package var beatSource: BeatSource?
     /// The look on screen and the change that brought it, nil with the director off.
     package var look: LookStatus?
+    /// Who leads each channel (99u2), nil with the director off.
+    package var leads: LeadVoice?
     /// How far the analysis of the track playing has come.
     package var analysis: AnalysisStatus?
     package var gpuName: String
@@ -47,8 +49,8 @@ package struct TuningReadouts {
         particles: Int, particleNote: String? = nil, sceneSize: Size? = nil,
         drawableSize: Size? = nil, headroom: Double, timestep: TimestepMode, stepSeconds: Double,
         features: LiveFeatures, occupancy: Double? = nil, director: [String]? = nil,
-        beatSource: BeatSource? = nil, look: LookStatus? = nil, analysis: AnalysisStatus? = nil,
-        gpuName: String,
+        beatSource: BeatSource? = nil, look: LookStatus? = nil, leads: LeadVoice? = nil,
+        analysis: AnalysisStatus? = nil, gpuName: String,
         system: String
     ) {
         self.frames = frames
@@ -66,6 +68,7 @@ package struct TuningReadouts {
         self.director = director
         self.beatSource = beatSource
         self.look = look
+        self.leads = leads
         self.analysis = analysis
         self.gpuName = gpuName
         self.system = system
@@ -105,7 +108,8 @@ package struct TuningReadouts {
             + (director.map { ["director " + $0[0]] + $0.dropFirst().map { "  " + $0 } } ?? [
                 "director off"
             ]) + (beatSource.map { ["  " + $0.text] } ?? [])
-            + (look?.lines.map { "  " + $0 } ?? []) + (analysis.map { [$0.text] } ?? [])
+            + (look?.lines.map { "  " + $0 } ?? []) + (leads.map { ["  " + $0.line] } ?? [])
+            + (analysis.map { [$0.text] } ?? [])
     }
 
     /// The readouts as one comment line of the settings text.
@@ -121,6 +125,7 @@ package struct TuningReadouts {
                     + $0.lines.map { $0.trimmingCharacters(in: .whitespaces) }
                     .joined(separator: ", ") + ","
             } ?? "")
+            + (leads.map { " \($0.line)," } ?? "")
             + (analysis.map { " \($0.text)," } ?? "")
             + " \(gpuName), \(system)"
     }

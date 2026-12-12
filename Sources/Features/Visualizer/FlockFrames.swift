@@ -49,6 +49,8 @@ struct FrameReport: Sendable {
         var beatSource: BeatSource?
         /// The look on screen and the change that brought it, nil with the director off.
         var look: LookStatus?
+        /// Who leads each channel (99u2), nil with the director off.
+        var leads: LeadVoice?
         /// The director's plan and the position it plans from, for the song strip.
         var plan: SongPlan?
         var planSeconds: Double?
@@ -131,6 +133,7 @@ final class FlockFrames: RenderBody {
             directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil,
             beatSource: tuning.isOn(.director) ? renderer.director.beatSource : nil,
             look: tuning.isOn(.director) ? renderer.director.lookStatus : nil,
+            leads: tuning.isOn(.director) ? renderer.director.leadVoice : nil,
             plan: renderer.director.plan,
             // The director moves the reported position back by Map Lead (`Director.step`).
             planSeconds: renderer.songPosition.map { $0.seconds - Double(tuning.float(.mapLead)) })
