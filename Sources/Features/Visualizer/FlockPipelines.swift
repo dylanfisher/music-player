@@ -17,6 +17,9 @@ final class FlockPipelines: @unchecked Sendable {
     let fadePipeline: MTLRenderPipelineState
     let trailPipeline: MTLRenderPipelineState
     let tonePipeline: MTLRenderPipelineState
+    /// The draw, sprite and tone pipelines with the HDR accents' code (99t6), for a frame with
+    /// room for them (`FlockRenderer.hasAccentRoom`); the ones above have none of it.
+    let accented: Accented
     /// The steer kernel without the shape library's code, for a frame with no shape up, and
     /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
     /// forms' code and with it, and with the field forms' code alone, without the places', and
@@ -109,13 +112,16 @@ final class FlockPipelines: @unchecked Sendable {
             try FlockRenderer.function(name, in: library)
         }
         /// `blend`: what the destination is multiplied by before the fragment is added; nil
-        /// to replace it.
-        func pipeline(_ vertex: String, _ fragment: String, blend: MTLBlendFactor?) throws
-            -> MTLRenderPipelineState
-        {
+        /// to replace it. `accents`: with the HDR accents' code.
+        func pipeline(
+            _ vertex: String, _ fragment: String, blend: MTLBlendFactor?, accents: Bool = false
+        ) throws -> MTLRenderPipelineState {
+            let constants = Self.accentConstants(accents)
             let descriptor = MTLRenderPipelineDescriptor()
-            descriptor.vertexFunction = try function(vertex)
-            descriptor.fragmentFunction = try function(fragment)
+            descriptor.vertexFunction = try library.makeFunction(
+                name: vertex, constantValues: constants)
+            descriptor.fragmentFunction = try library.makeFunction(
+                name: fragment, constantValues: constants)
             let color = descriptor.colorAttachments[0]!
             color.pixelFormat = FlockRenderer.pixelFormat
             if let blend {
@@ -135,6 +141,10 @@ final class FlockPipelines: @unchecked Sendable {
         fadePipeline = try pipeline("screenVertex", "fadeFragment", blend: .blendColor)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
         tonePipeline = try pipeline("screenVertex", "toneFragment", blend: nil)
+        accented = Accented(
+            draw: try pipeline("drawVertex", "drawFragment", blend: .one, accents: true),
+            sprite: try pipeline("spriteVertex", "spriteFragment", blend: .one, accents: true),
+            tone: try pipeline("screenVertex", "toneFragment", blend: nil, accents: true))
         var mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState] = [:]
         // Each variant and its mingle twin, compiled together here, so a mingle's start
         // never waits on one.
@@ -200,6 +210,23 @@ final class FlockPipelines: @unchecked Sendable {
     static let steerPlacesIndex = 3
     static let steerFieldKindIndex = 4
     static let steerMingleIndex = 5
+    /// The index of the drawing passes' function constant `drawAccents` (99t6).
+    static let drawAccentsIndex = 6
+
+    /// The draw, sprite and tone pipelines made with `drawAccents` on.
+    struct Accented {
+        let draw: MTLRenderPipelineState
+        let sprite: MTLRenderPipelineState
+        let tone: MTLRenderPipelineState
+    }
+
+    /// The drawing passes' function constants: with the HDR accents' code or without it.
+    static func accentConstants(_ accents: Bool) -> MTLFunctionConstantValues {
+        let values = MTLFunctionConstantValues()
+        var accents = accents
+        values.setConstantValue(&accents, type: .bool, index: drawAccentsIndex)
+        return values
+    }
 
     /// The steer kernel's function constants for a variant: with the shape library's code,
     /// the audio-reactive kinds', the field forms' and the shapes of places', and with `kind`,

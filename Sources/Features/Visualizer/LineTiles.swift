@@ -43,6 +43,7 @@ final class LineTiles {
     private let scanPipeline: MTLComputePipelineState
     private let scatterPipeline: MTLComputePipelineState
     private let rasterPipeline: MTLComputePipelineState
+    private let accentPipelines: (line: MTLComputePipelineState, raster: MTLComputePipelineState)?
     private var lines: MTLBuffer
     private var list: MTLBuffer
     private var particles: Int
@@ -72,16 +73,28 @@ final class LineTiles {
         let scan: MTLComputePipelineState
         let scatter: MTLComputePipelineState
         let raster: MTLComputePipelineState
+        /// `line` and `raster` with the HDR accents' code (99t6), for the particles; nil for
+        /// the trails, which carry none.
+        let accented: (line: MTLComputePipelineState, raster: MTLComputePipelineState)?
 
         init(device: MTLDevice, library: MTLLibrary, kind: Kind) throws {
-            func pipeline(_ name: String) throws -> MTLComputePipelineState {
+            func pipeline(_ name: String, accents: Bool = false) throws
+                -> MTLComputePipelineState
+            {
                 try device.makeComputePipelineState(
-                    function: FlockRenderer.function(name, in: library))
+                    function: library.makeFunction(
+                        name: name, constantValues: FlockPipelines.accentConstants(accents)))
             }
             line = try pipeline(kind == .particles ? "tileLines" : "trailLines")
             scan = try pipeline("tileScan")
             scatter = try pipeline("tileScatter")
             raster = try pipeline(kind == .particles ? "tileRaster" : "trailRaster")
+            accented =
+                kind == .particles
+                ? (
+                    try pipeline("tileLines", accents: true),
+                    try pipeline("tileRaster", accents: true)
+                ) : nil
         }
     }
 
@@ -99,6 +112,7 @@ final class LineTiles {
         scanPipeline = pipelines.scan
         scatterPipeline = pipelines.scatter
         rasterPipeline = pipelines.raster
+        accentPipelines = pipelines.accented
         guard let total = device.makeBuffer(length: 4, options: .storageModeShared) else {
             throw VisualizerError(description: "The GPU couldn't hold the lines' tiles.")
         }
@@ -200,13 +214,15 @@ final class LineTiles {
     /// are its second; the trails', the trailing share from `range`'s first particle, into
     /// `trails`. The four
     /// kernels share one encoder on `commands`, or with `stages` each goes through it, named
-    /// "bin", "scan", "list" and "raster". False when the GPU couldn't make what it needs.
+    /// "bin", "scan", "list" and "raster". With `accents`, the particles' bin and raster carry
+    /// the HDR accents into the scene's alpha. False when the GPU couldn't make what it needs.
     func encode(
         on commands: MTLCommandBuffer, uniforms: inout FlockUniforms,
         particles: (
             positions: MTLBuffer, velocities: MTLBuffer, previous: MTLBuffer, lights: MTLBuffer
         ), slots: MTLBuffer, identities: MTLBuffer, count: Int, width: Int, height: Int,
-        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, stages: Stage? = nil
+        range: SIMD2<UInt32> = .zero, trails: MTLBuffer? = nil, accents: Bool = false,
+        stages: Stage? = nil
     ) -> Bool {
         // `trailRaster` reads and writes every plane of every pixel: a shorter buffer is
         // written past, into whatever memory lies beyond it.
@@ -258,11 +274,15 @@ final class LineTiles {
             blit.endEncoding()
             return true
         }
+        let accented = accents ? accentPipelines : nil
         let kernels: [(name: String, pipeline: MTLComputePipelineState, groups: MTLSize)] = [
-            ("bin", linePipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
+            (
+                "bin", accented?.line ?? linePipeline,
+                count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)
+            ),
             ("scan", scanPipeline, MTLSize(width: 1, height: 1, depth: 1)),
             ("list", scatterPipeline, count > 0 ? perLine : MTLSize(width: 0, height: 1, depth: 1)),
-            ("raster", rasterPipeline, tiles),
+            ("raster", accented?.raster ?? rasterPipeline, tiles),
         ]
         func run(
             _ kernel: (name: String, pipeline: MTLComputePipelineState, groups: MTLSize),

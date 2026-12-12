@@ -368,7 +368,7 @@ extension FlockRenderer {
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
         uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
-        uniforms.raster.z = accentsOff ? -1 : base.float(.accentMargin)
+        uniforms.raster.z = base.float(.accentMargin)
         return uniforms
     }
 

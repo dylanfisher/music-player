@@ -176,8 +176,9 @@ import Testing
             (SIMD2(30.5, 30.5), SIMD2(60.5, 30.5)),
         ]
         let share = Float(Tune.hitLight.defaultValue) / (1 + Float(Tune.hitLight.defaultValue))
-        let tiled = try harness.run(.particles, lines: streaks, dt: 1, sprite: sprite)
-        let drawn = try harness.drawn(lines: streaks, dt: 1, sprite: sprite)
+        let tiled = try harness.run(
+            .particles, lines: streaks, dt: 1, sprite: sprite, accents: true)
+        let drawn = try harness.drawn(lines: streaks, dt: 1, sprite: sprite, accents: true)
         var accent: (tiled: Float, drawn: Float) = (0, 0)
         for pixel in 0..<256 * 128 {
             // The harness clears the hardware's target to an alpha of 1, the scene to 0.
@@ -197,5 +198,26 @@ import Testing
         // The hardware's alpha past 1 is rounded to a half's step there, so only the tiles'
         // sum is held close.
         #expect(abs(accent.tiled / (share * tiled.total) - 1) < 0.01, "\(accent)")
+    }
+
+    /// Without the HDR accents' code the tiles' raster keeps the three planes of threadgroup
+    /// memory it had before them, and the accents' pipeline alone a fourth; and the struck
+    /// lines and sprites leave the scene's alpha at 1, as before the accents.
+    @Test(arguments: [nil, Self.radius]) func withoutTheAccentsTheTilesAreAsBefore(
+        sprite: Float?
+    ) throws {
+        let tiles = try #require(
+            try FlockPipelines.forDevice(FlockRenderer.systemDevice()).particleTiles)
+        let accented = try #require(tiles.accented)
+        let plane = LineTiles.tileSide * LineTiles.tileSide * MemoryLayout<UInt32>.size
+        #expect(tiles.raster.staticThreadgroupMemoryLength == 3 * plane)
+        #expect(accented.raster.staticThreadgroupMemoryLength == 4 * plane)
+        let harness = try TileHarness(width: 256, height: 128)
+        let streaks: [(from: SIMD2<Float>, to: SIMD2<Float>)] = [
+            (SIMD2(10.3, 20.6), SIMD2(60.2, 22.1)), (SIMD2(80.2, 60.4), SIMD2(80.2, 60.4)),
+        ]
+        let tiled = try harness.run(.particles, lines: streaks, dt: 1, sprite: sprite)
+        let alphas = Set(stride(from: 3, to: tiled.pixels.count, by: 4).map { tiled.pixels[$0] })
+        #expect(alphas == [1], "\(alphas)")
     }
 }

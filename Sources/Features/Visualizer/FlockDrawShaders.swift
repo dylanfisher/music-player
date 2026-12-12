@@ -9,7 +9,7 @@ extension FlockShaders {
         struct DrawPoint {
             float4 position [[position]];
             half3 color;
-            half accent;
+            half accent [[function_constant(drawAccents)]];
         };
 
         // Where a particle's streak starts: back along its velocity over the frames its streak
@@ -150,7 +150,7 @@ extension FlockShaders {
             out.tail = tail;
             out.color = half3(float3(lights[id].rgb)
                               * (u.look.x / pixelsLit(head, tail, out.still, u)));
-            out.accent = accentOf(out.color, lights[id].a, u);
+            if (drawAccents) out.accent = accentOf(out.color, lights[id].a, u);
             return out;
         }
 
@@ -168,7 +168,7 @@ extension FlockShaders {
                                      u);
             out.position = (corner & 1u) ? streak.tail : streak.head;
             out.color = streak.color;
-            out.accent = streak.accent;
+            if (drawAccents) out.accent = streak.accent;
             return out;
         }
 
@@ -260,7 +260,7 @@ extension FlockShaders {
             float length [[flat]];
             float invRadius2 [[flat]];
             half3 color [[flat]];
-            half accent [[flat]];
+            half accent [[flat, function_constant(drawAccents)]];
         };
 
         // A soft capsule over the particle's streak, drawn as an oriented 4-vertex quad
@@ -286,7 +286,7 @@ extension FlockShaders {
             out.length = 0.0;
             out.invRadius2 = 1.0;
             out.color = half3(0.0h);
-            out.accent = 0.0h;
+            if (drawAccents) out.accent = 0.0h;
             if (head.w < nearW || tail.w < nearW || all(lights[id].rgb == 0.0h)) {
                 // Behind the camera or dark: degenerate quad off the target, culled before rasterization.
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
@@ -320,7 +320,7 @@ extension FlockShaders {
             // the two round ends together.
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
             out.color = half3(float3(lights[id].rgb) * (u.look.x / area));
-            out.accent = accentOf(out.color, lights[id].a, u);
+            if (drawAccents) out.accent = accentOf(out.color, lights[id].a, u);
             return out;
         }
 
@@ -329,11 +329,12 @@ extension FlockShaders {
             float d2 = (dx * dx + in.local.y * in.local.y) * in.invRadius2;
             if (d2 >= 1.0) discard_fragment();
             float falloff = 1.0 - d2;
-            return half4(in.color, in.accent) * half(falloff * falloff);
+            if (drawAccents) return half4(in.color, in.accent) * half(falloff * falloff);
+            return half4(in.color * half(falloff * falloff), 1.0h);
         }
 
         fragment half4 drawFragment(DrawPoint in [[stage_in]]) {
-            return half4(in.color, in.accent);
+            return half4(in.color, drawAccents ? in.accent : 1.0h);
         }
 
         // Scales what the scene holds by the blend color, which keeps a fading trail of the
@@ -389,11 +390,10 @@ extension FlockShaders {
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0);
-            // The accents' share of the light, `split` of it on their own curve; none with a
-            // negative margin, which only a test sets.
-            float split = u.raster.z < 0.0 ? 0.0 : 1.0 - sdr;
+            // The accents' share of the light, `split` of it on their own curve.
+            float split = drawAccents ? accentSplit(u) : 0.0;
             float3 accent = float3(0.0);
-            if (split > 0.0) {
+            if (drawAccents && split > 0.0) {
                 if (accentLight > 0.0) {
                     float mean = (light.r + light.g + light.b) * (1.0 / 3.0);
                     accent = light * (split * min(accentLight / max(mean, 1e-6), 1.0));
@@ -406,23 +406,19 @@ extension FlockShaders {
             float brightest = max(light.r, max(light.g, light.b));
             // On SDR screens (headroom near 1.0), smoothly lower base/mid exposure while letting
             // bright highlights, hits and orbs keep full peak gain so they pop instead of
-            // clipping flat against the rest of the flock.
-            if (sdr > 0.0) {
-                float3 all = light + accent;
-                float lit = max(all.r, max(all.g, all.b));
-                if (lit > 0.0) {
-                    float peak = smoothstep(0.0, sdrPeakLight, lit);
-                    float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
-                    light *= gain;
-                    accent *= gain;
-                    brightest *= gain;
-                }
+            // clipping flat against the rest of the flock. The accents have no room here, so
+            // none was split off.
+            if (sdr > 0.0 && brightest > 0.0) {
+                float peak = smoothstep(0.0, sdrPeakLight, brightest);
+                float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
+                light *= gain;
+                brightest *= gain;
             }
             // Where bright pixels stack up, the white is taken out and the pixel run along a
             // curve from violet to orange, so an overlap reads as color (ADR 0258). The
             // accents stack with the flock's light here, and each keeps its share of the
             // result.
-            bool accents = any(accent > 0.0);
+            bool accents = drawAccents && any(accent > 0.0);
             float3 all = light;
             float stacked = brightest;
             if (accents) {
@@ -453,15 +449,18 @@ extension FlockShaders {
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
-        // channel so a highlight keeps its hue. On an HDR screen the accents, the light hits
-        // add (the scene's alpha) and the orbs', go on a curve of their own (`accented`); on
-        // an SDR one they go with the flock's, the split fading in across sdrHeadroomEnd.
+        // channel so a highlight keeps its hue. In the accents' pipeline, on a screen with room
+        // for them, the accents, the light hits add (the scene's alpha) and the orbs', go on a
+        // curve of their own (`accented`); elsewhere they go with the flock's.
         fragment float4 toneFragment(ScreenPoint in [[stage_in]],
                                      texture2d<float, access::sample> scene [[texture(0)]],
                                      texture2d<float, access::sample> trail [[texture(1)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
-                                     texture2d<float, access::sample> tiled [[texture(2)]],
+                                     texture2d<float, access::read> tiled
+                                         [[texture(2), function_constant(plainDraw)]],
+                                     texture2d<float, access::sample> sampledTiles
+                                         [[texture(2), function_constant(drawAccents)]],
                                      const device uint *trails [[buffer(3)]],
                                      device atomic_uint *whites [[buffer(4)]],
                                      constant float *reaches [[buffer(5)]]) {
@@ -523,7 +522,8 @@ extension FlockShaders {
             if (u.raster.x > 0.5) {
                 // The lines drawn in tiles, 1:1 with the target and never bent, since the lens
                 // is off whenever they are.
-                float4 lines = tiled.read(uint2(pixel));
+                float4 lines = drawAccents ? sampledTiles.read(uint2(pixel))
+                                           : tiled.read(uint2(pixel));
                 sampled = lines.rgb;
                 accentLight = lines.a;
             }
@@ -563,8 +563,8 @@ extension FlockShaders {
             // Where accent light lies, how far the area around it holds it to the flock's curve.
             accentLight = min(accentLight, 60000.0);
             float held = 0.0;
-            if (u.tone.x > 1.0 && u.raster.z >= 0.0 && accentLight > 0.0) {
-                held = accentHeld(accentLight, pixel, at, scene, tiled, u);
+            if (drawAccents && accentLight > 0.0 && accentSplit(u) > 0.0) {
+                held = accentHeld(accentLight, pixel, at, scene, sampledTiles, u);
             }
             // As the scene's light, brought down by the ceiling and the dark trails.
             accentLight *= u.ceiling.y * (1.0 - min(trailed.w, 1.0));

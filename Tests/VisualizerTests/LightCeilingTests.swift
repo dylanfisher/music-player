@@ -304,10 +304,11 @@ import Testing
         """
 
     /// Each pixel through `toneLight` at `headroom`, with the panel's knee and accent margin
-    /// and the tint at `tint`, and through the old tone pass: (new, old).
+    /// and the tint at `tint`, as the accents' pipelines draw it or with `accents` off as the
+    /// others do, and through the old tone pass: (new, old).
     static func toned(
         _ pixels: [Toned], headroom: Float, tint: Float = 0,
-        margin: Float = Float(Tune.accentMargin.defaultValue)
+        margin: Float = Float(Tune.accentMargin.defaultValue), accents: Bool = true
     ) throws -> [(new: SIMD3<Float>, old: SIMD3<Float>)] {
         let device = try FlockRenderer.systemDevice()
         let options = MTLCompileOptions()
@@ -315,7 +316,8 @@ import Testing
         let library = try device.makeLibrary(
             source: FlockShaders.source + oldTone, options: options)
         let pipeline = try device.makeComputePipelineState(
-            function: FlockRenderer.function("probeTone", in: library))
+            function: library.makeFunction(
+                name: "probeTone", constantValues: FlockPipelines.accentConstants(accents)))
         var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
             FlockRendererTests.quiet, dt: 0, headroom: headroom, width: 64, height: 64)
         uniforms.tone = SIMD4(
@@ -376,14 +378,24 @@ import Testing
         return pixels
     }
 
-    /// On an SDR screen the accents go with the flock's light, as before 99t6: at headroom 1
-    /// every pixel is what the old tone pass made of it, to the bit, with the tint and without.
-    @Test func theAccentsChangeNothingAtHeadroomOne() throws {
+    /// Without the accents' code the tone pass is the one from before 99t6 at every headroom,
+    /// to the bit, with the tint and without. With it, too, wherever the accents have no room,
+    /// under a headroom of about 3.1, so the switch from one pipeline to the other shows no
+    /// jump.
+    @Test func withNoRoomForAccentsTheToneIsTheOldOne() throws {
         for tint: Float in [0, 1] {
-            for (index, pixel) in try Self.toned(Self.everyPixel, headroom: 1, tint: tint)
-                .enumerated()
-            {
-                #expect(pixel.new == pixel.old, "\(Self.everyPixel[index]) tint \(tint)")
+            for headroom: Float in [1, 1.5, 2.5, 3.05, 3.2, 8] {
+                let plain = try Self.toned(
+                    Self.everyPixel, headroom: headroom, tint: tint, accents: false)
+                #expect(plain.allSatisfy { $0.new == $0.old }, "plain at \(headroom), \(tint)")
+            }
+            for headroom: Float in [1, 2.5, 3.05] {
+                let room = FlockRenderer.accentRoom(
+                    knee: FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.initial)),
+                    headroom: headroom, margin: Float(Tune.accentMargin.defaultValue))
+                #expect(room <= 0, "room \(room) at \(headroom)")
+                let accented = try Self.toned(Self.everyPixel, headroom: headroom, tint: tint)
+                #expect(accented.allSatisfy { $0.new == $0.old }, "at \(headroom), \(tint)")
             }
         }
     }
@@ -440,7 +452,8 @@ import Testing
             """
         let library = try device.makeLibrary(source: FlockShaders.source + probe, options: options)
         let pipeline = try device.makeComputePipelineState(
-            function: FlockRenderer.function("probeHeld", in: library))
+            function: library.makeFunction(
+                name: "probeHeld", constantValues: FlockPipelines.accentConstants(true)))
         let (width, height) = (400, 300)
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .rgba32Float, width: width, height: height, mipmapped: false)
@@ -490,22 +503,28 @@ import Testing
         }
     }
 
-    /// Drawn at headroom 1, a frame with struck particles is the frame with the accents off to
-    /// the bit: the scene's alpha and the hold change nothing on an SDR screen.
-    @Test func atHeadroomOneTheDrawnAccentsChangeNothing() throws {
+    /// Drawn at headroom 1, a frame with struck particles is the same to the bit whether the
+    /// accents were drawn into the scene's alpha, for a second tone at 8, or not: the
+    /// accents' draw pipelines leave the color as it was and the SDR tone reads no alpha. In
+    /// the tiles and by the hardware.
+    @Test(arguments: [false, true]) func atHeadroomOneTheDrawnAccentsChangeNothing(
+        hardware: Bool
+    ) throws {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 65536)
         renderer.tuning[.director] = 0
         renderer.tuning.silenceSwarm()
+        renderer.tuning[.trails] = hardware ? 1 : 0
         let target = try renderer.makeTarget(width: 240, height: 160)
+        let second = try renderer.makeTarget(width: 240, height: 160)
         let steps = try #require(renderer.makeCommandBuffer())
         for _ in 0..<60 {
             renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
         }
         try Self.strike(renderer, every: 8, on: steps)
         steps.commit()
-        func frame(off: Bool) throws -> [Float] {
-            renderer.accentsOff = off
+        func frame(accents: Bool) throws -> [Float] {
+            renderer.secondTone = accents ? (second, 8) : nil
             let commands = try #require(renderer.makeCommandBuffer())
             renderer.encodeFrame(
                 into: target, features: FlockRendererTests.loud, dt: 0, headroom: 1,
@@ -514,12 +533,61 @@ import Testing
             commands.waitUntilCompleted()
             return try renderer.pixels(of: target)
         }
-        let on = try frame(off: false)
-        let off = try frame(off: true)
-        let again = try frame(off: false)
-        #expect(on.contains { $0 > 0.5 })
-        #expect(again == on, "the same frame drawn twice differs")
-        #expect(off == on)
+        let plain = try frame(accents: false)
+        let accented = try frame(accents: true)
+        #expect(plain.contains { $0 > 0.5 })
+        #expect(accented == plain)
+    }
+
+    /// A headroom that rises past the accents' room mid-run, as when the window moves to an
+    /// XDR screen or the brightness goes down, switches the frame to the accents' pipelines
+    /// with no jump under the knee: a struck flock's pixels that were under it are what they
+    /// were, to a half's rounding, and the struck particles pass the flock's cap. Drawn in
+    /// the tiles and by the hardware.
+    @Test(arguments: [false, true]) func aHeadroomChangeMakesNoJumpUnderTheKnee(hardware: Bool)
+        throws
+    {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 65536)
+        renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
+        renderer.tuning[.hitLight] = Tune.hitLight.range.upperBound
+        // Trails keep the scene, which the tiles don't draw; a step of 0 starts it over.
+        renderer.tuning[.trails] = hardware ? 1 : 0
+        let target = try renderer.makeTarget(width: 480, height: 320)
+        let steps = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<60 {
+            renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
+        }
+        try Self.strike(renderer, every: 64, on: steps)
+        steps.commit()
+        func frame(_ headroom: Float) throws -> [Float] {
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.loud, dt: 0, headroom: headroom,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.pixels(of: target)
+        }
+        let before = try frame(3.05)
+        let after = try frame(3.3)
+        let again = try frame(3.05)
+        #expect(again == before, "the same frame drawn twice differs")
+        var under = 0
+        var worst: Float = 0
+        for pixel in stride(from: 0, to: before.count, by: 4)
+        where max(before[pixel], before[pixel + 1], before[pixel + 2]) < 1 {
+            under += 1
+            for channel in pixel..<pixel + 3 {
+                worst = max(worst, abs(after[channel] - before[channel]))
+            }
+        }
+        #expect(under > 1000)
+        #expect(worst <= 1e-3, "a pixel under the knee moved by \(worst)")
+        let cap = 1 + FlockRenderer.highlightRoom
+        #expect(after.contains { $0 > cap + 0.02 }, "no accent past the cap")
+        #expect(!before.contains { $0 > cap + 1e-3 })
     }
 
     /// Sets every `every`th particle's hit (the lights' alpha) to a whole one, the rest to

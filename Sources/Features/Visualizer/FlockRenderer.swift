@@ -199,8 +199,6 @@ final class FlockRenderer {
     /// A second target the frame's tone pass also draws into, at another headroom: a clip's
     /// HDR picture of the frame its SDR one shows (ADR 0273). Nil for none.
     var secondTone: (target: MTLTexture, headroom: Float)?
-    /// The accents drawn on the flock's curve at any headroom, for a test (99t6).
-    var accentsOff = false
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.
@@ -593,6 +591,7 @@ final class FlockRenderer {
         // the sort scatters over the screen, 2M of them took the hardware 13 to 15 ms a frame
         // (ADR 0251).
         var tiled: MTLTexture?
+        let accents = drawsAccents(uniforms)
         if lines || spriteCount > 0, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
             if lineTiles.encode(
@@ -600,7 +599,7 @@ final class FlockRenderer {
                 particles: (positions, velocities, previous, lights), slots: slots,
                 identities: identities, count: particleCount, width: scene.width,
                 height: scene.height,
-                range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
+                range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern), accents: accents,
                 stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
@@ -631,7 +630,8 @@ final class FlockRenderer {
                 if spriteCount > 0 && tiled == nil {
                     var spriteUniforms = uniforms
                     spriteUniforms.draw.y = spriteRadius
-                    encoder.setRenderPipelineState(spritePipeline)
+                    encoder.setRenderPipelineState(
+                        accents ? pipelines.accented.sprite : spritePipeline)
                     encoder.setVertexBytes(
                         &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                     encoder.drawPrimitives(
@@ -640,7 +640,7 @@ final class FlockRenderer {
                 }
                 if lines && tiled == nil {
                     var lineUniforms = uniforms
-                    encoder.setRenderPipelineState(drawPipeline)
+                    encoder.setRenderPipelineState(accents ? pipelines.accented.draw : drawPipeline)
                     encoder.setVertexBytes(
                         &lineUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
                     encoder.drawPrimitives(
@@ -660,7 +660,8 @@ final class FlockRenderer {
             if let counted {
                 commands.addCompletedHandler { [whiteCount] _ in whiteCount.finish(counted) }
             }
-            encoder.setRenderPipelineState(tonePipeline)
+            encoder.setRenderPipelineState(
+                Self.hasAccentRoom(uniforms) ? pipelines.accented.tone : tonePipeline)
             encoder.setFragmentTexture(scene, index: 0)
             encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
             var toned = uniforms
@@ -676,14 +677,13 @@ final class FlockRenderer {
         }
         tonePass.colorAttachments[0].texture = nil
         if let (second, headroom) = secondTone {
-            // The knee keeps its share of the headroom; it counts no white.
-            let room = max(headroom, 1)
-            uniforms.tone.y = Self.knee(headroom: room, share: uniforms.tone.y / uniforms.tone.x)
-            uniforms.tone.x = room
+            // It counts no white.
+            uniforms.tone = Self.secondTone(uniforms.tone, headroom: headroom)
             uniforms.ceiling.z = 0
             tonePass.colorAttachments[0].texture = second
             if let encoder = commands.makeRenderCommandEncoder(descriptor: tonePass) {
-                encoder.setRenderPipelineState(tonePipeline)
+                encoder.setRenderPipelineState(
+                    Self.hasAccentRoom(uniforms) ? pipelines.accented.tone : tonePipeline)
                 encoder.setFragmentTexture(scene, index: 0)
                 encoder.setFragmentTexture(slowTrails ?? scene, index: 1)
                 var toned = uniforms

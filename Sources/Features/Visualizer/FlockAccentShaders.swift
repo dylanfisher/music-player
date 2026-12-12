@@ -1,9 +1,16 @@
 /// The HDR accents (ADR 0257, 99t6): the light a hit adds to a particle, carried to the last
 /// pass in the scene's alpha, and the orbs' light, rolled off on a curve of their own toward
 /// the screen's headroom less a margin, above the flock's, which keeps `highlightRoom`. Spliced
-/// into `FlockShaders.source` before the drawing passes, which use it.
+/// into `FlockShaders.source` before the drawing passes, which use it. Only the pipelines made
+/// with `drawAccents` on run any of it (`FlockPipelines.accented`).
 extension FlockShaders {
     static let accents = """
+        // Whether this pipeline draws the accents. A screen with no room for them runs the
+        // pipelines made with it off, where every line that reads it compiles away, so its
+        // draw, tile and tone passes are the ones from before the accents.
+        constant bool drawAccents [[function_constant(\(FlockPipelines.drawAccentsIndex))]];
+        constant bool plainDraw = !drawAccents;
+        constant float accentEase = \(FlockRenderer.accentEase);
         constant float highlightRoom = \(FlockRenderer.highlightRoom);
         constant float accentShoulder = \(FlockRenderer.accentShoulder);
         constant float accentReach = \(FlockRenderer.accentReach);
@@ -14,6 +21,7 @@ extension FlockShaders {
         // by 1 + hits.z times `struck` (the comets' glow, which isn't kept, stays with the
         // mass).
         static float accentShare(half struck, constant FlockUniforms &u) {
+            if (!drawAccents) return 0.0;
             float added = u.hits.z * float(struck);
             return added / (1.0 + added);
         }
@@ -22,6 +30,7 @@ extension FlockShaders {
         // color's mean channel. Added up over the particles a pixel holds, the alpha is the
         // pixel's accent light, in the same units as its color, not a share.
         static half accentOf(half3 color, half struck, constant FlockUniforms &u) {
+            if (!drawAccents) return 0.0h;
             float3 rgb = float3(color);
             return half(accentShare(struck, u) * (rgb.r + rgb.g + rgb.b) * (1.0 / 3.0));
         }
@@ -36,6 +45,15 @@ extension FlockShaders {
         // knee plus `highlightRoom`, never past the headroom.
         static float accentPeak(float knee, float headroom, float margin) {
             return min(headroom, max(knee + highlightRoom, headroom - margin));
+        }
+
+        // How much of the accents goes on their own curve at u.tone's headroom and knee: none
+        // where their peak is the flock's cap (`FlockRenderer.accentRoom`), all once it is
+        // `accentEase` past it, so the switch to the accents' pipelines at the cap changes
+        // nothing.
+        static float accentSplit(constant FlockUniforms &u) {
+            float room = accentPeak(u.tone.y, u.tone.x, u.raster.z) - flockCap(u.tone.y, u.tone.x);
+            return smoothstep(0.0, accentEase, room);
         }
 
         // `accent` added to `light`, the flock's light already rolled off: unchanged up to

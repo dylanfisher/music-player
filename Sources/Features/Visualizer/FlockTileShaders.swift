@@ -433,8 +433,8 @@ extension FlockShaders {
             float invRadius2 = 1.0 / max(radius * radius, 1e-4);
             float3 color = float3(line.color.rgb) * rasterScale;
             // The accent light into the fourth plane (`accentOf`).
-            float accent = (color.r + color.g + color.b) * (1.0 / 3.0)
-                * float(line.color.w - spriteAlpha);
+            float accent = drawAccents ? (color.r + color.g + color.b) * (1.0 / 3.0)
+                * float(line.color.w - spriteAlpha) : 0.0;
             int from = int(ceil(lowest - 0.5)) + int(chunk & ~boundedChunk) * spriteChunk;
             int stop = (chunk & boundedChunk) != 0u ? from + spriteChunk : allSteps;
             for (int step = from; step < stop && float(step) + 0.5 <= highest; step++) {
@@ -462,7 +462,7 @@ extension FlockShaders {
                                               memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + at], add.b,
                                               memory_order_relaxed);
-                    if (accent > 0.0) {
+                    if (drawAccents && accent > 0.0) {
                         atomic_fetch_add_explicit(&light[3u * tileSide * tileSide + at],
                                                   uint(accent * falloff + 0.5),
                                                   memory_order_relaxed);
@@ -488,7 +488,7 @@ extension FlockShaders {
                 bool darkLine = dark && line.color.w < 0.0h;
                 uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
                 uint darkness = uint(-float(line.color.w) * rasterScale + 0.5);
-                uint accent = dark ? 0u
+                uint accent = dark || !drawAccents ? 0u
                     : uint((float(add.r) + float(add.g) + float(add.b)) * (1.0 / 3.0)
                            * float(line.color.w - 1.0h) + 0.5);
                 float2 span = line.head - line.tail;
@@ -523,7 +523,7 @@ extension FlockShaders {
                                               memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + pixel], add.b,
                                               memory_order_relaxed);
-                    if (accent != 0u) {
+                    if (drawAccents && accent != 0u) {
                         atomic_fetch_add_explicit(&light[3u * tileSide * tileSide + pixel],
                                                   accent, memory_order_relaxed);
                     }
@@ -531,20 +531,16 @@ extension FlockShaders {
             }
         }
 
-        // One threadgroup a tile: its lines' pixels added up as fixed-point counts in
-        // threadgroup memory, the light's three planes and the accent light's, then the tile
-        // written to `scene` once, every pixel of it, the accent light in its alpha.
-        kernel void tileRaster(constant uint2 &range [[buffer(3)]],
-                               const device TileLine *lines [[buffer(6)]],
-                               const device uint *cursors [[buffer(7)]],
-                               const device uint *list [[buffer(8)]],
-                               const device uint *starts [[buffer(10)]],
-                               texture2d<half, access::write> scene [[texture(0)]],
-                               uint2 tile [[threadgroup_position_in_grid]],
-                               uint2 tiles [[threadgroups_per_grid]],
-                               uint lane [[thread_index_in_threadgroup]]) {
-            threadgroup atomic_uint light[4u * tileSide * tileSide];
-            for (uint index = lane; index < 4u * tileSide * tileSide; index += tileThreads) {
+        // A tile's lines added up in `light`, `planes` of fixed-point counts: the light's
+        // three, and with the accents the accent light's, then the tile written to `scene`
+        // once, every pixel of it, the accent light in its alpha, or 1 without the accents.
+        template <uint planes>
+        static void rasterTile(threadgroup atomic_uint *light, uint2 range,
+                               const device TileLine *lines, const device uint *cursors,
+                               const device uint *list, const device uint *starts,
+                               texture2d<half, access::write> scene, uint2 tile, uint2 tiles,
+                               uint lane) {
+            for (uint index = lane; index < planes * tileSide * tileSide; index += tileThreads) {
                 atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -556,15 +552,41 @@ extension FlockShaders {
             for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
-                float4 held = float4(
+                float3 held = float3(
                     atomic_load_explicit(&light[pixel], memory_order_relaxed),
                     atomic_load_explicit(&light[tileSide * tileSide + pixel],
                                          memory_order_relaxed),
                     atomic_load_explicit(&light[2u * tileSide * tileSide + pixel],
-                                         memory_order_relaxed),
-                    atomic_load_explicit(&light[3u * tileSide * tileSide + pixel],
                                          memory_order_relaxed));
-                scene.write(half4(held * (1.0 / rasterScale)), at);
+                half accent = 1.0h;
+                if (planes > 3u) {
+                    accent = half(float(atomic_load_explicit(
+                                      &light[3u * tileSide * tileSide + pixel],
+                                      memory_order_relaxed)) * (1.0 / rasterScale));
+                }
+                scene.write(half4(half3(held * (1.0 / rasterScale)), accent), at);
+            }
+        }
+
+        // One threadgroup a tile, its light in threadgroup memory: three planes, or with the
+        // accents four, the fourth's 4 KB only in the accents' pipeline.
+        kernel void tileRaster(constant uint2 &range [[buffer(3)]],
+                               const device TileLine *lines [[buffer(6)]],
+                               const device uint *cursors [[buffer(7)]],
+                               const device uint *list [[buffer(8)]],
+                               const device uint *starts [[buffer(10)]],
+                               texture2d<half, access::write> scene [[texture(0)]],
+                               uint2 tile [[threadgroup_position_in_grid]],
+                               uint2 tiles [[threadgroups_per_grid]],
+                               uint lane [[thread_index_in_threadgroup]]) {
+            if (drawAccents) {
+                threadgroup atomic_uint light[4u * tileSide * tileSide];
+                rasterTile<4u>(light, range, lines, cursors, list, starts, scene, tile, tiles,
+                               lane);
+            } else {
+                threadgroup atomic_uint light[3u * tileSide * tileSide];
+                rasterTile<3u>(light, range, lines, cursors, list, starts, scene, tile, tiles,
+                               lane);
             }
         }
 
