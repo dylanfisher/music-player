@@ -181,9 +181,11 @@ import Testing
     /// lead voice and the log. With the helix held, the form's lean, its aim and the
     /// orchestrator's held values are the same too. Fails if the hue's share ignores the panel
     /// (`let owned = voice.owned(.hue)` in `HueLead.step`) or a channel's does (`pull: strength
-    /// * …` made `pull: voice.owned(channel) * …` in `LeadChannels.step`).
-    @Test(arguments: [false, true])
-    func atNoStrengthThePictureIsTheSameWhateverTheLeadVoiceHolds(helix: Bool) {
+    /// * …` made `pull: voice.owned(channel) * …` in `LeadChannels.step`), or cymatics' note
+    /// is the lead's at 0 (`shapeNote(features) ?? ownNote(features)` in `driveShapes`).
+    /// With cymatics held, its note is the director's own at 0, whatever leads the shape.
+    @Test(arguments: [Formation?.none, .helix, .cymatics])
+    func atNoStrengthThePictureIsTheSameWhateverTheLeadVoiceHolds(formation: Formation?) {
         var scrambled = LeadVoice()
         var all = LeadVoice.Reports()
         all.confidences = SIMD16(repeating: 1)
@@ -192,7 +194,10 @@ import Testing
         var other = Director(seed: 3)
         plain.startTrack(nil, seed: 3)
         other.startTrack(nil, seed: 3)
-        var base = helix ? LeadChannelsTests.helix(strength: 0) : TuningValues()
+        var base = TuningValues()
+        if let formation {
+            base[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        }
         base[.leadVoice] = 0
         var differing = 0
         for index in 0..<400 {
@@ -442,6 +447,31 @@ import Testing
         }
         #expect(differing == 0)
         #expect(plain.colorist.ramp == 1, "the timbre's pull came in")
+    }
+
+    /// With no driver leading any channel, the default's whole direction is that of a Lead
+    /// voice of 0, step by step: a lead voice that leads nothing moves nothing. Fails if a
+    /// channel's pull doesn't wait for a lead (`pull: strength * (1 - standing)` in
+    /// `LeadChannels.step`).
+    @Test func withNoLeadOnAnyChannelTheDefaultIsTheOldDirection() {
+        var plain = Director(seed: 3)
+        var old = Director(seed: 3)
+        plain.startTrack(nil, seed: 3)
+        old.startTrack(nil, seed: 3)
+        var zero = LeadChannelsTests.helix(strength: 0)
+        zero[.leadVoice] = 0
+        var differing = 0
+        for index in 0..<Int(20 * Self.fps) {
+            let features = DirectorTests.ambient(Double(index) / Self.fps)
+            let dt = Float(1 / Self.fps)
+            let direction = plain.step(
+                features: features, occupancy: nil, dt: dt, base: LeadChannelsTests.helix())
+            if direction != old.step(features: features, occupancy: nil, dt: dt, base: zero) {
+                differing += 1
+            }
+            #expect(LeadVoice.Channel.allCases.allSatisfy { plain.leadVoice.lead(of: $0) == nil })
+        }
+        #expect(differing == 0)
     }
 
     /// Moving the Lead voice from 0 to 1 and back while the melody leads moves the hue by

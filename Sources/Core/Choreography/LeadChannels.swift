@@ -11,7 +11,9 @@ import Foundation
 /// - The orbs follow the element layers: the orbs' paths open as the layers stack up, and
 ///   their radius at rest stops wandering.
 /// - The place follows its lead's key: the form's aim on the frame goes to the key's place
-///   on `PitchMap`'s diagonal, a higher note higher and to the right, in place of its drift.
+///   on `PitchMap`'s diagonal, a higher note higher and to the right, in place of its drift,
+///   across the notes the track's place lead has played (`notes`), so the track's lowest
+///   and highest notes are `placeReach` either side of the middle.
 ///
 /// One channel follows its lead's events one by one where they come fast, two where they come
 /// slowly (`capacity`); the rest glide to the region of the notes over
@@ -61,6 +63,13 @@ struct LeadChannels: Equatable, Sendable {
     static let slowGap: Float = 0.7
     /// How long the pulls take to stand down as the director's own event takes the picture.
     static let standSeconds: Float = 0.5
+    /// How far the place's lead takes the form's aim from the middle, in frame halves, at the
+    /// track's lowest and highest notes: a fifth of the frame's width between them and a
+    /// tenth of its height, so the form stays mostly in frame.
+    static let placeReach = SIMD2<Float>(0.2, 0.1)
+    /// The fewest semitones the place's notes span, so a line of two near notes doesn't cross
+    /// the frame.
+    static let leastSpan: Float = 12
 
     /// How many channels follow events at `onsetRate` onsets a second.
     static func capacity(onsetRate: Float) -> Int {
@@ -72,6 +81,14 @@ struct LeadChannels: Equatable, Sendable {
     private(set) var place = Follow()
     /// How far the pulls have stood down for the director's own event, 0 to 1.
     private(set) var standing: Float = 0
+    /// The lowest and highest keys the place's lead has played this track, eased out to each
+    /// new extreme over `LeadVoice.easeSeconds`, so a new extreme moves no aim in a step; nil
+    /// before the first.
+    private(set) var notes: ClosedRange<Float>?
+    private var reached: ClosedRange<Float>?
+
+    /// A new track: its notes say nothing of the last one's.
+    mutating func restart() { (notes, reached) = (nil, nil) }
 
     subscript(channel: LeadVoice.Channel) -> Follow {
         get {
@@ -116,14 +133,34 @@ struct LeadChannels: Equatable, Sendable {
                 target: target, pull: strength * voice.owned(channel) * (1 - standing),
                 fast: fast, dt: dt)
         }
+        if let key = targets.place {
+            let wide = reached.map { min($0.lowerBound, key)...max($0.upperBound, key) }
+            reached = wide ?? key...key
+        }
+        if let reached {
+            let ease = SongCues.share(dt, LeadVoice.easeSeconds)
+            let from = notes ?? reached
+            let low = from.lowerBound + (reached.lowerBound - from.lowerBound) * ease
+            let high = from.upperBound + (reached.upperBound - from.upperBound) * ease
+            notes = low...high
+        }
+    }
+
+    /// Where `key` sits between the track's place notes, -1 to 1, on `PitchMap`'s side: the
+    /// middle of the notes 0, their ends, at least `leastSpan` apart, -1 and 1.
+    func side(of key: Float) -> Float {
+        guard let notes else { return PitchMap.side(of: key) }
+        let middle = (notes.lowerBound + notes.upperBound) / 2
+        let half = max(notes.upperBound - notes.lowerBound, Self.leastSpan) / 2
+        return min(max((key - middle) / half, -1), 1)
     }
 
     /// The form's cover's lean along its axis the shape's lead gives, -1 to 1.
     var lean: Float { PitchMap.side(of: shape.value) }
 
-    /// The form's aim on the frame the place's lead gives, in frame halves within
-    /// `FormBody.reach`, by the key's place on `PitchMap`'s diagonal.
-    var aim: SIMD2<Float> { FormBody.reach * PitchMap.side(of: place.value) }
+    /// The form's aim on the frame the place's lead gives, in frame halves: the key's side
+    /// among the track's notes, `placeReach` at their ends.
+    var aim: SIMD2<Float> { Self.placeReach * side(of: place.value) }
 
     /// The orchestrator's values the leads hold: the formation's pull while a voice leads the
     /// shape, the orbs' radius at rest held and their paths' radius taken to the layers'

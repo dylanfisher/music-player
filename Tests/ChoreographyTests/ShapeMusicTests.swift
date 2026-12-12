@@ -256,6 +256,34 @@ import simd
         #expect(director.shapeNote(.untapped) == nil)
     }
 
+    /// With no voice taking the shape, cymatics' note is the director's own: the piano's
+    /// newest note while its glints are in, else the synth's clear motif, else a clear
+    /// melody's; none with none of them. Fails if the motif's note is the melody's (the motif
+    /// branch dropped in `Director.ownNote`).
+    @Test func theOwnNoteComesFromTheClearestVoice() {
+        var director = Director()
+        var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
+        #expect(director.ownNote(features) == nil)
+        var melody = Melody()
+        let line = CutsAndMelodyTests.line([392, 494, 523, 587, 659], last: 440)
+        for heard in CutsAndMelodyTests.analyzed(3, line) {
+            _ = melody.step(heard, dt: 1 / 60, inUse: false, perHour: 0)
+        }
+        director.melody = melody
+        #expect(director.ownNote(features) == 9)
+        features.synth.motifConfidence = 0.9
+        features.synth.motifFrequency = log(659.255 / 150) / log(5000 / 150)
+        #expect(director.ownNote(features) == 4)
+        let piano = PianoKeysTests.heard(piano: 0.9)
+        for _ in 0..<Int(60 * (PianoKeys.enterSeconds + 4 * PianoKeys.fadeSeconds)) {
+            _ = director.step(features: piano, occupancy: nil, dt: 1 / 60, base: TuningValues())
+        }
+        var both = piano
+        both.synth = features.synth
+        #expect(director.ownNote(both) == 0)
+        #expect(director.ownNote(.untapped) == nil)
+    }
+
     /// A nova is the shape's own motion, never an event's (rule 3): on hard techno a held nova
     /// bursts on kicks, and the director's bursts, comets and shocks are the same as under a
     /// held sphere.

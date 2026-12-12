@@ -32,6 +32,7 @@ extension Director {
         colorist.restart()
         piano.restart()
         leadVoice.restart()
+        leadChannels.restart()
         if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
     }
 

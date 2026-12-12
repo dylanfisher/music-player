@@ -38,6 +38,10 @@ package struct FormBody {
         /// parts a few at a time.
         package var apart: Float = 0
         package var parts: Float = 2
+        /// How far a lead voice holds the aim (`LeadChannels`), 0 to 1: a view from inside
+        /// the flock, which the drift doesn't move, turns to the lead's aim by
+        /// `insideLook` of it.
+        package var held: Float = 0
         /// The plane the parts lie in: two ways square to each other.
         package var way = SIMD3<Float>(1, 0, 0)
         var across = SIMD3<Float>(0, 1, 0)
@@ -77,6 +81,7 @@ package struct FormBody {
             shown.nearer += (target.nearer - shown.nearer) * showing
             shown.softness += (target.softness - shown.softness) * showing
             shown.hardness += (target.hardness - shown.hardness) * showing
+            shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
             FormBody.ease(&shown, toward: target, by: showing)
             return shown
         }
@@ -87,6 +92,9 @@ package struct FormBody {
     /// stays whole at 0.4 of the half width, and 0.2 of the half height up or down leaves a
     /// tenth of its radius past the top or bottom.
     package static let reach = SIMD2<Float>(0.4, 0.2)
+    /// The share of a lead's aim a view from inside the flock takes, as a turn of the camera's
+    /// look: the drift doesn't move such a view, so the lead's aim would show nowhere.
+    package static let insideLook: Float = 0.5
     /// The drift's periods, in seconds, across and up, drawn once a track: two slow waves that
     /// don't repeat together, so the center is passed through, not rested in.
     static let periods: ClosedRange<Float> = 40...75

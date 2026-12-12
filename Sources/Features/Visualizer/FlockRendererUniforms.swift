@@ -182,11 +182,13 @@ extension FlockRenderer {
         cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
         // The camera's own matrix, which the shading's and the glints' ways read, and the
         // frame's, shifted by the aim as far as the camera is outside the flock, so a view
-        // from inside isn't pushed sideways.
+        // from inside isn't pushed sideways by the drift.
         let unaimed = camera.viewProjection(
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))
-        let aim = shownBody.aim * outside + (direction?.compressionAim ?? .zero)
+        // A lead voice's aim turns a view from inside by part of it (`FormBody.insideLook`).
+        let aimed = outside + (1 - outside) * shownBody.held * FormBody.insideLook
+        let aim = shownBody.aim * aimed + (direction?.compressionAim ?? .zero)
         let viewProjection = Self.aimed(unaimed, at: aim)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0

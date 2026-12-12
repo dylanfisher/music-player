@@ -53,7 +53,9 @@ extension Director {
                 arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
                 barBegan: began && clock.beats % Self.barBeats == 0,
                 sectionStart: sectionStarts(entered: section, began: began),
-                note: shapeNote(features),
+                // The shape's lead's note while a voice takes the shape, else the director's own.
+                note: (leadChannels.shape.pull > 0 ? shapeNote(features) : nil)
+                    ?? ownNote(features),
                 // The old wait a beat while no lead takes the shape, so a Lead voice of 0 is
                 // the old cymatics.
                 noteFast: leadChannels.shape.fast || leadChannels.shape.pull == 0,
@@ -62,8 +64,27 @@ extension Director {
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body
-        direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
+        // The ambience's give keeps the drift off a sparse calm frame; the lead's aim is the
+        // music's and stays.
         direction.body.aim *= direction.ambience.aim
+        direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
+        direction.body.held = leadChannels.place.pull
         mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
+    }
+
+    /// The pitch class cymatics shows with no voice taking the shape (rule 12): the newest
+    /// struck note while the piano's glints are in, the synth motif's while it is clear, the
+    /// melody's last; nil with none of them clear. The octave isn't used: the twelve modes are
+    /// indexed by the class alone.
+    func ownNote(_ features: LiveFeatures) -> Int? {
+        guard features.isTapped else { return nil }
+        if piano.weight > PianoKeys.sure, features.notes[1] > 0 {
+            return PitchMap.pitchClass(of: features.notes[0])
+        }
+        let synth = features.synth
+        if synth.motifConfidence > Melody.clear {
+            return PitchMap.pitchClass(of: PitchMap.key(ofMotifFrequency: synth.motifFrequency))
+        }
+        return melody.confidence > Melody.clear ? melody.note : nil
     }
 }

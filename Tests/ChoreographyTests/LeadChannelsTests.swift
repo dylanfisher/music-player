@@ -73,17 +73,19 @@ import Testing
                 run.lean.append(direction.shapeOrganic.c.y)
                 run.ledLean.append(director.leadChannels.lean)
                 run.aim.append(direction.body.aim.x)
-                run.ledAim.append(director.leadChannels.aim.x * direction.ambience.aim)
+                run.ledAim.append(director.leadChannels.aim.x)
             })
         return run
     }
 
     /// Rule 13 on the shape and the place: while the melody leads them, the helix's cover
     /// leans to each note's end of its axis and the form's aim goes to the note's place, a
-    /// higher note higher and to the right, alike for two seeds, and neither wanders while a
-    /// note holds; once the melody goes they wander again. At a Lead voice of 0 the seeds
-    /// part. Fails without the lean's hold (`case .lean:` in `ShapeOrganic.aim`) or the aim's
-    /// (`direction.body.aim = leadChannels.place.mixed(…)` in `driveShapes`).
+    /// higher note higher and to the right, the track's lowest and highest notes
+    /// `placeReach` either side, alike for two seeds, and neither wanders while a note holds;
+    /// once the melody goes they wander again. At a Lead voice of 0 the seeds part. Fails
+    /// without the lean's hold (`case .lean:` in `ShapeOrganic.aim`), the aim's
+    /// (`direction.body.aim = leadChannels.place.mixed(…)` in `driveShapes`) or the track's
+    /// notes (`PitchMap.side(of: key)` for the side in `LeadChannels.side`).
     @Test func theShapeAndThePlaceFollowTheirLeadAlikeWithAnotherSeed() {
         let first = Self.run(seed: 3, strength: 1)
         let second = Self.run(seed: 11, strength: 1)
@@ -97,6 +99,10 @@ import Testing
                 #expect(abs(run.lean[end] - side) < 0.05, "note \(note): \(run.lean[end]), \(side)")
                 #expect(abs(run.aim[end] - run.ledAim[end]) < 0.03, "note \(note): \(run.aim[end])")
             }
+            // Once the lowest note (45) has sounded, the highest (84) takes the aim the place's
+            // reach to the right: a tenth of the frame's width from the middle.
+            let highest = run.aim[2 * perNote - 2]
+            #expect(abs(highest - LeadChannels.placeReach.x) < 0.03, "\(highest)")
             let lean = Self.correlation(led.map { run.lean[$0] }, led.map { run.ledLean[$0] })
             let aim = Self.correlation(led.map { run.aim[$0] }, led.map { run.ledAim[$0] })
             #expect(lean > 0.9 && aim > 0.9, "lean \(lean), aim \(aim)")
