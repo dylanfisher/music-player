@@ -20,8 +20,9 @@ extension FlockShaders {
         constant int allSteps = 1 << 30;
 
         // A particle's line, in pixels from the scene's top left: a still particle's tail is
-        // its head, the one pixel it lights. No light for one not drawn. A sprite's capsule
-        // (`spriteLine`) has the alpha `spriteAlpha`.
+        // its head, the one pixel it lights. No light for one not drawn. A particle's line
+        // has the alpha 1, a sprite's capsule (`spriteLine`) `spriteAlpha`, each plus the
+        // share of its light a hit adds (`accentShare`), under 1.
         struct TileLine {
             float2 tail;
             float2 head;
@@ -30,7 +31,7 @@ extension FlockShaders {
 
         constant half spriteAlpha = 2.0h;
 
-        static bool isSprite(TileLine line) { return line.color.w == spriteAlpha; }
+        static bool isSprite(TileLine line) { return line.color.w >= spriteAlpha; }
 
         // How far past its ends a line's pixels reach: a sprite's radius, from `range`'s
         // second, as the bits of a float.
@@ -166,7 +167,8 @@ extension FlockShaders {
             float2 hi = max(headPixel, tailPixel) + radius;
             if (hi.x < 0.0 || hi.y < 0.0 || lo.x > u.view.x || lo.y > u.view.y) return line;
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
-            line.color = half4(half3(float3(lights[id].rgb) * (u.look.x / area)), spriteAlpha);
+            line.color = half4(half3(float3(lights[id].rgb) * (u.look.x / area)),
+                               spriteAlpha + half(accentShare(lights[id].a, u)));
             // The quad's clip space has y up; the scene's rows run down.
             line.head = float2(headPixel.x, u.view.y - headPixel.y);
             line.tail = float2(tailPixel.x, u.view.y - tailPixel.y);
@@ -209,7 +211,7 @@ extension FlockShaders {
                     // the hardware's does.
                     int2 passed = centersPassed(line);
                     if (passed.y < passed.x) line.tail = line.head;
-                    line.color = half4(streak.color, 1.0h);
+                    line.color = half4(streak.color, half(1.0 + accentShare(lights[id].a, u)));
                     drawn = true;
                 }
             }
@@ -430,6 +432,9 @@ extension FlockShaders {
             float reach = radius / abs(axis.x);
             float invRadius2 = 1.0 / max(radius * radius, 1e-4);
             float3 color = float3(line.color.rgb) * rasterScale;
+            // The accent light into the fourth plane (`accentOf`).
+            float accent = (color.r + color.g + color.b) * (1.0 / 3.0)
+                * float(line.color.w - spriteAlpha);
             int from = int(ceil(lowest - 0.5)) + int(chunk & ~boundedChunk) * spriteChunk;
             int stop = (chunk & boundedChunk) != 0u ? from + spriteChunk : allSteps;
             for (int step = from; step < stop && float(step) + 0.5 <= highest; step++) {
@@ -457,13 +462,19 @@ extension FlockShaders {
                                               memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + at], add.b,
                                               memory_order_relaxed);
+                    if (accent > 0.0) {
+                        atomic_fetch_add_explicit(&light[3u * tileSide * tileSide + at],
+                                                  uint(accent * falloff + 0.5),
+                                                  memory_order_relaxed);
+                    }
                 }
             }
         }
 
         // A tile's lines from its list, their light added up in `light`: three planes of a
-        // tile's fixed-point counts, and with `dark` a fourth, the dark trails' darkness. A
-        // sprite's capsule is `radius` round its streak.
+        // tile's fixed-point counts, and a fourth, with `dark` the dark trails' darkness,
+        // without it the particles' accent light (`accentOf`). A sprite's capsule is `radius`
+        // round its streak.
         static void addTileLines(threadgroup atomic_uint *light, const device TileLine *lines,
                                  const device uint *list, uint from, uint end, float2 origin,
                                  uint lane, bool dark, float radius = 0.0) {
@@ -477,6 +488,9 @@ extension FlockShaders {
                 bool darkLine = dark && line.color.w < 0.0h;
                 uint3 add = uint3(float3(line.color.rgb) * rasterScale + 0.5);
                 uint darkness = uint(-float(line.color.w) * rasterScale + 0.5);
+                uint accent = dark ? 0u
+                    : uint((float(add.r) + float(add.g) + float(add.b)) * (1.0 / 3.0)
+                           * float(line.color.w - 1.0h) + 0.5);
                 float2 span = line.head - line.tail;
                 // The pixels whose centers the line passes along its longer axis, as the
                 // hardware lights them, those in this tile; a still line's one pixel.
@@ -509,12 +523,17 @@ extension FlockShaders {
                                               memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[2u * tileSide * tileSide + pixel], add.b,
                                               memory_order_relaxed);
+                    if (accent != 0u) {
+                        atomic_fetch_add_explicit(&light[3u * tileSide * tileSide + pixel],
+                                                  accent, memory_order_relaxed);
+                    }
                 }
             }
         }
 
         // One threadgroup a tile: its lines' pixels added up as fixed-point counts in
-        // threadgroup memory, then the tile written to `scene` once, every pixel of it.
+        // threadgroup memory, the light's three planes and the accent light's, then the tile
+        // written to `scene` once, every pixel of it, the accent light in its alpha.
         kernel void tileRaster(constant uint2 &range [[buffer(3)]],
                                const device TileLine *lines [[buffer(6)]],
                                const device uint *cursors [[buffer(7)]],
@@ -524,8 +543,8 @@ extension FlockShaders {
                                uint2 tile [[threadgroup_position_in_grid]],
                                uint2 tiles [[threadgroups_per_grid]],
                                uint lane [[thread_index_in_threadgroup]]) {
-            threadgroup atomic_uint light[3u * tileSide * tileSide];
-            for (uint index = lane; index < 3u * tileSide * tileSide; index += tileThreads) {
+            threadgroup atomic_uint light[4u * tileSide * tileSide];
+            for (uint index = lane; index < 4u * tileSide * tileSide; index += tileThreads) {
                 atomic_store_explicit(&light[index], 0u, memory_order_relaxed);
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -537,13 +556,15 @@ extension FlockShaders {
             for (uint pixel = lane; pixel < tileSide * tileSide; pixel += tileThreads) {
                 uint2 at = tile * tileSide + uint2(pixel % tileSide, pixel / tileSide);
                 if (any(at >= size)) continue;
-                float3 held = float3(
+                float4 held = float4(
                     atomic_load_explicit(&light[pixel], memory_order_relaxed),
                     atomic_load_explicit(&light[tileSide * tileSide + pixel],
                                          memory_order_relaxed),
                     atomic_load_explicit(&light[2u * tileSide * tileSide + pixel],
+                                         memory_order_relaxed),
+                    atomic_load_explicit(&light[3u * tileSide * tileSide + pixel],
                                          memory_order_relaxed));
-                scene.write(half4(half3(held * (1.0 / rasterScale)), 1.0h), at);
+                scene.write(half4(held * (1.0 / rasterScale)), at);
             }
         }
 

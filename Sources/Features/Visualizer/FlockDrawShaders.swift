@@ -5,9 +5,11 @@ import Choreography
 /// (ADR 0244).
 extension FlockShaders {
     static let drawing = """
+        // `accent`: the light a hit adds, `accentOf`'s, into the scene's alpha.
         struct DrawPoint {
             float4 position [[position]];
             half3 color;
+            half accent;
         };
 
         // Where a particle's streak starts: back along its velocity over the frames its streak
@@ -97,6 +99,7 @@ extension FlockShaders {
             float4 head;
             float4 tail;
             half3 color;
+            half accent;
             bool still;
             bool drawn;
         };
@@ -147,6 +150,7 @@ extension FlockShaders {
             out.tail = tail;
             out.color = half3(float3(lights[id].rgb)
                               * (u.look.x / pixelsLit(head, tail, out.still, u)));
+            out.accent = accentOf(out.color, lights[id].a, u);
             return out;
         }
 
@@ -164,6 +168,7 @@ extension FlockShaders {
                                      u);
             out.position = (corner & 1u) ? streak.tail : streak.head;
             out.color = streak.color;
+            out.accent = streak.accent;
             return out;
         }
 
@@ -255,6 +260,7 @@ extension FlockShaders {
             float length [[flat]];
             float invRadius2 [[flat]];
             half3 color [[flat]];
+            half accent [[flat]];
         };
 
         // A soft capsule over the particle's streak, drawn as an oriented 4-vertex quad
@@ -280,6 +286,7 @@ extension FlockShaders {
             out.length = 0.0;
             out.invRadius2 = 1.0;
             out.color = half3(0.0h);
+            out.accent = 0.0h;
             if (head.w < nearW || tail.w < nearW || all(lights[id].rgb == 0.0h)) {
                 // Behind the camera or dark: degenerate quad off the target, culled before rasterization.
                 out.position = float4(2.0, 2.0, 0.0, 1.0);
@@ -313,6 +320,7 @@ extension FlockShaders {
             // the two round ends together.
             float area = streak * 16.0 * radius / 15.0 + 1.0471976 * radius * radius;
             out.color = half3(float3(lights[id].rgb) * (u.look.x / area));
+            out.accent = accentOf(out.color, lights[id].a, u);
             return out;
         }
 
@@ -321,10 +329,12 @@ extension FlockShaders {
             float d2 = (dx * dx + in.local.y * in.local.y) * in.invRadius2;
             if (d2 >= 1.0) discard_fragment();
             float falloff = 1.0 - d2;
-            return half4(in.color * half(falloff * falloff), 1.0h);
+            return half4(in.color, in.accent) * half(falloff * falloff);
         }
 
-        fragment half4 drawFragment(DrawPoint in [[stage_in]]) { return half4(in.color, 1.0h); }
+        fragment half4 drawFragment(DrawPoint in [[stage_in]]) {
+            return half4(in.color, in.accent);
+        }
 
         // Scales what the scene holds by the blend color, which keeps a fading trail of the
         // frames before.
@@ -364,20 +374,93 @@ extension FlockShaders {
         // passes the headroom, so an HDR screen shows no slabs of white at its full headroom.
         static float rolledOff(float brightest, float knee, float headroom) {
             if (brightest <= knee) return brightest;
-            float room = max(min(headroom, knee + \(FlockRenderer.highlightRoom)) - knee, 1e-4);
+            float room = max(flockCap(knee, headroom) - knee, 1e-4);
             return knee + room * (1.0 - exp(-(brightest - knee) / room));
+        }
+
+        // `sampled`, the scene's light, and the orbs' light mapped to the display, at the
+        // headroom and knee in u.tone. `accentLight` is the part of `sampled`'s mean channel
+        // that hits added, `held` how far it is held to the flock's curve (`accentHeld`).
+        static float3 toneLight(float3 sampled, float accentLight, float held, float3 orbLight,
+                                constant FlockUniforms &u) {
+            float headroom = u.tone.x;
+            float knee = u.tone.y;
+            float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
+            // Clamped below half float's largest, so an overflowed pixel maps to the headroom
+            // instead of NaN.
+            float3 light = clamp(sampled, 0.0, 60000.0);
+            // The accents' share of the light, `split` of it on their own curve.
+            float split = 1.0 - sdr;
+            float3 accent = float3(0.0);
+            if (split > 0.0) {
+                if (accentLight > 0.0) {
+                    float mean = (light.r + light.g + light.b) * (1.0 / 3.0);
+                    accent = light * (split * min(accentLight / max(mean, 1e-6), 1.0));
+                    light -= accent;
+                }
+                accent += orbLight * split;
+                orbLight *= 1.0 - split;
+            }
+            light += orbLight;
+            float brightest = max(light.r, max(light.g, light.b));
+            // On SDR screens (headroom near 1.0), smoothly lower base/mid exposure while letting
+            // bright highlights, hits and orbs keep full peak gain so they pop instead of
+            // clipping flat against the rest of the flock.
+            if (sdr > 0.0) {
+                float3 all = light + accent;
+                float lit = max(all.r, max(all.g, all.b));
+                if (lit > 0.0) {
+                    float peak = smoothstep(0.0, sdrPeakLight, lit);
+                    float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
+                    light *= gain;
+                    accent *= gain;
+                    brightest *= gain;
+                }
+            }
+            // Where bright pixels stack up, the white is taken out and the pixel run along a
+            // curve from violet to orange, so an overlap reads as color (ADR 0258). The
+            // accents stack with the flock's light here, and each keeps its share of the
+            // result.
+            bool accents = any(accent > 0.0);
+            float3 all = light;
+            float stacked = brightest;
+            if (accents) {
+                all += accent;
+                stacked = max(all.r, max(all.g, all.b));
+            }
+            if (u.tint.z > 0.0 && stacked > knee) {
+                float t = smoothstep(knee, knee + 1.0, stacked);
+                all -= min(all.r, min(all.g, all.b)) * (0.85 * u.tint.z * t);
+                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
+                float kept = max(all.r, max(all.g, all.b));
+                all = mix(all, ramp * kept, 0.4 * u.tint.z * t);
+                if (accents) {
+                    float share = (accent.r + accent.g + accent.b)
+                        / (light.r + light.g + light.b + accent.r + accent.g + accent.b);
+                    accent = all * share;
+                    light = all * (1.0 - share);
+                } else {
+                    light = all;
+                }
+                brightest = max(light.r, max(light.g, light.b));
+            }
+            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            if (accents) light = accented(light, accent, knee, headroom, u.raster.z, held);
+            return light;
         }
 
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
-        // channel so a highlight keeps its hue.
+        // channel so a highlight keeps its hue. On an HDR screen the accents, the light hits
+        // add (the scene's alpha) and the orbs', go on a curve of their own (`accented`); on
+        // an SDR one they go with the flock's, the split fading in across sdrHeadroomEnd.
         fragment float4 toneFragment(ScreenPoint in [[stage_in]],
                                      texture2d<float, access::sample> scene [[texture(0)]],
                                      texture2d<float, access::sample> trail [[texture(1)]],
                                      constant FlockUniforms &u [[buffer(0)]],
                                      constant Orb *orbs [[buffer(1)]],
-                                     texture2d<float, access::read> tiled [[texture(2)]],
+                                     texture2d<float, access::sample> tiled [[texture(2)]],
                                      const device uint *trails [[buffer(3)]],
                                      device atomic_uint *whites [[buffer(4)]],
                                      constant float *reaches [[buffer(5)]]) {
@@ -435,17 +518,22 @@ extension FlockShaders {
             // repeat the edge's pixels across the picture.
             float2 size = float2(scene.get_width(), scene.get_height());
             float3 sampled = float3(0.0);
+            float accentLight = 0.0;
             if (u.raster.x > 0.5) {
                 // The lines drawn in tiles, 1:1 with the target and never bent, since the lens
                 // is off whenever they are.
-                sampled = tiled.read(uint2(pixel)).rgb;
+                float4 lines = tiled.read(uint2(pixel));
+                sampled = lines.rgb;
+                accentLight = lines.a;
             }
             // The slow trails' light, and the darkness the dark ones cut out of the picture.
             float4 trailed = float4(0.0);
             if (all(at >= 0.0) && all(at <= size)) {
                 if (u.raster.y > 0.5) {
-                    sampled += u.draw.z > 0.5 ? scene.sample(sharpSampler, at).rgb
-                                              : scene.sample(sceneSampler, at).rgb;
+                    float4 drawn = u.draw.z > 0.5 ? scene.sample(sharpSampler, at)
+                                                  : scene.sample(sceneSampler, at);
+                    sampled += drawn.rgb;
+                    accentLight += drawn.a;
                 }
                 if (u.trail.w > 0.5 && u.raster.w > 0.5) {
                     // The trails drawn in tiles, faded there.
@@ -471,33 +559,14 @@ extension FlockShaders {
             }
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
-            // Clamped below half float's largest, so an overflowed pixel maps to the headroom
-            // instead of NaN.
-            float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
-            float headroom = u.tone.x;
-            float knee = u.tone.y;
-            float brightest = max(light.r, max(light.g, light.b));
-            // On SDR screens (headroom near 1.0), smoothly lower base/mid exposure while letting
-            // bright highlights, hits and orbs keep full peak gain so they pop instead of
-            // clipping flat against the rest of the flock.
-            float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
-            if (sdr > 0.0 && brightest > 0.0) {
-                float peak = smoothstep(0.0, sdrPeakLight, brightest);
-                float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
-                light *= gain;
-                brightest *= gain;
+            // Where accent light lies, how far the area around it holds it to the flock's curve.
+            float held = 0.0;
+            if (u.tone.x > 1.0 && accentLight > 0.0) {
+                held = accentHeld(accentLight, pixel, at, scene, tiled, u);
             }
-            // Where bright pixels stack up, the white is taken out and the pixel run along a
-            // curve from violet to orange, so an overlap reads as color (ADR 0258).
-            if (u.tint.z > 0.0 && brightest > knee) {
-                float t = smoothstep(knee, knee + 1.0, brightest);
-                light -= min(light.r, min(light.g, light.b)) * (0.85 * u.tint.z * t);
-                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
-                float kept = max(light.r, max(light.g, light.b));
-                light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
-                brightest = max(light.r, max(light.g, light.b));
-            }
-            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            // As the scene's light, brought down by the ceiling and the dark trails.
+            accentLight *= u.ceiling.y * (1.0 - min(trailed.w, 1.0));
+            float3 light = toneLight(sampled, accentLight, held, orbLight, u);
             // One pixel in whiteStride a side counted, into whiteSlots counters each, and of
             // those one in focusStride a side its luminance into the frame cell it lies in, over
             // focusCopies counters, for the focus figure.

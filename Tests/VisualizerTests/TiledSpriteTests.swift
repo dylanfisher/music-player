@@ -162,4 +162,40 @@ import Testing
         #expect(worst < 0.02, "worst pixel \(worst) of the brighter of it and the frame's")
         #expect(abs(tiled.total / drawn.total - 1) < 0.001, "\(tiled.total) against \(drawn.total)")
     }
+
+    /// Both paths, lines and sprites, carry a hit's light into the scene's alpha alike: with
+    /// every particle struck as hard as a hit goes, each pixel's alpha is the hit's share of
+    /// its light, 3 of 4 at a hit's light of 3, in the tiles as by the hardware.
+    @Test(arguments: [nil, Self.radius]) func bothPathsCarryAHitsLightInTheAlpha(sprite: Float?)
+        throws
+    {
+        let harness = try TileHarness(width: 256, height: 128)
+        let streaks: [(from: SIMD2<Float>, to: SIMD2<Float>)] = [
+            (SIMD2(10.3, 20.6), SIMD2(60.2, 22.1)), (SIMD2(200.7, 10.4), SIMD2(190.1, 70.3)),
+            (SIMD2(60.5, 120.2), SIMD2(110.4, 40.7)), (SIMD2(80.2, 60.4), SIMD2(80.2, 60.4)),
+            (SIMD2(30.5, 30.5), SIMD2(60.5, 30.5)),
+        ]
+        let share = Float(Tune.hitLight.defaultValue) / (1 + Float(Tune.hitLight.defaultValue))
+        let tiled = try harness.run(.particles, lines: streaks, dt: 1, sprite: sprite)
+        let drawn = try harness.drawn(lines: streaks, dt: 1, sprite: sprite)
+        var accent: (tiled: Float, drawn: Float) = (0, 0)
+        for pixel in 0..<256 * 128 {
+            // The harness clears the hardware's target to an alpha of 1, the scene to 0.
+            for (pixels, cleared, name) in [
+                (tiled.pixels, 0, "tiles"), (drawn.pixels, 1, "hardware"),
+            ] {
+                let light = pixels[4 * pixel]
+                let alpha = pixels[4 * pixel + 3] - Float(cleared)
+                #expect(
+                    abs(alpha - share * light) <= 0.01 * light + 1e-3,
+                    "\(name) pixel \(pixel): \(alpha) for \(light)")
+            }
+            accent.tiled += tiled.pixels[4 * pixel + 3]
+            accent.drawn += drawn.pixels[4 * pixel + 3] - 1
+        }
+        #expect(accent.drawn > 0)
+        // The hardware's alpha past 1 is rounded to a half's step there, so only the tiles'
+        // sum is held close.
+        #expect(abs(accent.tiled / (share * tiled.total) - 1) < 0.01, "\(accent)")
+    }
 }

@@ -24,6 +24,15 @@ extension FlockRenderer {
     /// headroom holds bright accents and no slabs of white.
     static let highlightRoom: Float = 2
 
+    /// How far under its peak an accent's light (a hit's, the orbs') starts to roll off on an
+    /// HDR screen (99t6): below it an accent is drawn as bright as it is.
+    static let accentShoulder: Float = 0.5
+    /// How far from a pixel, as a share of the frame's height, the last pass looks for other
+    /// accent light, and over what share of the pixel's own there, on average, it holds the
+    /// pixel's accent to the flock's curve (99t6): an accent wider than this is an area.
+    static let accentReach: Float = 0.02
+    static let accentHeld: ClosedRange<Float> = 0.3...0.6
+
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
 
@@ -358,6 +367,8 @@ extension FlockRenderer {
         Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
         uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
+        // A limit of the screen, not a look: the director leaves it where the panel has it.
+        uniforms.raster.z = base.float(.accentMargin)
         return uniforms
     }
 

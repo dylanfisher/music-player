@@ -255,4 +255,250 @@ import Testing
             #expect(out[4] <= cap + 1e-4 && out[4] > cap - 0.01, "\(out[4]) against \(cap)")
         }
     }
+
+    /// A pixel for `toneLight`: the scene's light, the part of its mean channel hits added,
+    /// the orbs' light and how far the accent is held to the flock's curve.
+    struct Toned {
+        var sampled: SIMD3<Float>
+        var accent: Float = 0
+        var orbs: SIMD3<Float> = .zero
+        var held: Float = 0
+    }
+
+    /// The tone pass before the HDR accents (99t6): the orbs' light added to the scene's
+    /// before one curve, kept here to hold the new one to it at headroom 1.
+    static let oldTone = """
+        static float3 oldToneLight(float3 sampled, float3 orbLight, constant FlockUniforms &u) {
+            float3 light = clamp(sampled, 0.0, 60000.0) + orbLight;
+            float headroom = u.tone.x;
+            float knee = u.tone.y;
+            float brightest = max(light.r, max(light.g, light.b));
+            float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
+            if (sdr > 0.0 && brightest > 0.0) {
+                float peak = smoothstep(0.0, sdrPeakLight, brightest);
+                float gain = mix(1.0, mix(sdrExposureFloor, 1.0, peak), sdr);
+                light *= gain;
+                brightest *= gain;
+            }
+            if (u.tint.z > 0.0 && brightest > knee) {
+                float t = smoothstep(knee, knee + 1.0, brightest);
+                light -= min(light.r, min(light.g, light.b)) * (0.85 * u.tint.z * t);
+                float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
+                float kept = max(light.r, max(light.g, light.b));
+                light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
+                brightest = max(light.r, max(light.g, light.b));
+            }
+            if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
+            return light;
+        }
+
+        kernel void probeTone(constant float4 *in [[buffer(0)]],
+                              constant FlockUniforms &u [[buffer(1)]],
+                              device float4 *out [[buffer(2)]],
+                              uint id [[thread_position_in_grid]]) {
+            float4 scene = in[2u * id];
+            float4 orbs = in[2u * id + 1u];
+            out[2u * id] = float4(toneLight(scene.xyz, scene.w, orbs.w, orbs.xyz, u), 0.0);
+            out[2u * id + 1u] = float4(oldToneLight(scene.xyz, orbs.xyz, u), 0.0);
+        }
+        """
+
+    /// Each pixel through `toneLight` at `headroom`, with the panel's knee and accent margin
+    /// and the tint at `tint`, and through the old tone pass: (new, old).
+    static func toned(
+        _ pixels: [Toned], headroom: Float, tint: Float = 0,
+        margin: Float = Float(Tune.accentMargin.defaultValue)
+    ) throws -> [(new: SIMD3<Float>, old: SIMD3<Float>)] {
+        let device = try FlockRenderer.systemDevice()
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        let library = try device.makeLibrary(
+            source: FlockShaders.source + oldTone, options: options)
+        let pipeline = try device.makeComputePipelineState(
+            function: FlockRenderer.function("probeTone", in: library))
+        var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
+            FlockRendererTests.quiet, dt: 0, headroom: headroom, width: 64, height: 64)
+        uniforms.tone = SIMD4(
+            headroom, FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.defaultValue)),
+            1, 1)
+        uniforms.tint.z = tint
+        uniforms.raster.z = margin
+        let values = pixels.flatMap {
+            [SIMD4($0.sampled, $0.accent), SIMD4($0.orbs, $0.held)]
+        }
+        let input = try #require(
+            device.makeBuffer(
+                bytes: values, length: values.count * MemoryLayout<SIMD4<Float>>.stride,
+                options: .storageModeShared))
+        let output = try #require(
+            device.makeBuffer(
+                length: values.count * MemoryLayout<SIMD4<Float>>.stride,
+                options: .storageModeShared))
+        let queue = try #require(device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setBuffer(input, offset: 0, index: 0)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 1)
+        encoder.setBuffer(output, offset: 0, index: 2)
+        encoder.dispatchThreads(
+            MTLSize(width: pixels.count, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let out = output.contents().bindMemory(to: SIMD4<Float>.self, capacity: values.count)
+        return (0..<pixels.count).map {
+            let new = out[2 * $0]
+            let old = out[2 * $0 + 1]
+            return (SIMD3(new.x, new.y, new.z), SIMD3(old.x, old.y, old.z))
+        }
+    }
+
+    /// Pixels at every level from dark to past the cap, white and colored, with no accent,
+    /// some and all of their light an accent, with orbs and without, held and not.
+    static var everyPixel: [Toned] {
+        var pixels: [Toned] = []
+        for level: Float in [0, 0.2, 0.6, 0.95, 1.5, 3, 8, 40, 1e5] {
+            for hue in [SIMD3<Float>(1, 1, 1), SIMD3(1, 0.4, 0.1), SIMD3(0.2, 0.5, 1)] {
+                let sampled = hue * level
+                let mean = (sampled.x + sampled.y + sampled.z) / 3
+                for accent in [0, 0.5 * mean, mean] {
+                    for orbs in [SIMD3<Float>.zero, SIMD3(2.5, 1.2, 0.4)] {
+                        for held: Float in [0, 1] {
+                            pixels.append(
+                                Toned(sampled: sampled, accent: accent, orbs: orbs, held: held))
+                        }
+                    }
+                }
+            }
+        }
+        return pixels
+    }
+
+    /// On an SDR screen the accents go with the flock's light, as before 99t6: at headroom 1
+    /// every pixel is what the old tone pass made of it, to the bit, with the tint and without.
+    @Test func theAccentsChangeNothingAtHeadroomOne() throws {
+        for tint: Float in [0, 1] {
+            for (index, pixel) in try Self.toned(Self.everyPixel, headroom: 1, tint: tint)
+                .enumerated()
+            {
+                #expect(pixel.new == pixel.old, "\(Self.everyPixel[index]) tint \(tint)")
+            }
+        }
+    }
+
+    /// On an HDR screen the hits' and the orbs' light passes the flock's cap, the knee plus
+    /// `highlightRoom`, where the flock's never does, and comes back to it where it lights a
+    /// whole area (`held`).
+    @Test func theAccentsPassTheFlocksCap() throws {
+        for headroom: Float in [3.2, 8] {
+            let cap = 1 + FlockRenderer.highlightRoom
+            let mass = Toned(sampled: SIMD3(repeating: 1e4))
+            // A dense pixel a hit lit: four times the light, three quarters of it the hit's.
+            let hit = Toned(sampled: SIMD3(repeating: 8), accent: 6)
+            let orb = Toned(sampled: .zero, orbs: SIMD3(repeating: 6))
+            var held = hit
+            held.held = 1
+            let out = try Self.toned([mass, hit, orb, held], headroom: headroom).map {
+                $0.new.max()
+            }
+            #expect(out[0] <= cap, "the mass at \(headroom): \(out[0])")
+            #expect(out[1] > cap + 0.02, "a hit at \(headroom): \(out[1])")
+            #expect(out[2] > cap + 0.02, "an orb at \(headroom): \(out[2])")
+            #expect(out[3] <= cap + 1e-4, "a held hit at \(headroom): \(out[3])")
+        }
+    }
+
+    /// A flock stepped a second on a loud signal, then every `every`th particle hit as hard as
+    /// a hit goes (none for 0), then a frame drawn at `headroom`, and with `second` also by the
+    /// second tone: each frame's brightest value and the share of its lit pixels (over 0.1)
+    /// past the flock's cap.
+    /// `dense` draws four times the particles into a quarter of the pixels, several a pixel
+    /// where the flock is, as 2 million are at full size; otherwise a pixel holds one or none.
+    static func struck(every: Int, headroom: Float, second: Float? = nil, dense: Bool = false)
+        throws -> [(brightest: Float, past: Float)]
+    {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: dense ? 262_144 : 65536)
+        renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
+        // The strongest hit the panel allows, so a few struck particles reach well into the
+        // 0.1 of room past the flock's cap at headroom 3.2 whatever the frame's spread.
+        renderer.tuning[.hitLight] = Tune.hitLight.range.upperBound
+        let (width, height) = dense ? (240, 160) : (480, 320)
+        let target = try renderer.makeTarget(width: width, height: height)
+        let steps = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<60 {
+            renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
+        }
+        // The hit is the lights' alpha, which the next step fades from.
+        let count = renderer.lights.length / MemoryLayout<SIMD4<UInt16>>.stride
+        let hits = (0..<count).map {
+            SIMD4<UInt16>(0, 0, 0, every > 0 && $0 % every == 0 ? 0x3C00 : 0)
+        }
+        let shared = try #require(
+            renderer.device.makeBuffer(
+                bytes: hits, length: renderer.lights.length, options: .storageModeShared))
+        let blit = try #require(steps.makeBlitCommandEncoder())
+        blit.copy(
+            from: shared, sourceOffset: 0, to: renderer.lights, destinationOffset: 0,
+            size: renderer.lights.length)
+        blit.endEncoding()
+        let other = try second.map { (try renderer.makeTarget(width: width, height: height), $0) }
+        renderer.secondTone = other
+        renderer.encodeFrame(
+            into: target, features: FlockRendererTests.loud, dt: 1.0 / 60, headroom: headroom,
+            on: steps)
+        steps.commit()
+        steps.waitUntilCompleted()
+        let cap = 1 + FlockRenderer.highlightRoom
+        return try ([target] + (other.map { [$0.0] } ?? [])).map {
+            let pixels = try renderer.pixels(of: $0)
+            let values = stride(from: 0, to: pixels.count, by: 4).map {
+                max(pixels[$0], pixels[$0 + 1], pixels[$0 + 2])
+            }
+            return (
+                values.max() ?? .nan,
+                Float(values.filter { $0 > cap + 0.01 }.count)
+                    / Float(max(values.filter { $0 > 0.1 }.count, 1))
+            )
+        }
+    }
+
+    /// Drawn: a few struck particles' pixels pass the flock's cap at headroom 3.2 and 8, from
+    /// the lines' tiles through the scene's alpha to the last pass, where the unstruck flock's
+    /// don't; a hit across the whole of a dense flock passes it in under a fifth of the flock's
+    /// pixels, at its rims and between its clumps, where without the hold (`accentHeld`) nearly
+    /// all of them do; and the second tone splits the accents at its own headroom, the
+    /// screen's at 1.
+    @Test func aHitsLightPassesTheFlocksCapWhereItIsSmall() throws {
+        let cap = 1 + FlockRenderer.highlightRoom
+        for headroom: Float in [3.2, 8] {
+            let unstruck = try Self.struck(every: 0, headroom: headroom)[0]
+            let few = try Self.struck(every: 64, headroom: headroom)[0]
+            let all = try Self.struck(every: 1, headroom: headroom, dense: true)[0]
+            #expect(unstruck.brightest <= cap, "unstruck at \(headroom): \(unstruck)")
+            #expect(few.brightest > cap + 0.02, "a few struck at \(headroom): \(few)")
+            #expect(all.past < 0.2, "all struck at \(headroom): \(all)")
+        }
+        let frames = try Self.struck(every: 64, headroom: 1, second: 8)
+        #expect(frames[0].brightest <= 1, "the screen's: \(frames[0])")
+        #expect(frames[1].brightest > cap + 0.02, "the second tone's: \(frames[1])")
+    }
+
+    /// No pixel passes the headroom, with the panel's margin and with none, but by a float's
+    /// rounding in the flock's roll-off, which the half-float target takes off.
+    @Test func theAccentsNeverPassTheHeadroom() throws {
+        for headroom: Float in [1.5, 3.2, 8] {
+            for margin: Float in [0, Float(Tune.accentMargin.defaultValue)] {
+                let out = try Self.toned(
+                    Self.everyPixel, headroom: headroom, tint: 1, margin: margin)
+                let brightest = out.map { $0.new.max() }.max() ?? .nan
+                #expect(
+                    brightest <= headroom * (1 + 1e-6),
+                    "\(brightest) at \(headroom), margin \(margin)")
+            }
+        }
+    }
 }

@@ -101,8 +101,8 @@ struct FlockUniforms {
     /// worked out once a frame rather than at each particle (`FlockRenderer.bankWays`).
     var bankWays: (SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>)
     /// x: 1 when the lines were drawn in tiles (ADR 0251), which the last pass reads; y: 1 when
-    /// the scene's texture holds a picture to add, z: unused, w: 1 when the slow trails' tiles
-    /// were added to.
+    /// the scene's texture holds a picture to add, z: the accents' margin under the headroom
+    /// (99t6, `Tune.accentMargin`), w: 1 when the slow trails' tiles were added to.
     var raster: SIMD4<Float> = .zero
     /// The ceiling on white (ADR 0252): x what the slow trails' light is multiplied by, y what
     /// the picture's is, z 1 when the last pass counts the frame's white, w the share of the

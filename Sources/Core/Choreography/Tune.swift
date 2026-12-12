@@ -59,7 +59,7 @@ package enum Tune: String, CaseIterable {
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView
     // The scene and the tone curve.
-    case sceneMegapixels, knee, whiteCeiling
+    case sceneMegapixels, knee, whiteCeiling, accentMargin
 
     /// The panel's sections, in order.
     package enum Group: String, CaseIterable {
@@ -460,6 +460,7 @@ package enum Tune: String, CaseIterable {
         // Below the headroom by this share, light passes unchanged, up to SDR white at most.
         case .knee: Self.number("Tone curve knee", .scene, 0.3...0.95, 0.691)
         case .whiteCeiling: Self.number("White ceiling", .scene, 0.02...1, 0.10)
+        case .accentMargin: Self.number("Accent margin", .scene, 0...4, 0.1)
         }
     }
 }

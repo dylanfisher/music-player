@@ -926,7 +926,7 @@ enum FlockShaders {
             if (boltFlash > 0.0) light = boltLight(light, brightest, boltFlash, u);
             lights[id] = half4(half3(light), half(struck));
         }
-        """ + drawing + ParticleSort.source + GridSplat.source
+        """ + accents + drawing + ParticleSort.source + GridSplat.source
 
     /// `source` and the lines' tiles, compiled where the GPU draws them; if they fail to
     /// compile, `source` alone is, and the lines are drawn as lines (ADR 0251).

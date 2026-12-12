@@ -561,6 +561,11 @@ extension Tune {
             "The most of the frame that may be near white. Past it the slow trails' light, "
                 + "then the whole picture's, comes down slowly until it's under; 1 for no "
                 + "ceiling."
+        case .accentMargin:
+            "On an HDR screen, how far under the screen's headroom the hits' and the orbs' "
+                + "light may reach: their peak is the headroom less this, never under the "
+                + "flock's own peak, two over the knee, and never past the headroom. Where a "
+                + "hit lights a wide area it keeps the flock's peak. No effect on an SDR screen."
         }
     }
 }
