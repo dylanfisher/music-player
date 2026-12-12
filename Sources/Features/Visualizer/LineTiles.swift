@@ -190,8 +190,10 @@ final class LineTiles {
     typealias Stage = (String, (MTLCommandBuffer) -> Void) -> Void
 
     /// Encodes `count` lines of the particles, with `uniforms`, for a `width` by `height`
-    /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`; the
-    /// trails', the trailing share from `range`'s first particle, into `trails`. The four
+    /// scene: the particles' into `scene`, made when the size changes, which stays in `scene`,
+    /// those whose identity is under `range`'s first as sprites of the radius whose float bits
+    /// are its second; the trails', the trailing share from `range`'s first particle, into
+    /// `trails`. The four
     /// kernels share one encoder on `commands`, or with `stages` each goes through it, named
     /// "bin", "scan", "list" and "raster". False when the GPU couldn't make what it needs.
     func encode(

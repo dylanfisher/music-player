@@ -578,20 +578,27 @@ final class FlockRenderer {
             ? particleCount : Int((min(max(takeover, 0), 1) * Float(particleCount)).rounded())
         let lineCount = particleCount - spriteCount
         let lines = lineCount > 0
+        let spriteRadius = Self.spriteRadius(
+            width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
+            takeover: takeover, sprites: sprites)
+        // The tiles draw the sprites too, as capsules: drawn in the identities' order, which
+        // the sort scatters over the screen, 2M of them took the hardware 13 to 15 ms a frame
+        // (ADR 0251).
         var tiled: MTLTexture?
-        if lines, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
+        if lines || spriteCount > 0, let lineTiles, canRaster(uniforms), !tuning.isOn(.trails) {
             var lineUniforms = uniforms
             if lineTiles.encode(
                 on: commands, uniforms: &lineUniforms,
                 particles: (positions, velocities, previous, lights), slots: slots,
                 identities: identities, count: particleCount, width: scene.width,
                 height: scene.height,
-                range: SIMD2(UInt32(spriteCount), 0), stages: tileStages("particles", commands))
+                range: SIMD2(UInt32(spriteCount), spriteRadius.bitPattern),
+                stages: tileStages("particles", commands))
             {
                 tiled = lineTiles.scene
             }
         }
-        let drawsScene = held > 0 || spriteCount > 0 || lines && tiled == nil
+        let drawsScene = held > 0 || tiled == nil && (spriteCount > 0 || lines)
         uniforms.raster.x = tiled == nil ? 0 : 1
         uniforms.raster.y = drawsScene ? 1 : 0
         scenePass.colorAttachments[0].texture = scene
@@ -613,11 +620,9 @@ final class FlockRenderer {
                 encoder.setVertexBuffer(previous, offset: 0, index: 4)
                 encoder.setVertexBuffer(lights, offset: 0, index: 5)
                 encoder.setVertexBuffer(slots, offset: 0, index: ParticleSort.slotsIndex)
-                if spriteCount > 0 {
+                if spriteCount > 0 && tiled == nil {
                     var spriteUniforms = uniforms
-                    spriteUniforms.draw.y = Self.spriteRadius(
-                        width: uniforms.draw.y, takeoverWidth: tuning.float(.takeoverSprites),
-                        takeover: takeover, sprites: sprites)
+                    spriteUniforms.draw.y = spriteRadius
                     encoder.setRenderPipelineState(spritePipeline)
                     encoder.setVertexBytes(
                         &spriteUniforms, length: MemoryLayout<FlockUniforms>.stride, index: 2)
@@ -937,11 +942,10 @@ final class FlockRenderer {
             && uniforms.lens.x == 0 && uniforms.lens.z == 0
     }
 
-    /// Whether a frame with `uniforms` draws by the slots: sprites, a takeover's morph, or lines
-    /// and trails drawn as lines. A frame this misses writes them in a pass of its own.
+    /// Whether a frame with `uniforms` draws by the slots: lines, sprites and trails drawn by
+    /// the hardware, not the tiles. A frame this misses writes them in a pass of its own.
     func drawsBySlot(_ uniforms: FlockUniforms) -> Bool {
-        tuning.choice(.streaks, as: StreakMode.self) == .sprites || uniforms.axis.w > 0
-            || !canRaster(uniforms) || tuning.isOn(.trails)
+        !canRaster(uniforms) || tuning.isOn(.trails)
     }
 
     /// A private buffer of `length` bytes, zeroed on the GPU before the next frame's work.
