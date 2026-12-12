@@ -83,12 +83,16 @@ enum MusicReport {
         var text = "### Rhythm against `BeatGrid` and the deep map's bars\n\n"
         text +=
             "Beats hit: their beats within \(Int(MusicComparison.beatTolerance * 1000)) ms of "
-            + "the deep map's grid (halved for a ratio of 2); lag: the median of theirs less "
-            + "the nearest of ours. Bars on a beat: their bars' starts "
-            + "on a beat of that grid; downbeat: of those, on its downbeat; offset: the beat of "
-            + "our bar most of theirs start on.\n\n"
+            + "the deep map's grid (halved for a ratio of 2); chance: the share beats falling "
+            + "anywhere would hit, the tolerance either side over our beat. At a ratio of 1/2 "
+            + "their beats fall on every other of ours, so a hit shows only that the beats "
+            + "line up, not which of ours is theirs. Lag: the median of theirs less the "
+            + "nearest of ours. Bars on a beat: their bars' starts on a beat of that grid; "
+            + "downbeat: of those, the share on its downbeat, so it counts only the starts on "
+            + "a beat; its chance is one over the beats in our bar. Offset: the beat of our bar "
+            + "most of theirs start on.\n\n"
         text += header(
-            "track|BeatGrid BPM|deep BPM|their BPM|ratio|beats hit|lag ms|bar ratio|bars on beat|downbeat|offset"
+            "track|BeatGrid BPM|deep BPM|their BPM|ratio|beats hit|chance|lag ms|bar ratio|bars on beat|downbeat|chance|offset"
         )
         func ratio(_ value: Double?) -> String {
             value.map { MusicComparison.ratioName($0) ?? String(format: "%.2f", $0) } ?? "–"
@@ -96,10 +100,10 @@ enum MusicReport {
         for c in comparisons {
             text += line([
                 c.id, bpm(c.ourBPM), bpm(c.deepBPM), bpm(c.theirBPM), ratio(c.ratio),
-                percent(c.beatHits),
+                percent(c.beatHits), percent(c.beatChance),
                 c.beatOffset.map { String(format: "%+.0f", $0 * 1000) } ?? "–",
                 ratio(c.barRatio), percent(c.barsOnBeat), percent(c.downbeatAgreement),
-                c.commonOffset.map(String.init) ?? "–",
+                percent(c.downbeatChance), c.commonOffset.map(String.init) ?? "–",
             ])
         }
         func list(_ ids: [String]) -> String {
@@ -120,14 +124,23 @@ enum MusicReport {
             + "bars, 2 s without. The marks are ideas, not ground truth: the counts say how "
             + "many marks each source has a boundary near, not which is right. In brackets, "
             + "the share of the track within a bar of that source's boundaries: the share of "
-            + "marks it would have near by chance.\n\n"
+            + "marks it would have near by chance. Theirs near ours and ours near theirs have, "
+            + "in brackets, the count boundaries falling anywhere would reach: the count times "
+            + "the share of the track within a bar of the other source's.\n\n"
         text += header(
             "track|bar s|theirs|deep map's|theirs near ours|ours near theirs|marks|near theirs|near ours"
         )
         for c in comparisons {
             text += line([
                 c.id, String(format: "%.2f", c.barSeconds), "\(c.theirBoundaries.count)",
-                "\(c.ourBoundaries.count)", "\(c.theirsHit)", "\(c.oursHit)", "\(c.marks)",
+                "\(c.ourBoundaries.count)",
+                String(
+                    format: "%d (%.1f)", c.theirsHit,
+                    Double(c.theirBoundaries.count) * c.chanceNearOurs),
+                String(
+                    format: "%d (%.1f)", c.oursHit,
+                    Double(c.ourBoundaries.count) * c.chanceNearTheirs),
+                "\(c.marks)",
                 "\(c.marksNearTheirs) (\(percent(c.chanceNearTheirs)))",
                 "\(c.marksNearOurs) (\(percent(c.chanceNearOurs)))",
             ])
@@ -140,13 +153,20 @@ enum MusicReport {
         text +=
             "The share of each track's seconds inside an instrument's detected ranges. "
             + "SA voice: `SoundAnalysis`'s share of seconds with any voice label over 0.3; "
-            + "in MU vocal: of those seconds, the share inside a vocal range.\n\n"
+            + "SA voice called vocal: of those seconds, the share inside one of Music "
+            + "Understanding's vocal ranges; vocal heard as voice: of the seconds inside one, "
+            + "the share `SoundAnalysis` hears a voice in.\n\n"
         let names = MusicReading.instrumentOrder
-        text += header("track|" + names.joined(separator: "|") + "|SA voice|in MU vocal")
+        text += header(
+            "track|" + names.joined(separator: "|")
+                + "|SA voice|SA voice called vocal|vocal heard as voice")
         for c in comparisons {
             text += line(
                 [c.id] + names.map { percent(c.instrumentShares[$0]) }
-                    + [percent(c.soundVoiceShare), percent(c.bothVoiceShare)])
+                    + [
+                        percent(c.soundVoiceShare), percent(c.voiceCalledVocal),
+                        percent(c.vocalHeardAsVoice),
+                    ])
         }
         return text + "\n"
     }

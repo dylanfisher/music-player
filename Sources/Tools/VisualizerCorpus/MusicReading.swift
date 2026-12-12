@@ -218,11 +218,15 @@ struct MusicReading: Equatable {
         var machine: String
 
         /// The Mac's model identifier, such as `MacBookPro18,2`.
-        static func machine() -> String {
+        static func machine() throws -> String {
             var size = 0
-            sysctlbyname("hw.model", nil, &size, nil, 0)
-            var bytes = [CChar](repeating: 0, count: max(size, 1))
-            sysctlbyname("hw.model", &bytes, &size, nil, 0)
+            guard sysctlbyname("hw.model", nil, &size, nil, 0) == 0, size > 0 else {
+                throw CorpusError.badMusicUnderstanding("no hw.model, errno \(errno)")
+            }
+            var bytes = [CChar](repeating: 0, count: size)
+            guard sysctlbyname("hw.model", &bytes, &size, nil, 0) == 0 else {
+                throw CorpusError.badMusicUnderstanding("no hw.model, errno \(errno)")
+            }
             return String(decoding: bytes.prefix { $0 != 0 }.map(UInt8.init), as: UTF8.self)
         }
     }

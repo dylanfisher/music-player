@@ -74,6 +74,8 @@ struct MusicReadingTests {
         #expect(comparison.marksNearTheirs == 2)
         #expect(comparison.marksNearOurs == 1)
         #expect(comparison.beatOffset == 0)
+        #expect(abs((comparison.beatChance ?? 0) - 0.28) < 1e-9)
+        #expect(comparison.downbeatChance == 0.25)
         #expect(abs(comparison.chanceNearTheirs - 8.0 / 60) < 1e-9)
         #expect(MusicComparison.coverage([1, 2], within: 2, duration: 10) == 0.4)
         #expect(comparison.instrumentShares[MusicReading.drum] == 0.5)
@@ -87,6 +89,7 @@ struct MusicReadingTests {
             facts: Self.facts, map: Self.map, marks: [], sounds: nil)
         #expect(double.ratio.flatMap(MusicComparison.ratioName) == "2")
         #expect(double.beatHits == 1)
+        #expect(abs((double.beatChance ?? 0) - 0.56) < 1e-9)
         let shifted = MusicComparison.make(
             id: "t", reading: Self.reading(barStart: 1, sections: [0], vocal: []),
             facts: Self.facts, map: Self.map, marks: [], sounds: nil)
@@ -97,7 +100,8 @@ struct MusicReadingTests {
         #expect(MusicComparison.ratioName(0.67) == "2/3")
     }
 
-    /// Of the seconds `SoundAnalysis` hears a voice in, the share inside a vocal range.
+    /// Of the seconds `SoundAnalysis` hears a voice in, the share inside a vocal range, and of
+    /// those inside one, the share it hears a voice in.
     @Test func theVoiceIsComparedSecondBySecond() throws {
         let windows = SoundScoresTests.windows(11) { start, label in
             label == "singing" && start < 4 ? 0.9 : 0
@@ -106,10 +110,12 @@ struct MusicReadingTests {
             windows, durationSeconds: 10, labels: SoundScoresTests.labels,
             windowSeconds: 3, hopSeconds: 1)
         // Window n is centered on second n + 1, so seconds 0 to 4 hear the voice.
-        let (share, both) = MusicComparison.voice(
+        let (share, called, heard) = MusicComparison.voice(
             sounds, vocal: [MusicReading.Span(start: 2, end: 8)])
         #expect(share == 0.5)
-        #expect(both == 3.0 / 5)
+        #expect(called == 3.0 / 5)
+        #expect(heard == 3.0 / 6)
+        #expect(MusicComparison.voice(sounds, vocal: []).2 == nil)
     }
 
     /// The section replaces only itself: what comes before it, and a section after it, stay.
@@ -121,7 +127,10 @@ struct MusicReadingTests {
                     facts: Self.facts, map: Self.map, marks: [], sounds: nil)
             ], missing: ["02-b"], commit: "abc")
         #expect(section.hasPrefix(MusicReport.heading))
-        #expect(section.contains("| 01-a | 138.0 | 120.0 | 120.0 | 1 | 100% |"), "\(section)")
+        #expect(
+            section.contains("| 01-a | 138.0 | 120.0 | 120.0 | 1 | 100% | 28% |"), "\(section)")
+        // Their one boundary hits, against 8 s of 60 near ours; ours, 2 times 4 s of 60.
+        #expect(section.contains("| 1 (0.1) | 1 (0.1) |"), "\(section)")
         #expect(section.contains("No results for: 02-b."))
         let sounds = "# Report\n\n## SoundAnalysis\n\n### by hand\n\nkept\n"
         let merged = MusicReport.merge(section, into: sounds)
@@ -220,13 +229,18 @@ struct MusicReadingTests {
             let folder = try GeneratedTrack.folder()
             defer { try? FileManager.default.removeItem(at: folder) }
             let file = try GeneratedTrack.make(rateHz: 44_100, seconds: 8, in: folder)
-            let started = Date()
-            let run = try await MusicAnalyzer.run(file)
-            #expect(Date().timeIntervalSince(started) < 5)
-            #expect(abs(run.facts.durationSeconds - 8) < 0.01)
-            let reading = try MusicReading.decode(run.json)
-            #expect(reading.beats.allSatisfy { (0...8).contains($0) })
-            #expect(reading.instruments.map(\.name).starts(with: MusicReading.instrumentOrder))
+            // The first run on a Mac compiles the models, about 12 s, so only the second is
+            // timed.
+            for bound in [120.0, 5] {
+                let started = Date()
+                let run = try await MusicAnalyzer.run(file)
+                #expect(Date().timeIntervalSince(started) < bound)
+                #expect(abs(run.facts.durationSeconds - 8) < 0.01)
+                let reading = try MusicReading.decode(run.json)
+                #expect(reading.beats.allSatisfy { (0...8).contains($0) })
+                #expect(
+                    reading.instruments.map(\.name).starts(with: MusicReading.instrumentOrder))
+            }
         #endif
     }
 }

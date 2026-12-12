@@ -27,6 +27,9 @@ struct MusicComparison: Equatable {
     /// theirs less ours, in seconds.
     var beatHits: Double?
     var beatOffset: Double?
+    /// The share of beats falling anywhere that would hit: the tolerance either side over the
+    /// step the hits are counted against.
+    var beatChance: Double?
     /// Their bar's length over the deep map's.
     var barRatio: Double?
     /// The share of their bars' starts on a beat of the deep map's grid, and of those, the
@@ -34,6 +37,9 @@ struct MusicComparison: Equatable {
     var barsOnBeat: Double?
     var downbeatAgreement: Double?
     var commonOffset: Int?
+    /// The share of on-beat starts that would land on the downbeat by chance: one over the
+    /// deep map's beats per bar.
+    var downbeatChance: Double?
     /// The deep map's bar, in seconds, the unit a boundary hit is within; 2 s with no bars.
     var barSeconds: Double
     /// Section boundaries (the starts after the first): theirs, the deep map's, theirs with
@@ -53,10 +59,13 @@ struct MusicComparison: Equatable {
     var chanceNearOurs = 0.0
     /// Each instrument's share of the track's seconds inside its ranges.
     var instrumentShares: [String: Double]
-    /// `SoundAnalysis`'s voice share (any voice label over 0.3), and the share of the seconds
-    /// both read a voice, of those it reads one; nil before an understanding run's labels.
+    /// `SoundAnalysis`'s voice share (any voice label over 0.3); of the seconds it hears a
+    /// voice in, the share Music Understanding calls vocal; and of the seconds Music
+    /// Understanding calls vocal, the share `SoundAnalysis` hears a voice in. Nil before an
+    /// understanding run's labels, or with no seconds to take a share of.
     var soundVoiceShare: Double?
-    var bothVoiceShare: Double?
+    var voiceCalledVocal: Double?
+    var vocalHeardAsVoice: Double?
     var facts: MusicReading.RunFacts
     /// The analyses it gave no result for.
     var missing: [String]
@@ -84,14 +93,16 @@ struct MusicComparison: Equatable {
             instrumentShares: reading.instrumentShares(durationSeconds: facts.durationSeconds),
             facts: facts, missing: reading.missing)
         if let reference, let ratio, theirBPM != nil {
-            if let (hits, offset) = beatHits(reading.beats, reference, ratio: ratio) {
-                (comparison.beatHits, comparison.beatOffset) = (hits, offset)
+            if let (hits, offset, chance) = beatHits(reading.beats, reference, ratio: ratio) {
+                (comparison.beatHits, comparison.beatOffset, comparison.beatChance) =
+                    (hits, offset, chance)
             }
         }
         if let bars, let theirBar = reading.medianBarSeconds {
             comparison.barRatio = barSeconds / theirBar
             (comparison.barsOnBeat, comparison.downbeatAgreement, comparison.commonOffset) =
                 downbeats(reading.bars, bars)
+            comparison.downbeatChance = 1 / Double(bars.beatsPerBar)
         }
         func near(_ a: [Double], _ b: [Double]) -> Int {
             a.filter { x in b.contains { abs($0 - x) <= barSeconds } }.count
@@ -105,8 +116,11 @@ struct MusicComparison: Equatable {
         comparison.chanceNearOurs = coverage(
             comparison.ourBoundaries, within: barSeconds, duration: facts.durationSeconds)
         if let sounds {
-            (comparison.soundVoiceShare, comparison.bothVoiceShare) = voice(
-                sounds, vocal: reading.instrument(MusicReading.vocal)?.ranges ?? [])
+            (
+                comparison.soundVoiceShare, comparison.voiceCalledVocal,
+                comparison.vocalHeardAsVoice
+            ) =
+                voice(sounds, vocal: reading.instrument(MusicReading.vocal)?.ranges ?? [])
         }
         return comparison
     }
@@ -121,8 +135,11 @@ struct MusicComparison: Equatable {
 
     /// The share of `beats` within `beatTolerance` of `grid`'s beats, at twice the grid's
     /// tempo when `ratio` is 2 and the grid as it is otherwise, and the median of each beat's
-    /// signed distance to the nearest, in seconds: a lag of one against the other shows there.
-    static func beatHits(_ beats: [Double], _ grid: BeatGrid, ratio: Double) -> (Double, Double)? {
+    /// signed distance to the nearest, in seconds: a lag of one against the other shows there;
+    /// and the share a beat falling anywhere would hit.
+    static func beatHits(_ beats: [Double], _ grid: BeatGrid, ratio: Double)
+        -> (Double, Double, Double)?
+    {
         let inside = beats.filter {
             $0 >= grid.firstSeconds - beatTolerance
                 && $0 <= grid.seconds(ofBeat: grid.count - 1) + beatTolerance
@@ -135,7 +152,10 @@ struct MusicComparison: Equatable {
             return (phase - phase.rounded()) * step
         }
         let hits = distances.filter { abs($0) <= beatTolerance }.count
-        return (Double(hits) / Double(inside.count), MusicReading.median(distances)!)
+        return (
+            Double(hits) / Double(inside.count), MusicReading.median(distances)!,
+            min(1, 2 * beatTolerance / step)
+        )
     }
 
     /// The share of `duration` within `within` of one of `times`: the share of marks a set of
@@ -181,20 +201,26 @@ struct MusicComparison: Equatable {
         )
     }
 
-    /// `SoundAnalysis`'s voice share, any of its voice labels over the lower threshold, and of
-    /// those seconds, the share inside one of the `vocal` ranges at the second's middle.
-    static func voice(_ sounds: SoundScores, vocal: [MusicReading.Span]) -> (Double?, Double?) {
+    /// `SoundAnalysis`'s voice share, any of its voice labels over the lower threshold; of
+    /// those seconds, the share inside one of the `vocal` ranges at the second's middle; and of
+    /// the seconds inside one, the share it hears a voice in.
+    static func voice(_ sounds: SoundScores, vocal: [MusicReading.Span])
+        -> (Double?, Double?, Double?)
+    {
         let labels = SoundScores.voice.compactMap { sounds.labels.firstIndex(of: $0) }
-        guard sounds.count > 0, !labels.isEmpty else { return (nil, nil) }
+        guard sounds.count > 0, !labels.isEmpty else { return (nil, nil, nil) }
         let voiced = (0..<sounds.count).filter { second in
             labels.contains { sounds.score(second, $0) >= SoundScores.thresholds[0] }
         }
-        let both = voiced.filter { second in
+        func isVocal(_ second: Int) -> Bool {
             vocal.contains { $0.start <= Double(second) + 0.5 && Double(second) + 0.5 < $0.end }
         }
+        let vocalSeconds = (0..<sounds.count).filter(isVocal).count
+        let both = voiced.filter(isVocal).count
         return (
             Double(voiced.count) / Double(sounds.count),
-            voiced.isEmpty ? nil : Double(both.count) / Double(voiced.count)
+            voiced.isEmpty ? nil : Double(both) / Double(voiced.count),
+            vocalSeconds == 0 ? nil : Double(both) / Double(vocalSeconds)
         )
     }
 }

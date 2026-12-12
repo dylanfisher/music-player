@@ -37,7 +37,7 @@
                 facts: MusicReading.RunFacts(
                     durationSeconds: durationSeconds, wallSeconds: wall, cpuSeconds: cpu,
                     system: ProcessInfo.processInfo.operatingSystemVersionString,
-                    machine: MusicReading.RunFacts.machine()))
+                    machine: try MusicReading.RunFacts.machine()))
         }
     }
 #endif
