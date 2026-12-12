@@ -148,7 +148,7 @@ package struct LookDirector {
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
-        outside: Bool = false, random: inout SeededRandom
+        outside: Bool = false, massed: Bool = false, random: inout SeededRandom
     ) -> Look {
         let now = shape
         let ambient = self.ambient
@@ -224,7 +224,7 @@ package struct LookDirector {
                     avoiding: [look.formation, lastFormation] + avoided + noTakeover)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
-                next.palette = pickPalette(traits, &random)
+                next.palette = pickPalette(traits, &random, massed: massed)
             }
             if all || chance(0.5) || outside && look.camera == .inside {
                 next.camera = pickCamera(traits, &random, outside: outside)
@@ -374,9 +374,14 @@ package struct LookDirector {
         }
     }
 
-    private func pickPalette(_ t: TrackCharacter.Traits, _ random: inout SeededRandom) -> Palette {
+    /// A palette for the next look; for a drop that holds the flock in one dense mass,
+    /// `massed`, not the tracer palette, whose few lit tracers the mass buries in its grey.
+    private func pickPalette(
+        _ t: TrackCharacter.Traits, _ random: inout SeededRandom, massed: Bool = false
+    ) -> Palette {
         Self.pick(Palette.picks, avoiding: [look.palette], random: &random) {
             Self.weight($0, t) * (measured || !Palette.hard.contains($0) ? 1 : 0)
+                * (massed && $0 == .tracer ? 0 : 1)
         }
     }
 

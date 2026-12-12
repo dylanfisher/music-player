@@ -97,6 +97,8 @@ struct DropMoves {
     private(set) var count = 0
     /// The clock's beat the bounded zoom's takeover started on, nil with none running.
     var zoomFrom: Int?
+    /// Whether a zoom's sphere is held, its takeover to open once it bursts.
+    var zoomOpens = false
     /// How far the camera has closed in on a compression, 0 to 1: the sphere's pull as it
     /// gathers and holds, then eased back out.
     var closing: Float = 0
@@ -121,7 +123,7 @@ struct DropMoves {
     /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump.
     mutating func startTrack(seed: UInt32?) {
         if let seed { (random, self.seed) = (Self.stream(seed), seed) }
-        (picked, last, zoomFrom) = ([:], nil, nil)
+        (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
@@ -138,7 +140,11 @@ struct DropMoves {
     /// How likely `move` is at `moment`.
     static func weight(_ move: DropMove, _ moment: Moment) -> Float {
         switch move {
-        case .zoom: zoomWeight * (moment.size >= 1 ? 1 : lesserZoom)
+        case .zoom:
+            // Its sphere can't snap shut over a field takeover's hold or a macro-event's
+            // gathered shape, and without it the zoom is the field of grain.
+            moment.fieldActive || moment.gathering
+                ? 0 : zoomWeight * (moment.size >= 1 ? 1 : lesserZoom)
         case .compress, .shatter, .bands:
             // Each holds the flock in a macro-event's shape, which a field takeover, the next
             // drop or a macro-event gathering into this one would fight.
@@ -163,7 +169,8 @@ struct DropMoves {
         }
         let choices = DropMove.allCases.filter { $0 != last }.map { ($0, Self.weight($0, moment)) }
         var left = random.next() * choices.reduce(0) { $0 + $1.1 }
-        var move = choices.last { $0.1 > 0 }!.0
+        // With every other move unable to run, the cut comes again.
+        var move = choices.last { $0.1 > 0 }?.0 ?? .cut
         for (choice, weight) in choices where weight > 0 {
             if left < weight {
                 move = choice
@@ -216,17 +223,21 @@ extension Director {
         // takes the frame, so the compression lets go, as at its hold's end.
         if holds == nil, macro.isCompressing { note(macro.letGo()) }
         switch move {
+        case .zoom where holds != nil:
+            // Dense from the drop: the flock snapped into a sphere the camera closes in on,
+            // as a compression's, which bursts open into the takeover's field on the second
+            // beat (`stepDropMove`). The takeover's spread would loosen it while it is held.
+            changeLook(
+                .burst, over: seconds, base: base, takeover: false, outside: true, massed: true)
+            dropMoves.drawAim(for: drop)
+            dropMoves.zoomOpens = true
+            note(macro.compress(zoom: true))
         case .zoom:
             changeLook(.burst, over: seconds, base: base, takeover: true)
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
-            // Dense from the drop: the flock snapped into a sphere the camera closes in on,
-            // which bursts open into the takeover's field on the second beat.
-            if holds != nil {
-                dropMoves.drawAim(for: drop)
-                note(macro.compress(zoom: true))
-            }
         case .compress, .shatter, .bands:
-            changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
+            changeLook(
+                .burst, over: seconds, base: base, takeover: false, outside: true, massed: true)
             dropMoves.drawAim(for: drop)
             note(macro.compress(move.holds ?? .sphere, variant: dropMoves.variant))
         case .cut:
@@ -243,6 +254,15 @@ extension Director {
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
+        if dropMoves.zoomOpens && !macro.isCompressing {
+            // A zoom's sphere burst at its hold's end: its takeover opens, and is gone a bar
+            // on. A seek or the next drop cut the hold short, and it doesn't.
+            dropMoves.zoomOpens = false
+            if macro.heldOut {
+                changeLook(.burst, over: beat, base: base, takeover: true)
+                dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
+            }
+        }
         if macro.isCompressing {
             dropMoves.closing = direction.macro.weight
         } else {

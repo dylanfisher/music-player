@@ -354,17 +354,20 @@ import Testing
         #expect(picks(&moves) == first)
     }
 
-    /// The zoom's takeover comes in on the drop and is gone a bar after it, so the camera is
-    /// back from the takeover's distance by then, on a dense look: over the first three seeds
-    /// that zoom, where the looks that fill the frame would bring a spread one.
+    /// The zoom's takeover comes in as its sphere bursts and is gone a bar after that, so the
+    /// camera is back from the takeover's distance by then, on a dense look: over the first
+    /// three seeds that zoom, where the looks that fill the frame would bring a spread one.
     @Test func theDropsZoomIsGoneWithinABarOntoADenseLook() throws {
         var after: UInt32 = 0
         for _ in 0..<3 {
-            let (frames, seed, _, _) = try Self.seeded(.zoom, lead: 1, after: after, beats: 5)
+            let opens = Double(MacroEvents.zoomBeats)
+            let (frames, seed, _, _) = try Self.seeded(
+                .zoom, lead: 1, after: after, beats: opens + 5)
             after = seed
-            #expect(frames.contains { $0.since <= 2 * Self.beat && $0.takeover >= 0.9 })
+            #expect(
+                frames.contains { $0.since <= (opens + 2) * Self.beat && $0.takeover >= 0.9 })
             let gone = frames.filter {
-                $0.since >= Double(Director.barBeats) * Self.beat + 0.05
+                $0.since >= (opens + Double(Director.barBeats)) * Self.beat + 0.05
             }
             #expect(!gone.isEmpty)
             #expect(gone.allSatisfy { $0.takeover == 0 && $0.formation != .takeover })
@@ -492,19 +495,22 @@ import Testing
         #expect(weights.sum() < 0.01, "\(weights)")
     }
 
-    /// A zoom is dense from the drop: its sphere snapped shut within half a beat, the camera
-    /// framing the mass through the floor, burst open on the second beat into the takeover.
+    /// A zoom is dense from the drop: its sphere snapped shut within half a beat, with no
+    /// takeover to loosen it, the camera framing the mass through the floor; it bursts open
+    /// on the second beat into the takeover.
     @Test func aZoomSnapsShutBeforeItBurstsOpen() throws {
-        let frames = try Self.played(.zoom, lead: 1, beats: 4)
-        let shut = frames.filter { $0.since >= 0.5 * Self.beat && $0.since < Self.beat }
+        let frames = try Self.played(.zoom, lead: 1, beats: 5)
+        let shut = frames.filter { $0.since >= 0.5 * Self.beat && $0.since < 1.9 * Self.beat }
         try #require(!shut.isEmpty)
         for frame in shut {
             #expect(frame.held.kind == .sphere && frame.held.weight > 0.9, "\(frame.held)")
-            #expect(frame.held.snap > 0.5, "\(frame.held)")
+            #expect(frame.takeover == 0, "\(frame.since) s")
             #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
         }
+        #expect(shut.contains { $0.held.snap == 1 })
         let open = frames.filter { $0.since >= 2 * Self.beat + 0.4 }
         #expect(!open.isEmpty && open.allSatisfy { $0.held.weight < 0.05 })
+        #expect(open.contains { $0.takeover > 0.5 }, "\(open.map(\.takeover))")
     }
 
     /// A shatter reaches the renderer through the floor: its clumps thrown apart with the snap
@@ -551,7 +557,9 @@ import Testing
 
     /// The shatter and the bands weigh as a cut out of a spread look, and as a compression
     /// none while a field takeover holds the flock, the next drop comes soon, or a macro-event
-    /// gathers into the drop.
+    /// gathers into the drop. The zoom, whose sphere can't snap shut then, weighs none while a
+    /// field takeover holds the flock or a macro-event gathers into the drop, and with only
+    /// the last drop's cut left able to run, the cut comes again.
     @Test func theShatterAndTheBandsWeighAsTheOthers() {
         let spread = DropMoves.Moment(size: 1, formation: .field, fieldActive: false)
         for move in [DropMove.shatter, .bands] {
@@ -564,6 +572,21 @@ import Testing
             (held.dropSoon, held.gathering) = (false, true)
             #expect(DropMoves.weight(move, held) == 0)
         }
+        var field = spread
+        field.fieldActive = true
+        #expect(DropMoves.weight(.zoom, field) == 0)
+        (field.fieldActive, field.gathering) = (false, true)
+        #expect(DropMoves.weight(.zoom, field) == 0)
+        field.gathering = false
+        #expect(DropMoves.weight(.zoom, field) > 0)
+        var moves = DropMoves(seed: 7)
+        let drop = { (section: Int) in
+            SongPlan.Event(
+                kind: .drop(rank: 1), seconds: Double(section), section: section, size: 1)
+        }
+        let held = DropMoves.Moment(size: 1, formation: .field, fieldActive: true)
+        let picks = (0..<6).map { moves.pick(for: drop($0), at: held) }
+        #expect(picks.allSatisfy { $0 == .cut }, "\(picks)")
     }
 
     /// The zoom weighs half a cut's out of a spread look: the rare move.

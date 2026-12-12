@@ -165,6 +165,9 @@ package struct MacroEvents {
     private var variant: Float = 0
     /// Whether a drop's sphere is snapped, as its zoom's is.
     private var snapping = false
+    /// Whether the last drop's hold ran to its end, not cut short by a seek, the music
+    /// stopping, a new track or the next drop.
+    private(set) var heldOut = false
     private var endsOnDrop = false
     /// The beats to the drop it ends on, at the last step.
     private var dropLeft: Float = 0
@@ -230,6 +233,7 @@ package struct MacroEvents {
             }
             if ends && moment.dt > 0 {
                 active = false
+                heldOut = compressing
                 // A drop's compression spends no rest: the macro-events' next one, into
                 // the next drop, may still come.
                 if !compressing { resting = Self.restBeats }
@@ -328,6 +332,7 @@ package struct MacroEvents {
     {
         let from = frame.weight
         (active, letting, endsOnDrop, kind, compressing) = (true, false, false, shape, true)
+        heldOut = false
         self.variant = min(max(variant, 0), 1)
         snapping = zoom
         switch shape {
