@@ -136,10 +136,15 @@ enum FlockMusicShaders {
                     float rise = 0.6 * (next - level) * shapeBandRings;
                     slope = rise * at / max(length(at), 1e-4);
                 }
+                // The form and its field as one body (ADR 0282): uneven rings, with gaps.
+                float spring = u.oneBody.x > 0.0
+                    ? oneBodyRing(at, height, ring, kind == 9u ? shapeRings : shapeBandRings, h,
+                                  R, u)
+                    : 1.0;
                 n = normalize(float3(1.0, -slope));
                 normal = n.x * a + n.y * b + n.z * c;
                 if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
-                float3 d = shapeLineSpring * (float3(height, at) - local);
+                float3 d = spring * shapeLineSpring * (float3(height, at) - local);
                 return d.x * a + d.y * b + d.z * c;
             } else if (kind == 11u) {
                 // The attractor: the velocity steered along its field at the flows' speed,

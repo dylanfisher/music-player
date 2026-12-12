@@ -84,6 +84,7 @@ enum FlockShaders {
             float4 formFrom;
             float4 formTo;
             float4 mingleShapes;
+            float4 oneBody;
         };
 
         struct Orb {

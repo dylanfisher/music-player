@@ -12,6 +12,24 @@ enum FlockOrganicShaders {
         String(describing: $0.organicField)
     }.joined(separator: ", ")
 
+    /// The waves the treatment bends and varies its forms by, which the form-and-field code
+    /// (ADR 0282) and the audio-reactive shapes also read, so they come before both.
+    static let waves = """
+        // About -1 to 1: three waves along fixed ways, each turned by a whole multiple of the
+        // phase `t`, so a phase wrapped at 2π is seamless.
+        static float organicWave(float3 x, float t, float seed) {
+            return 0.6 * (sin(dot(x, float3(1.31, 0.67, -0.92)) + t + seed)
+                          + sin(dot(x, float3(-0.58, 1.19, 0.83)) - 2.0 * t + 1.7 * seed)
+                          + sin(dot(x, float3(0.79, -1.07, 1.23)) + 3.0 * t + 2.9 * seed));
+        }
+
+        static float3 organicWave3(float3 x, float t) {
+            return float3(organicWave(x, t, 0.0), organicWave(x.yzx, t, 2.1),
+                          organicWave(x.zxy, t, 4.3));
+        }
+
+        """
+
     static let source = """
         constant bool organicFields[\(ShapeKind.allCases.count)] = { \(fieldTable) };
         // What the free flock's light is multiplied by with a shape fully present, so the form
@@ -54,19 +72,11 @@ enum FlockOrganicShaders {
         constant float organicTop = 1.2;
         // What a held particle's light gains, less 1, with the camera among the strands.
         constant float organicAmongLight = 8.0;
-
-        // About -1 to 1: three waves along fixed ways, each turned by a whole multiple of the
-        // phase `t`, so a phase wrapped at 2π is seamless.
-        static float organicWave(float3 x, float t, float seed) {
-            return 0.6 * (sin(dot(x, float3(1.31, 0.67, -0.92)) + t + seed)
-                          + sin(dot(x, float3(-0.58, 1.19, 0.83)) - 2.0 * t + 1.7 * seed)
-                          + sin(dot(x, float3(0.79, -1.07, 1.23)) + 3.0 * t + 2.9 * seed));
-        }
-
-        static float3 organicWave3(float3 x, float t) {
-            return float3(organicWave(x, t, 0.0), organicWave(x.yzx, t, 2.1),
-                          organicWave(x.zxy, t, 4.3));
-        }
+        // As one body (ADR 0282), the cover a particle on the form takes from its nearness
+        // alone: most of the way to the flesh's light.
+        constant float oneBodyCover = 0.8;
+        // How far from the guide that cover reaches, in shape radii.
+        constant float oneBodyLitOut = 0.8;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -186,9 +196,15 @@ enum FlockOrganicShaders {
         // only the wide wells and keeps its own flocking, so the flesh streams and curls
         // through, entering and leaving. The warp bends the guide; the cover and the pull vary
         // the wells along it and over time.
-        static ShapeHold organicField(float3 p, float3 v, uint id, uint kind, float variant,
+        static ShapeHold organicField(float3 p, float3 vWorld, uint id, uint kind, float variant,
                                       float total, float3 a, float3 b, float3 c,
                                       constant FlockUniforms &u) {
+            // The field's forces are worked out in the shape's frame. Without the form and its
+            // field as one body (ADR 0282) the velocity stays in the world's and the force is
+            // added as it is, so the flesh's spring pushes aside and never gathers the flock:
+            // the old picture, which the lever at 0 keeps exactly.
+            bool oneBody = u.oneBody.x > 0.0;
+            float3 v = oneBody ? float3(dot(vWorld, a), dot(vWorld, b), dot(vWorld, c)) : vWorld;
             ShapeHold hold = {float3(0.0), 0.0, 1.0, float3(0.0), 0.0, 0.0, 1.0};
             float R = u.shapeWeights.z;
             float4 A = u.organicA;
@@ -229,6 +245,12 @@ enum FlockOrganicShaders {
             float strength = total * pull * smoothstep(0.2, 0.6, cover) * present;
             // From a filament a few particles wide to a billow several times the mean.
             float thick = girth * exp(1.8 * C.z * organicWave(x * 1.3, D.y, 5.0));
+            // With the form and its field as one body (ADR 0282), the stroke is uneven.
+            float2 stroke = float2(1.0, 0.0);
+            if (oneBody) {
+                stroke = oneBodyStroke(x, D.y, u);
+                thick *= stroke.x;
+            }
             // The skeleton's narrow well, the flesh's, and a wide weak one that funnels the
             // flock in from around the form.
             float narrow = organicSkeleton * R * thick;
@@ -245,6 +267,7 @@ enum FlockOrganicShaders {
                 float dt = max(u.motion.x, 1e-4);
                 float aim = -min(d * organicCoreRate, organicFallSpeed * R)
                     * saturate(strength / max(total, 1e-4));
+                if (oneBody) aim *= 1.0 - oneBodyFray * stroke.y;
                 float across = dot(v, n);
                 force = n * (aim - across) * (1.0 - exp(-organicSettle * dt)) / dt
                     * max(inWide, inFlesh);
@@ -277,6 +300,22 @@ enum FlockOrganicShaders {
             // The field's own speeds past the flock's top speed, so a slow top doesn't drag its
             // carry, swirl and fall back.
             hold.top = R * organicTop * max(inFlesh, inWide);
+            if (oneBody) {
+                // The whole flock feels the form, by its nearness: it streams along and round
+                // it and gathers toward it, and a frayed stretch's tight share dims.
+                hold.pull += mix(0.5, 1.0, A.x)
+                    * oneBodyStreamForce(v, n, tangent, d, way, R, total * present, u);
+                hold.pull = float3x3(a, b, c) * hold.pull;
+                float reach = u.oneBody.x * present * oneBodyNear(d, R);
+                hold.top = max(hold.top, R * organicTop * reach);
+                // Lit and kept out of the calm haze's drift by nearness, not by class: the
+                // treatment's cover, which `organicLight` lights a particle by and the haze
+                // leaves alone, reaches the flock round the form as near it as it is, so the
+                // field brightens toward the form; past `oneBodyLitOut` it stays the dark free
+                // flock.
+                float lit = 1.0 - smoothstep(0.0, oneBodyLitOut * R, d);
+                hold.organic = max(hold.organic, oneBodyCover * u.oneBody.x * present * lit);
+            }
             return hold;
         }
 

@@ -42,6 +42,29 @@ import simd
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
+    /// The Form and Field lever (ADR 0282) reaches the steer kernel: with the director on, which
+    /// can override any tune, the steer pass's uniforms carry the panel's value, and the
+    /// kernel moves a field form's flock and a terrain's free particles differently at 0 and
+    /// at 1.
+    @Test func theFormAndFieldLeverReachesTheKernel() throws {
+        let directed = try FlockShapeTests.live(.helix, frames: 3, particles: 1024, organic: true) {
+            $0.tuning[.director] = 1
+            $0.follow(track: OrganicStills.track("hard"), seed: 7)
+            $0.tuning[.formAndField] = 0.37
+        }
+        #expect(try #require(directed.lastStep).oneBody.x == 0.37)
+        for formation in [Formation.helix, .waveTerrain] {
+            let made = try [0.0, 1.0].map { lever in
+                try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true) {
+                    $0.tuning[.formAndField] = lever
+                }
+            }
+            #expect(
+                Self.farthest(try made[0].readPositions(), try made[1].readPositions()) > 1e-3,
+                "\(formation)")
+        }
+    }
+
     /// The older formations draw bit for bit the same with the treatment on or off: untuned,
     /// it loosened them past their own tests, and run only with the shapes' kernel it switched
     /// in a frame as a shape of the library came or went.

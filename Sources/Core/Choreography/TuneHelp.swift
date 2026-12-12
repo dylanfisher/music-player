@@ -511,6 +511,12 @@ extension Tune {
             "The share of the particles that take a place on a shape such as a torus or a "
                 + "helix. The rest flock around and through it. Lower makes a thinner, crisper "
                 + "shape and a livelier flock."
+        case .formAndField:
+            "How much a shape and the flock around it move and light as one: the flock "
+                + "thickens toward the shape and streams along and around it, the shape's lines "
+                + "swell, fray and break up with the music, and light follows how near the "
+                + "shape a particle is, not whether the shape holds it. Applies to the helix, "
+                + "galaxy, sphere and torus and the terrains; 0 leaves the picture as it was."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

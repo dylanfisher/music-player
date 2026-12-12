@@ -352,6 +352,7 @@ extension FlockRenderer {
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
+        uniforms.oneBody = SIMD4(t.float(.formAndField), level, 0, 0)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.body = SIMD4(
             FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)

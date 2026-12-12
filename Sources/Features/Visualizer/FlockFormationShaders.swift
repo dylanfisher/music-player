@@ -155,7 +155,7 @@ enum FlockFormationShaders {
             return secondLater ? onLater : 1.0 - onLater;
         }
 
-        \(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
+        \(FlockOrganicShaders.waves)\(FlockOneBodyShaders.source)\(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
         // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
         // radius, `u.shapeParams` the phase, twist, pump and spin the music moves. `normal`
         // takes the shape's unit normal at the place, outward where the shape has an outside.
@@ -292,7 +292,7 @@ enum FlockFormationShaders {
             return 1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w;
         }
 
-        \(FlockOrganicShaders.source)
+        \(FlockOneBodyShaders.around)\(FlockOrganicShaders.source)
         // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
         // Shape Share of the identities take a place: the R2 sequence's places of any first run
         // of indices cover a shape evenly, so a share holds the shape whole, thinner, and the
@@ -309,7 +309,8 @@ enum FlockFormationShaders {
             bool fields = steerField && u.organicA.x > 0.0
                 && (organicHasField(uint(u.shapeKinds.x + 0.5))
                     || organicHasField(uint(u.shapeKinds.z + 0.5)));
-            if (!held && !fields) return hold;
+            // A terrain's free particles feel it as one body with them (ADR 0282).
+            if (!held && !fields) return steerMusic ? oneBodyAround(p, v, hold, u) : hold;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);

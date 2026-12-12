@@ -225,4 +225,7 @@ struct FlockUniforms {
     /// formations' and shapes' pulls give now, w how long a particle's change of side takes,
     /// as a share of its side's cycle.
     var mingleShapes = SIMD4<Float>(1, 1, 0, 0.12)
+    /// A form and its field as one body (ADR 0282): x the Form and Field lever, 0 for the old
+    /// picture exactly; y the music's level, 0 to 1; z, w unused.
+    var oneBody = SIMD4<Float>.zero
 }
