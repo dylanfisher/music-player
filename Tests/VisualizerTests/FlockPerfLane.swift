@@ -19,7 +19,7 @@ enum FlockPerfLane {
     static let headroom: Float = 4
     static let states = [
         "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape", "helix",
-        "cells",
+        "cells", "zoom", "compress",
     ]
 
     /// The device tier of the Mac it runs on, which the app draws by default, and 2M.
@@ -84,6 +84,14 @@ enum FlockPerfLane {
             // the flock into the clumps the density grid's splat reads.
             let formation: Formation = state == "helix" ? .helix : .cells
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+        case "zoom":
+            // The takeover formation a drop's zoom brings, held under the director over hard
+            // music: the camera inside the spread flock, every particle a sprite.
+            renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .takeover)!)
+        case "compress":
+            // A drop's compression, framed off center, the flock's reach counted every frame.
+            renderer.director.dropMoves.drawAim(
+                for: SongPlan.Event(kind: .drop(rank: 1), seconds: 0, section: 0, size: 1))
         default:
             break
         }
@@ -98,11 +106,19 @@ enum FlockPerfLane {
     static func excite(
         _ state: String, frame: Int, features: inout LiveFeatures, on renderer: FlockRenderer
     ) {
+        hold(state, on: renderer)
         guard state == "lightning", frame % strikeFrames == 0 else { return }
         renderer.lightning = ChainLightning(seed: 1)
         renderer.lightning.step(
             dt: 0, weight: 1, burst: ChainLightning.bigBurst, accent: 0, pulse: 0,
             orbs: renderer.orbs.orbs, accentsAllowed: true)
+    }
+
+    /// For a compression, the drop's hold started again each frame from the weight it has, so
+    /// it gathers once and then holds, where the director's lets go after two bars.
+    static func hold(_ state: String, on renderer: FlockRenderer) {
+        guard state == "compress" else { return }
+        _ = renderer.director.macro.compress()
     }
 
     // MARK: The steer pass's features

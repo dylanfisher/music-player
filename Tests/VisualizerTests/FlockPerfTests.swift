@@ -144,6 +144,7 @@ struct FlockPerfTests {
             let features = shaping.features(
                 live: source(Double(index) / fps), mode: .live, smoothingSeconds: 0,
                 dt: 1 / fps)
+            FlockPerfLane.hold(state, on: renderer)
             renderer.encodeStep(features: features, dt: Float(1 / fps), on: commands)
             if index % 60 == 59 {
                 commands.commit()
