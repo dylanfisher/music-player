@@ -238,9 +238,10 @@ enum FlockPerfLane {
 
     /// How much slower than its recorded mean a row's mean GPU frame may be before the ratchet
     /// fails: twice the widest spread of three runs at one commit on mbp2021 (0.12 ms, 1.5%), and
-    /// at least `floor`.
+    /// at least `floor`, which the owner set at 0.2 ms (ADR 0251): rows moved 0.05 to 0.1 ms
+    /// between sessions on the same host.
     static let margin = 0.03
-    static let floor = 0.15
+    static let floor = 0.2
     /// The same for the row's 95th percentile, which the frames the sort runs in set (ADR 0251):
     /// three runs at one commit on mbp2021 spread 0.18 ms (2.4%) at most, and 0.26 in one row
     /// whose run was slow throughout, so twice the first and at least about the second.
@@ -330,8 +331,10 @@ struct FlockPerfRatchet {
                     let allowed = max(base.ms * FlockPerfLane.margin, FlockPerfLane.floor)
                     let p95Allowed = max(base.p95 * FlockPerfLane.p95Margin, FlockPerfLane.p95Floor)
                     let line = String(
-                        format: "ratchet %@: %.2f ms, p95 %.2f, against %.2f and %.2f recorded",
-                        key, ms, p95, base.ms, base.p95)
+                        format:
+                            "ratchet %@: %.2f ms, p95 %.2f, against %.2f and %.2f recorded; worst %.2f, %ld over",
+                        key, ms, p95, base.ms, base.p95, try #require(row.gpu.max()) * 1000,
+                        FlockPerfTests.over(row.gpu))
                     print(line)
                     #expect(ms <= base.ms + allowed, "\(line), mean more than \(allowed) ms slower")
                     #expect(

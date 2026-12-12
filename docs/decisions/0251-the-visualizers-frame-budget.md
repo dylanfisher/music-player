@@ -308,10 +308,14 @@ power), the slower of the owner's two Macs, so builders keep this Mac's GPU.
   sets the p95.
 - **The ratchet.** `FlockPerfRatchet`, run only with `VISUALIZER_PERF_RATCHET` set (`1` checks,
   `record` records), draws the lane's matrix and fails when a row's mean GPU frame is more than
-  3% (at least 0.15 ms) over its row in `Tests/VisualizerTests/Fixtures/perf-lane.tsv` for the
+  3% (at least 0.2 ms) over its row in `Tests/VisualizerTests/Fixtures/perf-lane.tsv` for the
   Mac's `hw.model`, or its p95 more than 5% (at least 0.3 ms) over; a model with no rows fails.
-  A gain past the margin prints how to record it again. It isn't part of `./scripts/check`:
-  it needs a quiet GPU.
+  Each row's line gives its worst frame and its frames over 8.33 ms beside them, ungated. A
+  gain past the margin prints how to record it again. It isn't part of `./scripts/check`: it
+  needs a quiet GPU. The mean's floor was 0.15 ms until the owner widened it to 0.2 on
+  2026-12-12: rows moved 0.05 to 0.1 ms between sessions on the same host, the code unchanged
+  (calm and landscape in the nineteenth round), and performance no longer holds a feature's
+  landing; the savings are collected in performance passes of their own.
 - **The picture.** `FlockPerfPicture`, run with `VISUALIZER_PERF_PICTURE=<label>`, writes
   digests of what each state draws and of the particles' buffers, so a change meant to leave
   the picture alone is checked against its base to the bit.
