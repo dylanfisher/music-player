@@ -55,11 +55,12 @@ enum FlockOneBodyShaders {
             return float2(exp(lever * swell), lever * fray);
         }
 
-        // A terrain's place moved off its even ring `ring` of `rings`: the rings bunch, cross
-        // and merge where a slow wave pushes them; each thickens and thins along its length,
-        // more with the music's level; and in its gaps the spring lets go, so the particles
-        // there drift into the field. `h` is the particle's numbers. Returns what the line's
-        // spring is multiplied by.
+        // A terrain's place moved off its even ring `ring` of `rings`: the rings bunch and
+        // spread where a slow wave pushes them; each thickens and thins along its length,
+        // more with the music's level; and in its gaps the spring eases, so the particles
+        // there drift into the field. Each stays near enough its even ring that the share
+        // still reads as the terrain from its framing camera (`MusicLegibilityTests`).
+        // `h` is the particle's numbers. Returns what the line's spring is multiplied by.
         static float oneBodyRing(thread float2 &at, thread float &height, float ring, float rings,
                                  float4 h, float R, constant FlockUniforms &u) {
             float lever = u.oneBody.x;
@@ -74,10 +75,10 @@ enum FlockOneBodyShaders {
             float gap = smoothstep(0.9, 1.5,
                                    organicWave(x * 2.4 + float3(0.0, 0.0, 0.61 * ring), 0.6 * t,
                                                41.0));
-            r += lever * spacing * (0.7 * bunch + 1.6 * swell * (h.z - 0.5));
+            r += lever * spacing * (0.25 * bunch + 0.8 * swell * (h.z - 0.5));
             height += lever * spacing * 1.2 * swell * (h.w - 0.5);
             at = out * max(r, 0.0);
-            return 1.0 - 0.85 * lever * gap;
+            return 1.0 - 0.4 * lever * gap;
         }
 
         """

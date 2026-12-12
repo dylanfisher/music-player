@@ -57,10 +57,14 @@ For the field forms:
   field brightens toward the form and moves with it, and the flock farther off stays the dark
   free flock. `organicLight` itself is unchanged.
 
-For the terrains: each place's ring radius is pushed by a slow wave, up to 0.7 of a spacing,
-so the rings bunch, cross and merge; each ring is spread across and in height by a width that
-swells along it and with the level; and in a third wave's gaps the spring keeps 0.15 of its
-pull, so the particles there drift off into the field. The free particles stream round the axis
+For the terrains: each place's ring radius is pushed by a slow wave, up to 0.25 of a spacing,
+so the rings bunch and spread; each ring is spread across and in height by a width that swells
+along it and with the level; and in a third wave's gaps the spring keeps 0.6 of its pull, so
+the particles there drift toward the field. The first build pushed the rings up to 0.7 of a
+spacing, spread them across by twice as much, and kept 0.15 of the pull in a gap: so much of
+the share then sat off its even rings that `MusicLegibilityTests` read the terrains' placed
+share at 0.83 and 0.82 here, 0.830 and 0.815 on the M1, against its 0.85. The ring's push did
+most of it; with these it reads 0.88 and 0.89 here. The free particles stream round the axis
 along the rings and gather toward the disc by their nearness to it, lit from 0.3 far off to 1.2
 on it, and kept out of the calm haze's drift as near the disc as they are.
 
