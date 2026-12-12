@@ -14,7 +14,7 @@ import Foundation
 /// changes nothing.
 /// It doesn't start over with a track or a seek: it reads the picture, which carries on across
 /// both.
-package struct FocusHold {
+struct FocusHold {
     /// How far under the floor, or over the ceiling, the eased figure is when the lean is
     /// whole. The floor's span is wide so the push is proportional over the range the corpus's
     /// flat stretches cover (0.21 to 0.4); the ceiling's is narrow, as the Gini index of 576
@@ -53,9 +53,9 @@ package struct FocusHold {
     /// How much it gives way now, 0 to 1.
     private(set) var yield: Float = 0
     /// The lean as it acts on the direction: the lean less what it gives way.
-    package var shown: Float { lean * (1 - yield) }
+    var shown: Float { lean * (1 - yield) }
 
-    package init() {}
+    init() {}
 
     /// The lean the band asks of a figure `gini`, −1 to 1: 0 inside it.
     static func asked(_ gini: Float) -> Float {
