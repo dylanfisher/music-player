@@ -530,6 +530,14 @@ Next:
      Tuning.
 4. **The fountain as a jet** (the owner's seventeenth note): two long thin jets from a swirling
    disc, flaring into lobes, gradual, the whole field taking part.
+   - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
+     from here): a shape's defining quantities are continuous, drawn per showing from the seed
+     and moved by the music, not constants or picks from a short list. The survey, most
+     preset-like first (fountain, torus knot, attractor, Möbius, the bands drop, then landscape,
+     cymatics, sub-flocks, mirror), is
+     `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/shape-presets-survey.md`.
+     Each shape's slice takes its row; the torus knot, the attractor and the Möbius get a slice
+     of their own after the older formations.
 5. **One body for the older formations:** lattice, sheets, rings and columns, the centred lattice
    emblem first (the fourteenth note's item 4).
 6. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
