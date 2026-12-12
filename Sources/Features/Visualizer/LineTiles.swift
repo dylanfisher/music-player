@@ -17,6 +17,11 @@ final class LineTiles {
     /// 32 by 32 tile fill 12 KB of threadgroup memory.
     static let tileSide = 32
     static let tileThreads = 256
+    /// A sprite's capsule is listed in a tile once a chunk of this many steps along its
+    /// streak, so the threads that take a tile's entries draw about as many pixels each (ADR
+    /// 0251); an entry keeps its line's index in `lineIndexBits` bits, the chunk's above.
+    static let spriteChunk = 8
+    static let lineIndexBits = 24
     /// The threads of the one threadgroup that scans the tiles' counts.
     static let scanThreads = 256
     /// A line as the shaders' `TileLine` holds it: two float2 ends and a half4 light.
@@ -210,6 +215,7 @@ final class LineTiles {
             precondition(
                 trails.length >= wanted, "trails of \(trails.length) bytes, \(wanted) wanted")
         }
+        precondition(count < 1 << Self.lineIndexBits, "\(count) lines, past a list entry's index")
         guard prepare(width: width, height: height), let counts, let starts else { return false }
         // A frame whose lines overflowed the list drew a share of each tile's, evenly; the
         // list is grown to hold the next.

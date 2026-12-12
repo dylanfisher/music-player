@@ -9,6 +9,15 @@ extension FlockShaders {
         constant uint tileSide = \(LineTiles.tileSide);
         constant uint tileThreads = \(LineTiles.tileThreads);
         constant uint trailPlanes = \(FlockRenderer.trailPlanes);
+        constant int spriteChunk = \(LineTiles.spriteChunk);
+        // A list's entry: its line's index in the low bits; above, for a sprite's chunk, the
+        // chunk's number, flagged `boundedChunk` when a later chunk of the line follows in the
+        // tile. An entry with no number and no flag is the whole line.
+        constant uint chunkShift = \(LineTiles.lineIndexBits)u;
+        constant uint lineIndexMask = (1u << chunkShift) - 1u;
+        constant uint boundedChunk = 0x80u;
+        // Past any capsule's last step.
+        constant int allSteps = 1 << 30;
 
         // A particle's line, in pixels from the scene's top left: a still particle's tail is
         // its head, the one pixel it lights. No light for one not drawn. A sprite's capsule
@@ -44,14 +53,37 @@ extension FlockShaders {
             return (uint2(u.view.xy) + tileSide - 1u) / tileSide;
         }
 
-        // Counts `line` into every tile it can fall in.
+        // The entries a line takes in the tile at `origin`: one, or for a sprite one a chunk
+        // of `spriteChunk` steps along its streak's longer axis, as `addTileSprite` steps it,
+        // so the lanes that take a tile's entries draw about as many pixels each. However
+        // many it gives, the chunks listed cover the capsule: the last runs to its end. The
+        // bin and the list must give the same, so it divides nothing.
+        static uint lineEntries(TileLine line, float radius, float2 origin) {
+            if (!isSprite(line)) return 1u;
+            float2 span = line.head - line.tail;
+            bool across = abs(span.x) >= abs(span.y);
+            float start = across ? origin.x : origin.y;
+            float lowest = max(min(line.tail, line.head)[across ? 0 : 1] - radius, start);
+            float highest = min(max(line.tail, line.head)[across ? 0 : 1] + radius,
+                                start + float(tileSide));
+            int steps = int(floor(highest - 0.5)) - int(ceil(lowest - 0.5));
+            return uint(max(steps, 0) / spriteChunk + 1);
+        }
+
+        // The entry of `line`'s `chunk`th of `chunks` in a tile's list.
+        static uint lineEntry(uint index, uint chunk, uint chunks) {
+            return index | ((chunk | (chunk + 1u < chunks ? boundedChunk : 0u)) << chunkShift);
+        }
+
+        // Counts `line` into every tile it can fall in, an entry for each of its chunks.
         static void countLine(TileLine line, device atomic_uint *counts,
                               constant FlockUniforms &u, float pad = 0.0) {
             uint2 tiles = tilesOf(u);
             int4 span = tileSpan(line, tiles, pad);
             for (int y = span.y; y <= span.w; y++) {
                 for (int x = span.x; x <= span.z; x++) {
-                    atomic_fetch_add_explicit(&counts[uint(y) * tiles.x + uint(x)], 1u,
+                    uint entries = lineEntries(line, pad, float2(int2(x, y) * int(tileSide)));
+                    atomic_fetch_add_explicit(&counts[uint(y) * tiles.x + uint(x)], entries,
                                               memory_order_relaxed);
                 }
             }
@@ -88,6 +120,12 @@ extension FlockShaders {
             int4 span = tileSpan(line, tiles, pad);
             if (span.x != span.z || span.y != span.w) return noTile;
             return uint(span.y) * tiles.x + uint(span.x);
+        }
+
+        // The top left pixel of a run's tile.
+        static float2 runOrigin(TileRun run, constant FlockUniforms &u) {
+            uint across = tilesOf(u).x;
+            return float2(uint2(run.tile % across, run.tile / across) * tileSide);
         }
 
         // A point in clip space as pixels from the scene's top left.
@@ -179,9 +217,12 @@ extension FlockShaders {
             // A run of lines in one tile counts at once, by its last lane.
             float pad = linePad(line, range);
             TileRun run = tileRun(oneTile(line, drawn, pad, u), lane);
+            uint entries = run.tile != noTile ? lineEntries(line, pad, runOrigin(run, u)) : 0u;
+            uint before = simd_prefix_exclusive_sum(entries);
+            uint runBefore = simd_shuffle(before, ushort(run.first));
             if (run.tile != noTile) {
                 if (lane == run.last) {
-                    atomic_fetch_add_explicit(&counts[run.tile], run.last - run.first + 1u,
+                    atomic_fetch_add_explicit(&counts[run.tile], before + entries - runBefore,
                                               memory_order_relaxed);
                 }
             } else if (drawn) {
@@ -330,15 +371,21 @@ extension FlockShaders {
             float pad = linePad(line, range);
             // A run of lines in one tile takes its places at once, by its last lane.
             TileRun run = tileRun(oneTile(line, drawn, pad, u), lane);
+            uint entries = run.tile != noTile ? lineEntries(line, pad, runOrigin(run, u)) : 0u;
+            uint before = simd_prefix_exclusive_sum(entries);
+            uint runBefore = simd_shuffle(before, ushort(run.first));
             uint base = 0u;
             if (run.tile != noTile && lane == run.last) {
-                base = atomic_fetch_add_explicit(&cursors[run.tile], run.last - run.first + 1u,
+                base = atomic_fetch_add_explicit(&cursors[run.tile], before + entries - runBefore,
                                                  memory_order_relaxed);
             }
             base = simd_shuffle(base, ushort(run.last));
             if (run.tile != noTile) {
-                uint slot = base + (uint(lane) - run.first);
-                if (slot < starts[run.tile + 1u]) list[slot] = id;
+                uint slot = base + before - runBefore;
+                uint end = starts[run.tile + 1u];
+                for (uint chunk = 0u; chunk < entries && slot + chunk < end; chunk++) {
+                    list[slot + chunk] = lineEntry(id, chunk, entries);
+                }
                 return;
             }
             if (!drawn) return;
@@ -347,9 +394,13 @@ extension FlockShaders {
             for (int y = span.y; y <= span.w; y++) {
                 for (int x = span.x; x <= span.z; x++) {
                     uint tile = uint(y) * tiles.x + uint(x);
-                    uint slot = atomic_fetch_add_explicit(&cursors[tile], 1u,
+                    uint chunks = lineEntries(line, pad, float2(int2(x, y) * int(tileSide)));
+                    uint slot = atomic_fetch_add_explicit(&cursors[tile], chunks,
                                                           memory_order_relaxed);
-                    if (slot < starts[tile + 1u]) list[slot] = id;
+                    uint end = starts[tile + 1u];
+                    for (uint chunk = 0u; chunk < chunks && slot + chunk < end; chunk++) {
+                        list[slot + chunk] = lineEntry(id, chunk, chunks);
+                    }
                 }
             }
         }
@@ -361,8 +412,10 @@ extension FlockShaders {
         // column's rows are a step apart in `light` and along and across the streak; a pixel
         // past the radius adds 0, with no branch. In the takeover, the per-pixel branches and
         // sums cost more than the atomics (ADR 0251).
+        // `chunk` is the entry's chunk (`lineEntry`): the `spriteChunk` steps it draws from the
+        // capsule's first in the tile, or all from there to its end when not bounded.
         static void addTileSprite(threadgroup atomic_uint *light, TileLine line, float radius,
-                                  float2 origin) {
+                                  float2 origin, uint chunk) {
             float2 span = line.head - line.tail;
             float streak = length(span);
             float2 along = streak > 1e-6 ? span / streak : float2(1.0, 0.0);
@@ -377,7 +430,9 @@ extension FlockShaders {
             float reach = radius / abs(axis.x);
             float invRadius2 = 1.0 / max(radius * radius, 1e-4);
             float3 color = float3(line.color.rgb) * rasterScale;
-            for (int step = int(ceil(lowest - 0.5)); float(step) + 0.5 <= highest; step++) {
+            int from = int(ceil(lowest - 0.5)) + int(chunk & ~boundedChunk) * spriteChunk;
+            int stop = (chunk & boundedChunk) != 0u ? from + spriteChunk : allSteps;
+            for (int step = from; step < stop && float(step) + 0.5 <= highest; step++) {
                 float center = tail.y + (float(step) + 0.5 - tail.x) * slope;
                 int first = int(ceil(max(center - reach, start.y) - 0.5));
                 float last = min(center + reach, start.y + float(tileSide));
@@ -413,9 +468,10 @@ extension FlockShaders {
                                  const device uint *list, uint from, uint end, float2 origin,
                                  uint lane, bool dark, float radius = 0.0) {
             for (uint at = from + lane; at < end; at += tileThreads) {
-                TileLine line = lines[list[at]];
+                uint entry = list[at];
+                TileLine line = lines[entry & lineIndexMask];
                 if (isSprite(line)) {
-                    addTileSprite(light, line, radius, origin);
+                    addTileSprite(light, line, radius, origin, entry >> chunkShift);
                     continue;
                 }
                 bool darkLine = dark && line.color.w < 0.0h;

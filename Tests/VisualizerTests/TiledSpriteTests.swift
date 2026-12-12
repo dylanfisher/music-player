@@ -112,6 +112,35 @@ import Testing
         #expect(drawn.total < tiled.total, "\(drawn.total) against \(tiled.total)")
     }
 
+    /// 4,096 streaks on one track across a tile's width, each listed there in chunks of
+    /// `LineTiles.spriteChunk` steps, which the tile's threads take apart: one astride two
+    /// tiles, and one inside a tile, which the bin and the list count by runs. Every pixel
+    /// holds 4,096 times one streak's light, no chunk drawn twice or missed.
+    @Test(arguments: [false, true]) func aPileOfLongStreaksInChunksKeepsEveryOnesLight(
+        inOneTile: Bool
+    ) throws {
+        let harness = try TileHarness(width: 64, height: 64)
+        let count = 4096
+        let streak =
+            inOneTile
+            ? (from: SIMD2<Float>(4.3, 40.6), to: SIMD2<Float>(27.4, 42.2))
+            : (from: SIMD2<Float>(2.3, 10.6), to: SIMD2<Float>(30.4, 12.2))
+        let one = try harness.run(.particles, lines: [streak], dt: 1, sprite: Self.radius)
+        let tiled = try harness.run(
+            .particles, lines: Array(repeating: streak, count: count), dt: 1, entries: 6 * count,
+            sprite: Self.radius)
+        let n = Float(count)
+        var lit = 0
+        for at in one.pixels.indices where at % 4 != 3 {
+            let wanted = n * one.pixels[at]
+            if wanted > 0 { lit += 1 }
+            #expect(
+                abs(tiled.pixels[at] - wanted) <= wanted / 1024 + n / FlockRenderer.rasterScale,
+                "pixel \(at / 4) channel \(at % 4): \(tiled.pixels[at]) against \(wanted)")
+        }
+        #expect(lit >= 3 * 24 * 4, "\(lit) channels lit")
+    }
+
     /// A streak past the longest a sprite draws is cut to it from its head, in the tiles as by
     /// the hardware, along each axis and at a slant, across tiles.
     @Test func aStreakAtTheLengthCapIsCutAsTheQuadsCutIt() throws {
