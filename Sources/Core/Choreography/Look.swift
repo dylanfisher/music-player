@@ -76,7 +76,7 @@ package enum Palette: String, TuneChoice {
 
     /// How much of a palette's color comes from the base hue, and so shows the hue's lead
     /// (ADR 0271).
-    package enum HueUse: Int, CaseIterable {
+    enum HueUse: Int, CaseIterable {
         /// All of it: the orbs' hues, or two or three hues set from it.
         case all
         /// A few particles in it, the rest gray or dark.
@@ -85,7 +85,7 @@ package enum Palette: String, TuneChoice {
         case none
     }
 
-    package var hueUse: HueUse {
+    var hueUse: HueUse {
         switch self {
         case .director, .hues, .duotone, .complement, .triad: .all
         case .mono, .tracer, .melody: .few

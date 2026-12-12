@@ -53,7 +53,7 @@ package struct TrackCast: Equatable, Sendable {
 
     /// The cast of a track `seed` names, whose character is `traits`, drawn from `source`,
     /// and whose map gives `key`.
-    package init(
+    init(
         seed: UInt32, traits: TrackCharacter.Traits, source: Source, key: Key? = nil
     ) {
         let measured = source != .guess
@@ -98,7 +98,7 @@ package struct TrackCast: Equatable, Sendable {
     }
 
     /// Whether `look`'s formation, palette and camera are all in the cast.
-    package func holds(_ look: Look) -> Bool {
+    func holds(_ look: Look) -> Bool {
         formations.contains(look.formation) && [home, contrast].contains(look.palette)
             && cameras.contains(look.camera)
     }
@@ -121,7 +121,7 @@ package struct TrackCast: Equatable, Sendable {
     /// match them (Palmer et al. 2013); the key's hue through `PitchMap` places it inside the
     /// arc, the seed a little beside it, and the energy takes it toward red, as loud, punchy
     /// music goes with redder colors (Whiteford et al. 2018). With no key the seed places it.
-    package func homeHue(tonic: Int?, minorness: Float) -> Float {
+    func homeHue(tonic: Int?, minorness: Float) -> Float {
         let mode = tonic == nil ? 0.5 : 1 - min(max(minorness, 0), 1)
         let warmth = 0.5 * traits.pace + 0.5 * mode
         let offset =
@@ -135,12 +135,12 @@ package struct TrackCast: Equatable, Sendable {
     }
 
     /// The home hue of the map's key, or with none, the seed's.
-    package var homeHue: Float {
+    var homeHue: Float {
         homeHue(tonic: key?.tonic, minorness: key.map { $0.minor ? 1 : 0 } ?? 0)
     }
 
     /// The key of the map's `keys` that lasts longest, by their confidence; nil for none.
-    package static func mainKey(_ keys: [DeepMap.KeySpan]) -> Key? {
+    static func mainKey(_ keys: [DeepMap.KeySpan]) -> Key? {
         var lengths: [Int: Double] = [:]
         for span in keys {
             lengths[span.tonic + (span.minor ? 12 : 0), default: 0] +=
