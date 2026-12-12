@@ -247,7 +247,6 @@ extension FlockRenderer {
                             most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
                     * CameraFloor.light(look: framed.distance, floored: floored)
-                    * CameraFloor.massLight(compression: direction?.compression ?? 0)
                     * organic.nearLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(

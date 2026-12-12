@@ -13,9 +13,20 @@ package struct CameraFloor: Equatable {
     static let fill: Float = 0.9
     /// How long the reach takes to follow a new count, so the camera eases back and in.
     static let seconds: Float = 1.5
+    /// How often, in simulated seconds, the GPU counts the occupancy and the reach: about
+    /// twice a second, and on every frame while a drop's compression is framed, so the camera
+    /// follows the mass as it gathers. A count is skipped while the last is still on the GPU.
+    static let countSeconds: Float = 0.5
+
+    /// Whether the GPU counts on a frame `since` seconds after its last count, with a drop's
+    /// compression framed by `compression` (`framed`).
+    package static func counts(since: Float, compression: Float) -> Bool {
+        compression > 0 || since >= countSeconds
+    }
+
     /// How long the reach a drop's compression is framed on takes to follow a new count: the
     /// gathered mass as it is, without a jump at a count.
-    static let massSeconds: Float = 0.2
+    static let massSeconds: Float = 0.03
 
     /// The fog the floor lets a calm frame show, as the count measures it
     /// (`fog(lit:spread:)`): the calm haze seen from inside, which the owner wants, measures
@@ -159,16 +170,6 @@ package struct CameraFloor: Equatable {
         let mass = Self.least(
             reach: massReach, fieldOfView: fieldOfView, fill: DropMoves.compressFill)
         return floored + (mass - floored) * min(compression, 1)
-    }
-
-    /// What the particles' light is multiplied by for a drop's compression framed by
-    /// `compression`, 0 to 1 (`framed`): the mass at `DropMoves.compressFill` of the half
-    /// height covers the square of that over `fill` as many pixels as the whole ball the floor
-    /// frames, so each would hold that much less of its light; it lit dim and grey on 17's
-    /// cells.
-    package static func massLight(compression: Float) -> Float {
-        let spread = DropMoves.compressFill / fill
-        return 1 + (spread * spread - 1) * min(max(compression, 0), 1)
     }
 
     /// What the particles' light is multiplied by with the camera at `floored` where the look

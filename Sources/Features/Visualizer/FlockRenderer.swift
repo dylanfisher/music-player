@@ -73,8 +73,6 @@ final class FlockRenderer {
         sprites ? width + (takeoverWidth - width) * takeover : takeoverWidth
     }
 
-    /// How often, in simulated seconds, the GPU counts the occupancy.
-    static let occupancySeconds: Float = 0.5
     /// The grid's cells whose centers lie inside the sphere, as `countOccupied` finds them.
     static let sphereCellCount: Int = {
         let cells = gridCells
@@ -801,8 +799,9 @@ final class FlockRenderer {
     }
 
     private func encodeSteer(_ uniforms: inout FlockUniforms, on commands: MTLCommandBuffer) {
-        // The occupancy about twice a second, read when the GPU is done, never waited on.
-        if seconds - countedAt >= Self.occupancySeconds {
+        // The occupancy, read when the GPU is done, never waited on (`CameraFloor.counts`).
+        if CameraFloor.counts(since: seconds - countedAt, compression: direction?.compression ?? 0)
+        {
             pass("count", commands) { commands in
                 guard let number = occupancyCount.begin(on: commands),
                     let encoder = commands.makeComputeCommandEncoder()

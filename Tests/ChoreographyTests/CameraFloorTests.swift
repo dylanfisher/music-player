@@ -49,7 +49,7 @@ import Testing
 
     /// A drop's compression frames the mass on the reach eased over `massSeconds`, not the
     /// floor's slow one, at `DropMoves.compressFill` of the half height whatever the floor
-    /// says, and lights it by the square of how much more of the frame it covers.
+    /// says.
     @Test func aCompressionFramesTheMassAsMeasured() {
         var floor = CameraFloor()
         floor.follow(1, dt: 1 / 60)
@@ -63,9 +63,6 @@ import Testing
         let unframed = floor.framed(
             0.2, fieldOfView: Self.fieldOfView, outside: 1, compression: 0)
         #expect(unframed == floored)
-        #expect(CameraFloor.massLight(compression: 0) == 1)
-        let spread = DropMoves.compressFill / CameraFloor.fill
-        #expect(abs(CameraFloor.massLight(compression: 1) - spread * spread) < 1e-5)
     }
 
     /// A new count eases the reach in, so the camera never jumps in a frame when the flock

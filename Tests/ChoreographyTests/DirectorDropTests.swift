@@ -234,11 +234,13 @@ import Testing
         var burst: Float
         var shock: Float
         /// The camera's distance before its floor, and after it as the renderer floors it, for
-        /// a flock whose measured reach is `reach(macro:)`; and the reach as the renderer frames
-        /// a compression on it (`CameraFloor.massReach`).
+        /// a flock whose reach is `reach`, `reach(macro:)`, counted as the renderer counts it.
         var distance: Float
         var floored: Float
         var reach: Float
+        /// How much the frame keeps the camera outside the flock (`CameraFloor.outside`), which
+        /// the renderer's floor and the body's aim follow.
+        var outside: Float
         var fieldOfView: Float
     }
 
@@ -252,20 +254,19 @@ import Testing
     }
 
     /// `map`'s largest drop at 10 s, played from `lead` seconds before it with the first seed
-    /// after `after` that gives it `move`, a frame each from its burst to `beats` after; out
-    /// of `look` held from the start, if given. Returns the frames and the seed.
+    /// after `after` that gives it `move`, `fps` frames a second from its burst to `beats`
+    /// after; out of `look` held from the start, if given. Returns the frames and the seed.
     static func played(
         _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
-        lead: Double = 2, after: UInt32 = 0, beats: Double = 12
+        lead: Double = 2, after: UInt32 = 0, beats: Double = 12, fps: Double = 20
     ) throws -> [After] {
-        try seeded(move, map, from: look, lead: lead, after: after, beats: beats).frames
+        try seeded(move, map, from: look, lead: lead, after: after, beats: beats, fps: fps).frames
     }
 
     static func seeded(
         _ move: DropMove, _ map: SongMap = map(before: .breakdown), from look: Look? = nil,
-        lead: Double = 2, after: UInt32 = 0, beats: Double = 12
+        lead: Double = 2, after: UInt32 = 0, beats: Double = 12, fps: Double = 20
     ) throws -> (frames: [After], seed: UInt32, director: Director, time: Double) {
-        let fps = 20.0
         for seed in after + 1...after + 30 {
             var director = DirectorPhraseTests.director(map, seed: seed, at: 10 - lead)
             if let look {
@@ -275,18 +276,28 @@ import Testing
             var frames: [After] = []
             var burst: Double?
             var floor = CameraFloor()
+            // The renderer's count, as it samples it (`CameraFloor.counts`): taken on a
+            // frame's steer, read on the next.
+            var (measured, taken, countedAt): (Float?, Float?, Float) = (nil, nil, -.infinity)
             let steps = Int((lead + beats * beat + 1) * fps)
             for index in 1...steps {
                 let time = 10 - lead + Double(index) / fps
                 let direction = director.step(
                     features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                     base: TuningValues(), position: time)
-                floor.follow(Self.reach(macro: direction.macro.weight), dt: Float(1 / fps))
+                (measured, taken) = (taken ?? measured, nil)
+                floor.follow(measured, dt: Float(1 / fps))
+                let reach = Self.reach(macro: direction.macro.weight)
+                if CameraFloor.counts(
+                    since: Float(time) - countedAt, compression: direction.compression)
+                {
+                    (taken, countedAt) = (reach, Float(time))
+                }
                 let distance = CameraFraming.distance(of: direction, base: TuningValues())
+                let outside = CameraFloor.outside(
+                    direction.look.shape, organic: direction.shapeOrganic)
                 let floored = floor.framed(
-                    distance, fieldOfView: direction.fieldOfView,
-                    outside: CameraFloor.outside(
-                        direction.look.shape, organic: direction.shapeOrganic),
+                    distance, fieldOfView: direction.fieldOfView, outside: outside,
                     fill: floor.fill(nearer: direction.body.nearer, calm: direction.ambience.calm),
                     compression: direction.compression)
                 if burst == nil, direction.burst > 0 {
@@ -300,7 +311,7 @@ import Testing
                         look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight,
                         burst: direction.burst, shock: direction.shock,
-                        distance: distance, floored: floored, reach: floor.massReach ?? 0,
+                        distance: distance, floored: floored, reach: reach, outside: outside,
                         fieldOfView: direction.fieldOfView))
             }
             if !frames.isEmpty { return (frames, seed, director, 10 - lead + Double(steps) / fps) }
@@ -372,25 +383,44 @@ import Testing
         #expect(last.distance > 1.5 * nearest, "\(nearest) to \(last.distance)")
     }
 
-    /// Through a compression's hold, from a beat after the drop to its release, the camera as
-    /// the renderer frames it, after the floor, holds the gathered mass's reach, as measured
-    /// and eased, at the frame's height to 1.4 of it: cut by the top and bottom, its limb at the sides. The
-    /// floor, which follows the spread flock's reach over seconds, gives way to it.
+    /// As a compression gathers and holds, the camera as the renderer frames it, after the
+    /// floor and on the reach counted as the renderer counts it, follows the mass: by half a
+    /// beat after the drop it takes 0.8 of the frame's height or more, and from a beat to the
+    /// release the frame's height to 1.3 of it, cut by the top and bottom, its limb at the
+    /// sides. The floor, which follows the spread flock's reach over seconds, gives way to it,
+    /// and the body's aim with it.
     @Test func aCompressionsMassFillsTheFrameThroughTheFloor() throws {
-        let held = try Self.played(.compress, beats: 9).filter {
-            $0.since >= Self.beat + 0.05 && $0.since <= 8 * Self.beat - 0.05
+        // At the renderer's frame rate, whose counts it reads a frame late.
+        let frames = try Self.played(.compress, lead: 1, beats: 8.2, fps: 60)
+        func fill(_ frame: After) -> Float {
+            tan(asin(min(frame.reach / frame.floored, 1))) / tan(frame.fieldOfView / 2)
         }
-        try #require(!held.isEmpty)
+        let gathering = frames.filter { $0.since >= Self.beat / 2 && $0.since < Self.beat }
+        let held = frames.filter { $0.since >= Self.beat && $0.since <= 8 * Self.beat - 0.05 }
+        try #require(!gathering.isEmpty && !held.isEmpty)
+        for frame in gathering {
+            #expect(fill(frame) >= 0.8, "\(frame.since) s: \(fill(frame))")
+        }
         for frame in held {
-            let fill =
-                tan(asin(min(frame.reach / frame.floored, 1))) / tan(frame.fieldOfView / 2)
-            #expect(fill >= 1 && fill <= 1.4, "\(frame.since) s: \(fill)")
+            #expect(fill(frame) >= 1 && fill(frame) <= 1.3, "\(frame.since) s: \(fill(frame))")
         }
+        // The floor and the body's aim give way, so the compression's own aim places the mass.
+        #expect(held.allSatisfy { $0.outside < 0.01 }, "\(held.map(\.outside).max()!)")
     }
 
     /// A compression puts the mass off center, either side, drawn per drop and the same again
-    /// from the seed.
-    @Test func aCompressionsMassIsNeverDeadCenter() {
+    /// from the seed, and the director hands it to the renderer through the hold.
+    @Test func aCompressionsMassIsNeverDeadCenter() throws {
+        var (_, _, director, time) = try Self.seeded(.compress, beats: 3)
+        time += 0.05
+        let direction = director.step(
+            features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: TuningValues(),
+            position: time)
+        try #require(director.macro.isCompressing)
+        let aim = direction.compressionAim
+        #expect(
+            abs(aim.x) >= DropMoves.compressAim.lowerBound * direction.compression
+                && direction.compression > 0.9, "\(aim)")
         var moves = DropMoves(seed: 7)
         let aims = (0..<12).map { section in
             moves.drawAim(
@@ -422,6 +452,22 @@ import Testing
                 base: TuningValues(), position: time)
         }
         #expect(director.dropMoves.closing < 0.2, "\(director.dropMoves.closing)")
+    }
+
+    /// A new track mid-hold eases the compression's camera back out over about a beat, as the
+    /// pull lets go, instead of jumping out on the frame.
+    @Test func aNewTrackEasesACompressionOut() throws {
+        var (_, _, director, time) = try Self.seeded(.compress, beats: 3)
+        director.startTrack(nil)
+        func step() -> Direction {
+            time += 0.05
+            return director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                base: TuningValues(), position: time)
+        }
+        #expect(step().compression > 0.8)
+        for _ in 1...Int(3 * Self.beat * 20) { _ = step() }
+        #expect(step().compression < 0.1)
     }
 
     /// A look's shapes and a field form's treatment, which light the flock as spread over

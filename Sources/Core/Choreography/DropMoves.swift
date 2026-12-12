@@ -92,10 +92,11 @@ struct DropMoves {
         SeededRandom(seed: seed ^ 0x0249_D209)
     }
 
-    /// A new track: no move picked yet, and a `seed` starts the stream over.
+    /// A new track: no move picked yet, and a `seed` starts the stream over. A compression's
+    /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump.
     mutating func startTrack(seed: UInt32?) {
         if let seed { (random, self.seed) = (Self.stream(seed), seed) }
-        (picked, last, zoomFrom, closing) = ([:], nil, nil, 0)
+        (picked, last, zoomFrom) = ([:], nil, nil)
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
