@@ -109,7 +109,9 @@ package struct SongPosition: Equatable {
 /// A map arrives in two parts (ADR 0274): its first part, then the whole with its deep map.
 /// `mapped` hears the first to arrive, and the whole again where the first had no deep map,
 /// since the plan reads the deep map's bars, stops and build-ups; the director plans again
-/// from where the track has played. `map` is the whole once it is ready.
+/// from where the track has played. `map` is the whole once it is ready. The sound layers
+/// come last, with the whole (ADR 0279): `layered` hears the first map with them, after
+/// `mapped` where the same map is news to both, as when the whole comes from the store.
 @MainActor
 package final class SongFollower {
     static let pollSeconds = 0.25
@@ -131,6 +133,8 @@ package final class SongFollower {
     /// Hears the map of the track playing once its first part is ready, and again once its deep
     /// map is; `failed` hears why there is none.
     package var mapped: (SongMap) -> Void = { _ in }
+    /// Hears the map of the track playing once it has its sound layers.
+    var layered: (SongMap) -> Void = { _ in }
     package var failed: (String) -> Void = { _ in }
     /// Hears that the track playing started again as another item.
     package var restarted: () -> Void = {}
@@ -182,15 +186,18 @@ package final class SongFollower {
     }
 
     /// Takes `map`, of the file at `path`, a first part or the whole, telling `mapped` of the
-    /// first to arrive and of a deep map after a first part without one; a first part after
-    /// the whole is dropped, as is a map without sound layers after one with them (ADR 0279).
+    /// first to arrive and of a deep map after a first part without one, and `layered` of the
+    /// first with sound layers; a first part after the whole is dropped, as is a map without
+    /// sound layers after one with them (ADR 0279).
     private func took(_ map: SongMap, of path: String) {
         guard self.path == path, map.deep != nil || self.map?.deep == nil,
             map.layers != nil || self.map?.layers == nil
         else { return }
         let news = self.map == nil || map.deep != nil && self.map?.deep == nil
+        let layers = map.layers != nil && self.map?.layers == nil
         self.map = map
         if news { mapped(map) }
+        if layers { layered(map) }
     }
 
     /// The played position at `now`, asking the app again when it's due.

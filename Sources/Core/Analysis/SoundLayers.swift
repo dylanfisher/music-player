@@ -8,7 +8,7 @@ import StrictKeys
 /// voice alone. Each layer keeps the reader's strength a second, and the stretches the reader
 /// calls the part present: about 3 bytes a second for the three, under 2 kB for ten minutes.
 package struct SoundLayers: Sendable, Equatable, Codable {
-    enum Reader: String, Sendable, Codable, CaseIterable {
+    package enum Reader: String, Sendable, Codable, CaseIterable {
         /// Music Understanding's instrument activity: its ranges and its activity, 0 to 1.
         case musicUnderstanding
         /// SoundAnalysis's classifier `.version1`: the strongest of its voice labels, 0 to 1,
@@ -17,9 +17,9 @@ package struct SoundLayers: Sendable, Equatable, Codable {
     }
 
     /// A stretch of the track in seconds.
-    struct Stretch: Sendable, Equatable, Codable {
-        var startSeconds: Double
-        var endSeconds: Double
+    package struct Stretch: Sendable, Equatable, Codable {
+        package var startSeconds: Double
+        package var endSeconds: Double
 
         enum CodingKeys: String, CodingKey, CaseIterable { case startSeconds, endSeconds }
 
@@ -28,7 +28,7 @@ package struct SoundLayers: Sendable, Equatable, Codable {
             self.endSeconds = endSeconds
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             startSeconds = try container.decode(Double.self, forKey: .startSeconds)
             endSeconds = try container.decode(Double.self, forKey: .endSeconds)
@@ -39,12 +39,12 @@ package struct SoundLayers: Sendable, Equatable, Codable {
     }
 
     /// One part over the track.
-    struct Layer: Sendable, Equatable, Codable {
-        let reader: Reader
+    package struct Layer: Sendable, Equatable, Codable {
+        package let reader: Reader
         /// A byte a second, 0 to 255 for the reader's strength of 0 to 1.
         let strength: Data
         /// Where the reader calls the part present, in order, apart.
-        let present: [Stretch]
+        package let present: [Stretch]
 
         enum CodingKeys: String, CodingKey, CaseIterable { case reader, strength, present }
 
@@ -56,7 +56,7 @@ package struct SoundLayers: Sendable, Equatable, Codable {
             self.present = present
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             reader = try container.decode(Reader.self, forKey: .reader)
             strength = try container.decode(Data.self, forKey: .strength)
@@ -73,7 +73,7 @@ package struct SoundLayers: Sendable, Equatable, Codable {
         /// The reader's strength in the second `seconds` into the track falls in, 0 to 1, the
         /// first or last second outside it. A time that isn't a number gives the first second:
         /// this is read on the draw path, which can't fail.
-        func strength(at seconds: Double) -> Float {
+        package func strength(at seconds: Double) -> Float {
             let last = Double(strength.count - 1)
             let second = seconds.isNaN ? 0 : Int(min(max(seconds, 0), last))
             return Float(strength[strength.startIndex + second]) / 255
@@ -91,9 +91,9 @@ package struct SoundLayers: Sendable, Equatable, Codable {
         }
     }
 
-    var voice: Layer?
-    var drums: Layer?
-    var bass: Layer?
+    package var voice: Layer?
+    package var drums: Layer?
+    package var bass: Layer?
 
     enum CodingKeys: String, CodingKey, CaseIterable { case voice, drums, bass }
 

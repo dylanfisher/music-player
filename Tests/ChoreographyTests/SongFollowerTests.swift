@@ -179,6 +179,58 @@ import Testing
         #expect(follower.map == whole)
     }
 
+    /// `layered` hears the first map with sound layers of the track playing (ADR 0279): after
+    /// `mapped` when the whole comes at once, as from the store; once, after the deep map,
+    /// when they come later; never for a track no longer playing. Fails if `took` doesn't call
+    /// `layered`, calls it before `mapped`, or calls it for each map with layers
+    /// (`self.map?.layers == nil` to `true`).
+    @MainActor @Test func layeredHearsTheFirstMapWithLayersOfTheTrackPlaying() async throws {
+        let deep = Self.deepened(SongPlanTests.dropMap)
+        var whole = deep
+        whole.layers = SoundLayers(
+            voice: SoundLayers.Layer(
+                reader: .soundAnalysis,
+                strength: Data(
+                    count: SoundLayers.secondCount(durationSeconds: deep.durationSeconds)),
+                present: []))
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [whole] path, hand in
+                    switch path {
+                    case "stored": return whole
+                    case "slow":
+                        // Handed on after the track has changed.
+                        Task {
+                            try? await Task.sleep(nanoseconds: 50_000_000)
+                            hand(whole)
+                        }
+                        try await Task.sleep(nanoseconds: 10_000_000_000)
+                        return whole
+                    default:
+                        hand(deep)
+                        try await Task.sleep(nanoseconds: 20_000_000)
+                        hand(whole)
+                        return whole
+                    }
+                }, position: { nil }), clock: { 0 })
+        var heard: [String] = []
+        follower.mapped = { heard.append($0.layers == nil ? "mapped" : "mapped with layers") }
+        follower.layered = { heard.append($0 == whole ? "layered" : "layered another") }
+        follower.follow(path: "stored")
+        await Self.settle { heard.count == 2 }
+        #expect(heard == ["mapped with layers", "layered"])
+        heard = []
+        follower.follow(path: "handed")
+        for _ in 0..<100 where heard.count < 2 { try await Task.sleep(nanoseconds: 5_000_000) }
+        await Self.settle { false }
+        #expect(heard == ["mapped", "layered"])
+        heard = []
+        follower.follow(path: "slow")
+        follower.follow(path: nil)
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(heard.isEmpty)
+    }
+
     /// `map` with a deep map of its sections and nothing else.
     static func deepened(_ map: SongMap) -> SongMap {
         var whole = map
