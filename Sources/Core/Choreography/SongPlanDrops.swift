@@ -32,20 +32,9 @@ extension SongPlan {
         }
     }
 
-    /// How near a drop's first beat a stop must start, and how sure it must be, for the drop
-    /// to fire where the music comes back.
-    static let stopReach = 4.0
-    static let leastStop: Float = 0.5
-
-    /// The deep map's stop that starts within `stopReach` of a drop's first beat `at` and ends
-    /// after it, sure from `leastStop`: the rest the drop hits out of. A drop's boundary can
-    /// fall before its rest (ADR 0274), as Chubrub's does, 1.75 s before a 2.5 s rest.
+    /// The deep map's stop the drop starting at `seconds` hits out of (`DeepMap.rest(at:)`).
     static func stop(at seconds: Double, in deep: DeepMap?) -> DeepMap.Moment? {
-        deep?.moments.first { moment in
-            moment.kind == .stop && moment.confidence >= leastStop
-                && abs(moment.seconds - seconds) <= stopReach
-                && (moment.endSeconds ?? 0) > seconds
-        }
+        deep?.rest(at: seconds)
     }
 
     /// When the drop `section` of `map` fires: where the music comes back after its rest, or

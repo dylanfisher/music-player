@@ -137,7 +137,10 @@ enum DeepMapBuilder {
             arcConfidence: shape.confidence, peakSeconds: shape.peakSeconds,
             units: units.starts, surprise: DeepMath.codes(StructureFinder.surprise(units)),
             head: edge(frames, input, at: settleSeconds),
-            tail: edge(frames, input, at: durationSeconds - edgeSeconds))
+            tail: edge(frames, input, at: durationSeconds - edgeSeconds),
+            drops: DropReader.read(
+                frames, sections: sections, deep: moments, grid: grid,
+                beatsPerBar: bars?.beatsPerBar ?? 4))
         return deep
     }
 

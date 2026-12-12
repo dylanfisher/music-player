@@ -53,6 +53,9 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// The first and last second, which say whether the track runs into the next.
     var head: Edge
     var tail: Edge
+    /// What it reads of each drop of the map's own sections: a fake or not, the build and the
+    /// stop before it (`DropReading`), in the sections' order; empty with no grid.
+    package var drops: [DropReading]
 
     enum Arc: String, Sendable, Codable, CaseIterable {
         /// Rising to its peak in the last third.
@@ -77,6 +80,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         case reverbConfidence
         case grain, grainConfidence, moments, loudnessRangeDB, arc, arcConfidence, peakSeconds
         case units, surprise, head, tail
+        case drops
     }
 
     init(
@@ -86,7 +90,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         reverbSeconds: Float,
         reverbConfidence: Float, grain: Float, grainConfidence: Float, moments: [Moment],
         loudnessRangeDB: Float, arc: Arc, arcConfidence: Float, peakSeconds: Double,
-        units: [Double], surprise: Data, head: Edge, tail: Edge
+        units: [Double], surprise: Data, head: Edge, tail: Edge, drops: [DropReading] = []
     ) {
         precondition(units.count == surprise.count, "a surprise for each unit")
         self.bars = bars
@@ -114,6 +118,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         self.surprise = surprise
         self.head = head
         self.tail = tail
+        self.drops = drops
     }
 
     package init(from decoder: any Decoder) throws {
@@ -143,6 +148,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
         surprise = try container.decode(Data.self, forKey: .surprise)
         head = try container.decode(Edge.self, forKey: .head)
         tail = try container.decode(Edge.self, forKey: .tail)
+        drops = try container.decode([DropReading].self, forKey: .drops)
         let unit: ClosedRange<Float> = 0...1
         guard chordChangesPerBar.isFinite, chordChangesPerBar >= 0,
             [
@@ -170,6 +176,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
             && keys.allSatisfy { $0.endSeconds <= durationSeconds + 1 }
             && moments.allSatisfy { $0.seconds <= durationSeconds }
             && pulses.allSatisfy { $0.endSeconds <= durationSeconds + 1 }
+            && drops.allSatisfy { $0.seconds <= durationSeconds }
             && bars.map { $0.firstDownbeat < min($0.beatsPerBar, $0.grid.count) } ?? true
     }
 }
