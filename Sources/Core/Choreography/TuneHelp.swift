@@ -254,10 +254,6 @@ extension Tune {
                 + "few saturated streaks in the hue of the note the melody holds, once the note "
                 + "has stood out for a few seconds, and out when it no longer does. 0 never, the default: "
                 + "it follows a held tone, a drone or a bass note, more than a tune."
-        case .melodyOrder:
-            "How the melody's notes go around the hue wheel: by semitones, so a note that "
-                + "wavers a semitone keeps its hue's family, or by fifths, so notes that sound "
-                + "close are close in hue."
         case .sway:
             "How far the whole picture, trails and all, slowly drifts, turns and breathes: "
                 + "calm music farther and slower, hard music a little and faster; at times it "

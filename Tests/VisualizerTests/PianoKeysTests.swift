@@ -71,7 +71,7 @@ import simd
         }
         let on = try frame(amount: 1)
         let off = try frame(amount: 0)
-        let place = PianoKeys.place(of: key)
+        let place = PitchMap.place(of: key)
         let at = (
             x: Int((place.x + 1) / 2 * Float(width)), y: Int((1 - place.y) / 2 * Float(height))
         )

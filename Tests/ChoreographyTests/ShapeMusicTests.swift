@@ -224,7 +224,7 @@ import simd
         var melody = Melody()
         let line = CutsAndMelodyTests.line([392, 494, 523, 587, 659], last: 440)
         for heard in CutsAndMelodyTests.analyzed(3, line) {
-            _ = melody.step(heard, dt: 1 / 60, order: .fifths, inUse: false, perHour: 0)
+            _ = melody.step(heard, dt: 1 / 60, inUse: false, perHour: 0)
         }
         director.melody = melody
         #expect(director.leadNote(features) == 9)

@@ -36,7 +36,7 @@ package enum Tune: String, CaseIterable {
     case dynamicSpread, dynamicSpeed, dynamicDistance, dynamicStreak, dynamicShocks, calmSlowing
     case litShare, ambientWind, hazeLayers, hazeBanks, ambientHold, ambientFade, slowDrift,
         calmLightCeiling
-    case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor, melodyOrder
+    case planFromMap, planLead, arrivalSwell, mapLead, cameraCuts, melodyColor
     case sway, pianoNotes
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
@@ -340,7 +340,6 @@ package enum Tune: String, CaseIterable {
         case .slowDrift: Self.number("Slow drift depth", .director, 0...1, 1)
         case .cameraCuts: Self.number("Camera cuts", .director, 0...1, 0.5)
         case .melodyColor: Self.number("Melody color", .director, 0...30, 0, "/h")
-        case .melodyOrder: Self.choice("Melody hue order", .director, Melody.Order.chromatic)
         // The whole picture's slow drift, turn and breath (ADR 0253).
         case .sway: Self.number("Sway", .director, 0...2, 1)
         // A piano's struck notes as glints in the flock (ADR 0253).

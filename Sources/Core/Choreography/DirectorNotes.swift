@@ -10,8 +10,7 @@ extension Director {
         // A palette the panel fixes takes no turn of the melody's, which it would refuse.
         let free = LookFrame.fixedLook(base).palette == .director
         let change = melody.step(
-            features, dt: dt, order: base.choice(.melodyOrder, as: Melody.Order.self),
-            inUse: inUse, perHour: free ? base.float(.melodyColor) : 0)
+            features, dt: dt, inUse: inUse, perHour: free ? base.float(.melodyColor) : 0)
         guard let change, free else { return }
         if change == .enter {
             beforeMelody = looks.look.palette

@@ -8,17 +8,6 @@ import Analysis
 /// time than the rate allows, and it is left once the confidence has stayed low for
 /// `leaveSeconds` or it has been in play for `longestSeconds`. Values in, values out.
 package struct Melody {
-    /// How a note's pitch class goes around the hue wheel.
-    package enum Order: String, TuneChoice {
-        /// Each semitone a twelfth of the wheel on: a run up the scale turns the hue slowly.
-        case chromatic
-        /// Each fifth a twelfth on, so notes a fifth apart, which sound close, are close in hue
-        /// and a semitone is far.
-        case fifths
-
-        package var label: String { rawValue.capitalized }
-    }
-
     /// What `step` asks of the director.
     package enum Change: Equatable {
         case enter, leave
@@ -43,17 +32,12 @@ package struct Melody {
     package private(set) var note: Int?
     /// 0 to 1, eased.
     package private(set) var confidence: Float = 0
-    /// The hue, 0 to 1 around the wheel, eased toward the note's.
+    /// The hue, 0 to 1 around the wheel, eased toward the note's (`PitchMap`).
     private(set) var hue: Float = 0
     private var clearFor: Float = 0
     private var unclearFor: Float = 0
     private var usedFor: Float = 0
     private var sinceEntered = Float.infinity
-
-    /// The note's hue in `order`, 0 to 1.
-    static func hue(of note: Int, order: Order) -> Float {
-        Float(order == .fifths ? note * 7 % 12 : note) / 12
-    }
 
     /// The confidence a set of pitch classes gives: how far the strongest stands above the
     /// mean of the other eleven. A held chord's root reads as clear here, which is why the
@@ -76,14 +60,14 @@ package struct Melody {
     /// go: `inUse` is whether it is in play now, `perHour` the most times an hour it may come
     /// in, 0 for never.
     package mutating func step(
-        _ features: LiveFeatures, dt: Float, order: Order, inUse: Bool, perHour: Float
+        _ features: LiveFeatures, dt: Float, inUse: Bool, perHour: Float
     ) -> Change? {
         let heard = features.isTapped ? features.melody : .none
         note = heard.pitchClass
         confidence += (heard.confidence - confidence) * SongCues.share(dt, Self.confidenceSeconds)
         if let note, heard.confidence >= Self.followed {
             // Along the shorter way around the wheel.
-            var gap = Self.hue(of: note, order: order) - hue
+            var gap = PitchMap.hue(ofClass: note) - hue
             gap -= gap.rounded()
             hue += gap * SongCues.share(dt, Self.glideSeconds)
             hue -= hue.rounded(.down)

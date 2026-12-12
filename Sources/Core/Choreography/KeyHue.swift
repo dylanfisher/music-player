@@ -40,7 +40,7 @@ package struct KeyHue {
 
     /// The hue of a key's tonic on the circle of fifths: a minor key's is its relative major's.
     static func hue(tonic: Int, isMinor: Bool) -> Float {
-        Melody.hue(of: (tonic + (isMinor ? 3 : 0)) % 12, order: .fifths)
+        PitchMap.hue(ofClass: (tonic + (isMinor ? 3 : 0)) % 12)
     }
 
     /// The Pearson correlation of `classes` with `profile` turned to start at `tonic`.

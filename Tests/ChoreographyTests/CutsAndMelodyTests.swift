@@ -36,27 +36,24 @@ import Testing
         { Float(0.3 * sin(2 * .pi * (Int($0 / 0.3) < hz.count ? hz[Int($0 / 0.3)] : last) * $0)) }
     }
 
-    /// A line is the melody, clearly, and the melody's hue glides to its note's hue, in
-    /// either order; a line that ends on another note moves the hue there.
-    @Test(arguments: Melody.Order.allCases)
-    func aLinesNoteGivesItsHue(_ order: Melody.Order) throws {
+    /// A line is the melody, clearly, and the melody's hue glides to its note's hue, the
+    /// pitch class's in `PitchMap`; a line that ends on another note moves the hue there.
+    @Test func aLinesNoteGivesItsHue() throws {
         // Ending on A4, then on E5: classes 9 and 4.
         let a = Self.analyzed(3, Self.line([523.25, 587.33, 698.46, 523.25, 587.33], last: 440))
         let e = Self.analyzed(3, Self.line([392, 349.23, 392, 493.88, 392], last: 659.255))
         var melody = Melody()
         for features in a {
-            _ = melody.step(
-                features, dt: Float(1 / Self.fps), order: order, inUse: false, perHour: 0)
+            _ = melody.step(features, dt: Float(1 / Self.fps), inUse: false, perHour: 0)
         }
         #expect(melody.note == 9)
         #expect(melody.confidence > Melody.clear, "confidence \(melody.confidence)")
-        #expect(abs(melody.hue - Melody.hue(of: 9, order: order)) < 0.01, "hue \(melody.hue)")
+        #expect(abs(melody.hue - PitchMap.hue(ofClass: 9)) < 0.01, "hue \(melody.hue)")
         for features in e {
-            _ = melody.step(
-                features, dt: Float(1 / Self.fps), order: order, inUse: false, perHour: 0)
+            _ = melody.step(features, dt: Float(1 / Self.fps), inUse: false, perHour: 0)
         }
         #expect(melody.note == 4)
-        #expect(abs(melody.hue - Melody.hue(of: 4, order: order)) < 0.01, "hue \(melody.hue)")
+        #expect(abs(melody.hue - PitchMap.hue(ofClass: 4)) < 0.01, "hue \(melody.hue)")
     }
 
     /// At 48 kHz a sine still gives its note; at 96 kHz, whose bins are too wide to tell the

@@ -71,10 +71,10 @@ import simd
             for _ in 0..<200 { key.step(Self.features(classes: classes), dt: Self.step) }
             return key.chordHue
         }
-        #expect(abs(chordHue([0, 4, 7]) - Melody.hue(of: 0, order: .fifths)) < 0.01)
-        #expect(abs(chordHue([7, 11, 2]) - Melody.hue(of: 7, order: .fifths)) < 0.01)
+        #expect(abs(chordHue([0, 4, 7]) - PitchMap.hue(ofClass: 0)) < 0.01)
+        #expect(abs(chordHue([7, 11, 2]) - PitchMap.hue(ofClass: 7)) < 0.01)
         // A minor chord takes its relative major's hue, as a minor key does.
-        #expect(abs(chordHue([2, 5, 9]) - Melody.hue(of: 5, order: .fifths)) < 0.01)
+        #expect(abs(chordHue([2, 5, 9]) - PitchMap.hue(ofClass: 5)) < 0.01)
     }
 
     @Test func theTonicChordOfAMinorKeyBendsNothing() {
