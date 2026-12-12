@@ -566,7 +566,7 @@ another and the findings sent back.
 - **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
   phase's retrospective notes, to be written into the Results when the parts are archived.
 
-**Progress (2026-12-11).** The branch tip is 1a2a4bb4. This block is newer than the one below
+**Progress (2026-12-11).** The branch tip is dd3938d5. This block is newer than the one below
 it; where they disagree, this one holds.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
@@ -589,22 +589,45 @@ it; where they disagree, this one holds.
   - The feature cache keeps each source hash's entries apart; the prevalence tool counts round
     hard balls beside hard balls; `scripts/check` has `--start` and `--wait` for a caller cut
     off at 3 minutes, formats in a named `format` step, and prints each step's seconds.
+  - **The calm lit share** (30f094f7): the ambience thins the body's aim on a calm frame, and
+    `theLitShareHoldsOnACalmSignal` passes again, unchanged: 2.7% of samples under, from 20.3%.
+  - **Music Understanding measured** (99v0c2; `.build/visualizer-corpus/understanding.md`). It
+    costs about 1.5 s a minute of audio. It gives a grid on 13 tracks the deep map has none
+    for; its boundaries land on the deep map's about 2.7 times as often as chance. Against the
+    audio, the deep map's beats are the better on tracks 01, 08 and 17, so the deep map keeps
+    the beats wherever both have a grid; the downbeats are undecided on 01, 10, 23 and 26, and
+    the deep map's on 17 is probably wrong.
+  - **The form as a body's third slice** (ADR 0276): hard edges framed nearer on music that
+    isn't calm, and the flock splitting into two or three parts. Ball time 34.6% to 30.6%, hard
+    balls 18.3% to 9.2%, round hard balls 10.8% to 3.5%. The escaping tracers were dropped.
+  - **The lane's round 16** (ADR 0251): a takeover's sprites drawn by the tile path. The zoom
+    on `mbp2021` at 3456 wide went from 16.5 ms mean, 17.8 worst, to 9.2 and 10.0: still over
+    the budget. The ratchet has `zoom` and `compress` rows.
+  - **The drop moves' second slice** (ADR 0249): shatter and bands beside zoom, compress and
+    cut, a snap for the spring, and a zoom that holds a dense sphere two beats before its
+    takeover. Over the corpus's 24 drops: none 7, cut 5, compress 4, shatter 4, bands 2, zoom 2.
 - **Dropped:** the stretched, lumpy bound (the form as a body's second slice). It cut the
   bound's volume to 5 to 12% and made crisper balls: ball time 35.1% to 41.2%.
-- **Running:** the form as a body's third slice (nearer framing, a looser edge with escaping
-  tracers, a split flock, each alone first); Music Understanding measured on `mbp2021` against
-  the corpus copies the owner allowed there (99v0c2); the lane's round 16.
-- **Next:** the drop moves that need the shader (fast morph, strand-count jump, tracers out, a
-  dense first beat for the zoom); the calm lit share (below); builds, stops and fake drops
-  (99v-a slice 5); HDR highlights (99t6); chorus recall (slice 6); the adopt step for
-  `SoundAnalysis` and Music Understanding.
+- **Running:** the sound layers in the song map (the adopt step's first slice, ADR 0279: voice,
+  drums and bass from Music Understanding on macOS 27, the voice from `SoundAnalysis` below
+  it; two reviews, in its last fix round); builds, stops and fake drops (99v-a slice 5); the
+  lane's round 17 on `mbp2021`.
+- **Next:** the director reading the layers (the adopt step's second slice); HDR highlights
+  (99t6); chorus recall (slice 6); Music Understanding's grid as a candidate on the 13 tracks
+  with none; the fast morph and the shockwave among the drop moves.
 - **Known at the tip:**
-  - `AmbienceGPUTests.theLitShareHoldsOnACalmSignal`, a soak test, has failed since fcdc670d
-    (the form as a body's first slice): 20% of samples fall under the lit-share target by more
-    than 0.1, against a bound of 10%. Not yet decided whether the ambience compensates for the
-    drift or the bound is re-derived. The full gate fails on it, and has not run this session.
-  - The takeover formation takes 16 to 19 ms a frame on `mbp2021`, twice the budget; the
-    lane's ratchet never measured it. Round 16 is on it.
+  - The full gate has not run this session. The soak tests have not run since the five
+    landings above; round 17 runs them first.
+  - Of the balls on screen, the share that sit centred rose from 6.0% to 10.5% with the split
+    flock. The owner accepted it (2026-12-11): a small side effect is noted once, not tuned.
+  - Accepted weak stills among the drop moves: track 06's zoom at 3:12 is a centred white
+    ball, its cut at 0:55 is grain on beats 1 and 2, and the last still is dim on two of track
+    17's drops.
+  - The zoom and the compress still run over 8.33 ms a frame on `mbp2021`; the ratchet's
+    `landscape 3456x2234` row is too tight and fails about one quiet run in three. Round 17 has
+    both.
+  - `VisualizerTests` held the GPU lock 11 to 15 s against its 8 s budget in three runs on a
+    loaded Mac after round 16, and 8 s at a lower load. Round 17 times it on a quiet Mac.
   - A riff that turns on beat 3 reads sure and wrong, slow tracks with open hats double
     wrongly, 6/8 reads as four, and the meter's confidence is not calibrated (ADR 0274); a drop
     the plan fired while the player was idle counts as fired, and a deep map arriving between
