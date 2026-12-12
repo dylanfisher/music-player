@@ -1,8 +1,8 @@
 # 0271. A lead voice, and one meaning for pitch
 
 - **Date:** 2026-12-12
-- **Status:** accepted (slices 0, 2 and 3 of 99u2; the cast, the focus figures and the lead on
-  shape, orbs and place are to come)
+- **Status:** accepted (slices 0 to 3 of 99u2; the cast, the director holding the focus in a
+  band and the lead on shape, orbs and place are to come)
 
 ## Context
 
@@ -142,6 +142,45 @@ looks, bursts and leads. With the layers holding the hue the two runs could free
 different hues and for different stretches. Measured over the same stretch in the second round,
 the two agree: spreads of 96° and 110°, 35.5 and 35.3 changes a minute on Wormhole.
 
+### The focus figure, measured only (slice 1)
+
+`FocusFigure` is three numbers over the frame's 32 by 18 cells. The Gini index of the cells'
+light is 0 for an even field and (cells − 1) / cells for one lit cell. It is the measure of
+concentration that doesn't change with the light's scale or with the data copied (Hurley and
+Rickard's Scaling and Cloning), and the old brightest tenth's share was one point on its curve.
+The dark share is the share of cells under a quarter of the mean cell, the live lit share's own
+line. The compactness is the share of the light within 4.5 cells, a quarter of the frame's height,
+of the cell whose 3 by 3 block holds the most. Gini doesn't know where the light is, and
+compactness tells one mass from the same cells scattered. All three are ratios, so brightness
+doesn't move them.
+
+The live figure comes from `OccupancyCount`'s particle counts, which the GPU already reads back
+about twice a second, so there is no new pass or readback. The corpus figure comes from
+`LightGrid`'s 64 by 36 luminance summed into the same cells. Given the same picture, both give
+the same figure, and a test holds that. The live figure counts particles, not light: a dense dark
+cell and a bright sparse one count the other way round. The render's timeline rows, the full
+depth's `timeline.tsv` and the tuning panel's occupancy line show it. Nothing steers by it yet.
+The scorecard keeps its brightest-tenth focus share until the director holds the figure in a band
+(slice 5), so the corpus baseline is not re-recorded.
+
+Measured once over three whole tracks at 2 million particles (`FocusRun`), with a frame drawn
+four times a second and the first 10 s skipped, against the research note's band of 0.2 to 0.95
+on the Gini index:
+
+| Track | Gini mean (corpus, live) | In band | Under | Over | Live against corpus, r |
+|---|---|---|---|---|---|
+| C U Soon | 0.37, 0.49 | 100% | 0% | 0% | 0.84 |
+| Breathe | 0.63, 0.64 | 100% | 0% | 0% | 0.59 |
+| Wormhole | 0.77, 0.75 | 99.6% | 0% | 0.4% (1.5 s at 5:58) | 0.66 |
+
+The figure ranks the extremes the way the eye does. On Breathe, 0.87 is one bright ring on dark
+and 0.25 is the camera inside a sphere, an even wall of grain. On Wormhole, 0.97 is one small lit
+crescent on black. But the band calls the walls focused: the frames with the lowest Gini, a sphere
+filling the frame (Breathe 0.25, Wormhole 0.21) and a grain wash (C U Soon 0.22), all sit just
+inside its floor, because the black edge of the frame makes even a wall unequal. On light, the
+floor should be nearer 0.4. That would put 74% of C U Soon under the band, and 1% of Breathe and
+of Wormhole. Slice 5 sets the band, by look, from these figures.
+
 ## Consequences
 
 - The hue now means one thing at a time, and which thing is in the log and the panel.
@@ -157,6 +196,6 @@ the two agree: spreads of 96° and 110°, 35.5 and 35.3 changes a minute on Worm
 
 ## Deferred
 
-- `TrackCast` and the home hue from the mode, tempo and energy (slice 4); the focus figures and
-  the director holding them in a band (slices 1 and 5); the lead on shape, orbs and place, with
+- `TrackCast` and the home hue from the mode, tempo and energy (slice 4); the director holding
+  the focus figure in a band, and the scorecard's figure and baseline with it (slice 5); the lead on shape, orbs and place, with
   `ParameterOrchestrator`'s per-value holds (slice 6).
