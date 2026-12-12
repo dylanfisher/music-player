@@ -247,9 +247,8 @@ that support hdr, and we'll continue trying to keep the frame under budget in ot
 per-pixel version above lands, for screens with room for it, and costs nothing elsewhere.
 
 - **Only where there is room.** The accents' code sits behind a preprocessor macro,
-  `DRAW_ACCENTS`, and `FlockPipelines` compiles the shaders twice, without it and with it,
-  one after the other; the draw, sprite and tone pipelines and the particles' tile bin and raster
-  are made from each. Without it the code is the code from before the accents: the share is
+  `DRAW_ACCENTS`, and the shaders are compiled twice, without it and with it; the draw,
+  sprite and tone pipelines and the particles' tile bin and raster are made from each. Without it the code is the code from before the accents: the share is
   0, the vertex outputs have no accent, the fragments write 1 to the alpha, the raster
   declares three planes (12 KB a tile, which `TiledSpriteTests` reads from the pipeline), and
   the tone pass keeps its old body and its read-only tile texture. Function constants were
@@ -263,9 +262,18 @@ per-pixel version above lands, for screens with room for it, and costs nothing e
   pipeline. An SDR screen, a screen with HDR off, and an XDR screen at high brightness draw
   with the other pipelines, so on them the frame and its cost are what they were before the
   accents. The 2015 MacBook Pro on macOS 12 never reaches that headroom and runs those whole.
-  The price on every Mac is at launch: a second compile of the shaders, about 0.9 s on the
-  M5 Max uncached, and five more pipelines. Compiling the two side by side, each waiting on a
-  semaphore, deadlocked the test run when many renderers were made at once, so they run in turn.
+- **Compiled only when wanted.** `FlockPipelines` compiles the plain library at launch.
+  The second compile, about 0.9 s on the M5 Max uncached, and its five pipelines wait for
+  the first frame with room for the accents, on the screen or for a clip's second tone, and
+  run on a queue of their own (`FlockAccentPipelines`); frames draw with the plain pipelines
+  until they're ready, then switch at a frame's start, which the ease below makes invisible.
+  If they don't compile, that is logged once and the frames stay plain. So an SDR screen and
+  the 2015 MacBook Pro on macOS 12 pay nothing, not even at launch (`LightCeilingTests`
+  draws a run at headroom 1 with a fresh `FlockPipelines` and finds the compile never
+  asked). A run that draws the accents from its first frame, a clip's or a test's, waits for
+  them first. Compiling both at launch side by side, each waiting on a semaphore, had
+  deadlocked the test run when many renderers were made at once; nothing waits on this one
+  but a test, through an async call.
 - **No jump at the switch.** In the accents' pipelines the split onto their own curve eases
   in over the first 0.1 of room past the cap (`accentEase`), so where the switch happens both
   pipelines draw the same picture; at no room the accents' tone pass is the old one to the
