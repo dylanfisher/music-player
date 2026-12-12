@@ -39,6 +39,9 @@ struct DropLeadIn {
 
     var build = Director.Eased(0)
     var stop = Director.Eased(0)
+    /// Whether it acts on the flock: false only for the stills that show a drop without it
+    /// (`DropStills`), as the app always has it true.
+    var shown = true
 
     /// A new track starts from nothing, eased.
     mutating func startTrack() { (build.target, stop.target) = (0, 0) }
@@ -73,6 +76,7 @@ struct DropLeadIn {
     /// The build and the stop on `direction`, each times `1 - giveWay`, the share of the
     /// flock a takeover, a macro-event or a drop's move holds.
     func apply(to direction: inout Direction, giveWay: Float) {
+        guard shown else { return }
         let open = 1 - min(max(giveWay, 0), 1)
         let built = build.value * open
         let held = stop.value * open

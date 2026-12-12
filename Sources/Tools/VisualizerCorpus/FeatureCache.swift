@@ -185,9 +185,11 @@ struct FeatureCache {
         try JSONEncoder().encode(map).write(to: mapURL, options: .atomic)
     }
 
-    static func read(features featuresURL: URL, map mapURL: URL, hash: String) throws
-        -> FeatureCache
-    {
+    /// The cache in `featuresURL` and `mapURL`, made by `hash`; with `map` given, that map
+    /// in place of the file's, which an older analysis's map may not decode as.
+    static func read(
+        features featuresURL: URL, map mapURL: URL, hash: String, madeNow map: SongMap? = nil
+    ) throws -> FeatureCache {
         let data = try Data(contentsOf: featuresURL, options: .mappedIfSafe)
         guard data.count >= 8, data.prefix(4) == magic else {
             throw CorpusError.badCache("\(featuresURL.path) isn't a feature cache")
@@ -215,7 +217,7 @@ struct FeatureCache {
         }
         return FeatureCache(
             features: features,
-            map: try JSONDecoder().decode(SongMap.self, from: Data(contentsOf: mapURL)),
+            map: try map ?? JSONDecoder().decode(SongMap.self, from: Data(contentsOf: mapURL)),
             framesPerSecond: header.framesPerSecond)
     }
 }

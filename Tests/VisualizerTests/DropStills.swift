@@ -123,6 +123,84 @@ import Testing
         return rows
     }
 
+    /// Stills of a drop's build and stop (99v-a), opt-in:
+    /// `VISUALIZER_BUILD_STILLS=<folder> VISUALIZER_BUILD_DROPS=06@54.9,17@79.1
+    /// ./scripts/test --filter DropStills`, each drop by its track's id and its hit's second
+    /// within a bar. For each, two rows, the lead-in shown and not (`DropLeadIn.shown`): the bar
+    /// before its build, the build's middle and last bar, the stop's middle, and the hit half a
+    /// beat and two beats on. One labelled sheet, `sheet.png`, in the folder.
+    @Test func renderBuildsAndStops() throws {
+        guard let out = Self.environment["VISUALIZER_BUILD_STILLS"] else { return }
+        let folder = URL(fileURLWithPath: out, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let wanted = (Self.environment["VISUALIZER_BUILD_DROPS"] ?? "").split(separator: ",").map {
+            let parts = $0.split(separator: "@")
+            return (id: String(parts[0]), seconds: Double(parts[1])!)
+        }
+        let manifest = try CorpusManifest.load()
+        let hash = try FeatureCache.sourceHash()
+        var rows: [[Still]] = []
+        for (id, seconds) in wanted {
+            let track = try #require(manifest.tracks.first { $0.id.hasPrefix(id) })
+            let loaded = try CorpusRenderTests.load(track, hash: hash)
+            for shown in [true, false] {
+                rows.append(try leadIn(of: id, loaded, hit: seconds, shown: shown))
+            }
+        }
+        try StillImage.writePNG(
+            try sheet(rows, title: "builds and stops: each drop with its lead-in, then without"),
+            to: folder.appendingPathComponent("sheet.png", isDirectory: false))
+    }
+
+    /// The stills of the drop of `loaded` hitting within a bar of `hit`, its lead-in `shown`.
+    func leadIn(of id: String, _ loaded: CorpusRun.Loaded, hit: Double, shown: Bool) throws
+        -> [Still]
+    {
+        let fps = CorpusFull.framesPerSecond
+        let render = try CorpusRender(
+            particles: CorpusFull.particles, track: loaded.identity, seed: loaded.seed,
+            map: loaded.cache.map)
+        let map = loaded.cache.map
+        let beat = map.deep?.bars?.grid.beatSeconds ?? map.beats?.beatSeconds ?? 0.5
+        let bar = beat * Double(map.deep?.bars?.beatsPerBar ?? 4)
+        let reading = try #require(
+            map.deep?.drops.first { abs($0.seconds - hit) < bar }, "no drop read at \(hit) s")
+        let cut = reading.stopStart ?? reading.seconds
+        var moments: [(String, Double)] = []
+        if let start = reading.buildStart {
+            moments += [
+                ("bar before build", start - bar / 2), ("build middle", (start + cut) / 2),
+                ("build last bar", cut - bar / 2),
+            ]
+        }
+        if let stop = reading.stopStart {
+            moments.append(("stop middle", (stop + reading.seconds) / 2))
+        }
+        moments += [
+            ("drop +0.5b", reading.seconds + beat / 2), ("drop +2b", reading.seconds + 2 * beat),
+        ]
+        let at = Dictionary(
+            moments.map { (Int(($0.1 * fps).rounded()), $0.0) }, uniquingKeysWith: { a, _ in a })
+        var stills: [Still] = []
+        _ = try render.run(
+            features: CorpusRender.heard(loaded.cache, framesPerSecond: fps),
+            framesPerSecond: fps, last: at.keys.max()!, draws: { at[$0] != nil },
+            holds: { at[$0] != nil },
+            onHeld: { frame, seconds in
+                let image = try StillImage.image(
+                    render.pixels(), width: CorpusRender.width, height: CorpusRender.height)
+                let label =
+                    "\(id) \(ContactSheet.clock(seconds)) \(at[frame]!)\(shown ? "" : " (none)")"
+                stills.append(
+                    Still(label: label, image: try StillImage.scaled(image, longEdge: Self.edge)))
+            },
+            onStep: { _, _ in
+                // The renderer makes its director again on its first directed frame.
+                render.renderer.director.leadIn.shown = shown
+            })
+        return stills
+    }
+
     /// One sheet: a row a drop, labelled.
     func sheet(_ rows: [[Still]], title: String) throws -> CGImage {
         let (thumbWidth, thumbHeight, label, gap, top) = (320, 180, 22, 6, 34)

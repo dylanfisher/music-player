@@ -106,15 +106,16 @@ enum DirectorSurvey {
         let base = String(kept.dropLast(suffix.count))
         let madeBy = String(base.dropFirst(prefix.count))
         let (featuresURL, mapURL) = FeatureCache.urls(base, in: features)
-        var cache = try FeatureCache.read(features: featuresURL, map: mapURL, hash: madeBy)
+        let cache = try FeatureCache.read(
+            features: featuresURL, map: mapURL, hash: madeBy,
+            madeNow: madeBy != hash ? try mapFile(at: file) : nil)
         guard cache.framesPerSecond == framesPerSecond else {
             throw CorpusError.badCache("\(kept) is at \(cache.framesPerSecond) frames a second")
         }
-        var note = "features and map cached"
-        if madeBy != hash {
-            cache.map = try mapFile(at: file)
-            note = "features cached by sources \(madeBy), map made now by \(hash)"
-        }
+        let note =
+            madeBy != hash
+            ? "features cached by sources \(madeBy), map made now by \(hash)"
+            : "features and map cached"
         let identity = try RealTrack.track(at: file)
         return (
             CorpusRun.Loaded(

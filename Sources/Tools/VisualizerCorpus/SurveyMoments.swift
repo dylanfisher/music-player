@@ -39,6 +39,21 @@ enum SurveyMoments {
 
     static func barBeats(_ map: SongMap) -> Int { map.deep?.bars?.beatsPerBar ?? 4 }
 
+    /// A drop's reading (`DeepMap.DropReading`) for its detail: how sure a fake, its build's
+    /// seconds and tension, its stop's beats.
+    static func reading(_ reading: DeepMap.DropReading?) -> String {
+        guard let reading else { return "" }
+        let build = reading.buildStart.map {
+            String(
+                format: ", build %.1f s from %.1f, tension %.2f",
+                (reading.stopStart ?? reading.seconds) - $0, $0, reading.tension)
+        }
+        let stop = reading.stopStart.map {
+            String(format: ", stop %.1f beats from %.1f", reading.stopBeats ?? 0, $0)
+        }
+        return String(format: ", fake %.2f", reading.fake) + (build ?? "") + (stop ?? "")
+    }
+
     static func of(_ map: SongMap) -> [SurveyMoment] {
         var moments: [SurveyMoment] = []
         let sections = map.sections
@@ -58,7 +73,8 @@ enum SurveyMoments {
                                     format: ", after a %@ of %.1f s",
                                     sections[index - 1].kind.rawValue,
                                     sections[index - 1].endSeconds
-                                        - sections[index - 1].startSeconds) : "")))
+                                        - sections[index - 1].startSeconds) : "")
+                            + reading(map.deep?.drops.first { $0.section == index })))
             }
             if section.kind == .build {
                 moments.append(
