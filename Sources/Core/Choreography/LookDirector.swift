@@ -39,6 +39,8 @@ package struct LookDirector {
         package var planes = 1
         package var turns = 0
         package var spacing: Float = 0.25
+        /// The older formations' measures for the showing (ADR 0282).
+        package var measures = FormationMeasures()
     }
 
     /// The hardness across which the looks come to cut on phrases and strobe, and the calm
@@ -81,6 +83,10 @@ package struct LookDirector {
     private var paletteSeconds: Float = 2
     private var heldPalette: Palette?
     package private(set) var geometry = Geometry()
+    /// The formations' measures' own draws, apart from the picks', so drawing them moves no
+    /// pick (ADR 0282).
+    private var measuring = SeededRandom(seed: Self.measuringSeed)
+    private static let measuringSeed: UInt32 = 0x0282_F0A1
     /// Why the look last changed, and how many changes there have been, for a corpus run's
     /// survey of what the director does (`DirectorTrace`).
     private(set) var lastReason = Reason.track
@@ -405,7 +411,7 @@ package struct LookDirector {
             geometry = Geometry(
                 axis: Self.axis(&random), planes: 1 + min(Int(random.next() * 3), 2),
                 turns: random.next() < 0.4 ? 3 + min(Int(random.next() * 4), 3) : 0,
-                spacing: 0.2 + 0.1 * random.next())
+                spacing: 0.2 + 0.1 * random.next(), measures: .drawn(&measuring))
             if geometry.turns > 0 { geometry.planes = 0 }
         }
         if look.formation == .cells && was != .cells {
@@ -417,6 +423,11 @@ package struct LookDirector {
         (mingles, fromLook) = (mingle && ready(look.formation, mingle: true), left)
         (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
         return look
+    }
+
+    /// A new track: the formations' measures draw from `seed`.
+    mutating func reseed(_ seed: UInt32) {
+        measuring = SeededRandom(seed: seed ^ Self.measuringSeed)
     }
 
     /// Takes the panel's fixed axes over `seconds` where they differ from the look's; true
@@ -438,6 +449,11 @@ package struct LookDirector {
             changed = true
         }
         guard held != look else { return changed }
+        // A geometric formation the panel brings in is a showing too: its measures are drawn,
+        // from their own stream, and its geometry kept, so the picks stay as they were.
+        if !shape.isGeometric && LookShape.of(held).isGeometric {
+            geometry.measures = .drawn(&measuring)
+        }
         fromShape = shape
         if held.formation != look.formation { lastFormation = look.formation }
         if held.formation == .cells && look.formation != .cells {

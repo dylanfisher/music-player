@@ -53,7 +53,7 @@ import simd
             $0.tuning[.formAndField] = 0.37
         }
         #expect(try #require(directed.lastStep).oneBody.x == 0.37)
-        for formation in [Formation.helix, .waveTerrain] {
+        for formation in [Formation.helix, .waveTerrain, .lattice] {
             let made = try [0.0, 1.0].map { lever in
                 try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true) {
                     $0.tuning[.formAndField] = lever
@@ -63,6 +63,26 @@ import simd
                 Self.farthest(try made[0].readPositions(), try made[1].readPositions()) > 1e-3,
                 "\(formation)")
         }
+    }
+
+    /// A showing's measures for the older formations (ADR 0282), which the director draws with
+    /// the formations' geometry, reach the steer pass's uniforms with the director on: in
+    /// silence, the drawn split, stiffness and circulation as drawn, its unevenness three
+    /// quarters of it, and its number.
+    @Test func aShowingsFormationMeasuresReachTheKernel() throws {
+        let made = try FlockShapeTests.live(.lattice, frames: 3, particles: 1024, organic: true) {
+            $0.tuning[.director] = 1
+            $0.follow(track: OrganicStills.track("hard"), seed: 7)
+        }
+        let measures = made.director.looks.geometry.measures
+        let step = try #require(made.lastStep)
+        #expect(measures.seed > 0)
+        #expect(step.oneBody.w == measures.seed)
+        #expect(
+            step.formMeasures
+                == SIMD4(
+                    measures.split, 0.75 * measures.uneven, measures.stiffness,
+                    measures.circulation))
     }
 
     /// The older formations draw bit for bit the same with the treatment on or off: untuned,

@@ -197,6 +197,7 @@ package struct Director {
         cuts = CameraCuts(seed: seed)
         sleep = IdleSleep(seed: seed)
         orchestrator = ParameterOrchestrator(seed: seed)
+        looks.reseed(seed)
         self.log = log
         for index in 0..<Self.wanderers {
             rates[index] =
@@ -216,6 +217,7 @@ package struct Director {
             field.reseed(seed)
             cuts.reseed(seed)
             orchestrator.startTrack(seed: seed)
+            looks.reseed(seed)
         }
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)

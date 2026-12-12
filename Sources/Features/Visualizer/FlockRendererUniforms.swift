@@ -354,7 +354,11 @@ extension FlockRenderer {
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
-        uniforms.oneBody = SIMD4(t.float(.formAndField), level, 0, 0)
+        let measures = look.geometry.measures
+        formEased.step(measures, level: level, dt: dt)
+        uniforms.oneBody = SIMD4(
+            t.float(.formAndField), level, formEased.turned, measures.seed)
+        uniforms.formMeasures = formEased.shown(measures)
         uniforms.fountain = SIMD4(
             t.float(.fountainJet), shapeMusic.jets.x, shapeMusic.jets.y, shapeMusic.jets.z)
         uniforms.fountainShape = shapeMusic.jetShape

@@ -83,6 +83,188 @@ enum FlockOneBodyShaders {
 
         """
 
+    /// The older formations as one body with the flock, after `source` and before
+    /// `formationPull`, which calls it with the lever over 0. Every particle feels a formation
+    /// (its pull goes as the distance to the nearest element), so there is no free flock
+    /// apart from it to reach: instead each element streams the flock along it, swells, thins
+    /// and lets go along its length and over time, and lights the particles by how near it
+    /// they are.
+    static let formations = """
+        // The most a showing tilts the formations' axis, in radians.
+        constant float oneBodyTilt = 0.4;
+        // Where a showing's formation pulls hardest, in sphere radii from the center, and the
+        // share of its pull it loses on the far side of the flock.
+        constant float oneBodyOffCenter = 0.45;
+        constant float oneBodyFarSide = 0.6;
+        // At full unevenness: how far an element moves off its even place, in spacings; how
+        // far its pull swells and thins, as a power of e; and the share of it let go in its
+        // gaps.
+        constant float oneBodyBunch = 0.15;
+        constant float oneBodySwell = 0.6;
+        constant float oneBodyThin = 0.85;
+        // How near an element a particle is lit and streamed by, in spacings: half at this.
+        constant float oneBodyElementReach = 0.4;
+        // How far a particle on an element is kept out of the calm haze's drift, which would
+        // move the field round the formations apart from them.
+        constant float oneBodyHazeHold = 0.8;
+
+        // What an element of the formations, at `key` (where it is on the grid and the way
+        // along it), does at the time `t`: x what its pull is multiplied by, swelling and
+        // thinning along it and letting go in a second wave's crests, so the particles there
+        // loosen and regather as the gap passes; y the way it streams, -1 to 1; z how far it
+        // moves off its even place, in spacings.
+        static float3 oneBodyElement(float3 key, float t, float uneven, float phase) {
+            float swell = organicWave(key * 0.7, 0.4 * t, phase);
+            float gap = smoothstep(0.6, 1.3,
+                                   organicWave(key * 0.45 + 3.1, 0.3 * t, phase + 5.0));
+            float pull = exp(oneBodySwell * uneven * swell)
+                * max(1.0 - oneBodyThin * uneven * gap, 0.0);
+            float way = clamp(2.0 * organicWave(key * 0.3 + 1.7, 0.15 * t, phase + 2.0), -1.0,
+                              1.0);
+            float bunch = oneBodyBunch * uneven
+                * organicWave(key * 0.5 + 0.6, 0.25 * t, phase + 9.0);
+            return float3(pull, way, bunch);
+        }
+
+        // What the older formations do to a particle under the Form and Field lever.
+        struct FormationBody {
+            float3 pull;
+            // What its light is multiplied by, and how far it is kept out of the calm haze's
+            // drift, 0 to 1.
+            float light;
+            float cover;
+        };
+
+        // One element's share `f` of the formations on a particle `across` from it, in the
+        // formations' frame: its pull, scaled by `stiff` and the element's own; the particle's
+        // motion along `tangent` eased toward the element's stream, at a quarter of the
+        // pull's own rate and by its nearness; and that nearness, summed into `near` by `f`.
+        static void oneBodyElementPull(float f, float3 across, float3 tangent, float3 element,
+                                       float3 v, float stiff, float stream, float spacing,
+                                       float lever, thread float3 &pull, thread float &near,
+                                       thread float &weights) {
+            float close = oneBodyNear(length(across),
+                                      oneBodyElementReach * spacing / oneBodyReach);
+            pull -= f * stiff * element.x * across;
+            pull += lever * close * 0.25 * sqrt(f) * (stream * element.y - dot(v, tangent))
+                * tangent;
+            near += f * close * min(element.x, 1.0);
+            weights += f;
+        }
+
+        // The formations of `formationPull` as one body with the flock: in a frame tilted
+        // and turned by the showing (`u.oneBody.zw`), pulling hardest off the flock's center,
+        // each element at its own uneven place and strength (`u.formMeasures`), streaming the
+        // flock near it along it at up to half its top speed, and lighting it by its
+        // nearness, dimmed where it is crowded so a dense element doesn't burn out. `crowd`
+        // is the particle's density against the settling density.
+        static FormationBody oneBodyFormation(float3 p, float3 v, float pick, float crowd,
+                                              constant FlockUniforms &u, float4 form) {
+            float lever = u.oneBody.x;
+            float4 M = u.formMeasures;
+            float drawn = u.oneBody.w;
+            // A showing the director drew; the panel's formation has none of its placing.
+            float shown = drawn > 0.0 ? lever : 0.0;
+            float t = u.motion.w;
+            float spacing = u.fold.w;
+            float phase = 17.0 * drawn;
+            float uneven = lever * M.y;
+            // The frame: the axis leaned toward the showing's side, then turned about itself.
+            // At no lean and no turn it is `formationPull`'s.
+            float3 a0 = u.axis.xyz;
+            float3 b0 = sideOf(a0);
+            float3 c0 = cross(a0, b0);
+            float side = shapeTau * drawn;
+            float tilt = shown * oneBodyTilt * (0.4 + 0.6 * fract(7.31 * drawn));
+            float3 lean = cos(side) * b0 + sin(side) * c0;
+            float3 a = cos(tilt) * a0 + sin(tilt) * lean;
+            float3 leaned = cos(tilt) * lean - sin(tilt) * a0;
+            float turn = u.oneBody.z - side;
+            float3 b = cos(turn) * leaned + sin(turn) * cross(a, leaned);
+            float3 c = cross(a, b);
+            // Off the grid's center by part of a spacing on each axis.
+            float3 shift = shown * spacing
+                * float3(fract(13.7 * drawn), fract(29.3 * drawn), fract(41.9 * drawn));
+            float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) + shift;
+            float3 vl = float3(dot(v, a), dot(v, b), dot(v, c));
+            // Strongest around a point off the flock's center, weaker on its far side.
+            float height = 2.0 * fract(11.9 * drawn) - 1.0;
+            float around = shapeTau * fract(5.3 * drawn);
+            float wide = sqrt(1.0 - height * height);
+            float3 strongest = oneBodyOffCenter * u.bounds.x
+                * float3(wide * cos(around), wide * sin(around), height);
+            float present = 1.0 - shown * oneBodyFarSide
+                * smoothstep(0.3, 1.5, length(p - strongest) / u.bounds.x);
+            float3 cell = rint(local / spacing);
+            float3 off = local - spacing * cell;
+            float stream = 0.5 * u.motion.y;
+            float stiff = M.z * present;
+            float3 pull = float3(0.0);
+            float near = 0.0;
+            float weights = 0.0;
+            if (u.form.x > 0.0) {
+                // Sheets: planes square to the axis, each streaming its own way in its plane.
+                float3 element = oneBodyElement(float3(0.9 * cell.x, 4.0 * local.yz), t, uneven,
+                                                phase);
+                float angle = 3.0 * organicWave(float3(0.9 * cell.x, 1.5 * local.yz), 0.2 * t,
+                                                phase + 7.0);
+                oneBodyElementPull(form.x, float3(off.x - spacing * element.z, 0.0, 0.0),
+                                   float3(0.0, cos(angle), sin(angle)), element, vl, stiff,
+                                   stream, spacing, lever, pull, near, weights);
+            }
+            if (u.form.y > 0.0) {
+                // A lattice of lines along all three axes, each particle drawn to one by the
+                // showing's split.
+                float second = M.x + 0.5 * (1.0 - M.x);
+                float3 along = pick < M.x ? float3(1, 0, 0)
+                    : (pick < second ? float3(0, 1, 0) : float3(0, 0, 1));
+                float3 keep = 1.0 - along;
+                float3 key = float3(dot(cell * keep, float3(0.9, 1.3, 0.7)),
+                                    dot(along, float3(0.0, 2.3, 4.6)), 4.0 * dot(local, along));
+                float3 element = oneBodyElement(key, t, uneven, phase);
+                float3 moved = spacing * oneBodyBunch * uneven
+                    * organicWave3(key * 0.5 + phase, 0.25 * t);
+                oneBodyElementPull(form.y, (off - moved) * keep, along, element, vl, stiff,
+                                   stream, spacing, lever, pull, near, weights);
+            }
+            if (u.form.z > 0.0) {
+                // Rings about the axis, stacked along it, driven round by the circulation. They
+                // keep their whole pull on the far side: losing it there spread hard music's
+                // flock past the tightness the rings are held to (`FlockRendererTests`).
+                float r = length(local.yz);
+                float2 out = local.yz / max(r, 1e-4);
+                float index = max(rint(r / spacing), 1.0);
+                float3 element = oneBodyElement(float3(0.9 * index + 0.37 * cell.x,
+                                                       4.0 * local.yz), t, uneven, phase);
+                float ring = spacing * (index + element.z);
+                float3 round = float3(0.0, -out.y, out.x);
+                element.y = 1.0;
+                oneBodyElementPull(form.z, float3(off.x, (r - ring) * out), round, element, vl,
+                                   M.z, stream, spacing, lever, pull, near, weights);
+                pull += M.w * form.z * spacing * round;
+            }
+            if (u.form.w > 0.0) {
+                // Columns along the axis.
+                float3 key = float3(0.9 * cell.y + 1.3 * cell.z, 0.0, 4.0 * local.x);
+                float3 element = oneBodyElement(key, t, uneven, phase);
+                float3 moved = spacing * oneBodyBunch * uneven
+                    * organicWave3(key * 0.5 + phase, 0.25 * t);
+                oneBodyElementPull(form.w, float3(0.0, off.yz - moved.yz), float3(1, 0, 0),
+                                   element, vl, stiff, stream, spacing, lever, pull, near,
+                                   weights);
+            }
+            float close = near / max(weights, 1e-6);
+            FormationBody body;
+            body.pull = pull.x * a + pull.y * b + pull.z * c;
+            float lit = (0.45 + 0.85 * close) * (0.7 + 0.3 * present)
+                / (1.0 + 0.3 * max(crowd - 1.5, 0.0));
+            body.light = mix(1.0, lit, lever);
+            body.cover = oneBodyHazeHold * lever * close;
+            return body;
+        }
+
+        """
+
     /// The terrains' field round their free particles, after `ShapeHold`, which it fills.
     static let around = """
         // A free particle near a terrain (ADR 0282), which holds none of it: streamed round

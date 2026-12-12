@@ -71,16 +71,27 @@ enum FlockFormationShaders {
             return smoothstep(0.0, 1.0, over);
         }
 
+        \(FlockOrganicShaders.waves)\(FlockOneBodyShaders.source)\(FlockOneBodyShaders.formations)
         // The pull of the geometric formations (ADR 0248), each a spring toward its own shape
         // at its weight in `u.form`, all in the frame of the axis `a`, `b`, `c`: sheets, planes
         // square to the axis; a lattice of lines along all three, each particle drawn to one;
         // rings about the axis, stacked along it a spacing apart, that the flock runs around;
         // columns along it.
         // `form` is `u.form`, or in a mingle (ADR 0281) a particle's scaling of it, which is 0
-        // wherever `u.form` is: the branches go by `u.form` alone.
-        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u, float4 form) {
+        // wherever `u.form` is: the branches go by `u.form` alone. With the Form and Field
+        // lever over 0 they are one body with the flock (`oneBodyFormation`, ADR 0282), and
+        // `body` takes what the particle's light is multiplied by and how far it is kept out
+        // of the calm haze's drift; otherwise it is left as it is.
+        static float3 formationPull(float3 p, float3 v, float pick, float crowd,
+                                    constant FlockUniforms &u, float4 form,
+                                    thread float2 &body) {
             // Most looks have no formation: nothing to work out. The axis is unit length.
             if (all(u.form == 0.0)) return float3(0.0);
+            if (u.oneBody.x > 0.0) {
+                FormationBody one = oneBodyFormation(p, v, pick, crowd, u, form);
+                body = float2(one.light, one.cover);
+                return one.pull;
+            }
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
@@ -155,7 +166,7 @@ enum FlockFormationShaders {
             return secondLater ? onLater : 1.0 - onLater;
         }
 
-        \(FlockOrganicShaders.waves)\(FlockOneBodyShaders.source)\(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
+        \(FlockMusicShaders.source)// How far `p` is from its place on shape `kind` in variant `variant`, in the frame of
         // the axis `a`, `b`, `c`: `h` is the particle's numbers, `u.shapeWeights.z` the shape's
         // radius, `u.shapeParams` the phase, twist, pump and spin the music moves. `normal`
         // takes the shape's unit normal at the place, outward where the shape has an outside.

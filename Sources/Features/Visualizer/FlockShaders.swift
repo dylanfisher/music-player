@@ -87,6 +87,7 @@ enum FlockShaders {
             float4 oneBody;
             float4 fountain;
             float4 fountainShape;
+            float4 formMeasures;
         };
 
         struct Orb {
@@ -770,7 +771,10 @@ enum FlockShaders {
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(densityAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered * shapeGiving(hold, u);
-            acceleration += formationPull(p, pick, u, mingling(u) ? u.form * own.form : u.form);
+            // What the formations' light is multiplied by, and their cover from the haze.
+            float2 formBody = float2(1.0, 0.0);
+            acceleration += formationPull(p, v, pick, density / settle, u,
+                                          mingling(u) ? u.form * own.form : u.form, formBody);
             acceleration += mingling(u) ? own.shape * hold.pull : hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's
@@ -815,7 +819,7 @@ enum FlockShaders {
                 }
                 // A particle the organic treatment holds keeps out of the haze's drift, which
                 // would draw its banks' lattice in the form's brighter light.
-                acceleration += u.wind.w * (1.0 - hold.organic) * (drift - v);
+                acceleration += u.wind.w * (1.0 - max(hold.organic, formBody.y)) * (drift - v);
             }
 
             // A shock kicks outward what its shell passes; a comet pushes out from its path
@@ -923,7 +927,8 @@ enum FlockShaders {
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.
             float depth = (u.viewProjection * float4(p, 1.0)).w;
-            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light;
+            float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light
+                * formBody.x;
             if (hold.bound > 0.0) light *= shapeShade(hold.normal, depth, u);
             if (steerShapes) light = organicLight(light, hold, identity, depth, density / settle, u);
             if (steerMusic) light *= fountainCrowded(density / settle, u);

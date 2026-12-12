@@ -226,7 +226,8 @@ struct FlockUniforms {
     /// as a share of its side's cycle.
     var mingleShapes = SIMD4<Float>(1, 1, 0, 0.12)
     /// A form and its field as one body (ADR 0282): x the Form and Field lever, 0 for the old
-    /// picture exactly; y the music's level, 0 to 1; z, w unused.
+    /// picture exactly; y the music's level, 0 to 1; z the older formations' turn about their
+    /// axis, in radians, and w their showing's number (`FormationMeasures`).
     var oneBody = SIMD4<Float>.zero
     /// The fountain's jets (ADR 0283): x the Fountain Jet lever, 0 for the old fountain
     /// exactly; y how far the jets have grown, 0 to 1; z the seconds since the last kick; w
@@ -234,4 +235,7 @@ struct FlockUniforms {
     /// disc (`FountainJets.Draw`).
     var fountain = SIMD4<Float>.zero
     var fountainShape = SIMD4<Float>.zero
+    /// The older formations' measures under the lever (`FormationMeasures.Eased.shown`): x the
+    /// lattice's split, y the unevenness, z the stiffness, w the rings' circulation.
+    var formMeasures = SIMD4<Float>(1.0 / 3, 0, 1, 0.15)
 }

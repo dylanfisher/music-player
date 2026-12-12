@@ -138,6 +138,27 @@ extension DirectorTests {
         #expect(first != Director.seed(nil, at: Date(timeIntervalSince1970: 2)))
     }
 
+    /// The older formations' measures (ADR 0282) are drawn with the showing's geometry from the
+    /// track's seed: the same seed draws the same, another seed others, each in its range.
+    @Test func aTracksSeedDrawsItsFormationsMeasures() {
+        func measures(_ seed: UInt32) -> FormationMeasures {
+            var looks = LookDirector()
+            looks.reseed(seed)
+            var random = SeededRandom(seed: 1)
+            looks.change(
+                .track, traits: GenreFamily.hardTechno.prior, fixed: nil, over: 1,
+                random: &random)
+            return looks.geometry.measures
+        }
+        #expect(measures(7) == measures(7))
+        #expect(measures(7) != measures(8))
+        let drawn = measures(7)
+        #expect(FormationMeasures.splits.contains(drawn.split))
+        #expect(FormationMeasures.unevens.contains(drawn.uneven))
+        #expect(FormationMeasures.spins.contains(drawn.spin))
+        #expect(drawn.seed > 0)
+    }
+
     /// A burst after a takeover's gather never takes over again at once, however much drops
     /// matter.
     @Test func aBurstNeverTakesOverTwiceRunning() {
