@@ -53,31 +53,17 @@ extension Director {
                 arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
                 barBegan: began && clock.beats % Self.barBeats == 0,
                 sectionStart: sectionStarts(entered: section, began: began),
-                note: leadNote(features)),
+                note: shapeNote(features),
+                // The old wait a beat while no lead takes the shape, so a Lead voice of 0 is
+                // the old cymatics.
+                noteFast: leadChannels.shape.fast || leadChannels.shape.pull == 0,
+                lean: leadChannels.lean, leanPull: leadChannels.shape.pull),
             look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body
+        direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
         direction.body.aim *= direction.ambience.aim
         mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
-    }
-
-    /// The lead pitched voice's pitch class for cymatics (rule 12): the newest struck note
-    /// while the piano's glints are in, the synth motif's while it is clear, the melody's
-    /// last; nil with none of them clear. The octave isn't used: the twelve modes are indexed
-    /// by the class alone.
-    func leadNote(_ features: LiveFeatures) -> Int? {
-        guard features.isTapped else { return nil }
-        if piano.weight > PianoKeys.sure, features.notes[1] > 0 {
-            return Int(features.notes[0].rounded()) % 12
-        }
-        let synth = features.synth
-        if synth.motifConfidence > Melody.clear {
-            // Its frequency is log-scaled from 150 Hz to 5 kHz.
-            let hertz = 150 * pow(5000 / 150, synth.motifFrequency)
-            let key = Int((69 + 12 * log2(hertz / 440)).rounded())
-            return (key % 12 + 12) % 12
-        }
-        return melody.confidence > Melody.clear ? melody.note : nil
     }
 }

@@ -36,8 +36,8 @@ package struct ShapeDrive {
         package var cameraAlong: Float = 1
         /// For the audio-reactive shapes (wave 2): the 16 live bands, 0 to 1; a new low onset,
         /// a kick; the onsets a second; the intensity; how busy the arrangement is, 0 to 1;
-        /// the first beat of a bar; a section's start; and the lead pitched voice's pitch
-        /// class, 0 for C to 11 for B, nil with none clear.
+        /// the first beat of a bar; a section's start; and the shape's lead voice's pitch
+        /// class, 0 for C to 11 for B, nil with no lead or none heard.
         package var bands = SIMD16<Float>.zero
         var kicked = false
         var onsetRate: Float = 0
@@ -46,6 +46,12 @@ package struct ShapeDrive {
         var barBegan = false
         var sectionStart = false
         package var note: Int?
+        /// Whether cymatics follows each new note a beat after the last, or waits
+        /// `LeadVoice.easeSeconds`, the lead's channel gliding (`LeadChannels`).
+        var noteFast = true
+        /// The cover's lean a lead voice gives and how far it takes it (`ShapeOrganic`).
+        var lean: Float = 0
+        var leanPull: Float = 0
     }
 
     package struct Frame: Equatable {
@@ -242,7 +248,8 @@ package struct ShapeDrive {
             organic: organic.advance(
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
-                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands)),
+                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands), lean: moment.lean,
+                    leanPull: moment.leanPull),
                 formation: moment.formation, mix: shown),
             body: body.advance(dt: dt))
     }
@@ -290,7 +297,8 @@ package struct ShapeDrive {
 
     /// Starts a crossfade to another of the shape's variants: a torus knot or a sphere on a
     /// phrase's downbeat; cymatics a beat after the last change on the lead voice's new note,
-    /// holding its mode with no note clear; an attractor on a section's start. Not on the
+    /// or `LeadVoice.easeSeconds` after while the shape's lead glides, holding its mode with
+    /// no note clear; an attractor on a section's start. Not on the
     /// look's first frame, while the look still eases in from another shape (the shader has
     /// two slots) or with a fade already running, and the phrase's reties not while a burst,
     /// a comet or a gather is (rule 8: that phrase is skipped).
@@ -307,7 +315,8 @@ package struct ShapeDrive {
             guard phrase else { return }
             (next, beats) = (random.pick(from: Self.variants(of: kind), avoiding: current), 2)
         case .cymatics:
-            guard let note = moment.note, Float(note) != current, sinceFade >= beat else {
+            let wait = moment.noteFast ? beat : LeadVoice.easeSeconds
+            guard let note = moment.note, Float(note) != current, sinceFade >= wait else {
                 return
             }
             (next, beats) = (Float(note), 1)

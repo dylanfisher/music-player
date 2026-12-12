@@ -37,6 +37,8 @@ package struct DirectorTrace: Equatable {
     /// Who leads each channel and every driver's share, and the track's cast (99u2).
     package var leads = LeadVoice()
     package var cast: TrackCast?
+    /// The shape's, the orbs' and the place's follows of their leads.
+    var channels = LeadChannels()
 }
 
 extension Director {
@@ -51,7 +53,7 @@ extension Director {
             lookReason: looks.lastReason, lookChanges: looks.changes, beats: clock.beats,
             preparation: preparation, cameraSequence: cuts.activeSequence != nil,
             cameraTween: cuts.isTweening, dropMove: dropMoves.last, dropMoves: dropMoves.count,
-            leads: leadVoice, cast: cast)
+            leads: leadVoice, cast: cast, channels: leadChannels)
     }
 }
 

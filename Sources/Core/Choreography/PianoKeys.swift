@@ -30,6 +30,8 @@ struct PianoKeys {
     /// started, before which the hue is no note's.
     private(set) var hue: Float = 0
     private(set) var struck = false
+    /// The strongest note struck last, a MIDI key, kept until the next.
+    private(set) var key: Float = 0
     /// Dynamic brightness lift during loud or solo piano passages, 1 to `maxLift`, eased.
     private(set) var lift: Float = 1
     private var on = false
@@ -61,7 +63,8 @@ struct PianoKeys {
                 features.notes[2 * $0 + 1] < features.notes[2 * $1 + 1]
             }), features.notes[2 * strongest + 1] > 0
         {
-            let note = PitchMap.hue(ofKey: features.notes[2 * strongest])
+            key = features.notes[2 * strongest]
+            let note = PitchMap.hue(ofKey: key)
             hue =
                 struck
                 ? KeyHue.glide(hue, toward: note, share: SongCues.share(dt, Melody.glideSeconds))

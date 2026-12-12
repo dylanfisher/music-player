@@ -26,12 +26,55 @@ extension Director {
         return reports
     }
 
-    /// Steps the lead voice a frame of `dt` after the drivers heard `features`, and logs who
-    /// leads what when it changes.
-    mutating func stepLeads(_ features: LiveFeatures, entered: Bool, began: Bool, dt: Float) {
+    /// Steps the lead voice a frame of `dt` after the drivers heard `features`, logs who
+    /// leads what when it changes, and steps the shape's, the orbs' and the place's follows
+    /// of their leads, which the next step reads (`LeadChannels`), by `direction`'s events.
+    mutating func stepLeads(
+        _ features: LiveFeatures, _ direction: Direction, entered: Bool, began: Bool, dt: Float
+    ) {
         let reports = leadReports(features)
         let starts = sectionStarts(entered: entered, began: began)
         if let line = leadVoice.step(reports, sectionStart: starts, dt: dt) { note(line) }
+        let presence = colorist.layers.presence
+        func target(_ channel: LeadVoice.Channel) -> Float? {
+            leadVoice.lead(of: channel).flatMap { driver in
+                driver == .layers ? presence.sum() / 4 : leadKey(driver, features)
+            }
+        }
+        let targets = (target(.shape), target(.orbs), target(.place))
+        leadChannels.step(
+            voice: leadVoice, targets: targets, strength: hueLead.strength,
+            busy: leadsStandDown(direction), onsetRate: intensity.onsetRate, dt: dt)
+    }
+
+    /// The key `driver` gives now, a MIDI number: the piano's strongest note struck last, the
+    /// synth's motif's, the melody's; nil for a driver with no pitch or none heard.
+    func leadKey(_ driver: LeadVoice.Driver, _ features: LiveFeatures) -> Float? {
+        guard features.isTapped else { return nil }
+        return switch driver {
+        case .piano: piano.struck ? piano.key : nil
+        case .motif: PitchMap.key(ofMotifFrequency: features.synth.motifFrequency)
+        case .melody: melody.key
+        case .key, .layers, .timbre: nil
+        }
+    }
+
+    /// The pitch class cymatics shows (rule 12), 0 for C to 11 for B: the shape's lead's
+    /// note, nil with no lead of the shape or no note heard. The octave isn't used: the twelve
+    /// modes are indexed by the class alone.
+    func shapeNote(_ features: LiveFeatures) -> Int? {
+        guard let lead = leadVoice.lead(of: .shape), let key = leadKey(lead, features) else {
+            return nil
+        }
+        return PitchMap.pitchClass(of: key)
+    }
+
+    /// Whether the director's own event holds the picture, so the leads' pulls stand down: a
+    /// takeover or a macro-event, a drop's move closing in or framing its morph, or a burst's
+    /// scatter, over `direction`'s burst seconds.
+    func leadsStandDown(_ direction: Direction) -> Bool {
+        takenOver || dropMoves.morphLeft > 0 || dropMoves.closing > 0.001
+            || sinceBurst < direction.orchestrated.burstSeconds
     }
 
     /// The base hue through the lead voice, from `direction`'s wandered hue and colorist's

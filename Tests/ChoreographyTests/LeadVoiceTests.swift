@@ -178,9 +178,12 @@ import Testing
     /// At a Lead voice of 0 the picture is the one without a lead voice: the director's
     /// `Direction` at every step is the same whatever the lead voice holds, here every channel
     /// led with full shares against the leads it would have chosen. Its step changes only the
-    /// lead voice and the log. Fails if the hue's share ignores the panel (`let owned =
-    /// voice.owned(.hue)` in `HueLead.step`).
-    @Test func atNoStrengthThePictureIsTheSameWhateverTheLeadVoiceHolds() {
+    /// lead voice and the log. With the helix held, the form's lean, its aim and the
+    /// orchestrator's held values are the same too. Fails if the hue's share ignores the panel
+    /// (`let owned = voice.owned(.hue)` in `HueLead.step`) or a channel's does (`pull: strength
+    /// * …` made `pull: voice.owned(channel) * …` in `LeadChannels.step`).
+    @Test(arguments: [false, true])
+    func atNoStrengthThePictureIsTheSameWhateverTheLeadVoiceHolds(helix: Bool) {
         var scrambled = LeadVoice()
         var all = LeadVoice.Reports()
         all.confidences = SIMD16(repeating: 1)
@@ -189,7 +192,7 @@ import Testing
         var other = Director(seed: 3)
         plain.startTrack(nil, seed: 3)
         other.startTrack(nil, seed: 3)
-        var base = TuningValues()
+        var base = helix ? LeadChannelsTests.helix(strength: 0) : TuningValues()
         base[.leadVoice] = 0
         var differing = 0
         for index in 0..<400 {
@@ -414,7 +417,8 @@ import Testing
     }
 
     /// With no driver leading the hue, the default gives the old hue to the bit, the key's and
-    /// the timbre's pulls whole: every direction equals that of a Lead voice of 0. Fails if
+    /// the timbre's pulls whole: every direction's base hue and color equal those of a Lead
+    /// voice of 0 (the layers lead the orbs here, which moves the orbs' values). Fails if
     /// the pulls shrink by the panel's strength (`*= 1 - strength`, not `*= free`, in
     /// `HueLead.step`).
     @Test func withNoLeadTheDefaultIsTheOldHue() {
@@ -430,7 +434,8 @@ import Testing
             let dt = Float(1 / Self.fps)
             let direction = plain.step(
                 features: features, occupancy: nil, dt: dt, base: TuningValues())
-            if direction != old.step(features: features, occupancy: nil, dt: dt, base: zero) {
+            let before = old.step(features: features, occupancy: nil, dt: dt, base: zero)
+            if direction.baseHue != before.baseHue || direction.color != before.color {
                 differing += 1
             }
             #expect(plain.leadVoice.owned(.hue) == 0)

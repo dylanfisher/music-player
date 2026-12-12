@@ -1,4 +1,5 @@
 import Analysis
+import Foundation
 import simd
 
 /// The one meaning of pitch in the picture (99u2): a key's place on the frame, low keys left
@@ -14,11 +15,30 @@ enum PitchMap {
     /// Where `key`, a MIDI number, sits, each from -1 to 1 across and up the frame; keys
     /// outside `LiveFeatures.noteKeys` sit at its ends.
     static func place(of key: Float) -> SIMD2<Float> {
+        let side = side(of: key)
+        return SIMD2(across * side, height * side)
+    }
+
+    /// Where `key` sits on the diagonal, -1 for the lowest of `LiveFeatures.noteKeys` and
+    /// below to 1 for the highest and above.
+    static func side(of key: Float) -> Float {
         let range = LiveFeatures.noteKeys
         let share =
             (key - Float(range.lowerBound)) / Float(range.upperBound - range.lowerBound)
-        let side = 2 * min(max(share, 0), 1) - 1
-        return SIMD2(across * side, height * side)
+        return 2 * min(max(share, 0), 1) - 1
+    }
+
+    /// The MIDI key of the synth tracker's motif at `frequency`, its pitch log-scaled from
+    /// 150 Hz to 5 kHz as 0 to 1.
+    static func key(ofMotifFrequency frequency: Float) -> Float {
+        let hertz = 150 * pow(5000 / 150, frequency)
+        return 69 + 12 * log2(hertz / 440)
+    }
+
+    /// The pitch class of `key`, a MIDI number, 0 for C to 11 for B.
+    static func pitchClass(of key: Float) -> Int {
+        let note = Int(key.rounded())
+        return (note % 12 + 12) % 12
     }
 
     /// The hue of `pitchClass`, 0 for C to 11 for B, 0 to 1 around the wheel: each fifth a
@@ -30,7 +50,6 @@ enum PitchMap {
 
     /// The hue of `key`, a MIDI number, by its pitch class.
     static func hue(ofKey key: Float) -> Float {
-        let note = Int(key.rounded())
-        return hue(ofClass: (note % 12 + 12) % 12)
+        hue(ofClass: pitchClass(of: key))
     }
 }

@@ -55,6 +55,7 @@ package struct Director {
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
+    var leadChannels = LeadChannels()
     /// The track's cast (99u2), nil before a track starts.
     package internal(set) var cast: TrackCast?
     /// The track's seconds when the sound last drew the cast again.
@@ -855,7 +856,7 @@ package struct Director {
                 dt: dt, driftRate: base.float(.driftRate), fade: fade,
                 depth: base.float(.driftDepth), calm: shown.calm, hardness: shown.hardness,
                 drive: drive, isBreakdown: cues.isBreakdown, build: build.value,
-                sectionKind: outlook?.kind))
+                sectionKind: outlook?.kind, holds: leadChannels.holds))
         looks.cells.apply(to: &direction)
         let gesturalPassage =
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
@@ -925,7 +926,7 @@ package struct Director {
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
-        stepLeads(features, entered: planned.entered != nil, began: began, dt: dt)
+        stepLeads(features, direction, entered: planned.entered != nil, began: began, dt: dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)
         direction.spin = spin.value
         direction.flow = flow.value

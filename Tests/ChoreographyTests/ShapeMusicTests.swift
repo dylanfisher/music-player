@@ -213,12 +213,19 @@ import simd
         #expect(run(3) != run(4))
     }
 
-    /// The lead pitched voice is the piano's newest note while its glints are in, else the
-    /// synth's clear motif, else a clear melody's; none with none of them.
-    @Test func theLeadNoteComesFromTheClearestVoice() {
+    /// Cymatics' note is the shape's lead's (rule 12): a clear melody's, the synth's clear
+    /// motif's once it takes the shape at a section's start, the piano's strongest note once
+    /// it is sure and takes the shape; none untapped or with no lead. Fails if the note comes
+    /// from another channel's lead (`lead(of: .hue)` in `Director.shapeNote`), which the motif
+    /// never leads.
+    @Test func theShapesNoteComesFromItsLead() {
         var director = Director()
         var features = LiveFeatures(bands: .zero, level: 0.5, onsets: .zero, isTapped: true)
-        #expect(director.leadNote(features) == nil)
+        #expect(director.shapeNote(features) == nil)
+        /// The lead voice chooses again at a section's start from what `heard` gives.
+        func section(_ heard: LiveFeatures) {
+            _ = director.leadVoice.step(director.leadReports(heard), sectionStart: true, dt: 0)
+        }
         // A clear melody, a line of sines ending on A4: its pitch class, 9. A held sine alone
         // is a drone, which the melody fades (ADR 0261).
         var melody = Melody()
@@ -227,21 +234,26 @@ import simd
             _ = melody.step(heard, dt: 1 / 60, inUse: false, perHour: 0)
         }
         director.melody = melody
-        #expect(director.leadNote(features) == 9)
+        section(features)
+        #expect(director.leadVoice.lead(of: .shape) == .melody)
+        #expect(director.shapeNote(features) == 9)
         // The synth's motif over it: 659 Hz, an E, on the motif's log scale from 150 Hz to
         // 5 kHz.
         features.synth.motifConfidence = 0.9
         features.synth.motifFrequency = log(659.255 / 150) / log(5000 / 150)
-        #expect(director.leadNote(features) == 4)
-        // The piano over both once its glints are in: its newest note, 84, a C.
+        section(features)
+        #expect(director.shapeNote(features) == 4)
+        // The piano over both once it is sure: its strongest note, 84, a C.
         let piano = PianoKeysTests.heard(piano: 0.9)
         for _ in 0..<Int(60 * (PianoKeys.enterSeconds + 4 * PianoKeys.fadeSeconds)) {
             _ = director.step(features: piano, occupancy: nil, dt: 1 / 60, base: TuningValues())
         }
         var both = piano
         both.synth = features.synth
-        #expect(director.leadNote(both) == 0)
-        #expect(director.leadNote(.untapped) == nil)
+        section(both)
+        #expect(director.leadVoice.lead(of: .shape) == .piano)
+        #expect(director.shapeNote(both) == 0)
+        #expect(director.shapeNote(.untapped) == nil)
     }
 
     /// A nova is the shape's own motion, never an event's (rule 3): on hard techno a held nova

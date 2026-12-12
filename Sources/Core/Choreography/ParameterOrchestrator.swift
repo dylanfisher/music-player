@@ -271,6 +271,36 @@ struct ParameterOrchestrator {
         var isBreakdown: Bool
         var build: Float
         var sectionKind: SongSection.Kind?
+        /// The values a lead holds this frame (`LeadChannels`).
+        var holds = Holds()
+    }
+
+    /// The values a lead voice holds from wandering (rule 13), each by an amount, 0 for none
+    /// to 1 for whole: held where it is, or with an aim, 0 to 1, taken across its character's
+    /// range to the aim, the lifts and the morph left out. At an amount of 0 the value is
+    /// the one it would be with no hold, to the bit.
+    struct Holds: Equatable, Sendable {
+        /// The values a lead may hold, one lane each.
+        static let tunes: [Tune] = [.formationPull, .orbRadius, .pathRadius]
+        private(set) var amounts = SIMD4<Float>.zero
+        private(set) var aims = SIMD4<Float>.zero
+        /// One bit a lane: whether its hold has an aim.
+        private(set) var aimed: UInt8 = 0
+
+        /// Holds `tune` by `amount`, toward `aim` if there is one.
+        mutating func hold(_ tune: Tune, by amount: Float, toward aim: Float? = nil) {
+            guard let lane = Self.tunes.firstIndex(of: tune) else {
+                preconditionFailure("\(tune) has no hold")
+            }
+            amounts[lane] = min(max(amount, 0), 1)
+            if let aim {
+                aims[lane] = min(max(aim, 0), 1)
+                aimed |= 1 << UInt8(lane)
+            }
+        }
+
+        /// Whether `lane`'s hold has an aim.
+        func isAimed(_ lane: Int) -> Bool { aimed & 1 << UInt8(lane) != 0 }
     }
 
     /// Complete declarative table driving all newly orchestrated `Tune` parameters.
@@ -549,6 +579,8 @@ struct ParameterOrchestrator {
 
     private static let indices: [Tune: Int] = Dictionary(
         uniqueKeysWithValues: specs.enumerated().map { ($1.tune, $0) })
+    /// Each spec's lane in `Holds`, -1 for one no lead holds.
+    private static let holdLanes: [Int] = specs.map { Holds.tunes.firstIndex(of: $0.tune) ?? -1 }
 
     private static let morphSpread: Float = 0.2
     private static let maxSpanRate: Float = 0.22
@@ -621,7 +653,7 @@ struct ParameterOrchestrator {
             let upper = Float(range.upperBound)
             let span = upper - lower
 
-            let target: Float
+            var target: Float
             if baseVal <= 0 {
                 target = baseVal
             } else {
@@ -660,6 +692,19 @@ struct ParameterOrchestrator {
                     desired = baseVal + (shifted - baseVal) * activeScale
                 }
                 target = min(max(desired, lower), upper)
+                let lane = Self.holdLanes[index]
+                if lane >= 0, moment.holds.amounts[lane] > 0 {
+                    // A held value aims where it is now, or at its lead's aim across the
+                    // character's range.
+                    let aim = moment.holds.aims[lane]
+                    let held =
+                        moment.holds.isAimed(lane)
+                        ? min(
+                            max(baseVal * (lowFactor + (highFactor - lowFactor) * aim), lower),
+                            upper)
+                        : min(max(baseVal + offsets[index] * span, lower), upper)
+                    target += (held - target) * moment.holds.amounts[lane]
+                }
             }
 
             let targetOffset = span > 0 ? (target - baseVal) / span : 0

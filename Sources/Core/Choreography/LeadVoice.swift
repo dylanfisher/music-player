@@ -8,7 +8,7 @@ import Foundation
 /// confidences are not on one scale (a correlation, a ratio, a detector's share). With no
 /// driver over its floor the channel is the director's own. Every driver has a share of each
 /// channel, eased toward 1 for the lead and 0 for the rest. The hue reads its shares
-/// (`HueLead`); the other channels' are read and logged only. Values in, values out, with no
+/// (`HueLead`), the shape, the orbs and the place theirs (`LeadChannels`). Values in, values out, with no
 /// randomness, so the same reports give the same leads.
 package struct LeadVoice: Equatable, Sendable {
     package enum Channel: Int, CaseIterable, Sendable {
@@ -51,6 +51,9 @@ package struct LeadVoice: Equatable, Sendable {
         /// The confidence at which it may take a channel, and under which it loses one.
         var floor: Float { Self.floors[rawValue] }
         var keep: Float { Self.keeps[rawValue] }
+        /// Whether it speaks in events, struck or sung notes, that a channel may follow one by
+        /// one (`LeadChannels`), rather than a state that changes over seconds.
+        var isFast: Bool { Self.fasts & 1 << UInt16(rawValue) != 0 }
 
         /// One driver's row of the table.
         struct Row: Sendable {
@@ -58,6 +61,7 @@ package struct LeadVoice: Equatable, Sendable {
             var channels: Set<Channel>
             var floor: Float
             var keep: Float
+            var fast = false
         }
 
         /// The table's channels, one bit a channel, and confidences, one lane a driver, worked
@@ -68,6 +72,9 @@ package struct LeadVoice: Equatable, Sendable {
         }
         static let floors = table { $0.row.floor }
         static let keeps = table { $0.row.keep }
+        static let fasts = allCases.reduce(UInt16(0)) {
+            $1.row.fast ? $0 | 1 << UInt16($1.rawValue) : $0
+        }
 
         private static func table<Lane: SIMDScalar>(_ value: (Driver) -> Lane) -> SIMD16<Lane> {
             var lanes = SIMD16<Lane>()
@@ -80,15 +87,15 @@ package struct LeadVoice: Equatable, Sendable {
             case .piano:
                 Row(
                     label: "piano", channels: [.hue, .shape, .place], floor: PianoKeys.sure,
-                    keep: PianoKeys.unsure)
+                    keep: PianoKeys.unsure, fast: true)
             case .motif:
                 Row(
                     label: "motif", channels: [.shape, .place], floor: Melody.clear,
-                    keep: Melody.unclear)
+                    keep: Melody.unclear, fast: true)
             case .melody:
                 Row(
                     label: "melody", channels: [.hue, .shape, .place], floor: Melody.clear,
-                    keep: Melody.unclear)
+                    keep: Melody.unclear, fast: true)
             case .key:
                 Row(label: "key", channels: [.hue], floor: LeadVoice.floor, keep: LeadVoice.keep)
             case .layers:

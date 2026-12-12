@@ -282,6 +282,10 @@ package struct ShapeOrganic {
         var kicked = false
         /// The low bands' mean, 0 to 1.
         var bass: Float = 0
+        /// The cover's lean a lead voice gives, -1 to 1, and how far it takes the lean in
+        /// place of the draw and the wander, 0 to 1 (`LeadChannels`).
+        var lean: Float = 0
+        var leanPull: Float = 0
     }
 
     /// Off, every frame is `Frame.legacy`: for tests of what the treatment would loosen, such as
@@ -413,6 +417,8 @@ package struct ShapeOrganic {
             case .coverage: base + 0.25 * (moment.intensity - 0.5) + wandered
             case .bassPull: base * moment.bass
             case .size, .offCenter: base
+            // A lead voice leans the cover toward its note and holds it from wandering.
+            case .lean: base + wandered + (moment.lean - (base + wandered)) * moment.leanPull
             default: base + wandered
             }
         return min(max(value, range.lowerBound), range.upperBound)

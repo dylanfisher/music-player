@@ -89,6 +89,31 @@ import simd
         #expect(abs(hardAt - nearest) < 0.01 * nearest, "at \(hardAt), \(nearest) near")
     }
 
+    /// The place's lead reaches the frame (99u2): with the piano leading the place, a high
+    /// note's aim sits higher and to the right of a low note's in the uniforms the shader
+    /// reads, through the director's pull, the ambience's give, the renderer's spring and the
+    /// share the camera stands outside the flock. Fails without the aim's mix in
+    /// `driveShapes`.
+    @Test func thePlacesLeadReachesTheFrame() throws {
+        func aim(key: Float) throws -> SIMD2<Float> {
+            let renderer = try FlockRenderer(
+                device: FlockRenderer.systemDevice(), particleCount: 1_000)
+            var u = renderer.makeUniforms(
+                LiveFeatures.untapped, dt: 1.0 / 30, headroom: 1, width: 160, height: 90)
+            for index in 0..<(12 * 30) {
+                var features = DirectorTests.ambient(Double(index) / 30)
+                features.piano = 0.9
+                features.notes = SIMD8(key, 0.8, 0, 0, 0, 0, 0, 0)
+                u = renderer.makeUniforms(
+                    features, dt: 1.0 / 30, headroom: 1, width: 160, height: 90)
+            }
+            #expect(renderer.director.leadVoice.lead(of: .place) == .piano)
+            return SIMD2(u.body.y, u.body.z)
+        }
+        let (high, low) = (try aim(key: 90), try aim(key: 40))
+        #expect(high.x - low.x > 0.1 && high.y - low.y > 0.05, "high \(high), low \(low)")
+    }
+
     /// A small flock with the director off and the panel's `spread`, stepped `frames` frames
     /// at 60 fps with its body held at `body`, and its particles' positions and numbers.
     static func flock(
