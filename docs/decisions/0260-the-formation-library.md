@@ -25,6 +25,16 @@ in two waves: wave 1 builds the path and seven geometric shapes, wave 2 the audi
   variant merge, entries of no kind or no weight drop, and the two strongest stay, strongest
   first (`ShapeMix(strongestOf:)`). `isGeometric` is true while a shape has weight, so a change
   between two geometric looks keeps the axis and spacing.
+- A change of look that starts while another still eases (a new track, a drop, N, a section
+  during a calm drift) can bring a third shape. Keeping the two strongest dropped the weaker old
+  one from about a third to 0 in a frame, and its particles retargeted at once (amended
+  2026-12-12, rule 4). Now `ShapeMix.mixed` fades the weakest old shape the new look doesn't
+  have as a whole shape fades, its weight less the share, and the new shape weighs nothing until
+  it has gone, then rises to whole by the change's end; the stronger old shape fades with the
+  share as before. So no more than two shapes have weight, no weight falls faster than the
+  change eases, and the change ends when it did. A drop's cut, over no time, is unchanged; a
+  morph's beat or a burst's ease brings the new shape in later within the same ease, up to half
+  of it when the two old shapes weigh the same.
 - Three uniforms at the end of `FlockUniforms` and its Metal twin, in the same order:
   `shapeKinds` (x, y the first entry's kind and variant, z, w the second's), `shapeWeights`
   (x, y the two weights times Formation Pull and the ambience's formation pull; z the shapes'

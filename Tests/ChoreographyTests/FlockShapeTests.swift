@@ -301,6 +301,42 @@ import simd
             mix.kinds
                 == SIMD4(Float(ShapeKind.torus.rawValue), 0, Float(ShapeKind.tunnel.rawValue), 0))
     }
+
+    /// A change of look that starts while another still eases holds three shapes for two
+    /// slots: the new one waits until the weakest old one has faded, so no weight falls
+    /// faster than the change eases, or moves 0.05 in a frame at 60 fps.
+    @Test(arguments: [0.3, 0.5, 0.7] as [Float])
+    func aChangeStartedMidChangeDropsNoShapeAtOnce(_ at: Float) {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 1)
+        func hold(_ formation: Formation) {
+            var look = Look.start
+            look.formation = formation
+            _ = looks.hold(look, over: 2, random: &random)
+        }
+        hold(.helix)
+        looks.step(dt: 2)
+        hold(.torusKnot)
+        looks.step(dt: 2 * at)
+        hold(.galaxy)
+        let dt: Float = 1.0 / 60
+        // The most a smoothstep over 2 s moves in a frame.
+        let ease = 1.5 * dt / 2
+        var last = ShapeDriveTests.weights(looks.shape.shapes)
+        var (fall, move): (Float, Float) = (0, 0)
+        for _ in 0..<150 {
+            looks.step(dt: dt)
+            let now = ShapeDriveTests.weights(looks.shape.shapes)
+            for key in Set(now.keys).union(last.keys) {
+                let step = (now[key] ?? 0) - (last[key] ?? 0)
+                (fall, move) = (max(fall, -step), max(move, abs(step)))
+            }
+            last = now
+        }
+        #expect(fall <= ease + 1e-4, "a weight fell \(fall) in a frame")
+        #expect(move < 0.05, "a weight moved \(move) in a frame")
+        #expect(last == ["galaxy 3.0": 1])
+    }
 }
 
 /// What the music does to the shapes.

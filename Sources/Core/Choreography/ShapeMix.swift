@@ -99,16 +99,34 @@ package struct ShapeMix: Equatable {
         if ranked.count > 1 { second = ranked[1] }
     }
 
-    /// This mix `share` of the way to `other`.
+    /// This mix `share` of the way to `other`. A change that starts while another still eases
+    /// can bring more shapes than the shader's two slots, and keeping the two strongest would
+    /// drop the weakest from its weight to 0 in a frame. Instead the weakest old ones not in
+    /// `other` fade as a whole shape does, their weight less the share, and the new ones wait,
+    /// weighing nothing, until they have, then rise to their full weight by the change's end.
     package func mixed(with other: ShapeMix, _ share: Float) -> ShapeMix {
-        func scaled(_ entry: Entry, _ by: Float) -> Entry {
-            Entry(kind: entry.kind, variant: entry.variant, weight: entry.weight * by)
+        func shown(_ mix: ShapeMix) -> [Entry] {
+            [mix.first, mix.second].filter { $0.kind != .none && $0.weight > 0 }
         }
-        return ShapeMix(
-            strongestOf: [
-                scaled(first, 1 - share), scaled(second, 1 - share),
-                scaled(other.first, share), scaled(other.second, share),
-            ])
+        func among(_ entries: [Entry]) -> (Entry) -> Bool {
+            { entry in entries.contains { $0.kind == entry.kind && $0.variant == entry.variant } }
+        }
+        let (old, new) = (shown(self), shown(other))
+        let incoming = new.filter { !among(old)($0) }
+        let excess = old.count + incoming.count - 2
+        let leaving = Array(
+            old.filter { !among(new)($0) }.sorted { $0.weight < $1.weight }.prefix(max(excess, 0)))
+        // With none leaving, `gone` is 0 and the new ones rise with the share.
+        let gone = leaving.map(\.weight).max() ?? 0
+        let rise = max(share - gone, 0) / max(1 - gone, 1e-3)
+        func scaled(_ entry: Entry, _ weight: Float) -> Entry {
+            Entry(kind: entry.kind, variant: entry.variant, weight: weight)
+        }
+        let fading = old.map {
+            scaled($0, among(leaving)($0) ? max($0.weight - share, 0) : $0.weight * (1 - share))
+        }
+        let rising = new.map { scaled($0, $0.weight * (among(incoming)($0) ? rise : share)) }
+        return ShapeMix(strongestOf: fading + rising)
     }
 
     /// For the shader: the first's kind and variant, then the second's.
