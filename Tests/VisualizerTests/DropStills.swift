@@ -22,7 +22,7 @@ import Testing
     static let beats: [Double] = [0.5, 1, 2]
     static func ends(_ move: DropMove) -> Double {
         switch move {
-        case .zoom: Double(DropMoves.zoomBeats)
+        case .zoom: Double(MacroEvents.zoomBeats) + Double(DropMoves.zoomBeats)
         case .compress: Double(MacroEvents.compressBeats)
         case .shatter: Double(MacroEvents.shatterBeats)
         case .bands: Double(MacroEvents.bandsBeats)
