@@ -88,7 +88,10 @@ enum DropReader {
     static let heldFromBars = 1.0
     static let heldToBars = 2.0
     /// How far the energy and the low bands, on the level's scale, and the onsets a second
-    /// must rise from the build into the hit's first half bar to be read for holding up.
+    /// must rise from the build into the hit's first half bar to be read for holding up. A
+    /// drop whose energy and low bands don't rise isn't read: a mastered drum and bass track's
+    /// build is as loud as its drop, and its onsets alone rise with the roll ending the build,
+    /// which a real drop doesn't keep (Chubrub's at 1:11, ADR 0249).
     static let leastRise: Float = 0.06
     static let leastDensityRise: Float = 1
     /// The share of its rise a measure keeps a bar on that reads as holding up, sure of a
@@ -166,6 +169,7 @@ enum DropReader {
             return 0
         }
         var kept: [Float] = []
+        var louder = false
         for (values, least) in [
             (energy, leastRise), (frames.low, leastRise), (frames.onsetRate, leastDensityRise),
         ] {
@@ -173,8 +177,9 @@ enum DropReader {
             let rise = DeepMath.mean(values[head]) - built
             guard rise >= least else { continue }
             kept.append((DeepMath.mean(values[after]) - built) / rise)
+            louder = louder || least == leastRise
         }
-        guard !kept.isEmpty else { return 0 }
+        guard louder else { return 0 }
         let sure = DeepMath.clamp(
             (held.upperBound - DeepMath.mean(kept)) / (held.upperBound - held.lowerBound))
         guard sure > 0 else { return 0 }
