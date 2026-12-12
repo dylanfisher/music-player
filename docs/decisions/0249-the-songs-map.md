@@ -598,7 +598,7 @@ drop with the move through `DropMoves.forced`, nil in the app.
 Every drop the map found was played as real, and nothing answered what came before one. The
 deep map now reads each drop of the map's own sections (`DeepMap.drops`, a `DropReading` by
 section, in its own property so another slice's additions to the map rebase apart; the
-analysis revision is 2):
+analysis revision is 3):
 
 - **A fake.** From the build's last two bars to the hit's first half bar, the energy (level and
   low bands), the low bands and the onsets a second each rise; a measure that rose at least
