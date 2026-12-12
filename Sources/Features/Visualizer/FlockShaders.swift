@@ -743,7 +743,7 @@ enum FlockShaders {
             // works its own terms out again, so every steer kernel's sums are the same
             // expressions in the same order as with no mingle.
             float pace = 1.0;
-            if (u.mingle.y > 0.0) {
+            if (mingling(u)) {
                 acceleration += mingleChange(p, q, w, pick, identity, back, hold, u, orbs, pace);
             }
             // A macro-event takes over: the other steering gives way to a spring to the
@@ -857,7 +857,7 @@ enum FlockShaders {
                 speedFactor = exp2(u.macroAt.y * trait);
             }
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
-            if (u.mingle.y > 0.0) top *= pace;
+            if (mingling(u)) top *= pace;
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top);

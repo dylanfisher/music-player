@@ -49,6 +49,10 @@ enum FlockFormationShaders {
         // otherwise works out the other kinds' guides beside it for every particle.
         constant uint steerFieldKind [[function_constant(4)]];
         constant bool steerOneField = is_function_constant_defined(steerFieldKind);
+        // With a mingle's code (ADR 0281), picked only while a mingle runs: without it none of
+        // the mingle's branches is compiled, and each kernel is as it was before the mingle,
+        // where a branch that never ran still moved a compiler's rounding of the rest.
+        constant bool steerMingle [[function_constant(5)]];
 
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
@@ -120,6 +124,9 @@ enum FlockFormationShaders {
             return scale * (radial * outward + around * cross(orb.axis.xyz, outward));
         }
 
+        // Whether a mingle runs, in the kernel with its code.
+        static bool mingling(constant FlockUniforms &u) { return steerMingle && u.mingle.y > 0.0; }
+
         // How far the particle of numbers `h` has switched from the first slot's shape to the
         // second's, 0 to 1. The wipe runs toward the shape of the larger code, whichever slot
         // holds it: the stronger shape is always first, so the slots swap halfway through a
@@ -129,7 +136,7 @@ enum FlockFormationShaders {
             bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
                 > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
             // A mingle (ADR 0281) gives each particle the new look's shape by its side.
-            if (u.mingle.y > 0.0 && u.mingle.w >= 0.0) {
+            if (mingling(u) && u.mingle.w >= 0.0) {
                 float side = mingleSide(id, u);
                 if (abs(u.shapeKinds.z * 16.0 + u.shapeKinds.w - u.mingle.w) < 0.5) return side;
                 if (abs(u.shapeKinds.x * 16.0 + u.shapeKinds.y - u.mingle.w) < 0.5)
@@ -340,7 +347,7 @@ enum FlockFormationShaders {
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
-                if (u.mingle.y > 0.0) {
+                if (mingling(u)) {
                     float free = u.mingle.w < 0.0 ? mingleSide(id, u) : 0.0;
                     share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
                 }

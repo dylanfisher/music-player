@@ -75,15 +75,22 @@ below 0, its branches still by the look's weights), and the steer function's bod
 mingle's functions and `formationPull` sit in `FlockFormationShaders` beside the shapes' pull.
 A mingle's forces are added as one change after the flock's sums, under one branch, and it
 works out its own flow and give again (`flowPull`, `shapeGiving`, the helpers the sums call)
-rather than reading the sums' terms: a scale in each force, or a term the sums share with the
-branch, let a compiler round the steer kernels differently against each other, which
-`OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds to 1e-6. Out of a mingle every
-kernel's sums are the same expressions, in the same order, as before the mingle. With no mingle, a particle
-pays two uniform branches in the steer function, one in `shapeSecond` and one in
-`shapeHold`, and changes no
-pixel. In a mingle it pays `mingleSide` twice (a hash, a triangle wave and a smoothstep), three
-`mix`es, a second pass over the orbs (`orbMingle`: a length, an exponential and a few
-multiplies an orb) and a second `formationPull`. No new buffer, grid channel or pass.
+rather than reading the sums' terms.
+
+**The mingle's code is a kernel variant.** A function constant, `steerMingle`, compiles every
+mingle branch (the steer function's, `shapeSecond`'s and `shapeHold`'s) into a twin of each of
+the seven steer kernels, and `FlockPipelines.steer(for:)` picks the twin only while a mingle
+runs. A live branch that never ran still moved an M1 Pro's compiler's rounding of the rest by
+up to 7e-5, against the 1e-6 `OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds the
+kernels to, and no one branch was to blame; compiled out, the kernels out of a mingle are the
+ones from before it. The twins compile beside the others when the pipelines are made, so a
+mingle's start waits on nothing: seven more pipelines, about 1.5 s more on a first launch
+after a build on this Mac, cached by the system after. The director starts a mingle at its
+share 0 and ends it at 1, where it changes nothing, so the switch is invisible, which
+`FlockLookTests.theMingleKernelSwitchIsInvisible` holds to 1e-4 for the step in and the step
+out (6e-8 here). In a mingle a particle pays `mingleSide` twice (a hash, a triangle wave and a
+smoothstep), three `mix`es, a second pass over the orbs (`orbMingle`: a length, an exponential
+and a few multiplies an orb) and a second `formationPull`. No new buffer, grid channel or pass.
 
 ## Consequences
 

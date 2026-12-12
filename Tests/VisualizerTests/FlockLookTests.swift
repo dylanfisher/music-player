@@ -1,4 +1,5 @@
 import Analysis
+import Metal
 import Testing
 import simd
 
@@ -253,6 +254,46 @@ import simd
         let out = try Self.stalled { u in mingle(&u, to: -1) }
         for (plain, mingled) in [into, out] {
             #expect(mingled < plain + 0.05, "\(mingled) stalled against \(plain) with no mingle")
+        }
+    }
+
+    /// How far a step in the mingle's kernel, where the mingle changes nothing, may put the
+    /// flock from the step a kernel without its code takes from the same particles: a
+    /// hundred times `OrganicShapeTests.rounding`. Measured here 6e-8; an M1 Pro's compiler
+    /// put steer kernels that differ only in code neither runs up to 7e-5 apart, and a
+    /// particle moves about 1e-2 a frame, the mingle's own change at its middle about 0.4.
+    static let mingleSwitchRounding: Float = 1e-4
+
+    /// The switch into and out of the mingle's steer kernel is invisible: a sphere's flock
+    /// enters a mingle out of the sphere at share 0, or into it at share 1, for one frame,
+    /// through `steer(for:)`'s own pick, and that frame and the next, back in the plain
+    /// kernel, step as a flock that never mingles does, to `mingleSwitchRounding`. Further
+    /// on, the flock's chaos grows any rounding, so only those steps are held.
+    @Test(arguments: [Float(0), 1])
+    func theMingleKernelSwitchIsInvisible(share: Float) throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(.sphere, frames: 30, particles: 4_096)
+        }
+        let clock = OrganicShapeTests.Clock()
+        made[0].steerUniforms = { u in
+            guard clock.frame == 10 else { return }
+            u.mingle = SIMD4(share, 1, 0, share > 0 ? u.shapeKinds.x * 16 + u.shapeKinds.y : -1)
+        }
+        made[0].steerKernel = { pipelines, u in
+            let picked = pipelines.steer(for: u)
+            clock.picked = picked
+            return picked
+        }
+        var plain: MTLComputePipelineState?
+        for frame in 0..<12 {
+            for renderer in made { try OrganicShapeTests.step(renderer, frames: 1) }
+            if frame == 0 { plain = clock.picked }
+            #expect((clock.picked !== plain) == (frame == 10), "frame \(frame)")
+            clock.frame += 1
+            let apart = OrganicShapeTests.farthest(
+                try made[0].readVelocities(), try made[1].readVelocities())
+            let bound = frame < 10 ? 0 : Self.mingleSwitchRounding
+            #expect(apart <= bound, "frame \(frame): \(apart) apart")
         }
     }
 
