@@ -25,7 +25,10 @@ crossing both ways, twice a turn of the clock. Only a particle's own forces foll
 its pace, its orbs' spin and attraction, its flow pull, the older formations' pulls, and its
 shape's weight. In a change between two shapes, a particle's side also says which shape it
 takes a place on, in place of the wipe; the shader finds the new look's slot by its kind and the
-variant the director drew for it (`LookMingle.drawn`). Alignment and cohesion read the one density grid, so
+variant the director drew for it (`LookMingle.drawn`), never the old look's variant of the same
+kind beside it. In a change between a free flock and a shape, a particle on the free look's
+side is held by no shape: it flocks freely, where the empty slot would have stilled it.
+Alignment and cohesion read the one density grid, so
 the two looks shear through each other as one flock.
 
 **Each side is a ratio to the blend.** The uniforms already carry the blended look; a side's
@@ -48,8 +51,10 @@ the mean falls short of the blend for the forces that look has and the other lac
 
 Section starts, drops, bursts, takeovers and their ends, contrast surges, a new track and hard
 music's phrase cuts keep their quick changes; one of them during a mingle ends it, easing from
-the blend. A running mingle holds off the next phrase's change and the drift. With the panel's
-length at 0 nothing mingles.
+the blend. A running mingle holds off the next phrase's change and the drift for its length,
+and no longer. With the panel's length at 0 nothing mingles, and a running mingle ends, its
+rest easing over a beat as N's change does. Its length is in seconds, so a change of tempo or
+an unlocked clock partway through neither stretches nor cuts it.
 
 **The panel's values** are the owner's from the prototype, in a "Look Mingle" group after
 "Look": length 8 bars, side change 2 bars (a particle changes side twice in it), loosening 0.4
@@ -64,12 +69,15 @@ module until that line reads it.
 
 **On the GPU**, six `float4` uniforms (`mingle`, `mingleFrom`, `mingleTo`, `formFrom`,
 `formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide` and `orbMingle`
-(new), `shapeSecond` (a branch, and the particle's identity), `formationPull` (its weights as
-a parameter, which may be below 0), and the steer function's body. A mingle's forces are added
+and `mingleChange` (new), `shapeSecond` (a branch, and the particle's identity), `shapeHold`
+(no share for a free side's slot), `formationPull` (its weights as a parameter, which may be
+below 0), and the steer function's body. The mingle's functions and `formationPull` sit in
+`FlockFormationShaders` beside the shapes' pull. A mingle's forces are added
 as one change after the flock's, under one branch, rather than as a scale in each force: a
 scale changed the steer kernels' rounding against each other, which
 `OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds to 1e-6. With no mingle, a particle
-pays two uniform branches in the steer function and one in `shapeSecond`, and changes no
+pays two uniform branches in the steer function, one in `shapeSecond` and one in
+`shapeHold`, and changes no
 pixel. In a mingle it pays `mingleSide` twice (a hash, a triangle wave and a smoothstep), three
 `mix`es, a second pass over the orbs (`orbMingle`: a length, an exponential and a few
 multiplies an orb) and a second `formationPull`. No new buffer, grid channel or pass.
