@@ -742,4 +742,14 @@ galaxy, sphere or torus of the first morph, which read near black: those field f
 flock off their guide at `organicFreeLight`, and the light uniform that would lift it is not
 built. The look's shapes and a field form's treatment give way through the morph's beat and
 come back over the next, as they do for a held mass, so the form it leaves doesn't dim the
-flock while it eases. It weighs as the cut does: half out of a look already dense.
+flock while it eases. It weighs as the cut does, half out of a look already dense, but none
+while a field takeover holds the flock, which keeps any form from landing within the beat: the
+cut alone answers a drop there, so the cut still comes again when no other move can run.
+
+Adding the two moves redraws every seed's picks once, as slice 5 did; the survey test's seeds
+are found again. The director's survey of the 30 corpus tracks (maps made by effe795994e8314a)
+drew on its 24 drops: no move 7, bands 5, cut 5, compression 2, shatter 2, morph 1, shockwave 1,
+zoom 1. Of the 17 drops with a move none is drawn more than 30% of the time (bands and cut, 5
+each, 29%). One pair of neighbouring drops has the same move: 23's cut at 0:46 and its cut at
+5:17, under a field takeover (a haze from 5:10), where every other move weighs none and the cut
+comes again. The morph fell on 27 at 1:11 and the shockwave on 01 at 0:17.
