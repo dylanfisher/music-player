@@ -445,8 +445,8 @@ extension FlockShaders {
                 uint2 local = uint2(pixel - origin);
                 uint at = local.y * tileSide + local.x;
                 uint next = across ? tileSide : 1u;
-                for (int row = first; float(row) + 0.5 <= last;
-                     row++, x += down.x, y += down.y, at += next) {
+                int rows = int(floor(last - 0.5)) - first + 1;
+                for (int row = 0; row < rows; row++, x += down.x, y += down.y, at += next) {
                     float dx = x - clamp(x, 0.0, streak);
                     float d2 = (dx * dx + y * y) * invRadius2;
                     float inside = max(1.0 - d2, 0.0);
