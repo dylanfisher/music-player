@@ -12,7 +12,9 @@ import Testing
 /// giving the corpus's figure and the renderer's last count the live one. In the folder: each
 /// track's figures a drawn frame (`<id>.tsv`), the stills of its lowest and highest Gini after
 /// the opening, and `summary.md` with the mean, the share in the band and at each end, and the
-/// longest stretches out of the band with their looks.
+/// longest stretches out of the band with their looks. `VISUALIZER_FOCUS_HOLD=<strength>` sets
+/// the Focus hold (slice 5); `VISUALIZER_FOCUS_STILLS=05@10,02@178` also keeps the drawn frame
+/// nearest each named track's second, as `<id>-<seconds>s.png`, its figure in the summary.
 @Suite struct FocusRun {
     static let environment = ProcessInfo.processInfo.environment
     /// The tracks the brief named, by id prefix: C U Soon, Breathe, Wormhole.
@@ -27,6 +29,15 @@ import Testing
         var corpus: FocusFigure?
         var live: FocusFigure?
         var look: String
+    }
+
+    /// The stills asked for: each track's id prefix and the seconds into it.
+    static var stills: [(id: String, seconds: Double)] {
+        (environment["VISUALIZER_FOCUS_STILLS"] ?? "").split(separator: ",").compactMap {
+            let parts = $0.split(separator: "@")
+            guard parts.count == 2, let seconds = Double(parts[1]) else { return nil }
+            return (String(parts[0]), seconds)
+        }
     }
 
     /// Which side of the band `gini` is on: -1 under, 0 in, 1 over.
@@ -81,12 +92,14 @@ import Testing
         let manifest = try CorpusManifest.load()
         let hash = try FeatureCache.sourceHash()
         let fps = CorpusFull.framesPerSecond
+        let strength = Self.environment["VISUALIZER_FOCUS_HOLD"].flatMap(Double.init)
         var readme = [
             "# The focus figure over three tracks", "",
             "2 million particles at \(Int(fps)) fps, a frame drawn every \(Self.drawEvery), the "
                 + "first \(Int(Self.settle)) s skipped. Band \(FocusFigure.band) on the Gini "
                 + "index. Corpus: the drawn frame's light grid; live: the renderer's last count "
-                + "of particles, read at the same frames.", "",
+                + "of particles, read at the same frames. Focus hold "
+                + "\(strength ?? TuningValues()[.focusHold]).", "",
         ]
         for id in Self.tracks {
             let track = try #require(manifest.tracks.first { $0.id.hasPrefix(id) })
@@ -94,6 +107,9 @@ import Testing
             let render = try CorpusRender(
                 particles: CorpusFull.particles, track: loaded.identity, seed: loaded.seed,
                 map: loaded.cache.map)
+            if let strength { render.renderer.tuning[.focusHold] = strength }
+            let wanted = Self.stills.filter { track.id.hasPrefix($0.id) }.map(\.seconds)
+            var kept: [String] = []
             var samples: [Sample] = []
             var live: [Int: FocusFigure] = [:]
             var looks: [Int: String] = [:]
@@ -103,6 +119,25 @@ import Testing
                 features: CorpusRender.heard(loaded.cache, framesPerSecond: fps),
                 framesPerSecond: fps, draws: { $0 % Self.drawEvery == 0 }, imageEvery: 1,
                 onGrid: { grid in
+                    let half = Double(Self.drawEvery) / fps / 2
+                    if let image = grid.image,
+                        let at = wanted.first(where: { abs($0 - grid.seconds) < half })
+                    {
+                        let file = "\(track.id)-\(Int(at))s.png"
+                        try StillImage.writePNG(
+                            try StillImage.image(
+                                image, width: PictureDescriptors.width,
+                                height: PictureDescriptors.height),
+                            to: folder.appendingPathComponent(file, isDirectory: false))
+                        kept.append(
+                            String(
+                                format: "- still at %@: corpus Gini %@, live %@: %@",
+                                ContactSheet.clock(grid.seconds),
+                                grid.grid.focusFigure.map { String(format: "%.3f", $0.gini) }
+                                    ?? "-",
+                                render.renderer.focus.map { String(format: "%.3f", $0.gini) }
+                                    ?? "-", file))
+                    }
                     guard grid.seconds >= Self.settle else { return }
                     let figure = grid.grid.focusFigure
                     samples.append(
@@ -166,6 +201,7 @@ import Testing
                         format: "- %@ Gini %.3f at %@ (%@): %@", name, still.gini,
                         ContactSheet.clock(still.seconds), look, file))
             }
+            readme += kept
             readme.append("")
         }
         try (readme.joined(separator: "\n") + "\n").write(

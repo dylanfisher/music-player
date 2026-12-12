@@ -1,8 +1,7 @@
 # 0271. A lead voice, and one meaning for pitch
 
 - **Date:** 2026-12-12
-- **Status:** accepted (slices 0 to 4 and 6 of 99u2; the director holding the focus in a
-  band is to come)
+- **Status:** accepted (slices 0 to 6 of 99u2)
 
 ## Context
 
@@ -296,6 +295,70 @@ one line: `free` is worked out after that line in the step, the parts' pacing wr
 too (`DirectorParts`), and `Direction`, what the renderer reads, doesn't carry `free`. So the
 swing is left as it is.
 
+### The director holds the focus in its band (slice 5)
+
+The band is 0.4 to 0.95 on the Gini index, not the research note's 0.2: the walls the eye
+reads as nowhere to look scored 0.21 to 0.25 (slice 1). `FocusHold` reads the live figure,
+which arrives about twice a second, a count late and noisy, eases it over 3 s, and leans the
+direction toward the band over 10 s. The lean is proportional: 0 inside the band, whole at
+0.2 under the floor or 0.04 over the ceiling (the Gini index of 576 cells stops at 0.998).
+It moves what the director already has:
+
+| | Gathering (under 0.4) | Opening (over 0.95) |
+|---|---|---|
+| Lit share the calm push holds | × (1 − 0.4), 0.8 to 0.48 | × 1.2, at most 0.95 |
+| Haze banks | × 1.5 | unchanged |
+| Spread | − 0.25 | + 0.25 |
+| Orbs' pull | × 2 | × 0.5 |
+
+The calm push (`Ambience.step`'s `fill`) is what spreads a calm flock into the even field
+99i3's stills showed, so on calm music a lower lit share is the main lever: the push lets go
+over its own 90 s and the banks, loosened less, leave dark between them. The spread and the
+orbs' pull are the values a sweep found changing the picture (ADR 0279), and they carry the
+lean on music that isn't calm, where the push is off. At four times the pull the voice's answer
+closed the flock into a ball, so the gathering stops at twice it.
+
+The loop is the figure moving the push moving the figure. With a lag in the picture the lean
+can pass where it settles while the picture catches up, then come back: each swing back under
+half the one before, never from gathering to opening. A test runs it against a stand-in picture
+that answers the lean over 5 s and over 60 s, read by a count every half second that arrives a
+count late. An all-or-nothing lean in the same loop swings for good.
+
+It gives way, eased in over a quarter second and out over 4 s, to a takeover (so a crisp
+full-field takeover is never corrected), a field, a macro-event, a drop's move closing in or
+framing, a drop's lead-in and a burst's `CameraCuts.afterBurstBeats`; while it gives way the
+lean holds. During a mingle it holds still rather than giving way: neither pushing further nor
+letting go. In a test of calm music a calm drift's mingle ran from 52 s to 92 s and from 102 s
+on, most of the time, and giving way to it left the lean off and the push filling the frame
+again. It doesn't start over with a track or a seek, since it reads the picture, which carries
+on across both.
+
+The panel's Focus hold, beside the lit share, defaults to 1, a change of the default picture.
+At 0, or with no figure arriving (as in a run of the director alone), every value of the
+direction is the old one, which a test holds. The lit share's default stays 0.8: lowering it,
+as the research note proposed, would change the picture at a Focus hold of 0 too. It is a
+strength the director doesn't move, as Lead voice is. The scorecard gains "focus gini" with the
+band, full run and stills, beside the brightest-tenth share; the baseline keeps no picture
+figures but the stills', so it is not re-recorded here.
+
+Measured once over the three tracks of slice 1 (`FocusRun`, now taking `VISUALIZER_FOCUS_HOLD`
+and stills at named seconds), a Focus hold of 0 against 1: mean Gini, then the share of frames
+under 0.4, in the band and over 0.95.
+
+| Track | Corpus, 0 | Corpus, 1 | Live, 0 | Live, 1 |
+|---|---|---|---|---|
+| C U Soon | 0.432, 38 / 62 / 0% | 0.432, 39 / 61 / 0% | 0.577, 0 / 100 / 0% | 0.577, 0 / 100 / 0% |
+| Breathe | 0.596, 8 / 92 / 0% | 0.596, 8 / 92 / 0% | 0.528, 17 / 83 / 0% | 0.527, 16 / 84 / 0% |
+| Wormhole | 0.788, 0 / 98 / 2% | 0.789, 0 / 98 / 2% | 0.816, 0 / 96 / 4% | 0.817, 0 / 95 / 5% |
+
+The hold changes nothing on these tracks, and the stills before and after are the same
+picture. The live figure, from particle counts, doesn't agree with the light: C U Soon's flat
+stretch, 38% of it under 0.4 by light, counts 0.47 to 0.56 live, while Breathe's frames inside
+the band by light count 0.38 to 0.74, so no floor on the live figure tells them apart. Where the
+live figure leaves the band the stretches last seconds, under the hold's reading and lean. The
+mechanism stays, tested, but holding the picture in its band needs a live figure that sees the
+light, or a band set on the live figure from the corpus, which is open.
+
 ### The shape, the orbs and the place through their leads (slice 6)
 
 `LeadChannels` does for the other three channels what `HueLead` does for the hue. Each channel
@@ -441,8 +504,7 @@ stand the pull down often (mean pull 0.62), so the orbs' radius follows it weakl
 
 ## Deferred
 
-- The director holding the focus figure in a band, and the scorecard's figure and baseline
-  with it (slice 5); the renderer's hue swing held while a lead owns the hue; the home
-  hue's saturation.
+- The renderer's hue swing held while a lead owns the hue; the home hue's
+  saturation.
 - A shape lead on the looks no treatment leans and that aren't cymatics; a lead the orbs follow
   that moves more than the layers' share does on hard music.
