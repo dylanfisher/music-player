@@ -41,6 +41,7 @@ struct FrameReport: Sendable {
         var lastStep: Float
         var sceneSize: TuningReadouts.Size?
         var occupancy: Double?
+        var focus: FocusFigure?
         var directorLog: DirectorLog
         var direction: Direction?
         /// The director's readout, nil with it off.
@@ -128,7 +129,8 @@ final class FlockFrames: RenderBody {
             sceneSize: renderer.sceneSize.map {
                 TuningReadouts.Size(width: $0.width, height: $0.height)
             },
-            occupancy: renderer.occupancy.map(Double.init), directorLog: renderer.director.log,
+            occupancy: renderer.occupancy.map(Double.init), focus: renderer.focus,
+            directorLog: renderer.director.log,
             direction: renderer.direction,
             directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil,
             beatSource: tuning.isOn(.director) ? renderer.director.beatSource : nil,

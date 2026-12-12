@@ -1,3 +1,4 @@
+import Choreography
 import Metal
 
 /// The occupancy count of the grid the splat filled, and the figures it gives.
@@ -28,6 +29,8 @@ extension FlockRenderer {
     var contrast: Float? { occupancyCount.contrast }
     /// The flock's reach at the last count, nil before the first.
     var flockReach: Float? { occupancyCount.reach }
+    /// The frame's focus figure at the last count, nil before the first or for an empty frame.
+    var focus: FocusFigure? { occupancyCount.focus }
     /// The frame's fog at the last count (`CameraFloor.fog`), nil before the first.
     var measuredFog: Float? { occupancyCount.fog }
 
@@ -35,9 +38,11 @@ extension FlockRenderer {
     /// tests.
     func readOccupancy() throws -> Float { try readCounts().occupancy }
 
-    /// The occupancy, the lit share, the contrast and the reach of the grid the last step filled,
-    /// counted now and waited for; for the tests.
-    func readCounts() throws -> (occupancy: Float, lit: Float, contrast: Float, reach: Float?) {
+    /// The occupancy, the lit share, the contrast, the reach and the focus figure of the grid the
+    /// last step filled, counted now and waited for; for the tests.
+    func readCounts() throws -> (
+        occupancy: Float, lit: Float, contrast: Float, reach: Float?, focus: FocusFigure?
+    ) {
         let count = try OccupancyCount(device: device, sphereCells: Self.sphereCellCount)
         guard let commands = queue.makeCommandBuffer(), let number = count.begin(on: commands),
             let encoder = commands.makeComputeCommandEncoder()
@@ -54,6 +59,6 @@ extension FlockRenderer {
         else {
             throw VisualizerError(description: "The occupancy count didn't finish.")
         }
-        return (share, lit, contrast, count.reach)
+        return (share, lit, contrast, count.reach, count.focus)
     }
 }

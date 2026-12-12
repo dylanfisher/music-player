@@ -64,6 +64,7 @@ enum CorpusFull {
         try write("flashes.tsv", FlickerTest.text(finished.flicker))
         try write("motion.tsv", picture.motionText())
         try write("render-causes.tsv", CauseLog.text(result.causes))
+        try write("timeline.tsv", result.recorder.rows.joined(separator: "\n") + "\n")
         try write("render-log.txt", result.log.joined(separator: "\n") + "\n")
         try write("picture.txt", summary(finished, seconds: result.seconds))
         return Result(

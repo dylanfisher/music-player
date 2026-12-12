@@ -50,6 +50,8 @@ struct TimelineRecorder {
         var look: String
         /// Who the lead voice says leads each channel (`leads(_:)`).
         var leads: String
+        /// The frame's focus figure as the renderer last counted it, nil with no GPU.
+        var focus: FocusFigure?
     }
 
     let framesPerSecond: Double
@@ -68,7 +70,7 @@ struct TimelineRecorder {
 
     static let rowHeader =
         "time\tint\tfast\tcalm\thard\tbpm\tlock\tbreak\tformation\tpalette\tstrobe\tlight\tkick\thue"
-        + "\tleads"
+        + "\tleads\tgini\tdark\tcompact"
 
     init(framesPerSecond: Double) {
         self.framesPerSecond = framesPerSecond
@@ -94,9 +96,11 @@ struct TimelineRecorder {
 
     /// The frame at `seconds`; returns the look's label when one started. `formed` says
     /// whether the shape's particles sit on it, measured on the GPU; without it a shape is
-    /// formed once its weight reaches `formedWeight`.
+    /// formed once its weight reaches `formedWeight`. `focus` is the frame's focus figure as
+    /// the renderer last counted it, nil with no GPU.
     mutating func record(
-        seconds: Double, direction: Direction, trace: DirectorTrace, formed: Bool? = nil
+        seconds: Double, direction: Direction, trace: DirectorTrace, formed: Bool? = nil,
+        focus: FocusFigure? = nil
     ) -> String? {
         frame += 1
         let dt = 1 / framesPerSecond
@@ -148,10 +152,11 @@ struct TimelineRecorder {
                     seconds: seconds, intensity: trace.intensity, mids: trace.mids,
                     spinRate: trace.spinRate,
                     shapeWeight: direction.look.shape.shapes.weights.sum(), hueLead: lead,
-                    look: Self.label(trace), leads: Self.leads(trace.leads)))
+                    look: Self.label(trace), leads: Self.leads(trace.leads), focus: focus))
         }
         if frame % max(Int(framesPerSecond / Self.rowsPerSecond), 1) == 0 {
-            rows.append(Self.row(seconds, direction: direction, trace: trace, lead: lead))
+            rows.append(
+                Self.row(seconds, direction: direction, trace: trace, lead: lead, focus: focus))
         }
         return started
     }
@@ -169,13 +174,19 @@ struct TimelineRecorder {
     }
 
     private static func row(
-        _ seconds: Double, direction: Direction, trace: DirectorTrace, lead: HueLead
+        _ seconds: Double, direction: Direction, trace: DirectorTrace, lead: HueLead,
+        focus: FocusFigure?
     ) -> String {
-        String(
-            format: "%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%@\t%@\t%@\t%@\t%.2f\t%+.2f\t%.2f\t%@\t%@",
+        let figures =
+            focus.map { String(format: "%.3f\t%.3f\t%.3f", $0.gini, $0.dark, $0.compact) }
+            ?? "-\t-\t-"
+        return String(
+            format:
+                "%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%@\t%@\t%@\t%@\t%.2f\t%+.2f\t%.2f\t%@\t%@\t%@",
             seconds, trace.intensity, trace.fast, trace.traits.calm, trace.traits.hardness,
             trace.bpm, trace.isLocked ? "L" : "-", trace.isBreakdown ? "B" : "-",
             trace.formation.rawValue, trace.palette.rawValue, direction.look.strobe,
-            log2(max(direction.light, 1e-6)), direction.kick, lead.rawValue, leads(trace.leads))
+            log2(max(direction.light, 1e-6)), direction.kick, lead.rawValue, leads(trace.leads),
+            figures)
     }
 }

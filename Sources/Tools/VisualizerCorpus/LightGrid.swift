@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 
 /// A rendered frame as the picture's figures read it (ADR 0273): a 64 by 36 grid of relative
@@ -32,6 +33,12 @@ struct LightGrid: Equatable {
         guard total > 0 else { return 0 }
         let top = Int((Double(luminance.count) * Self.focusShare).rounded(.up))
         return luminance.sorted(by: >).prefix(top).reduce(0, +) / total
+    }
+
+    /// The frame's focus figure (`FocusFigure`), its cells' luminance summed into the frame's 32
+    /// by 18 cells, as the live count sums the particles; nil for a black frame.
+    var focusFigure: FocusFigure? {
+        FocusFigure.of(pooling: luminance, columns: Self.columns, rows: Self.rows)
     }
 
     /// The mean absolute change of each cell from `previous` to this frame.

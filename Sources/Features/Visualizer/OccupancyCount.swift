@@ -12,13 +12,13 @@ import Metal
 /// time: `begin` refuses while one is, so the handler reads a buffer nothing else writes.
 /// `lock` guards `pending`, its carrier and `last`, its only mutable state, so it's safe to share.
 final class OccupancyCount: @unchecked Sendable {
-    /// The frame's cells for the lit share: square at 16:9, each about two of the grid's cells
-    /// across at the default camera, so a gap that shows is counted and a single particle's
-    /// cell between others isn't.
-    static let screenColumns = 32
-    static let screenRows = 18
+    /// The frame's cells for the lit share and the focus figure: square at 16:9, each about two
+    /// of the grid's cells across at the default camera, so a gap that shows is counted and a
+    /// single particle's cell between others isn't.
+    static let screenColumns = FocusFigure.columns
+    static let screenRows = FocusFigure.rows
     static var screenCells: Int { screenColumns * screenRows }
-    static let litOfMean: Float = 0.25
+    static let litOfMean = FocusFigure.darkOfMean
     /// The bins of the flock's light by distance from the center, out to the grid's half width,
     /// from which the camera's floor takes the flock's reach (`CameraFloor`).
     static let reachBins = 32
@@ -37,6 +37,7 @@ final class OccupancyCount: @unchecked Sendable {
     private var lastContrast: Float?
     private var lastReach: Float?
     private var lastFog: Float?
+    private var lastFocus: FocusFigure?
     private weak var carrier: MTLCommandBuffer?
     /// The number of the last count begun.
     private var generation = 0
@@ -110,6 +111,7 @@ final class OccupancyCount: @unchecked Sendable {
             rootMean > 0
             ? (roots.reduce(0) { $0 + ($1 - rootMean) * ($1 - rootMean) }
                 / Float(Self.screenCells)).squareRoot() / rootMean : 0
+        let focus = FocusFigure.of(counts: flags)
         let shells = radii.contents().bindMemory(to: UInt32.self, capacity: Self.reachBins)
         let reach = CameraFloor.reach(
             of: Array(UnsafeBufferPointer(start: shells, count: Self.reachBins)),
@@ -122,6 +124,7 @@ final class OccupancyCount: @unchecked Sendable {
         lastContrast = contrast
         lastFog = CameraFloor.fog(lit: Float(lit) / Float(Self.screenCells), spread: rootSpread)
         lastReach = reach
+        lastFocus = focus
         pending = false
     }
 
@@ -154,6 +157,14 @@ final class OccupancyCount: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return lastFog
+    }
+
+    /// The last count's focus figure, from the particles in each frame cell; nil before the
+    /// first is read or for an empty frame.
+    var focus: FocusFigure? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastFocus
     }
 
     /// The last count's lit share of the frame, or nil before the first is read.

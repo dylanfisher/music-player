@@ -31,6 +31,8 @@ package struct TuningReadouts {
     /// The share of the sphere's cells holding particles (ADR 0246), nil before the first
     /// count.
     package var occupancy: Double?
+    /// The frame's focus figure at the last count (99u2), nil before the first.
+    package var focus: FocusFigure?
     /// The director's readout (ADR 0246) as its lines, nil with it off.
     package var director: [String]?
     /// What drives the director's count and phrases, nil with it off.
@@ -48,7 +50,8 @@ package struct TuningReadouts {
         frames: FrameStats.Summary? = nil, nominalSeconds: Double, gpuSeconds: Double? = nil,
         particles: Int, particleNote: String? = nil, sceneSize: Size? = nil,
         drawableSize: Size? = nil, headroom: Double, timestep: TimestepMode, stepSeconds: Double,
-        features: LiveFeatures, occupancy: Double? = nil, director: [String]? = nil,
+        features: LiveFeatures, occupancy: Double? = nil, focus: FocusFigure? = nil,
+        director: [String]? = nil,
         beatSource: BeatSource? = nil, look: LookStatus? = nil, leads: LeadVoice? = nil,
         analysis: AnalysisStatus? = nil, gpuName: String,
         system: String
@@ -65,6 +68,7 @@ package struct TuningReadouts {
         self.stepSeconds = stepSeconds
         self.features = features
         self.occupancy = occupancy
+        self.focus = focus
         self.director = director
         self.beatSource = beatSource
         self.look = look
@@ -89,6 +93,9 @@ package struct TuningReadouts {
         occupancy.map { String(format: "%.0f%%", $0 * 100) } ?? "–"
     }
 
+    /// "  focus gini 0.52 dark 0.30 compact 0.41", or nothing before the first count.
+    private var focused: String { focus.map { "  focus " + $0.text } ?? "" }
+
     private var fps: String {
         guard let frames, frames.averageSeconds > 0 else { return "– fps" }
         return String(format: "%.1f fps", 1 / frames.averageSeconds)
@@ -103,7 +110,8 @@ package struct TuningReadouts {
                 + " \(Self.ms(stepSeconds)) of \(Self.ms(nominalSeconds))",
             "scene \(sceneSize?.text ?? "–")  drawable \(drawableSize?.text ?? "–")  headroom "
                 + String(format: "%.2f", headroom),
-            (features.isTapped ? "audio tapped" : "nothing tapped") + "  occupancy \(occupied)",
+            (features.isTapped ? "audio tapped" : "nothing tapped") + "  occupancy \(occupied)"
+                + focused,
         ]
             + (director.map { ["director " + $0[0]] + $0.dropFirst().map { "  " + $0 } } ?? [
                 "director off"
@@ -118,7 +126,8 @@ package struct TuningReadouts {
             + " GPU \(Self.ms(gpuSeconds)), \(particlesText),"
             + " scene \(sceneSize?.text ?? "–"), drawable \(drawableSize?.text ?? "–"),"
             + " headroom \(String(format: "%.2f", headroom)), timestep \(timestep.rawValue),"
-            + " occupancy \(occupied), director \(director?.joined(separator: "  ") ?? "off"),"
+            + " occupancy \(occupied)," + (focus.map { " focus \($0.text)," } ?? "")
+            + " director \(director?.joined(separator: "  ") ?? "off"),"
             + (beatSource.map { " \($0.text)," } ?? "")
             + (look.map {
                 " "

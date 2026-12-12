@@ -653,6 +653,9 @@ extension TuningValues {
         let counts = try made.readCounts()
         #expect(
             counts.lit > 0.5 && counts.occupancy > 0.6, "lit=\(counts.lit) occ=\(counts.occupancy)")
+        // The focus figure is read from the same count: its dark cells are the unlit ones.
+        let focus = try #require(counts.focus)
+        #expect(abs(focus.dark + counts.lit - 1) < 0.05, "dark=\(focus.dark) lit=\(counts.lit)")
     }
 
     /// The largest excitation in the swarm state texture, its half floats read back.

@@ -197,7 +197,8 @@ final class CorpusRender {
                     throw CorpusError.badRender("the director is off")
                 }
                 let trace = renderer.director.trace(direction)
-                let started = recorder.record(seconds: seconds, direction: direction, trace: trace)
+                let started = recorder.record(
+                    seconds: seconds, direction: direction, trace: trace, focus: renderer.focus)
                 causes.record(
                     seconds: seconds, features: heard, direction: direction, trace: trace,
                     lookStarted: started)
