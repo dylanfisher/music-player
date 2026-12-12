@@ -5,6 +5,7 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 @testable import Visualizer
+@testable import VisualizerCorpus
 
 /// Light that holds (ADR 0252): the ceiling on white, trails that leave after a change of track
 /// or once they stop being drawn, and dark trails.
@@ -50,6 +51,33 @@ import Testing
             sum += value
         }
         return sum
+    }
+
+    /// The live focus figure is the drawn light's (99u2, ADR 0271): read from the pixels the
+    /// tone pass counts, it agrees with the corpus's figure of the same frame. At 640 by 360
+    /// each frame cell holds the same number of counted pixels. Fails if the pass counts
+    /// pixels rather than their light (`float luma = 1.0;` in `toneFragment`).
+    @Test func theLiveFocusFigureIsTheDrawnLights() throws {
+        let renderer = try Self.trailing(count: 300_000)
+        let target = try renderer.makeTarget(width: 640, height: 360)
+        _ = try Self.run(renderer, into: target, seconds: 2)
+        let live = try #require(renderer.focus)
+        let grid = try FrameGrid(
+            device: renderer.device, columns: LightGrid.columns, rows: LightGrid.rows,
+            lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
+            pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
+            imageHeight: PictureDescriptors.height)
+        let cells = try grid.makeGridBuffer()
+        let read = try #require(renderer.makeCommandBuffer())
+        grid.encodeGrid(of: target, into: cells, on: read)
+        read.commit()
+        read.waitUntilCompleted()
+        let corpus = try #require(
+            FocusFigure.of(
+                pooling: grid.cells(cells).luminance, columns: LightGrid.columns,
+                rows: LightGrid.rows))
+        #expect(corpus.gini > 0.1, "\(corpus)")
+        #expect(abs(live.gini - corpus.gini) < 0.05, "live \(live), corpus \(corpus)")
     }
 
     /// The trails a calm track left go within a short fade once the next track starts, though

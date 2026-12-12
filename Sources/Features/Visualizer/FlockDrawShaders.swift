@@ -344,6 +344,10 @@ extension FlockShaders {
 
         constant uint whiteStride = \(WhiteCount.stride);
         constant uint whiteSlots = \(WhiteCount.slots);
+        constant uint2 focusCells = uint2(\(FocusFigure.columns), \(FocusFigure.rows));
+        constant float focusScale = \(WhiteCount.lightScale);
+        // Display P3's relative luminance of linear red, green and blue, as `FrameGrid` reads it.
+        constant float3 focusLuminance = float3(0.2289746, 0.6917385, 0.0792869);
         constant float nearWhite = \(LightCeiling.nearWhite);
         constant float trailLit = \(LightCeiling.trailLit);
         constant float sdrHeadroomEnd = \(FlockRenderer.sdrHeadroomEnd);
@@ -492,7 +496,8 @@ extension FlockShaders {
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
-            // One pixel in whiteStride a side counted, into whiteSlots counters each.
+            // One pixel in whiteStride a side counted, into whiteSlots counters each, and its
+            // luminance into the frame cell it lies in, for the focus figure.
             uint2 place = uint2(in.position.xy);
             if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
                 uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
@@ -505,6 +510,10 @@ extension FlockShaders {
                     atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
                                               memory_order_relaxed);
                 }
+                uint2 cell = min(place * focusCells / uint2(max(u.view.xy, 1.0)), focusCells - 1u);
+                float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
+                atomic_fetch_add_explicit(&whites[3u * whiteSlots + cell.y * focusCells.x + cell.x],
+                                          uint(luma * focusScale + 0.5), memory_order_relaxed);
             }
             return float4(light, 1.0);
         }

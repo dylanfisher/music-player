@@ -2,9 +2,9 @@ import Foundation
 
 /// Where the frame's light is, as three numbers over the frame's 32 by 18 cells (99u2's focal
 /// point, ADR 0271): the light's Gini index, the share of cells that are dark, and how compact
-/// the light is. The live count reads it from the particles in each cell
-/// (`OccupancyCount`), the corpus from each cell's luminance (`LightGrid`), so one picture gives
-/// one figure from either. All three are ratios of the cells to each other, so the same picture
+/// the light is. The live figure reads it from the luminance of the pixels the last pass counts
+/// (`WhiteCount`), the corpus from each cell's mean luminance (`LightGrid`), so one picture
+/// gives one figure from either. All three are ratios of the cells to each other, so the same picture
 /// twice as bright scores the same. A frame with no light has no figure.
 package struct FocusFigure: Equatable, Sendable {
     /// The frame's cells: square at 16:9.
@@ -80,7 +80,7 @@ package struct FocusFigure: Equatable, Sendable {
         return FocusFigure(gini: gini, dark: Float(dark) / Float(n), compact: near / total)
     }
 
-    /// The figure of the GPU's particle counts, `cells` of them.
+    /// The figure of the GPU's counters, `cells` of them.
     package static func of(counts: UnsafePointer<UInt32>) -> FocusFigure? {
         of { Float(counts[$0]) }
     }

@@ -9,7 +9,7 @@ import Testing
 /// The focus figure over whole corpus tracks (99u2 slice 1, ADR 0271), opt-in:
 /// `VISUALIZER_FOCUS=<folder> ./scripts/test --filter FocusRun`. Each track plays at 2 million
 /// particles, stepped every frame and drawn four times a second, each drawn frame's light grid
-/// giving the corpus's figure and the renderer's last count the live one. In the folder: each
+/// giving the corpus's figure and the renderer's last count of the drawn light the live one. In the folder: each
 /// track's figures a drawn frame (`<id>.tsv`), the stills of its lowest and highest Gini after
 /// the opening, and `summary.md` with the mean, the share in the band and at each end, and the
 /// longest stretches out of the band with their looks. `VISUALIZER_FOCUS_HOLD=<strength>` sets
@@ -98,7 +98,7 @@ import Testing
             "2 million particles at \(Int(fps)) fps, a frame drawn every \(Self.drawEvery), the "
                 + "first \(Int(Self.settle)) s skipped. Band \(FocusFigure.band) on the Gini "
                 + "index. Corpus: the drawn frame's light grid; live: the renderer's last count "
-                + "of particles, read at the same frames. Focus hold "
+                + "of the drawn light, read at the same frames. Focus hold "
                 + "\(strength ?? TuningValues()[.focusHold]).", "",
         ]
         for id in Self.tracks {

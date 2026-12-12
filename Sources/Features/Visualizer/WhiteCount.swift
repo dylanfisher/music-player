@@ -1,11 +1,14 @@
+import Choreography
 import Foundation
 import Metal
 
 /// The share of the drawn frame near white, and the share the slow trails light (ADR 0252):
 /// the last pass counts one pixel in `stride` by `stride` into `buffer`, spread over `slots`
 /// so its atomics don't all meet on one address, and a command buffer's completion handler
-/// reads it, so reading never waits on the GPU. One count is on the GPU at a time, as in
-/// `OccupancyCount`; `lock` guards its state.
+/// reads it, so reading never waits on the GPU. The same pixels' luminance, summed into the
+/// frame's 32 by 18 cells after the counts, gives the focus figure of the light drawn (99u2,
+/// ADR 0271). One count is on the GPU at a time, as in `OccupancyCount`; `lock` guards its
+/// state.
 final class WhiteCount: @unchecked Sendable {
     /// Every how many pixels a side one is counted, and the counters each value is spread over.
     static let stride = 4
@@ -13,6 +16,11 @@ final class WhiteCount: @unchecked Sendable {
     /// The values counted, each `slots` long: the pixels counted, those near white, and those
     /// the slow trails light past `trailLit`.
     static let values = 3
+    /// A counted pixel's luminance, 0 to 1, is added as a whole number of 1/`lightScale`: a
+    /// cell of an 8K frame sums under 2,000 pixels, far inside a 32-bit counter.
+    static let lightScale: Float = 4096
+    /// The counters: the values' slots, then the frame's cells.
+    static var counters: Int { values * slots + FocusFigure.cells }
 
     let buffer: MTLBuffer
     private let lock = NSLock()
@@ -21,11 +29,12 @@ final class WhiteCount: @unchecked Sendable {
     private var generation = 0
     private var lastWhite: Float?
     private var lastTrails: Float?
+    private var lastFocus: FocusFigure?
 
     init(device: MTLDevice) throws {
         guard
             let buffer = device.makeBuffer(
-                length: Self.values * Self.slots * MemoryLayout<UInt32>.size,
+                length: Self.counters * MemoryLayout<UInt32>.size,
                 options: .storageModeShared)
         else { throw VisualizerError(description: "The GPU couldn't hold the white count.") }
         self.buffer = buffer
@@ -46,12 +55,12 @@ final class WhiteCount: @unchecked Sendable {
 
     /// Reads the count `number` the GPU finished; nothing for one a later `begin` took over.
     func finish(_ number: Int) {
-        let counts = buffer.contents().bindMemory(
-            to: UInt32.self, capacity: Self.values * Self.slots)
+        let counts = buffer.contents().bindMemory(to: UInt32.self, capacity: Self.counters)
         var sums = [Int](repeating: 0, count: Self.values)
         for value in 0..<Self.values {
             for slot in 0..<Self.slots { sums[value] += Int(counts[value * Self.slots + slot]) }
         }
+        let focus = FocusFigure.of(counts: counts + Self.values * Self.slots)
         lock.lock()
         defer { lock.unlock() }
         guard number == generation else { return }
@@ -59,6 +68,15 @@ final class WhiteCount: @unchecked Sendable {
         guard sums[0] > 0 else { return }
         lastWhite = Float(sums[1]) / Float(sums[0])
         lastTrails = Float(sums[2]) / Float(sums[0])
+        lastFocus = focus
+    }
+
+    /// The focus figure of the light the last frame counted drew, nil before the first or for a
+    /// black frame.
+    var focus: FocusFigure? {
+        lock.lock()
+        defer { lock.unlock() }
+        return lastFocus
     }
 
     /// The share of the last frame counted near white, nil before the first.

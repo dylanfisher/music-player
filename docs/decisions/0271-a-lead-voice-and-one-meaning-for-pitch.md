@@ -341,23 +341,35 @@ strength the director doesn't move, as Lead voice is. The scorecard gains "focus
 band, full run and stills, beside the brightest-tenth share; the baseline keeps no picture
 figures but the stills', so it is not re-recorded here.
 
+The live figure reads the drawn light. Counted from particles (slice 1), it disagreed with the
+picture where it mattered: C U Soon's flat stretch, 38% of it under 0.4 by light, counted 0.47 to
+0.56, while Breathe's frames inside the band by light counted 0.38 to 0.74, so no live floor told
+them apart, and a first measurement of the hold changed nothing. The tone pass already counts
+one pixel in 4 by 4 of the drawn frame for the white ceiling (`WhiteCount`, ADR 0252), into a
+buffer read back by the command buffer's completion handler. Each counted pixel now also adds
+its luminance, clamped to 0 to 1 and in 1/4096ths, into its frame cell, 576 counters after the
+white count's in the same buffer: one atomic add a counted pixel, no new pass and no new
+readback. `OccupancyCount` no longer works out a figure. A frame whose size doesn't divide into
+the 32 by 18 cells in steps of four pixels counts some cells' pixels once more a side than
+others' (at 3456 by 2234, 31 or 32 rows a cell), a bias of a few percent that the figure doesn't
+correct. A test holds the live figure to the corpus's of the same frame within 0.05 of Gini.
+
 Measured once over the three tracks of slice 1 (`FocusRun`, now taking `VISUALIZER_FOCUS_HOLD`
-and stills at named seconds), a Focus hold of 0 against 1: mean Gini, then the share of frames
-under 0.4, in the band and over 0.95.
+and stills at named seconds), live against light, then a Focus hold of 0 against 1 by light:
+mean Gini, then the share of frames under 0.4, in the band and over 0.95.
 
-| Track | Corpus, 0 | Corpus, 1 | Live, 0 | Live, 1 |
-|---|---|---|---|---|
-| C U Soon | 0.432, 38 / 62 / 0% | 0.432, 39 / 61 / 0% | 0.577, 0 / 100 / 0% | 0.577, 0 / 100 / 0% |
-| Breathe | 0.596, 8 / 92 / 0% | 0.596, 8 / 92 / 0% | 0.528, 17 / 83 / 0% | 0.527, 16 / 84 / 0% |
-| Wormhole | 0.788, 0 / 98 / 2% | 0.789, 0 / 98 / 2% | 0.816, 0 / 96 / 4% | 0.817, 0 / 95 / 5% |
+| Track | Live against light, r (counts) | Hold 0 | Hold 1 |
+|---|---|---|---|
+| C U Soon | 0.98 (0.72) | 0.433, 38 / 62 / 0% | 0.439, 32 / 68 / 0% |
+| Breathe | 0.90 (0.61) | 0.595, 8 / 92 / 0% | 0.596, 8 / 92 / 0% |
+| Wormhole | 0.86 (0.83) | 0.788, 0 / 98 / 2% | 0.788, 0 / 98 / 2% |
 
-The hold changes nothing on these tracks, and the stills before and after are the same
-picture. The live figure, from particle counts, doesn't agree with the light: C U Soon's flat
-stretch, 38% of it under 0.4 by light, counts 0.47 to 0.56 live, while Breathe's frames inside
-the band by light count 0.38 to 0.74, so no floor on the live figure tells them apart. Where the
-live figure leaves the band the stretches last seconds, under the hold's reading and lean. The
-mechanism stays, tested, but holding the picture in its band needs a live figure that sees the
-light, or a band set on the live figure from the corpus, which is open.
+On light the live floor separates: of the frames under 0.4 by the corpus's figure, 90% are under
+0.4 live, against 1.4% of those inside the band, so the band stays 0.4 to 0.95. The hold moves
+C U Soon's flat stretch up by 0.02 to 0.04 a ten seconds, and a sixth of its frames under the
+floor into the band; the other two tracks leave the band for a few seconds at a time, shorter
+than the hold's reading and lean, and don't move. The stills at the named moments are the same
+picture before and after. The tone pass's added count needs the performance lane's timing.
 
 ### The shape, the orbs and the place through their leads (slice 6)
 
