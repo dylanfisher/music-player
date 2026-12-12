@@ -239,6 +239,8 @@ extension Director {
             changeLook(
                 .burst, over: seconds, base: base, takeover: false, outside: true, massed: true)
             dropMoves.drawAim(for: drop)
+            // This hold isn't a zoom's: a zoom it arrives inside opens no takeover at its end.
+            dropMoves.zoomOpens = false
             note(macro.compress(move.holds ?? .sphere, variant: dropMoves.variant))
         case .cut:
             changeLook(
