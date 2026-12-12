@@ -144,4 +144,56 @@ import simd
         #expect(nearer.min()! < 0.05 && nearer.max()! > 0.95)
         #expect(largestStep < 0.005, "softness moved \(largestStep) in a frame")
     }
+
+    /// The flock's parts conserve its bound's volume: one bound whole, each part's at its
+    /// share apart, and between them never more than the whole one's.
+    @Test func thePartsConserveTheBoundsVolume() {
+        for parts: Float in [2, 2.5, 3] {
+            var frame = FormBody.Frame()
+            frame.parts = parts
+            for apart in stride(from: Float(0), through: 1, by: 0.25) {
+                frame.apart = apart
+                let scale = FormBody.scale(frame)
+                #expect(scale <= 1 && scale >= pow(parts, -1.0 / 3) - 1e-5)
+            }
+            frame.apart = 1
+            let volume = parts * pow(FormBody.scale(frame), 3)
+            #expect(abs(volume - 1) < 1e-4, "\(parts) parts: \(volume) of the whole")
+            frame.apart = 0
+            #expect(FormBody.scale(frame) == 1)
+            #expect(FormBody.centers(frame).allSatisfy { simd_length($0) == 0 })
+        }
+    }
+
+    /// A seed's showings split the same way each time, another seed's differently; some
+    /// showings stay whole, the others drift apart and merge again, never jumping.
+    @Test func eachSeedSplitsItsShowingsAlike() {
+        func run(_ seed: UInt32) -> [Float] {
+            var body = FormBody(seed: seed)
+            var aparts: [Float] = []
+            for _ in 0..<40 {
+                body.draw()
+                var most: Float = 0
+                for _ in 0..<(60 * 2) { most = max(most, body.advance(dt: 0.5).apart) }
+                aparts.append(most)
+            }
+            return aparts
+        }
+        let once = run(5)
+        #expect(once == run(5))
+        #expect(once != run(6))
+        let whole = once.filter { $0 < 0.01 }.count
+        #expect(whole > 5 && whole < 30, "\(whole) of 40 showings whole")
+        #expect(once.max()! > 0.9)
+        var body = FormBody(seed: 5)
+        body.draw()
+        var last = body.advance(dt: 1.0 / 60)
+        var largest: Float = 0
+        for _ in 0..<(60 * 60) {
+            let frame = body.advance(dt: 1.0 / 60)
+            largest = max(largest, abs(frame.apart - last.apart), simd_length(frame.way - last.way))
+            last = frame
+        }
+        #expect(largest < 0.005, "the parts moved \(largest) in a frame")
+    }
 }

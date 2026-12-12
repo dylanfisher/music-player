@@ -205,4 +205,8 @@ struct FlockUniforms {
     /// hard wall at `reach.x` to 1 (`FormBody.Frame.softness`); y, z the aim the frame is
     /// shifted by, in frame halves, which `viewProjection` holds; w unused.
     var body = SIMD4<Float>.zero
+    /// The flock's parts (`FormBody.centers`): xyz each part's center in world units; w of the
+    /// first how far apart they are, of the second how many, of the third each part's bound's
+    /// radius in the whole flock's.
+    var parts = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
 }

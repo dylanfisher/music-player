@@ -89,6 +89,51 @@ import simd
         #expect(abs(hardAt - nearest) < 0.01 * nearest, "at \(hardAt), \(nearest) near")
     }
 
+    /// A small flock with the director off and the panel's `spread`, stepped `frames` frames
+    /// at 60 fps with its body held at `body`, and its particles' positions and numbers.
+    static func flock(
+        _ body: FormBody.Frame, spread: Double, frames: Int = 90
+    ) throws -> [SIMD4<Float>] {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
+        renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
+        renderer.tuning[.spread] = spread
+        let commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<frames {
+            renderer.body = FormBody.Follow(shown: body)
+            renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return try renderer.readPositions()
+    }
+
+    /// A showing split in two: each particle keeps to its own part, by its own number, through
+    /// the renderer's gate at half the panel's spread; a field spread to fill the sphere and a
+    /// drop's compression keep one bound.
+    @Test func eachParticleKeepsToItsPart() throws {
+        var split = FormBody.Frame()
+        (split.apart, split.parts) = (1, 2)
+        let apart = FormBody.partsApart * FlockRenderer.sphereRadius
+        func means(spread: Double) throws -> [Float] {
+            var sums = [Float](repeating: 0, count: 2)
+            var counts = [Float](repeating: 0, count: 2)
+            for point in try Self.flock(split, spread: spread) {
+                let part = min(Int((point.w * 3571).truncatingRemainder(dividingBy: 1) * 2), 1)
+                sums[part] += point.x
+                counts[part] += 1
+            }
+            return zip(sums, counts).map { $0 / max($1, 1) }
+        }
+        let half = try means(spread: 0.5)
+        #expect(half[0] > 0.15 * apart && half[1] < -0.15 * apart, "means \(half), \(apart)")
+        let full = try means(spread: 1)
+        #expect(abs(full[0] - full[1]) < 0.1 * apart, "means \(full), \(apart)")
+        let compressed = FlockRenderer.partsApart(
+            1, outside: 1, cells: 0, spread: 0.5, compression: 1)
+        #expect(compressed == 0)
+    }
+
     /// The form's aim (`FormBody`) moves every point of the picture by the same share of the
     /// frame, near or far, so no part moves apart from the rest, and keeps its size.
     @Test func theAimShiftsThePictureAsOne() {

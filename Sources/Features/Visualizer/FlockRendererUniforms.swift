@@ -343,9 +343,30 @@ extension FlockRenderer {
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.body = SIMD4(
             FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)
+        var parts = shownBody
+        parts.apart = Self.partsApart(
+            shownBody.apart, outside: outside, cells: shape.cells, spread: base.float(.spread),
+            compression: direction?.compression ?? 0)
+        let centers = FormBody.centers(parts).map { $0 * uniforms.reach.x }
+        uniforms.parts = (
+            SIMD4(centers[0], parts.apart), SIMD4(centers[1], parts.parts),
+            SIMD4(centers[2], FormBody.scale(parts))
+        )
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
         uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
         return uniforms
+    }
+
+    /// How far apart the flock's parts are drawn, from the showing's `apart`: one round bound
+    /// for a view from inside (`outside` 0, a takeover's too), the cells look, a field the
+    /// panel's own spread fills the sphere with, from 0.8, and a drop's compression, which
+    /// frames one mass on its measured reach. The director's spread and a burst's scatter keep
+    /// the split: the director spreads most music past 0.8, where the split is wanted most.
+    static func partsApart(
+        _ apart: Float, outside: Float, cells: Float, spread: Float, compression: Float
+    ) -> Float {
+        apart * outside * (1 - min(max(cells, 0), 1)) * (1 - simd_smoothstep(0.8, 1, spread))
+            * (1 - min(max(compression, 0), 1))
     }
 
     /// The shader's `shapeLook` for `shapes` with `share` of the flock held. Held particles give

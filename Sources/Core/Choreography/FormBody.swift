@@ -15,6 +15,9 @@ import simd
 ///   nearer by how hard the showing's edge is. The camera floor turns them into a fill by how
 ///   calm the music is and the fog it counts (`CameraFloor.fill(nearer:calm:hardness:)`).
 /// - Each showing draws how soft the flock's bound is, `softness`: hard is the rarer.
+/// - Each showing draws whether the flock splits into two or three parts, each particle
+///   bound to its own by its number, that drift apart and merge again, so it isn't always
+///   one round object; the parts' bounds keep the whole one's volume.
 ///
 /// Values in, values out; a track draws from a seed stream of its own.
 package struct FormBody {
@@ -30,6 +33,14 @@ package struct FormBody {
         /// How hard a showing's edge is, one less its drawn `softness`, for the camera floor's
         /// fill on music that isn't calm; 0 with no showing, so the floor keeps the whole ball.
         package var hardness: Float = 0
+        /// How far apart the flock's parts are, 0 for one bound to 1 for its parts apart
+        /// (`centers`), and how many parts, 2 to 3, eased, so the particles move between
+        /// parts a few at a time.
+        package var apart: Float = 0
+        package var parts: Float = 2
+        /// The plane the parts lie in: two ways square to each other.
+        package var way = SIMD3<Float>(1, 0, 0)
+        var across = SIMD3<Float>(0, 1, 0)
 
         package static let neutral = Frame()
     }
@@ -66,6 +77,7 @@ package struct FormBody {
             shown.nearer += (target.nearer - shown.nearer) * showing
             shown.softness += (target.softness - shown.softness) * showing
             shown.hardness += (target.hardness - shown.hardness) * showing
+            FormBody.ease(&shown, toward: target, by: showing)
             return shown
         }
     }
@@ -96,7 +108,54 @@ package struct FormBody {
     /// and the bound changes as the flock can follow.
     static let showingSeconds: Float = 4
 
+    /// The parts' centers at apart 1, from the flock's center, in its reaches: two parts of
+    /// `scale` 0.79 just touch, so the flock thins at the waist but stays one body.
+    static let partsApart: Float = 0.8
+    /// The share of showings whose flock stays one body.
+    static let wholeShare: Float = 0.4
+    /// How long a split showing's parts take to drift apart and merge again, drawn a showing.
+    static let splitPeriods: ClosedRange<Float> = 30...60
+
+    /// The centers of the parts of `frame`, in the flock's reaches from its center: round the
+    /// plane of its ways, a part's turn apart.
+    package static func centers(_ frame: Frame) -> [SIMD3<Float>] {
+        (0..<3).map { part in
+            let angle = 2 * Float.pi * Float(part) / max(frame.parts, 1)
+            return frame.apart * partsApart * (cos(angle) * frame.way + sin(angle) * frame.across)
+        }
+    }
+
+    /// The radius of each part's bound in the whole flock's: its volume conserved, from 1 for
+    /// one bound to the parts' share of it, `parts` to the minus a third, apart.
+    package static func scale(_ frame: Frame) -> Float {
+        1 - frame.apart + frame.apart * pow(max(frame.parts, 1), -1.0 / 3)
+    }
+
+    /// Eases the parts of `shown` toward `target`'s by `share`, the ways kept square.
+    static func ease(_ shown: inout Frame, toward target: Frame, by share: Float) {
+        shown.apart += (target.apart - shown.apart) * share
+        shown.parts += (target.parts - shown.parts) * share
+        let way = shown.way + (target.way - shown.way) * share
+        shown.way = simd_length(way) > 1e-4 ? simd_normalize(way) : target.way
+        let across = shown.across + (target.across - shown.across) * share
+        let square = across - simd_dot(across, shown.way) * shown.way
+        shown.across = simd_length(square) > 1e-4 ? simd_normalize(square) : target.across
+    }
+
     private var random = SeededRandom(seed: 1)
+    /// The parts' draws, from a stream of their own, so the others keep their order.
+    private var splitting = SeededRandom(seed: 1)
+    private var split = Split()
+    /// A showing's split: how far apart at most, how many parts, the period its parts drift
+    /// apart and merge again over, its plane, and the seconds since it began.
+    private struct Split {
+        var apart: Float = 0
+        var parts: Float = 2
+        var period: Float = 45
+        var way = SIMD3<Float>(1, 0, 0)
+        var across = SIMD3<Float>(0, 1, 0)
+        var seconds: Float = 0
+    }
     private var period = SIMD2<Float>(53, 67)
     private var phase = SIMD2<Float>.zero
     private var seconds: Float = 0
@@ -115,6 +174,7 @@ package struct FormBody {
         let turn = 2 * .pi * SIMD2(repeating: seconds) / period + phase
         let moving = SIMD2(cos(turn.x), cos(turn.y))
         random = SeededRandom(seed: seed ^ 0x0276_B0D7)
+        splitting = SeededRandom(seed: seed ^ 0x0276_5B17)
         let span = Self.periods.upperBound - Self.periods.lowerBound
         period = SIMD2(
             Self.periods.lowerBound + span * random.next(),
@@ -132,6 +192,41 @@ package struct FormBody {
         drawn.nearer = random.next()
         drawn.softness = random.next()
         drawn.hardness = 1 - drawn.softness
+        let whole = splitting.next() < Self.wholeShare
+        let parts: Float = splitting.next() < 0.5 ? 2 : 3
+        let span = Self.splitPeriods.upperBound - Self.splitPeriods.lowerBound
+        let period = Self.splitPeriods.lowerBound + span * splitting.next()
+        let way = Self.unit(splitting.next(), splitting.next())
+        let other = Self.unit(splitting.next(), splitting.next())
+        var across = simd_cross(way, other)
+        across = simd_length(across) > 1e-3 ? simd_normalize(across) : Self.square(to: way)
+        split = Split(
+            apart: whole ? 0 : 1, parts: parts, period: period, way: way, across: across,
+            seconds: 0)
+    }
+
+    /// A way on the unit sphere from two numbers in [0, 1).
+    static func unit(_ a: Float, _ b: Float) -> SIMD3<Float> {
+        let z = 2 * a - 1
+        let r = (max(1 - z * z, 0)).squareRoot()
+        return SIMD3(r * cos(2 * .pi * b), r * sin(2 * .pi * b), z)
+    }
+
+    static func square(to way: SIMD3<Float>) -> SIMD3<Float> {
+        simd_normalize(simd_cross(way, abs(way.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)))
+    }
+
+    /// The parts of the showing at its `seconds`: apart and merged again once a period, their
+    /// plane turning half a turn a period.
+    func parts(at seconds: Float) -> Frame {
+        var frame = Frame.neutral
+        let turn = 2 * Float.pi * seconds / split.period
+        frame.apart = split.apart * (0.5 - 0.5 * cos(turn))
+        frame.parts = split.parts
+        let angle = turn / 2
+        frame.way = cos(angle) * split.way + sin(angle) * split.across
+        frame.across = cos(angle) * split.across - sin(angle) * split.way
+        return frame
     }
 
     /// The aim at `seconds` into the track.
@@ -149,6 +244,8 @@ package struct FormBody {
         shown.nearer += (drawn.nearer - shown.nearer) * showing
         shown.softness += (drawn.softness - shown.softness) * showing
         shown.hardness += (drawn.hardness - shown.hardness) * showing
+        split.seconds += dt
+        Self.ease(&shown, toward: parts(at: split.seconds), by: showing)
         return shown
     }
 }

@@ -77,6 +77,7 @@ enum FlockShaders {
             float4 organicF;
             float4 organicG;
             float4 body;
+            float4 parts[3];
         };
 
         struct Orb {
@@ -777,11 +778,19 @@ enum FlockShaders {
             acceleration -= u.orbShape.w * p;
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
             // so the flock thins out over a wider shell instead of stopping at a wall.
-            float r = length(p);
+            // Split into parts, a particle keeps to its own part's bound, by its own number.
+            float3 from = p;
+            float boundScale = 1.0;
+            if (u.parts[0].w > 0.0) {
+                uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
+                from = p - u.parts[part].xyz;
+                boundScale = u.parts[2].w;
+            }
+            float r = length(from);
             float boundSoft = u.body.x;
-            float wall = u.reach.x * (1.0 - boundSoftStart * boundSoft);
+            float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             if (r > wall) {
-                acceleration -= u.bounds.y * (1.0 - boundSoftPull * boundSoft) * (r - wall) * p / r;
+                acceleration -= u.bounds.y * (1.0 - boundSoftPull * boundSoft) * (r - wall) * from / r;
             }
             // The calm haze (ADR 0248): layers drifting past each other square to the way
             // they stack, which moves nothing toward anything, so it spreads the flock
