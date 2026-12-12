@@ -65,7 +65,8 @@ compile with a semaphore on the main thread would keep the hang.
 - Keys pressed while the window shows the preparing line are dropped: there is no view to take
   them yet.
 - Drawing sooner, with the plain steer pipeline first and the other 15 compiled alongside it,
-  is the next step: `FlockPipelines` is built whole on the queue, and that step splits it.
+  is the next step: `FlockPipelines` is built whole on the queue, and that step splits it
+  (below).
 
 ## Proof
 
@@ -80,3 +81,84 @@ the compile starting its own). The snapshot doesn't finish while the source hasn
 when it throws (fails with the snapshot not awaiting `opening`). The window's older tests, which need the view, await `opening`
 before they read it. The 2015 Mac's stall wasn't measured when this landed: the
 owner checks it.
+
+## Draw sooner: two stages
+
+With the window open at once, the 2015 Mac still showed the preparing line for about 33 s, 30 of
+them the 16 steer specializations. The flock draws its first frames with none of them but the
+plain one, so the compile is split in two.
+
+**Stage one** is everything a frame can reach before the director has chosen anything: the
+library, the render pipelines, the small compute ones (gradient, count, seed, sort, splat,
+swarm, line tiles), and the plain steer kernel. The first look is the ribbons, a free look, and a
+mingle or a shape comes only from a choice, so stage one is enough to draw. `FlockPipelines`
+compiles it before its init returns, and `Cache.built(_:)` resolves then, so the window attaches
+and draws after stage one.
+
+**Stage two** is the other 15 steer kernels: the plain one's mingle twin and the seven other
+variants with their twins (`SteerKernel`). The init's last step starts them through Metal's
+asynchronous calls, `makeFunction(name:constantValues:completionHandler:)` and then
+`makeComputePipelineState(function:completionHandler:)` (macOS 10.12 and 10.11), which hand
+them to the system's compiler service, several at once, off every thread of the app.
+Each fills a lock-guarded slot in `FlockSteerPipelines` when it is done. They start in the order
+that unlocks the most likely picks first (`SteerKernel.ordered`): the plain twin, which a mingle
+between two free looks needs, then wave 1's shapes of places, the field forms alone, a field
+form beside a shape of places, the audio-reactive shapes, and those beside a field form, each
+variant with its twin.
+
+**A frame never waits.** `FlockPipelines.steer(for:)` returns the kernel for the uniforms or nil
+while it compiles; the renderer steps with `steerOrPlain(for:)`, the plain kernel in its place.
+Only a look the panel fixes can ask for one still compiling, since the director's picks wait for
+their kernels; its frames step as a free flock until the kernel is ready. Nothing in the frame
+path fails on a missing kernel.
+
+**The director picks only what is ready.** Each frame the renderer copies the set of ready
+kernels into `Director.steerReady`, beside `speciesAllowed`, and `changeLook` hands it to
+`LookDirector.steerReady`. The choreography side has no Metal: `SteerKernel` is plain data, and
+the classification of the uniforms' shapes into a variant moved from `FlockPipelines` into it, so
+both sides use the same one. A formation is offered only if every kernel a change from the shapes
+now to its shape may need is ready (`SteerKernel.needed`): each pair of the kinds involved, in
+either slot, at any weight, with the field forms' prominence on or off, so no blend, mingle or
+organic treatment along the way reaches a kernel not yet there. On a change that mingles, the
+twins are needed too; a change that would mingle without its twins ready (one that keeps the
+formation, a recall, or a formation the panel fixes) is a plain change over the same seconds. A
+recalled formation whose kernels still compile is not recalled; the look keeps its own. With
+nothing ready left to offer, the formation stays. A kernel that becomes ready is offered from the
+next choice, so nothing jumps.
+
+**A kernel that fails** is logged as an error once, marked failed, and stays out of the ready
+set for good, so the director never picks what needs it; it is never compiled again. This is how
+the HDR accents fail (ADR 0257). An error line in the window would replace a flock that still
+draws everything else.
+
+**The synchronous path** (`forDevice`, for tests and tools) compiles all 16 before it returns and
+throws if one fails. The cache returns a set from `forDevice` only with every kernel ready; a set
+from `built(for:)` whose kernels still compile is replaced by a whole one.
+
+**Determinism.** With no renderer (the director's own tests, corpus runs) `steerReady` is nil
+and nothing is filtered. With every kernel ready, the picks and mingles are exactly those of a
+director told nothing, for any seed. While kernels compile, a pick depends on which have finished,
+which depends on wall-clock compile times, so the picks are not reproducible from the seed: a
+formation not yet ready is left out, the draws fall on others, and the director's state (the
+current and last formation, the random stream) differs from then on, so the rest of the track's
+looks can differ from a run that started with everything ready. On a Mac whose stage two ends
+before the director's first choice of formation, the picks are those of before this change.
+
+Rejected: waiting for the twins before the first mingle by compiling them in stage one (2 s on
+the 2015 Mac for the plain twin alone, before anything draws); one superset kernel as the
+fallback instead of the plain one (it is the slowest, and it would draw a shape the director
+did not ask for).
+
+**Proof.** `VisualizerWindowTests.theFlockDrawsWithOnlyThePlainSteerKernel`: pipelines whose
+stage two never finishes attach to the window, and a frame with the panel's helix steps with the
+plain kernel, the director told only the plain kernel is ready (fails with the renderer not
+passing the ready set). `aSteerKernelThatFailsIsReportedOnceAndNeverReady`: a kernel whose
+compile fails is reported once, compiled once, and stays out of the ready set however often it
+is asked for (fails with a failed kernel counted ready).
+`DirectorTests.theDirectorPicksOnlyWhatsCompiled`: with the plain kernel alone, 20 changes of
+every kind pick no shape and mingle none; with the shapes of places' kernels ready from the
+next change, those come up and no field form or audio-reactive shape does (fails with the
+formations not filtered). `withEveryKernelReadyThePicksAreUnchanged`: on 20 seeds, picks and
+mingles with every kernel ready equal those with none told (fails with the sphere's kernels
+missing from `SteerKernel.ordered`). The 2015 Mac's time to the first frame wasn't measured
+when this landed: the owner measures it, after a new build and again after a relaunch.
