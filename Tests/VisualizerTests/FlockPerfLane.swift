@@ -19,7 +19,7 @@ enum FlockPerfLane {
     static let headroom: Float = 4
     static let states = [
         "hard", "calm", "burst", "takeover", "lightning", "macro", "shape", "landscape", "helix",
-        "cells", "zoom", "compress",
+        "cells", "zoom", "compress", "sphere",
     ]
 
     /// The device tier of the Mac it runs on, which the app draws by default, and 2M.
@@ -78,11 +78,13 @@ enum FlockPerfLane {
             renderer.tuning[.director] = 0
             let formation: Formation = state == "shape" ? .torusKnot : .landscape
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
-        case "helix", "cells":
-            // Held under the director, over hard music: the helix, a field form (ADR 0276),
-            // runs the shapes' steer kernel with its field; the cells look (ADR 0275) gathers
-            // the flock into the clumps the density grid's splat reads.
-            let formation: Formation = state == "helix" ? .helix : .cells
+        case "helix", "cells", "sphere":
+            // Held under the director, over hard music: the helix and the sphere, field forms
+            // (ADR 0276), run the shapes' steer kernel with their fields, each its own; the
+            // cells look (ADR 0275) gathers the flock into the clumps the density grid's splat
+            // reads.
+            let formation: Formation =
+                state == "helix" ? .helix : state == "sphere" ? .sphere : .cells
             renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
         case "zoom":
             // The takeover formation a drop's zoom brings, held under the director over hard
