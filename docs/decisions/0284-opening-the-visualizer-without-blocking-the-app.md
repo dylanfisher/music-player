@@ -118,8 +118,10 @@ kernels into `Director.steerReady`, beside `speciesAllowed`, and `changeLook` ha
 the classification of the uniforms' shapes into a variant moved from `FlockPipelines` into it, so
 both sides use the same one. A formation is offered only if every kernel a change from the shapes
 now to its shape may need is ready (`SteerKernel.needed`): each pair of the kinds involved, in
-either slot, at any weight, with the field forms' prominence on or off, so no blend, mingle or
-organic treatment along the way reaches a kernel not yet there. On a change that mingles, the
+either slot, at any weight (a slot of no kind only at 0, since `ShapeMix` drops such entries),
+with the field forms' prominence on or off, so no blend, mingle or organic treatment along the way
+reaches a kernel not yet there. A free look needs only the plain kernel, and its twin to mingle.
+A field form needs the shapes' kernel too, for its frames with the prominence at 0. On a change that mingles, the
 twins are needed too; a change that would mingle without its twins ready (one that keeps the
 formation, a recall, or a formation the panel fixes) is a plain change over the same seconds. A
 recalled formation whose kernels still compile is not recalled; the look keeps its own. With
@@ -156,9 +158,14 @@ passing the ready set). `aSteerKernelThatFailsIsReportedOnceAndNeverReady`: a ke
 compile fails is reported once, compiled once, and stays out of the ready set however often it
 is asked for (fails with a failed kernel counted ready).
 `DirectorTests.theDirectorPicksOnlyWhatsCompiled`: with the plain kernel alone, 20 changes of
-every kind pick no shape and mingle none; with the shapes of places' kernels ready from the
-next change, those come up and no field form or audio-reactive shape does (fails with the
-formations not filtered). `withEveryKernelReadyThePicksAreUnchanged`: on 20 seeds, picks and
+every kind move among more than two free looks a seed, and pick no shape and mingle none; with
+the shapes of places' kernels ready from the next change, those come up and no field form or
+audio-reactive shape does (fails with the formations not filtered, and with `needed` counting
+a slot of no kind as up, which leaves only the takeover at stage one).
+`aFailedShapesKernelLeavesTheLooksThatDontNeedIt`: with the shapes' kernel and its twin failed,
+the free looks and the audio-reactive shapes are still picked, and no shape of places or field
+form (fails with `needed` counting a slot of no kind as up, which leaves no audio-reactive
+shape). `withEveryKernelReadyThePicksAreUnchanged`: on 20 seeds, picks and
 mingles with every kernel ready equal those with none told (fails with the sphere's kernels
 missing from `SteerKernel.ordered`). The 2015 Mac's time to the first frame wasn't measured
 when this landed: the owner measures it, after a new build and again after a relaunch.

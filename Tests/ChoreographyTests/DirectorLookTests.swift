@@ -202,6 +202,9 @@ extension DirectorTests {
         var placed = 0
         for seed in UInt32(0)..<20 {
             let picks = Self.readyPicks(seed: seed) { $0 < 20 ? stageOne : places }
+            // With the plain kernel alone the formation still changes, among the free looks.
+            let early = Set(picks.prefix(20).map(\.0.formation))
+            #expect(early.count > 2, "seed \(seed): \(early)")
             for (index, (look, mingled)) in picks.enumerated() {
                 let kind = look.formation.shapeKind
                 if index < 20 {
@@ -215,6 +218,28 @@ extension DirectorTests {
             }
         }
         #expect(placed > 20, "\(placed) shapes of places in 400 changes")
+    }
+
+    /// With the shapes' kernel failed, and its twin, the looks that never need it are still
+    /// picked: the free looks and the audio-reactive shapes. The shapes of places and the
+    /// field forms need it, the field forms with the organic treatment's prominence at 0, so
+    /// they are not.
+    @Test func aFailedShapesKernelLeavesTheLooksThatDontNeedIt() {
+        let ready = SteerKernel.all.subtracting([
+            SteerKernel(.shapes), SteerKernel(.shapes, mingle: true),
+        ])
+        var (free, music) = (Set<Formation>(), 0)
+        for seed in UInt32(0)..<20 {
+            for (look, _) in Self.readyPicks(seed: seed, ready: { _ in ready }) {
+                let kind = look.formation.shapeKind
+                #expect(
+                    kind == .none || kind.rawValue >= ShapeKind.cymatics.rawValue,
+                    "seed \(seed): \(kind)")
+                if kind == .none { free.insert(look.formation) } else { music += 1 }
+            }
+        }
+        #expect(free.count > 4, "\(free)")
+        #expect(music > 20, "\(music) audio-reactive shapes in 800 changes")
     }
 
     /// With every steer kernel ready the picks and the mingles are those of a director told

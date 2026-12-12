@@ -69,6 +69,8 @@ package struct SteerKernel: Hashable, Sendable {
         for x in slots {
             for z in slots {
                 for weights in [SIMD2<Float>(1, 0), SIMD2(0, 1), SIMD2(1, 1), SIMD2(0, 0)] {
+                    // A slot of no kind is never up: `ShapeMix` drops its entries.
+                    if weights.x > 0 && x == .none || weights.y > 0 && z == .none { continue }
                     for field in [false, true] {
                         let kinds = SIMD4(Float(x.rawValue), 0, Float(z.rawValue), 0)
                         let variant = Self.variant(kinds: kinds, weights: weights, field: field)
