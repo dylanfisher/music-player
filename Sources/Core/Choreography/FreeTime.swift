@@ -10,6 +10,12 @@ struct FreeTime {
     /// The cells look's share of a track, and its longest stretch.
     static let cellsShare: ClosedRange<Float> = 0.05...0.15
     static let cellsLongest: Float = 45
+
+    /// The longest stretch `formation` may hold: the cells look's cap, a free look's, or nil
+    /// for a look with no cap.
+    static func cap(of formation: Formation) -> Float? {
+        formation == .cells ? cellsLongest : Formation.free.contains(formation) ? longest : nil
+    }
     /// The shares the picks and the changes steer for, inside the bands, since a change waits
     /// for a phrase's downbeat and a share moves on while it waits.
     static let aim: ClosedRange<Float> = 0.18...0.32

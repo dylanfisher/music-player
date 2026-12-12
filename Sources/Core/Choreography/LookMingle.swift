@@ -161,14 +161,28 @@ extension Director {
 
     /// How long a phrase's change of look that marks no boundary mingles its two looks, over
     /// the values' bars: every such change on a track that doesn't cut on phrases, calm or
-    /// neutral; on one that does, with `cuts`, every other phrase's, so a mingle takes the
-    /// place of a cut and adds none. Nil for a plain change, or with no bars.
-    func mingleSeconds(hardCut: Float, beat: Float, base: TuningValues, cuts: Bool = true)
-        -> Float?
-    {
+    /// neutral; on one that does, the change in `hardPhrase` where its index is odd, so a
+    /// mingle takes the place of a cut and adds none, and over a beat less than the phrase at
+    /// most, so the next phrase's cut still finds it ended. The index is the phrase's place on
+    /// the track's grid, so a seek gives the same answer as playing through. Nil for a plain
+    /// change, with no bars, or on a hard track with no phrase given.
+    func mingleSeconds(
+        hardCut: Float, beat: Float, base: TuningValues,
+        hardPhrase: (index: Int, seconds: Float)? = nil
+    ) -> Float? {
         let bars = mingleValues(base).bars
-        guard bars > 0, hardCut <= 0.5 || cuts && trackPhrases % 2 == 1 else { return nil }
-        return bars * Float(Self.barBeats) * beat
+        let seconds = bars * Float(Self.barBeats) * beat
+        guard bars > 0 else { return nil }
+        if hardCut <= 0.5 { return seconds }
+        guard let hardPhrase, hardPhrase.index % 2 == 1 else { return nil }
+        return min(seconds, hardPhrase.seconds - beat)
+    }
+
+    /// The phrase a beat is in, by its place on the track's grid: the deep map's phrases where
+    /// its bars are sure and `position` is known, else the clock's count.
+    func phraseIndex(at position: Double?, sure: Bool) -> Int {
+        if sure, let position, let index = plan?.phrases?.index(at: position) { return index }
+        return clock.beats / phraseBeats
     }
 
     /// How long a calm track's drift changes the look, and whether it mingles: a mingle over

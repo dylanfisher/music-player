@@ -129,6 +129,12 @@ package struct LookDirector {
             from: fromLook, to: look, elapsed: progress * seconds, length: seconds)
     }
 
+    /// Shortens the mingle that starts now, if one does, to `seconds` at most.
+    mutating func shortenMingle(to seconds: Float) {
+        guard mingles, progress == 0 else { return }
+        self.seconds = min(self.seconds, max(seconds, 0))
+    }
+
     /// Ends the mingle easing now, if one is, as a plain change whose rest eases over
     /// `seconds` at most.
     mutating func unmingle(over seconds: Float) {

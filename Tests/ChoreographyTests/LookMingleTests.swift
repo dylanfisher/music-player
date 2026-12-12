@@ -492,8 +492,8 @@ import simd
     /// Which changes mingle by the track's character: every phrase's change on a calm and a
     /// neutral track, every other one on a hard track, and none with the panel's length at 0.
     /// Fails with calm tracks left out (`character.traits.calm <= LookDirector.calmLooks`
-    /// added to `mingleSeconds`' guard), or hard ones mingling none (`trackPhrases % 2 == 1`
-    /// to `false`) or all (to `true`).
+    /// added to `mingleSeconds`' guard), or hard ones mingling none (`hardPhrase.index % 2
+    /// == 1` to `false`) or all (to `true`).
     @Test(arguments: [(Float(0.95), true, true), (0.5, true, true), (0.1, false, true)])
     func whichChangesMingleFollowsTheCharacter(calm: Float, even: Bool, odd: Bool) {
         var director = DirectorPhraseTests.director(Self.map(calm: calm), at: 6)
@@ -503,8 +503,8 @@ import simd
         let hardCut = TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts)
         let beat = director.clock.beatSeconds
         for (phrases, mingles) in [(2, even), (3, odd)] {
-            director.trackPhrases = phrases
-            let seconds = director.mingleSeconds(hardCut: hardCut, beat: beat, base: Self.base())
+            let seconds = director.mingleSeconds(
+                hardCut: hardCut, beat: beat, base: Self.base(), hardPhrase: (phrases, 100))
             #expect((seconds != nil) == mingles, "calm \(calm), phrase \(phrases), \(traits)")
             #expect(
                 director.mingleSeconds(hardCut: hardCut, beat: beat, base: Self.base(bars: 0))
@@ -515,7 +515,7 @@ import simd
     /// A hard track's mingles take the place of some of its phrase cuts and add none: with
     /// the same seed and map it changes look no more often with the mingle than without, and
     /// of its phrases' changes some mingle and some stay quick. Fails with every hard change
-    /// mingling (`trackPhrases % 2 == 1` to `true`), which leaves no quick cut.
+    /// mingling (`hardPhrase.index % 2 == 1` to `true`), which leaves no quick cut.
     @Test func aHardTracksMinglesAddNoChanges() {
         func changes(bars: Double) -> [Change] {
             // Each phrase's downbeat finds its look long past its hold, so each may change it.
@@ -574,5 +574,100 @@ import simd
                 && abs(start.mingleChurn - (before.sideBars + 6)) < 0.5,
             "\(before) to \(start)")
         #expect(abs(direction.orchestrated.mingleEdge - 0.4) > 1e-3, "\(direction.orchestrated)")
+    }
+
+    // MARK: Fixes after review
+
+    /// Whether a hard track's phrase mingles is a matter of its place on the map's grid: the
+    /// same phrase's change mingles or cuts alike played through from the start and after a
+    /// seek to just before it. Fails with the phrases counted as played (`phraseIndex`
+    /// giving `idlePhrases`, which counts from each director's start).
+    @Test func aHardPhraseMinglesAlikeAfterASeek() throws {
+        let map = Self.map(duration: 80, calm: 0.1)
+        func change(from: Double) throws -> Change {
+            var director = DirectorPhraseTests.director(map, at: from)
+            let changes = Self.play(&director, from: from, to: 62, base: Self.base()) {
+                $0.sinceLook = 200
+            }
+            return try #require(changes.last { $0.seconds > 54 }, "\(changes)")
+        }
+        // The fourth phrase's downbeat, bar 27, at 58.4 s; the second starts at bar 11.
+        let through = try change(from: 6)
+        let sought = try change(from: 56)
+        #expect(abs(through.seconds - sought.seconds) < 0.1, "\(through), \(sought)")
+        #expect((through.mingle != nil) == (sought.mingle != nil), "\(through), \(sought)")
+    }
+
+    /// A hard mingle never outlasts its phrase: with the panel's length at 32 bars, a hard
+    /// track's length reaches past its 8-bar phrase, and each phrase's downbeat still changes
+    /// the look, as many times as with no mingle. Fails without the phrase's cap
+    /// (`min(seconds, hardPhrase.seconds - beat)` to `seconds`).
+    @Test func aHardMingleLeavesTheNextCut() {
+        func changes(bars: Double) -> [Change] {
+            var director = DirectorPhraseTests.director(Self.map(duration: 80, calm: 0.1), at: 6)
+            return Self.play(&director, from: 6, to: 76, base: Self.base(bars: bars)) {
+                $0.sinceLook = 200
+            }
+        }
+        let plain = changes(bars: 0)
+        let long = changes(bars: 32)
+        #expect(long.contains { $0.mingle != nil }, "\(long)")
+        #expect(long.count == plain.count, "\(long.count) against \(plain.count)")
+    }
+
+    /// A mingle into the cells look or a free look ends with a phrase to spare before the
+    /// band's cap on its stretch, 45 and 60 s, while one into a shape keeps its length: a
+    /// calm 70 BPM track's 32-bar mingle, 110 s, into the cells look leaves the cells within
+    /// 45 s. Fails without the cap on its length (`shortenMingle` not called).
+    @Test(arguments: [
+        ([Formation.cells], Float(45)), ([Formation.field, .ribbons, .vortex], Float(60)),
+        ([Formation.sphere, .torus, .galaxy], Float(0)),
+    ])
+    func aMingleIntoACappedLookEndsByTheCap(arrivals: [Formation], cap: Float) throws {
+        var director = DirectorPhraseTests.director(Self.map(duration: 200, calm: 0.95), at: 6)
+        _ = Self.play(&director, from: 6, to: 8, base: Self.base())
+        director.changeLook(.hand, over: 110, base: Self.base(), among: arrivals, mingle: true)
+        let arrival = director.looks.look.formation
+        #expect(arrivals.contains(arrival))
+        let length = try #require(director.mingleState?.length)
+        if cap == 0 {
+            #expect(length == 110)
+            return
+        }
+        #expect(length < cap, "\(length)")
+        var held: Float = 0
+        for index in 1...Int(80 * 20) {
+            let time = 8 + Double(index) / 20
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: Self.base(),
+                position: time)
+            guard director.looks.look.formation == arrival else { break }
+            held += 0.05
+        }
+        #expect(held <= cap + 0.1, "\(arrival) held \(held) s")
+    }
+
+    /// The backstop: a mingle into the cells look that would outlast its cap, as one started
+    /// before the cap on its length, ends when the cap falls due, and the band's change
+    /// follows, on these sure bars at the next phrase's downbeat (8 bars, 13.9 s), as the
+    /// band waits for one. Fails without it (`looks.unmingle` at the cap dropped from
+    /// `onBeat`).
+    @Test func aCapEndsARunningMingle() {
+        var director = DirectorPhraseTests.director(Self.map(duration: 200, calm: 0.5), at: 6)
+        _ = Self.play(&director, from: 6, to: 8, base: Self.base())
+        var random = SeededRandom(seed: 1)
+        director.looks.change(
+            .hand, traits: director.character.traits, fixed: nil, over: 110, among: [.cells],
+            mingle: true, random: &random)
+        var held: Float = 0
+        for index in 1...Int(80 * 20) {
+            let time = 8 + Double(index) / 20
+            _ = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: Self.base(),
+                position: time)
+            guard director.looks.look.formation == .cells else { break }
+            held += 0.05
+        }
+        #expect(held <= FreeTime.cellsLongest + Float(32 * Self.beat), "cells held \(held) s")
     }
 }

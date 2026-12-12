@@ -27,11 +27,16 @@ extension Director {
             takeover: takeover ?? (heldBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
             random: &draws)
+        // A mingle into a look with a cap on its stretch ends with a phrase to spare, the
+        // time the band's change needs, so the stretch can end by its cap (ADR 0275).
+        if mingle, let cap = FreeTime.cap(of: next.look.formation) {
+            next.shortenMingle(to: cap - max(phraseSeconds, Float(phraseBeats) * clock.beatSeconds))
+        }
         if hidden { return false }
         (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0
-        let mingled = mingle ? String(format: ", mingled over %.0f s", seconds) : ""
+        let mingled = mingle ? String(format: ", mingled over %.2f s", looks.seconds) : ""
         note("look: \(looks.look.description)\(mingled), \(reason.rawValue)")
         return true
     }
@@ -49,7 +54,7 @@ extension Director {
         let traits = character.traits
         let mingle = mingleSeconds(
             hardCut: TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts),
-            beat: clock.beatSeconds, base: base, cuts: false)
+            beat: clock.beatSeconds, base: base)
         changeLook(.hand, over: mingle ?? clock.beatSeconds, base: base, mingle: mingle != nil)
     }
 

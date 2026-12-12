@@ -111,8 +111,6 @@ package struct Director {
     /// it ran: a clock that hasn't locked counts beats slower than its 120 BPM.
     var phraseAt: Float = 0
     var phraseSeconds: Float = 0
-    /// The phrases' downbeats so far in the track; a hard track mingles every other one's change.
-    var trackPhrases = 0
     private var hueTurns: Float = 0
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
@@ -228,7 +226,7 @@ package struct Director {
         sleep.trackChanged(seed: seed, hadTrack: seconds > 0)
         pendingTrackLook = true
         trackSeconds = 0
-        (phraseAt, phraseSeconds, trackPhrases) = (0, 0, 0)
+        (phraseAt, phraseSeconds) = (0, 0)
         restartMelody()
         peak = 0
         kickRate = 0

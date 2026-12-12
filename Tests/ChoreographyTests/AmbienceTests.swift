@@ -79,11 +79,14 @@ import simd
 
     /// A calm look's drift never starts inside its own fade and margin after the last change,
     /// however short the hold wanders, nor where the map's next section starts within that
-    /// fade: the panel's crossfade, or the length a drift that mingles takes (ADR 0281).
-    @Test func aCalmDriftWaitsForTheFadeAndTheNextSection() {
+    /// fade: the panel's crossfade of 40 s with the mingle's length at 0, else the length the
+    /// drift mingles over (ADR 0281), which the log gives to a hundredth of a second.
+    @Test(arguments: [0.0, 8])
+    func aCalmDriftWaitsForTheFadeAndTheNextSection(mingleBars: Double) {
         var base = TuningValues()
         base[.ambientHold] = 20
         base[.ambientFade] = 40
+        base[.mingleBars] = mingleBars
         let starts = [0.0, 130, 260, 390, 520]
         let map = SongPlanTests.map(
             duration: 600,
@@ -106,10 +109,8 @@ import simd
         for (last, change) in zip(changes, changes.dropFirst()) where change.drift {
             let wait = change.seconds - last.seconds
             let due = change.fade + Double(Director.driftMargin)
-            #expect(wait >= due - 0.6, "a drift \(wait) s after the last change, due \(due)")
-            let soon = starts.contains {
-                $0 > change.seconds && $0 - change.seconds <= change.fade - 0.5
-            }
+            #expect(wait >= due - 0.1, "a drift \(wait) s after the last change, due \(due)")
+            let soon = starts.contains { $0 > change.seconds && $0 - change.seconds <= change.fade }
             #expect(!soon, "a drift at \(change.seconds) s, within the next section's fade")
         }
     }

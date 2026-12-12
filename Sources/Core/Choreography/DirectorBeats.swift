@@ -55,10 +55,17 @@ extension Director {
         let phrase = moment.phrase
         if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
-            trackPhrases += 1
         }
         // A change that marks no boundary may mingle its two looks (ADR 0281).
-        let mingle = mingleSeconds(hardCut: moment.hardCut, beat: beat, base: base)
+        let mingle = mingleSeconds(
+            hardCut: moment.hardCut, beat: beat, base: base,
+            hardPhrase: (
+                phraseIndex(at: moment.mappedPosition, sure: moment.phraseSpan != nil),
+                moment.phraseSpan ?? Float(phraseBeats) * beat
+            ))
+        // A stretch at its cap ends a running mingle as a boundary does, and the cap's change
+        // follows below.
+        if looks.mingle != nil, looks.band.atCap(within: 0) { looks.unmingle(over: beat) }
         let bounded = zoomEnds(at: count)
         if looks.look.formation == .takeover,
             bounded || phrase && count - lookBeat >= Self.takeoverBeats
