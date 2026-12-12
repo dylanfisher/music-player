@@ -196,3 +196,56 @@ them would change the director's plan on evidence that cuts both ways.
 - A file a reader fails on has no layers until the next revision.
 - The old Mac's SoundAnalysis cost is not measured.
 - The benchmark rows of the song's map use no readers, so they measure the map as before.
+
+## Amendment: Music Understanding's beats as a candidate grid, measured and not stored (2026-12-12)
+
+The plan's next step was to store Music Understanding's beats as a candidate grid on the 13
+corpus tracks where the deep map has no bars (02, 03, 04, 05, 07, 11, 12, 15, 16, 19, 20, 21,
+31), with the deep map keeping its own beats wherever it has a grid. The framework gives a list
+of beat times, not a grid, and no confidence. So the corpus tool measures first
+(`BeatCandidate`, the "Their beats as a candidate grid" table in `understanding.md`'s Music
+Understanding section). It reads only the recorded JSON and the cached maps:
+
+- **Spans.** The beats are cut where one least-squares line through a span no longer fits
+  every beat within 50 ms. Spans under 32 beats, or at a tempo `BeatGrid` doesn't store, are
+  dropped. A span list is the right shape, not one tempo: one line fits at most 31% of the
+  beats on any of the 13.
+- **Confidence.** Steadiness (the share of beats inside a span) times tempo agreement (of
+  the spans' seconds inside one of the deep map's tempo spans, the share where the tempos
+  match at half, one or double, within 5%). It is 0 at a calm of 0.4 or more, since the deep
+  map reads calm music as having no pulse on purpose. The gate is 0.5.
+- **Phase**, only where the deep map has a grid to check against: of the spans' beats, the
+  share within 70 ms of the grid's beats, and the share within 70 ms of the points halfway
+  between them.
+
+At commit 4c2f41df, 5 of the 13 pass: 12 (0.89), 15 (0.84), 19 (0.52), 20 (0.70) and 21
+(0.89). 11 misses at 0.46. 02 and 16 fail on tempo. 03, 04, 05 and 07 fail on calm, and 31 on
+steadiness. On the 17 tracks with a deep grid the same gate would pass 16. It rejects 08,
+whose tempo disagrees. **But on 3 of the 16 it passes, the spans sit half a beat off the deep
+grid for long stretches**: 17 for 80% of its beats, 01 for 43% and 26 for 32%. Each span is
+steady at the right tempo, and the spans switch between on the beat and half a beat off. 10
+(20%) and 14 (21% neither on nor off) are partly off as well. Steadiness and tempo can't see
+phase, and the stored map has nothing that can: its 10 Hz frames can't place a beat. On the 13
+there is no reference to check phase against. So a candidate that passes the gate is
+off-beat on some of them about as often as it is on the dance tracks, where the error is a
+pulse visibly on the offbeat.
+
+**Not stored.** `SongMap` gets no candidate field, and `SongMapStore.analysisRevision` stays
+at 3, so no cached map is discarded. `LayerReaders` still asks Music Understanding for
+`instrumentActivity` alone. Nothing in the app reads the framework's rhythm.
+The "Not taken in this step" paragraph above still holds for the app. For the next attempt,
+the open questions of the research note (`mu-grid-candidate`) are answered this way:
+
+1. The shape is a list of steady spans, with the live clock between them, as measured above.
+2. The six tracks with deep bars and no felt grid (06, 13, 14, 18, 22, 30) are a separate
+   item, not this one.
+3. The map should keep a compact list of low-peak times, so that a candidate's phase is
+   judged against the track's own onsets in the way `BeatGrid.find` scores a grid. Phase is
+   the failure measured here, and tempo agreement can't catch it. That needs its own revision
+   bump. The candidate is stored only once that check runs, in the same revision.
+4. Beats only, no bars or downbeats from Music Understanding: nothing checks them on the 13.
+5. The calm tracks (03, 04, 05, 07) keep no grid on purpose, even where the framework finds a
+   steady pulse (03 is 83% steady).
+
+The tool's `DeepMap.tempoSpans` became `package` so the tool can read it. That changes the
+corpus's feature cache hash once, not the stored maps.
