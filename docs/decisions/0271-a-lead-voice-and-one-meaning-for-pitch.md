@@ -507,6 +507,21 @@ The lean lags its note by the treatment's pace, a second or two, which keeps its
 under the place's. Wormhole's layers share hardly moves (its spread is 0.08) and its bursts
 stand the pull down often (mean pull 0.62), so the orbs' radius follows it weakly there.
 
+### The orbs' lead gives way on hard music
+
+The layers' lead held the paths' radius at the layers' share. Over the hard music of
+`hardTechnoStaysTightWithoutCollapsing(.rings)` that held the paths tighter and steadier than
+the unled wanderers leave them (0.72 to 0.74 of the unit where they wander 0.72 to 0.81, with
+no drop's lift), and the rings flock framed at 0.3027 against its bound of 0.3, 0.2822 with the
+orbs' pull at 0 (the place's and the shape's leads changed nothing). So the aim cannot be
+bounded: the share sat at the middle, inside the range, and a clamp to the range changed
+nothing. An aimed hold's amount now falls as the hard weight `step` already works out rises
+(`amount * (1 - hardMix)`), so on hard music the paths are the director's own and the lead
+never makes a held form differ from the unled one; rule 6 asks for it, calm and hard being
+separate worlds. On calm music the amount is whole, and the paths still follow the layers across
+the calm range (0.78 to 1.28 of the base); between the two the reach shrinks with the weight.
+The orbs' radius at rest, held with no aim, is still held on hard music.
+
 ### The renderer's swing held under the lead (slice 7)
 
 `Direction` carries the hue's free share (`hueFree`, `HueLead.free`), and gives the hue band

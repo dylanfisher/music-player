@@ -174,6 +174,37 @@ import Testing
         #expect(apart < 0.2 * freeApart, "\(apart) against \(freeApart)")
     }
 
+    /// The layers' lead takes the paths' radius across the character's range on calm music,
+    /// and on hard music leaves it to the director's wanderers whatever the layers' share: a held
+    /// form stays as tight as with no lead. Fails without the aimed hold's giving way to the
+    /// hard weight (`* (1 - hardMix)` in `ParameterOrchestrator.step`).
+    @Test func theOrbsLeadMovesThePathsOnCalmMusicAndNotOnHard() {
+        func settled(aim: Float?, calm: Float, hardness: Float) -> Float {
+            var orchestrator = ParameterOrchestrator(seed: 3)
+            var holds = ParameterOrchestrator.Holds()
+            if let aim { holds.hold(.pathRadius, by: 1, toward: aim) }
+            var last: Float = 0
+            for _ in 0..<Int(30 * Self.fps) {
+                last =
+                    orchestrator.step(
+                        base: TuningValues(),
+                        moment: ParameterOrchestrator.Moment(
+                            dt: Self.dt, driftRate: 1, fade: 1, depth: 1, calm: calm,
+                            hardness: hardness, drive: 0.3, isBreakdown: false, build: 0,
+                            sectionKind: nil, holds: holds)
+                    ).pathRadius
+            }
+            return last
+        }
+        let calm = settled(aim: 1, calm: 1, hardness: 0) - settled(aim: 0, calm: 1, hardness: 0)
+        let unled = settled(aim: nil, calm: 0, hardness: 1)
+        #expect(calm > 0.1, "calm \(calm)")
+        for aim: Float in [0, 1] {
+            let led = settled(aim: aim, calm: 0, hardness: 1)
+            #expect(abs(led - unled) < 1e-4, "aim \(aim): \(led) against \(unled)")
+        }
+    }
+
     /// The director holds the orbs' values while the layers lead the orbs, by the orbs' pull.
     /// Fails without the orbs' holds (`holds.hold(.pathRadius, …)` in `LeadChannels.holds`).
     @Test func theLayersLeadingTheOrbsHoldTheirValues() throws {

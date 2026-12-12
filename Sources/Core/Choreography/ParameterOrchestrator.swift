@@ -703,7 +703,13 @@ struct ParameterOrchestrator {
                             max(baseVal * (lowFactor + (highFactor - lowFactor) * aim), lower),
                             upper)
                         : min(max(baseVal + offsets[index] * span, lower), upper)
-                    target += (held - target) * moment.holds.amounts[lane]
+                    // A lead's aimed hold gives way as the music gets hard, to the unled
+                    // director's own value: a held form on hard music stays as tight as the
+                    // wanderers leave it (rule 6, ADR 0271).
+                    let amount =
+                        moment.holds.amounts[lane]
+                        * (moment.holds.isAimed(lane) ? 1 - hardMix : 1)
+                    target += (held - target) * amount
                 }
             }
 
