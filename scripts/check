@@ -15,6 +15,7 @@
 # Under --changed the format step formats the changed Swift files in place before it lints, and
 # so does a format step named on the command line, for what differs from HEAD. The summary names
 # those it rewrote, to stage. The full gate only reports (ADR 0180).
+# The summary gives each step's seconds on the line above the result.
 # `steps` below says which step reads which path. scripts/affected.swift says which tests do.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -132,6 +133,7 @@ format_step() {
 failures=()
 chosen=("$@")
 ran=()
+step_seconds=()
 test_step=(./scripts/test)
 # The full gate needs a quiet Mac: its tests get no leniency for load (ADR 0272).
 if [ $# -eq 0 ]; then export TEST_FULL_GATE=1; fi
@@ -163,14 +165,15 @@ case "${1-}" in
     ;;
 esac
 
-# run <name> <command...> — print a header, run it, record the failure, continue. With steps
-# named on the command line, any other step is skipped.
+# run <name> <command...> — print a header, run it, record the failure and its seconds, continue.
+# With steps named on the command line, any other step is skipped.
 run() {
-  local name="$1"; shift
+  local name="$1" start=$SECONDS; shift
   if [ ${#chosen[@]} -gt 0 ] && [[ " ${chosen[*]} " != *" $name "* ]]; then return; fi
   ran+=("$name")
   printf '\n\033[1m▸ %s\033[0m\n' "$name"
   if ! "$@"; then failures+=("$name"); fi
+  step_seconds+=("$name $((SECONDS - start))")
 }
 
 # AGENTS.md is the highest-leverage file in the repo and the easiest to let rot.
@@ -286,6 +289,10 @@ run test      "${test_step[@]}"
 for name in ${chosen[@]+"${chosen[@]}"}; do
   if [[ " ${ran[*]-} " != *" $name "* ]]; then failures+=("$name (no such step)"); fi
 done
+
+if [ ${#step_seconds[@]} -gt 0 ]; then
+  printf '\nseconds a step: %s\n' "$(printf '%s\n' "${step_seconds[@]}" | paste -sd, - | sed 's/,/, /g')"
+fi
 
 if [ ${#formatted[@]} -gt 0 ]; then
   printf '\n\033[1mformatted in place, so stage them: %s\033[0m\n' "${formatted[*]}"

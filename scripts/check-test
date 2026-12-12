@@ -4,7 +4,7 @@
 # Tests, a checker and its own test for a checker, map and links for a deleted path, map for a
 # new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
 # files --changed and a named format step format in place, what each form passes the test step,
-# and the last line of a pass whose GPU budget wasn't checked.
+# the last line of a pass whose GPU budget wasn't checked, and each step's seconds.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -130,13 +130,15 @@ grep -qx 'formatted in place: Sources/A/Named.swift' <<<"$out" ||
   problem "a named format step didn't format Sources/A/Named.swift: $out"
 [ "$(cat "$scratch/Sources/A/Named.swift")" = 'let f = 7' ] ||
   problem "a named format step left Named.swift unformatted"
-# A pass with a GPU budget not checked says so on its last line, not as a plain pass.
+# A pass with a GPU budget not checked says so on its last line, not as a plain pass, and the
+# summary gives the step's seconds.
 echo VisualizerTests >"$scratch/unchecked"
 out=$(cd "$scratch" && ./scripts/check test 2>&1)
 last=$(tail -1 <<<"$out")
 grep -q 'passed, but with the GPU budget NOT checked for VisualizerTests because the Mac was busy' <<<"$last" ||
   problem "a pass with an unchecked budget ended: $last"
 grep -q '32m' <<<"$last" && problem "a pass with an unchecked budget ended in green: $last"
+grep -qxE 'seconds a step: test [0-9]+' <<<"$out" || problem "the summary gave no seconds for the test step: $out"
 
 [ "$problems" = 0 ] && echo "check picks each planted case's steps, formats the changed files and reports the test step"
 exit "$problems"
