@@ -53,6 +53,11 @@ package struct LookDirector {
     package private(set) var look = Look.start
     /// The look `look` is changing or changed from, for the panel's look line.
     package private(set) var from = Look.start
+    /// For the panel: the change `from` cut short, its look and progress, nil if it had
+    /// finished; and the seconds the change has run and those its ease took at the last step.
+    private(set) var earlier: (from: Look, progress: Float)?
+    private(set) var elapsed: Float = 0
+    private(set) var easeTime: Float = 2
     private var lastFormation = Formation.ribbons
     private var fromShape = LookShape.of(.start)
     package private(set) var fromPalette = Palette.hues
@@ -109,6 +114,7 @@ package struct LookDirector {
     /// macro-event or a field takeover hides the look, which the band doesn't count.
     package mutating func step(dt: Float, fastest: Float? = nil, hidden: Bool = false) {
         let time = fastest.map { min(seconds, $0) } ?? seconds
+        if progress < 1 { (elapsed, easeTime) = (elapsed + min(dt, (1 - progress) * time), time) }
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
         band.step(dt: dt, formation: look.formation, hidden: hidden)
@@ -241,7 +247,9 @@ package struct LookDirector {
         next = Self.holding(next, to: fixed)
         let palette = next.palette
         next.palette = look.palette
-        from = look
+        (earlier, from, elapsed, easeTime) = (
+            progress < 1 ? (from, progress) : nil, look, 0, seconds
+        )
         look = next
         if palette != look.palette {
             if paletteDone {
@@ -290,7 +298,9 @@ package struct LookDirector {
         if held.formation == .cells && look.formation != .cells {
             cells.draw(&random, jump: cells.presence == 0)
         }
-        from = look
+        (earlier, from, elapsed, easeTime) = (
+            progress < 1 ? (from, progress) : nil, look, 0, seconds
+        )
         look = held
         progress = 0
         self.seconds = seconds

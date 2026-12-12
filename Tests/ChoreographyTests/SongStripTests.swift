@@ -343,7 +343,7 @@ import Testing
     static func look(progress: Float, since: Float, from: Look = .start) -> LookStatus {
         LookStatus(
             look: sheets, from: from, reason: .section, change: .ease(seconds: 3),
-            progress: progress, since: since, arrived: 40)
+            progress: progress, elapsed: 3 * progress, since: since, arrived: 40)
     }
 
     /// The look line for a look coming in, with its progress, the moment it is in, and some
@@ -411,10 +411,61 @@ import Testing
         step(at: 10.5)
         status = director.lookStatus
         #expect(status.progress == director.looks.progress && status.progress > 0)
-        #expect(status.change == .ease(seconds: director.looks.seconds))
         #expect(status.since == director.sinceLook && status.since == 0.5)
         let lead = Double(base.float(.mapLead))
         #expect(
             abs(status.arrived! - (10.25 - lead)) < 1e-9, "\(String(describing: status.arrived))")
+    }
+
+    /// A change cut short by the next names the look it came from and how far it had gone,
+    /// and a wipe is read from every shape in the picture. Fails if `LookDirector` keeps no
+    /// change cut short (`progress < 1 ? (from, progress) : nil` to `nil`), or if the kind
+    /// reads only the look it leaves (`+ [earlier?.from.formation]…` dropped).
+    @Test func aChangeCutShortNamesTheLookItCameFrom() {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 1)
+        looks.change(.section, traits: .neutral, fixed: nil, over: 10, random: &random)
+        let cut = looks.look
+        looks.step(dt: 3)
+        looks.change(.hand, traits: .neutral, fixed: nil, over: 4, random: &random)
+        let status = LookStatus(looks, since: 0, arrived: nil)
+        #expect(status.earlier == LookStatus.Earlier(from: .start, progress: 0.3))
+        #expect(
+            status.lines[0]
+                == "look Ribbons → \(cut.formation.label) (30% in) → "
+                + LookStatus.label(looks.look))
+        var shapes = Self.look(progress: 0.5, since: 1.5, from: Self.sheets)
+        shapes.look.formation = .helix
+        shapes.earlier = LookStatus.Earlier(from: Look.start, progress: 0.4)
+        shapes.earlier?.from.formation = .galaxy
+        #expect(shapes.lines[1].hasPrefix("  wipe "))
+    }
+
+    /// A comeback shortens a change's ease: its length is the seconds it takes, while it runs
+    /// and after. Fails if the length is the planned seconds (`looks.elapsed + (1 -
+    /// looks.progress) * looks.easeTime` to `looks.seconds`), or if the seconds run aren't
+    /// counted (`elapsed + min(dt, …)` to `elapsed`).
+    @Test func aComebacksShorterEaseShowsItsOwnLength() {
+        var looks = LookDirector()
+        var random = SeededRandom(seed: 1)
+        looks.change(.section, traits: .neutral, fixed: nil, over: 12, random: &random)
+        looks.step(dt: 0.5, fastest: 1)
+        let running = LookStatus(looks, since: 0.5, arrived: nil)
+        #expect(running.change == .ease(seconds: 1) && running.elapsed == 0.5)
+        looks.step(dt: 0.5, fastest: 1)
+        looks.step(dt: 0.5)
+        let done = LookStatus(looks, since: 1.5, arrived: nil)
+        #expect(done.change == .ease(seconds: 1) && done.lines[1].hasSuffix("ease of 1.00 s"))
+    }
+
+    /// A new track forgets the last one's arrival, which its strip would otherwise mark until
+    /// the first change. Fails without `lookArrival` cleared in `startTrack`.
+    @Test func aNewTrackForgetsTheLooksArrival() {
+        var director = Director()
+        _ = director.step(
+            features: .untapped, occupancy: nil, dt: 0.25, base: TuningValues(), position: 10)
+        #expect(director.lookStatus.arrived != nil)
+        director.startTrack(nil, seed: 1)
+        #expect(director.lookStatus.arrived == nil)
     }
 }

@@ -7,8 +7,9 @@ package struct LookStatus: Equatable, Sendable {
     /// How a look comes in. Each kind has its own length; a kind timed in beats or with more
     /// stages of its own is a case beside these.
     package enum Change: Equatable, Sendable {
-        /// The director's ease of the shape over `seconds` (`LookDirector.step`), which the
-        /// steer pass draws as a wipe where both looks are shapes of the shape library.
+        /// The director's ease of the shape (`LookDirector.step`), over the `seconds` it takes
+        /// at the pace it runs at now, which a comeback shortens; the steer pass draws it as a
+        /// wipe where both looks are shapes of the shape library.
         case ease(seconds: Float)
 
         package var seconds: Float {
@@ -18,13 +19,22 @@ package struct LookStatus: Equatable, Sendable {
         }
     }
 
+    /// A change cut short by the next: the look it came from and how far it had gone.
+    package struct Earlier: Equatable, Sendable {
+        package var from: Look
+        package var progress: Float
+    }
+
     package var look: Look
-    /// The look it changed from.
+    /// The look it changed from, which `earlier`, where a change was cut short, never fully
+    /// showed.
     package var from: Look
+    package var earlier: Earlier?
     package var reason: LookDirector.Reason
     package var change: Change
-    /// How far the change has gone, 0 to 1.
+    /// How far the change has gone, 0 to 1, and the seconds it has run.
     package var progress: Float
+    package var elapsed: Float
     /// Seconds since the director changed the look (`Director.sinceLook`).
     package var since: Float
     /// Where in the track the change began, in the seconds the director plans from; nil until
@@ -40,21 +50,28 @@ package struct LookStatus: Equatable, Sendable {
     /// The panel's two lines: the look, and while it comes in the look it leaves; then how far
     /// the change has gone, or after it, how long ago it came and why.
     package var lines: [String] {
-        let kind = Self.kind(from: from, to: look, change)
+        let kind = Self.kind(
+            from: [from.formation] + [earlier?.from.formation].compactMap { $0 }, to: look, change)
+        // A change cut short by formation alone, so three looks fit the panel's width.
+        let left =
+            earlier.map {
+                "\($0.from.formation.label) → \(from.formation.label)"
+                    + " (\(Int(($0.progress * 100).rounded()))% in)"
+            } ?? Self.label(from)
         if isChanging {
             let done = min(max(Int((progress * Float(Self.barCells)).rounded(.down)), 0), 9)
             let bar =
                 String(repeating: "■", count: done)
                 + String(repeating: "□", count: Self.barCells - done)
             return [
-                "look \(Self.label(from)) → \(Self.label(look))",
+                "look \(left) → \(Self.label(look))",
                 String(
-                    format: "  %@ %@ %.2f of %.2f s, %@", kind, bar, progress * change.seconds,
+                    format: "  %@ %@ %.2f of %.2f s, %@", kind, bar, elapsed,
                     change.seconds, Self.cause(reason)),
             ]
         }
         return [
-            "look \(Self.label(look))  (was \(Self.label(from)))",
+            "look \(Self.label(look))  (was \(left))",
             "  arrived \(Self.ago(since)) ago, \(Self.cause(reason)), "
                 + String(format: "%@ of %.2f s", kind, change.seconds),
         ]
@@ -65,13 +82,14 @@ package struct LookStatus: Equatable, Sendable {
         "\(look.formation.label)/\(look.palette.label)/\(look.camera.label)"
     }
 
-    /// "wipe" where the steer pass hands each particle from one library shape to the other,
-    /// else "ease".
-    static func kind(from: Look, to look: Look, _ change: Change) -> String {
+    /// "wipe" where the steer pass hands particles from a library shape in the picture, one
+    /// of `formations`, to another, `look`'s, else "ease".
+    static func kind(from formations: [Formation], to look: Look, _ change: Change) -> String {
         switch change {
         case .ease:
-            from.formation != look.formation && from.formation.shapeKind != .none
-                && look.formation.shapeKind != .none ? "wipe" : "ease"
+            look.formation.shapeKind != .none
+                && formations.contains { $0 != look.formation && $0.shapeKind != .none }
+                ? "wipe" : "ease"
         }
     }
 
@@ -97,12 +115,25 @@ package struct LookStatus: Equatable, Sendable {
     }
 }
 
+extension LookStatus {
+    /// `looks`' look and change, `since` seconds after it, arrived at `arrived`. The change
+    /// takes the seconds it has run and those left at its pace now, so a comeback's shorter
+    /// ease shows its own length.
+    init(_ looks: LookDirector, since: Float, arrived: Double?) {
+        self.init(
+            look: looks.look, from: looks.from,
+            earlier: looks.earlier.map { Earlier(from: $0.from, progress: $0.progress) },
+            reason: looks.lastReason,
+            change: .ease(seconds: looks.elapsed + (1 - looks.progress) * looks.easeTime),
+            progress: looks.progress, elapsed: looks.elapsed, since: since, arrived: arrived)
+    }
+}
+
 extension Director {
     /// The look on screen and the change that brought it, as of the last step.
     package var lookStatus: LookStatus {
         LookStatus(
-            look: looks.look, from: looks.from, reason: looks.lastReason,
-            change: .ease(seconds: looks.seconds), progress: looks.progress, since: sinceLook,
+            looks, since: sinceLook,
             // A change since the last step's start comes in at the next.
             arrived: lookArrival.flatMap { $0.change == looks.changes ? $0.seconds : nil })
     }

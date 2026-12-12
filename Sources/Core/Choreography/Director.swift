@@ -212,7 +212,7 @@ package struct Director {
         (plan, restWait) = (nil, nil)
         // The last track's tempo, onsets and lulls say nothing of this one.
         clock = BeatClock()
-        lookBeat = Int.min / 2
+        (lookBeat, lookArrival) = (Int.min / 2, nil)
         gridNudge = 0
         beatFast = [Float](repeating: 1, count: Self.lullBeats)
         sinceSample = 0

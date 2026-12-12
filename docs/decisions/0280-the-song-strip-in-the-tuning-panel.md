@@ -114,19 +114,25 @@ the kind of change, a bar of ten cells, the seconds elapsed of its seconds and t
 it arrived, the cause and the change's length. The lines are two in every state, so the panel
 below them doesn't move by a line at each change of look.
 
-- The progress and length are `LookDirector.progress` and `seconds`; the elapsed seconds are
-  their product. While a comeback shortens a change (`step`'s `fastest`), it ends before the
-  seconds shown.
+- The progress is `LookDirector.progress`. `LookDirector` counts the seconds a change has
+  run and keeps the ease's seconds at its last step, which a comeback shortens (`step`'s
+  `fastest`); the length shown is the seconds run and those left at that pace, so it is the
+  seconds the change takes, while it runs and after.
+- A change cut short by the next is kept with how far it had gone, and the line names it by
+  formation, "Ribbons → Sheets (30% in) → Helix/Mono/Orbit", since the picture leaves a mix
+  of the two, not the look it was heading to. The kind is "wipe" where any library shape in
+  that mix differs from the arriving one.
 - The cause is the `LookDirector.Reason` the director already keeps (`lastReason`); a panel's
   fixed axis taking over (`hold`) changes the look but keeps the last cause and time.
 - The kind is "wipe" where both looks are shapes of the shape library, which the steer pass
   hands over particle by particle (`shapeSecond`), else "ease". A change is a case of
   `LookStatus.Change` with its own length, so a later kind of change is a case beside `ease`.
-- The time since is `Director.sinceLook`. The look it leaves is one stored value in
-  `LookDirector` (`from`), and where in the track it arrived one in `Director`
-  (`lookArrival`), set at the start of the step after the change, from the position less the
-  seconds since. Both cross from the render queue in the panel's part of the frame report,
-  only while the panel is open, as numbers and enums: the text is made on main.
+- The time since is `Director.sinceLook`. The look it leaves is stored in `LookDirector`
+  (`from`, with `earlier` for a change cut short), and where in the track it arrived in
+  `Director` (`lookArrival`), set at the start of the step after the change, from the position
+  less the seconds since, and cleared when a track starts. They cross from the render queue in
+  the panel's part of the frame report, only while the panel is open, as numbers and enums:
+  the text is made on main.
 
 **On the strip,** the arrival is a magenta line through the track, edged in black, with a head
 in the tick row; while the look comes in, a band in the tick row from there to the playhead,
