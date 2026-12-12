@@ -110,6 +110,7 @@ Needs the Xcode version in `.xcode-version`, selected with `sudo xcode-select -s
 | Run the tests under ASan, TSan and UBSan with 1,000 property cases (not in `check`) | `./scripts/sanitize [--thread-runs N] [address] [thread] [undefined]` |
 | Mutate the core state machines and list the mutants the tests miss (not in `check`) | `./scripts/mutate [--jobs N] [<part of a path>]` |
 | Run only the checks and tests that read the files changed since a commit (default HEAD) | `./scripts/check --changed [ref]` |
+| The same, or any other form, from a subagent, whose commands are cut off at 3 minutes | `./scripts/check --start [...]`, then `./scripts/check --wait` until it prints the result |
 | Everything CI runs | `./scripts/check` |
 
 `./scripts/check` runs every step even after one fails, so one run lists every problem.

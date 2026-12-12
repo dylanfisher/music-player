@@ -49,8 +49,41 @@ before. Just above the pass or fail line, the summary names the rewritten files,
 run with no changed Swift files says so. A rewritten file with changes already staged fails the
 step, "staged copy is unformatted: git add <files>", since a commit would take the unformatted
 copy; a file with nothing staged doesn't. A file swift-format can't parse fails the step too,
-after the files it rewrote are named. The full gate and a named `format` step still only report, so the gate before landing changes
-no file. `--format-changed` formats the paths on standard input, for `scripts/check-test`.
+after the files it rewrote are named. The full gate still only reports, so the gate before
+landing changes no file. `--format-changed` formats the paths on standard input, for
+`scripts/check-test`.
+
+**A named `format` step formats too** (amended 2026-12-11). From 2026-12-10 20:10 to
+2026-12-11 18:14 agents ran `./scripts/check format` 123 times. That form only reported, and 33
+of the 42 failing check runs that named `format` were it, some for layout the formatter fixes
+(`RemoveLine`, `AddLines`, `Indentation`). At least seven agents searched `scripts/check` to
+learn which form formats. A `format` step named on the command line now formats the Swift files
+that differ from HEAD, uncommitted and untracked ones included, the way `--changed` with no ref
+does, and then lints. It still fails for what the formatter can't fix, such as
+`OnlyOneTrailingClosureArgument`. At landing the tree is clean, so a named step there rewrites
+nothing.
+
+**The summary gives each step's seconds** (amended 2026-12-11). In that stretch 67 of 191
+`--changed` runs took over 3 minutes, and nothing recorded which step took the time. It was not
+the wait for the GPU lock: `VisualizerTests` held it for a median of 10 s. One line above the
+result, such as "seconds a step: format 2, typecheck 41, test 133", lists the steps that ran.
+The result line is unchanged.
+
+**`--start` and `--wait`, for a caller whose commands are cut off** (amended 2026-12-11). The
+harness moves a subagent's foreground command to the background after 180 s, whatever timeout
+it asks for. In that stretch it did so to 303 commands, 105 of them check or test runs, and 103
+of those had asked for the 10 minutes AGENTS.md named. The agent then waited by hand: a median
+of 4 more calls and 319 s before it read a result, and 724 polling loops across 59 of 77
+agents. `./scripts/check --start <any form>` starts the run apart from the caller and waits up
+to 170 s for it. The run's output, process id, start time and exit status go under the
+checkout's own `.build/check-run`, so runs in several worktrees don't meet.
+`./scripts/check --wait` waits again. Once the run has ended, either prints its whole output
+and exits with its status, so a report reads the same as a foreground run's. While it is still
+going, either names the step it is on and exits 75. A second `--start` in a checkout whose run
+is still going is refused, and a run whose process died without a status fails, saying so. The
+run is the same script, so the GPU lock, the busy notice and the budget behave as before.
+`./scripts/check --changed` in the foreground is unchanged, for the owner and for an
+orchestrator, whose commands get their 10 minutes.
 
 ## Alternatives considered
 
@@ -58,10 +91,14 @@ no file. `--format-changed` formats the paths on standard input, for `scripts/ch
   agents still picked wrong, both ways.
 - **One stamp in the git directory, shared by every worktree.** Parallel phase worktrees would
   keep overwriting it, so each would rerun the others' changes.
+- **Splitting the check into parts that each fit in 3 minutes** (2026-12-11). Step times weren't
+  recorded before this change, so nothing says a single step fits on a busy Mac, and the agent
+  would still chain the parts by hand.
 
 ## Consequences
 
 - A new step or input needs a line in `steps` and a case in `scripts/check-test`, or
   `--changed` won't pick it.
 - An agent running in the background still has to wait for the result, so AGENTS.md now says
-  to run in the foreground, with no polling loop.
+  to run in the foreground, with no polling loop. A subagent can't hold a command that long, so
+  it uses `--start` and `--wait` (amended 2026-12-11).
