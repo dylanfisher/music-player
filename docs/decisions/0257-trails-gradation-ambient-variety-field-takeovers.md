@@ -154,3 +154,87 @@ wanderer moving it by up to three quarters of itself). Each shows its marker thr
   An eased `gestural` gate (2.5 s rise, 1.2 s fall) detects slow/gestural passages (breakdowns,
   intros/outros, `drive < 0.35`, active piano, or low onset density) and lifts the trail ceiling
   to `0.52`, clearing swiftly when driving energy returns.
+
+## 99t6 Amendment: HDR accents on their own curve (2026-12-12)
+
+The cap above holds every pixel past the knee under `knee + highlightRoom` (3 from headroom
+1.45 up), whatever the screen's headroom, so hits and lightning bunched up at the same top as
+the dense flock. The cap is meant for large areas of peak white, not for small bright accents.
+
+- **What counts as an accent.** The accents the owner sees are the particles' own light: a
+  beat hit, a burst's or comet's shell, chain lightning, the swarm's waves and blasts. Each of
+  them raises `struck`, which the steer pass keeps in the lights' alpha, and multiplies the
+  particle's light by `1 + hits.z * struck`. The draw passes read that alpha and give each
+  particle an accent share, `hits.z * struck / (1 + hits.z * struck)`. Comets' head glow and
+  the piano notes' glow multiply the light too, but nothing keeps them, so they stay with the
+  mass. Lightning's own recolor (`boltLight`) falls under `struck`, which a bolt sets at least
+  to its flash. The orbs' cores, halos and rings (a diagnostic, off by default) go on the same
+  curve, so one rule covers both.
+- **Carried in the scene's alpha (option b, not a).** Leaving hits with the mass (option a)
+  would have changed nothing in the default picture: the tone pass draws orbs only with "Draw
+  the orbs" on, and with it off `orbLight` is 0. The particle's accent light reaches the last
+  pass in the scene's alpha instead, which nothing read: the tone pass took `.rgb` of the scene
+  and the tiles, the slow trails have their own texture and planes, and the clip, still and
+  corpus readbacks read the tone pass's target. The hardware paths' fragments wrote 1 there,
+  an overdraw count. A line or sprite fragment now writes `accentOf`: the accent share times
+  its color's mean channel. In the tiles a particle's line carries its share in its alpha,
+  `1 + share` for a line and `spriteAlpha + share` for a sprite. The tile raster adds `share`
+  times the mean of each pixel's add into a fourth threadgroup plane and writes that plane to
+  the scene's alpha, so the takeover's sprites carry it too. Under additive blending the alpha
+  is a sum: the pixel's accent light, in the same units as its color, not a share. The tone
+  pass divides it by the pixel's mean channel for the pixel's share, so a struck particle over
+  a dense unstruck mass gets only its own part of the pixel. The scene is `rgba16Float`, which
+  holds up to 65504 and doesn't clamp; the tiles add in 32-bit fixed point as the color does.
+  A trailing scene (Trails on) fades the alpha with the color, by the same blend color.
+- **The split.** In the tone pass the flock's light (the pixel less its accent share, plus the
+  slow trails) rolls off toward `highlightRoom` as before. The accent part is added after it on
+  a curve of its own (`accented`): unchanged up to `accentShoulder` (0.5) under the accent's
+  peak, or from the knee or the flock's own level if higher, then a curve with slope 1 there
+  that nears the peak. The tint ramp (ADR 0258) still sees the flock's and the accents' light
+  stacked, and each keeps its share of the result, so an orb's or a hit's hue doesn't change
+  with the headroom.
+- **The peak's unit: the headroom less a margin.** The peak is `Accent margin` (a new Scene
+  tune, 0 to 4, start 0.1) under the headroom, never under `knee + highlightRoom`, never past
+  the headroom. A share of the headroom would change nothing at ordinary brightness: an XDR
+  screen at its 500-nit setting reads about 3.2, and 0.75 of that is under the old cap of 3.
+  The director leaves the margin where the panel has it, since it is a limit of the screen,
+  not a look. It reaches the shader in `raster.z`, which was free, so the uniforms didn't grow.
+  The second tone works out the peak from its own headroom, since the shader does it from
+  `tone.x`.
+- **The numbers, with the knee at 1 and the margin at 0.1.** The flock's light is
+  unchanged: 3 maps to 2.26, 6 to 2.84, and nothing passes 3. At headroom 3.2 the accents'
+  peak is 3.1, drawn as bright as they are up to 2.6: a lone accent of 3 maps to 2.88, of 4 to
+  3.07, of 8 to 3.10. A hit of 6 over a mass of 2 maps to 3.10. At headroom 8 the peak is 7.9,
+  unchanged up to 7.4: an accent of 3 stays 3, of 4 stays 4, of 8 maps to 7.75, and a hit of 6
+  over a mass of 2 maps to 7.67. At 3.2 the room past the flock's cap is 0.1, so an accent
+  stands out there by being drawn as bright as it is up to 2.6, where the mass is already
+  bending at 1.
+- **Bright area.** A hit across the whole flock would otherwise put the whole flock near the
+  accent's peak. Where a pixel holds accent light, the tone pass reads the accent light at
+  eight points `accentReach` (2% of the frame's height) away. Each point is a linear sample at
+  a pixel corner, the mean of four pixels. Where their mean is 0.3 to 0.6 of the pixel's own
+  accent light (`accentHeld`), the peak eases down to the flock's cap and the curve's start to
+  the knee: the hit goes back on the mass's curve. A line of lightning, a filament narrower
+  than the reach or a few struck particles light two of the eight points at most and keep
+  the accent's peak. The rim of a whole-flock hit, where half the points fall outside the
+  flock, is held in part. This is a limit by the area around the pixel, not by the accent's
+  share of the pixel's light, which is as high inside a whole-flock hit as at one struck
+  particle. It is local and in the same frame, so it needs no count read back a frame late.
+  Measured on a dense test flock with every particle struck, 6% of its lit pixels pass the
+  flock's cap at headroom 3.2 and 9% at 8, against 86% and 89% without the hold. In the
+  corpus, at Louder's drop burst at 2M particles, the flock breaks into shards narrower than
+  the reach: their cores pass the cap, 1.6% of the frame at headroom 8, as many small spots,
+  not one slab. The room that follows the frame's bright area (`maxHighlightRoom`) is not
+  built.
+- **SDR unchanged.** The split is `1 - sdr`, the same smoothstep from headroom 1 to
+  `sdrHeadroomEnd`: at headroom 1 everything goes through the old path. At headroom 1 the tone
+  pass's output is the old one's to the bit (`LightCeilingTests`, against the old path kept in
+  the test). The draw passes' colors are as before; the scene's alpha is read only past
+  headroom 1.
+- **Cost.** Per particle: the accent share (a multiply, an add, a divide) in `streakOf`,
+  `spriteLine` and `spriteVertex`, and one more half varying. Per tile pixel: one more
+  threadgroup plane (16 KB a tile instead of 12), cleared and read, and one atomic where a
+  struck line crosses it. In the tone pass at headroom over 1, for a pixel holding accent
+  light: eight bilinear samples of each drawn texture, a divide and one `exp`; other pixels
+  pay a compare. The lane's timing of the tone pass, sprites and particles raster passes at
+  headroom 8 (mean, p95, worst frame): _to be filled in from the lane._
