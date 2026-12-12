@@ -517,6 +517,12 @@ extension Tune {
                 + "swell, fray and break up with the music, and light follows how near the "
                 + "shape a particle is, not whether the shape holds it. Applies to the helix, "
                 + "galaxy, sphere and torus and the terrains; 0 leaves the picture as it was."
+        case .fountainJet:
+            "How much the fountain looks like a jet from a galaxy's core: a swirling disc "
+                + "draws the flock in and throws it out both ways along its axis, in long thin "
+                + "jets that open into slow, churning lobes, longer and faster as the music "
+                + "drives, with a bright knot sent out along them on a hit. It grows in over "
+                + "seconds. 0 leaves the fountain as it was."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

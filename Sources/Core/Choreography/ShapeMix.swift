@@ -120,6 +120,11 @@ package struct ShapeMix: Equatable {
 
     /// The first's weight, then the second's.
     package var weights: SIMD2<Float> { SIMD2(first.weight, second.weight) }
+
+    /// The weight of `kind` in the mix, 0 to 1.
+    func weight(of kind: ShapeKind) -> Float {
+        min([first, second].reduce(0) { $0 + ($1.kind == kind ? $1.weight : 0) }, 1)
+    }
 }
 
 extension Formation {

@@ -47,11 +47,13 @@ struct OrganicStills {
     }
 
     /// Draws `formation` over `music` at 2 million particles, handing `frame` each of
-    /// `frames`' index and pixels.
+    /// `frames`' index and pixels, and `drawn` every frame's index, the renderer and the
+    /// target once it is drawn.
     static func render(
         _ formation: Formation, music: String, seed: UInt32 = 7, until seconds: Double,
         frames: Set<Int>, configure: (FlockRenderer) -> Void = { _ in },
-        frame: (Int, [Float]) throws -> Void, capture: (FlockUniforms) -> Void = { _ in }
+        frame: (Int, [Float]) throws -> Void, capture: (FlockUniforms) -> Void = { _ in },
+        drawn: (Int, FlockRenderer, MTLTexture) throws -> Void = { _, _, _ in }
     ) throws {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 2_000_000)
@@ -76,6 +78,7 @@ struct OrganicStills {
                     if let step = renderer.lastStep { capture(step) }
                     try frame(index, try renderer.pixels(of: target))
                 }
+                try drawn(index, renderer, target)
             }
         }
     }

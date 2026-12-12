@@ -206,6 +206,27 @@ import simd
         }
     }
 
+    /// The Fountain Jet lever (ADR 0283) reaches the steer kernel: with the director on, which
+    /// can override any tune, the steer pass's uniforms carry the panel's value, and the kernel
+    /// moves the fountain's flock differently at 0 and at 1.
+    @Test func theFountainJetLeverReachesTheKernel() throws {
+        let directed = try FlockShapeTests.live(.fountain, frames: 3, particles: 1024) {
+            $0.tuning[.director] = 1
+            $0.follow(track: OrganicStills.track("hard"), seed: 7)
+            $0.tuning[.fountainJet] = 0.37
+        }
+        #expect(try #require(directed.lastStep).fountain.x == 0.37)
+        let made = try [0.0, 1.0].map { lever in
+            try FlockShapeTests.live(.fountain, frames: 30, particles: 4_096) {
+                $0.tuning[.fountainJet] = lever
+            }
+        }
+        #expect(try #require(made[1].lastStep).shapeKinds.y == 1)
+        #expect(
+            OrganicShapeTests.farthest(try made[0].readPositions(), try made[1].readPositions())
+                > 1e-3)
+    }
+
     /// The same measure on ribbons held to nothing, as the bound's other half.
     static func ribbons(_ measure: ([SIMD4<Float>], FlockUniforms) -> Float, _ step: FlockUniforms)
         throws -> Float

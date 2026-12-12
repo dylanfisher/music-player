@@ -170,7 +170,8 @@ extension FlockRenderer {
             azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
         let activeFraming = CameraFraming.active(
-            shape: shape, formationPull: ambience.formationPull, organic: organic)
+            shape: shape, formationPull: ambience.formationPull, organic: organic,
+            jet: t.float(.fountainJet))
         flowTurn = CameraFraming.turned(
             flowTurn, by: organic.turn * dt, about: look.geometry.axis)
         let framed = activeFraming.apply(
@@ -354,6 +355,8 @@ extension FlockRenderer {
         uniforms.organicD.w = fieldShare
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         uniforms.oneBody = SIMD4(t.float(.formAndField), level, 0, 0)
+        uniforms.fountain = SIMD4(
+            t.float(.fountainJet), shapeMusic.jets.x, shapeMusic.jets.y, shapeMusic.jets.z)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.body = SIMD4(
             FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)

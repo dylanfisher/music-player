@@ -3,17 +3,19 @@ import simd
 
 /// What the music gives the audio-reactive shapes (ADR 0260, wave 2) beyond the phase, twist,
 /// pump and spin: the nova's shell, the flows' speed, the streams' share, the low band, the
-/// live bands and the sub-flocks' centers. `ShapeDrive` owns one and steps it each frame;
+/// live bands, the sub-flocks' centers and the fountain's jets (ADR 0283). `ShapeDrive` owns one and steps it each frame;
 /// the frame it gives is all zero while no wave-2 shape that reads it is in the mix (rule 2),
 /// though its own state goes on, so a shape coming in finds it eased.
 package struct ShapeMusic {
     /// What the shader reads: `extra` x the nova's shell, 0 to 1, y the flows' speed in R a
     /// second, z the streams' share of the held particles, w the low band, eased; the 16 bands,
-    /// eased; and the six sub-flocks' centers in R, w their radius.
+    /// eased; the six sub-flocks' centers in R, w their radius; and the fountain's jets: x how
+    /// far they have grown, 0 to 1, y the seconds since the last kick, z that kick's drive.
     package struct Frame: Equatable {
         package var extra = SIMD4<Float>.zero
         package var bands = SIMD16<Float>.zero
         package var centers = [SIMD4<Float>](repeating: .zero, count: SubFlocks.slots)
+        package var jets = SIMD3<Float>.zero
 
         package init() {}
     }
@@ -37,8 +39,14 @@ package struct ShapeMusic {
     /// addition, the rain's at no drive and the drive's.
     static let attractorSpeed: Float = 0.15
     static let attractorPerIntensity: Float = 0.6
-    static let rainSpeed: Float = 0.4
-    static let rainPerDrive: Float = 0.8
+    package static let rainSpeed: Float = 0.4
+    package static let rainPerDrive: Float = 0.8
+    /// The fountain's jets (ADR 0283): how long their growth takes to come within 1/e of
+    /// whole while the fountain shows, and to fall that far once it doesn't; and the longest a
+    /// kick is counted from, past which its knot has long left the frame.
+    static let jetGrowSeconds: Float = 6
+    static let jetFadeSeconds: Float = 3
+    static let kickSecondsCap: Float = 60
 
     private(set) var bands = SIMD16<Float>.zero
     private(set) var low: Float = 0
@@ -49,6 +57,10 @@ package struct ShapeMusic {
     private(set) var streams = ShapeMusic.streamShare
     private(set) var speed = ShapeMusic.rainSpeed
     private(set) var subFlocks: SubFlocks
+    private(set) var jetGrowth: Float = 0
+    /// Seconds since the last kick, and its drive.
+    private var sinceKick = ShapeMusic.kickSecondsCap
+    private var kickDrive: Float = 0
 
     init(seed: UInt32 = 1) {
         subFlocks = SubFlocks(seed: seed)
@@ -110,13 +122,23 @@ package struct ShapeMusic {
                 ? Self.attractorSpeed + Self.attractorPerIntensity * moment.intensity
                 : Self.rainSpeed + Self.rainPerDrive * moment.drive
             speed += (aim - speed) * SongCues.share(dt, ShapeDrive.rateSeconds)
+            // The jets grow out of the disc over seconds and thin as the fountain leaves.
+            let fountain = kinds.contains(.fountain)
+            jetGrowth +=
+                ((fountain ? 1 : 0) - jetGrowth)
+                * SongCues.share(dt, fountain ? Self.jetGrowSeconds : Self.jetFadeSeconds)
+            sinceKick = min(sinceKick + dt, Self.kickSecondsCap)
+            if moment.kicked { (sinceKick, kickDrive) = (0, moment.drive) }
         }
         subFlocks.advance(
             dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
         var frame = Frame()
         if kinds.contains(.nova) { frame.extra.x = nova }
         if kinds.contains(.attractor) || kinds.contains(.fountain) { frame.extra.y = speed }
-        if kinds.contains(.fountain) { frame.extra.z = streams }
+        if kinds.contains(.fountain) {
+            frame.extra.z = streams
+            frame.jets = SIMD3(jetGrowth, sinceKick, kickDrive)
+        }
         if kinds.contains(.waveTerrain) { frame.extra.w = low }
         if kinds.contains(.landscape) { frame.bands = bands }
         if kinds.contains(.subFlocks) { frame.centers = subFlocks.centers }

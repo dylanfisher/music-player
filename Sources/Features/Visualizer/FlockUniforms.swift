@@ -228,4 +228,8 @@ struct FlockUniforms {
     /// A form and its field as one body (ADR 0282): x the Form and Field lever, 0 for the old
     /// picture exactly; y the music's level, 0 to 1; z, w unused.
     var oneBody = SIMD4<Float>.zero
+    /// The fountain's jets (ADR 0283): x the Fountain Jet lever, 0 for the old fountain
+    /// exactly; y how far the jets have grown, 0 to 1; z the seconds since the last kick; w
+    /// that kick's drive.
+    var fountain = SIMD4<Float>.zero
 }

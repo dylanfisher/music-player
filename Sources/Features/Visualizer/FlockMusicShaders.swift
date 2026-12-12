@@ -180,7 +180,9 @@ enum FlockMusicShaders {
                 target = R * shell * (0.9 + 0.2 * h.z) * n;
             } else if (kind == 13u) {
                 // Rain or a fountain: a share falls in streams, the rest hovers in a disc, the
-                // rain's cloud or the fountain's pool.
+                // rain's cloud or the fountain's pool. The fountain gives way to its jets
+                // (ADR 0283) as far as their lever goes, which `fountainAround` adds.
+                float keep = variant >= 0.5 ? 1.0 - u.fountain.x : 1.0;
                 float2 home = 0.7 * R * sqrt(h.y) * float2(cos(shapeTau * h.w), sin(shapeTau * h.w));
                 bool rain = variant < 0.5;
                 // A drop that leaves rain's streams as their share falls keeps falling, to
@@ -203,7 +205,8 @@ enum FlockMusicShaders {
                             + aside.y * c;
                     }
                     top = 2.2 * R;
-                    return perPull * (-shapeGravity * R * a - shapeDrag * v);
+                    float3 stream = perPull * (-shapeGravity * R * a - shapeDrag * v);
+                    return keep < 1.0 ? keep * stream : stream;
                 }
                 target = float3(R * (rain ? shapeCloud : shapeBottom) + 0.06 * R * (h.z - 0.5),
                                 home);
@@ -211,7 +214,8 @@ enum FlockMusicShaders {
                 float3 d = 0.3 * (target - local);
                 normal = a;
                 if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
-                return d.x * a + d.y * b + d.z * c;
+                float3 pool = d.x * a + d.y * b + d.z * c;
+                return keep < 1.0 ? keep * pool : pool;
             } else {
                 // The sub-flocks: a place in the ball of the slot the particle keeps.
                 uint slot = min(uint(h.w * 6.0), 5u);
@@ -246,6 +250,8 @@ enum FlockMusicShaders {
             if (!(onSecond < 0.5 ? first : second)) return false;
             float variant = onSecond >= 0.5 ? u.shapeKinds.w : u.shapeKinds.y;
             if (variant >= 0.5 && h.x >= u.shapeExtra.z) return false;
+            // The jets (ADR 0283) carry their particles round without a jump.
+            if (variant >= 0.5 && u.fountain.x > 0.0) return false;
             float R = u.shapeWeights.z;
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);

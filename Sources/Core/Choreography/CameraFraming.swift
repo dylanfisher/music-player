@@ -26,6 +26,9 @@ package struct CameraFraming: Equatable {
     /// Looking down the formation's axis, for the organic treatment's views along and among
     /// a form (ADR 0276).
     static let downTheAxis = CameraFraming(axisAlignment: 1)
+    /// The fountain's jets (ADR 0283), tilted: 66° off their axis, so the jets run most of
+    /// their length across the frame and the disc shows as an ellipse, not a line or a dot.
+    static let jets = CameraFraming(axisAlignment: 0.8, axisAngle: 1.15)
 
     /// The camera's distance from the flock's center with a field form shown (ADR 0276):
     /// `follow` of the way from the look's distance `look` to `radii` of the form's radius
@@ -44,14 +47,18 @@ package struct CameraFraming: Equatable {
             * (1 - 0.6 * shape.inside) * (1 - 0.35 * shape.push) * organic.distance
     }
 
-    /// The framing the camera takes: the formation's, as far as a calm haze's
+    /// The framing the camera takes: the formation's, tilted to the fountain's jets as far as
+    /// the fountain shows times the Fountain Jet lever `jet`, as far as a calm haze's
     /// `formationPull` keeps the shape, then down a field form's axis as far as its view looks
     /// along it.
     package static func active(
-        shape: LookShape, formationPull: Float, organic: ShapeOrganic.Frame
+        shape: LookShape, formationPull: Float, organic: ShapeOrganic.Frame, jet: Float
     ) -> CameraFraming {
-        neutral.mixed(with: shape.framing, min(max(formationPull, 0), 1))
-            .mixed(with: downTheAxis, organic.alongAxis)
+        let jets = min(max(jet, 0), 1) * shape.shapes.weight(of: .fountain)
+        return neutral.mixed(
+            with: shape.framing.mixed(with: Self.jets, jets), min(max(formationPull, 0), 1)
+        )
+        .mixed(with: downTheAxis, organic.alongAxis)
     }
 
     package static func formDistance(
@@ -67,14 +74,15 @@ package struct CameraFraming: Equatable {
     package static func distance(of direction: Direction, base: TuningValues) -> Float {
         let shape = direction.look.shape
         let organic = direction.shapeOrganic
-        let look = lookDistance(
-            DirectedTuning(base: base, direction: direction), shape: shape, organic: organic)
+        let tuning = DirectedTuning(base: base, direction: direction)
+        let look = lookDistance(tuning, shape: shape, organic: organic)
         let form = formDistance(
             look: look, formRadius: organic.formRadius(sphereRadius: FlockSpace.sphereRadius),
             radii: organic.formRadii, follow: organic.follow)
         return form * direction.camera.distance
             * active(
-                shape: shape, formationPull: direction.ambience.formationPull, organic: organic
+                shape: shape, formationPull: direction.ambience.formationPull, organic: organic,
+                jet: tuning.float(.fountainJet)
             ).distanceScale
     }
 

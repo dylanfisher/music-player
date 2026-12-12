@@ -85,6 +85,7 @@ enum FlockShaders {
             float4 formTo;
             float4 mingleShapes;
             float4 oneBody;
+            float4 fountain;
         };
 
         struct Orb {
@@ -924,6 +925,7 @@ enum FlockShaders {
             float3 light = particleLight(positions[id], velocities[id], depth, u, orbs) * hold.light;
             if (hold.bound > 0.0) light *= shapeShade(hold.normal, depth, u);
             if (steerShapes) light = organicLight(light, hold, identity, depth, density / settle, u);
+            if (steerMusic) light *= fountainCrowded(density / settle, u);
             float brightest = max(light.r, max(light.g, light.b));
             light = washed(light, saturate(u.flock.w * struck + 0.25 * glow), u.tint.x,
                            float3(brightest), false)
