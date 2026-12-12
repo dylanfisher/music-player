@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is 736de846. Everything landed up to d9d3a770 is in
+**Progress (2026-12-12).** The branch tip is 0d2ecf7c. Everything landed up to d9d3a770 is in
 [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under the progress
 blocks retired on 2026-12-12.
 
@@ -486,11 +486,19 @@ room. On `mbp2021` at headroom 8 they cost 0.3 to 0.75 ms at 3456 wide and 0.7 t
 wide, where burst and zoom go over 8.33 ms in about half the frames: the performance passes'
 first item. Its Intel compile and its look on a real HDR screen are not yet seen.
 
+Form and field (ADR 0282) landed at 0d2ecf7c with the flow field's fma, and the terrain's rings
+pushed less so the legibility test passes (placed 0.88, 0.89). It costs 0.5 ms on landscape and
+sphere on `mbp2021`; those two ratchet rows are re-recorded in round 20. The window opening at
+once (ADR 0284) and 99v-c's first slice landed too. Not checked together at the tip yet.
+
 In flight:
 
-1. **Form and field as one body** (the owner's sixteenth note): the helix and the shells read as
-   figures drawn over a separate field. Forces and light make the form and the free flock one
-   motion; one lever, one round of stills.
+1. **The fountain as a jet** (the owner's seventeenth and eighteenth notes, ADR 0283 on its
+   branch): a disc feeding two jets that flare into lobes, its power, collimation, lobes, disc
+   and symmetry drawn per showing and moved by the music. Round 1 did not read as jets (the
+   camera too close); round 2 repairs the framing and shows three draws. Two soak tests measure
+   the old fountain and fail with the lever on: it lands at lever 0 unless the owner says to run
+   them against the old fountain.
 2. **The lane on `mbp2021`:** `LightCeilingTests` at the tip, the bisect of the red soak test, then round 20
    (the splat's two speeds, the splat rise since 4e9e983f, the lane director's determinism, rows
    that time a real mingle).
@@ -528,8 +536,7 @@ Next:
      keeps the main thread under 100 ms a stall, on both Macs. The owner checks it on the 2015
      MacBook Pro, which `StallDetector` makes easy: no stall line over 100 ms after Visualizer
      Tuning.
-4. **The fountain as a jet** (the owner's seventeenth note): two long thin jets from a swirling
-   disc, flaring into lobes, gradual, the whole field taking part.
+4. **The shapes after it:**
    - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
      from here): a shape's defining quantities are continuous, drawn per showing from the seed
      and moved by the music, not constants or picks from a short list. The survey, most
