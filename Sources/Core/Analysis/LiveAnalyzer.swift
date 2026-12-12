@@ -51,7 +51,7 @@ public struct LiveFeatures: Sendable, Equatable {
     package var sweep: SweepReading = .none
     /// The drums' hits in the hops of the last call to add samples, each the strongest of its
     /// kind with its confidence (ADR 0261).
-    var drums: DrumReading = .none
+    package var drums: DrumReading = .none
 
     public init(
         bands: SIMD16<Float>, level: Float, onsets: SIMD3<Float>, isTapped: Bool,

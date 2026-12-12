@@ -25,10 +25,11 @@ extension Director {
     }
 
     /// The note heard so far says nothing after a change of track or a seek: the melody starts
-    /// over, and its palette, if in play, goes. So do the key, the layers, the piano's note and
-    /// the leads.
+    /// over, and its palette, if in play, goes. So do the key, the layers, the piano's note,
+    /// the leads, and the riff and the drums' pattern.
     mutating func restartMelody() {
         melody = Melody()
+        trackers = BeatTrackers()
         colorist.restart()
         piano.restart()
         leadVoice.restart()

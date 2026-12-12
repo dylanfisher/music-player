@@ -49,6 +49,8 @@ package struct Director {
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private(set) var cuts = CameraCuts(seed: 1)
     package var melody = Melody()
+    /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
+    var trackers = BeatTrackers()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -923,6 +925,7 @@ package struct Director {
             rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
+        stepTrackers(features)
         direction.melodyHue = melody.hue
         direction.color = colorist.step(
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),

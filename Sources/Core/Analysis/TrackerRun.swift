@@ -83,9 +83,7 @@ package final class TrackerRun {
     /// Each hop's readings, in order, the riff and the pattern counted on `beats`; with no
     /// grid the riff counts in seconds and there is no pattern.
     package func finish(beats: BeatGrid?) -> [TrackerHop] {
-        var riff = RiffTracker()
-        var pattern = DrumPattern()
-        var led = -Double.infinity
+        var trackers = BeatTrackers()
         func beat(at seconds: Double) -> BeatTime? {
             guard let beats else { return nil }
             let beat = (seconds - beats.firstSeconds) / beats.beatSeconds
@@ -95,14 +93,13 @@ package final class TrackerRun {
         for index in hops.indices {
             let melodySeconds = hops[index].seconds - melodyLagSeconds
             let drumSeconds = hops[index].seconds - drumLagSeconds
-            hops[index].riff = riff.advance(
-                melody: hops[index].melody, chroma: chroma[index], beat: beat(at: melodySeconds),
-                seconds: melodySeconds)
-            hops[index].pattern = pattern.advance(
-                drums: hops[index].drums, beat: beat(at: drumSeconds))
-            if hops[index].riff.figureConfidence >= Self.leading { led = hops[index].seconds }
-            hops[index].surge =
-                hops[index].pattern.kickEntered && hops[index].seconds - led <= Self.leadSeconds
+            trackers.advance(
+                melody: hops[index].melody, chroma: chroma[index], drums: hops[index].drums,
+                melodyBeat: beat(at: melodySeconds), drumBeat: beat(at: drumSeconds),
+                melodySeconds: melodySeconds, seconds: hops[index].seconds)
+            hops[index].riff = trackers.riff
+            hops[index].pattern = trackers.pattern
+            hops[index].surge = trackers.surge
         }
         return hops
     }
@@ -114,5 +111,48 @@ package final class TrackerRun {
         let run = TrackerRun(rateHz: rateHz)
         samples.withUnsafeBufferPointer { run.add($0) }
         return run.finish(beats: beats)
+    }
+}
+
+/// The trackers that count beats (ADR 0261): the riff and the drums' pattern, and the surge,
+/// the kick coming in as four on the floor up to `TrackerRun.leadSeconds` after a riff led.
+/// Offline `TrackerRun.finish` steps them a hop at a time on the beat grid; live the director
+/// steps them a frame at a time on its beat clock, so both read the same code.
+package struct BeatTrackers {
+    private(set) var riff = RiffReading.none
+    private(set) var pattern = PatternReading.none
+    private(set) var surge = false
+    /// When the riff last led, in `seconds`.
+    private var led = -Double.infinity
+    /// The two trackers, about 500 bytes, kept out of line and copied on write: the director,
+    /// which holds them, is copied whole on the stack, and the tests' threads' stacks are small.
+    private var trackers = Trackers()
+
+    private final class Trackers {
+        var riff = RiffTracker()
+        var pattern = DrumPattern()
+
+        init() {}
+
+        init(_ other: Trackers) {
+            riff = other.riff
+            pattern = other.pattern
+        }
+    }
+
+    package init() {}
+
+    /// Hears the melody and the chroma at `melodyBeat` and `melodySeconds`, and the drums at
+    /// `drumBeat`, each nil with no beat, all heard by `seconds` into the track.
+    package mutating func advance(
+        melody: MelodyReading, chroma: SIMD16<Float>, drums: DrumReading, melodyBeat: BeatTime?,
+        drumBeat: BeatTime?, melodySeconds: Double, seconds: Double
+    ) {
+        if !isKnownUniquelyReferenced(&trackers) { trackers = Trackers(trackers) }
+        riff = trackers.riff.advance(
+            melody: melody, chroma: chroma, beat: melodyBeat, seconds: melodySeconds)
+        pattern = trackers.pattern.advance(drums: drums, beat: drumBeat)
+        if riff.figureConfidence >= TrackerRun.leading { led = seconds }
+        surge = pattern.kickEntered && seconds - led <= TrackerRun.leadSeconds
     }
 }

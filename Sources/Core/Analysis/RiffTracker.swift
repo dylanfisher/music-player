@@ -2,9 +2,14 @@ import Foundation
 
 /// Where the beat is: the beats counted, with the fraction through the current one, and a
 /// beat's length (ADR 0261). Live from the beat clock, offline from the beat grid.
-struct BeatTime: Sendable, Equatable {
+package struct BeatTime: Sendable, Equatable {
     var beat: Double
     var beatSeconds: Double
+
+    package init(beat: Double, beatSeconds: Double) {
+        self.beat = beat
+        self.beatSeconds = beatSeconds
+    }
 }
 
 /// The riff's two numbers at one hop (ADR 0261): how long its figure is, and how often the
