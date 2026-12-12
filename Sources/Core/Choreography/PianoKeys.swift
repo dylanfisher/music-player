@@ -22,6 +22,9 @@ struct PianoKeys {
 
     /// How far the glints are in, 0 to 1, eased.
     private(set) var weight: Float = 0
+    /// The hue of the strongest note struck, 0 to 1 around the wheel (`PitchMap`), gliding
+    /// to a new note as `Melody`'s hue does.
+    private(set) var hue: Float = 0
     /// Dynamic brightness lift during loud or solo piano passages, 1 to `maxLift`, eased.
     private(set) var lift: Float = 1
     private var on = false
@@ -43,6 +46,15 @@ struct PianoKeys {
             on && features.piano >= 0.7 && features.onsets.x < 0.25 ? Float(1) : Float(0)
         let liftTarget = 1 + (Self.maxLift - 1) * max(loudLift, soloLift)
         lift += (liftTarget - lift) * SongCues.share(dt, Self.liftSeconds)
+        if features.isTapped,
+            let strongest = (0..<4).max(by: {
+                features.notes[2 * $0 + 1] < features.notes[2 * $1 + 1]
+            }), features.notes[2 * strongest + 1] > 0
+        {
+            hue = KeyHue.glide(
+                hue, toward: PitchMap.hue(ofKey: features.notes[2 * strongest]),
+                share: SongCues.share(dt, Melody.glideSeconds))
+        }
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }
         for lane in 0..<4 {

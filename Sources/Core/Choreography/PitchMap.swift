@@ -27,4 +27,10 @@ enum PitchMap {
     static func hue(ofClass pitchClass: Int) -> Float {
         Float(pitchClass * 7 % 12) / 12
     }
+
+    /// The hue of `key`, a MIDI number, by its pitch class.
+    static func hue(ofKey key: Float) -> Float {
+        let note = Int(key.rounded())
+        return hue(ofClass: (note % 12 + 12) % 12)
+    }
 }

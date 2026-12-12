@@ -25,10 +25,28 @@ extension Director {
     }
 
     /// Steps the lead voice a frame of `dt` after the drivers heard `features`, and logs who
-    /// leads what when it changes. It reads and logs only: no value of the step reads it.
+    /// leads what when it changes.
     mutating func stepLeads(_ features: LiveFeatures, entered: Bool, began: Bool, dt: Float) {
         let reports = leadReports(features)
         let starts = sectionStarts(entered: entered, began: began)
         if let line = leadVoice.step(reports, sectionStart: starts, dt: dt) { note(line) }
+    }
+
+    /// The base hue through the lead voice, from `direction`'s wandered hue and colorist's
+    /// frame, at the panel's Lead voice in `base`.
+    mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
+        let color = direction.color
+        let (pianoHue, melodyHue) = (piano.hue, melody.hue)
+        return hueLead.step(
+            wandered: direction.baseHue, color: color, voice: leadVoice,
+            target: { driver in
+                switch driver {
+                case .piano: pianoHue
+                case .melody: melodyHue
+                case .key: color.keyHue
+                case .timbre: Colorist.hue(warmth: color.warmth)
+                case .layers, .motif: nil
+                }
+            }, strength: base.float(.leadVoice), dt: dt)
     }
 }

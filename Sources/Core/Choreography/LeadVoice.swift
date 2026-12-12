@@ -7,9 +7,9 @@ import Foundation
 /// falls under its keep. The order decides, not the highest confidence, since the drivers'
 /// confidences are not on one scale (a correlation, a ratio, a detector's share). With no
 /// driver over its floor the channel is the director's own. Every driver has a share of each
-/// channel, eased toward 1 for the lead and 0 for the rest. Nothing reads the shares yet: the
-/// lead voice only decides and says who leads. Values in, values out, with no randomness, so
-/// the same reports give the same leads.
+/// channel, eased toward 1 for the lead and 0 for the rest. The hue reads its shares
+/// (`HueLead`); the other channels' are read and logged only. Values in, values out, with no
+/// randomness, so the same reports give the same leads.
 package struct LeadVoice: Equatable, Sendable {
     package enum Channel: Int, CaseIterable, Sendable {
         case hue, shape, orbs, place
@@ -121,6 +121,13 @@ package struct LeadVoice: Equatable, Sendable {
 
     package func share(of driver: Driver, in channel: Channel) -> Float {
         shares[channel.rawValue][driver.rawValue]
+    }
+
+    /// How far the drivers own `channel` together, 0 (the director's own) to 1: the sum of
+    /// their shares, which a handover keeps at 1. The director's wanderers of a value the
+    /// channel drives act only by the rest (rule 13).
+    package func owned(_ channel: Channel) -> Float {
+        min(shares[channel.rawValue].sum(), 1)
     }
 
     /// A change of track or a seek: what was heard says nothing of what comes, so every channel

@@ -32,7 +32,8 @@ extension Director {
         switch kind {
         case .comet: direction.comet = orchestrated.directorComet
         case .hueJump:
-            hueJump.target += orchestrated.directorShift * (0.25 + 0.2 * random.next())
+            hueJump.target +=
+                orchestrated.directorShift * (0.25 + 0.2 * random.next()) * hueLead.free
         case .spinFlip: spin.target = -spin.target
         case .flowFlip: flow.target = -flow.target
         case .spread:

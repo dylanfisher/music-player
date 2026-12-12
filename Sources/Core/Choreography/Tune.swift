@@ -55,6 +55,7 @@ package enum Tune: String, CaseIterable {
     // Color.
     case baseHue, hueBand, hueDriftSeconds, hueStep, saturation
     case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
+    case leadVoice
     // The camera.
     case orbitSpeed, cameraDistance, fieldOfView
     // The scene and the tone curve.
@@ -442,6 +443,8 @@ package enum Tune: String, CaseIterable {
         case .keyColor: Self.number("Key and chord hue", .color, 0...1, 0.4)
         case .timbreColor: Self.number("Timbre warmth", .color, 0...1, 0.4)
         case .elementColor: Self.number("Layered color", .color, 0...1, 0.6)
+        // How far the hue follows the one driver that leads it (99u2, ADR 0271).
+        case .leadVoice: Self.number("Lead voice", .color, 0...1, 1)
 
         case .orbitSpeed: Self.number("Orbit speed", .camera, 0...0.5, 0.04, "rad/s")
         case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")

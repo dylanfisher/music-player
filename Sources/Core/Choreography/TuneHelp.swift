@@ -444,6 +444,12 @@ extension Tune {
             "Colors the music's layers. A kick alone holds one hue, nearly black and white, "
                 + "and each element that comes in (hats, bass, synths and mids) unlocks an "
                 + "accent color of its own. Needs the director; 0 leaves the color as it is."
+        case .leadVoice:
+            "How far the base hue follows the one part of the music that leads it: the "
+                + "piano's notes, the melody's, the key or the timbre, in that order, or the "
+                + "layers, which hold it while their accents color. While one leads, the hue "
+                + "stops drifting and jumping. Needs the director; 0 adds the key's and the "
+                + "timbre's pulls one after the other and keeps the drift, as before."
         case .chainLightning:
             "How often and how bright particle lightning spreads through dense cells on a big "
                 + "accent or drop. 0 draws none."

@@ -368,8 +368,12 @@ import Testing
         #expect(resumed < 0.25, "\(resumed)")
     }
 
+    /// The director's own hue goes around the wheel. At a Lead voice of 0, since at the
+    /// default the pattern's kick and hats give the hue to the layers, which hold it (ADR 0271).
     @Test func theHueGoesAroundTheWholeWheel() {
-        let frames = Self.run(seconds: 300, source: Self.pattern)
+        var base = TuningValues()
+        base[.leadVoice] = 0
+        let frames = Self.run(seconds: 300, base: base, source: Self.pattern)
         var covered = Set<Int>()
         for frame in frames { covered.insert(Int(frame.direction.baseHue * 12)) }
         #expect(covered.count == 12, "\(covered.sorted())")

@@ -59,10 +59,14 @@ import simd
     /// music in A minor, then E minor, with a melody running, the base hue, the key's hue and
     /// the chord's bend match values recorded before the change, and no glint lights. The
     /// melody's hue is left out: it moved from the chromatic order to fifths, and only the
-    /// melody palette, which never enters at the default Melody Color, shows it.
+    /// melody palette, which never enters at the default Melody Color, shows it. At a Lead
+    /// voice of 0, the hue as it was before the lead voice.
     @Test func aFrameWithNoPianoIsUnchanged() {
         let notes: [Float] = [69, 71, 72, 76, 74]
-        let frames = DirectorTests.run(seconds: 24, director: Director(seed: 7)) { seconds in
+        var base = TuningValues()
+        base[.leadVoice] = 0
+        let frames = DirectorTests.run(seconds: 24, base: base, director: Director(seed: 7)) {
+            seconds in
             var features = DirectorTests.ambient(seconds)
             features.pitchClasses = ColorExpansionTests.classes(
                 tonic: seconds < 10 ? 9 : 4, minor: true)

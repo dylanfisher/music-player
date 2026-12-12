@@ -52,8 +52,9 @@ package struct Director {
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
     private(set) var piano = PianoKeys()
-    /// Who leads the hue, the shape, the orbs and the place (99u2); read and logged only.
+    /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
+    var hueLead = HueLead()
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
@@ -113,7 +114,7 @@ package struct Director {
     /// it ran: a clock that hasn't locked counts beats slower than its 120 BPM.
     var phraseAt: Float = 0
     var phraseSeconds: Float = 0
-    private var hueTurns: Float = 0
+    private(set) var hueTurns: Float = 0
     /// Each eased toward its target: the hue jumps added up, the spin's and flow's signs, the
     /// spread a phrase added, and a clump's loosening.
     var hueJump = Eased(0)
@@ -450,7 +451,8 @@ package struct Director {
                     orbsAtOnce = true
                 }
             }
-            hueJump.target += orchestratedNow.directorShift * (0.25 + 0.2 * random.next())
+            hueJump.target +=
+                orchestratedNow.directorShift * (0.25 + 0.2 * random.next()) * hueLead.free
         }
         // With the map, a live burst is one it vouches for (`SongPlan.allowsLiveBurst`); one
         // it holds back is logged, at most once a burst's spacing, so the owner can see it.
@@ -681,7 +683,7 @@ package struct Director {
             * (0.6 + 0.8 * traits.pace)
         driftRate += (rateTarget - driftRate) * SongCues.share(dt, Self.rateSeconds)
         driftSeconds += dt * driftRate
-        hueTurns += dt * driftRate / Self.hueTurnSeconds
+        hueTurns += dt * driftRate / Self.hueTurnSeconds * hueLead.free
         hueTurns -= hueTurns.rounded(.down)
         let ease = SongCues.share(dt, 0.5 * beat)
         hueJump.step(ease)
@@ -812,7 +814,8 @@ package struct Director {
                 + (shaped.distance + depth * (0.5 + 0.5 * w(8))) * ambience.frame.distance
                 + base.float(.dynamicDistance) * (1 - drive) * fade)
         direction.fieldOfView = clamped(.fieldOfView, base.float(.fieldOfView) * octaves(9, 0.3))
-        let hue = base.float(.baseHue) + hueTurns + depth * 0.3 * w(11) + hueJump.value
+        let hue =
+            base.float(.baseHue) + hueTurns + depth * 0.3 * w(11) * hueLead.free + hueJump.value
         direction.baseHue = hue - hue.rounded(.down)
         direction.hueBand = clamped(.hueBand, base.float(.hueBand) * octaves(12, 1))
         direction.hueStep = clamped(.hueStep, base.float(.hueStep) + depth * 0.08 * w(13))
@@ -915,9 +918,9 @@ package struct Director {
         direction.color = colorist.step(
             features, dt: dt, calm: shown.calm, keyColor: base.float(.keyColor),
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
-        direction.baseHue = direction.color.pulled(direction.baseHue)
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
         stepLeads(features, entered: planned.entered != nil, began: began, dt: dt)
+        direction.baseHue = leadHue(direction, base: base, dt: dt)
         direction.spin = spin.value
         direction.flow = flow.value
         let sleepFrame = sleep.step(isIdle: isIdle, dt: dt)

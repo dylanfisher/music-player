@@ -165,12 +165,12 @@ import Testing
         #expect(first.log.lines.contains { $0.contains("lead hue:") })
     }
 
-    /// The picture is the one without a lead voice: the director's `Direction` at every step
-    /// is the same whatever the lead voice holds, here every channel led with full shares
-    /// against the leads it would have chosen. Its step changes only the lead voice and the
-    /// log. Fails if a value reads a share (`direction.baseHue += 0.01 *
-    /// leadVoice.share(of: .melody, in: .hue)` in `Director.step`).
-    @Test func thePictureIsTheSameWhateverTheLeadVoiceHolds() {
+    /// At a Lead voice of 0 the picture is the one without a lead voice: the director's
+    /// `Direction` at every step is the same whatever the lead voice holds, here every channel
+    /// led with full shares against the leads it would have chosen. Its step changes only the
+    /// lead voice and the log. Fails if the hue's share ignores the panel (`let owned =
+    /// voice.owned(.hue)` in `HueLead.step`).
+    @Test func atNoStrengthThePictureIsTheSameWhateverTheLeadVoiceHolds() {
         var scrambled = LeadVoice()
         var all = LeadVoice.Reports()
         all.confidences = SIMD16(repeating: 1)
@@ -179,7 +179,8 @@ import Testing
         var other = Director(seed: 3)
         plain.startTrack(nil, seed: 3)
         other.startTrack(nil, seed: 3)
-        let base = TuningValues()
+        var base = TuningValues()
+        base[.leadVoice] = 0
         var differing = 0
         for index in 0..<400 {
             let features = Self.voiced(Double(index) * Double(Self.dt))
@@ -193,5 +194,207 @@ import Testing
         #expect(differing == 0)
         #expect(plain.leadVoice.lead(of: .hue) != nil, "a driver led the hue")
         #expect(plain.leadVoice != scrambled)
+    }
+
+    // The hue through the lead voice.
+
+    static let notes: [Float] = [64, 67, 60, 69]
+
+    /// The hard signal with a melody at `confidence`, held on each of `notes` for 6 s in turn
+    /// or on `note`, over a C major chord when `keyed`, so the key is found too.
+    static func sung(
+        _ seconds: Double, confidence: Float = 0.9, note: Float? = nil, keyed: Bool = true
+    ) -> LiveFeatures {
+        var features = DirectorTests.hard(seconds)
+        features.melody = MelodyReading(
+            key: note ?? notes[Int(seconds / 6) % notes.count], confidence: confidence)
+        if keyed { for pitch in [0, 4, 7] { features.pitchClasses[pitch] = 1 } }
+        return features
+    }
+
+    /// The frames a second these tests step the director at.
+    static let fps = 15.0
+
+    /// The gap between two hues around the wheel, 0 to 0.5.
+    static func gap(_ a: Float, _ b: Float) -> Float { abs(KeyHue.wrapped(a - b)) }
+
+    /// The base hue's largest change in a step allowed while the lead's hue glides: its
+    /// glide's at the widest gap, with some room for the director's own motion.
+    static let glideStep = 0.6 * Float(1 / fps) / LeadVoice.easeSeconds
+
+    /// `director` stepped at `fps` from `from` to `to` seconds with `base` and `heard`,
+    /// `each` called after every step with the time, the direction and the director; returns
+    /// the largest change of the base hue in one step.
+    @discardableResult
+    static func play(
+        _ director: inout Director, from: Double = 0, to: Double,
+        base: TuningValues = TuningValues(), position: Bool = false,
+        heard: (Double) -> LiveFeatures,
+        each: (Double, Direction, Director) -> Void = { _, _, _ in }
+    ) -> Float {
+        let dt = 1 / fps
+        var largest: Float = 0
+        var last: Float?
+        for index in 1...Int(((to - from) / dt).rounded()) {
+            let time = from + Double(index) * dt
+            let direction = director.step(
+                features: heard(time), occupancy: nil, dt: Float(dt), base: base,
+                position: position ? time : nil)
+            if let last { largest = max(largest, gap(direction.baseHue, last)) }
+            last = direction.baseHue
+            each(time, direction, director)
+        }
+        return largest
+    }
+
+    /// Rule 13: while the melody leads the hue, the base hue is its note's hue, note after
+    /// note, and two seeds give the same hue; at a Lead voice of 0 the seeds' wanderers part
+    /// them. Fails if the lead's hue is never taken (`guard owned > 2` in `HueLead.step`).
+    @Test func theHueFollowsItsLeadAlikeWithAnotherSeed() {
+        func hues(seed: UInt32, strength: Double, seconds: Double = 24) -> [Float] {
+            var director = Director(seed: seed)
+            director.startTrack(nil, seed: seed)
+            var base = TuningValues()
+            base[.leadVoice] = strength
+            var hues: [Float] = []
+            Self.play(&director, to: seconds, base: base, heard: { Self.sung($0) }) {
+                time, direction, director in
+                hues.append(direction.baseHue)
+                if time > 6 { #expect(director.leadVoice.lead(of: .hue) == .melody) }
+            }
+            return hues
+        }
+        let first = hues(seed: 3, strength: 1)
+        let second = hues(seed: 11, strength: 1)
+        // The last step of each 6 s note, from the second note on.
+        let perNote = Int(6 * Self.fps)
+        for note in 1...3 {
+            let end = perNote * (note + 1) - 2
+            let hue = PitchMap.hue(ofKey: Self.notes[note % Self.notes.count])
+            #expect(Self.gap(first[end], hue) < 0.02, "note \(note): \(first[end]) to \(hue)")
+            #expect(Self.gap(second[end], hue) < 0.02, "note \(note): \(second[end]) to \(hue)")
+        }
+        let apart = zip(first, second).dropFirst(perNote * 2).map { Self.gap($0, $1) }.max()!
+        #expect(apart < 0.02, "\(apart)")
+        let off = zip(
+            hues(seed: 3, strength: 0, seconds: 16), hues(seed: 11, strength: 0, seconds: 16)
+        ).dropFirst(perNote).map { Self.gap($0, $1) }.max()!
+        #expect(off > 0.05, "\(off)")
+    }
+
+    /// The panel's Lead voice reaches the hue: at 0.5 the director's wanderers act by half of
+    /// what they would with no lead, and the hue is neither that of a Lead voice of 0 nor of
+    /// 1. Fails if the step reads a fixed strength (`strength: 1` in `Director.leadHue`).
+    @Test func thePanelsStrengthReachesTheHue() {
+        func play(_ strength: Double) -> (hue: Float, free: Float) {
+            var director = Director(seed: 3)
+            director.startTrack(nil, seed: 3)
+            var base = TuningValues()
+            base[.leadVoice] = strength
+            var hue: Float = 0
+            Self.play(&director, to: 8, base: base, heard: { Self.sung($0) }) { _, d, _ in
+                hue = d.baseHue
+            }
+            return (hue, director.hueLead.free)
+        }
+        let (none, full, half) = (play(0), play(1), play(0.5))
+        #expect(abs(half.free - 0.5) < 0.02, "\(half.free)")
+        #expect(none.free == 1)
+        #expect(Self.gap(half.hue, none.hue) > 0.01, "\(half.hue) against \(none.hue)")
+        #expect(Self.gap(half.hue, full.hue) > 0.01, "\(half.hue) against \(full.hue)")
+    }
+
+    /// When the melody fades the key takes the hue mid-section, and the hue glides from the
+    /// melody's note's to the key's with no step larger than the glide allows. Fails if the
+    /// hue shown for the lead jumps to the new lead's (`hue = goal` in `HueLead.step`).
+    @Test func aHandoverOfTheHueHasNoJump() throws {
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        Self.play(&director, to: 12) { Self.sung($0, note: 64) }
+        try #require(director.leadVoice.lead(of: .hue) == .melody)
+        let from = director.melody.hue
+        let largest = Self.play(&director, from: 12, to: 24) {
+            Self.sung($0, confidence: 0.1, note: 64)
+        }
+        try #require(director.leadVoice.lead(of: .hue) == .key)
+        let key = director.colorist.key.hue
+        try #require(Self.gap(from, key) > 0.1, "a handover across the wheel")
+        #expect(Self.gap(director.hueLead.hue, key) < 0.01)
+        #expect(largest < Self.glideStep, "\(largest)")
+    }
+
+    /// While the melody owns the hue the director's turn, wander and jumps stand still, and
+    /// once it goes they move again. Fails without the hold on the turn (`* hueLead.free` on
+    /// `hueTurns`), on the wander (on `w(11)`) or on a phrase's jump (in `fire`).
+    @Test func theWanderersStopWhileALeadOwnsTheHue() {
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        let base = TuningValues()
+        /// How far the wandered hue and the turn move over 4 s from `from` hearing `heard`, and
+        /// a jump's size.
+        func moves(from: Double, heard: (Double) -> LiveFeatures) -> (
+            wandered: Float, turns: Float, jump: Float
+        ) {
+            let (wandered, turns) = (director.hueLead.wandered, director.hueTurns)
+            Self.play(&director, from: from, to: from + 4, heard: heard)
+            let moved = (Self.gap(director.hueLead.wandered, wandered), director.hueTurns - turns)
+            let jump = director.hueJump.target
+            var direction = Direction(base: base)
+            director.fire(
+                .hueJump, why: "test", into: &direction,
+                orchestrated: ParameterOrchestrator.Values(base: base))
+            return (moved.0, moved.1, abs(director.hueJump.target - jump))
+        }
+        // The melody leads on the hard signal; the calm one, with no kick for the layers and
+        // no melody, leaves the hue to the director.
+        Self.play(&director, to: 14) { Self.sung($0, keyed: false) }
+        let owned = moves(from: 14) { Self.sung($0, keyed: false) }
+        Self.play(&director, from: 18, to: 36, heard: DirectorTests.ambient)
+        #expect(director.leadVoice.owned(.hue) < 0.01, "\(director.leadVoice.line)")
+        let free = moves(from: 36, heard: DirectorTests.ambient)
+        #expect(free.wandered > 0.005 && free.turns > 0 && free.jump > 0.01, "\(free)")
+        #expect(owned.wandered < 0.05 * free.wandered, "\(owned) against \(free)")
+        #expect(owned.turns < 0.05 * free.turns, "\(owned) against \(free)")
+        #expect(owned.jump < 0.05 * free.jump, "\(owned) against \(free)")
+    }
+
+    /// A recall's and a mingle's starts and ends, with a handover of the hue in their run (the
+    /// piano taking it at the recalled section's start; the melody fading as the mingle
+    /// starts), move the base hue by no more in a step than the lead's glide allows: the look's
+    /// palettes change on their own and the lead's hue goes on through them. Fails if the hue
+    /// shown for the lead jumps (`hue = goal` in `HueLead.step`).
+    @Test(arguments: [true, false])
+    func aRecallOrAMingleComposesWithTheLeadsHue(recall: Bool) {
+        let beat = SongPlanTests.beat
+        var director =
+            recall
+            ? DirectorPhraseTests.director(DirectorRecallTests.map(), at: 0)
+            : DirectorPhraseTests.director(LookMingleTests.map(calm: 0.5), at: 6)
+        if !recall { director.sinceLook = 200 }
+        let start = recall ? DirectorRecallTests.third : LookMingleTests.downbeat
+        let end = recall ? start + 4 : start + 33 * 4 * beat
+        var recalled = false
+        var mingled = false
+        var leads: Set<String> = []
+        let largest = Self.play(
+            &director, from: recall ? 0 : 6, to: end,
+            base: recall ? TuningValues() : LookMingleTests.base(), position: true,
+            heard: { time in
+                var features = Self.sung(
+                    time, confidence: !recall && time > start ? 0.1 : 0.9, note: 64)
+                if recall && time > DirectorRecallTests.second {
+                    features.piano = 0.9
+                    features.notes = SIMD8(67, 0.8, 0, 0, 0, 0, 0, 0)
+                }
+                return features
+            }
+        ) { time, _, director in
+            if director.looks.lastReason == .recall { recalled = true }
+            if director.mingleState != nil { mingled = true }
+            if time > 3 { leads.insert(director.leadVoice.lead(of: .hue)?.label ?? "none") }
+        }
+        #expect(recall ? recalled : mingled, "the look changed as asked")
+        #expect(leads.count > 1, "\(leads)")
+        #expect(largest < Self.glideStep, "\(largest)")
     }
 }
