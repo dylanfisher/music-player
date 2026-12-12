@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-11).** The branch tip is 10930f80.
+**Progress (2026-12-12).** The branch tip is 26e6ca68.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -532,13 +532,29 @@ Decided up front, each recorded in its part's ADR:
 - **Changed on the way:** the GPU lock's budget for `VisualizerTests` went from 8 s to 12 s on
   the main Mac, with 16 s for `mbp2021`, as the suite grew from 182 tests to 253. The song map
   cache's cap is 200 MB (the owner agreed).
-- **Running:** the look line in the panel (99v0c4, `agent-a97c55fe0540b3faf`); the look
-  mingle's first slice (99u3, `agent-ae9aea87da343f45f`); the lane's round 18 on `mbp2021` (the
-  zoom and form take at 5120 wide, and 0.05 to 0.10 ms on the takeover and helix rows that
-  round 17 left unexplained).
-- **Next:** HDR highlights (99t6); chorus recall (slice 6); making the pulse and the build
-  read; Music Understanding's grid as a candidate on the 13 tracks with none; the fast morph
-  and the shockwave among the drop moves; the mingle's second slice.
+- **Landed on 2026-12-12** (to 26e6ca68): the look line in the panel (99v0c4, ADR 0280); the
+  look mingle's first two slices (99u3, ADR 0281: the mingle, then the director setting its
+  length, side change, loosening and switch time from the music); chorus recall (99v-a slice
+  6, ADR 0249: 9 recalls on 7 of the 30 corpus tracks).
+  - The mingle runs in twin steer kernels behind a `steerMingle` function constant. On
+    `mbp2021` any live mingle branch in a kernel moved the plain kernels' arithmetic
+    (`theKernelSwitchIsInvisibleInAFade` failed at 1e-5) and cost 0.2 to 0.4 ms with no mingle
+    running; compiled out, the ratchet rows are at their recorded values. It adds 7 pipelines,
+    about 1.4 s uncached.
+  - A mingle costs 0.6 ms between two shapes and 0.27 ms from a shape to a free flock on
+    `mbp2021` at 3456 wide. Between a torus knot and a sphere 82 to 88 of 960 frames are over
+    8.33 ms, most of it the sphere's own steer (3.37 ms against 1.8 for a knot).
+  - A mingle barely shows on a still: its frames sit close to the plain change's. It is judged
+    in motion, by the owner, in the app.
+- **Running:** HDR accents on a curve of their own (99t6, `agent-a9508b7d112af427f`, built and
+  reviewed, waiting on the lane's timing; the plan's first design gave the room to the tone
+  pass's orbs, which are a diagnostic and off by default, so the particles' accent light is
+  carried in the scene's alpha instead); the fast morph and the shockwave among the drop moves
+  (`agent-aed4eb87c22dfe90b`); the lane on `mbp2021`: that timing, then the mingle twins
+  reusing the main sum's terms, then why a sphere's steer costs twice a knot's.
+- **Next:** the mingle's third slice (against mud) only if the owner sees mud in motion;
+  making the pulse and the build read; Music Understanding's grid as a candidate on the 13
+  tracks with none; 99u2.
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
