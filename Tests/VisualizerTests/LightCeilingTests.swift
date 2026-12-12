@@ -407,7 +407,9 @@ import Testing
             let out = try Self.toned([mass, hit, orb, held], headroom: headroom).map {
                 $0.new.max()
             }
-            #expect(out[0] <= cap, "the mass at \(headroom): \(out[0])")
+            // The flock's roll-off nears the cap as `knee + room * (1 - exp(-x / room))` and
+            // the pixel is then scaled to it, which on some GPUs rounds an ulp over.
+            #expect(out[0] <= cap + 1e-4, "the mass at \(headroom): \(out[0])")
             #expect(out[1] > cap + 0.02, "a hit at \(headroom): \(out[1])")
             #expect(out[2] > cap + 0.02, "an orb at \(headroom): \(out[2])")
             #expect(out[3] <= cap + 1e-4, "a held hit at \(headroom): \(out[3])")
