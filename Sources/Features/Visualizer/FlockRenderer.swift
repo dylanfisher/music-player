@@ -835,8 +835,8 @@ final class FlockRenderer {
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             var steering = uniforms
             steerUniforms?(&steering)
-            let steerPipeline = steerKernel?(pipelines, steering) ?? pipelines.steer(for: steering)
-            encoder.setComputePipelineState(steerPipeline)
+            let kernel = steerKernel?(pipelines, steering) ?? pipelines.steerOrPlain(for: steering)
+            encoder.setComputePipelineState(kernel)
             encoder.setBuffer(positions, offset: 0, index: 0)
             encoder.setBuffer(velocities, offset: 0, index: 1)
             encoder.setBytes(&steering, length: MemoryLayout<FlockUniforms>.stride, index: 2)
@@ -850,7 +850,7 @@ final class FlockRenderer {
             swarmGrid.bind(to: encoder, fallback: grid)
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
-            dispatch(encoder, steerPipeline)
+            dispatch(encoder, kernel)
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x
@@ -866,9 +866,9 @@ final class FlockRenderer {
     var steerUniforms: ((inout FlockUniforms) -> Void)?
 
     /// Picks the steer kernel for the steer pass's uniforms in place of
-    /// `FlockPipelines.steer(for:)`, for the tests that hold one variant to another; nil in
-    /// the app.
-    var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState)?
+    /// `FlockPipelines.steerOrPlain(for:)`, for the tests that hold one variant to another;
+    /// nil in the app.
+    var steerKernel: ((FlockPipelines, FlockUniforms) -> MTLComputePipelineState?)?
 
     /// How many times thinner the splat's sample is, which `FeatureScale` raises before the
     /// frames run late (ADR 0251, 0252). The grid is still splatted every step: splatted every

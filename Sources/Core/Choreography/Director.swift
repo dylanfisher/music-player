@@ -46,6 +46,9 @@ package struct Director {
     var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
+    /// The steer kernels compiled so far, which the renderer says; nil, with no renderer, for
+    /// all of them (ADR 0284).
+    package var steerReady: Set<SteerKernel>?
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
     private(set) var cuts = CameraCuts(seed: 1)
     package var melody = Melody()

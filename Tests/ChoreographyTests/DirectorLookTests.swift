@@ -170,6 +170,64 @@ extension DirectorTests {
         #expect(takeovers == 0, "\(takeovers) takeovers in 1,000 changes")
     }
 
+    /// The looks and whether each mingled, over 40 changes of every kind that picks a
+    /// formation or mingles, from `seed`, each eased partway so two shapes blend, with the
+    /// steer kernels `ready` gives for the change's index compiled (ADR 0284).
+    static func readyPicks(seed: UInt32, ready: (Int) -> Set<SteerKernel>?) -> [(Look, Bool)] {
+        let reasons: [LookDirector.Reason] = [
+            .section, .hand, .cut, .drift, .share, .burst, .gather,
+        ]
+        var looks = LookDirector()
+        var random = SeededRandom(seed: seed)
+        return (0..<40).map { index in
+            looks.steerReady = ready(index)
+            looks.change(
+                reasons[index % reasons.count], traits: GenreFamily.techno.prior, fixed: nil,
+                over: 1, mingle: index % 2 == 0, random: &random)
+            looks.step(dt: 0.4)
+            return (looks.look, looks.mingles)
+        }
+    }
+
+    /// A formation whose steer kernels still compile is never picked, a change whose mingle
+    /// twins still compile doesn't mingle, and once the shapes of places' kernels are ready
+    /// they are picked from the next changes, the field forms and the audio-reactive shapes,
+    /// whose kernels still compile, still not.
+    @Test func theDirectorPicksOnlyWhatsCompiled() {
+        let stageOne: Set = [SteerKernel(.plain)]
+        let places = stageOne.union([
+            SteerKernel(.plain, mingle: true), SteerKernel(.shapes),
+            SteerKernel(.shapes, mingle: true),
+        ])
+        var placed = 0
+        for seed in UInt32(0)..<20 {
+            let picks = Self.readyPicks(seed: seed) { $0 < 20 ? stageOne : places }
+            for (index, (look, mingled)) in picks.enumerated() {
+                let kind = look.formation.shapeKind
+                if index < 20 {
+                    #expect(kind == .none && !mingled, "seed \(seed), change \(index)")
+                } else {
+                    #expect(
+                        !kind.organicField && kind.rawValue < ShapeKind.cymatics.rawValue,
+                        "seed \(seed), change \(index): \(kind)")
+                    if kind != .none { placed += 1 }
+                }
+            }
+        }
+        #expect(placed > 20, "\(placed) shapes of places in 400 changes")
+    }
+
+    /// With every steer kernel ready the picks and the mingles are those of a director told
+    /// nothing, as with no renderer.
+    @Test func withEveryKernelReadyThePicksAreUnchanged() {
+        for seed in UInt32(0)..<20 {
+            let told = Self.readyPicks(seed: seed) { _ in SteerKernel.all }
+            let untold = Self.readyPicks(seed: seed) { _ in nil }
+            #expect(told.map(\.0) == untold.map(\.0), "seed \(seed)")
+            #expect(told.map(\.1) == untold.map(\.1), "seed \(seed)")
+        }
+    }
+
     /// The palettes and share a look's frame shows.
     static func shownPalette(_ looks: LookDirector) -> (Palette, Palette, Float) {
         (looks.fromPalette, looks.look.palette, looks.paletteShare)

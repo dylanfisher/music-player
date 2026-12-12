@@ -19,6 +19,7 @@ extension Director {
         next.ambient = ambience.variety
         next.measured = character.isMeasured
         next.mood = swarm.frame.mood
+        next.steerReady = steerReady
         // With the switch off the director is the live one, which knows no length.
         next.trackLength =
             base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
@@ -36,7 +37,7 @@ extension Director {
         (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0
-        let mingled = mingle ? String(format: ", mingled over %.2f s", looks.seconds) : ""
+        let mingled = looks.mingles ? String(format: ", mingled over %.2f s", looks.seconds) : ""
         let outside = looks.outsideCast ? ", outside the cast" : ""
         note("look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)")
         return true

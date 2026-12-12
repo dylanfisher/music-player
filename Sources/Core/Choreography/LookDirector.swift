@@ -95,6 +95,10 @@ package struct LookDirector {
     package var measured = true
     /// The swarm's mood when the look changes, which the cells look's weight follows.
     package var mood = SwarmPhysics.Mood.main
+    /// The steer kernels compiled so far (ADR 0284): a formation that needs one still
+    /// compiling isn't picked, and a change that would need a mingle's twin still compiling
+    /// doesn't mingle. Nil, with no renderer to ask, for all of them.
+    package var steerReady: Set<SteerKernel>?
     /// The cells look's conditions, drawn as each of its showings starts (ADR 0275).
     package private(set) var cells = CellsLook()
     /// The free flock's time in the track so far (ADR 0275).
@@ -218,18 +222,30 @@ package struct LookDirector {
         // A drop's move names the forms it needs (`among`, `DropMoves.dense`): the director's
         // event, drawn among all of them whatever the cast.
         let formationCast = among == nil ? cast : nil
+        /// Whether every steer kernel a change from the shapes now to `formation`'s may need is
+        /// compiled, with `mingle`, the twins too (ADR 0284).
+        func ready(_ formation: Formation, mingle: Bool) -> Bool {
+            guard let steerReady else { return true }
+            let kinds: Set = [now.shapes.first.kind, now.shapes.second.kind, formation.shapeKind]
+            return SteerKernel.needed(kinds, mingle: mingle).isSubset(of: steerReady)
+        }
         /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
         /// the band where it leaves any choice. In a cast, the last formation comes back where
         /// nothing else of the cast suits the band, and with that none either, the current one
         /// stays: in four formations, never the current or the last could leave the band only
-        /// a formation it rules out.
+        /// a formation it rules out. One whose kernels still compile is never offered; with
+        /// nothing ready left to pick, the current one stays.
         func pickFormation(_ choices: [Formation], avoiding: [Formation]) -> Formation {
+            let open = choices.filter { ready($0, mingle: mingle) }
+            if open.count < choices.count, open.allSatisfy({ avoiding.contains($0) }) {
+                return current
+            }
             func weight(_ formation: Formation) -> Float {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
             }
             let casted =
-                formationCast.map { cast in choices.filter(cast.formations.contains) } ?? choices
+                formationCast.map { cast in open.filter(cast.formations.contains) } ?? open
             // The band's lift of the cells look brings it up among twenty formations; among a
             // cast's two or three left it would show the cells at nearly every change, so in a
             // cast the cells come only while the band finds their share short. A cast turning
@@ -261,7 +277,7 @@ package struct LookDirector {
             }
             let inCast = casted.contains { !avoiding.contains($0) && weight($0) > 0 }
             if formationCast != nil && !inCast { outsideCast = true }
-            let choices = inCast ? casted : choices
+            let choices = inCast ? casted : open
             let banded = choices.contains {
                 !avoiding.contains($0) && weight($0) * banding($0) > 0
             }
@@ -298,7 +314,11 @@ package struct LookDirector {
         case .cut, .recall:
             // A recall's axis moves off the recalled look's, not off the look it leaves.
             var picks = self
-            if let recalling { (next, picks.look) = (recalling, recalling) }
+            if let recalling {
+                (next, picks.look) = (recalling, recalling)
+                // A recalled formation whose kernels still compile waits; the look keeps its own.
+                if !ready(recalling.formation, mingle: mingle) { next.formation = look.formation }
+            }
             switch Int(random.next() * 4) {
             // A recall's palette waits for one still easing (`heldPalette`), so its axis moves.
             case 0:
@@ -393,7 +413,8 @@ package struct LookDirector {
         }
         progress = 0
         self.seconds = seconds
-        (mingles, fromLook) = (mingle, left)
+        // A mingle whose twins still compile is a plain change over the same seconds.
+        (mingles, fromLook) = (mingle && ready(look.formation, mingle: true), left)
         (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
         return look
     }

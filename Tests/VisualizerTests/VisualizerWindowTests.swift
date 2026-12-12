@@ -258,6 +258,57 @@ import Testing
         #expect(compiles.value == 1)
     }
 
+    /// With only the plain steer kernel compiled, the window attaches the flock, and a frame
+    /// draws, the panel's helix stepping with the plain kernel and the director told that the
+    /// plain one alone is ready (ADR 0284).
+    @Test func theFlockDrawsWithOnlyThePlainSteerKernel() async throws {
+        let device = try FlockRenderer.systemDevice()
+        let pipelines = try FlockPipelines(
+            device: device, steers: .alongside { _, _ in { _, _ in } })
+        #expect(pipelines.steers.ready == [SteerKernel(.plain)])
+        let gate = GatedPipelines()
+        let controller = VisualizerWindow(
+            playedAudio: { nil }, track: { nil },
+            tuning: TuningPanelModel(overriding: TuningValues()), pipelines: gate.source)
+        controller.showWindow(nil)
+        defer { controller.window?.close() }
+        gate.finish(.success(pipelines))
+        await controller.opening?.value
+        #expect(controller.view != nil)
+        let renderer = try FlockRenderer(device: device, particleCount: 1024, pipelines: pipelines)
+        renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
+        try OrganicShapeTests.step(renderer, frames: 2)
+        let step = try #require(renderer.lastStep)
+        #expect(step.shapeWeights.x > 0)
+        #expect(pipelines.steer(for: step) == nil)
+        #expect(renderer.director.steerReady == [SteerKernel(.plain)])
+    }
+
+    /// A steer kernel that doesn't compile is reported once, never compiled again however
+    /// often it is asked for, and stays out of the kernels ready; the rest fill in.
+    @Test func aSteerKernelThatFailsIsReportedOnceAndNeverReady() throws {
+        let failing = SteerKernel(.helix, mingle: true)
+        let plain = try FlockPipelines.forDevice(FlockRenderer.systemDevice()).steerPipeline
+        let compiles = Count()
+        let reports = Count()
+        let steers = FlockSteerPipelines(
+            plain: plain,
+            compile: { kernel, done in
+                compiles.add()
+                done(
+                    kernel == failing
+                        ? .failure(VisualizerError(description: "no")) : .success(plain))
+            },
+            report: { _ in reports.add() })
+        for _ in 0..<3 {
+            #expect(steers.pipeline(failing) == nil)
+            #expect(steers.ready == SteerKernel.all.subtracting([failing]))
+        }
+        #expect(!steers.isComplete)
+        #expect(reports.value == 1)
+        #expect(compiles.value == SteerKernel.all.count - 1)
+    }
+
     /// The text of the line shown in the window in place of the flock.
     private static func line(in window: NSWindow?) -> String? {
         (window?.contentView?.subviews.first as? NSTextField)?.stringValue

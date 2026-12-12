@@ -20,20 +20,12 @@ final class FlockPipelines: @unchecked Sendable {
     /// The draw, sprite, tone and tile pipelines with the HDR accents' code (99t6), compiled
     /// the first time a frame has room for them; the ones above have none of it.
     let accents: FlockAccentPipelines
-    /// The steer kernel without the shape library's code, for a frame with no shape up, and
-    /// with it, wave 1's shapes alone or the audio-reactive ones too, each without the field
-    /// forms' code and with it, and with the field forms' code alone, without the places', and
-    /// that with the helix's guide alone or the sphere's: `steer(for:)` picks.
+    /// The steer kernel without the shape library's code, for a frame with no shape up: the
+    /// one the flock draws with first.
     let steerPipeline: MTLComputePipelineState
-    let shapeSteerPipeline: MTLComputePipelineState
-    let musicSteerPipeline: MTLComputePipelineState
-    let fieldSteerPipeline: MTLComputePipelineState
-    let musicFieldSteerPipeline: MTLComputePipelineState
-    let fieldOnlySteerPipeline: MTLComputePipelineState
-    let helixSteerPipeline: MTLComputePipelineState
-    let sphereSteerPipeline: MTLComputePipelineState
-    /// Each of those with a mingle's code (ADR 0281), by the one it is a twin of.
-    private let mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState]
+    /// Every steer kernel, that one among them, the others filling in as they compile
+    /// (ADR 0284): `steer(for:)` picks.
+    let steers: FlockSteerPipelines
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
@@ -43,11 +35,13 @@ final class FlockPipelines: @unchecked Sendable {
     let particleTiles: LineTiles.Pipelines?
     let trailTiles: LineTiles.Pipelines?
 
-    /// One set of pipelines a device, by its registry ID, made by `make`. `built(_:)` compiles
-    /// on a queue of its own, once a device however many wait; `get(_:)` compiles on the
-    /// caller's thread. A compile that fails keeps nothing, so the next asks again.
+    /// One set of pipelines a device, by its registry ID. `built(_:)` compiles with `make` on a
+    /// queue of its own, once a device however many wait; `get(_:)` compiles with `whole`, on
+    /// the caller's thread, and gives only a set whose steer kernels are all ready. A compile
+    /// that fails keeps nothing, so the next asks again.
     ///
-    /// `lock` guards `byDevice`, the cache's only mutable state; `make` is immutable.
+    /// `lock` guards `byDevice`, the cache's only mutable state; `make` and `whole` are
+    /// immutable.
     final class Cache: @unchecked Sendable {
         private enum Entry {
             /// With the callers waiting on `built(_:)`.
@@ -55,25 +49,34 @@ final class FlockPipelines: @unchecked Sendable {
             case built(FlockPipelines)
         }
 
-        private let make: @Sendable (MTLDevice) throws -> FlockPipelines
+        typealias Make = @Sendable (MTLDevice) throws -> FlockPipelines
+        private let make: Make
+        private let whole: Make
         private let lock = NSLock()
         private var byDevice: [UInt64: Entry] = [:]
 
-        init(make: @escaping @Sendable (MTLDevice) throws -> FlockPipelines) {
+        /// `whole` is `make` unless given.
+        init(make: @escaping Make, whole: Make? = nil) {
             self.make = make
+            self.whole = whole ?? make
         }
 
-        /// The device's pipelines, compiled here if there are none yet. While `built(_:)`
-        /// compiles them this compiles its own and keeps neither: the queue's keeps its result.
+        /// The device's pipelines with every steer kernel ready, compiled here if the cache has
+        /// none such: they replace a set whose kernels still compile, or one some failed. While
+        /// `built(_:)` compiles, this compiles its own and keeps it to itself: the queue's
+        /// keeps its result.
         func get(_ device: MTLDevice) throws -> FlockPipelines {
             let key = device.registryID
-            if case .built(let cached) = lock.withLock({ byDevice[key] }) { return cached }
-            let built = try make(device)
+            if case .built(let cached) = lock.withLock({ byDevice[key] }), cached.steers.isComplete
+            {
+                return cached
+            }
+            let built = try whole(device)
             return lock.withLock {
                 switch byDevice[key] {
-                case .built(let existing): return existing
+                case .built(let existing) where existing.steers.isComplete: return existing
                 case .building: return built
-                case nil:
+                case .built, nil:
                     byDevice[key] = .built(built)
                     return built
                 }
@@ -129,16 +132,20 @@ final class FlockPipelines: @unchecked Sendable {
         }
     }
 
-    private static let cache = Cache(make: FlockPipelines.init(device:))
+    private static let cache = Cache(
+        make: { try FlockPipelines(device: $0, steers: .alongside(FlockSteerPipelines.compiler)) },
+        whole: { try FlockPipelines(device: $0) })
 
-    /// Returns the compiled pipelines for `device`, compiling once per device registry ID, on
-    /// the caller's thread: for tests and tools. The window takes `built(for:)`'s.
+    /// Returns the compiled pipelines for `device`, every steer kernel among them, compiling
+    /// once per device registry ID, on the caller's thread: for tests and tools. The window
+    /// takes `built(for:)`'s.
     static func forDevice(_ device: MTLDevice) throws -> FlockPipelines {
         try cache.get(device)
     }
 
     /// The compiled pipelines for `device`, compiled on a queue if no one has, so the main
-    /// actor never waits on the 58 compiles (the 2015 MacBook Pro's take 33 s).
+    /// actor never waits on the 58 compiles (the 2015 MacBook Pro's take 33 s). They come
+    /// with the plain steer kernel, and the other fifteen compile alongside (ADR 0284).
     static func built(for device: MTLDevice) async throws -> FlockPipelines {
         try await cache.built(device)
     }
@@ -149,8 +156,18 @@ final class FlockPipelines: @unchecked Sendable {
         return "line tiles couldn't be made: lines drawn singly"
     }
 
-    /// Compiles the pipelines for `device`; `forDevice` keeps one set a device.
-    init(device: MTLDevice) throws {
+    /// How the steer kernels other than the plain one are compiled (ADR 0284).
+    enum SteerStage {
+        /// Before the init returns, one after another; one that fails throws.
+        case now
+        /// Alongside, by the `Compile` made for the device and the library, started once
+        /// the init's own compiles are done.
+        case alongside(@Sendable (MTLDevice, MTLLibrary) -> FlockSteerPipelines.Compile)
+    }
+
+    /// Compiles the pipelines for `device`, the steer kernels as `stage` says; `forDevice`
+    /// keeps one set a device.
+    init(device: MTLDevice, steers stage: SteerStage = .now) throws {
         let options = Self.compileOptions(accents: false)
         let library: MTLLibrary
         var compiledTiles = false
@@ -192,35 +209,12 @@ final class FlockPipelines: @unchecked Sendable {
         (drawPipeline, spritePipeline, tonePipeline) = try Self.lit(in: library, device: device)
         fadePipeline = try Self.fade(in: library, device: device)
         trailPipeline = try pipeline("trailVertex", "trailFragment", blend: .one)
-        var mingleSteerPipelines: [ObjectIdentifier: MTLComputePipelineState] = [:]
-        // Each variant and its mingle twin, compiled together here, so a mingle's start
-        // never waits on one.
-        func steer(
-            shapes: Bool, music: Bool, field: Bool, places: Bool = true, kind: ShapeKind? = nil
-        ) throws -> MTLComputePipelineState {
-            func made(mingle: Bool) throws -> MTLComputePipelineState {
-                try device.makeComputePipelineState(
-                    function: library.makeFunction(
-                        name: "steerParticles",
-                        constantValues: Self.steerConstants(
-                            shapes: shapes, music: music, field: field, places: places,
-                            kind: kind, mingle: mingle)))
-            }
-            let plain = try made(mingle: false)
-            mingleSteerPipelines[ObjectIdentifier(plain)] = try made(mingle: true)
-            return plain
+        func steer(_ kernel: SteerKernel) throws -> MTLComputePipelineState {
+            try device.makeComputePipelineState(
+                function: library.makeFunction(
+                    name: Self.steerName, constantValues: Self.steerConstants(kernel)))
         }
-        steerPipeline = try steer(shapes: false, music: false, field: false)
-        shapeSteerPipeline = try steer(shapes: true, music: false, field: false)
-        musicSteerPipeline = try steer(shapes: true, music: true, field: false)
-        fieldSteerPipeline = try steer(shapes: true, music: false, field: true)
-        musicFieldSteerPipeline = try steer(shapes: true, music: true, field: true)
-        fieldOnlySteerPipeline = try steer(shapes: true, music: false, field: true, places: false)
-        helixSteerPipeline = try steer(
-            shapes: true, music: false, field: true, places: false, kind: .helix)
-        sphereSteerPipeline = try steer(
-            shapes: true, music: false, field: true, places: false, kind: .sphere)
-        self.mingleSteerPipelines = mingleSteerPipelines
+        steerPipeline = try steer(SteerKernel(.plain))
         gradientPipeline = try device.makeComputePipelineState(
             function: try function("gradientField"))
         countPipeline = try device.makeComputePipelineState(
@@ -248,6 +242,19 @@ final class FlockPipelines: @unchecked Sendable {
         self.particleTiles = particleTiles
         self.trailTiles = trailTiles
         self.tileProblem = tileProblem
+        switch stage {
+        case .now:
+            var made: [SteerKernel: MTLComputePipelineState] = [:]
+            for kernel in SteerKernel.ordered where kernel != SteerKernel(.plain) {
+                made[kernel] = try steer(kernel)
+            }
+            let compiled = made
+            steers = FlockSteerPipelines(plain: steerPipeline) { kernel, done in
+                done(.success(compiled[kernel]!))
+            }
+        case .alongside(let compiler):
+            steers = FlockSteerPipelines(plain: steerPipeline, compile: compiler(device, library))
+        }
         accents = FlockAccentPipelines(
             device: device, source: compiledTiles ? FlockShaders.tileSource : FlockShaders.source,
             tiles: particleTiles != nil)
@@ -336,66 +343,57 @@ final class FlockPipelines: @unchecked Sendable {
         }
         return values
     }
-    /// Whether each kind, by its raw value, is drawn as a field (`ShapeKind.organicField`).
-    private static let fieldKinds = ShapeKind.allCases.map(\.organicField)
 
-    /// Whether the uniforms' `kind` is drawn as a field, taken to the nearest kind as the
-    /// kernel's `organicHasField(uint(kind + 0.5))` does; a kind out of range, or not a number,
-    /// isn't.
-    private static func isField(_ kind: Float) -> Bool {
-        guard kind >= 0, kind + 0.5 < Float(fieldKinds.count) else { return false }
-        return fieldKinds[Int(kind + 0.5)]
+    /// The steer kernel's function, which every `SteerKernel` specializes.
+    static let steerName = "steerParticles"
+
+    /// The function constants of `kernel`'s variant.
+    static func steerConstants(_ kernel: SteerKernel) -> MTLFunctionConstantValues {
+        let (shapes, music, field, places, kind): (Bool, Bool, Bool, Bool, ShapeKind?) =
+            switch kernel.variant {
+            case .plain: (false, false, false, true, nil)
+            case .shapes: (true, false, false, true, nil)
+            case .music: (true, true, false, true, nil)
+            case .field: (true, false, true, true, nil)
+            case .musicField: (true, true, true, true, nil)
+            case .fieldOnly: (true, false, true, false, nil)
+            case .helix: (true, false, true, false, .helix)
+            case .sphere: (true, false, true, false, .sphere)
+            }
+        return steerConstants(
+            shapes: shapes, music: music, field: field, places: places, kind: kind,
+            mingle: kernel.mingle)
     }
 
-    /// Whether the uniforms' `kind` is a field form other than `form`. The helix and the
-    /// sphere have kernels of their own: the galaxy's and the torus's guides compiled alone
-    /// round a step's velocities up to 7e-7 and 1e-5 from the fields' kernel's.
-    private static func isField(_ kind: Float, other form: ShapeKind) -> Bool {
-        isField(kind) && Int(kind + 0.5) != form.rawValue
+    /// The steer kernel for the uniforms `u`, `SteerKernel.variant`'s for its shapes and the
+    /// field forms' prominence, or nil while it compiles or if it didn't (ADR 0284). While a
+    /// mingle runs, that one's twin with the mingle's code: the director starts a mingle at its
+    /// share 0 and ends it at 1, where it changes nothing, so the switch is invisible.
+    func steer(for u: FlockUniforms) -> MTLComputePipelineState? {
+        let variant = SteerKernel.variant(
+            kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
+            field: u.organicA.x > 0)
+        return steers.pipeline(SteerKernel(variant, mingle: u.mingle.y > 0))
     }
 
-    /// Whether a slot of kind `kind` at weight `weight` holds a shape of places, with the
-    /// fields' code running: a kind up that is neither a field nor none, whose places
-    /// `shapeDelta` has nothing for. A slot at weight 0 gives every particle a share of 0.
-    private static func holdsPlaces(_ kind: Float, weight: Float) -> Bool {
-        weight > 0 && !isField(kind) && !(kind > -0.5 && kind < 0.5)
+    /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps
+    /// as if no shape were up: the director picks only what is ready, so only a look the
+    /// panel fixes asks for one still compiling.
+    func steerOrPlain(for u: FlockUniforms) -> MTLComputePipelineState {
+        steer(for: u) ?? steerPipeline
     }
 
-    /// The steer kernel for the uniforms `u`: with no shape up, the one without the shape
-    /// library's code, whose registers would cost every particle; with an audio-reactive kind
-    /// in either slot, the one with theirs; with a field form in either slot and the
-    /// treatment's prominence over 0, as `shapeHold` reads them, the one with the fields';
-    /// and with fields and no shape of places up, the one with the fields' code alone, or with
-    /// no field form but the helix up, the helix's, or but the sphere, the sphere's. While a mingle runs, that one's twin with
-    /// the mingle's code: the director starts a mingle at its share 0 and ends it at 1, where
-    /// it changes nothing, so the switch is invisible.
-    func steer(for u: FlockUniforms) -> MTLComputePipelineState {
-        let plain = plainSteer(for: u)
-        guard u.mingle.y > 0 else { return plain }
-        guard let twin = mingleSteerPipelines[ObjectIdentifier(plain)] else {
-            preconditionFailure("a steer kernel with no mingle twin")
-        }
-        return twin
+    /// Each variant's kernel without a mingle's code, for the tests that hold one to another;
+    /// nil while it compiles.
+    var shapeSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.shapes)) }
+    var musicSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.music)) }
+    var fieldSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.field)) }
+    var musicFieldSteerPipeline: MTLComputePipelineState? {
+        steers.pipeline(SteerKernel(.musicField))
     }
-
-    /// The steer kernel for `u` without a mingle's code.
-    private func plainSteer(for u: FlockUniforms) -> MTLComputePipelineState {
-        guard u.shapeWeights.x > 0 || u.shapeWeights.y > 0 else { return steerPipeline }
-        let music = Float(ShapeKind.cymatics.rawValue) - 0.5
-        let field =
-            u.organicA.x > 0 && (Self.isField(u.shapeKinds.x) || Self.isField(u.shapeKinds.z))
-        if u.shapeKinds.x > music || u.shapeKinds.z > music {
-            return field ? musicFieldSteerPipeline : musicSteerPipeline
-        }
-        guard field else { return shapeSteerPipeline }
-        let places =
-            Self.holdsPlaces(u.shapeKinds.x, weight: u.shapeWeights.x)
-            || Self.holdsPlaces(u.shapeKinds.z, weight: u.shapeWeights.y)
-        guard !places else { return fieldSteerPipeline }
-        func alone(_ form: ShapeKind) -> Bool {
-            !Self.isField(u.shapeKinds.x, other: form) && !Self.isField(u.shapeKinds.z, other: form)
-        }
-        if alone(.helix) { return helixSteerPipeline }
-        return alone(.sphere) ? sphereSteerPipeline : fieldOnlySteerPipeline
+    var fieldOnlySteerPipeline: MTLComputePipelineState? {
+        steers.pipeline(SteerKernel(.fieldOnly))
     }
+    var helixSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.helix)) }
+    var sphereSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.sphere)) }
 }
