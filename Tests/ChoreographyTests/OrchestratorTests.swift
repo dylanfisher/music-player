@@ -77,11 +77,11 @@ import Testing
     /// The color values the panel adds (ADR 0258) are the director's to move: more heat and
     /// overlap turned to color in hard music, more depth hue and trail cooling in calm.
     /// Steps an orchestrator over `seconds` of music of `calm` and `hardness`, no section and
-    /// moderate drive, in steps of `dt`, and gives each value's least and most over its panel
+    /// moderate drive, at Drift Depth `depth`, in steps of `dt`, and gives each value's least and most over its panel
     /// value, from `settled` seconds in.
     static func factors(
         calm: Float, hardness: Float, seconds: Float = 900, settled: Float = 0,
-        dt: Float = 1 / 30
+        dt: Float = 1 / 30, depth: Float = 1
     ) -> [Tune: (Float, Float)] {
         var orchestrator = ParameterOrchestrator(seed: 5)
         let base = TuningValues()
@@ -91,7 +91,7 @@ import Testing
             let values = orchestrator.step(
                 base: base,
                 moment: ParameterOrchestrator.Moment(
-                    dt: dt, driftRate: 1, fade: 1, depth: 1, calm: calm, hardness: hardness,
+                    dt: dt, driftRate: 1, fade: 1, depth: depth, calm: calm, hardness: hardness,
                     drive: 0.5, isBreakdown: false, build: 0, sectionKind: nil))
             guard Float(index) * dt >= settled else { continue }
             for spec in ParameterOrchestrator.specs where base.float(spec.tune) > 0 {

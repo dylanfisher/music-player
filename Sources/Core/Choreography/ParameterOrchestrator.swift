@@ -245,6 +245,10 @@ struct ParameterOrchestrator {
         var easeSeconds: Float = 6
         /// The least factor of the panel's value, the lifts and the morph included.
         var floor: Float = 0.2
+        /// Whether the character sets the range in full whatever the Drift Depth: the depth
+        /// scales only the wander about the character's centre, the lifts and the morph, so at
+        /// depth 0 the value sits at the centre, not at the panel's value.
+        var fullCharacter = false
 
         /// The range music neither calm nor hard wanders in: about the panel's value, from up
         /// to 15% under it to 20% over, within the calm's and the hard's ranges together.
@@ -522,18 +526,19 @@ struct ParameterOrchestrator {
         // short, its sides changing on the beat or the bar with quick switches and the pulls
         // held whole, on hard music. A build quickens the side change toward its drop, and a
         // breakdown stretches the length. The floors let a hard mingle reach a bar and its
-        // sides a beat.
+        // sides a beat. The character sets these ranges in full; the depth scales the wander.
         Spec(
             tune: .mingleBars, calmFactor: 2...4, hardFactor: 0.125...0.5, breakLift: 0.75,
-            wanderSeconds: 180, floor: 0.1),
+            wanderSeconds: 180, floor: 0.1, fullCharacter: true),
         Spec(
             tune: .mingleChurn, calmFactor: 2...4, hardFactor: 0.25...1, buildLift: -0.6,
-            wanderSeconds: 140, floor: 0.25),
+            wanderSeconds: 140, floor: 0.25, fullCharacter: true),
         Spec(
             tune: .mingleLoose, calmFactor: 0.5...1.2, hardFactor: 0...0.25, wanderSeconds: 160,
-            floor: 0),
+            floor: 0, fullCharacter: true),
         Spec(
-            tune: .mingleEdge, calmFactor: 1.5...2.5, hardFactor: 0.3...0.7, wanderSeconds: 150),
+            tune: .mingleEdge, calmFactor: 1.5...2.5, hardFactor: 0.3...0.7, wanderSeconds: 150,
+            fullCharacter: true),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
@@ -643,7 +648,17 @@ struct ParameterOrchestrator {
                 let shifted =
                     baseVal * totalFactor
                     + spec.spanShift * span * (0.5 + 0.5 * wander + 0.25 * sectionWave)
-                let desired = baseVal + (shifted - baseVal) * activeScale
+                let desired: Float
+                if spec.fullCharacter {
+                    let centre = (lowFactor + highFactor) / 2
+                    let moved =
+                        rawFactor - centre + sectionLift + Self.morphSpread * macroMorph * 0.4
+                    let depth = min(max(moment.depth, 0), 1)
+                    let factor = max(centre + moved * depth, spec.floor)
+                    desired = baseVal + (baseVal * factor - baseVal) * moment.fade
+                } else {
+                    desired = baseVal + (shifted - baseVal) * activeScale
+                }
                 target = min(max(desired, lower), upper)
             }
 

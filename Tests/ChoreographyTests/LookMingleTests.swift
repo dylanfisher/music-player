@@ -401,28 +401,39 @@ import simd
 
     // MARK: The director sets the values
 
-    /// The mingle's four values each wander in their character's range, as factors of the
-    /// panel's value: calm music's length 16 to 32 bars at the panel's 8 and its side change
-    /// 4 to 8 bars, neutral music's about the panel's, hard music's length 1 to 4 bars and its
-    /// side change half a bar to 2 (a particle changes side twice in it: on the beat to on the
-    /// bar), with little loosening and quick switches. The morph adds up to 0.08 either way.
-    /// Fails with any of the four rows out of `ParameterOrchestrator.specs`, or a row's calm
-    /// and hard ranges swapped.
-    @Test func theValuesRangesFollowTheCharacter() {
-        let calm = OrchestratorTests.factors(
-            calm: 1, hardness: 0, seconds: 400, settled: 40, dt: 0.25)
-        let neutral = OrchestratorTests.factors(
-            calm: 0, hardness: 0, seconds: 400, settled: 40, dt: 0.25)
-        let hard = OrchestratorTests.factors(
-            calm: 0, hardness: 1, seconds: 400, settled: 40, dt: 0.25)
-        let expected: [(Tune, ClosedRange<Float>, ClosedRange<Float>, ClosedRange<Float>)] = [
-            (.mingleBars, 1.92...4.08, 0.77...1.28, 0.1...0.58),
-            (.mingleChurn, 1.92...4.08, 0.77...1.28, 0.25...1.08),
-            (.mingleLoose, 0.42...1.28, 0.77...1.28, 0...0.33),
-            (.mingleEdge, 1.42...2.58, 0.77...1.28, 0.22...0.78),
+    /// The mingle's four values each sit in their character's range, as factors of the
+    /// panel's value, whatever the Drift Depth: calm music's length 16 to 32 bars at the
+    /// panel's 8 and its side change 4 to 8 bars, neutral music's about the panel's, hard
+    /// music's length 1 to 4 bars and its side change half a bar to 2 (a particle changes side
+    /// twice in it: on the beat to on the bar), with little loosening and quick switches. The
+    /// depth scales only the wander about the character's centre, the morph's 0.08 included:
+    /// at 0 each sits at its centre, at 1 it wanders over most of its range. Another row at
+    /// depth 0 stays at the panel's value, as before. Fails with any of the four rows out of
+    /// `ParameterOrchestrator.specs`, a row's calm and hard ranges swapped, or the depth
+    /// scaling the character's offset again (`centre + moved * depth` to `1 + (centre - 1 +
+    /// moved) * depth`).
+    @Test(arguments: [Float(0), 0.6, 1])
+    func theValuesRangesFollowTheCharacter(depth: Float) {
+        func factors(calm: Float, hardness: Float) -> [Tune: (Float, Float)] {
+            OrchestratorTests.factors(
+                calm: calm, hardness: hardness, seconds: depth == 0 ? 80 : 400, settled: 60,
+                dt: 0.25, depth: depth)
+        }
+        let (calm, neutral, hard) = (
+            factors(calm: 1, hardness: 0), factors(calm: 0, hardness: 0),
+            factors(calm: 0, hardness: 1)
+        )
+        // Each character's centre and the half of its range, the morph's 0.08 included, and
+        // the row's floor.
+        let neutralRange: (Float, Float) = (1.025, 0.255)
+        let expected: [(Tune, (Float, Float), (Float, Float), Float)] = [
+            (.mingleBars, (3, 1.08), (0.3125, 0.2675), 0.1),
+            (.mingleChurn, (3, 1.08), (0.625, 0.455), 0.25),
+            (.mingleLoose, (0.85, 0.43), (0.125, 0.205), 0),
+            (.mingleEdge, (2, 0.58), (0.5, 0.28), 0.2),
         ]
-        for (tune, calmRange, neutralRange, hardRange) in expected {
-            for (name, factors, range) in [
+        for (tune, calmRange, hardRange, floor) in expected {
+            for (name, factors, (centre, half)) in [
                 ("calm", calm, calmRange), ("neutral", neutral, neutralRange),
                 ("hard", hard, hardRange),
             ] {
@@ -430,14 +441,20 @@ import simd
                     Issue.record("\(tune.rawValue) isn't orchestrated")
                     continue
                 }
-                // Within the range, the slider's top cutting it short, and over most of it.
-                let most = min(
-                    range.upperBound, Float(tune.range.upperBound) / Self.base().float(tune))
+                // Within the depth's share of the range, the floor and the slider's top
+                // cutting it short, and over most of it.
+                let top = Float(tune.range.upperBound) / Self.base().float(tune)
+                let least = max(centre - depth * half, floor)
+                let most = min(centre + depth * half, top)
                 #expect(
-                    low >= range.lowerBound - 1e-3 && high <= most + 1e-3
-                        && high - low > 0.5 * (most - range.lowerBound - 0.16),
-                    "\(tune.rawValue) on \(name) music: \(low)...\(high) against \(range)")
+                    low >= least - 1e-2 && high <= most + 1e-2
+                        && high - low >= 0.4 * (most - least - 0.16 * depth),
+                    "\(tune.rawValue), \(name), depth \(depth): \(low)...\(high) in \(least)...\(most)"
+                )
             }
+        }
+        if depth == 0, let (low, high) = neutral[.cohesion] {
+            #expect(abs(low - 1) < 1e-3 && abs(high - 1) < 1e-3, "\(low)...\(high)")
         }
     }
 
