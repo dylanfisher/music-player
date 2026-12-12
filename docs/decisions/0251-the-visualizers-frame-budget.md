@@ -1574,6 +1574,101 @@ round 18's first runs (cells 6.42 → 6.74, helix 6.95 → 7.19), across the dro
 morph moves (30c15e62 to 2ee8d581), which the two kernel commits here don't touch: not
 attributed yet.
 
+### The lane's nineteenth round: the sphere's own kernel (2026-12-12)
+
+**Why a sphere cost twice a knot.** Held under the director over hard music, a sphere's steer
+took 3.5 ms against 2.4 for a torus knot and 1.9 for the plain flock. The sphere is a field
+form (ADR 0276): `organicField` moves every one of the 2M particles, where a knot's places move
+only the Shape Share. A helix held the same way costs the same 3.5. With the shape switched off
+in the steer pass alone, the sphere's steer falls to 2.0 and the knot's to 2.0. The field's
+body, cut short at each stage (one lane run each, 3456×2234, steer ms): the warp 0.04, the
+guide 0.16, the skeleton's peel 0.08, the wells 0.12, the force after them 0.19. With the
+guide's kind fixed at compile time the steer took 0.21 ms less: the fields-only kernel compiles
+the helix's strand loop and the galaxy's and torus's guides beside the sphere's. Without the
+peel, 0.11 less; without `organicLight`, 0.11; without `shapeShade`, 0.01. Those two change the
+picture and were left.
+
+**Kept: a steer kernel with the sphere's guide alone,** as the helix has had since the tenth
+round, picked where the only field form up is the sphere, with its mingle twin: 16 steer
+pipelines, compiled uncached in 3.05 s on the M1 Max (2.68 s for 14). Three runs a side, mean /
+p95 / worst ms, frames over 8.33 of 720 (`plainshape` and `mingle` are the eighteenth round's
+states, a knot then a sphere held, and a mingle between them):
+
+| Row | Before | After |
+|---|---|---|
+| sphere 3456×2234 | 6.04 / 6.66 / 7.09, 0 | 5.79 / 6.43 / 6.88, 0 |
+| sphere 5120×2880 | 7.46 / 7.92 / 8.07, 0 | 7.20 / 7.69 / 7.86, 0 |
+| plainshape 3456×2234 | 7.63 / 8.24 / 8.79, 21 | 7.28 / 7.89 / 8.53, 5 |
+| plainshape 5120×2880 | 8.39 / 9.05 / 9.31, 419 | 8.05 / 8.69 / 8.97, 145 |
+| mingle 3456×2234 | 8.06 / 8.94 / 9.49, 171 | 7.87 / 8.76 / 9.26, 131 |
+| mingle 5120×2880 | 8.57 / 9.21 / 9.49, 475 | 8.41 / 9.07 / 9.37, 426 |
+
+The helix and hard moved within 0.02. Unlike the helix's, the sphere's kernel doesn't step
+bit for bit as the fields-only one: with the other guides' code compiled out, the compiler
+orders the sphere's arithmetic otherwise. One step from the same particles at 4,096 is 3.0e-8
+apart in position, 2.16e-6 in velocity and 4.9e-4 in light, past the shared 1e-6, so the sphere's
+digests differ and every other state's match. The owner judged stills at three moments, before
+and after: the same forms, light and colour, the particles placed apart as a chaotic flock's
+are after 20 s. So the sphere has bounds of its own, and no existing bound moved:
+`theSphereKernelStepsAsTheFieldOnlyOne` holds one step to 1e-7, 5e-6 and 1e-3, about twice the
+figures. `theKernelSwitchIsInvisibleInAFade` now plays its fade into the sphere too, which picks
+the shapes' kernel, the fields' and, with the sphere alone, the sphere's. Its helix case is
+unchanged. The sphere case checks the pick and the jump in the mean change of velocity on every
+frame, as the helix's does. At the sphere kernel's first step, from the same particles, the
+worst particle is 1.03e-4 apart on the M1 Max and 1.4e-6 on the M5 Max, against speeds of
+several units a second, and the mean over the flock 2.9e-8 and 4.2e-9. The bounds are 2e-4 and
+6e-8: the mean says the difference is a few particles, not the flock. Past that step the two
+flocks part as any rounding grows (0.04 at worst 25 frames on), so nothing is checked there but
+the pick and the jump, which is what keeps the switch from showing. The sphere's ratchet rows
+are new: 5.76 and 7.09, p95 6.44 and 7.58, the medians of three record runs.
+
+**The rise at 5120 in burst, cells and helix.** It was not the drop's moves. Two runs at each
+of twelve commits from 5057f1e2 to 810a6148 put the step at 2982bc00, where the director began
+to set a mingle from the music: on a hard track every other phrase's change mingles, so these
+three director-run states over the lane's hard music now run a mingle's kernel for part of the
+timed frames (burst 7.58 → 7.96, cells 6.17 → 6.64, helix 7.09 → 7.68 at 5120, all steer).
+4c2f41df gave back about half. At the tip with Mingle Bars at 0 the rows read as they did
+before (burst 7.65, cells 6.17, helix 7.14 against 7.58, 6.17, 7.13). It is what the director
+draws, not code merely present in a kernel. A ratchet run at the tip that logged the mingle saw
+none in the timed frames, and yet read burst 7.73, cells 6.74 and helix 7.20: a mingle earlier
+in the warm-up had changed the look the director went on to draw. So a row that times a
+director's choice timed whether it happened to mingle.
+
+**Every lane state now runs with Mingle Bars at 0,** so the director over the lane's hard music
+mingles nothing and each row times its own look. Logged every 240 frames over six runs, the
+timed frames hold the same look in every run: helix the helix and cells the cells, which the
+state sets, and burst the director's ribbons and then its sheets. Three record runs moved only
+the rows that came out under the fixture (cells 5.69 / 6.10 and 6.45 / 6.88, shape at 5120 6.36
+/ 6.87, the sphere 5.63 / 6.18 and 6.76 / 7.23). hard, burst, lightning and compress came out
+0.05 to 0.1 over, but so did calm and landscape, which the change can't touch, so those rows
+keep their values. States for the mingle itself, the knot into the sphere and the torus into
+the vortex, were tried and left for the next round: the lane's changes of look by hand didn't
+take as set (the first look stayed the ribbons, and the second came in as a plain change, no
+mingle in the uniforms), so neither timed a mingle.
+
+**Why the same state differs run to run.** The director reads what the GPU counted, its
+occupancy, lit share, contrast, reach and white, in command buffers' completion handlers that
+the harness never waits on. Which frame's counts a step sees depends on when the GPU finished,
+so two runs from the same seed can draw different looks, and with them a mingle or none. That
+is the likely source. It isn't one line in the harness to fix, so it is on the backlog: the
+lane's director fed from recorded counts, or the counts waited on in the harness.
+
+**The macro row** had read 5.02 / 5.45 against 4.85 / 5.30 since the seventeenth round. No
+single commit moved it: at any commit its runs spread 0.1 to 0.2 ms, the splat bimodal by run
+(1.19 against 1.31 ms), and the old record caught a low run. Under that, the steer rose from
+1.65 to 1.79 ms, 0.11 of it at the flock's split (35eb9b0b), the split's code in the plain
+kernel as the seventeenth round found for hard and calm. A function constant for the split was
+weighed and refused: 32 steer pipelines and about 3 s more compiling uncached, for 0.1 ms. The
+row was recorded again upward, with the owner's review, from three record runs' medians: 5.11
+and 5.50, p95 5.61 and 5.99.
+
+This round's figures are from mbp2021, which reports itself as an M1 Max (MacBookPro18,2);
+earlier rounds' "M1 Pro" meant this same machine.
+
+**Not done.** Kernels of their own for the galaxy and the torus, which would gain the same way
+for two pipelines each, and the splat's gather (the backlog's item 5). Next: what makes the
+splat's runs bimodal, which is in every state.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
