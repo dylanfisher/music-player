@@ -259,10 +259,12 @@ final class InputLog: RenderBody, @unchecked Sendable {
                 }, position: { nil }), clock: { 0 })
         loop.follow(follower)
         follower.follow(path: "/a.flac")
-        // Longer than `wait`'s second: the suite's GPU tests run beside it and hold main.
-        let deadline = Date(timeIntervalSinceNow: 10)
-        while loop.sync({ $0.renderer.director.layers.events == nil }) && Date() < deadline {
+        // Counted in turns of main, not seconds: the suite's GPU tests run beside it and hold
+        // main, and a deadline in wall-clock time runs out first.
+        var turns = 0
+        while loop.sync({ $0.renderer.director.layers.events == nil }) && turns < 2000 {
             try await Task.sleep(for: .milliseconds(5))
+            turns += 1
         }
         #expect(loop.sync { $0.renderer.director.layers.events?.events.count } == 2)
     }
