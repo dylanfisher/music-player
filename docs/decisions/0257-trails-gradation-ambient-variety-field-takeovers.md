@@ -246,19 +246,26 @@ The owner, after the per-pixel and per-tile versions: "i do want the hdr accents
 that support hdr, and we'll continue trying to keep the frame under budget in other ways". The
 per-pixel version above lands, for screens with room for it, and costs nothing elsewhere.
 
-- **Only where there is room.** The draw, sprite and tone pipelines and the particles' tile
-  bin and raster take a function constant, `drawAccents`, and `FlockPipelines` makes each
-  twice. With it off every line that reads it compiles away: the share is 0, the vertex
-  outputs have no accent, the fragments write 1 to the alpha as before, the raster declares
-  three planes (12 KB a tile, which `TiledSpriteTests` reads from the pipeline), and the tone
-  pass reads the tiles as a read-only texture and none of the alpha. A frame uses the
+- **Only where there is room.** The accents' code sits behind a preprocessor macro,
+  `DRAW_ACCENTS`, and `FlockPipelines` compiles the shaders twice, without it and with it,
+  one after the other; the draw, sprite and tone pipelines and the particles' tile bin and raster
+  are made from each. Without it the code is the code from before the accents: the share is
+  0, the vertex outputs have no accent, the fragments write 1 to the alpha, the raster
+  declares three planes (12 KB a tile, which `TiledSpriteTests` reads from the pipeline), and
+  the tone pass keeps its old body and its read-only tile texture. Function constants were
+  tried first and refused: the runtime's specialization compiled even the code without the
+  accents differently, so the lane's frames at headroom 1 no longer matched the tip's digests
+  to the bit; with the macro, the burst, takeover, lightning and zoom frames at 2M and 3456
+  wide match them (`VISUALIZER_PERF_PICTURE`, `VISUALIZER_PERF_HEADROOM=1`). A frame uses the
   accents' pipelines only where `FlockRenderer.hasAccentRoom` finds the accents' peak over
   the flock's cap, past a headroom of the knee plus `highlightRoom` plus the margin, about 3.1,
   for the screen's tone pass or a clip's second tone; the second tone picks its own tone
   pipeline. An SDR screen, a screen with HDR off, and an XDR screen at high brightness draw
   with the other pipelines, so on them the frame and its cost are what they were before the
   accents. The 2015 MacBook Pro on macOS 12 never reaches that headroom and runs those whole.
-  Making the five extra pipelines at launch is the price on every Mac.
+  The price on every Mac is at launch: a second compile of the shaders, about 0.9 s on the
+  M5 Max uncached, and five more pipelines. Compiling the two side by side, each waiting on a
+  semaphore, deadlocked the test run when many renderers were made at once, so they run in turn.
 - **No jump at the switch.** In the accents' pipelines the split onto their own curve eases
   in over the first 0.1 of room past the cap (`accentEase`), so where the switch happens both
   pipelines draw the same picture; at no room the accents' tone pass is the old one to the
