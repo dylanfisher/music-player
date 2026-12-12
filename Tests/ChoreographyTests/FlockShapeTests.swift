@@ -552,6 +552,27 @@ import simd
         #expect(!drive.isRetying && last == ["galaxy \(drive.variant(of: .galaxy)!)": 1])
     }
 
+    /// After a retie a change of look interrupted, the incoming shape becomes whole over about
+    /// a second, not in under half of one.
+    @Test func theIncomingShapeRisesOverASecond() {
+        var drive = ShapeDrive(seed: 5)
+        var moment = ShapeDrive.Moment(dt: 1.0 / 60, formation: .torusKnot)
+        _ = drive.advance(moment, look: ShapeMix(.torusKnot))
+        moment.phraseDownbeat = true
+        _ = drive.advance(moment, look: ShapeMix(.torusKnot))
+        (moment.phraseDownbeat, moment.formation) = (false, .galaxy)
+        let galaxy = ShapeMix(.galaxy, variant: 3)
+        let weights = (0..<180).map { _ in
+            Self.weights(drive.advance(moment, look: galaxy).mix).filter {
+                $0.key.hasPrefix("galaxy")
+            }
+            .values.reduce(0, +)
+        }
+        let first = weights.firstIndex { $0 > 0 }!
+        #expect(abs(weights[first + 30] - 0.5) < 0.05, "\(weights[first + 30]) at 0.5 s")
+        #expect(weights[first + 54] < 1 && weights[first + 62] == 1)
+    }
+
     /// The spin wraps where the Möbius strip, which turns by half of it, is back where it
     /// started, so no particle's place jumps across the strip.
     @Test func theMobiusStripNeverJumpsAtTheSpinsWrap() {

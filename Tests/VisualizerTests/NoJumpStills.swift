@@ -153,4 +153,32 @@ struct NoJumpStills {
             stills.map { ($0.label, $0.pixels) }, name: "third-shape",
             title: "Helix to torus knot, then galaxy half a bar on: frames \(at - 3) to \(at + 2)")
     }
+
+    /// A torus knot's first retie after 4 s, interrupted by a change to a galaxy from the
+    /// panel: the galaxy waits for the retie to finish, then rises (`ShapeDrive.riseRate`).
+    /// Sixteen frames 0.1 s apart from the galaxy's first frame with weight.
+    @Test func aShapeArrivingAfterARetie() throws {
+        let knot = Float(ShapeKind.torusKnot.rawValue)
+        var (switched, first): (Int?, Int?) = (nil, nil)
+        var full: Float = 1
+        var stills: [(label: String, pixels: [Float])] = []
+        try Self.render(.torusKnot, frames: 1800) { index, step, renderer, pixels in
+            let now = Self.weights(step)
+            if switched == nil, index > 240, step.shapeKinds.x == knot, step.shapeKinds.z == knot {
+                (switched, full) = (index, step.shapeWeights.x + step.shapeWeights.y)
+                Self.fix(renderer, .galaxy)
+            }
+            if switched != nil, first == nil, now[.galaxy] != nil { first = index }
+            guard let first, (index - first) % 6 == 0, index - first <= 90 else { return }
+            let seconds = Double(index - first) / OrganicStills.fps
+            stills.append(
+                (String(format: "%.1f s %@", seconds, Self.describe(now, full: full)), try pixels())
+            )
+        }
+        let at = try #require(first, "no retie was interrupted")
+        print("NoJumpStills: retie interrupted at frame \(switched!), galaxy from frame \(at)")
+        try Self.write(
+            stills, name: "arriving",
+            title: "Torus knot retie interrupted by a galaxy: from frame \(at), every 0.1 s")
+    }
 }

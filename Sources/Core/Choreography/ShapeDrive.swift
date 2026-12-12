@@ -76,10 +76,10 @@ package struct ShapeDrive {
     static let fadeBeats: Float = 2
     package static let fadeSeconds: Float = 1
     /// A retie a change of look interrupts finishes in this long at most, and the incoming
-    /// shape then rises at most this much a second, so no weight moves 0.05 in a frame at 60
-    /// fps.
+    /// shape then rises at most this much a second, whole over a second, so it arrives at the
+    /// pace of a change of look and no weight moves 0.05 in a frame at 60 fps.
     static let finishSeconds: Float = 0.8
-    static let riseRate: Float = 2.4
+    static let riseRate: Float = 1
     /// The spin's rate at rest and the mids' addition, in radians a second, and the share of it
     /// a Möbius strip keeps. Past about 0.8 radians a second a galaxy's rim outruns the
     /// flock's top speed and smears (99u's Legibility), so the loudest mids stop there.

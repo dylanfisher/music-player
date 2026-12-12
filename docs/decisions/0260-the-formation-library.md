@@ -121,8 +121,10 @@ strength is Formation Pull, which the director already moves.
   map, a burst or a hand-picked look. The retie then finishes within 0.8 s
   (`finishSeconds`), and until it has, the incoming shape weighs nothing: the shader has two
   slots, and the three entries would otherwise drop the weakest at once (a step of 0.17 in a
-  frame was measured). After it the incoming shape's weight rises at most 2.4 a second
-  (`riseRate`) to the look's, so no weight moves 0.05 in a frame at 60 fps.
+  frame was measured). After it the incoming shape's weight rises at most 1 a second
+  (`riseRate`) to the look's, so it becomes whole over about a second and no weight moves 0.05
+  in a frame at 60 fps (amended 2026-12-12: at 2.4 a second it became whole in 0.42 s, quicker
+  than any change of look, rule 4).
 - `startTrack` reseeds the draws and nothing else, since a shape still showing would jump: the
   phase, spin, twist and their rates ease on, a retie finishes, and a shape showing keeps its
   variant. A shape's next look draws from the new seed once it has gone from the picture (a
