@@ -551,7 +551,10 @@ Decided up front, each recorded in its part's ADR:
   is a snap to a ball and a ringing star by beat 4); the lane's mingle round (ADR 0281: a
   shape to shape mingle 8.3 to 8.07 ms mean at 3456 wide, 58 of 960 frames over). The soak
   suites are green on `mbp2021` at 4c2f41df.
-- **Shelved: HDR accents (99t6).** Three versions were built on branch
+- **HDR accents (99t6): wanted, being landed.** On 2026-12-12 the owner asked for the per-pixel
+  version on displays that support HDR, the frame time to be won back elsewhere. A builder is
+  bringing it onto the tip, free on SDR displays and macOS 12. What follows is its history.
+- **Shelved before that: HDR accents (99t6).** Three versions were built on branch
   `worktree-agent-a9508b7d112af427f` and none landed. The plan's design gave the room to the
   tone pass's orbs, which are a diagnostic and off by default; the accents the owner sees are
   the particles' own light. Carried per pixel in the scene's alpha, it reads well (a drop
@@ -712,6 +715,14 @@ Decided up front, each recorded in its part's ADR:
   on 2026-12-12 the mingle's first commit landed with a soak test it broke, found after landing
   and bisected there for 35 minutes. Every other slice's soak runs on `mbp2021` after it lands,
   blocking nothing, and a red one is decided at once. One slice per builder; review rounds per slice are counted.
+  On 2026-12-12 the owner approved two loosenings. A director test that pinned one seed to
+  assert what the director picks becomes a share test: the claim holds on a stated share of
+  many seeds, so a change in picks does not break it. Performance no longer holds a feature
+  slice: the lane measures it, the ratchet's tolerance widens to 0.2 ms, and the savings are
+  collected in the performance passes. Exact-match requirements stay. The orchestrator also
+  gives a visual slice one round of stills (an effect that does not read lands at its default
+  or is dropped), has reviews fix only crashes, bad state and wrong results, and asks the owner
+  to look at the running app at each part's end.
 - **Reduce Motion:** the visualizer does not read it and will not (the owner, on 2026-12-11:
   motion is the whole point of the visualizer). It is not a gap to close.
 - **The owner's fourteenth note** (from testing the build; word for word in
