@@ -55,7 +55,9 @@ final class CorpusRender {
     /// Stops a run whose memory grows past the bound; its samples go to the run's log.
     let memory: MemoryGuard
     let target: MTLTexture
-    /// The HDR picture of a frame `hdr` names, drawn by the same tone pass at HLG's headroom.
+    /// The headroom `hdrTarget` is drawn at: HLG's for a clip, a screen's for an HDR still.
+    var hdrHeadroom = ClipShaders.hlgHeadroom
+    /// The HDR picture of a frame `hdr` names, drawn by the same tone pass at `hdrHeadroom`.
     private(set) lazy var hdrTarget: MTLTexture? = try? renderer.makeTarget(  // nil: no HDR clip
         width: target.width, height: target.height)
     private var gridBuffers: [MTLBuffer] = []
@@ -157,7 +159,7 @@ final class CorpusRender {
                         let read = renderer.makeCommandBuffer()
                     else { throw CorpusError.badRender("no command buffer") }
                     renderer.secondTone =
-                        hdr(frame) ? hdrTarget.map { ($0, ClipShaders.hlgHeadroom) } : nil
+                        hdr(frame) ? hdrTarget.map { ($0, hdrHeadroom) } : nil
                     renderer.encodeFrame(
                         into: target, features: heard, dt: Float(dt), headroom: 1, on: draw)
                     renderer.secondTone = nil
