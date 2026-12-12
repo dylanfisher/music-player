@@ -230,9 +230,11 @@ import Testing
         var formation: Formation { look.formation }
         var progress: Float
         var macro: Float
-        /// The burst and the bar accent's shock this step.
+        /// The burst and the bar accent's shock this step, and whether the burst starts its
+        /// shock in the flock.
         var burst: Float
         var shock: Float
+        var burstShock = true
         /// The camera's distance before its floor, and after it as the renderer floors it, for
         /// a flock whose reach is `reach`, `reach(macro:)`, counted as the renderer counts it.
         var distance: Float
@@ -319,6 +321,7 @@ import Testing
                         distance: distance, floored: floored, reach: reach, outside: outside,
                         fieldOfView: direction.fieldOfView, held: direction.macro,
                         compression: direction.compression))
+                frames[frames.count - 1].burstShock = direction.burstShock
             }
             if !frames.isEmpty { return (frames, seed, director, 10 - lead + Double(steps) / fps) }
         }
@@ -590,6 +593,89 @@ import Testing
         let held = DropMoves.Moment(size: 1, formation: .field, fieldActive: true)
         let picks = (0..<6).map { moves.pick(for: drop($0), at: held) }
         #expect(picks.allSatisfy { $0 == .cut }, "\(picks)")
+    }
+
+    /// The shockwave weighs as the shatter, held off where a held shape can't run; the morph
+    /// as the cut, half out of a look already dense, but none under a field takeover.
+    @Test func theMorphAndTheShockwaveWeighAsTheirKin() {
+        let spread = DropMoves.Moment(size: 1, formation: .field, fieldActive: false)
+        var dense = spread
+        dense.formation = .torusKnot
+        for moment in [spread, dense] {
+            #expect(DropMoves.weight(.morph, moment) == DropMoves.weight(.cut, moment))
+            #expect(DropMoves.weight(.shockwave, moment) == 1)
+        }
+        #expect(DropMoves.weight(.morph, dense) == DropMoves.cutFromDense)
+        var held = spread
+        for gate in 0..<3 {
+            (held.fieldActive, held.dropSoon, held.gathering) = (gate == 0, gate == 1, gate == 2)
+            #expect(DropMoves.weight(.shockwave, held) == 0, "\(gate)")
+            #expect(DropMoves.weight(.morph, held) == (gate == 0 ? 0 : 1), "\(gate)")
+        }
+    }
+
+    /// A morph eases the look over a beat, not on the drop's frame, to a dense form, over the
+    /// first five seeds that morph: no takeover, no held shape, the camera outside, and the
+    /// look's shapes given way through its beat and back the beat after.
+    @Test func aMorphEasesOverABeatToADenseForm() throws {
+        var after: UInt32 = 0
+        for _ in 0..<5 {
+            let played = try Self.seeded(.morph, after: after, beats: 3)
+            after = played.seed
+            let frames = played.frames
+            let landed = try #require(frames.first { $0.since >= Self.beat + 0.1 })
+            #expect(DropMoves.dense.contains(landed.formation), "\(played.seed): \(landed.look)")
+            #expect(landed.progress == 1)
+            let easing = frames.filter { $0.since > 0.1 && $0.since < 0.8 * Self.beat }
+            #expect(!easing.isEmpty && easing.allSatisfy { $0.progress < 1 }, "\(played.seed)")
+            #expect(
+                frames.allSatisfy {
+                    $0.takeover == 0 && $0.macro == 0 && $0.look.camera != .inside
+                })
+        }
+        var director = DirectorPhraseTests.director(Self.map(before: .breakdown), at: 5)
+        let direction = director.step(
+            features: DirectorTests.hard(5), occupancy: nil, dt: 0.05, base: TuningValues(),
+            position: 5)
+        (director.dropMoves.morphLeft, director.dropMoves.giving) = (1, 1)
+        func given(after beats: Float) -> Float {
+            var stepped = direction
+            stepped.look.shape.shapes = ShapeMix(.torusKnot)
+            director.stepDropMove(
+                &stepped, base: TuningValues(), dt: beats * Float(Self.beat),
+                beat: Float(Self.beat))
+            return stepped.look.shape.shapes.weights.sum()
+        }
+        #expect(given(after: 0.5) < 0.01)
+        #expect(given(after: 0.6) < 0.01)
+        _ = given(after: 1)
+        #expect(given(after: 0.05) > 0.5, "back the beat after")
+    }
+
+    /// A shockwave's ball snaps shut within half a beat, its front a fifth of the way at half
+    /// a beat and two fifths at a beat, snapped, the mass framed through the floor; it holds
+    /// to six beats and lets go. Its drop's burst starts no shock in the flock: the front is
+    /// its one shock. A compression's drop starts its burst's.
+    @Test func aShockwavesFrontIsTheDropsOneShock() throws {
+        let frames = try Self.played(.shockwave, lead: 1, beats: 7)
+        let first = try #require(frames.first)
+        #expect(first.burst > 0 && !first.burstShock, "\(first.burst)")
+        #expect(frames.dropFirst().allSatisfy { $0.burstShock })
+        let held = frames.filter { $0.since >= 0.5 * Self.beat && $0.since < 5.8 * Self.beat }
+        try #require(!held.isEmpty)
+        for frame in held {
+            #expect(frame.held.kind == .shockwave && frame.held.weight > 0.9, "\(frame.held)")
+            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+        }
+        let travel = Double(MacroEvents.shockwaveTravelBeats) * Self.beat
+        for frame in held where frame.since < travel {
+            #expect(abs(Double(frame.held.divide) - frame.since / travel) < 0.05)
+            #expect(frame.held.snap == 1 && (0...1).contains(frame.held.daughters))
+        }
+        let after = frames.filter { $0.since >= 6 * Self.beat + 0.4 }
+        #expect(!after.isEmpty && after.allSatisfy { $0.held.weight < 0.05 })
+        let compressed = try #require(try Self.played(.compress).first)
+        #expect(compressed.burst > 0 && compressed.burstShock)
     }
 
     /// The zoom weighs half a cut's out of a spread look: the rare move.

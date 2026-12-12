@@ -115,6 +115,63 @@ extension TuningValues {
         #expect(species.swarmGrid.holdsSpecies && !species.swarmGrid.holdsWaves)
     }
 
+    /// A drop's shockwave and morph reach the uniforms through the renderer's director, on a
+    /// generated map's drop at 10 s: the shockwave's ball snapped, its front travelling, its
+    /// point drawn, and no burst scatter, where a compression's drop scatters the flock; the
+    /// morph's look shapes given way through its beat, its dense form back on two beats later.
+    @MainActor @Test(arguments: [DropMove.shockwave, .morph, .compress])
+    func aDropsMoveReachesTheUniforms(_ move: DropMove) throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.trackSeed = 1
+        renderer.songMap = SongStripViewTests.map(drops: [10])
+        var drop: Double?
+        var frames: [(since: Double, made: FlockUniforms, scatter: Float)] = []
+        for index in 0..<(6 * 60) {
+            let time = 7 + Double(index) / 60
+            let kick = Float(exp(-time.truncatingRemainder(dividingBy: 0.5) / 0.1))
+            renderer.songPosition = SongPosition(seconds: time, seeks: 0)
+            let made = renderer.makeUniforms(
+                LiveFeatures(
+                    bands: SIMD16(repeating: 0.8), level: 0.9, onsets: SIMD3(kick, 0.5 * kick, 0.3),
+                    isTapped: true),
+                dt: Self.dt, headroom: 1, width: 64, height: 64)
+            // The renderer makes its director on its first directed frame.
+            renderer.director.dropMoves.forced = move
+            if drop == nil, (renderer.direction?.burst ?? 0) > 0 { drop = time }
+            if let drop { frames.append((time - drop, made, renderer.events.scatter)) }
+        }
+        try #require(drop != nil && renderer.director.dropMoves.last == move)
+        let beat = Double(renderer.director.clock.beatSeconds)
+        func at(_ beats: Double) throws -> FlockUniforms {
+            try #require(frames.first { $0.since >= beats * beat }).made
+        }
+        switch move {
+        case .shockwave:
+            #expect(frames.allSatisfy { $0.scatter == 0 }, "\(frames.map(\.scatter).max()!)")
+            let half = try at(0.5)
+            let one = try at(1)
+            #expect(half.macro.x > 0.9 && half.macro.y == 6 && half.macroAt.w == 1, "\(half.macro)")
+            #expect(
+                abs(one.macro.z - 0.4) < 0.05 && (0...1).contains(one.macroAt.x), "\(one.macro)")
+        case .morph:
+            let easing = frames.filter { $0.since > 0.1 * beat && $0.since < 0.9 * beat }
+            #expect(
+                !easing.isEmpty
+                    && easing.allSatisfy {
+                        $0.made.shapeWeights.x == 0 && $0.made.shapeWeights.y == 0
+                            && $0.made.organicA.x == 0
+                    })
+            let landed = try at(3)
+            let formation = renderer.director.looks.look.formation
+            #expect(DropMoves.dense.contains(formation), "\(formation)")
+            #expect(
+                landed.shapeWeights.x + landed.shapeWeights.y > 0 || formation == .cells,
+                "\(formation): \(landed.shapeWeights)")
+        default:
+            #expect(frames.first!.scatter > 0)
+        }
+    }
+
     @Test func theUniformsCarryThePanelTimesTheFramesAndNothingAtZero() throws {
         let renderer = try renderer {
             $0[.swarmJitter] = 1

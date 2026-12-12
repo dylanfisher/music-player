@@ -399,6 +399,27 @@ struct SwarmHarness {
             #expect(held == count, "\(held) of \(count) in a band")
             // A band's thickness reaches a little past the ball at its top and bottom.
             #expect(reach <= 1.25 * radius, "\(reach)")
+        case .shockwave:
+            // With its front not started, the ball; with it at 1.5 radii from its point on the
+            // surface, every particle ahead of it (past 1.5 radii, the ripple's most) is where
+            // the ball has it, and most well behind it have moved, none far past the ball.
+            #expect(reach <= radius + 1e-4, "\(reach)")
+            uniforms.macro.z = 0.375
+            uniforms.macroAt.x = 0.25
+            let moved = try harness.vectors(count, kernel: "probeMacro") { encoder, out in
+                encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(out, offset: 0, index: 1)
+            }.map { SIMD3($0.x, $0.y, $0.z) }
+            let point = radius * SIMD3<Float>(0, 0.35, 1)
+            let far = targets.map { simd_length($0 - point) / radius }
+            let shifted = zip(targets, moved).map { simd_length($1 - $0) > 1e-4 }
+            let ahead = far.indices.filter { far[$0] > 1.5 }
+            let behind = far.indices.filter { far[$0] < 1.3 }
+            #expect(!ahead.isEmpty && ahead.allSatisfy { !shifted[$0] })
+            let share = Float(behind.filter { shifted[$0] }.count) / Float(behind.count)
+            #expect(share > 0.8, "\(share) of those behind moved")
+            #expect(
+                moved.map(simd_length).max()! <= 1.5 * radius, "\(moved.map(simd_length).max()!)")
         }
     }
 

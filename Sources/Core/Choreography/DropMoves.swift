@@ -21,6 +21,13 @@ package enum DropMove: String, CaseIterable {
     /// The flock packed into a ball of bands whose count jumps on each beat, 2, 3, 5 and 8,
     /// each jump snapping it into the new bands with an overshoot, held two bars.
     case bands
+    /// The look eased over a beat to a dense one (`DropMoves.dense`), the camera outside the
+    /// flock, the look's shapes giving way while it lands.
+    case morph
+    /// The flock snapped into a ball that a front travels through from a point on its
+    /// surface, ringing behind it, held six beats; the front is the drop's one shock, its
+    /// burst's own not started in the flock (`Direction.burstShock`).
+    case shockwave
 
     /// The macro-event's shape that holds the flock through the move, nil for a move that
     /// holds none.
@@ -29,7 +36,8 @@ package enum DropMove: String, CaseIterable {
         case .compress, .zoom: .sphere
         case .shatter: .shatter
         case .bands: .bands
-        case .cut: nil
+        case .shockwave: .shockwave
+        case .cut, .morph: nil
         }
     }
 }
@@ -49,8 +57,8 @@ struct DropMoves {
     static let dense: [Formation] = [.torusKnot, .cells, .shells]
     /// The zoom's weight beside the others', the rare move, and a lesser drop's beside a
     /// largest's; how much more a compression weighs out of a look spread this far, and how
-    /// much less a cut weighs out of a look already dense. The shatter and the bands weigh 1,
-    /// as a cut out of a spread look does.
+    /// much less a cut or a morph weighs out of a look already dense. The shatter, the bands
+    /// and the shockwave weigh 1, as a cut out of a spread look does.
     static let zoomWeight: Float = 0.5
     static let lesserZoom: Float = 0.5
     static let spreadLook: Float = 0.5
@@ -105,8 +113,15 @@ struct DropMoves {
     var closing: Float = 0
     /// Where the last compression puts the mass across the frame, in frame halves.
     private(set) var aim = SIMD2<Float>.zero
-    /// The last drop's draw for its shatter's clumps or its bands' tilt, 0 to 1.
+    /// The last drop's draw for its shatter's clumps, its bands' tilt or its shockwave's
+    /// start, 0 to 1.
     private(set) var variant: Float = 0
+    /// The beats left of a morph's ease, and how far the look's shapes give way to it, 0 to
+    /// 1, held through the ease and then eased back over `releaseBeats`.
+    var morphLeft: Float = 0
+    var giving: Float = 0
+    /// Whether the drop this step plays a shockwave, whose front stands for its burst's shock.
+    var shocking = false
     /// A move every drop plays instead of its pick, for the stills that show one move on the
     /// corpus's drops; nil, as the app always has it, to pick.
     var forced: DropMove?
@@ -127,7 +142,7 @@ struct DropMoves {
     /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump.
     mutating func startTrack(seed: UInt32?) {
         if let seed { self.seed = seed }
-        (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
+        (picked, last, zoomFrom, zoomOpens, morphLeft) = ([:], nil, nil, false, 0)
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
@@ -149,7 +164,7 @@ struct DropMoves {
             // gathered shape, and without it the zoom is the field of grain.
             moment.fieldActive || moment.gathering
                 ? 0 : zoomWeight * (moment.size >= 1 ? 1 : lesserZoom)
-        case .compress, .shatter, .bands:
+        case .compress, .shatter, .bands, .shockwave:
             // Each holds the flock in a macro-event's shape, which a field takeover, the next
             // drop or a macro-event gathering into this one would fight.
             moment.fieldActive || moment.dropSoon || moment.gathering
@@ -159,6 +174,10 @@ struct DropMoves {
                     : LookShape.of(.start.with(moment.formation)).spread >= spreadLook
                         ? compressSpread : 1
         case .cut: dense.contains(moment.formation) ? cutFromDense : 1
+        case .morph:
+            // A field takeover holds the flock off any form for the morph's beat: the cut alone
+            // answers a drop there.
+            moment.fieldActive ? 0 : dense.contains(moment.formation) ? cutFromDense : 1
         }
     }
 
@@ -239,27 +258,43 @@ extension Director {
         case .zoom:
             changeLook(.burst, over: seconds, base: base, takeover: true)
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
-        case .compress, .shatter, .bands:
+        case .compress, .shatter, .bands, .shockwave:
             changeLook(
                 .burst, over: seconds, base: base, takeover: false, outside: true, massed: true)
             dropMoves.drawAim(for: drop)
             // This hold isn't a zoom's: a zoom it arrives inside opens no takeover at its end.
             dropMoves.zoomOpens = false
+            dropMoves.shocking = move == .shockwave
             note(macro.compress(move.holds ?? .sphere, variant: dropMoves.variant))
         case .cut:
             changeLook(
                 .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,
                 outside: true)
+        case .morph:
+            changeLook(
+                .burst, over: clock.beatSeconds, base: base, takeover: false,
+                among: DropMoves.dense, outside: true, massed: true)
+            (dropMoves.morphLeft, dropMoves.giving) = (1, 1)
         }
     }
 
     /// A drop's move in a step's finished `direction`, over `dt` of a beat `beat` long: the
     /// camera closing in on a compression with its sphere's pull, framing the gathered mass
     /// large and off center (`CameraFloor.framed`), and easing back out over
-    /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile.
+    /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile,
+    /// and through a morph's ease; a shockwave's drop starting no burst shock of its own.
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
     ) {
+        if dropMoves.shocking {
+            direction.burstShock = false
+            dropMoves.shocking = false
+        }
+        if dropMoves.morphLeft > 0 {
+            dropMoves.morphLeft -= dt / beat
+        } else {
+            dropMoves.giving -= dropMoves.giving * SongCues.share(dt, DropMoves.releaseBeats * beat)
+        }
         if dropMoves.zoomOpens && !macro.isCompressing {
             // A zoom's sphere burst at its hold's end: its takeover opens, and is gone a bar
             // on. A seek or the next drop cut the hold short, and it doesn't.
@@ -287,11 +322,13 @@ extension Director {
             direction.look.shape.within = within + (1 - within) * dropMoves.closing
             direction.compression = dropMoves.closing
             direction.compressionAim = dropMoves.aim * dropMoves.closing
-            // A shape lights the particles it holds, or a field form the flock it doesn't, for
-            // a share of the flock spread over it, and the sphere holds all of it: two stills
-            // drew it dim. The look's shapes give way while it is compressed, and come back
-            // as the flock bursts out into them.
-            let open = 1 - dropMoves.closing
+        }
+        // A shape lights the particles it holds, or a field form the flock it doesn't, for a
+        // share of the flock spread over it, and the sphere holds all of it: two stills drew it
+        // dim. The look's shapes give way while it is compressed, or a morph eases the look,
+        // and come back as the flock bursts out into them or the new look has landed.
+        let open = 1 - max(dropMoves.closing, dropMoves.giving)
+        if open < 0.999 {
             direction.shapeOrganic.a.x *= open
             direction.look.shape.shapes.first.weight *= open
             direction.look.shape.shapes.second.weight *= open

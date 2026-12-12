@@ -95,6 +95,9 @@ package struct Direction: Equatable {
     package var burst: Float = 0
     package var comet: Float = 0
     package var shock: Float = 0
+    /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
+    /// shockwave's front is its shock (`DropMove.shockwave`).
+    package var burstShock = true
     /// What the onset shocks of the mids and highs are multiplied by: weak in a quiet part.
     package var shockScale: Float = 1
     /// How much of the Kick Hardness the low onset gets, from the intensity: about 1 at the

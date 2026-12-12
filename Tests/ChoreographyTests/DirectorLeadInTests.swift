@@ -35,21 +35,29 @@ import Testing
     }
 
     /// The seconds of each burst and the last drop's move, playing `map` from 8 s to a beat
-    /// after the real drop with `seed`.
-    static func play(_ map: SongMap, seed: UInt32 = 1) -> (
-        bursts: [Double], move: DropMove?, director: Director
+    /// after the real drop with `seed`, every drop playing `forced` if given; and the seconds
+    /// before the real drop at which a macro-event held the flock or the look changed.
+    static func play(_ map: SongMap, seed: UInt32 = 1, forced: DropMove? = nil) -> (
+        bursts: [Double], move: DropMove?, director: Director, early: [Double]
     ) {
         let fps = 20.0
         var director = DirectorPhraseTests.director(map, seed: seed, at: 8)
-        var bursts: [Double] = []
+        director.dropMoves.forced = forced
+        var (bursts, early): ([Double], [Double]) = ([], [])
+        var changes = director.looks.changes
         for index in 1...Int((real + beat - 8) * fps) {
             let time = 8 + Double(index) / fps
             let direction = director.step(
                 features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / fps),
                 base: TuningValues(), position: time)
             if direction.burst > 0 { bursts.append(time) }
+            let changed = director.looks.changes != changes
+            changes = director.looks.changes
+            if time < real - 0.2, direction.macro.weight > 0 || changed || !direction.burstShock {
+                early.append(time)
+            }
         }
-        return (bursts, director.dropMoves.last, director)
+        return (bursts, director.dropMoves.last, director, early)
     }
 
     /// The fake at 10 s fires no burst and no move; the real drop four bars on bursts and
@@ -60,6 +68,15 @@ import Testing
         #expect(played.bursts.allSatisfy { abs($0 - Self.real) <= 2 / 20 }, "\(played.bursts)")
         #expect(played.move != nil && played.director.dropMoves.count == 1)
         #expect(played.director.log.lines.contains { $0.contains("a fake, sure 0.90") })
+    }
+
+    /// A fake plays neither the morph nor the shockwave: from 10 s to the real drop no look
+    /// changes, nothing holds the flock and no burst is withheld; the real drop plays it.
+    @Test(arguments: [DropMove.morph, .shockwave])
+    func aFakeDropPlaysNoMorphOrShockwave(_ move: DropMove) {
+        let played = Self.play(Self.fakeThenReal(fake: true), forced: move)
+        #expect(played.early.allSatisfy { $0 < 9.9 }, "\(played.early)")
+        #expect(played.move == move && played.director.dropMoves.count == 1)
     }
 
     /// A drop's move is its own: each section draws its own (two sections of a seed differ

@@ -111,12 +111,13 @@ struct DirectorSurveyTests {
     /// A hard track at 138 BPM, its bars sure, whose kick stops from 12 s to 24 s: the
     /// director, planning from the map with `seed`, answers the largest drop at 24 s with its
     /// burst and the move the seed gives it: a zoom's takeover takes the camera in to under 0.6
-    /// of its distance, and so does a compression's, a shatter's or bands' closing in on its
-    /// mass with no takeover; a cut takes it nowhere near; and each move's nearest moment is
-    /// found.
+    /// of its distance, and so does a compression's, a shatter's, bands' or a shockwave's
+    /// closing in on its mass with no takeover; a cut or a morph takes it nowhere near; and
+    /// each move's nearest moment is found.
     @Test(
         arguments: [
-            (UInt32(6), DropMove.zoom), (19, .compress), (1, .cut), (24, .shatter), (12, .bands),
+            (UInt32(6), DropMove.zoom), (19, .compress), (4, .cut), (1, .shatter), (20, .bands),
+            (8, .morph), (12, .shockwave),
         ])
     func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [
@@ -153,7 +154,7 @@ struct DirectorSurveyTests {
             if move == DropMove.shatter.rawValue {
                 #expect(drop.camera.ratio < 1, "\(drop.camera)")
             } else {
-                let closes = move != DropMove.cut.rawValue
+                let closes = move != DropMove.cut.rawValue && move != DropMove.morph.rawValue
                 #expect((drop.camera.ratio < DirectorSurvey.deepIn) == closes, "\(drop.camera)")
             }
         }

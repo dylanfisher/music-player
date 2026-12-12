@@ -135,7 +135,10 @@ enum SwarmShaders {
         // block, one of the daughter spheres a sphere has parted into, or one of a 3 by 3 by 3
         // lattice of small spheres; for a drop, one of `u.macroAt.x` clumps thrown apart by
         // `u.macro.z` along ways spread over the sphere, each as far as its own number says,
-        // or one of `u.macroAt.x` bands stacked through a ball tilted `u.macro.z` about x.
+        // or one of `u.macroAt.x` bands stacked through a ball tilted `u.macro.z` about x, or
+        // its place in a ball pushed away from a point on its surface, at `u.macroAt.x` turns
+        // about y, as a front `u.macro.z` of the way over four radii passes it, rings and dies
+        // out half a radius behind; the front's distance is bent by a slow ripple.
         static float3 macroTarget(float number, constant FlockUniforms &u) {
             float a = fract(number * 37.13);
             float b = fract(number * 193.7);
@@ -171,6 +174,17 @@ enum SwarmShaders {
                 float co = cos(u.macro.z);
                 float si = sin(u.macro.z);
                 return 1.15 * radius * float3(at.x, co * at.y - si * at.z, si * at.y + co * at.z);
+            }
+            if (kind == 6u) {
+                float3 at = radius * inBall(a, b, c);
+                float turn = 6.2831853 * u.macroAt.x;
+                float3 away = at - radius * float3(cos(turn), 0.35, sin(turn));
+                float far = length(away);
+                float ripple = 0.1 + 0.1 * sin(4.0 * at.y / radius) * cos(3.0 * at.z / radius + 1.7);
+                float behind = 4.0 * u.macro.z - far / radius - ripple;
+                if (behind <= 0.0) return at;
+                float ring = 0.7 * sin(7.85 * behind) * exp(-2.0 * behind);
+                return at + (ring * radius / max(far, 1e-4)) * away;
             }
             if (kind == 3u) {
                 uint index = min(uint(fract(number * 53.7) * 27.0), 26u);

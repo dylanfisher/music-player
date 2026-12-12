@@ -18,8 +18,9 @@ package struct MacroEvents {
     package enum Kind: Int, CaseIterable {
         case sphere, block, split, grid
         /// A drop's moves only (`DropMove`): the flock thrown into clumps that fly apart and
-        /// slam back together, and a ball of bands whose count jumps on each beat.
-        case shatter, bands
+        /// slam back together, a ball of bands whose count jumps on each beat, and a ball a
+        /// front travels through, ringing behind it.
+        case shatter, bands, shockwave
 
         /// The kinds a sequence of its own picks among: not a drop's.
         static let sequences: [Kind] = [.sphere, .block, .split, .grid]
@@ -32,6 +33,7 @@ package struct MacroEvents {
             case .grid: "align into a lattice"
             case .shatter: "shatter and slam back"
             case .bands: "pack into bands"
+            case .shockwave: "ring with a shockwave"
             }
         }
 
@@ -56,7 +58,8 @@ package struct MacroEvents {
         /// How far the flock is pulled to the shape, 0 to 1, and which.
         package var weight: Float = 0
         package var kind = Kind.sphere
-        /// How far the daughters have moved apart, 0 to 1, and how many there are.
+        /// How far the daughters have moved apart, 0 to 1, and how many there are; for a
+        /// shockwave, how far its front has travelled, 0 to 1, and its start's angle in turns.
         package var divide: Float = 0
         package var daughters: Float = 3
         /// The shape's radius, in world units.
@@ -145,6 +148,12 @@ package struct MacroEvents {
     static let bandsBeats: Float = 8
     /// How far a ball of bands is tilted off upright, in radians, drawn per drop.
     static let bandsTilt: ClosedRange<Float> = 0.2...0.7
+    /// A drop's shockwave: the beats its pull comes in over, its front travels four radii over
+    /// (`macroTarget`), the beats from the drop its snap eases out from, and to its release.
+    static let shockwaveGatherBeats: Float = 0.25
+    static let shockwaveTravelBeats: Float = 2.5
+    static let shockwaveRingBeats: Float = 3
+    static let shockwaveBeats: Float = 6
     /// A drop's zoom: the beats its sphere, snapped, holds the flock before it bursts out
     /// into the takeover's field.
     static let zoomBeats: Float = 2
@@ -338,6 +347,7 @@ package struct MacroEvents {
         switch shape {
         case .shatter: (gather, length) = (Self.shatterGatherBeats, Self.shatterBeats)
         case .bands: (gather, length) = (Self.bandsGatherBeats, Self.bandsBeats)
+        case .shockwave: (gather, length) = (Self.shockwaveGatherBeats, Self.shockwaveBeats)
         default:
             (gather, length) =
                 zoom
@@ -351,9 +361,10 @@ package struct MacroEvents {
         return "macro-event: \(kind.name), compressed for the drop"
     }
 
-    /// A drop's shatter or bands at `elapsed`: the clumps' count and how far apart they are,
-    /// or the bands' count and tilt, and the snap, all from the beats since the drop alone, so
-    /// a step replays the same at the same beat.
+    /// A drop's shatter, bands or shockwave at `elapsed`: the clumps' count and how far apart
+    /// they are, the bands' count and tilt, or how far the front has travelled and where it
+    /// starts, and the snap, all from the beats since the drop alone, so a step replays the
+    /// same at the same beat.
     private mutating func stepDropShape() {
         func lerp(_ range: ClosedRange<Float>) -> Float {
             range.lowerBound + (range.upperBound - range.lowerBound) * variant
@@ -374,6 +385,11 @@ package struct MacroEvents {
             frame.daughters = Self.bandCounts[index]
             frame.divide = lerp(Self.bandsTilt)
             frame.snap = 1 - Self.smooth((elapsed - Float(Self.bandCounts.count)) / 2)
+        case .shockwave:
+            // The front travels at one speed: an eased start would hold it at its point.
+            frame.divide = min(max(elapsed / Self.shockwaveTravelBeats, 0), 1)
+            frame.daughters = variant
+            frame.snap = 1 - Self.smooth(elapsed - Self.shockwaveRingBeats)
         default:
             frame.snap = snapping ? 1 - Self.smooth(elapsed - 1) : 0
         }

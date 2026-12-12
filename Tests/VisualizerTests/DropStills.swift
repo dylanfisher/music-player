@@ -11,21 +11,23 @@ import Testing
 /// `VISUALIZER_DROP_STILLS=<folder> VISUALIZER_DROP_MOVE=<move or drawn>
 /// VISUALIZER_CORPUS_TRACKS=06,17 ./scripts/test --filter DropStills`. Each track at 2 million
 /// particles from its start, every drop that takes over playing the move (or its own draw), a
-/// still at the frame before the drop, its first frame, half a beat, a beat and two beats on,
-/// and a bar after the move ends; one labelled sheet in the folder, `<move>-sheet.png`.
+/// still at the frame before the drop, its first frame, half a beat, a beat, two beats and a
+/// bar on, and a bar after the move ends; one labelled sheet in the folder, `<move>-sheet.png`.
 @Suite struct DropStills {
     static let environment = ProcessInfo.processInfo.environment
     static let edge = 640
 
     /// The beats after the drop each still is taken at, past the first frame, and the move's
     /// own end, from which the last still is a bar on.
-    static let beats: [Double] = [0.5, 1, 2]
+    static let beats: [Double] = [0.5, 1, 2, 4]
     static func ends(_ move: DropMove) -> Double {
         switch move {
         case .zoom: Double(MacroEvents.zoomBeats) + Double(DropMoves.zoomBeats)
         case .compress: Double(MacroEvents.compressBeats)
         case .shatter: Double(MacroEvents.shatterBeats)
         case .bands: Double(MacroEvents.bandsBeats)
+        case .shockwave: Double(MacroEvents.shockwaveBeats)
+        case .morph: 1
         case .cut: 0
         }
     }
