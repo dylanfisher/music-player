@@ -280,9 +280,14 @@ per-pixel version above lands, for screens with room for it, and costs nothing e
   bit. Under the knee the two curves are the same line, so a change of headroom across the
   switch (HDR turned on, the window moved to an XDR screen, the brightness turned down) moves
   no pixel there beyond what the headroom itself moves (`LightCeilingTests`). With Trails on,
-  the scene the frame keeps holds the overdraw count in its alpha from the frames before a
-  switch, which the accents' tone pass reads as accent light until it fades: everywhere at
-  once, so the bright-area hold keeps it on the flock's curve.
+  the scene the frame keeps holds the plain pipelines' alpha, 1 a particle, from the frames
+  before a switch, which the accents' tone pass read as accent light until it faded: the
+  bright-area hold kept most of it on the flock's curve, but the kept flock's brightest
+  pixels rose by up to 0.19. So the first frame with the accents after frames without fades
+  the scene with a pipeline that also clears its alpha, made with the accents' others, and is
+  then the frame of a run that had the accents all along, to the bit. Treating that frame as
+  holding nothing would have dropped the trail for a frame, a jump of its own; the plain
+  path only remembers whether the last frame drew the accents.
 - **The negative margin that turned the accents off for a test is gone**: a frame with no room
   is the path without them.
 - **The per-tile versions, refused.** A share per tile (`LineTiles.means`, one texel a tile,
