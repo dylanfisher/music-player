@@ -114,7 +114,7 @@ enum MusicReport {
             ])
         }
         func list(_ ids: [String]) -> String {
-            ids.isEmpty ? "none" : ids.joined(separator: ", ")
+            ids.isEmpty ? "–" : ids.joined(separator: ", ")
         }
         let without = comparisons.filter { !$0.candidate.hasGrid }
         let with = comparisons.filter(\.candidate.hasGrid)
