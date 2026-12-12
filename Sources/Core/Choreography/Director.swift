@@ -279,6 +279,7 @@ package struct Director {
             restartMelody()
             cuts.endSequence()
             field.sought()
+            dropMoves.sought()
         }
         var features = live
         if let heard {

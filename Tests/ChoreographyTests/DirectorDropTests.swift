@@ -635,6 +635,7 @@ import Testing
                 })
             let first = try #require(frames.first)
             #expect(first.burst > 0 && !first.burstShock)
+            #expect(frames.dropFirst().allSatisfy { $0.burstShock })
             let framed = frames.filter { $0.since > 0.05 && $0.since < 1.9 * Self.beat }
             #expect(!framed.isEmpty && framed.allSatisfy { $0.compression > 0.99 })
             let mass = CameraFloor.least(
@@ -643,6 +644,22 @@ import Testing
             #expect(abs(framed.last!.floored - mass) < 0.05 * mass, "\(framed.last!)")
             let later = frames.filter { $0.since > 3.5 * Self.beat }
             #expect(!later.isEmpty && later.allSatisfy { $0.compression < 0.5 })
+        }
+    }
+
+    /// A morph's framing ends on a seek and on a new track: neither keeps the old drop's
+    /// camera on the new place's flock.
+    @Test func aSeekOrANewTrackEndsAMorphsFraming() throws {
+        let played = try Self.seeded(.morph, beats: 0)
+        for newTrack in [false, true] {
+            var director = played.director
+            try #require(director.dropMoves.framing > 0.3)
+            let time = played.time + 30
+            if newTrack { director.startTrack(nil, seed: played.seed) }
+            let direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05,
+                base: TuningValues(), position: time, seeks: newTrack ? 0 : 1)
+            #expect(direction.compression == 0, "\(newTrack ? "new track" : "seek")")
         }
     }
 

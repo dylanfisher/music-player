@@ -729,14 +729,23 @@ pushed away from that point once the front has passed it, by 0.9 of its distance
 front times `exp(-2 × behind)` in radii: those just behind bunch at the crest, those half a
 radius to two radii back are drawn thin, and the snapped spring overshoots and rings. A first
 version rang each place by a sine behind the front; the ball only swelled evenly, no front
-showed on the stills (round 1), and the crest replaced it. The front's distance is bent by a slow ripple across the ball, so it is uneven, not a
-circle. It holds six beats, still one mass a bar on, and lets go with no burst, as the
+showed on the stills (round 1), and the crest replaced it. The front's distance is bent by a
+slow ripple across the ball, so it is uneven, not a circle. It holds six beats, still one mass a bar on, and lets go with no burst, as the
 compression does. It stays as light as the compression: the ball's size, no frames spent wide.
 **It replaces the drop's burst**: on its drop the burst's shock and scatter don't start in the
 flock (`Direction.burstShock`), so there is one shock, the front; the burst's size, its kick,
 its light and the moment's records stay. It reuses the macro-event's pull, its snap and the
 compression's camera, with its front's travel in `macro.z` and the point's angle in `macroAt.x`,
 the lanes the shatter and the bands use for their own numbers; the uniforms keep their size.
+
+**The travelling front does not read on stills**, after two rounds on 06 and 17 (the ring, then
+the crest). The ball's places do move with the front, but the camera frames the ball on its
+reach at 1.15 of the frame's height, and the crest and its wake show as one even soft mass. On
+stills the move reads as a snap to a tight ball at half a beat, a soft mass filling the frame at
+beats 1 and 2, and a ringing, branching star by beat 4, still one mass a bar on. It is kept for
+that: a different hit from the compression's held ball and the shatter's clumps. The front is
+unfinished, not tuned further. The `macroTarget` branch costs about 30 operations a particle
+while it holds (a length, a sine, a cosine and an exponential), nothing otherwise.
 
 **The morph eases the look over a beat to a dense form**, the cut's torus knot, cells or shells,
 with the camera outside the flock and no tracer palette, as a held mass's look. Its form is
@@ -746,13 +755,18 @@ drop's burst starts no shock or scatter in the flock. On round 1's stills 06's t
 as a field of pixels for two beats: the burst's scatter threw the flock to the bounding
 sphere (half of it past 1.2 world units against a form of about 0.6 to 1), and the look's
 own camera stood inside it (92% of the particles beyond the camera on 06 at 0:55, 89% on 17
-at 5:47, whose dark middle was that view from inside) or at its edge. Not the helix,
+at 5:47, whose dark middle was that view from inside) or at its edge. Withholding the scatter
+and framing the form fixed 06 at 0:55, a dense body of clumps from half a beat. 06 at 3:12 is
+still an even haze for its first beat, and only shows its knot from two beats on. 17 at 5:47 is
+dim at half a beat and a beat, and 17 at 0:30 is grain until four beats where round 1 had a ball
+by one; these stay as they are. A seek or a new track ends the framing, which belongs to its
+drop's place. Not the helix,
 galaxy, sphere or torus of the first morph, which read near black: those field forms draw the
 flock off their guide at `organicFreeLight`, and the light uniform that would lift it is not
 built. A first version gave the look's shapes way through the beat, as for a held mass; it
 only held the new form's pull off while it eased, and the field forms' treatment was 0 on
-every drop measured, so it is gone. It weighs as the cut does, half out of a look already dense, but none
-while a field takeover holds the flock, which keeps any form from landing within the beat: the
+every drop measured, so it is gone. It weighs as the cut does, half out of a look already
+dense, but none while a field takeover holds the flock, which keeps any form from landing within the beat: the
 cut alone answers a drop there, so the cut still comes again when no other move can run.
 
 Adding the two moves redraws every seed's picks once, as slice 5 did; the survey test's seeds

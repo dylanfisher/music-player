@@ -143,10 +143,17 @@ struct DropMoves {
     }
 
     /// A new track: no move picked yet, and a `seed` starts the stream over. A compression's
-    /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump.
+    /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump;
+    /// a morph's framing ends, as on a seek.
     mutating func startTrack(seed: UInt32?) {
         if let seed { self.seed = seed }
-        (picked, last, zoomFrom, zoomOpens, morphLeft) = ([:], nil, nil, false, 0)
+        (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
+        sought()
+    }
+
+    /// A seek: a morph's framing belongs to its drop's place, so it ends here.
+    mutating func sought() {
+        (morphLeft, framing) = (0, 0)
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
