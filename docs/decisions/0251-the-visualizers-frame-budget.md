@@ -1383,6 +1383,76 @@ mean, 6.96 and 7.64 p95, to 6.14 and 6.82, 6.68 and 7.36.
   only in tiles of 256 lines or fewer, the rest written whole: macro 0.14 lower, calm 0.05 and
   0.10, the others still 0.04 to 0.13 higher.
 
+### The lane's sixteenth round: the takeover's sprites (2026-12-11)
+
+**The takeover the director shows.** Two new lane states: `zoom`, the takeover formation a
+drop's zoom brings, held under the director over the hard pattern (every particle a sprite of
+Takeover Sprite Radius, 2.2 px, the camera at Takeover Distance inside the spread flock), and
+`compress`, a drop's compression held at full weight and framed off center, which counts the
+flock's reach every frame. The fifteenth round's `formtake`, the same formation with the
+director off, drew within 0.25 ms of `zoom` in every row, so it was a fair stand-in. Every
+frame of the takeover was over the budget, at twice it: 16.5 and 18.3 ms mean, 17.2 and 18.9
+p95, at 3456×2234 and 5120×2880. The compression drew in 6.0 and 6.4 ms, p95 6.6 and 7.0; its
+count every frame takes 0.02 ms.
+
+**Where its frame went.** The sprites' render pass, 12.5 to 15.2 ms of it. One run each, with
+patches that draw a wrong picture, in the takeover at 3456×2234 and 5120×2880: the vertex
+shader alone, every quad culled after its reads, 2.3 ms; the fragment shader's falloff and
+discard taken out, 1.3 ms off; the radius at 1 px, 0.6; every streak cut to a dot, 2.8; half
+the sprites, 7.4 and 8.2 off. But the sprites drawn in the order the particles lie in, by cell,
+rather than by identity through the slots, took the pass from 13.0 and 14.4 ms to 5.4 and 6.5.
+So the cost was neither the reads nor the pixels: it was the hardware's, two triangles a
+particle in an order the sort scatters over the whole screen. That order couldn't simply be
+dropped: blended in half floats, a sum depends on its order, and a sorted flock must draw
+what an unsorted one does to the bit (`aSortedFlockStepsAndDrawsAsAnUnsortedOne`).
+
+**Kept: the sprites drawn in the tiles, as capsules.** Where the tiles draw the lines, they
+now draw the sprites too: the bin works out each sprite's capsule as `spriteVertex` does (its
+streak capped at the largest sprite, its light divided by the falloff's integral) and lists it
+in every tile within its radius; the raster adds it column by column along the streak's longer
+axis, over the rows the strip of its radius crosses, each pixel whose center lies within the
+radius by the fragment shader's falloff, into the tile's fixed-point counts. Fixed-point sums
+don't depend on order, so a sorted flock still draws an unsorted one's frame to the bit. A
+takeover's morph lists its lines and sprites in the same tiles, and nothing draws by the slots
+then, so the gather no longer writes them for a takeover or Sprites mode
+(`drawsBySlot`). Where the tiles don't draw, the sprites are drawn as quads, as before.
+
+The picture: the ten lane states' digests are the same to the bit, the takeover's differ by
+the sums' rounding. Stills of the takeover at three moments, 2M at 3456×2234, the same frame
+drawn both ways: the frame's light within 0.0006%, the largest difference in a channel 0.0073
+(55 channels of 23 million over 1/255), side by side the same.
+`theTilesDrawTheSpritesTheHardwareDoes` holds each pixel within 2% of the quads' and the light
+within 0.1% (0.65% and 0.001% measured); a capsule drawn upside down or with the wrong falloff
+fails it.
+
+Three runs a side, mean / p95 / worst, frames over 8.33 ms of 720:
+
+| State | Size | Before | After | Over before | after |
+|---|---|---|---|---|---|
+| zoom | 3456×2234 | 16.48 / 17.14 / 17.79 | 9.19 / 9.66 / 10.04 | 720 | 720 |
+| zoom | 5120×2880 | 18.31 / 18.90 / 19.42 | 11.10 / 11.55 / 11.74 | 720 | 720 |
+| formtake | 3456×2234 | 16.23 / 16.98 / 17.33 | 8.35 / 8.90 / 9.12 | 720 | 329 |
+| formtake | 5120×2880 | 18.13 / 18.87 / 19.18 | 10.69 / 11.26 / 11.51 | 720 | 720 |
+
+The particles' tiles now take 5.8 and 7.7 ms in the takeover, 5.0 and 6.8 of them the raster:
+a sprite lights 4.4 px across its streak where a line lights one. The compression and the ten
+states moved within -0.04 and +0.04 ms of their means and p95s but macro at 5120×2880, 0.12
+higher in those three runs and 0.02 in three more of macro and hard alone.
+
+**Kept: an atomic a particle in a SIMD group wider than 32.** The rank pass's one atomic a run
+(the fifteenth round) takes its masks from a 32-bit ballot and shifts by the lane, which on a
+GPU with 64 lanes (AMD) would truncate the ballot and shift past the word, and ranks would
+collide. A group wider than 32 now takes an atomic a particle; the branch is the same for the
+whole group, so the Apple path pays one compare, where 64-bit masks would put 64-bit shifts on
+every particle. Every lane row within -0.10 and +0.04 ms of its mean and p95, the digests the
+same. No GPU here has such groups, so no test reaches the branch.
+
+**The ratchet's new rows.** `zoom` and `compress` are lane states now, recorded from a `record`
+run at the round's tip: `zoom` 9.42 and 11.21 ms mean, 9.87 and 11.66 p95; `compress` 6.03 and
+6.60, 6.57 and 7.16. The same run read every other row within 0.11 ms of its own, so they kept
+theirs. The takeover is still over the budget, the one state that is: its raster is the next
+thing to cut.
+
 ## Consequences
 
 - An M1 Max draws 2M by default and holds 120 frames a second at its own screen; at 5K it needs
