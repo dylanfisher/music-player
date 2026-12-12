@@ -78,6 +78,8 @@ package struct Colorist {
     /// starts from the panel's hue.
     private var heardFor: Float = 0
     static let rampSeconds: Float = 8
+    /// How far the pulls have come in, 0 to 1.
+    var ramp: Float { min(heardFor / Self.rampSeconds, 1) }
     /// After a restart the frames cross over from the last one shown to the new ones over
     /// this many seconds, so a seek or a change of track moves no color in one frame.
     static let restartSeconds: Float = 1
@@ -138,7 +140,6 @@ package struct Colorist {
             warmth += (heard - warmth) * SongCues.share(dt, Self.warmthSeconds)
             heardFor += dt
         }
-        let ramp = min(heardFor / Self.rampSeconds, 1)
         var frame = Frame()
         frame.keyHue = key.hue
         frame.keyPull = Self.keyReach * keyColor * key.confidence * ramp

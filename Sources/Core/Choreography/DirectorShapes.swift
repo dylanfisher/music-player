@@ -52,7 +52,7 @@ extension Director {
                 kicked: kicked, onsetRate: intensity.onsetRate, intensity: intensity.value,
                 arrangement: 0.5 * onsets + 0.5 * (presence.sum() / 4),
                 barBegan: began && clock.beats % Self.barBeats == 0,
-                sectionStart: section || began && clock.beats % Self.sectionBeats == 0,
+                sectionStart: sectionStarts(entered: section, began: began),
                 note: leadNote(features)),
             look: look)
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =

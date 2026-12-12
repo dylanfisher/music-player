@@ -104,11 +104,9 @@ enum DirectorTimeline {
         return moments.sorted { $0.seconds < $1.seconds }
     }
 
-    /// Who leads each channel the eye follows (rule 12). Only the hue has drivers that take it
-    /// over yet; the shape's values, the orbs' arrangement and the place in the frame wait for
-    /// 99u2's lead voice.
+    /// Who the lead voice says leads each channel the eye follows (rule 12, 99u2).
     static func leads(_ point: TimelineRecorder.Point?) -> String {
-        "hue:\(point?.hueLead.rawValue ?? "-") shape:- orbs:- place:-"
+        point?.leads ?? "-"
     }
 
     /// The middles of the quietest and loudest `stretchSeconds` of intensity after

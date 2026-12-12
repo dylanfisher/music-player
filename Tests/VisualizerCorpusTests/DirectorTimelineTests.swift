@@ -93,7 +93,7 @@ struct DirectorTimelineTests {
         #expect(times(.window) == [20])
         #expect(times(.quiet) == [14])
         #expect(times(.loud).map { abs($0 - 26.1) < 0.01 } == [true])
-        #expect(moments.allSatisfy { $0.leads.hasPrefix("hue:look") })
+        #expect(moments.allSatisfy { $0.leads == "hue:- shape:- orbs:- place:-" })
         #expect(try FlaggedMoments.parse(FlaggedMoments.text(moments)) == moments)
     }
 

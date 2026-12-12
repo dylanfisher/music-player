@@ -1,0 +1,183 @@
+import Foundation
+
+/// Who leads each channel the eye follows (rule 12, 99u2): the hue, the shape's parameters and
+/// axis, the orbs' arrangement and the place in the frame. Each driver reports a confidence,
+/// 0 to 1. A channel's lead is the first driver in `Driver`'s order that may lead it and is at
+/// or over its floor: chosen at a section's start, and between sections only once the lead
+/// falls under its keep. The order decides, not the highest confidence, since the drivers'
+/// confidences are not on one scale (a correlation, a ratio, a detector's share). With no
+/// driver over its floor the channel is the director's own. Every driver has a share of each
+/// channel, eased toward 1 for the lead and 0 for the rest. Nothing reads the shares yet: the
+/// lead voice only decides and says who leads. Values in, values out, with no randomness, so
+/// the same reports give the same leads.
+package struct LeadVoice: Equatable, Sendable {
+    package enum Channel: Int, CaseIterable, Sendable {
+        case hue, shape, orbs, place
+
+        package var label: String {
+            switch self {
+            case .hue: "hue"
+            case .shape: "shape"
+            case .orbs: "orbs"
+            case .place: "place"
+            }
+        }
+    }
+
+    /// The drivers, in the order they take a channel. A later driver (the riff, the voice) is
+    /// a case here and a row in `row`, not a second table.
+    package enum Driver: Int, CaseIterable, Sendable {
+        /// The piano's struck notes, by how far its glints are in (`PianoKeys.weight`).
+        case piano
+        /// The synth tracker's motif, by its confidence.
+        case motif
+        /// The analysis's melody, by `Melody.confidence`.
+        case melody
+        /// The key, by `KeyHue.confidence`.
+        case key
+        /// The element layers over a kick, as `Colorist` recolors by them.
+        case layers
+        /// The sound's warmth, by how far it stands from neither warm nor cool.
+        case timbre
+
+        package var label: String { Self.table[rawValue].label }
+        /// Whether it may lead `channel`.
+        func leads(_ channel: Channel) -> Bool { Self.table[rawValue].channels.contains(channel) }
+        /// The confidence at which it may take a channel, and under which it loses one.
+        var floor: Float { Self.table[rawValue].floor }
+        var keep: Float { Self.table[rawValue].keep }
+
+        /// One driver's row of the table.
+        struct Row: Sendable {
+            var label: String
+            var channels: Set<Channel>
+            var floor: Float
+            var keep: Float
+        }
+
+        /// The table, the one place a driver's channels and confidences are set; worked out
+        /// once, so a step allocates nothing.
+        static let table = allCases.map(\.row)
+
+        private var row: Row {
+            switch self {
+            case .piano:
+                Row(
+                    label: "piano", channels: [.hue, .shape, .place], floor: PianoKeys.sure,
+                    keep: PianoKeys.unsure)
+            case .motif:
+                Row(
+                    label: "motif", channels: [.shape, .place], floor: Melody.clear,
+                    keep: Melody.unclear)
+            case .melody:
+                Row(
+                    label: "melody", channels: [.hue, .shape, .place], floor: Melody.clear,
+                    keep: Melody.unclear)
+            case .key:
+                Row(label: "key", channels: [.hue], floor: LeadVoice.floor, keep: LeadVoice.keep)
+            case .layers:
+                Row(
+                    label: "layers", channels: [.hue, .orbs], floor: LeadVoice.floor,
+                    keep: LeadVoice.keep)
+            case .timbre:
+                Row(
+                    label: "timbre", channels: [.hue], floor: LeadVoice.floor,
+                    keep: LeadVoice.keep)
+            }
+        }
+    }
+
+    /// Each driver's confidence, one lane a driver by its raw value.
+    package struct Reports: Equatable, Sendable {
+        package var confidences = SIMD16<Float>.zero
+
+        package init() {}
+
+        package subscript(driver: Driver) -> Float {
+            get { confidences[driver.rawValue] }
+            set { confidences[driver.rawValue] = newValue }
+        }
+    }
+
+    /// The floor and keep of a driver with none of its own.
+    static let floor: Float = 0.5
+    static let keep: Float = 0.3
+    /// How long a handover's shares take to ease, to about two thirds.
+    static let easeSeconds: Float = 2
+
+    /// The confidences of the last step.
+    package private(set) var reports = Reports()
+    /// Each channel's lead, by its raw value, nil for the director's own.
+    package private(set) var leads = [Driver?](repeating: nil, count: Channel.allCases.count)
+    /// Each channel's shares, one lane a driver by its raw value.
+    package private(set) var shares = [SIMD16<Float>](
+        repeating: .zero, count: Channel.allCases.count)
+    /// The channels a restart left the director's own, to say so at the next step.
+    private var dropped: [Driver?] = []
+
+    package init() {}
+
+    package func lead(of channel: Channel) -> Driver? { leads[channel.rawValue] }
+
+    package func share(of driver: Driver, in channel: Channel) -> Float {
+        shares[channel.rawValue][driver.rawValue]
+    }
+
+    /// A change of track or a seek: what was heard says nothing of what comes, so every channel
+    /// is the director's own until a driver is over its floor again. The shares ease on.
+    package mutating func restart() {
+        if dropped.isEmpty { dropped = leads }
+        leads = [Driver?](repeating: nil, count: Channel.allCases.count)
+    }
+
+    /// A frame of `dt` with `reports`; `sectionStart` lets every channel choose again. Returns
+    /// the log's line when a lead changed, nil otherwise.
+    package mutating func step(_ reports: Reports, sectionStart: Bool, dt: Float) -> String? {
+        self.reports = reports
+        var changes: [String] = []
+        for channel in Channel.allCases {
+            let index = channel.rawValue
+            let lead = leads[index]
+            let holds = lead.map { reports[$0] >= $0.keep } ?? false
+            if sectionStart || !holds {
+                let chosen = Driver.allCases.first { driver in
+                    driver.leads(channel)
+                        && (holds && driver == lead || reports[driver] >= driver.floor)
+                }
+                leads[index] = chosen
+            }
+            let before = dropped.isEmpty ? lead : dropped[index]
+            if leads[index] != before {
+                changes.append(change(channel, from: before, sectionStart: sectionStart))
+            }
+            var target = SIMD16<Float>.zero
+            if let chosen = leads[index] { target[chosen.rawValue] = 1 }
+            shares[index] += (target - shares[index]) * SongCues.share(dt, Self.easeSeconds)
+        }
+        let restarted = !dropped.isEmpty
+        dropped = []
+        guard !changes.isEmpty else { return nil }
+        return "lead " + changes.joined(separator: ", ")
+            + (sectionStart ? ", section start" : restarted ? ", restart" : "")
+    }
+
+    /// "hue: key → melody 0.82", with why mid-section.
+    private func change(_ channel: Channel, from: Driver?, sectionStart: Bool) -> String {
+        let why =
+            sectionStart || !dropped.isEmpty
+            ? ""
+            : from.map { String(format: " (%@ under %.2f)", $0.label, $0.keep) } ?? ""
+        return "\(channel.label): \(from?.label ?? "none") → \(describe(channel))\(why)"
+    }
+
+    /// "melody 0.82", the lead and its confidence, or "none" for the director's own.
+    package func describe(_ channel: Channel) -> String {
+        guard let lead = lead(of: channel) else { return "none" }
+        return String(format: "%@ %.2f", lead.label, reports[lead])
+    }
+
+    /// The tuning panel's line.
+    package var line: String {
+        "lead  " + Channel.allCases.map { "\($0.label): \(describe($0))" }.joined(separator: " · ")
+    }
+}

@@ -48,6 +48,8 @@ struct TimelineRecorder {
         var shapeWeight: Float
         var hueLead: HueLead
         var look: String
+        /// Who the lead voice says leads each channel (`leads(_:)`).
+        var leads: String
     }
 
     let framesPerSecond: Double
@@ -66,9 +68,16 @@ struct TimelineRecorder {
 
     static let rowHeader =
         "time\tint\tfast\tcalm\thard\tbpm\tlock\tbreak\tformation\tpalette\tstrobe\tlight\tkick\thue"
+        + "\tleads"
 
     init(framesPerSecond: Double) {
         self.framesPerSecond = framesPerSecond
+    }
+
+    /// Each channel's lead as `channel:driver`, `-` for the director's own.
+    static func leads(_ voice: LeadVoice) -> String {
+        LeadVoice.Channel.allCases.map { "\($0.label):\(voice.lead(of: $0)?.label ?? "-")" }
+            .joined(separator: " ")
     }
 
     static func label(_ trace: DirectorTrace) -> String {
@@ -139,7 +148,7 @@ struct TimelineRecorder {
                     seconds: seconds, intensity: trace.intensity, mids: trace.mids,
                     spinRate: trace.spinRate,
                     shapeWeight: direction.look.shape.shapes.weights.sum(), hueLead: lead,
-                    look: Self.label(trace)))
+                    look: Self.label(trace), leads: Self.leads(trace.leads)))
         }
         if frame % max(Int(framesPerSecond / Self.rowsPerSecond), 1) == 0 {
             rows.append(Self.row(seconds, direction: direction, trace: trace, lead: lead))
@@ -163,10 +172,10 @@ struct TimelineRecorder {
         _ seconds: Double, direction: Direction, trace: DirectorTrace, lead: HueLead
     ) -> String {
         String(
-            format: "%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%@\t%@\t%@\t%@\t%.2f\t%+.2f\t%.2f\t%@",
+            format: "%.1f\t%.2f\t%.2f\t%.2f\t%.2f\t%.1f\t%@\t%@\t%@\t%@\t%.2f\t%+.2f\t%.2f\t%@\t%@",
             seconds, trace.intensity, trace.fast, trace.traits.calm, trace.traits.hardness,
             trace.bpm, trace.isLocked ? "L" : "-", trace.isBreakdown ? "B" : "-",
             trace.formation.rawValue, trace.palette.rawValue, direction.look.strobe,
-            log2(max(direction.light, 1e-6)), direction.kick, lead.rawValue)
+            log2(max(direction.light, 1e-6)), direction.kick, lead.rawValue, leads(trace.leads))
     }
 }

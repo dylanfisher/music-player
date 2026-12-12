@@ -25,10 +25,11 @@ extension Director {
     }
 
     /// The note heard so far says nothing after a change of track or a seek: the melody starts
-    /// over, and its palette, if in play, goes. So do the key and the layers.
+    /// over, and its palette, if in play, goes. So do the key, the layers and the leads.
     mutating func restartMelody() {
         melody = Melody()
         colorist.restart()
+        leadVoice.restart()
         if looks.look.palette == .melody { looks.usePalette(beforeMelody, over: Self.melodyFade) }
     }
 

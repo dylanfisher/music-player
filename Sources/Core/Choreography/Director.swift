@@ -52,6 +52,8 @@ package struct Director {
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
     private(set) var piano = PianoKeys()
+    /// Who leads the hue, the shape, the orbs and the place (99u2); read and logged only.
+    package internal(set) var leadVoice = LeadVoice()
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
@@ -915,6 +917,7 @@ package struct Director {
             timbreColor: base.float(.timbreColor), elementColor: base.float(.elementColor))
         direction.baseHue = direction.color.pulled(direction.baseHue)
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
+        stepLeads(features, entered: planned.entered != nil, began: began, dt: dt)
         direction.spin = spin.value
         direction.flow = flow.value
         let sleepFrame = sleep.step(isIdle: isIdle, dt: dt)

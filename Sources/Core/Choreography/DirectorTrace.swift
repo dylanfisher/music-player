@@ -34,6 +34,8 @@ package struct DirectorTrace: Equatable {
     /// The last planned drop's move and how many drops have had one (`DropMoves`).
     package var dropMove: DropMove?
     package var dropMoves = 0
+    /// Who leads each channel and every driver's share (99u2).
+    package var leads = LeadVoice()
 }
 
 extension Director {
@@ -47,7 +49,8 @@ extension Director {
             keyPull: direction.color.keyPull, beatPhase: clock.phase, look: looks.look,
             lookReason: looks.lastReason, lookChanges: looks.changes, beats: clock.beats,
             preparation: preparation, cameraSequence: cuts.activeSequence != nil,
-            cameraTween: cuts.isTweening, dropMove: dropMoves.last, dropMoves: dropMoves.count)
+            cameraTween: cuts.isTweening, dropMove: dropMoves.last, dropMoves: dropMoves.count,
+            leads: leadVoice)
     }
 }
 
