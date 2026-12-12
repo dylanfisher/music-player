@@ -225,7 +225,7 @@ extension MingleStills {
     static let directed = [
         Track(id: "03", character: "calm", settle: 150, start: 160, most: 120),
         Track(id: "06", character: "neutral", settle: 80, start: 90, most: 30),
-        Track(id: "17", character: "hard", settle: 80, start: 90, most: 15),
+        Track(id: "23", character: "hard", settle: 110, start: 120, most: 15),
     ]
     /// The first look's formation, and the second's: the first of each the director may
     /// pick, which never repeats the look's formation or the one before it.
