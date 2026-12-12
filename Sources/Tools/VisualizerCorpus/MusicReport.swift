@@ -74,8 +74,59 @@ enum MusicReport {
                 "\nAnalysis %.1f s of wall clock over all tracks, one at a time, %.2f s per minute of audio; %.1f s of the process's CPU time, %.0f%% of the wall clock.\n\n",
             wall, music > 0 ? wall / music * 60 : 0, cpu, wall > 0 ? cpu / wall * 100 : 0)
         text +=
-            rhythm(comparisons) + structure(comparisons) + instruments(comparisons)
-            + cost(comparisons)
+            rhythm(comparisons) + candidates(comparisons) + structure(comparisons)
+            + instruments(comparisons) + cost(comparisons)
+        return text
+    }
+
+    /// A share of the spans' beats half a beat off the deep grid over this is called off.
+    static let offShare = 0.25
+
+    static func candidates(_ comparisons: [MusicComparison]) -> String {
+        var text = "### Their beats as a candidate grid\n\n"
+        text +=
+            "Spans: their beats cut where one line through a span no longer fits every beat "
+            + "within \(Int(BeatCandidate.spanFitSeconds * 1000)) ms, spans of "
+            + "\(BeatCandidate.leastSpanBeats) beats or more at a tempo a `BeatGrid` stores. "
+            + "Steady: the share of their beats inside a span. Tempo agrees: of the spans' "
+            + "seconds inside one of the deep map's tempo spans, the share inside one whose "
+            + "tempo is the span's at half, one or double, within "
+            + percent(BeatCandidate.tempoAgreement) + ". Confidence: steady times tempo "
+            + "agrees, 0 at a calm of \(BeatCandidate.mostCalm) or more; it passes at "
+            + "\(BeatCandidate.leastConfidence). Where the deep map has a grid (its bars', or "
+            + "the felt one), on beat and half off: of the spans' beats inside it, the share "
+            + "within \(Int(MusicComparison.beatTolerance * 1000)) ms of its beats and of the "
+            + "points halfway between them. Tempo and steadiness can't tell those apart.\n\n"
+        text += header(
+            "track|calm|their BPM|spans|span BPM|steady|tempo agrees|confidence|passes|on beat|half off"
+        )
+        for c in comparisons {
+            let k = c.candidate
+            let tempos = k.spans.map(\.bpm)
+            text += line([
+                c.id, String(format: "%.2f", k.calm), bpm(c.theirBPM), "\(k.spans.count)",
+                tempos.isEmpty
+                    ? "–"
+                    : String(format: "%.0f–%.0f", tempos.min()!, tempos.max()!),
+                percent(k.steadiness), percent(k.agreement),
+                String(format: "%.2f", k.confidence), k.passes ? "yes" : "no",
+                percent(k.onBeat), percent(k.halfBeatOff),
+            ])
+        }
+        func list(_ ids: [String]) -> String {
+            ids.isEmpty ? "none" : ids.joined(separator: ", ")
+        }
+        let without = comparisons.filter { !$0.candidate.hasGrid }
+        let with = comparisons.filter(\.candidate.hasGrid)
+        let passing = with.filter(\.candidate.passes)
+        text +=
+            "\nWithout a deep grid, \(without.filter(\.candidate.passes).count) of "
+            + "\(without.count) pass: "
+            + list(without.filter(\.candidate.passes).map(\.id)) + ". With one, "
+            + "\(passing.count) of \(with.count) would pass; of those, over "
+            + percent(offShare) + " of the spans' beats half a beat off on: "
+            + list(passing.filter { ($0.candidate.halfBeatOff ?? 0) > offShare }.map(\.id))
+            + ".\n\n"
         return text
     }
 

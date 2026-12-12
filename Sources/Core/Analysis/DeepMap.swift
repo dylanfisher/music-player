@@ -10,7 +10,7 @@ package struct DeepMap: Sendable, Equatable, Codable {
     /// Bars and phrases on the grid at the track's tempo; nil without one.
     package var bars: Bars?
     /// The tempo over the track, each span steady; empty where no window kept a beat.
-    var tempoSpans: [TempoSpan]
+    package var tempoSpans: [TempoSpan]
     /// The key over the track, each span one key; empty for music with no clear key.
     package var keys: [KeySpan]
     /// How many times a bar the chord changes, and how sure that is.
@@ -260,11 +260,11 @@ extension DeepMap {
     }
 
     /// A stretch whose tempo holds.
-    struct TempoSpan: Sendable, Equatable, Codable {
-        var startSeconds: Double
-        var endSeconds: Double
-        var bpm: Double
-        var confidence: Float
+    package struct TempoSpan: Sendable, Equatable, Codable {
+        package var startSeconds: Double
+        package var endSeconds: Double
+        package var bpm: Double
+        package var confidence: Float
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case startSeconds, endSeconds, bpm, confidence
@@ -277,7 +277,7 @@ extension DeepMap {
             self.confidence = confidence
         }
 
-        init(from decoder: any Decoder) throws {
+        package init(from decoder: any Decoder) throws {
             let container = try strictContainer(decoder, CodingKeys.self)
             startSeconds = try container.decode(Double.self, forKey: .startSeconds)
             endSeconds = try container.decode(Double.self, forKey: .endSeconds)

@@ -69,6 +69,8 @@ struct MusicComparison: Equatable {
     var facts: MusicReading.RunFacts
     /// The analyses it gave no result for.
     var missing: [String]
+    /// Its beats as a candidate grid.
+    var candidate: BeatCandidate
 
     var ourGrid: Bool { ourBPM != nil }
     var theirGrid: Bool { theirBPM != nil }
@@ -91,7 +93,8 @@ struct MusicComparison: Equatable {
             ourBoundaries: Array(map?.deep?.sections.dropFirst().map(\.startSeconds) ?? []),
             theirsHit: 0, oursHit: 0, marks: marks.count, marksNearTheirs: 0, marksNearOurs: 0,
             instrumentShares: reading.instrumentShares(durationSeconds: facts.durationSeconds),
-            facts: facts, missing: reading.missing)
+            facts: facts, missing: reading.missing,
+            candidate: BeatCandidate.make(reading: reading, map: map))
         if let reference, let ratio, theirBPM != nil {
             if let (hits, offset, chance) = beatHits(reading.beats, reference, ratio: ratio) {
                 (comparison.beatHits, comparison.beatOffset, comparison.beatChance) =

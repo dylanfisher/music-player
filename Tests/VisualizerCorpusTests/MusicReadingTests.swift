@@ -118,6 +118,68 @@ struct MusicReadingTests {
         #expect(MusicComparison.voice(sounds, vocal: []).2 == nil)
     }
 
+    /// Beats at 120 BPM on the deep grid's for 40 beats, then 60 half a beat later, then 10 at
+    /// another tempo: two spans and a short one dropped.
+    static var candidateReading: MusicReading {
+        var reading = Self.reading(sections: [0], vocal: [])
+        reading.beats =
+            (0..<40).map { Double($0) * 0.5 } + (40..<100).map { Double($0) * 0.5 + 0.25 }
+            + (0..<10).map { 50.5 + Double($0) * 0.4 }
+        return reading
+    }
+
+    /// `map` without a grid, at `calm`, its one tempo span at `bpm`.
+    static func gridless(calm: Float, bpm: Double) -> SongMap {
+        var map = Self.map
+        map.beats = nil
+        map.deep?.bars = nil
+        map.deep?.tempoSpans = [
+            DeepMap.TempoSpan(startSeconds: 0, endSeconds: 60, bpm: bpm, confidence: 0.5)
+        ]
+        map.character.calm = calm
+        return map
+    }
+
+    /// The candidate's spans, steadiness and confidence: a tempo span at half its tempo
+    /// agrees and passes; another tempo, or calm, fails. On a deep grid the second span is
+    /// counted half a beat off, which the gate passes; the report says so.
+    @Test func theCandidateGridIsMeasured() {
+        let reading = Self.candidateReading
+        let candidate = BeatCandidate.make(reading: reading, map: Self.gridless(calm: 0.1, bpm: 60))
+        #expect(candidate.spans.map(\.count) == [40, 60])
+        #expect(abs(candidate.spans[1].firstSeconds - 20.25) < 1e-9)
+        #expect(abs(candidate.spans[1].beatSeconds - 0.5) < 1e-9)
+        #expect(candidate.steadiness == 100.0 / 110)
+        #expect(candidate.agreement == 1)
+        #expect(candidate.confidence == 100.0 / 110)
+        #expect(candidate.passes && !candidate.hasGrid && candidate.onBeat == nil)
+        let other = BeatCandidate.make(reading: reading, map: Self.gridless(calm: 0.1, bpm: 90))
+        #expect(other.agreement == 0 && !other.passes)
+        let calm = BeatCandidate.make(reading: reading, map: Self.gridless(calm: 0.5, bpm: 60))
+        #expect(calm.confidence == 0)
+        var gridded = Self.map
+        gridded.character.calm = 0.1
+        gridded.deep?.tempoSpans = Self.gridless(calm: 0.1, bpm: 120).deep!.tempoSpans
+        let checked = BeatCandidate.make(reading: reading, map: gridded)
+        #expect(checked.passes && checked.hasGrid)
+        #expect(checked.onBeat == 0.4)
+        #expect(checked.halfBeatOff == 0.6)
+        let section = MusicReport.candidates([
+            MusicComparison.make(
+                id: "01-a", reading: reading, facts: Self.facts, map: gridded, marks: [],
+                sounds: nil),
+            MusicComparison.make(
+                id: "02-b", reading: reading, facts: Self.facts,
+                map: Self.gridless(calm: 0.1, bpm: 60), marks: [], sounds: nil),
+        ])
+        #expect(
+            section.contains(
+                "| 02-b | 0.10 | 120.0 | 2 | 120–120 | 91% | 100% | 0.91 | yes | – | – |"),
+            "\(section)")
+        #expect(section.contains("Without a deep grid, 1 of 1 pass: 02-b."), "\(section)")
+        #expect(section.contains("half a beat off on: 01-a."), "\(section)")
+    }
+
     /// The section replaces only itself: what comes before it, and a section after it, stay.
     @Test func theReportsSectionReplacesOnlyItself() {
         let section = MusicReport.section(
