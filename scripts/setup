@@ -14,6 +14,7 @@ fi
 
 ln -sf ../../scripts/commit-msg .git/hooks/commit-msg
 ln -sf ../../scripts/post-merge .git/hooks/post-merge
+ln -sf ../../scripts/pre-commit .git/hooks/pre-commit
 
 swift package resolve
 

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Runs scripts/pre-commit in a scratch clone of this checkout: a staged Swift file that needs
+# formatting is committed formatted, one with changes left unstaged stops the commit, a commit
+# of Markdown alone runs no step, and a checkout whose scripts/check has no --format-changed is
+# left alone.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+hook="$(pwd)/scripts/pre-commit"
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+problems=0
+
+# fail <message> — record a problem.
+fail() {
+  printf 'pre-commit-test: %s\n' "$1" >&2
+  problems=$((problems + 1))
+}
+
+# The working tree as it stands, so the hook under test runs this checkout's scripts/check.
+mkdir "$scratch/repo"
+git ls-files -z --cached --others --exclude-standard |
+  rsync -a --from0 --ignore-missing-args --files-from=- . "$scratch/repo"
+cd "$scratch/repo"
+git init -q -b main
+git -c user.name=t -c user.email=t@t add -A
+git -c user.name=t -c user.email=t@t commit -q -m one
+
+file=Sources/Primitives/FuzzyMatch/PreCommitProbe.swift
+mkdir -p "$(dirname "$file")"
+
+printf 'func preCommitProbe()   ->   Int { 1 }\n' >"$file"
+git add "$file"
+"$hook" >/dev/null 2>&1 || fail "a file staged whole that needed formatting stopped the commit"
+git diff --cached --quiet -- "$file" && fail "the probe wasn't staged"
+git show ":$file" | grep -q 'preCommitProbe() -> Int' || fail "the staged copy wasn't formatted"
+git diff --quiet -- "$file" || fail "the formatted file wasn't staged again"
+
+printf 'func preCommitProbe()   ->   Int { 1 }\n' >"$file"
+git add "$file"
+printf 'func preCommitProbe()   ->   Int { 2 }\n' >"$file"
+if out=$("$hook" 2>&1); then fail "a file with unstaged changes that needed formatting passed"; fi
+grep -q 'staged copy is unformatted' <<<"$out" || fail "the hook didn't say what to stage: $out"
+
+git reset -q --hard
+echo >>docs/writing.md
+git add docs/writing.md
+out=$("$hook" 2>&1) || fail "a commit of Markdown alone failed: $out"
+[ -z "$out" ] || fail "a commit of Markdown alone ran a step: $out"
+
+git reset -q --hard
+printf 'func preCommitProbe()   ->   Int { 1 }\n' >"$file"
+git add "$file"
+sed -i '' 's/--format-changed/--format-gone/g' scripts/check
+"$hook" >/dev/null 2>&1 || fail "a checkout with an older scripts/check wasn't left alone"
+
+[ "$problems" = 0 ] && echo "pre-commit formats what is staged whole and stops what it can't"
+exit "$problems"

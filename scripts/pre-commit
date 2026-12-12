@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Git pre-commit hook: formats the staged Swift files and runs the quick steps of
+# ./scripts/check that read what is staged (format, surface, dupes), so a commit can't carry
+# what the next check would send back. Installed by ./scripts/setup. `git commit --no-verify`
+# skips it.
+set -uo pipefail
+# Git runs this through a symlink in .git/hooks, which every worktree shares, so locate the
+# checkout with git, not $0.
+cd "$(git rev-parse --show-toplevel)"
+
+# A worktree whose scripts/check came before this hook's flags is left alone.
+if ! grep -q -- '--format-changed' scripts/check 2>/dev/null; then exit 0; fi
+
+staged=$(git diff --cached --no-renames --name-only)
+picked=$(./scripts/check --which <<<"$staged")
+if grep -qx all <<<"$picked"; then picked=$'format\nsurface\ndupes'; fi
+steps=$(grep -xE 'format|surface|dupes' <<<"$picked" | paste -sd' ' -)
+if [ -z "$steps" ]; then exit 0; fi
+
+if [[ " $steps " == *" format "* ]]; then
+  # A file staged whole is formatted and staged again. One with changes left unstaged can't be:
+  # staging it would add them to the commit, so the format step below fails for it and says so.
+  whole=()
+  while IFS= read -r p; do
+    if [ -f "$p" ] && git diff --quiet -- "$p"; then whole+=("$p"); fi
+  done <<<"$staged"
+  if [ ${#whole[@]} -gt 0 ]; then
+    # Its failure, for a file it rewrote or couldn't parse, is the format step's to report.
+    printf '%s\n' "${whole[@]}" | ./scripts/check --format-changed >/dev/null 2>&1
+    git add -- "${whole[@]}"
+  fi
+fi
+
+# shellcheck disable=SC2086 # step names have no spaces
+if ! out=$(./scripts/check $steps 2>&1); then
+  printf '%s\n' "$out" >&2
+  printf '\033[31m✗ pre-commit: fix the above, stage it and commit again.\033[0m\n' >&2
+  exit 1
+fi

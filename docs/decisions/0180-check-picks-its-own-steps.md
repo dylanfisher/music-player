@@ -102,3 +102,11 @@ orchestrator, whose commands get their 10 minutes.
 - An agent running in the background still has to wait for the result, so AGENTS.md now says
   to run in the foreground, with no polling loop. A subagent can't hold a command that long, so
   it uses `--start` and `--wait` (amended 2026-12-11).
+- **Amended 2026-12-12: a pre-commit hook runs the quick steps.** Over 2026-12-11 and 12 the
+  agents' check runs reported `format` failed 56 times, `surface` 34 and `dupes` 20, though
+  their brief said to run those three before each commit. `scripts/pre-commit`, which
+  `./scripts/setup` installs, formats the Swift files staged whole and stages them again, then
+  runs whichever of the three read what is staged, about 1.5 s each. A file with changes left
+  unstaged is not staged for the committer; the format step fails and names it. The hooks
+  folder is shared by every worktree, so the hook does nothing in a checkout whose
+  `scripts/check` has no `--format-changed`.

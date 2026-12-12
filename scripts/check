@@ -76,11 +76,13 @@ steps() {
       scripts/try-allow.txt) echo trycomment ;;
       scripts/arch-test | scripts/dupes-test | scripts/surface-test | scripts/size-test \
         | scripts/trycomment-test | scripts/unchecked-test | scripts/affected-test \
-        | scripts/check-test | scripts/post-merge-test | scripts/test-test)
+        | scripts/check-test | scripts/post-merge-test | scripts/pre-commit-test \
+        | scripts/test-test)
         echo "${p#scripts/}"
         ;;
       scripts/affected.swift) echo affected-test ;;
       scripts/post-merge) echo post-merge-test ;;
+      scripts/pre-commit) echo pre-commit-test ;;
       scripts/test) printf '%s\n' test-test remote-test ;;
       scripts/remote | scripts/remote-test) echo remote-test ;;
       scripts/check-signature*) echo signature-test ;;
@@ -357,6 +359,8 @@ run affected-test ./scripts/affected-test
 # The --changed picker, on paths whose steps are known; and the hook that carries the test stamp.
 run check-test ./scripts/check-test
 run post-merge-test ./scripts/post-merge-test
+# The hook that formats what is staged and runs the quick steps before a commit.
+run pre-commit-test ./scripts/pre-commit-test
 run test-test ./scripts/test-test
 # scripts/remote syncs, runs and copies back, on localhost as the stand-in host.
 run remote-test ./scripts/remote-test
