@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is e47557ec.
+**Progress (2026-12-12).** The branch tip is d9d3a770.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -586,15 +586,28 @@ Decided up front, each recorded in its part's ADR:
   performance pass. 99u2's last slice (to e47557ec): the renderer's hue swing acts by the hue's
   free share, and ADR 0271 closes with reports on three tracks. Both checks passed every test
   and failed only the GPU lock's time (16 to 18 s against 12 s) on a loaded Mac.
-- **Running:** the lane's round 19 on `mbp2021` (branch `worktree-agent-aa6d11001d34c3948`): the
-  sphere's own steer kernel (reviewed: land), the ratchet's tolerance at 0.2 ms, new sphere and
-  mingle rows, the macro row re-recorded. The HDR accents' per-pixel version onto the tip. The
-  director's seed-pinned tests into share tests. `mbp2021` reports an M1 Max.
-- **Next:** land those three; the owner looks at 99u2 in the running app; the full gate, then a
-  fresh orchestrator session; 99v-c; the mingle's third slice only if the owner sees mud in
-  motion; making the pulse and the build read. The Soft speed limits help text says off looks
-  faster and it is on that does: fix the string in the next choreography slice (the owner tried
-  the toggle on, then chose not to change the default yet).
+- **Landed after that** (to d9d3a770): one director test as a share test over many seeds
+  (9eb86590; two more stay seed-pinned, too slow per seed); the lane's round 19: the sphere's own
+  steer kernel, sphere rows, the macro row re-recorded upward, the ratchet's tolerance at 0.2 ms.
+  Neither was checked again at the tip after the cherry-pick.
+- **Red soak test:** `hardTechnoStaysTightWithoutCollapsing(.rings)` reads 0.3028 against a
+  bound of 0.3 on `mbp2021` and on this Mac, the same every run. Green at 810a6148, red by
+  be8df5bc, so a 99u2 landing moved it. The lane bisects; the bound does not change without the
+  owner.
+- **Owner's notes of 2026-12-12** (word for word in
+  `/Users/dylanfisher/projects/music-player/.build/orchestrator/specs/organic-shapes-spec.md`):
+  the helix and the shells still read as figures drawn over a separate field; the fountain is too
+  abrupt and should be a galactic jet. Both go to the front of the queue.
+- **Running:** form and field as one body (helix and shells first, one lever, one round of
+  stills). The HDR accents (branch `worktree-agent-a13d44064bfcecbad`, tip e96fed51): the accent
+  library compiles only when a frame first has room; in review, and in soak on `mbp2021`. The
+  lane: that soak, then the rings bisect, then round 20. `mbp2021` reports an M1 Max.
+- **Next:** the fountain as a jet; the same one-body work for lattice, sheets, rings and columns;
+  the owner looks at the running app; the full gate, then a fresh orchestrator session; 99v-c;
+  the mingle's third slice only if the owner sees mud in motion; making the pulse and the build
+  read. The Soft speed limits help text says off looks faster and it is on that does: fix the
+  string in the next choreography slice (the owner tried the toggle on, then chose not to change
+  the default yet).
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
