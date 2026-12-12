@@ -30,16 +30,8 @@ import Testing
     /// A change of hue counted, in turns: 30 degrees.
     static let change: Float = 30.0 / 360
 
-    /// How far a palette's colors come from the base hue: all of them (the orbs' hues, two or
-    /// three hues set from it), a few particles in it and the rest gray or dark, or none (a
-    /// ramp by speed, a hue by heading, blue and orange by speed and crowding).
-    static func governed(_ palette: Palette) -> Int {
-        switch palette {
-        case .director, .hues, .duotone, .complement, .triad: 0
-        case .mono, .tracer, .melody: 1
-        case .ember, .heading, .shadows: 2
-        }
-    }
+    /// How far a palette's colors come from the base hue, by `Palette.hueUse`.
+    static func governed(_ palette: Palette) -> Int { palette.hueUse.rawValue }
     static let governance = ["all from the base hue", "a few in it", "none from it"]
 
     /// One run's hue figures.
