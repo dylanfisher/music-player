@@ -515,10 +515,14 @@ Decided up front, each recorded in its part's ADR:
     takeover. Over the corpus's 24 drops: none 7, cut 5, compress 4, shatter 4, bands 2, zoom 2.
 - **Dropped:** the stretched, lumpy bound (the form as a body's second slice). It cut the
   bound's volume to 5 to 12% and made crisper balls: ball time 35.1% to 41.2%.
-- **Running:** the sound layers in the song map (the adopt step's first slice, ADR 0279: voice,
-  drums and bass from Music Understanding on macOS 27, the voice from `SoundAnalysis` below
-  it; two reviews, in its last fix round); builds, stops and fake drops (99v-a slice 5); the
-  lane's round 17 on `mbp2021`.
+- **Landed since:** the sound layers in the song map and `LayerEvents` (the adopt step's first
+  slice, ADR 0279, 1707b31a to 67af1ceb: voice, drums and bass from Music Understanding on
+  macOS 27, the voice from `SoundAnalysis` below it); builds, stops and fake drops (99v-a slice
+  5, d2356178 to eb2b04f4).
+- **Running:** the lane's round 17 on `mbp2021`. Uncommitted in worktrees, found by the research
+  on 2026-12-11: the director's answers to the layers (`agent-abe8ff2d44f51f307`) and 99v0c4's
+  song strip with ADR 0280 (`agent-a3b81c9d80bcc2f01`). Land or close each before a builder
+  starts on the same item.
 - **Next:** the director reading the layers (the adopt step's second slice); HDR highlights
   (99t6); chorus recall (slice 6); Music Understanding's grid as a candidate on the 13 tracks
   with none; the fast morph and the shockwave among the drop moves; the song strip and the
@@ -530,11 +534,13 @@ Decided up front, each recorded in its part's ADR:
   run `rsync -a /Users/dylanfisher/projects/music-player/.build/orchestrator/
   ~/projects/music-player-orchestrator-backup/`. A read-only researcher wrote one note per item and the orchestrator reviewed them at
   ba57b327. Each item below links its note in a "Research" bullet with the findings that change the
-  item. `README.md` there is the index and says what to trust. `questions.md` holds 74 owner
+  item. `README.md` there is the index and says what to trust. `questions.md` holds 95 owner
   questions, grouped by item, none answered yet. Each note names the commit it was read against:
   check `git log <commit>..HEAD` on its files before trusting a line number. Across the notes: the
   corpus has 30 tracks (ids 01 to 28, 30 and 31), and the corpus figures come from all 30 cached
-  maps (hash `8c7dee079aa021c9`). ADR 0279 is the sound layers; 0263, 0264, 0268 and 0271 stay
+  maps (hash `8c7dee079aa021c9`);
+  `research/corpus-facts.md` has them per track, made by `python3 -I
+  .build/orchestrator/tools/corpus-facts.py` (`--hash` pins one set of maps). ADR 0279 is the sound layers; 0263, 0264, 0268 and 0271 stay
   reserved for 99x, 99y, 99v2 and 99u2 and have no file; 99v0b amends 0274. Read `ls docs/decisions
   | tail -3` in main and in every worktree before taking a number. Visualizer keys taken: `i t p . d
   s b c n m u`; asked for: `k` and `x` (99v2c), `h`, `a`, `?`, return and escape (99x), `r` (99y).
@@ -561,9 +567,43 @@ Decided up front, each recorded in its part's ADR:
   - 99v2a starts once no worktree in flight touches the camera floor, `FormBody` or the
     uniforms (`git worktree list`); otherwise slice 1 lands first and that work rebases. 99v2c
     and 99v2d follow 99v2a–b; 99v2e follows 99v0e.
-  - An item gets its research note before its builder starts. Notes were written on
-    2026-12-11 for the four items that had none: the director reading the layers, Music
-    Understanding's grid as a candidate, the fast morph and the shockwave, and 99v0c4.
+  - An item gets its research note before its builder starts. The four items that had none got one
+    on 2026-12-11, read at 333b0cd1 or 19f02386 and not yet reviewed; 99v0c4's is under its item.
+  - **Research, the director reading the layers**
+    (`.build/orchestrator/research/director-reads-the-layers.md`; 6 owner questions). The layers
+    have landed but nothing reads them: `SongFollower.layered` has no listener, and when the layered
+    map comes after the deep one only `layered` fires, not `mapped`, so `FlockFrames.follow` must
+    post it or a first play never gets layers. The primary Mac (macOS 26) gets the voice only, from
+    `SoundAnalysis`; drums and bass exist on macOS 27 alone, so their stills are made on `mbp2021`
+    and the live `ElementLayers` and return burst stay the fallback. Music Understanding's drums
+    read Göttsching's sequencer as drums and gabber as none, and its bass misses synth bass. Design:
+    `SongPlan.layerEvents` and `Step.layers` fired through `reached`, so a seek or a re-lay fires
+    nothing already passed; a `drumsBack` or `bassBack` becomes the return burst on macOS 27; the
+    voice feeds 99u2's lead and 99w's gate. Five slices, the first changing no look. The cached
+    corpus maps predate the layers: rerun them before reading layer figures off them.
+  - **Research, Music Understanding's grid as a candidate**
+    (`.build/orchestrator/research/mu-grid-candidate.md`; 5 owner questions). It gives beat times,
+    not a grid: on the 13 tracks no single line fits more than 31% of them, so the candidate is a
+    list of steady spans (a new `BeatSpans`), not a `BeatGrid` in `SongMap.beats`; 04's 53.6 BPM is
+    outside `BeatGrid`'s range anyway. It arrives last, with the layers, so the beat clock's eased
+    handover (99v0b) comes first or with it; `SongPlan.init(following:)` copies a stale
+    `beatOffset`; bump `analysisRevision`. The only confidences the stored map allows are steadiness
+    and tempo agreement with `deep.tempoSpans`: it agrees on 11, 12, 15, 21 and 31 and fails on 02,
+    16 and 19. Keep the calm tracks (03, 04, 05, 07) without a grid. Builds on the uncommitted
+    director-and-layers worktree. A cheaper gain first: the six tracks with deep bars but no
+    `SongMap.beats` (06, 13, 14, 18, 22, 30) could take `bars.grid` as their felt grid.
+  - **Research, the fast morph and the shockwave**
+    (`.build/orchestrator/research/drop-moves-morph-shockwave.md`; 5 owner questions). Neither is
+    built, and the shockwave has no spec anywhere. The old morph read near black because
+    `organicFreeLight` (0.08) lights the flock a field form doesn't hold; either the look's shapes
+    give way while it lands or a uniform lifts that light at a drop. A new move is code, not a row:
+    a `DropMove` case and its switches, and for a held shape a `MacroEvents.Kind`, so every seed's
+    pick reshuffles and the survey's five seeds are found again, as 691685c4 did. The drop's burst
+    is already a spherical shock shell, which reads as drawn: the shockwave is a front that rolls
+    through the flock, or a torn shell, or fronts on beats 1, 2 and 4, and may replace the burst. If
+    it widens the flock it enters the sprite raster's cost, as the zoom does. Slices: design, the
+    morph on stills of 06 and 17, the light uniform only if still dark, the shockwave, a re-survey
+    of the 24 drops.
 - **Known at the tip:**
   - The full gate has not run this session. The soak tests have not run since the five
     landings above; round 17 runs them first.
@@ -572,7 +612,8 @@ Decided up front, each recorded in its part's ADR:
   - Accepted weak stills among the drop moves: track 06's zoom at 3:12 is a centred white
     ball, its cut at 0:55 is grain on beats 1 and 2, and the last still is dim on two of track
     17's drops.
-  - The zoom and the compress still run over 8.33 ms a frame on `mbp2021`; the ratchet's
+  - The zoom still runs over 8.33 ms a frame on `mbp2021` (9.2 ms mean at 3456 by 2234, 11.1 at
+    5120 by 2880); the compress is under it, 6.0 and 6.6 ms, at the lane's last ratchet. The ratchet's
     `landscape 3456x2234` row is too tight and fails about one quiet run in three. Round 17 has
     both.
   - `VisualizerTests` held the GPU lock 11 to 15 s against its 8 s budget in three runs on a
@@ -1790,6 +1831,20 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               recorded in an ADR.
             The strip's layout (time to x, markers, an absent layer) is a pure model with
             tests, with one wiring test; how it looks exits on stills of the panel.
+            - **Research, 2026-12-11** (`.build/orchestrator/research/99v0c4-song-strip.md`, read at
+              333b0cd1; 5 owner questions). The strip (slice A) is built, uncommitted, in worktree
+              `agent-a3b81c9d80bcc2f01` with ADR 0280: land it first. The lanes, the beat source and
+              the status don't exist. "After the director reads the layers" is looser than it says:
+              `LayerEvents` and `SongMap.layers` are in, but on this branch a freshly mapped track
+              never delivers its layers to the render loop until the director-and-layers worktree
+              lands, so read `SongFollower.map`, not `plan.map`. The panel's header is fixed outside
+              the scroll view, and the strip and lanes add about 150 pt, which leaves the scrolling
+              sections no room at the 360 pt minimum. Status needs no new plumbing: it comes from
+              the map's shape and stage times in `SongFollower`, with two `package` accessors;
+              seconds can only be elapsed since the track was asked for. A lane tells absent,
+              silent, pending and failed apart. No API names the compute unit, so the Neural Engine
+              figure is the owner's measurement with Instruments. Costs nothing with the panel
+              closed.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
