@@ -616,6 +616,27 @@ it; where they disagree, this one holds.
   (99t6); chorus recall (slice 6); Music Understanding's grid as a candidate on the 13 tracks
   with none; the fast morph and the shockwave among the drop moves; the song strip and the
   analyzers' lanes in the tuning panel (99v0c4), after the director reads the layers.
+- **Research notes for the items ahead** (2026-12-11, in `.build/orchestrator/research/`, not
+  checked in). A read-only researcher wrote one note per item and the orchestrator reviewed them at
+  ba57b327. Each item below links its note in a "Research" bullet with the findings that change the
+  item. `README.md` there is the index and says what to trust. `questions.md` holds 74 owner
+  questions, grouped by item, none answered yet. Each note names the commit it was read against:
+  check `git log <commit>..HEAD` on its files before trusting a line number. Across the notes: the
+  corpus has 30 tracks (ids 01 to 28, 30 and 31), and the corpus figures come from all 30 cached
+  maps (hash `8c7dee079aa021c9`). ADR 0279 is the sound layers; 0263, 0264, 0268 and 0271 stay
+  reserved for 99x, 99y, 99v2 and 99u2 and have no file; 99v0b amends 0274. Read `ls docs/decisions
+  | tail -3` in main and in every worktree before taking a number. Visualizer keys taken: `i t p . d
+  s b c n m u`; asked for: `k` and `x` (99v2c), `h`, `a`, `?`, return and escape (99x), `r` (99y).
+- **The performance lane's notes** (`.build/orchestrator/research/perf-lane.md`, at df859bf6, not
+  reviewed; read after `perf-lane/backlog.md`). `zoom` is the one state over budget. The next kernel
+  work is the sprite raster, then the gather on a sort's step, then the rank frame. The harness
+  should record the host's state in each table and time passes over the same 240 frames as the
+  frame. The notes also lay groundwork for D6 (on screen) and D7 (the CPU path).
+  `specs/lane-brief.md` is phase 73's brief, not this lane's: rename or delete it. Its 4 owner
+  questions are in the note, not in `questions.md`.
+- **The feature cache** (`.build/orchestrator/research/feature-cache-per-source.md`) is done
+  (2345c2b9). Its note asks whether eviction should spare other worktrees' recent entries; four sets
+  of 30 take about 2.4 GB.
 - **Known at the tip:**
   - The full gate has not run this session. The soak tests have not run since the five
     landings above; round 17 runs them first.
@@ -1058,6 +1079,13 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
       - Tested: the module's tests pass with no Metal linked; the timing file has a line per
         test; the budget fails on a planted slow test; `scripts/remote` on a stand-in host
         (`localhost`) syncs, runs and copies back.
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99t4-t5-status.md`, covering 99t4
+        and 99t5): built in substance; the box waits on the orchestrator. The module is
+        `Sources/Core/Choreography`, not in `Sources/Features`, and `VisualizerTests`' budget is 8 s
+        since the move, not 36 s. Left: no budget covers `ChoreographyTests` (56 s, which sets a
+        director change's 70 s), so add a CPU budget or split the three director tests over 15 s; no
+        budget line for `mbp2021` or the 2015 Mac; nothing checks the 2 s rule for a GPU test.
+        `mbp2021` is verified as macOS 27.2, Xcode 27.2, M1 Max.
 - [ ] **99t5. The eyes: a corpus, cached features, sheets, strips, clips and a scorecard**
       (ADR 0273). The owner, on 2026-12-10. What the quality rounds read. It moves the offline
       half of 99y's clip recording here; the live recording stays in 99y.
@@ -1157,6 +1185,12 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           [personal taste from few labels](https://arxiv.org/html/2407.07176v1),
           [tagging video color](https://developer.apple.com/documentation/avfoundation/tagging-media-with-video-color-information).
           Several were read as abstracts or snippets only; the ADR says which.
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99t4-t5-status.md`): built in
+        substance. The manifest is in the repo
+        (`Tests/VisualizerCorpusTests/Fixtures/corpus-manifest.json`) and lists 30 tracks, not about
+        20. Left: `scripts/visualizer-corpus` renders take no GPU lock, so they inflate other runs'
+        budgets; the scorecard's seconds to form and its lead, shape and cast figures wait on 99u2.
+        The note also audits the retrospective's proposals that weren't made.
 - [ ] **99t6. HDR highlights: room for accents, a limit on bright area** (amends ADR 0257).
       The owner, on 2026-12-11: the picture uses HDR more cautiously than it did. Since
       32c53661 and b51fea2e, every pixel past the knee rolls off toward `highlightRoom`, 2
@@ -1193,6 +1227,16 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         headroom 1 the scorecard's figures stay within their noise floor; a frame whose bright
         share is over its limit eases the room down to `highlightRoom`, and a single bright
         frame doesn't move it; the room never passes the headroom.
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99t6-hdr-highlights.md`, read at
+        3aa13895; 4 owner questions). The headroom figures above are off: an XDR screen at its
+        500-nit setting reads about 3.2 (WWDC21 10161), an ordinary Mac backlight up to 2, and 16 is
+        an iPad figure. So `0.75 * headroom` is under today's cap of 3 at ordinary brightness, and
+        accents change only at reduced brightness: `accentRoom` may be better as the headroom less a
+        margin. Say its unit: a total peak, capped at the headroom. On an SDR screen the orbs' light
+        rolls off with the flock's, fading to the split across `sdrHeadroomEnd`. Count the bright
+        share from an HDR render, and add a pixel-equality test at headroom 1. `raster.z` is free
+        for an accent channel; the uniform size pin is moving in other worktrees, so add no `float4`
+        or read the number at the time. 99x reads the orb loop this item reorders: land 99t6 first.
 - [ ] **99u. Expanded formation library** (ADR 0260).
       Add 14 formations in `FlockFormationShaders.swift` (zero-cost when weight = 0, each with
       shape-aware camera framing hints and GPU shape tests):
@@ -1497,6 +1541,18 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           [Whiteford et al. 2018](https://pmc.ncbi.nlm.nih.gov/articles/PMC6240980) (read in
           full), [Hurley and Rickard on sparsity](https://ar5iv.arxiv.org/html/0811.4706)
           (read in full), [Van der Burg et al. 2013](https://pmc.ncbi.nlm.nih.gov/articles/PMC4476285).
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99u2-lead-voice.md`, read at
+        a9598a51). `Melody.Order` and `Tune.melodyOrder` go, and `Melody.hue` and `KeyHue.hue` call
+        `PitchMap`. The scatter becomes depth only, or a jitter under half a semitone's height, or
+        the monotone test breaks. Pitch to height and to size are founded (Evans and Treisman 2010);
+        pitch to lightness rests on Marks and Spence alone, so `PitchMap`'s lightness stays behind a
+        tune at 0. The slow-rate clause of rule 12 is Wilbiks and Dyson 2016, not Van der Burg. One
+        `FocusFigure`, from `OccupancyCount` live and `LightGrid` offline, replaces
+        `LightGrid.focus`, and the corpus baseline is re-recorded. Add a slice 0, `LeadVoice`
+        returning shares that nothing reads, so step 3 is reviewed as a refactor; `LeadVoice` on the
+        hue then changes the default picture. `Driver` is one table that 99v-c and 99w add rows to.
+        Rule 12's "most confident" or "a fixed order with a floor": the ADR picks one. A voice
+        driver's floor assumes 12 to 15% false alarms (Lee, Choi and Nam 2018).
 - [ ] **99v0. Understanding a track: at once, then deeply, then as a score** (ADR 0274). The
       owner, on 2026-12-10: "a distinct step for focusing on refining director behavior:
       overall shape and song structure ahead of time, making sure we identify the first part
@@ -1567,6 +1623,20 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             how far the sketch's outline is from the map's. Tested on generated audio: each
             source's handover has no jump; a wrong prior is overruled within a bound; a
             sketch of a track with a quiet opening and a loud body says so.
+            - **Research, 2026-12-11**
+              (`.build/orchestrator/research/99v0b-knowing-a-track-as-it-starts.md`, read at
+              a9598a51). Only the beat clock jumps when a map arrives (`BeatClock.follow` sets
+              beats, phase and length at once); `Intensity` and the character already ease, so the
+              eased handover is the clock's alone. The index holds genre, styles, year, `bpm` and
+              `key`; only genre and styles reach the director. `mapFile` gives its first part only
+              after the whole decode, so the sketch is the only early reading. The prefetch follows
+              the player's order (repeat, shuffle), one track at a time, cancelled when the next
+              track changes and never while the current map is being made, and on macOS 27 it
+              budgets Music Understanding's 11 s per 10 minutes. The map store is keyed by path and
+              shared by every worktree's dev build: bump `analysisRevision` with any analysis
+              change. A tempo lock has a target on the 11 corpus tracks with a first-part grid; on
+              the rest the right answer is no lock. Measure by handing the map over at a time other
+              than frame 1 (`DirectorTimeline`). ADR: amends 0274.
       - [ ] **99v0c. The deep map.** `SongMap` grows, each item with a confidence, the
             director using only what is sure. The current map still arrives first, and
             the rest follows as it is computed, so nothing waits. A budget row for the whole.
@@ -1728,6 +1798,18 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               `cpuAndNeuralEngine` so it never takes the GPU the visualizer draws on, and
               stops unless most of it runs on the Neural Engine and a four-minute track
               takes under about 30 s on `mbp2021`. What is playing, by name, is 99v0c3.
+            - **Research, 2026-12-11**
+              (`.build/orchestrator/research/99v0c2-music-understanding.md`, read at a9598a51, with
+              a probe run on `mbp2021`). macOS 27 runs on Apple silicon only, so Intel is moot. Weak
+              linking needs no flags behind `#available` and `#if canImport`. Instrument activity is
+              four, vocal, drum, bass and other, at 20 Hz; loudness adds the peak; pace is events a
+              minute, not a 0 to 1 level; the key's tonic spells black keys two ways. It gives no
+              confidence for key, structure, beats or instruments, so each confidence is derived
+              (agreement with the deep map, activity level, a grid's fit). The note's addendum has
+              the JSON shape for the `Codable` mirror types (`CMTime` as epoch, flags, timescale and
+              value; ignore the private `structurePredictions`). A test skips below macOS 27 the
+              repo's way: `#available` in the body or `.enabled(if:)`. Its accuracy on the corpus is
+              in `.build/visualizer-corpus/understanding.md`.
       - [ ] **99v0c3. `SoundAnalysis`: what is playing, named.** The owner, on 2026-12-11,
             asked for it beside Music Understanding. Its built-in classifier
             (`SNClassifySoundRequest(classifierIdentifier: .version1)`) is on macOS 12, so
@@ -1769,6 +1851,16 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             track on `mbp2026`, `mbp2021` and the 2015 MacBook Pro. If it is too slow there,
             the 2015 Mac goes without, an enhancement as 99v0c2 is: every item it adds
             already has a deep map value, and the director runs without it.
+            - **Research, 2026-12-11** (`.build/orchestrator/research/99v0c3-soundanalysis.md`, read
+              at a9598a51, with a probe run here and on the 2015 Mac). No `#available` at all; the
+              labels are the same on macOS 12 (316 in the model, 13 hidden, no `male_singing`), and
+              scores are independent per label. Defaults are 3 s and 0.5 overlap, read at run time.
+              Feed it as a stream from `mapFile`'s mono, since the file analyzer hears channel 0
+              only; callbacks are synchronous on the calling thread; the tail shorter than a window
+              gets no result. Cost: 0.45 s for 4 minutes here and 3.1 s on the 2015 Mac, so that Mac
+              doesn't go without. There are no genre labels: a kind is inferred from instruments.
+              Store `music` and the note's longer instrument list; 40 bytes a second triples the
+              stored map, so raise the cache with it. The note splits ownership with 99v0c2.
       - [ ] **99v0c4. The song, as the director sees it, in the tuning panel.** The owner, on
             2026-12-11, relayed by another session: "a timeline in the visualizer tuner where
             the EQ and other timeline is, that gives a more zoomed out overview of the song
@@ -1818,6 +1910,17 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             in one table, so a new way of reading is a row. Tested: each corpus track gets
             the reading the manifest expects; a mixed track gets a mix; an unknown one the
             general reading.
+            - **Research, 2026-12-11** (`.build/orchestrator/research/99v0d-reading-by-kind.md`,
+              read at ba57b327). The reading comes from the tags, the character and the deep map,
+              then 99v0c's layers and 99v0c3's labels as they land, each with a confidence; a row
+              whose sources aren't built starts with what the deep map has. On the corpus, 13 of 30
+              tracks have no bars and read `noPulse` throughout, every rock song (11, 12, 20, 21)
+              and 02 among them, so "no bars and `noPulse`" can't mean ambient. `fourOnTheFloor`
+              leads on two tracks only (24, and 06, which is dubstep), `drone` on none, and a wide
+              loudness range doesn't mark classical. Write the tests after reading the note's
+              per-track table; the manifest gains an `expectedReading` for each of the 30 tracks.
+              Consider 99v0c3's labels before the deep-map source: only they tell 11 and 12 from 03
+              and 04. No corpus track is in 6/8.
       - [ ] **99v0e. The score.** `SongPlan` becomes the whole song laid out before it
             plays, from the deep map and the reading:
             - a role for each section in the arc, and a look from the track's cast, a
@@ -1835,6 +1938,19 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             of its beat; the largest gesture lands on the highest-ranked moment; a fake
             drop fires nothing; the same seed gives the same score. `FlockTrackTests` over
             the corpus: the score beside the marks.
+            - **Research, 2026-12-11** (`.build/orchestrator/research/99v0e-the-score.md`, read at
+              ba57b327). Looks come from one shared random stream today, so a seek changes later
+              looks: draw each section's look from its own stream (`seed ^ salt`, keyed by the
+              section's root). Layers aren't in the deep map until the sound layers land: plan the
+              lead from them where present, else from the section's reading. The ending uses
+              `Moment.fadeStart` (12 tracks) and `lastChord` (none: a hand map only). Outcomes are
+              `nudged`, `dropped` and `kept`, and a moment crossed while idle is `skipped`, which
+              fixes the idle-fired drop. Key records by section start, not index: deep and plan
+              sections differ on 16 of 30 tracks. Letters at `leastLetter` 0.5 mark a return on 3
+              sections in the corpus, so take the root from `returnOf` where the letters are unsure,
+              or give returns their own floor. Fold slice 6's recall in as the score's return rule.
+              Tests add: a seek gives the same look as playing to it; a map arriving mid-song keeps
+              every earlier look. The note lists the salts in use.
       - **Understanding rounds.** After 99v0e, and beside the quality rounds: critics read
         the sheets and the owner's marks, a second agent tries to refute each finding, the
         top few are fixed, and the sheets are drawn again. A fix lands only if the marks'
@@ -1902,6 +2018,27 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         **In three parts.**
         - [ ] **99v-a. Structure and the arc** (the first three bullets above). Needs 99v0c
               and 99v0e, and is built with 99v0e's score where they overlap.
+              - **Research, slice 5: builds, stops and fake drops**
+                (`.build/orchestrator/research/99v-a-slice5-builds-stops-fake-drops.md`, read at
+                3aa13895; design in `specs/99v-A-design.md`; 3 owner questions). The swirl is
+                `orbSpin` and `flowStrength` or `Frame.circling`, not a `SwarmPhysics` drive. A
+                build's length is in seconds or felt beats, bars only at a sure meter. A stop at
+                confidence 0.5 and 0.5 s holds from the position, not a fired event, and must not
+                double `DynamicContrast`'s shock. A fake drop demotes the planned drop and never
+                adds an event. On the corpus: 18 builds on 13 tracks, 9.8 to 137 s, so the cap is
+                needed; 5 to 7 risers inside one; 7 stops, one before a drop, none on a bar grid; no
+                fake drop, so a hand map only. Scale the top speed alone: the renderer already
+                clamps the lowest to it.
+              - **Research, slice 6: chorus recall**
+                (`.build/orchestrator/research/99v-a-slice6-chorus-recall.md`, read at 3aa13895; 4
+                owner questions). `returnOf` is already `package` and the letters exist; what is
+                left is recalling a look on a returning section, not on a drop, where the previous
+                letter differs. At `leastLetter` 0.5 that fires on 3 sections in the corpus: give
+                recall its own floor (0.2 to 0.3) or count letters and `returnOf` agreeing. The arc
+                is only a cap on showpiece formations through `LookDirector`'s avoided list, with no
+                orb or hue changes. 99v0e's note folds this slice into the score; if it is built
+                first, keep it to two slices. ADR 0274 says the director reads `returnOf` today,
+                which is wrong.
         - [ ] **99v-b. The trackers**, in `Core/Analysis`, with no GPU, each taking one
               hop's spectrum so 99v0c runs the same code over a whole file. In this order:
               - **A melody that follows the tune.** Salience by harmonic summation
@@ -1941,6 +2078,17 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               the accents and the surge, as the bullets above say, each leading only after
               its warm-up. `ElementLayers`' synth layer, which fires on any held tone, reads
               the new confidences.
+              - **Research, 2026-12-11** (`.build/orchestrator/research/99v-c-the-drivers.md`, read
+                at a9598a51; `specs/99v-C-spec.md` is stale). Only the melody can lead today. A
+                driver whose tracker caps its confidence under `TrackerRun.leading` (the sweep, the
+                kick, the surge) is wired and tested on synthetic signals and stays off on real
+                music; the riff reads a figure on under 1% of hops. `LiveFeatures.drums`,
+                `RiffTracker`, `BeatTime` and `DrumPattern` become `package` and run live on the
+                beat clock; `ElementLayers` reads `features.melody.confidence` and `Melody.standing`
+                goes. The riff reads `RiffReading`, not `SynthMotifTracker.motifChanged`.
+                `MelodyPath` is a moving attractor a few percent of the particles gather around, not
+                a line. Most tracks that aren't dance music have no grid, so a riff counted in
+                seconds is the common case. Build after 99u2.
         - Sources: [Salamon et al. 2014](https://www.ee.columbia.edu/~dpwe/pubs/SalGER14-melody.pdf),
           [Salamon and Gómez 2011](https://www.dafx.de/paper-archive/2011/Papers/14_e.pdf),
           [REPET](https://users.cs.northwestern.edu/~zra446/doc/Rafii-Pardo%20-%20REpeating%20Pattern%20Extraction%20Technique%20%28REPET%29%20A%20Simple%20Method%20for%20Music-Voice%20Separation%20-%20TALSP%202013.pdf),
@@ -2014,6 +2162,15 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             changes. Poses blend as quaternions, so a pass over a pole doesn't flip. A refactor
             first: with the new values at 0 the picture is the old one (rule 2), tested frame
             against frame on the existing camera tests. No GPU work; it can build beside 99u2.
+            - **Research, 2026-12-11** (`.build/orchestrator/research/99v2a-b-camera-pose-shots.md`,
+              read at ba57b327, for 99v2a and 99v2b). About a dozen places write the pose, not five,
+              and the note lists them; sway (a pixel-space draw effect) and `FormBody.aim` (a shift
+              after projection) stay outside the rig. The rig also emits the depth-cue range and the
+              eye's distance, and takes the drop compression's framing once the drop moves land. The
+              look's `inside`, `push` and `above` weights go in 99v2b or 99v2d, not in the refactor
+              slice. Start after the drop-moves and body-parts worktrees land, or land slice 1 first
+              and have them rebase. ADR 0268 has no file yet. `specs/99v2-spec.md` is superseded for
+              a and b; its `MoveKind` table is where 99v2b's starts.
       - [ ] **99v2b. Shots, moves and timing.**
             - **Shots.** A shot is a subject, a size and an angle. Sizes: far (the whole
               flock small in the dark), full, close, and inside. Subjects: the formation, and
@@ -2041,6 +2198,12 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             - Tested: each move lands on its beat within a frame at 60 and 120 fps; no pair of
               shots breaks the 30° rule unasked; speeds stay under the ceilings; a chain of
               moves has no jump in speed; a calm signal gets no jump, whip or stutter (rule 6).
+            - **Research, 2026-12-11**
+              (`.build/orchestrator/research/99v2a-b-camera-pose-shots.md`). "On the beat" is the
+              frame that contains the beat's time, with the look-ahead `timeToBeat <= dt`. The
+              synchrony window is 75 ms with the sound first to 188 ms with the picture first (Dixon
+              and Spitz 1980, via Eg and Behne 2015), so a move a frame early is safe. Subjects from
+              99u2, the focus figure and the lead orb, wait on 99u2.
       - [ ] **99v2c. Patterns: the camera plays like a drum part.** A pattern is data: steps of
             move, length and size over a phrase, with a form over several bars (three bars the
             same and a fourth that answers; a call and a reply; a pattern that thins or
@@ -2110,6 +2273,20 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             lengths of the shots, the calm legs' lengths, and the share of a shape's showings
             whose every jump landed on a listed view, with no fill inside a showing's first
             8 beats.
+      - **Research, 2026-12-11, for 99v2c to 99v2e**
+        (`.build/orchestrator/research/99v2c-e-camera-patterns-calm-score.md`, read at ba57b327).
+        There is no real bar phase to lock to: a pattern counts the clock's beats from the
+        director's bar line, and only `backbeat` needs a sure downbeat (9 corpus tracks). Step
+        counts fold by powers of two, so a doubled or halved clock doesn't double a pattern's speed.
+        A `fill` moment shows once in the corpus, so the phrase's-last-bar fallback is the main
+        path. Rhythm names won't carry the role-to-pattern table (`fourOnTheFloor` leads on two
+        tracks): key it on the tier and the kick's confidence. Medium isn't a tier yet: `CameraTier`
+        is one definition, from `LookDirector.calmLooks` and `hardCuts`, stored per section with
+        hysteresis. Calm legs carry their velocity through waypoints. `CameraPlan` takes its large
+        moves from 99v0e's `moment.cameraMove` slots, keys returns on the score's root, and reads
+        `DeepMap.surprise` (made `package`). The riff row is never chosen until 99v-b's driver
+        reports a confidence. The audition keys are `k` and `x`, with marks in a second append-only
+        file beside `visualizer-marks.tsv`, which needs an AGENTS.md clause.
       - **Camera rounds.** After 99v2e, beside the quality rounds. The reading sheet (99v0a)
         gets a camera lane: each shot's bounds, its size, the moves, and the turn speed, over
         the spectrogram. A critic reads the lane and the renders (99t5) for a pattern run too
@@ -2198,6 +2375,16 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           [Avendano 2003](https://www.ee.columbia.edu/~dpwe/papers/Aven03-unmix.pdf),
           [ADRess](https://mural.maynoothuniversity.ie/id/eprint/9761/1/BL-Real-time-2003.pdf),
           [SNClassifySoundRequest](https://developer.apple.com/documentation/soundanalysis/snclassifysoundrequest).
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99w-stereo-and-vocals.md`, read at
+        ba57b327). 99w1 is built and live (the tap runs while the visualizer is open), but the
+        corpus's offline path is mono, so stereo features are zero in stills: 99w2 needs a stereo
+        feed, which also gives the corpus pan, width and onset bias for 99w4. Avendano's index needs
+        the channels' complex spectra, not only their powers. Published trained detectors reach
+        about 15% false positives (Lee, Choi and Nam 2018), so expect 99w2 to miss the bar and the
+        gate to be needed; the gate is `SoundAnalysis`, cheap on macOS 12, or Music Understanding's
+        `vocal` on 27. The stereo visuals need no voice; pan moves the orbs until 99u2 adds its
+        guard. The voice figure is a force field with an organic edge. Pitch height is `PitchMap`'s.
+        ADR 0262 gets an amendment that `SoundAnalysis` is approved.
 - [ ] **99x. Interactive cursor orb and live performance mode** (ADR 0263).
       - **Pointer as interactive orb**: map cursor/trackpad position to a 3D orb that pushes or
         pulls the flock; clicking fires a comet along the cursor ray.
@@ -2207,6 +2394,16 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
       - **Character-scaled interactions**: scale pointer force, click comets and key triggers
         to the current track's character and intensity (subtle on ambient, explosive on hard
         techno).
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99x-cursor-orb-performance.md`, read
+        at ba57b327; the spec is stale in four places). Unproject the pointer on the render thread
+        through the frame's `viewProjection`, onto the plane through the flock's center (the rig's
+        target once 99v2a lands), from a latest-wins mailbox, not `FrameInput`. Strength, reach and
+        swirl are panel values the director wanders; position, weight and clicks are the user's.
+        Hand comets take a free slot and never evict (the C key's `startComet` evicts today). Hold
+        is a flag `changeLook` reads, not `LookDirector.hold`. Tap tempo applies where no map grid
+        follows the clock, else moves the grid's offset. Use `.mouseMoved` tracking areas as
+        `TrackTableController` does, and set `.fullScreenPrimary`. The cursor needs a new `float4`;
+        build after 99t6. ADR 0263 has no file yet.
 - [ ] **99y. Output: clip recording, multi-display spanning and AirPlay** (ADR 0264). The owner
       agreed on 2026-12-09 to AVFoundation and AVKit, system frameworks, for these.
       - **Clip recording**: record the live visualizer to video (`AVFoundation` `AVAssetWriter`
@@ -2275,6 +2472,15 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
           analysis reads the played-audio tap now (`FlockAudio`, `LiveAnalysis`), which can't
           read ahead. A lead needs an analysis of the decoded audio ahead of playback, or one
           driven from the song map. Choose one and record it in ADR 0264.
+      - **Research, 2026-12-11** (`.build/orchestrator/research/99y-output.md`, read at ba57b327).
+        `ClipWriter` exists but blocks and takes audio whole, so a live mode (drop when busy,
+        wall-clock times, streamed audio) changes it: extend it, or name the new type
+        `LiveRecorder`, not a second `ClipRecorder` copy. The live frame is tone-mapped by
+        `secondTone` and converted by a compute pass, not blitted. The 2015 Mac has hardware H.264
+        and software-only HEVC (measured there): H.264 SDR on every Mac, HEVC HLG on Apple silicon
+        behind a check. Recordings need an AGENTS.md Boundaries amendment, a named deliverable with
+        the ADR. A display's headroom is re-read on `didChangeScreenParametersNotification`.
+        ScreenCaptureKit is macOS 12.3, its audio 13. ADR 0264 has no file yet.
 ### 13. Release readiness
 
 - [ ] Developer ID signing, hardened runtime and notarization in `scripts/bundle release`.
