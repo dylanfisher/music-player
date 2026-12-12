@@ -639,6 +639,14 @@ Decided up front, each recorded in its part's ADR:
     replace the burst. If it widens the flock it enters the sprite raster's cost, as the zoom does.
     Slices: design, the morph on stills of 06 and 17, the light uniform only if still dark, the
     shockwave, a re-survey of the 24 drops.
+    Implementation plan:
+    - The shockwave's design in ADR 0249: a front through a held ball that rings behind it,
+      replacing the drop's burst; the morph to the cut's dense forms; no light uniform.
+    - `DropMove.morph`: `changeLook` over a beat among `DropMoves.dense`, the look's shapes
+      giving way through it; weighs as the cut.
+    - `DropMove.shockwave` and `MacroEvents.Kind.shockwave`: its timing in `stepDropShape`, a
+      `kind == 6u` branch in `macroTarget`, the burst's shock withheld on its drop.
+    - Seeds re-found, the weights and wiring tests, stills of 06 and 17, the corpus re-survey.
 - **Known at the tip:**
   - The full gate has not run this session. The soak tests have not run since the five
     landings above; round 17 runs them first.

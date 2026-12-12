@@ -708,3 +708,38 @@ times on 7 tracks: 02 1, 07 2, 11 1, 12 1, 15 1, 24 1, 31 2. On the earlier cach
 (8c7dee079aa021c9) the roots alone come to 11 on the same 7 tracks, 0.3 alone giving 9 on 5
 and agreement alone 7 on 7. Louder (06), Delay Offset (10) and the tracks whose letters never
 return recall nothing. 99v0e's score takes this over as its return rule.
+
+## The fast morph and the shockwave (99v-a, drop moves' third slice)
+
+The owner: "when the drop hits the visualization often zooms in so close that all you see is a
+field of pixels, it isn't very impactful unless the shape quickly morphs back, or the particles
+compress, or some how you jump back to a dense, agressive quality", and drops should bring
+"other big and dramatic emergent behaviors". Two drop-only moves join the draw; a macro-event
+of its own never picks either.
+
+**The shockwave is a front that travels through the flock, which rings behind it.** Of the
+research note's three candidates (a front through a held mass, a torn shell flung outward, a
+pair of fronts on the beats), the front: the flock stays one mass, and the shell, a sphere about
+a point, is what the drop's burst already is and reads as drawn. The flock is pulled into the
+compression's ball over a quarter beat, snapped as the shatter's is; a front starts at a point
+on the ball's surface, drawn per drop (`DropMoves.drawAim`'s variant), and travels four radii
+from it over two and a half beats, so it is partway through the ball at half a beat and at a
+beat. Each particle's place in the ball (from its own number, as every `macroTarget` shape) is
+pushed away from that point as the front passes it, then pulled back past it and out again,
+dying out over half a radius behind the front: a ring the snapped spring overshoots and adds
+to. The front's distance is bent by a slow ripple across the ball, so it is uneven, not a
+circle. It holds six beats, still one mass a bar on, and lets go with no burst, as the
+compression does. It stays as light as the compression: the ball's size, no frames spent wide.
+**It replaces the drop's burst**: on its drop the burst's shock and scatter don't start in the
+flock (`Direction.burstShock`), so there is one shock, the front; the burst's size, its kick,
+its light and the moment's records stay. It reuses the macro-event's pull, its snap and the
+compression's camera, with its front's travel in `macro.z` and the point's angle in `macroAt.x`,
+the lanes the shatter and the bands use for their own numbers; the uniforms keep their size.
+
+**The morph eases the look over a beat to a dense form**, the cut's torus knot, cells or shells,
+with the camera outside the flock and no tracer palette, as a held mass's look. Not the helix,
+galaxy, sphere or torus of the first morph, which read near black: those field forms draw the
+flock off their guide at `organicFreeLight`, and the light uniform that would lift it is not
+built. The look's shapes and a field form's treatment give way through the morph's beat and
+come back over the next, as they do for a held mass, so the form it leaves doesn't dim the
+flock while it eases. It weighs as the cut does: half out of a look already dense.
