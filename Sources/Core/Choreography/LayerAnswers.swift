@@ -58,8 +58,112 @@ struct LayerAnswers {
         var voice: Float = 0
     }
 
-    /// The track's events, nil until its map has layers.
+    /// What of a track's events and plan doesn't depend on the played position, worked out
+    /// once when either arrives, so a step allocates nothing.
+    struct Schedule {
+        /// A state from `start`, held for `hold` seconds.
+        struct Span {
+            var start: Double
+            var hold: Double
+        }
+
+        /// The drums' return at `seconds`, after a dropout `after` seconds long.
+        struct Return {
+            var seconds: Double
+            var after: Double
+        }
+
+        let beat: Double
+        let bar: Double
+        let dropouts: [Span]
+        let returns: [Return]
+        /// The bass dropouts of `bassLeastSeconds` or more.
+        let bass: [Span]
+        /// The voice's stretches answered (`voiced(_:)`).
+        let voiced: [Span]
+        /// The plan's events and fakes, in time order.
+        let planned: [Double]
+
+        init(events: LayerEvents, plan: SongPlan) {
+            let map = plan.map
+            beat = map.deep?.bars?.grid.beatSeconds ?? map.beats?.beatSeconds ?? 0.5
+            bar = beat * Double(map.deep?.bars?.beatsPerBar ?? 4)
+            var dropouts: [Span] = []
+            var returns: [Return] = []
+            var bass: [Span] = []
+            for event in events.events {
+                switch event.kind {
+                case .drumsOut: dropouts.append(Span(start: event.seconds, hold: event.holdSeconds))
+                case .drumsBack:
+                    let out = dropouts.last { $0.start < event.seconds }
+                    returns.append(
+                        Return(
+                            seconds: event.seconds, after: out.map { event.seconds - $0.start } ?? 0
+                        ))
+                case .bassOut where event.holdSeconds >= bassLeastSeconds:
+                    bass.append(Span(start: event.seconds, hold: event.holdSeconds))
+                default: break
+                }
+            }
+            (self.dropouts, self.returns, self.bass) = (dropouts, returns, bass)
+            voiced = LayerAnswers.voiced(events)
+            planned = (plan.events + plan.fakes).map(\.seconds).sorted()
+        }
+
+        /// The beats from `seconds` to the nearest of the plan's events and fakes.
+        func beatsToPlanned(_ seconds: Double) -> Double {
+            var (low, high) = (0, planned.count)
+            while low < high {
+                let middle = (low + high) / 2
+                if planned[middle] < seconds { low = middle + 1 } else { high = middle }
+            }
+            var nearest = Double.infinity
+            if low < planned.count { nearest = planned[low] - seconds }
+            if low > 0 { nearest = min(nearest, seconds - planned[low - 1]) }
+            return nearest / beat
+        }
+
+        /// How far into each answer `seconds` is, none within `giveWayBeats` of the plan's
+        /// events and fakes.
+        func target(at seconds: Double) -> Target {
+            let open = smooth(beatsToPlanned(seconds) / giveWayBeats - 1)
+            guard open > 0 else { return Target() }
+            var target = Target()
+            for dropout in dropouts {
+                let since = seconds - dropout.start
+                if since >= 0 && since < dropout.hold {
+                    target.drums = smooth(since / (drumsInBars * bar))
+                }
+            }
+            for back in returns {
+                let since = seconds - back.seconds
+                guard since >= 0 && since < backBeats * beat else { continue }
+                // A return after a dropout too short to have eased in is as small.
+                let fall = 1 - Float(since / (backBeats * beat))
+                target.back = fall * fall * smooth(back.after / (drumsInBars * bar))
+            }
+            for dropout in bass {
+                target.bass = max(
+                    target.bass,
+                    held(seconds - dropout.start, hold: dropout.hold, easing: bassEaseBars * bar))
+            }
+            for stretch in voiced {
+                target.voice = max(
+                    target.voice,
+                    held(seconds - stretch.start, hold: stretch.hold, easing: voiceEaseBars * bar))
+            }
+            target.drums *= open
+            target.back *= open
+            target.bass *= open
+            target.voice *= open
+            return target
+        }
+    }
+
+    /// The track's events, nil until its map has layers, and what the answers read of them
+    /// and the plan, nil until both are there.
     var events: LayerEvents?
+    var schedule: Schedule?
     var drums = Director.Eased(0)
     var back = Director.Eased(0)
     var bass = Director.Eased(0)
@@ -73,66 +177,26 @@ struct LayerAnswers {
 
     /// A new track has no events until its map's layers arrive; what is shown eases out.
     mutating func startTrack() {
-        events = nil
+        (events, schedule) = (nil, nil)
         (drums.target, back.target, bass.target, voice.target) = (0, 0, 0, 0)
-    }
-
-    /// How far into each answer `seconds` is, of `events` on `plan`'s grid, none within
-    /// `giveWayBeats` of the plan's events and fakes.
-    static func target(at seconds: Double, events: LayerEvents, plan: SongPlan) -> Target {
-        let map = plan.map
-        let beat = map.deep?.bars?.grid.beatSeconds ?? map.beats?.beatSeconds ?? 0.5
-        let bar = beat * Double(map.deep?.bars?.beatsPerBar ?? 4)
-        let planned = (plan.events + plan.fakes).map { abs($0.seconds - seconds) / beat }
-        let open = smooth((planned.min() ?? .infinity) / giveWayBeats - 1)
-        guard open > 0 else { return Target() }
-        var target = Target()
-        for event in events.events {
-            let since = seconds - event.seconds
-            switch event.kind {
-            case .drumsOut where since >= 0 && since < event.holdSeconds:
-                target.drums = smooth(since / (drumsInBars * bar))
-            case .drumsBack where since >= 0 && since < backBeats * beat:
-                // A return after a dropout too short to have eased in is as small.
-                let out = events.events.last {
-                    $0.kind == .drumsOut && $0.seconds < event.seconds
-                }
-                let length = out.map { event.seconds - $0.seconds } ?? 0
-                let fall = 1 - Float(since / (backBeats * beat))
-                target.back = fall * fall * smooth(length / (drumsInBars * bar))
-            case .bassOut where event.holdSeconds >= bassLeastSeconds:
-                target.bass = max(
-                    target.bass,
-                    held(since, hold: event.holdSeconds, easing: bassEaseBars * bar))
-            default: break
-            }
-        }
-        for (start, end) in voiced(events) {
-            target.voice = max(
-                target.voice, held(seconds - start, hold: end - start, easing: voiceEaseBars * bar))
-        }
-        target.drums *= open
-        target.back *= open
-        target.bass *= open
-        target.voice *= open
-        return target
     }
 
     /// The voice's stretches answered: those that start after `voiceQuietSeconds` without a
     /// voice, each running on over gaps shorter than that.
-    static func voiced(_ events: LayerEvents) -> [(Double, Double)] {
-        var stretches: [(Double, Double)] = []
+    static func voiced(_ events: LayerEvents) -> [Schedule.Span] {
+        var stretches: [Schedule.Span] = []
         var left: Double?
         var answering = false
         for event in events.events {
             switch event.kind {
             case .voiceEnters:
-                let end = event.seconds + event.holdSeconds
                 if event.seconds - (left ?? 0) >= voiceQuietSeconds {
-                    stretches.append((event.seconds, end))
+                    stretches.append(Schedule.Span(start: event.seconds, hold: event.holdSeconds))
                     answering = true
                 } else if answering {
-                    stretches[stretches.count - 1].1 = end
+                    let last = stretches[stretches.count - 1]
+                    stretches[stretches.count - 1].hold =
+                        event.seconds + event.holdSeconds - last.start
                 }
             case .voiceLeaves: left = event.seconds
             default: break
@@ -161,7 +225,10 @@ struct LayerAnswers {
         bass.target = target.bass
         voice.target = target.voice
         let share = SongCues.share(dt, Self.followBeats * beat)
-        for answer in [\Self.drums, \.back, \.bass, \.voice] { self[keyPath: answer].step(share) }
+        drums.step(share)
+        back.step(share)
+        bass.step(share)
+        voice.step(share)
     }
 
     /// The answers on `direction`, each times `1 - giveWay`, the share of the flock something
@@ -197,13 +264,19 @@ struct LayerAnswers {
 
 extension Director {
     /// The sound layers of `map` for the track now (ADR 0279), which the director answers from
-    /// the next step with a position; a map without layers, or with the same, changes nothing.
+    /// the next step with a position; a map without layers keeps the ones it has. What the
+    /// answers read of them and the plan is worked out again, as the plan may be new.
     package mutating func useLayers(_ map: SongMap) {
-        guard map.layers != nil else { return }
-        let made = LayerEvents(map: map)
-        guard made != layers.events else { return }
-        layers.events = made
-        note("layers: \(made.events.count) events")
+        if map.layers != nil {
+            let made = LayerEvents(map: map)
+            if made != layers.events {
+                layers.events = made
+                note("layers: \(made.events.count) events")
+            }
+        }
+        layers.schedule = layers.events.flatMap { events in
+            plan.map { LayerAnswers.Schedule(events: events, plan: $0) }
+        }
     }
 
     /// The answers to the layers at the map's `position`, on `direction` after the drop's
@@ -211,11 +284,7 @@ extension Director {
     mutating func stepLayers(
         _ direction: inout Direction, position: Double?, dt: Float, beat: Float
     ) {
-        let target = layers.events.flatMap { events in
-            plan.flatMap { plan in
-                position.map { LayerAnswers.target(at: $0, events: events, plan: plan) }
-            }
-        }
+        let target = layers.schedule.flatMap { schedule in position.map(schedule.target(at:)) }
         layers.step(target ?? LayerAnswers.Target(), dt: dt, beat: beat)
         let giveWay = max(
             direction.look.shape.takeover, direction.macro.weight, direction.field.weight,

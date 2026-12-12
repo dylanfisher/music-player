@@ -35,10 +35,29 @@ import Testing
     static let bass = SoundLayers(bass: layer([(0, 24), (34, 60)]))
     static let voice = SoundLayers(voice: layer([(20, 50)]))
 
-    /// The values the renderer reads, `tunes`, at `at`, playing `map` from `at - 4`.
-    static func read(_ map: SongMap, at: Double, _ tunes: [Tune]) -> [Float] {
-        let read = DirectorLeadInTests.read(map, from: at - 4, at: [at], tunes)
-        return read[0]
+    /// What the answers read of `map`'s layers and its plan.
+    static func schedule(_ map: SongMap) -> LayerAnswers.Schedule {
+        LayerAnswers.Schedule(
+            events: LayerEvents(map: map), plan: SongPlan(map: map, families: [], phraseBeats: 16))
+    }
+
+    /// The values the renderer reads, `tunes`, at `at`, playing `map` from `at - 4` with
+    /// `features`, the hard music by default.
+    static func read(
+        _ map: SongMap, at: Double, _ tunes: [Tune],
+        features: (Double) -> LiveFeatures = DirectorTests.hard, base: TuningValues = TuningValues()
+    ) -> [Float] {
+        let fps = 20.0
+        var director = DirectorPhraseTests.director(map, at: at - 4)
+        var direction: Direction?
+        for index in 1...Int(4 * fps) {
+            let time = at - 4 + Double(index) / fps
+            direction = director.step(
+                features: features(time), occupancy: nil, dt: Float(1 / fps),
+                base: base, position: time)
+        }
+        let tuning = DirectedTuning(base: base, direction: direction)
+        return tunes.map { tuning.float($0) }
     }
 
     /// The drums' dropout reaches the renderer with the swarm's noise higher than with no
@@ -48,6 +67,25 @@ import Testing
         let out = Self.read(Self.map(Self.drums), at: 30, [.swarmJitter])
         let plain = Self.read(Self.map(nil), at: 30, [.swarmJitter])
         #expect(out[0] > plain[0], "\(out) \(plain)")
+    }
+
+    /// With the intensity's push on the spread off, so the spread has room, the drums' dropout
+    /// reaches the renderer spread wider; their return, a quarter beat after their bar, reaches it gathered: the
+    /// spread lower and the orbs' pull higher. Fails if `apply` drops the drums' share from
+    /// the spread's line, or the return's from the pull's.
+    @Test func theDrumsOutAndBackMoveTheSpreadAndThePull() throws {
+        var base = TuningValues()
+        base[.dynamicSpread] = 0
+        let out = Self.read(Self.map(Self.drums), at: 30, [.spread], base: base)
+        let plain = Self.read(Self.map(nil), at: 30, [.spread], base: base)
+        #expect(out[0] > plain[0], "\(out) \(plain)")
+        let back =
+            try #require(
+                LayerEvents(map: Self.map(Self.drums)).events.first { $0.kind == .drumsBack }
+            ).seconds + SongPlanTests.beat / 4
+        let gathered = Self.read(Self.map(Self.drums), at: back, [.spread, .orbAttraction])
+        let loose = Self.read(Self.map(nil), at: back, [.spread, .orbAttraction])
+        #expect(gathered[0] < loose[0] && gathered[1] > loose[1], "\(gathered) \(loose)")
     }
 
     /// The bass's dropout reaches the renderer with the orbs' pull lower. Fails if `apply`
@@ -89,9 +127,7 @@ import Testing
         func target(fake: Bool, at seconds: Double) -> LayerAnswers.Target {
             var map = DirectorLeadInTests.onlyFake(fake)
             map.layers = layers
-            return LayerAnswers.target(
-                at: seconds, events: LayerEvents(map: map),
-                plan: SongPlan(map: map, families: [], phraseBeats: 16))
+            return Self.schedule(map).target(at: seconds)
         }
         #expect(target(fake: true, at: 80.2).back == 0 && target(fake: true, at: 79).drums == 0)
         #expect(target(fake: false, at: 80.2).back > 0.5 && target(fake: false, at: 79).drums > 0.9)
@@ -102,10 +138,7 @@ import Testing
     @Test func aShortBassDropoutDoesNothing() {
         func bass(_ back: Double, at seconds: Double) -> Float {
             let map = Self.map(SoundLayers(bass: Self.layer([(0, 24), (back, 60)])))
-            return LayerAnswers.target(
-                at: seconds, events: LayerEvents(map: map),
-                plan: SongPlan(map: map, families: [], phraseBeats: 16)
-            ).bass
+            return Self.schedule(map).target(at: seconds).bass
         }
         #expect(bass(30, at: 27) == 0)
         #expect(bass(34, at: 29) > 0.9)
@@ -116,11 +149,10 @@ import Testing
     /// `voiced` drops the `answering` branch that carries a stretch over a short gap.
     @Test func aMapWithOnlyAVoiceAnswersTheVoice() {
         let map = Self.map(SoundLayers(voice: Self.layer([(20, 40), (47, 58)])))
-        let events = LayerEvents(map: map)
-        let plan = SongPlan(map: map, families: [], phraseBeats: 16)
-        let sung = LayerAnswers.target(at: 50, events: events, plan: plan)
+        let schedule = Self.schedule(map)
+        let sung = schedule.target(at: 50)
         #expect(sung.voice > 0.9 && sung.drums == 0 && sung.back == 0 && sung.bass == 0)
-        #expect(LayerAnswers.target(at: 10, events: events, plan: plan) == LayerAnswers.Target())
+        #expect(schedule.target(at: 10) == LayerAnswers.Target())
     }
 
     /// A track change drops the last track's events and eases its answers out. Fails if

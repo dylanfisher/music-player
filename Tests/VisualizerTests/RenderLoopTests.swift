@@ -1,6 +1,7 @@
 import Foundation
 import Testing
 
+@testable import Analysis
 @testable import Choreography
 @testable import Playback
 @testable import Visualizer
@@ -228,6 +229,42 @@ final class InputLog: RenderBody, @unchecked Sendable {
         try await wait { body.blocks.count == 2 }
         loop.sync { _ in }
         #expect(body.blocks == ["- 5.0", "- R 0.5"])
+    }
+
+    /// A map whose sound layers come after its first part reaches the director through
+    /// `layered` alone, as `mapped` hears only the first part (ADR 0279). Mutation: `follow`
+    /// without the `layered` hookup, or `FlockFrames.take` without the `.layers` case's call.
+    @Test func layersHeardLaterReachTheDirector() async throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        let frames = FlockFrames(
+            renderer: renderer, tier: 0, tuning: TuningValues(), gpuTimes: GPUTimes()
+        ) { _ in }
+        let loop = RenderLoop(body: frames) { _ in }
+        let first = SongStripViewTests.map(drops: [40])
+        var whole = first
+        whole.layers = SoundLayers(
+            drums: SoundLayers.Layer(
+                reader: .musicUnderstanding,
+                strength: Data(count: SoundLayers.secondCount(durationSeconds: 60)),
+                present: [
+                    SoundLayers.Stretch(startSeconds: 0, endSeconds: 20),
+                    SoundLayers.Stretch(startSeconds: 30, endSeconds: 60),
+                ]))
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [first, whole] _, hand in
+                    hand(first)
+                    try await Task.sleep(nanoseconds: 20_000_000)
+                    return whole
+                }, position: { nil }), clock: { 0 })
+        loop.follow(follower)
+        follower.follow(path: "/a.flac")
+        // Longer than `wait`'s second: the suite's GPU tests run beside it and hold main.
+        let deadline = Date(timeIntervalSinceNow: 10)
+        while loop.sync({ $0.renderer.director.layers.events == nil }) && Date() < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(loop.sync { $0.renderer.director.layers.events?.events.count } == 2)
     }
 
     /// Mutation: `tick` queueing a frame whether or not one is queued backs ticks up behind

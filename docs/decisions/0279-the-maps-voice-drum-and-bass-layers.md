@@ -122,8 +122,11 @@ at the same bar, the kind of change the director is to answer.
 **What the director answers.** `layered` posts the map to the frames, and the director builds
 the track's `LayerEvents` from it (`Director.useLayers`); `useMap` does the same for a map that
 already has layers, so a restart or the director switched on keeps them, and a track change
-drops them. `LayerAnswers`, shaped like `DropLeadIn`, works out each answer from the played
-position each step and follows it over a quarter beat, so a seek shows the state there within
+drops them. What doesn't depend on the position (the dropouts, each return with the dropout
+before it, the voice's stretches answered, the plan's events and fakes in order) is worked out
+once there and again whenever `useMap` replaces the plan, so a step allocates nothing.
+`LayerAnswers`, shaped like `DropLeadIn`, works out each answer from the played position each
+step and follows it over a quarter beat, so a seek shows the state there within
 a beat and nothing carries over a seek or a track change. Every answer is times how much the
 flock is free: it gives way to a takeover, a macro-event, a field, a drop's move or its
 lead-in's build and stop, and to nothing at all within 4 beats of a planned event or a fake,
@@ -162,6 +165,11 @@ weight to 0; the body's edge hard or soft; its parts apart; the streaks × 4; th
 answers use the three that read. The spread is often already at its most on hard music, where
 adding to it shows nothing; there the drums' absence shows only through the noise, and their
 return through the spread taken off.
+
+On the stills only the voice reads: with it, Gangsta's Paradise at 0:30 is clearly more
+gathered than without. The drums' answers on Higher State and the bass's on Archangel look
+nearly the same with and without, and are weak: only the spread, the orbs' pull and the noise
+were found to change the frame, and the spread there is often already at its most.
 
 Left alone: the voice leaving has no gesture of its own, only the gather easing out; a
 dropout's state has no music signal past its layer (a drums-out stretch in calm music and in
