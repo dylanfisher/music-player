@@ -510,7 +510,11 @@ extension FlockShaders {
                     atomic_fetch_add_explicit(&whites[2u * whiteSlots + slot], 1u,
                                               memory_order_relaxed);
                 }
-                uint2 cell = min(place * focusCells / uint2(max(u.view.xy, 1.0)), focusCells - 1u);
+                // The target's size: the scene's over its share of the target's, which the
+                // scene's cap makes less than 1.
+                float2 target = max(u.view.xy / u.tone.z, 1.0);
+                uint2 cell = min(uint2(float2(place) * float2(focusCells) / target),
+                                 focusCells - 1u);
                 float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
                 atomic_fetch_add_explicit(&whites[3u * whiteSlots + cell.y * focusCells.x + cell.x],
                                           uint(luma * focusScale + 0.5), memory_order_relaxed);

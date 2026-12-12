@@ -54,30 +54,39 @@ import Testing
     }
 
     /// The live focus figure is the drawn light's (99u2, ADR 0271): read from the pixels the
-    /// tone pass counts, it agrees with the corpus's figure of the same frame. At 640 by 360
-    /// each frame cell holds the same number of counted pixels. Fails if the pass counts
-    /// pixels rather than their light (`float luma = 1.0;` in `toneFragment`).
+    /// tone pass counts, it agrees with the corpus's figure of the same frame, with the scene
+    /// drawn at the target's size and with it capped smaller. At 1280 by 720 each frame cell
+    /// holds the same number of counted pixels. Fails if the pass counts pixels rather than
+    /// their light (`float luma = 1.0;` in `toneFragment`), or places them by the scene's size
+    /// (`float2 target = max(u.view.xy, 1.0);`).
     @Test func theLiveFocusFigureIsTheDrawnLights() throws {
-        let renderer = try Self.trailing(count: 100_000)
-        let target = try renderer.makeTarget(width: 640, height: 360)
-        _ = try Self.run(renderer, into: target, seconds: 0.5)
-        let live = try #require(renderer.focus)
-        let grid = try FrameGrid(
-            device: renderer.device, columns: LightGrid.columns, rows: LightGrid.rows,
-            lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
-            pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
-            imageHeight: PictureDescriptors.height)
-        let cells = try grid.makeGridBuffer()
-        let read = try #require(renderer.makeCommandBuffer())
-        grid.encodeGrid(of: target, into: cells, on: read)
-        read.commit()
-        read.waitUntilCompleted()
-        let corpus = try #require(
-            FocusFigure.of(
-                pooling: grid.cells(cells).luminance, columns: LightGrid.columns,
-                rows: LightGrid.rows))
-        #expect(corpus.gini > 0.1, "\(corpus)")
-        #expect(abs(live.gini - corpus.gini) < 0.05, "live \(live), corpus \(corpus)")
+        for capped in [false, true] {
+            let renderer = try Self.trailing(count: 100_000)
+            renderer.tuning[.sceneCap] = capped ? 1 : 0
+            renderer.tuning[.sceneMegapixels] = Tune.sceneMegapixels.range.lowerBound
+            let target = try renderer.makeTarget(width: 1280, height: 720)
+            #expect(renderer.sceneScale(width: 1280, height: 720) < 1 || !capped)
+            _ = try Self.run(renderer, into: target, seconds: 0.5)
+            let live = try #require(renderer.focus)
+            let grid = try FrameGrid(
+                device: renderer.device, columns: LightGrid.columns, rows: LightGrid.rows,
+                lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
+                pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
+                imageHeight: PictureDescriptors.height)
+            let cells = try grid.makeGridBuffer()
+            let read = try #require(renderer.makeCommandBuffer())
+            grid.encodeGrid(of: target, into: cells, on: read)
+            read.commit()
+            read.waitUntilCompleted()
+            let corpus = try #require(
+                FocusFigure.of(
+                    pooling: grid.cells(cells).luminance, columns: LightGrid.columns,
+                    rows: LightGrid.rows))
+            #expect(corpus.gini > 0.1, "\(corpus)")
+            #expect(
+                abs(live.gini - corpus.gini) < 0.05 && abs(live.compact - corpus.compact) < 0.05,
+                "capped \(capped): live \(live), corpus \(corpus)")
+        }
     }
 
     /// The trails a calm track left go within a short fade once the next track starts, though
