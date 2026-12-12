@@ -32,6 +32,8 @@ final class WhiteCount: @unchecked Sendable {
     /// The last count's frame cells, and their figure, worked out when first asked for.
     private var cells = [UInt32](repeating: 0, count: FocusFigure.cells)
     private var cellsFresh = false
+    /// Whether a count has finished since `newFocus` last gave its figure.
+    private var unseen = false
     private var lastFocus: FocusFigure?
 
     init(device: MTLDevice) throws {
@@ -74,6 +76,7 @@ final class WhiteCount: @unchecked Sendable {
             cells[index] = counts[Self.values * Self.slots + index]
         }
         cellsFresh = true
+        unseen = true
     }
 
     /// The focus figure of the light the last frame counted drew, nil before the first or for a
@@ -81,6 +84,22 @@ final class WhiteCount: @unchecked Sendable {
     var focus: FocusFigure? {
         lock.lock()
         defer { lock.unlock() }
+        return figure()
+    }
+
+    /// The focus figure of a count finished since the last call, nil for none or a black
+    /// frame: what the director steers by, so it can tell a count that stopped from one that
+    /// holds still.
+    func newFocus() -> FocusFigure? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard unseen else { return nil }
+        unseen = false
+        return figure()
+    }
+
+    /// The last count's figure, worked out once a count; call holding `lock`.
+    private func figure() -> FocusFigure? {
         if cellsFresh {
             lastFocus = cells.withUnsafeBufferPointer { FocusFigure.of(counts: $0.baseAddress!) }
             cellsFresh = false

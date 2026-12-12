@@ -352,7 +352,13 @@ white count's in the same buffer: one atomic add a counted pixel, no new pass an
 readback. `OccupancyCount` no longer works out a figure. A frame whose size doesn't divide into
 the 32 by 18 cells in steps of four pixels counts some cells' pixels once more a side than
 others' (at 3456 by 2234, 31 or 32 rows a cell), a bias of a few percent that the figure doesn't
-correct. A test holds the live figure to the corpus's of the same frame within 0.05 of Gini.
+correct; placing pixels by the target's size rather than the scene's doesn't change that. A
+pixel's cell is its place over the target's size, the scene's size over its share, so a scene the
+diagnostic cap draws smaller doesn't pile the right and bottom into the last cells. A test holds
+the live figure to the corpus's of the same frame within 0.05 of Gini and compactness, with the
+cap off and on. The director gets a figure only from a count finished since its last step; a
+step without one keeps the reading, so the next figure eases in from it, and a reading 3 s old,
+its counting stopped, lets the lean go back to 0.
 
 Measured once over the three tracks of slice 1 (`FocusRun`, now taking `VISUALIZER_FOCUS_HOLD`
 and stills at named seconds), live against light, then a Focus hold of 0 against 1 by light:

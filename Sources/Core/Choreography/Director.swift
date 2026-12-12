@@ -270,7 +270,7 @@ package struct Director {
     }
 
     /// The step for a frame of `dt` seconds with `features`, the last `occupancy`, `lit` share
-    /// and `focus` figure of the frame counted, and the panel's values `base`; `position`, the seconds into the track played now, lets it
+    /// of the frame counted, a new count's `focus` figure, and the panel's values `base`; `position`, the seconds into the track played now, lets it
     /// plan from the map, and `seeks`, the seeks counted, says when it jumped. The position is
     /// what the output has taken, ahead of what is heard by the device's latency, so Map Lead
     /// moves it back.

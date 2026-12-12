@@ -24,6 +24,8 @@ struct FocusHold {
     /// How long the figure's reading and the lean take to follow, in seconds. The lean is the
     /// slower, so the picture has time to answer before the push grows: the loop doesn't swing.
     static let readSeconds: Float = 3
+    /// A reading this many seconds old, its counting stopped, lets the lean go.
+    static let staleSeconds: Float = 3
     static let leanSeconds: Float = 10
     /// How long the give-way takes to come in and to go, in seconds: in nearly at once, as the
     /// events it gives way to start, and out slowly after they end.
@@ -45,8 +47,11 @@ struct FocusHold {
     static let gatherPull: Float = 1
     static let openPull: Float = 0.5
 
-    /// The figure's Gini index, eased; nil while no figure arrives.
+    /// The figure's Gini index, eased; nil before the first figure. A step without one keeps
+    /// it, so a black frame's or a skipped count's next figure eases in from it.
     private(set) var reading: Float?
+    /// The seconds since the last figure.
+    private(set) var age: Float = .infinity
     /// How far the hold leans, −1 (open whole) to 1 (gather whole), times the panel's
     /// strength.
     private(set) var lean: Float = 0
@@ -77,7 +82,7 @@ struct FocusHold {
         return min(max(events, burst), 1)
     }
 
-    /// Steps by `dt` with the last count's figure `gini`, nil for none, the panel's
+    /// Steps by `dt` with a new count's figure `gini`, nil for none, the panel's
     /// `strength`, the give-way `yielding` asks and whether two looks `mingle`. While it gives
     /// way, or a mingle runs, the lean holds where it was, since the figure then is the
     /// event's; at a strength of 0 it lets go even then.
@@ -85,15 +90,19 @@ struct FocusHold {
         _ gini: Float?, dt: Float, strength: Float, yielding: Float, mingles: Bool = false
     ) {
         if let gini {
+            // Eased by the time since the last figure, as the counts come at their own rate.
+            let since = min(age, Self.staleSeconds) + dt
             reading =
-                reading.map { $0 + (gini - $0) * SongCues.share(dt, Self.readSeconds) }
+                reading.map { $0 + (gini - $0) * SongCues.share(since, Self.readSeconds) }
                 ?? gini
+            age = 0
         } else {
-            reading = nil
+            age += dt
         }
         let ease = yielding > yield ? Self.yieldIn : Self.yieldOut
         yield += (yielding - yield) * SongCues.share(dt, ease)
-        let target = strength * (reading.map(Self.asked) ?? 0)
+        let current = age <= Self.staleSeconds ? reading : nil
+        let target = strength * (current.map(Self.asked) ?? 0)
         let moves: Float = mingles && strength > 0 ? 0 : 1 - yield
         lean += (target - lean) * SongCues.share(dt, Self.leanSeconds) * moves
     }

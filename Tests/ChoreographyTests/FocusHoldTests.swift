@@ -219,6 +219,31 @@ import Testing
         #expect(hold.shown > 0.5 * lean)
     }
 
+    /// A step with no figure, a black frame's or a count not in yet, keeps the reading, so the
+    /// next figure eases in from it. Fails if it starts over (`reading = nil` for no figure in
+    /// `FocusHold.step`).
+    @Test func aFrameWithoutAFigureKeepsTheReading() {
+        var hold = FocusHold()
+        for _ in 0..<Int(10 * Self.fps) { hold.step(0.6, dt: Self.dt, strength: 1, yielding: 0) }
+        hold.step(nil, dt: Self.dt, strength: 1, yielding: 0)
+        hold.step(0.2, dt: Self.dt, strength: 1, yielding: 0)
+        let reading = hold.reading ?? 0
+        #expect(reading > 0.5, "the reading restarted at \(reading)")
+    }
+
+    /// While the counts stop, the lean holds for a moment and then, its reading stale, lets
+    /// go. Fails if a stale reading still steers (`let current = reading` in
+    /// `FocusHold.step`).
+    @Test func aStaleReadingLetsTheLeanGo() {
+        var hold = FocusHold()
+        for _ in 0..<Int(30 * Self.fps) { hold.step(0.2, dt: Self.dt, strength: 1, yielding: 0) }
+        let lean = hold.lean
+        for _ in 0..<Int(1 * Self.fps) { hold.step(nil, dt: Self.dt, strength: 1, yielding: 0) }
+        #expect(abs(hold.lean - lean) < 0.02, "the lean moved from \(lean) to \(hold.lean)")
+        for _ in 0..<Int(40 * Self.fps) { hold.step(nil, dt: Self.dt, strength: 1, yielding: 0) }
+        #expect(hold.lean < 0.1 * lean, "the lean held at \(hold.lean) of \(lean)")
+    }
+
     /// The panel's Focus hold reaches the hold: 1 by default, and set to half, half the lean.
     /// Fails if the step ignores the panel (`strength: 1` in `Director.holdFocus`).
     @MainActor @Test func thePanelsFocusHoldReachesTheDirector() {
