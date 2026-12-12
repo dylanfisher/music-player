@@ -43,6 +43,9 @@ struct FrameReport: Sendable {
         var direction: Direction?
         /// The director's readout, nil with it off.
         var directorReadout: [String]?
+        /// The director's plan and the position it plans from, for the song strip.
+        var plan: SongPlan?
+        var planSeconds: Double?
     }
 
     var now: Double
@@ -119,7 +122,10 @@ final class FlockFrames: RenderBody {
             },
             occupancy: renderer.occupancy.map(Double.init), directorLog: renderer.director.log,
             direction: renderer.direction,
-            directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil)
+            directorReadout: tuning.isOn(.director) ? renderer.director.readout : nil,
+            plan: renderer.director.plan,
+            // The director moves the reported position back by Map Lead (`Director.step`).
+            planSeconds: renderer.songPosition.map { $0.seconds - Double(tuning.float(.mapLead)) })
     }
 
     func take(_ inputs: [FrameInput]) {

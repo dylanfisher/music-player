@@ -4,7 +4,8 @@ import WindowPlacement
 
 /// Visualizer Tuning (ADR 0245): a floating panel that doesn't take the app's focus, so the
 /// visualizer keeps drawing and the panel can sit on another screen. Its rows are built from
-/// the registry; its top shows the frames' readouts, a frame-time chart and the audio meters.
+/// the registry; its top shows the frames' readouts, a frame-time chart, the audio meters and
+/// the song strip.
 /// The logic is `TuningPanelModel`'s; this only shows it and passes on what's clicked.
 @MainActor
 final class TuningPanel: NSWindowController, NSWindowDelegate {
@@ -24,6 +25,7 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
     private let readout = NSTextField(labelWithString: "")
     private let chart = FrameChartView()
     private let meters = AudioMeterView()
+    private let strip = SongStripView()
     private let report = NSTextField(wrappingLabelWithString: "")
     private let pauseButton = NSButton()
     private let defaultsButton = HoldButton()
@@ -66,7 +68,9 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         readout.maximumNumberOfLines = 0
         report.textColor = .systemRed
         report.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        for (view, height) in [(chart as NSView, 64.0), (meters, 40.0)] {
+        for (view, height) in [
+            (chart as NSView, 64.0), (meters, 40.0), (strip, Double(SongStripView.height)),
+        ] {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.heightAnchor.constraint(equalToConstant: height).isActive = true
         }
@@ -112,12 +116,12 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
             },
         ])
         let header = NSStackView(views: [
-            readout, chart, meters, transport, settings, presets, report,
+            readout, chart, meters, strip, transport, settings, presets, report,
         ])
         header.orientation = .vertical
         header.alignment = .leading
         header.spacing = 6
-        for view in [chart, meters] {
+        for view in [chart, meters, strip] {
             view.widthAnchor.constraint(equalTo: header.widthAnchor).isActive = true
         }
 
@@ -257,6 +261,9 @@ final class TuningPanel: NSWindowController, NSWindowDelegate {
         if showsChart {
             chart.show(view.frames, nominal: view.nominalSeconds)
             meters.show(view.features)
+            strip.show(
+                plan: view.plan, seconds: view.planSeconds,
+                leadBeats: model.effective.float(.planLead))
         }
     }
 

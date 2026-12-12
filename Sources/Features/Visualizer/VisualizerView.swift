@@ -412,6 +412,10 @@ final class VisualizerView: MTKView {
     /// What the director gave the last frame, nil with it off, for the panel's live values.
     var direction: Direction? { panelReport.direction }
 
+    /// The director's plan and the position it plans from, for the panel's song strip.
+    var plan: SongPlan? { panelReport.plan }
+    var planSeconds: Double? { panelReport.planSeconds }
+
     /// What the tuning panel's top shows now.
     func readouts() -> TuningReadouts {
         let drawable = drawableSize
