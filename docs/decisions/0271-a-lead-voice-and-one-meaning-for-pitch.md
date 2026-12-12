@@ -309,17 +309,37 @@ old one to the bit.
   treatment's lean, -1 to 1, which the showing drew and wandered, is the note's side, paced as
   the treatment paces every value, so a new note moves the dense part along the form over a
   second or two. It reads as the form leaning with the line, not an object moved. Cymatics
-  shows the shape's lead's note's mode; `Director.leadNote`, a priority list of its own, is
-  gone. The formation's pull, an orchestrated value, is held where it is while a voice leads
+  shows the shape's lead's note's mode while a voice takes the shape, and the director's own
+  note (`Director.ownNote`, the priority list it used before) while none does. The formation's
+  pull, an orchestrated value, is held where it is while a voice leads
   the shape. Only the organically treated forms lean (the helix, the galaxy, the sphere, the
   torus, the columns, sheets, lattice and rings) and only cymatics takes a note; on the other
   looks a shape lead moves nothing.
 - **The place** (the piano, the motif, the melody) follows its lead's key: the form's aim
-  (`FormBody`), which drifted on two slow waves, goes to the key's side on the diagonal within
-  the aim's reach, a higher note higher and to the right. The aim shifts the whole frame alike
-  and the renderer follows it by its spring, so the flock moves as one body, mostly in frame
-  (`FormBody.reach`). The piano's glints already sit at `PitchMap`'s places; with the piano
-  leading the place, the form now leans the same way as the glints.
+  (`FormBody`), which drifted on two slow waves, goes to the key's side among the notes the
+  place's lead has played lately, a higher note higher and to the right. Their lowest and
+  highest are `LeadChannels.placeReach` either side of the middle, 0.2 and 0.1 frame halves:
+  a fifth of the frame's width between them and a tenth of its height, so the form is often
+  off centre and stays mostly in frame. The ends ease out over 2 s to each new extreme, draw
+  in toward the notes played over 30 s, and span at least an octave, so two near notes don't
+  cross the frame. Without the drawing in, C U Soon's piano, which reaches keys 36 and 90
+  once but mostly plays near the middle, kept the form within 0.02 of the frame's width of
+  its middle in the render; with it, the register of the last half minute spans the frame. The
+  ambience's give scales the drift and not the lead's aim. The aim shifts the whole frame
+  alike and the renderer follows it by its spring, so the flock moves as one body. A first
+  version took the side on `PitchMap`'s whole keyboard within the drift's reach; the stills
+  showed no move, because the drift moves the form as far as that did, so before and after
+  looked alike, and the pairs drawn were moments the note hardly moved.
+  - Which looks show it: the aim moves the frame as far as the camera stands outside the
+    flock, so a view from inside isn't pushed sideways by the drift. Cymatics, the rings, the
+    shells and the torus knot are seen from outside and show all of it. A view from inside
+    (the tunnel, half of cells, a helix or sphere whose camera follows the treated form)
+    turns its look toward a lead's aim by half of it (`FormBody.insideLook`) instead: the
+    camera's look-at moves by a small angle, the one place lean those kinds have. Cells take
+    the frame's turn too: their field is the gathered flock's, so its centre of density moves
+    with the frame. No kind is left without a place lead.
+  - The piano's glints already sit at `PitchMap`'s places; with the piano leading the place,
+    the form leans the same way as the glints.
 - **The orbs** (the element layers) follow the layers' share, the mean of the kick's, the
   hats', the bass's and the synths' presence: the orbs' paths' radius goes across its
   character's range to that share, so the orbs spread as the layers stack up and draw in as
@@ -347,12 +367,11 @@ old one to the bit.
   the channels read the follows of the step before, a frame late.
 
 Default picture: this changes it wherever a voice leads the shape or the place, or the layers
-the orbs. At a Lead voice of 0 every pull is 0; a test steps two directors with the helix held,
-one with every channel led at full shares, and finds no difference. One thing is not the old
-picture at 0: cymatics' note comes from the shape's lead at every strength, not from
-`leadNote`'s list, since the list is gone. The lead's order (piano, motif, melody) is the
-list's, but a lead is chosen at a section's start and kept to its keep, so mid-section the
-note can be another voice's than before.
+the orbs. At a Lead voice of 0 every pull is 0 and cymatics takes the director's own note, so
+the whole direction is the old one: a test steps two directors, with no formation held, the
+helix held and cymatics held, one with every channel led at full shares, and finds no
+difference; another finds the default's direction, with no driver leading any channel, the
+same as a Lead voice of 0's.
 
 Over the three corpus tracks, the director alone, Lead voice 0 against 1
 (`LeadChannelStills`): the share of time each channel is led, and the correlation of the value
@@ -364,14 +383,35 @@ share).
 | Track | Channel | Led | r before → after | Pulled over 0.8: time, r |
 |---|---|---|---|---|
 | C U Soon | shape (piano) | 99% | 0.17 → 0.49 | 46%, 0.66 |
-| C U Soon | place (piano) | 99% | −0.24 → 0.99 | 98%, 1.00 |
+| C U Soon | place (piano) | 99% | −0.15 → 0.98 | 98%, 1.00 |
 | C U Soon | orbs | 0% | – | – |
 | Breathe | shape (melody) | 32% | −0.11 → −0.04 | 9%, 0.43 |
-| Breathe | place (melody) | 32% | −0.37 → −0.31 | 9%, 0.96 |
+| Breathe | place (melody) | 32% | −0.27 → −0.25 | 9%, 0.88 |
 | Breathe | orbs (layers) | 84% | −0.10 → 0.53 | 58%, 0.80 |
 | Wormhole | shape | 13% | no treated form while led | – |
-| Wormhole | place | 13% | 0.63 → 0.60 | 7%, 0.99 |
+| Wormhole | place | 13% | 0.66 → 0.50 | 7%, 0.98 |
 | Wormhole | orbs (layers) | 95% | −0.01 → 0.04 | 55%, 0.31 |
+
+The form's centre on the frame from the place's lowest led note to its highest, as the
+director alone gives it (the aim times the share of it the look shows), in shares of the
+frame's width and height: the least-squares slope of the centre on the note's side over the
+frames the place's pull is over 0.8, across the side's whole range; and the centre's move
+between the frames on the lowest tenth of led notes and those on the highest. Before is the
+drift on the same frames.
+
+| Track | Lowest to highest note, across; up | Lowest tenth to highest, across; up |
+|---|---|---|
+| C U Soon | −0.10 → 0.19; −0.04 → 0.10 | −0.12 → 0.10; 0.03 → 0.05 |
+| Breathe | 0.18 → 0.16; −0.03 → 0.04 | 0.03 → 0.03; 0.00 → 0.00 |
+| Wormhole | 0.84 → 0.24; 0.41 → 0.12 | 0.24 → 0.10; 0.12 → 0.05 |
+
+Before, the drift wanders as far as the lead moves the form, by chance with or against the
+note (on Wormhole's few pulled frames, 7% of the track, it happens to run with it). After,
+the form crosses about a fifth of the width from the lowest note to the highest, and about a
+tenth between the notes it mostly plays, and the drift no longer moves it. Breathe's melody
+holds the place in short stretches on looks seen from inside (the helix and the sphere,
+whose camera follows the form, show a fifth to two fifths of the aim), so it moves little
+there.
 
 Where a lead holds, its value follows it: the place on the piano track throughout, and on the
 other two wherever the pull is whole. Breathe's melody leads in short stretches, so its pull
@@ -398,5 +438,5 @@ stand the pull down often (mean pull 0.62), so the orbs' radius follows it weakl
 - The director holding the focus figure in a band, and the scorecard's figure and baseline
   with it (slice 5); the renderer's hue swing held while a lead owns the hue; the home
   hue's saturation.
-- A lead on the looks no treatment leans and that aren't cymatics; a lead the orbs follow
+- A shape lead on the looks no treatment leans and that aren't cymatics; a lead the orbs follow
   that moves more than the layers' share does on hard music.

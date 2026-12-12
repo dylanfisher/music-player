@@ -197,6 +197,31 @@ import Testing
         for step in 0..<Int(10 * fps) { _ = voice.step(reports, sectionStart: step == 0, dt: dt) }
     }
 
+    /// One stray low note widens the place's notes at once, and a minute of a line between
+    /// keys 60 and 72 draws them back in, so the line's ends take the frame's sides again
+    /// rather than sitting near its middle. Fails if the notes never draw in (`inward` 0 in
+    /// `LeadChannels.step`).
+    @Test func thePlacesNotesAreTheRegisterOfLate() {
+        var channels = LeadChannels()
+        func play(_ key: Float, seconds: Float) {
+            for _ in 0..<Int(seconds * Float(Self.fps)) {
+                channels.step(
+                    voice: LeadVoice(), targets: (nil, nil, key), strength: 1, busy: false,
+                    onsetRate: 1, dt: Self.dt)
+            }
+        }
+        play(30, seconds: 1)
+        play(72, seconds: 3)
+        #expect(channels.side(of: 72) > 0.9)
+        #expect(channels.side(of: 60) > 0.2, "the stray note puts 60 above the middle")
+        for _ in 0..<30 {
+            play(60, seconds: 1)
+            play(72, seconds: 1)
+        }
+        #expect(channels.side(of: 72) > 0.9)
+        #expect(channels.side(of: 60) < -0.6, "\(channels.side(of: 60))")
+    }
+
     /// One channel follows the notes one by one at a hard tempo, the shape, the first; at a
     /// calm one, events 0.7 s apart or more, two do. Fails if every led channel follows them
     /// (`granted < capacity` dropped) or two always may (`capacity` returning 2).
