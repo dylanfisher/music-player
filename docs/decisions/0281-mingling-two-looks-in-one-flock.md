@@ -116,7 +116,7 @@ instead of waiting for the orchestrator to ease the length down. The length is r
 a mingle starts; the side change, loosening and switch time are read each frame and reach the
 steer pass's uniforms in the same step.
 
-**The ranges**, as factors of the panel's value, with the panel's defaults in brackets. A
+**The ranges**, as factors of the panel's value, with the panel's defaults in brackets, at Drift Depth 1. A
 track's calm and hardness blend the ranges, as for every row, so a track between the
 characters lies between them.
 
@@ -134,11 +134,28 @@ change's 0.25, so a hard mingle reaches a bar and its sides a beat through a bui
 loosening's is 0. The calm loosening reaches 1.2 of the panel's because a row's neutral range
 is cut to the calm's and hard's together, and with a calm top under 1.2 neutral music's
 loosening would not wander; it stays under neutral music's on average. The length's slider
-stops at 32 bars, which cuts a calm breakdown's stretch short. The ranges are at a Drift Depth
-of 1: like every row, a value moves off the panel's by the depth's share of them, so at the
-default 0.6 a calm mingle takes about 13 to 22 bars and a hard one about 4 to 6. The stills
-took 12.3 bars on corpus track 03 (calm 0.87, hardness 0.28), 6.7 on 06 and 6.0 on 17
-(hardness 0.93).
+stops at 32 bars, which cuts a calm breakdown's stretch short.
+
+**The character sets these ranges in full, whatever the Drift Depth** (`Spec.fullCharacter`,
+false for every other row, which behave as before: at depth 0 they sit at the panel's value,
+which `LookMingleTests.theValuesRangesFollowTheCharacter` checks for cohesion). For the four
+mingle rows the depth scales only the wander about the character's centre, the morph and the
+lifts: at depth 0 a row sits at its character's centre, at 1 it wanders over the table's range.
+Scaling the character's offset by the depth as well, as the other rows do, left a hard track's
+mingle at 4 to 6 bars at the default depth of 0.6, which turns a cut into a long blend on music
+that wants cuts. The panel's value is still the neutral centre and scales the whole range: a
+panel length of 4 halves every character's lengths, and 0 still mingles nothing. At the
+default depth of 0.6:
+
+| Value | Calm | Neutral | Hard |
+|---|---|---|---|
+| Length | 19 to 29 bars | 7 to 9.4 bars | 1.2 to 3.8 bars |
+| Side change | 4.7 to 7.3 bars | 1.7 to 2.4 bars | 0.7 to 1.8 bars |
+| Loosening | 0.24 to 0.44 | 0.35 to 0.47 | 0 to 0.1 |
+| Switch time | 0.20 to 0.28 | 0.105 to 0.14 | 0.04 to 0.08 |
+
+A track between the characters blends the ranges: corpus track 03 (calm 0.87, hardness 0.28)
+is not at the calm row's numbers.
 
 **What mingles, by character.** A change that marks no boundary:
 
