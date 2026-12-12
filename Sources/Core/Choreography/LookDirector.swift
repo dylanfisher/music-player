@@ -150,9 +150,7 @@ package struct LookDirector {
         if progress < 1 { (elapsed, easeTime) = (elapsed + min(dt, (1 - progress) * time), time) }
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
-        // A mingle's formation is the old one's until the new one has half the flock.
-        let shown = mingle.map { $0.share < 0.5 } == true ? fromLook.formation : look.formation
-        band.step(dt: dt, formation: shown, hidden: hidden)
+        band.step(dt: dt, formation: look.formation, hidden: hidden)
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {

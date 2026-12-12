@@ -171,10 +171,11 @@ extension Director {
         return bars * Float(Self.barBeats) * beat
     }
 
-    /// How long a calm track's drift changes the look: a mingle over the values' bars, or
-    /// with none the panel's crossfade.
-    func driftSeconds(beat: Float, base: TuningValues) -> Float {
-        mingleSeconds(hardCut: 0, beat: beat, base: base) ?? base.float(.ambientFade)
+    /// How long a calm track's drift changes the look, and whether it mingles: a mingle over
+    /// the values' bars, or where none may, the panel's crossfade.
+    func drift(beat: Float, base: TuningValues) -> (seconds: Float, mingles: Bool) {
+        let mingle = mingleSeconds(hardCut: 0, beat: beat, base: base)
+        return (mingle ?? base.float(.ambientFade), mingle != nil)
     }
 
     /// The share of each look's forces a loud part takes toward none, at `loud` from -1

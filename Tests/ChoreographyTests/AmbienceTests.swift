@@ -77,8 +77,9 @@ import simd
         #expect(brightest > base.float(.calmLightCeiling) - 0.1, "\(brightest) stops")
     }
 
-    /// A calm look's drift never starts inside the last change's crossfade, however short the
-    /// hold wanders, nor where the map's next section starts within its own fade.
+    /// A calm look's drift never starts inside its own fade and margin after the last change,
+    /// however short the hold wanders, nor where the map's next section starts within that
+    /// fade: the panel's crossfade, or the length a drift that mingles takes (ADR 0281).
     @Test func aCalmDriftWaitsForTheFadeAndTheNextSection() {
         var base = TuningValues()
         base[.ambientHold] = 20
@@ -90,19 +91,25 @@ import simd
             grid: false, calm: 0.9)
         let run = SongPlanTests.run(
             seconds: 600, map: map, base: base, source: DirectorTests.ambient)
-        // Each change of look the log notes, with its time and whether it was a drift.
+        // Each change of look the log notes, with its time, whether it was a drift, and its
+        // fade: a mingle's seconds, or the panel's crossfade.
         let changes = run.director.log.lines.filter { $0.contains("look:") }.map { line in
             let clock = line.prefix { $0 != " " }.split(separator: ":")
+            let mingled = line.components(separatedBy: "mingled over ").dropFirst().first
             return (
                 seconds: Double(clock[0])! * 60 + Double(clock[1])!,
-                drift: line.hasSuffix(", drift")
+                drift: line.hasSuffix(", drift"),
+                fade: mingled.map { Double($0.prefix { $0 != " " })! } ?? 40
             )
         }
         #expect(changes.filter(\.drift).count >= 4, "\(changes)")
         for (last, change) in zip(changes, changes.dropFirst()) where change.drift {
             let wait = change.seconds - last.seconds
-            #expect(wait >= 50 - 0.1, "a drift \(wait) s after the last change")
-            let soon = starts.contains { $0 > change.seconds && $0 - change.seconds <= 40 }
+            let due = change.fade + Double(Director.driftMargin)
+            #expect(wait >= due - 0.6, "a drift \(wait) s after the last change, due \(due)")
+            let soon = starts.contains {
+                $0 > change.seconds && $0 - change.seconds <= change.fade - 0.5
+            }
             #expect(!soon, "a drift at \(change.seconds) s, within the next section's fade")
         }
     }

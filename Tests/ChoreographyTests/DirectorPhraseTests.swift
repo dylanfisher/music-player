@@ -328,8 +328,9 @@ import Testing
             // A minute of one look puts the free flock's share out of its aim, so the drift
             // is due once the last change's fade and its margin have passed.
             director.looks.step(dt: 60)
-            let fade = director.driftSeconds(
-                beat: director.clock.beatSeconds, base: TuningValues())
+            let fade = director.drift(
+                beat: director.clock.beatSeconds, base: TuningValues()
+            ).seconds
             director.sinceLook = fade + Director.driftMargin + 1
             let drifts = Self.changes(.drift, &director, from: from, to: downbeat + 0.2)
             let first = try #require(drifts.first)

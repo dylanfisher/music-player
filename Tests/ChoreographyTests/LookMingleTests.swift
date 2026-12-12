@@ -129,7 +129,8 @@ import simd
 
     /// A calm track's drift mingles over the director's length, in place of the panel's
     /// crossfade, as `DirectorPhraseTests`' drift on unsure bars comes at once. Fails with the
-    /// drift over the crossfade (`driftSeconds` giving `base.float(.ambientFade)`).
+    /// drift over the crossfade (`Director.drift` giving
+    /// `base.float(.ambientFade)`).
     @Test func aCalmDriftMinglesOverTheDirectorsLength() throws {
         let map = DirectorPhraseTests.map(
             duration: 20, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.3)], calm: 0.95

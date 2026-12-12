@@ -98,7 +98,8 @@ and a few multiplies an orb) and a second `formationPull`. No new buffer, grid c
   phrase's change while they run, so a neutral track changes look somewhat less often.
 - A calm track's drift mingles over its 30 s crossfade instead of the plain crossfade, a change
   to the first-run look of calm tracks.
-- The free flock's time counts the old look's formation until the new one has half the flock.
+- The free flock's time counts the old look's formation until the new one has half the flock
+  (slice 2 counts the new one from the mingle's start).
 
 ## Slice 2: the director sets the mingle from the music
 
@@ -154,6 +155,14 @@ took 12.3 bars on corpus track 03 (calm 0.87, hardness 0.28), 6.7 on 06 and 6.0 
 N mingles where every phrase's change does, calm and neutral tracks, and stays the one-beat
 change on hard ones. Section starts (a recall among them), drops, bursts, takeovers, contrast
 surges and a new track keep their quick changes, as in slice 1.
+
+**The free flock's time counts a mingle's new formation from its start**, as for any other
+change, where slice 1 counted the old one until the new one had half the flock. With calm
+music's longer mingles, a drift into the cells look or a free look counted from its middle let
+the director's chosen look stay a free or cells look for up to half a mingle past the band's
+caps of 60 and 45 s (`FreeTimeTests` on ambient seeds 3, 8 and 9: 47.6 s of cells, 62 and
+71 s of free looks). Counting from the start keeps the caps as the look's own, and a mingle
+out of a look at its cap ends its stretch at once.
 
 **The look line** names a mingle as its own kind of change, with its seconds and the side
 change at the last step: `mingle ■■■□□□□□□□ 5.10 of 13.70 s, sides every 2.0 bars, phrase cut`.
