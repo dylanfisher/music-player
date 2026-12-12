@@ -126,8 +126,10 @@ import Testing
                     observe: { _, direction, trace in
                         hues.append(direction.baseHue)
                         if value != 0 { leads.append(trace.leads.lead(of: .hue)?.label ?? "none") }
-                    }
-                ) { frame in frame <= cache.features.count ? cache.features[frame - 1] : nil }
+                    },
+                    features: { frame in
+                        frame <= cache.features.count ? cache.features[frame - 1] : nil
+                    })
                 figures.append(Self.figures(hues, seconds: run.seconds))
             }
             readme.append(

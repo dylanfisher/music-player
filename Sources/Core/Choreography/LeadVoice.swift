@@ -126,7 +126,7 @@ package struct LeadVoice: Equatable, Sendable {
     /// How far the drivers own `channel` together, 0 (the director's own) to 1: the sum of
     /// their shares, which a handover keeps at 1. The director's wanderers of a value the
     /// channel drives act only by the rest (rule 13).
-    package func owned(_ channel: Channel) -> Float {
+    func owned(_ channel: Channel) -> Float {
         min(shares[channel.rawValue].sum(), 1)
     }
 

@@ -257,11 +257,12 @@ import Testing
             var base = TuningValues()
             base[.leadVoice] = strength
             var hues: [Float] = []
-            Self.play(&director, to: seconds, base: base, heard: { Self.sung($0) }) {
-                time, direction, director in
-                hues.append(direction.baseHue)
-                if time > 6 { #expect(director.leadVoice.lead(of: .hue) == .melody) }
-            }
+            Self.play(
+                &director, to: seconds, base: base, heard: { Self.sung($0) },
+                each: { time, direction, director in
+                    hues.append(direction.baseHue)
+                    if time > 6 { #expect(director.leadVoice.lead(of: .hue) == .melody) }
+                })
             return hues
         }
         let first = hues(seed: 3, strength: 1)
@@ -292,9 +293,9 @@ import Testing
             var base = TuningValues()
             base[.leadVoice] = strength
             var hue: Float = 0
-            Self.play(&director, to: 8, base: base, heard: { Self.sung($0) }) { _, d, _ in
-                hue = d.baseHue
-            }
+            Self.play(
+                &director, to: 8, base: base, heard: { Self.sung($0) },
+                each: { _, direction, _ in hue = direction.baseHue })
             return (hue, director.hueLead.free)
         }
         let (none, full, half) = (play(0), play(1), play(0.5))
@@ -387,12 +388,12 @@ import Testing
                     features.notes = SIMD8(67, 0.8, 0, 0, 0, 0, 0, 0)
                 }
                 return features
-            }
-        ) { time, _, director in
-            if director.looks.lastReason == .recall { recalled = true }
-            if director.mingleState != nil { mingled = true }
-            if time > 3 { leads.insert(director.leadVoice.lead(of: .hue)?.label ?? "none") }
-        }
+            },
+            each: { time, _, director in
+                if director.looks.lastReason == .recall { recalled = true }
+                if director.mingleState != nil { mingled = true }
+                if time > 3 { leads.insert(director.leadVoice.lead(of: .hue)?.label ?? "none") }
+            })
         #expect(recall ? recalled : mingled, "the look changed as asked")
         #expect(leads.count > 1, "\(leads)")
         #expect(largest < Self.glideStep, "\(largest)")
