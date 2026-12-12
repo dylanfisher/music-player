@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-11).** The branch tip is dd3938d5.
+**Progress (2026-12-11).** The branch tip is 10930f80.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -519,14 +519,26 @@ Decided up front, each recorded in its part's ADR:
   slice, ADR 0279, 1707b31a to 67af1ceb: voice, drums and bass from Music Understanding on
   macOS 27, the voice from `SoundAnalysis` below it); builds, stops and fake drops (99v-a slice
   5, d2356178 to eb2b04f4).
-- **Running:** the lane's round 17 on `mbp2021`. Uncommitted in worktrees, found by the research
-  on 2026-12-11: the director's answers to the layers (`agent-abe8ff2d44f51f307`) and 99v0c4's
-  song strip with ADR 0280 (`agent-a3b81c9d80bcc2f01`). Land or close each before a builder
-  starts on the same item.
-- **Next:** the director reading the layers (the adopt step's second slice); HDR highlights
-  (99t6); chorus recall (slice 6); Music Understanding's grid as a candidate on the 13 tracks
-  with none; the fast morph and the shockwave among the drop moves; the song strip and the
-  analyzers' lanes in the tuning panel (99v0c4), after the director reads the layers.
+- **Landed after that** (to 10930f80): the song strip, the analyzers' lanes, and the beat-source
+  and analysis lines in the tuning panel (99v0c4, ADR 0280; no stage seconds, and the lanes'
+  hookup through the view has no test of its own); the lane's round 17 (ADR 0251: the sprite
+  raster steps rows without a branch; the zoom at 3456 wide 9.2 ms mean, 10.1 worst, to 7.7 and
+  8.6, 10 of 960 frames over; at 5120 wide every frame is still over); the director's answers
+  to the layers (ADR 0279). Of those answers only the voice reads, as a compact lump. A sweep
+  of the levers found that only the spread, the orb pull and the noise change the picture: the
+  pulse, kick and shocks, alignment, form hold, edge hardness, streaks and saturation show
+  nothing on a still. So the drums and bass answers and the build's lever are weak, and making
+  the pulse read is a renderer question, not a director one.
+- **Changed on the way:** the GPU lock's budget for `VisualizerTests` went from 8 s to 12 s on
+  the main Mac, with 16 s for `mbp2021`, as the suite grew from 182 tests to 253. The song map
+  cache's cap is 200 MB (the owner agreed).
+- **Running:** the look line in the panel (99v0c4, `agent-a97c55fe0540b3faf`); the look
+  mingle's first slice (99u3, `agent-ae9aea87da343f45f`); the lane's round 18 on `mbp2021` (the
+  zoom and form take at 5120 wide, and 0.05 to 0.10 ms on the takeover and helix rows that
+  round 17 left unexplained).
+- **Next:** HDR highlights (99t6); chorus recall (slice 6); making the pulse and the build
+  read; Music Understanding's grid as a candidate on the 13 tracks with none; the fast morph
+  and the shockwave among the drop moves; the mingle's second slice.
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
@@ -1878,7 +1890,7 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             of the beat detections is going on, and if the Apple Neural Engine is being used";
             and "see the results of the Music Understanding and SoundAnalysis, in addition to
             the new strip." It follows the layers' events reaching the director, which it
-            draws. Four slices:
+            draws. Five slices:
             - **A song strip** under the panel's charts (`TuningCharts.swift` is the
               neighbour), the whole track from the director's `SongPlan`: sections by kind
               and intensity, the intensity curve, drops and arrivals with their rank, build
@@ -1898,6 +1910,13 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
               compute unit a system framework used, so there is no live Neural Engine light:
               which unit Music Understanding and `SoundAnalysis` run on is measured once and
               recorded in an ADR.
+            - **A look line** in the readouts. The owner, on 2026-12-11: "i also want to
+              make the tuning panel always show the current look and when a new look
+              transitions in, and the transition time while the look transition is in
+              progress". The current look by name, when it arrived and what brought it; while
+              a transition runs, the look leaving, the look arriving, the kind of transition
+              and elapsed of total; a mark on the strip where the look arrived. A mingle
+              (99u3) becomes one more kind.
             The strip's layout (time to x, markers, an absent layer) is a pure model with
             tests, with one wiring test; how it looks exits on stills of the panel.
             - **Research, 2026-12-11**
