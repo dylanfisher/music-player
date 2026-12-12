@@ -107,9 +107,66 @@ as `fma`, in a commit of their own under the lever's.
 - The field forms' tests pass with the lever at 1, as do the terrains' and the shapes'
   legibility tests.
 
+## Amendment: the older formations (2026-12-12)
+
+**Context.** The owner's fourteenth note (the centred lattice emblem) and sixteenth (rings
+over an even field). The four older formations (`formationPull`, ADR 0248) read as drawn:
+
+- every element alike: each sheet, line, ring and column the same linear spring
+  (`form · off`), evenly spaced on a grid through the flock's center, so the flock settles into
+  a wireframe of equal strokes;
+- the lattice split in thirds by each particle's pick, its axis a world axis 60% of the time
+  and its grid centred on the flock's sphere: a symmetric wire cube, small and centred, the
+  emblem;
+- one light for all, so nothing near the elements differs from the flock between them; and
+  the calm haze's drift moves the flock between the elements as much as on them, so the
+  field slides past the figure;
+- fixed measures: the thirds, the rings' circulation 0.15, no spin, no unevenness.
+
+**Decision.** Under the same lever (one lever: it is the same treatment and the same
+promise, 0 is the old picture), `formationPull` hands its work to `oneBodyFormation` when
+`u.oneBody.x > 0`:
+
+- **A showing's frame.** The axis leans by up to 0.4 rad toward a side the showing draws, and
+  turns about itself by the spin; the grid shifts off the center by part of a spacing; and
+  the pull is strongest round a point 0.45 sphere radii off center, losing up to 0.6 of it on
+  the far side (not the rings: below). So the lattice is tilted, off center and dissolving on
+  one side, and no longer a centred emblem.
+- **Uneven elements.** Each element, by its place on the grid and the way along it, swells
+  and thins its pull by a slow wave (up to e^±1 at full unevenness), lets most of it go
+  (0.85) in a second wave's crests, so its particles loosen and regather as the gap passes,
+  and moves off its even place by up to 0.15 of a spacing a wave.
+- **A stream.** By its nearness to its element (half at 0.4 of a spacing), a particle's motion
+  along the element eases, at a quarter of the spring's own rate, toward a stream at up to
+  half the flock's top speed: each line its own way, each sheet its own way in its plane, the
+  rings round.
+- **Light and haze by nearness.** Light goes from 0.45 to 1.3 by the nearness, a little
+  dimmer on the far side, and is divided down where the density passes 1.5 times the
+  settling density, so a dense element doesn't burn out. Up to 0.8 of the haze's drift is
+  kept off by the same nearness.
+
+**Force parameters per showing.** `FormationMeasures`, drawn with the geometry (or when the
+panel brings a geometric formation in) from a stream of its own, `seed ^ 0x0282F0A1`, so it
+moves no pick: the lattice's share on its first axis 0.15 to 0.52 (the others split the
+rest; middle 1/3, today's), the stiffness 0.6 to 1.4 (middle 1), the rings' circulation 0.05
+to 0.25 (middle 0.15), the spin −0.12 to 0.12 rad/s (middle 0), the unevenness 0.3 to 1
+(today's is 0, which no range is centred on), and a number placing the waves, tilt and
+strong side. The music's level, eased over 2 s, moves them: unevenness ×(0.75 + 0.5 level),
+stiffness ×(1 + 0.3 level), circulation and spin ×(1 + level). They travel in `oneBody.zw`
+(the turn, the number) and one new float4, `formMeasures`. A formation no showing drew (the
+director off) has the neutral values and number 0: no tilt, shift or strong side.
+
+**Measured.** At the lever's 0 the picture is the base's exactly: 12 frame digests each of a
+lattice and a rings state (2M, seed 7, hard) match the tree before. `hardTechnoStaysTight`
+(occupancy, bound 0.3), lever 0 against 1: lattice 0.266 / 0.273, rings 0.303 / 0.288, sheets
+0.271 / 0.255, columns 0.250 / 0.246. The first build let the rings lose their pull on the
+far side too, and with the draws not yet reaching a held formation it read 0.310; keeping the
+rings' whole pull, as the terrain's push was reduced, brought it under.
+
+**Consequences.** `FlockUniforms` grows by 16 B. `formationPull` takes the velocity, the
+crowding and an out value; the steer kernel multiplies the light by it and keeps the haze's
+drift off by it, both exact at 1 and 0. The kernel switch test passes unchanged.
+
 ## Deferred
 
-- The older formations (lattice, sheets, rings, columns): the same reach and stream, by the
-  distance to their nearest plane, line, ring or column, in `formationPull`, which every
-  particle already runs.
 - Lighting by the grid's crowding, now that the flow field no longer parts the kernels.
