@@ -614,7 +614,8 @@ it; where they disagree, this one holds.
   lane's round 17 on `mbp2021`.
 - **Next:** the director reading the layers (the adopt step's second slice); HDR highlights
   (99t6); chorus recall (slice 6); Music Understanding's grid as a candidate on the 13 tracks
-  with none; the fast morph and the shockwave among the drop moves.
+  with none; the fast morph and the shockwave among the drop moves; the song strip and the
+  analyzers' lanes in the tuning panel (99v0c4), after the director reads the layers.
 - **Known at the tip:**
   - The full gate has not run this session. The soak tests have not run since the five
     landings above; round 17 runs them first.
@@ -1768,6 +1769,35 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
             track on `mbp2026`, `mbp2021` and the 2015 MacBook Pro. If it is too slow there,
             the 2015 Mac goes without, an enhancement as 99v0c2 is: every item it adds
             already has a deep map value, and the director runs without it.
+      - [ ] **99v0c4. The song, as the director sees it, in the tuning panel.** The owner, on
+            2026-12-11, relayed by another session: "a timeline in the visualizer tuner where
+            the EQ and other timeline is, that gives a more zoomed out overview of the song
+            architecture as the director sees it: upcoming drops, changes, etc."; "see which
+            of the beat detections is going on, and if the Apple Neural Engine is being used";
+            and "see the results of the Music Understanding and SoundAnalysis, in addition to
+            the new strip." It follows the layers' events reaching the director, which it
+            draws. Four slices:
+            - **A song strip** under the panel's charts (`TuningCharts.swift` is the
+              neighbour), the whole track from the director's `SongPlan`: sections by kind
+              and intensity, the intensity curve, drops and arrivals with their rank, build
+              and stop, a fake drop marked as one, phrase ticks where the deep map's bars are
+              sure, the fade out, a playhead, and the lead window before the next event. It
+              is drawn once a plan into a cached image, so a refresh moves only the playhead,
+              and nothing runs while the panel is closed.
+            - **Lanes under it** on the same time axis for the analyzers' results: voice,
+              drums and bass with the reader each came from, and their events. A layer that
+              is absent is drawn absent, never as zero. Whatever 99v0c2 and 99v0c3 add later
+              (a second grid, bars, sections, named labels) gets a lane or a row of ticks.
+            - **A beat-source line** in the readouts: what drives the count and the phrases
+              (the live beat clock, locked or searching, with its tempo; the map's grid with
+              its confidence; the deep map's bars), and both tempos where they disagree.
+            - **Analyzer status:** which reader gave this track's layers, and whether the
+              analysis is done or running, with its seconds. Apple gives no way to ask which
+              compute unit a system framework used, so there is no live Neural Engine light:
+              which unit Music Understanding and `SoundAnalysis` run on is measured once and
+              recorded in an ADR.
+            The strip's layout (time to x, markers, an absent layer) is a pure model with
+            tests, with one wiring test; how it looks exits on stills of the panel.
       - [ ] **99v0d. Reading by kind.** What there is to understand depends on the music, so
             a `TrackReading` picks one or a mix of a few ways to read a track, from its
             character and the deep map, with a confidence, and falls back to the general one:
