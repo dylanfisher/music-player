@@ -48,9 +48,9 @@ durations=.build/test-durations
 # Each GPU test target's seconds holding the lock in a --changed pass, by Mac model.
 budgets=${TEST_GPU_BUDGETS:-scripts/gpu-budget.txt}
 # The Mac is busy when its 1-minute load average is over this many times its cores (ADR 0272).
-# One agent's build and tests stay under it, and the GPU budget failures of 2026-12-10 came
-# above it.
-busy_per_core=2
+# The GPU budget overran at loads of 26 to 36 on 18 cores on 2026-12-12, and was waived each
+# time; the full gate still holds it at any load.
+busy_per_core=1
 # Only --load reads TEST_LOAD, so one leaked into the environment can't change a real run.
 if [ "${1-}" != --load ]; then unset TEST_LOAD; fi
 if [ -n "${TEST_LOAD:-}" ] && ! [[ "$TEST_LOAD" =~ ^[0-9]+(\.[0-9]+)?$ ]]; then

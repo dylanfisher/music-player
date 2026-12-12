@@ -119,6 +119,14 @@ The 5.5 s at 57 to 68 shows a busy run can still pass, which is why an overrun u
 reported rather than trusted, and not why the line is higher: no failure was recorded with its
 own load, so the line sits below the whole range.
 
+**Amended 2026-12-12: busy over once the cores, 18 on this Mac.** With four or five builders in
+worktrees, `VisualizerTests` overran its 12 s budget in three `--changed` passes at loads of 26
+to 36, below the old line of 36, and the orchestrator waived each one: the Mac was loaded, and
+none of the three changes touched the tests' cost. A check that is always waived costs a round
+trip and tells nothing. One agent's run alone stayed well under 18 that day (2.6 at the start
+and end of one). The full gate's budget pass, on a quiet Mac at any load, is unchanged, so the
+figure is still held before every landing.
+
 **Every run prints the load when it starts and when it ends.** A run of test targets that starts
 busy first prints a notice: timing tests and the budget are unreliable, the GPU targets by name
 (from the same `gpu_targets` that picks the lock's targets), and to rerun a failure in a test

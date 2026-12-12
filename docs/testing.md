@@ -50,7 +50,7 @@ CPU and misses the deadline. On 2026-12-10 tests in the `AnalysisTests` target (
 **What the runner prints.** A run prints the 1-minute load average and the cores when it starts
 and ends. A run that tests nothing, because no test reads what changed or the inputs match the
 last pass, and the flags that only print (`--gpu-targets`, `--soak-targets`) print no load line.
-The Mac is busy over twice its cores. A run of test targets that starts on a busy Mac first
+The Mac is busy over its cores' count. A run of test targets that starts on a busy Mac first
 prints a notice that names the GPU targets. When a GPU target overran its budget while the Mac
 was busy, at its start or end, a `--changed` pass prints "GPU budget not checked" and doesn't
 fail for it, and `./scripts/check`'s last line says, in yellow, that it passed with the budget
