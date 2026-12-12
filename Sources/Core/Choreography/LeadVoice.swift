@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// Who leads each channel the eye follows (rule 12, 99u2): the hue, the shape's parameters and
@@ -35,11 +36,25 @@ package struct LeadVoice: Equatable, Sendable {
         case motif
         /// The analysis's melody, by `Melody.confidence`.
         case melody
+        /// The riff, a figure of the melody's notes that repeats, by its figure's confidence
+        /// (`RiffReading`), which is 0 until three of its cycles were heard. After the melody,
+        /// whose notes it plays: the melody's values are wired, so a riff takes a channel
+        /// only where the melody isn't sure.
+        case riff
+        /// The acid sweep, a resonance moving over the bass, by its confidence, which
+        /// `SweepReading.trust` caps under its floor: wired, and on real music never leading.
+        case sweep
         /// The key, by `KeyHue.confidence`.
         case key
         /// The element layers over a kick, as `Colorist` recolors by them. They have no hue
         /// of their own, so they never lead the hue: leading it would only hold it still.
         case layers
+        /// The drums' accent pattern, by its confidence (`PatternReading`), which is 0 until
+        /// three of its cycles were heard. After the layers, which lead the orbs over a kick.
+        case accents
+        /// The kick coming in as four on the floor while a riff led, for as long as it stays
+        /// so, by the kick's confidence, which `DrumTracker.kickTrust` caps under its floor.
+        case surge
         /// The sound's warmth, by how far it stands from neither warm nor cool.
         case timbre
 
@@ -96,12 +111,28 @@ package struct LeadVoice: Equatable, Sendable {
                 Row(
                     label: "melody", channels: [.hue, .shape, .place], floor: Melody.clear,
                     keep: Melody.unclear, fast: true)
+            case .riff:
+                Row(
+                    label: "riff", channels: [.hue, .shape, .orbs], floor: TrackerRun.leading,
+                    keep: TrackerRun.leading, fast: true)
+            case .sweep:
+                Row(
+                    label: "sweep", channels: [.shape, .orbs], floor: TrackerRun.leading,
+                    keep: TrackerRun.leading)
             case .key:
                 Row(label: "key", channels: [.hue], floor: LeadVoice.floor, keep: LeadVoice.keep)
             case .layers:
                 Row(
                     label: "layers", channels: [.orbs], floor: LeadVoice.floor,
                     keep: LeadVoice.keep)
+            case .accents:
+                Row(
+                    label: "accents", channels: [.orbs], floor: TrackerRun.leading,
+                    keep: TrackerRun.leading, fast: true)
+            case .surge:
+                Row(
+                    label: "surge", channels: [.orbs], floor: TrackerRun.leading,
+                    keep: TrackerRun.leading)
             case .timbre:
                 Row(
                     label: "timbre", channels: [.hue], floor: LeadVoice.floor,

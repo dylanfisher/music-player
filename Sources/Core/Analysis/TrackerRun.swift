@@ -25,7 +25,7 @@ package final class TrackerRun {
     /// A tracker's reading this confident leads; a kick entering up to `leadSeconds` after a
     /// riff led is a surge. The sweep's confidence is capped under it (`SweepReading.trust`),
     /// so of the readings here only the riff's can lead.
-    static let leading: Float = 0.5
+    package static let leading: Float = 0.5
     static let leadSeconds = 1.0
 
     private let rateHz: Double
@@ -119,9 +119,12 @@ package final class TrackerRun {
 /// Offline `TrackerRun.finish` steps them a hop at a time on the beat grid; live the director
 /// steps them a frame at a time on its beat clock, so both read the same code.
 package struct BeatTrackers {
-    private(set) var riff = RiffReading.none
-    private(set) var pattern = PatternReading.none
+    package private(set) var riff = RiffReading.none
+    package private(set) var pattern = PatternReading.none
     private(set) var surge = false
+    /// From a surge for as long as the kick stays four on the floor: the lift the lead
+    /// voice's surge reports, where `surge` is the one hop the kick came in.
+    package private(set) var surging = false
     /// When the riff last led, in `seconds`.
     private var led = -Double.infinity
     /// The two trackers, about 500 bytes, kept out of line and copied on write: the director,
@@ -154,5 +157,6 @@ package struct BeatTrackers {
         pattern = trackers.pattern.advance(drums: drums, beat: drumBeat)
         if riff.figureConfidence >= TrackerRun.leading { led = seconds }
         surge = pattern.kickEntered && seconds - led <= TrackerRun.leadSeconds
+        surging = surge || surging && pattern.fourOnTheFloor
     }
 }

@@ -17,12 +17,16 @@ extension Director {
         reports[.piano] = piano.struck ? piano.confidence : 0
         reports[.motif] = features.isTapped ? features.synth.motifConfidence : 0
         reports[.melody] = melody.confidence
+        reports[.riff] = trackers.riff.figureConfidence
+        reports[.sweep] = features.isTapped ? features.sweep.confidence : 0
         reports[.key] = colorist.key.confidence
         // The layers recolor only over a kick (`Colorist.step`), so the kick gates them.
         let presence = colorist.layers.presence
         reports[.layers] = colorist.kick * max(presence.y, presence.z, presence.w)
         // A sound neither warm nor cool says nothing of the hue.
         reports[.timbre] = colorist.ramp * abs(2 * colorist.warmth - 1)
+        reports[.accents] = trackers.pattern.confidence
+        reports[.surge] = trackers.surging ? trackers.pattern.fourOnTheFloorConfidence : 0
         return reports
     }
 
@@ -37,9 +41,9 @@ extension Director {
         if let line = leadVoice.step(reports, sectionStart: starts, dt: dt) { note(line) }
         let presence = colorist.layers.presence
         func target(_ channel: LeadVoice.Channel) -> Float? {
-            leadVoice.lead(of: channel).flatMap { driver in
-                driver == .layers ? presence.sum() / 4 : leadKey(driver, features)
-            }
+            guard let driver = leadVoice.lead(of: channel) else { return nil }
+            guard channel == .orbs else { return leadKey(driver, features) }
+            return orbsTarget(driver, features, presence: presence)
         }
         let targets = (target(.shape), target(.orbs), target(.place))
         leadChannels.step(
@@ -47,16 +51,36 @@ extension Director {
             busy: leadsStandDown(direction), onsetRate: intensity.onsetRate, dt: dt)
     }
 
+    /// The orbs' value `driver` gives now, 0 to 1, which their paths' radius goes toward:
+    /// the layers' share stacked up, the accent the drums' pattern expects at this sixteenth
+    /// (the cycle's mean at a half), whole for a surge, and for a driver with a key, how high
+    /// the key sits on `PitchMap`'s diagonal; nil with none heard.
+    func orbsTarget(
+        _ driver: LeadVoice.Driver, _ features: LiveFeatures, presence: SIMD4<Float>
+    ) -> Float? {
+        switch driver {
+        case .layers: presence.sum() / 4
+        case .accents: min(max(trackers.pattern.accent / 2, 0), 1)
+        case .surge: 1
+        case .piano, .motif, .melody, .riff, .sweep, .key, .timbre:
+            leadKey(driver, features).map { (PitchMap.side(of: $0) + 1) / 2 }
+        }
+    }
+
     /// The key `driver` gives now, a MIDI number: the piano's strongest note struck last, the
-    /// synth's motif's, the melody's; nil for a driver with no pitch or none heard.
+    /// synth's motif's, the melody's (the riff's notes too), the sweep's resonance; nil for a
+    /// driver with no pitch or none heard.
     func leadKey(_ driver: LeadVoice.Driver, _ features: LiveFeatures) -> Float? {
         guard features.isTapped else { return nil }
         let key: Float? =
             switch driver {
             case .piano: piano.struck ? piano.key : nil
             case .motif: PitchMap.key(ofMotifFrequency: features.synth.motifFrequency)
-            case .melody: melody.key
-            case .key, .layers, .timbre: nil
+            case .melody, .riff: melody.key
+            case .sweep:
+                features.sweep.resonanceHz > 0
+                    ? PitchMap.key(ofFrequency: features.sweep.resonanceHz) : nil
+            case .key, .layers, .accents, .surge, .timbre: nil
             }
         // A key off the keyboard the analysis hears, or not a number, is no note: a follow
         // that took one would hold it for good.
@@ -93,10 +117,10 @@ extension Director {
             target: { driver in
                 switch driver {
                 case .piano: pianoHue
-                case .melody: melodyHue
+                case .melody, .riff: melodyHue
                 case .key: keyHue
                 case .timbre: Colorist.hue(warmth: color.warmth)
-                case .layers, .motif: nil
+                case .layers, .motif, .sweep, .accents, .surge: nil
                 }
             }, strength: base.float(.leadVoice), dt: dt)
     }

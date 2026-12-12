@@ -552,4 +552,110 @@ import Testing
         Self.play(&director, to: 6, heard: heard(notes: false))
         #expect(director.leadVoice.lead(of: .hue) == nil)
     }
+
+    /// The drivers 99v-c adds, by their place in the order and their floor: the melody before
+    /// the riff, which takes the orbs the melody can't lead; the layers before the accents;
+    /// the accents and the surge on the orbs alone, and only at `TrackerRun.leading`. Fails
+    /// with the accents before the layers in `Driver`'s order, or their floor at
+    /// `LeadVoice.keep`.
+    @Test func theNewDriversTakeTheirPlaceInTheOrder() {
+        func leads(_ values: [LeadVoice.Driver: Float]) -> [LeadVoice.Driver?] {
+            var voice = LeadVoice()
+            Self.run(&voice, seconds: 1, values, section: true)
+            return LeadVoice.Channel.allCases.map { voice.lead(of: $0) }
+        }
+        #expect(leads([.melody: 0.9, .riff: 0.9]) == [.melody, .melody, .riff, .melody])
+        #expect(leads([.layers: 0.9, .accents: 0.9]) == [nil, nil, .layers, nil])
+        #expect(leads([.accents: 0.9]) == [nil, nil, .accents, nil])
+        #expect(leads([.surge: TrackerRun.leading]) == [nil, nil, .surge, nil])
+        #expect(leads([.accents: 0.45, .surge: 0.45]) == [nil, nil, nil, nil])
+    }
+
+    /// The sweep leads the shape and the orbs when it is sure, never the hue, which it has no
+    /// hue of its own for, or the place; and from the director, a resonance moving over hard
+    /// music at `SweepReading.trust`, the most its tracker gives, reaches the lead voice and
+    /// leads nothing over 34 s, a section's start included. Fails with the sweep's floor at
+    /// the cap (`floor: SweepReading.trust` on its row) or with the hue in its row.
+    @Test func theSweepUnderItsFloorNeverLeads() {
+        var voice = LeadVoice()
+        Self.run(&voice, seconds: 5, [.sweep: 0.9], section: true)
+        let leads = LeadVoice.Channel.allCases.map { voice.lead(of: $0) }
+        #expect(leads == [nil, .sweep, .sweep, nil], "\(voice.line)")
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        var led = false
+        Self.play(&director, to: 34) { seconds in
+            var features = DirectorTests.hard(seconds)
+            features.sweep = SweepReading(
+                resonanceHz: Float(400 * pow(2, sin(seconds))), bassHz: 55, prominenceDB: 8,
+                extentOctaves: 0.8, cycleSeconds: 6.28, confidence: SweepReading.trust)
+            return features
+        } each: { _, _, director in
+            led =
+                led
+                || LeadVoice.Channel.allCases.contains {
+                    director.leadVoice.lead(of: $0) == .sweep
+                }
+        }
+        #expect(director.leadVoice.reports[.sweep] == SweepReading.trust)
+        #expect(!led)
+    }
+
+    /// A melody of seeded random notes, three a second, which no riff repeats, over ambient
+    /// music.
+    static func wandering(_ seconds: Double) -> LiveFeatures {
+        var x = UInt32(truncatingIfNeeded: Int(seconds * 3) &* 31 &+ 5) &* 0x9E37_79B9
+        x ^= x >> 15
+        x &*= 0x85EB_CA6B
+        x ^= x >> 13
+        return DirectorTests.ambient(seconds).with(
+            melody: MelodyReading(key: Float(55 + x % 24), confidence: 0.8))
+    }
+
+    /// With the riff, the sweep, the accents and the surge silent, the director gives the
+    /// frames it gave before they were drivers: over hard music, where the layers lead the
+    /// orbs, and over a wandering melody, which leads the hue, the shape and the place, the
+    /// base hue, the paths' radius and the formation's pull match values recorded before the
+    /// change. Fails if a silent driver leads (`floor: 0` on the riff's row).
+    @Test func withTheNewDriversSilentTheDirectionIsAsBefore() {
+        let silent: [LeadVoice.Driver] = [.riff, .sweep, .accents, .surge]
+        let fps = DirectorTests.fps
+        let cases: [((Double) -> LiveFeatures, [Float])] = [
+            (
+                DirectorTests.hard,
+                [0.84329283, 0.6978572, 0.25132564, 763.33984, 882.9549, 50085.973]
+            ),
+            (Self.wandering, [0.51866144, 0.08421589, 0.25427258, 560.08466, 915.57086, 48463.35]),
+        ]
+        for (source, recorded) in cases {
+            var director = Director(seed: 3)
+            var shaping = AudioShaping()
+            var directions: [Direction] = []
+            for index in 0..<Int(20 * fps) {
+                let time = Double(index) / fps
+                let features = shaping.features(
+                    live: source(time), mode: .live,
+                    smoothingSeconds: TuningValues()[.audioSmoothing], dt: 1 / fps)
+                directions.append(
+                    director.step(
+                        features: features, occupancy: nil, dt: Float(1 / fps),
+                        base: TuningValues()))
+                #expect(silent.allSatisfy { director.leadVoice.reports[$0] == 0 })
+            }
+            let hues = stride(from: 300, to: directions.count, by: 300).map {
+                directions[$0].baseHue
+            }
+            for (hue, value) in zip(hues, recorded) {
+                #expect(abs(hue - value) < 1e-5, "base hue \(hue), recorded \(value)")
+            }
+            let sums = [
+                directions.reduce(Float(0)) { $0 + $1.baseHue },
+                directions.reduce(Float(0)) { $0 + $1.orchestrated.pathRadius },
+                directions.reduce(Float(0)) { $0 + $1.orchestrated.formationPull },
+            ]
+            for (sum, value) in zip(sums, recorded.suffix(3)) {
+                #expect(abs(sum - value) < 1e-2, "sum \(sum), recorded \(value)")
+            }
+        }
+    }
 }

@@ -31,8 +31,12 @@ enum PitchMap {
     /// The MIDI key of the synth tracker's motif at `frequency`, its pitch log-scaled from
     /// 150 Hz to 5 kHz as 0 to 1.
     static func key(ofMotifFrequency frequency: Float) -> Float {
-        let hertz = 150 * pow(5000 / 150, frequency)
-        return 69 + 12 * log2(hertz / 440)
+        key(ofFrequency: 150 * pow(5000 / 150, frequency))
+    }
+
+    /// The MIDI key at `hertz`, A4 at 440 Hz.
+    static func key(ofFrequency hertz: Float) -> Float {
+        69 + 12 * log2(hertz / 440)
     }
 
     /// The pitch class of `key`, a MIDI number, 0 for C to 11 for B.

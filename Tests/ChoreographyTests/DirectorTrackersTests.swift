@@ -13,9 +13,11 @@ import Testing
     /// A four-beat figure of eighth notes, no two alike.
     static let figure: [Float] = [60, 62, 64, 65, 67, 69, 71, 72]
 
-    /// A kick on every beat, as a low onset and as a drum hit, under the figure as the melody
-    /// and the chroma.
-    static func features(_ seconds: Double) -> LiveFeatures {
+    /// A kick on every beat, as a low onset and from `kicksFrom` as a drum hit, under the
+    /// figure as the melody, at `confidence`, and the chroma.
+    static func features(
+        _ seconds: Double, confidence: Float = 0.8, kicksFrom: Double = 0
+    ) -> LiveFeatures {
         let since = seconds.truncatingRemainder(dividingBy: beatSeconds)
         let kick = Float(exp(-since / 0.15))
         var bands = SIMD16<Float>(repeating: 0.5)
@@ -23,9 +25,9 @@ import Testing
         var made = LiveFeatures(
             bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true)
         let key = figure[Int(seconds / (beatSeconds / 2)) % figure.count]
-        made.melody = MelodyReading(key: key, confidence: 0.8)
+        made.melody = MelodyReading(key: key, confidence: confidence)
         made.pitchClasses[Int(key) % 12] = 0.5
-        if since < 1 / fps {
+        if since < 1 / fps, seconds >= kicksFrom {
             made.drums = DrumReading(
                 kick: 0.8, snare: 0, hat: 0, kickConfidence: 0.4, snareConfidence: 0,
                 hatConfidence: 0)
@@ -66,5 +68,100 @@ import Testing
             base: TuningValues(), seeks: 1)
         #expect(director.trackers.riff.figureBeats == 0, "\(director.trackers.riff)")
         #expect(!director.trackers.pattern.fourOnTheFloor, "\(director.trackers.pattern)")
+    }
+
+    /// Steps `director` from `from` to `to` seconds of the figure with the melody at
+    /// `confidence` and the drums' kicks from `kicksFrom`, `each` called after every step with the time and the director; returns the largest
+    /// change of a driver's share of the hue in one step.
+    @discardableResult
+    static func play(
+        _ director: inout Director, from: Double = 0, to: Double, confidence: Float,
+        kicksFrom: Double = 0, each: (Double, Director) -> Void = { _, _ in }
+    ) -> Float {
+        var largest: Float = 0
+        for frame in Int(from * fps)..<Int(to * fps) {
+            let seconds = Double(frame) / fps
+            let before = director.leadVoice.shares[LeadVoice.Channel.hue.rawValue]
+            _ = director.step(
+                features: features(seconds, confidence: confidence, kicksFrom: kicksFrom),
+                occupancy: nil,
+                dt: Float(1 / fps), base: TuningValues())
+            let change = director.leadVoice.shares[LeadVoice.Channel.hue.rawValue] - before
+            largest = max(largest, change.max(), (-change).max())
+            each(seconds, director)
+        }
+        return largest
+    }
+
+    /// The channels `director`'s riff leads.
+    static func riffLeads(_ director: Director) -> [LeadVoice.Channel] {
+        LeadVoice.Channel.allCases.filter { director.leadVoice.lead(of: $0) == .riff }
+    }
+
+    /// With the melody under its floor, the riff leads nothing until three of its figure's
+    /// cycles are heard and it is at `TrackerRun.leading`; then it takes the shape, which no
+    /// other driver holds, and from the next section's start the hue and the orbs too, never
+    /// the place. Fails with no warm-up (`floor: 0` on the riff's row) or without its report
+    /// (`reports[.riff] = 0` in `leadReports`).
+    @Test func theRiffLeadsAfterItsWarmUp() throws {
+        var director = Director()
+        var first: Double?
+        Self.play(&director, to: 34, confidence: 0.4) { seconds, director in
+            guard first == nil, !Self.riffLeads(director).isEmpty else { return }
+            first = seconds
+            #expect(director.trackers.riff.figureConfidence >= TrackerRun.leading)
+        }
+        let warmUp = Double(RiffTracker.trustedCycles) * 4 * Self.beatSeconds
+        let led = try #require(first, "the riff never led")
+        #expect(led > warmUp, "led at \(led) s")
+        #expect(director.melody.confidence < Melody.clear)
+        #expect(Self.riffLeads(director) == [.hue, .shape, .orbs], "\(director.leadVoice.line)")
+    }
+
+    /// With the melody as sure as the riff, the melody keeps the hue and the shape through a
+    /// section's start; once it fades under its keep the riff takes them, the hue's shares
+    /// crossing over `LeadVoice.easeSeconds` with no step larger than one frame's ease and
+    /// the lead's hue gliding. Fails with the riff before the melody in `Driver`'s order, or
+    /// with shares that jump (`shares[index] = target` in `LeadVoice.step`).
+    @Test func theMelodyKeepsTheLeadAndHandsItOverEased() throws {
+        var director = Director()
+        Self.play(&director, to: 34, confidence: 0.8)
+        try #require(director.trackers.riff.figureConfidence >= TrackerRun.leading)
+        #expect(director.leadVoice.lead(of: .hue) == .melody, "\(director.leadVoice.line)")
+        #expect(director.leadVoice.lead(of: .shape) == .melody)
+        var hue = director.hueLead.hue
+        var glide: Float = 0
+        let largest = Self.play(&director, from: 34, to: 44, confidence: 0.1) { _, director in
+            glide = max(glide, abs(KeyHue.wrapped(director.hueLead.hue - hue)))
+            hue = director.hueLead.hue
+        }
+        try #require(director.trackers.riff.figureConfidence >= TrackerRun.leading)
+        #expect(director.leadVoice.lead(of: .hue) == .riff, "\(director.leadVoice.line)")
+        #expect(director.leadVoice.lead(of: .shape) == .riff)
+        #expect(director.leadVoice.share(of: .riff, in: .hue) > 0.9)
+        #expect(largest <= Float(1 / Self.fps) / LeadVoice.easeSeconds * 1.01, "\(largest)")
+        #expect(glide <= Float(1 / Self.fps) / LeadVoice.easeSeconds, "\(glide)")
+    }
+
+    /// The drums' kick coming in as four on the floor while the riff leads is a surge, which
+    /// holds while the kick does and reports the kick's confidence, which
+    /// `DrumTracker.kickTrust` caps under the surge's floor: it reaches the lead voice and
+    /// leads nothing. Fails if the surge is only the hop the kick came in (`surging = surge`
+    /// in `BeatTrackers.advance`).
+    @Test func theSurgeUnderItsFloorNeverLeads() throws {
+        var director = Director()
+        var led = false
+        Self.play(&director, to: 20, confidence: 0.8, kicksFrom: 10) { _, director in
+            led =
+                led
+                || LeadVoice.Channel.allCases.contains {
+                    director.leadVoice.lead(of: $0) == .surge
+                }
+        }
+        try #require(director.trackers.pattern.fourOnTheFloor)
+        #expect(director.trackers.surging)
+        let surge = director.leadVoice.reports[.surge]
+        #expect(surge > 0 && surge < TrackerRun.leading, "\(surge)")
+        #expect(!led)
     }
 }
