@@ -41,6 +41,11 @@
 #                                                structure and each of its moves against them,
 #                                                from the cached features, read only, no GPU, in
 #                                                director-survey.md and <id>/survey/ (99v-a)
+#   ./scripts/visualizer-corpus understanding [id...]
+#                                                SoundAnalysis's labels a second over each
+#                                                track, read only, in <id>/understanding/ and
+#                                                understanding.md (99v0c3); then the reading,
+#                                                which draws them under the deep map's rows
 #   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
 #                                                the next track's, in .build/visualizer-corpus/lane/
 #   ./scripts/visualizer-corpus remote <host> sheets|full <id...>
@@ -48,6 +53,7 @@
 #                                                scripts/remote, its results back under
 #                                                .build/remote/<host>/visualizer-corpus/; never music
 # The GPU runs take the GPU lock. VISUALIZER_CORPUS_OUT, VISUALIZER_CORPUS_SEED=second,
+# VISUALIZER_CORPUS_WINDOW (the understanding's window, 3 s by default, another beside it),
 # VISUALIZER_CORPUS_MOMENTS, VISUALIZER_CORPUS_LOOKS=own (with it, only the moments' bursts,
 # stretches and windows; the looks the render's own) and VISUALIZER_CORPUS_SECONDS pass
 # through: a before and after pair
@@ -60,7 +66,7 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
-    "| reading [id...] | survey [id...]" \
+    "| reading [id...] | survey [id...] | understanding [id...]" \
     "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
@@ -102,6 +108,11 @@ case "${1-}" in
     mode=$1
     shift
     corpus "$mode" "$@"
+    ;;
+  understanding)
+    shift
+    corpus understanding "$@"
+    [ -n "${VISUALIZER_CORPUS_WINDOW-}" ] || corpus reading "$@"
     ;;
   sheets | full | controls | prevalence)
     mode=$1

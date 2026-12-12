@@ -13,6 +13,7 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
     case unknownTrack(String)
     case badImage(String)
     case badRender(String)
+    case badSoundAnalysis(String)
 
     var description: String {
         switch self {
@@ -27,6 +28,7 @@ enum CorpusError: Error, CustomStringConvertible, Equatable {
         case .unknownTrack(let id): "no corpus track \(id) in the manifest"
         case .badImage(let what): "an image: \(what)"
         case .badRender(let why): "a render: \(why)"
+        case .badSoundAnalysis(let why): "SoundAnalysis: \(why)"
         }
     }
 }

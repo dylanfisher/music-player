@@ -43,7 +43,8 @@ enum ReadingRun {
             featuresPerSecond: loaded.cache.framesPerSecond, run: timeline.run,
             trackers: try trackers(of: loaded.file, beats: loaded.cache.map.beats),
             marks: Self.marks(
-                on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: marks))
+                on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: marks),
+            sounds: try UnderstandingRun.storedScores(of: track.id, results: results))
         try ReadingSheet.write(
             reading,
             into: results.appendingPathComponent(track.id, isDirectory: true)

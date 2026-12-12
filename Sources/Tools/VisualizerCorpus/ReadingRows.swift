@@ -23,6 +23,7 @@ struct ReadingRow: Sendable {
         ReadingRow(name: "map events", height: 22, draw: mapEvents),
         ReadingRow(name: "moments", height: 22, draw: moments),
         ReadingRow(name: "layers (pulsing)", height: 60, draw: layers),
+        ReadingRow(name: "sounds (top 3)", height: 39, draw: sounds),
         ReadingRow(name: "looks", height: 30, draw: looks),
         ReadingRow(name: "lead voices", height: 18, draw: leads),
         ReadingRow(name: "melody key", height: 36, draw: melody),

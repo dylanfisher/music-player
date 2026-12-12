@@ -120,4 +120,50 @@ extension ReadingRow {
         let sure = deep.moments.filter { $0.confidence >= drawnMoment }
         return instants(canvas, sure.map { ($0.seconds, $0.kind.rawValue) }, color: momentColor)
     }
+
+    /// The lanes of `sounds`, the strongest label a second at the top.
+    static let soundLanes = 3
+
+    /// `SoundAnalysis`'s strongest labels a second over 0.3 (99v0c3), `music` left out, in
+    /// lanes, as bright as their score, a run of the same label named where it fits.
+    static func sounds(_ canvas: ReadingCanvas, _ track: ReadingTrack) -> String? {
+        guard let sounds = track.sounds else {
+            return "no sound labels; run ./scripts/visualizer-corpus understanding"
+        }
+        soundLanes(canvas, sounds)
+        return nil
+    }
+
+    static func soundLanes(_ canvas: ReadingCanvas, _ sounds: SoundScores) {
+        let tops = (0..<sounds.count).map { sounds.strongest($0, top: soundLanes) }
+        var lane = canvas
+        lane.height = canvas.height / CGFloat(soundLanes)
+        for index in 0..<soundLanes {
+            lane.top = canvas.top + CGFloat(index) * lane.height
+            func name(_ second: Int) -> String? {
+                tops[second].count > index ? tops[second][index].0 : nil
+            }
+            var runStart = 0
+            for second in tops.indices {
+                guard let label = name(second) else {
+                    runStart = second + 1
+                    continue
+                }
+                let score = tops[second][index].1
+                let color = ReadingCanvas.color(for: label)
+                lane.span(
+                    Double(second), Double(second + 1),
+                    color.copy(alpha: 0.25 + 0.75 * CGFloat(score)) ?? color, inset: 1)
+                guard second + 1 == tops.count || name(second + 1) != label else { continue }
+                if lane.x(Double(second + 1)) - lane.x(Double(runStart))
+                    > CGFloat(label.count) * 5.5
+                {
+                    lane.text(
+                        label, at: max(lane.x(Double(runStart)), lane.left) + 2,
+                        baseline: lane.height - 3, size: 9, gray: 0.05)
+                }
+                runStart = second + 1
+            }
+        }
+    }
 }

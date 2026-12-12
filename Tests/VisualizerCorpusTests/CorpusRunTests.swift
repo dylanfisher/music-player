@@ -20,6 +20,9 @@ import Testing
 ///   `reading.txt` (ADR 0274).
 /// - `survey`: the director's survey (99v-a), each track's cached features read only, in
 ///   `director-survey.md` and each track's `survey/`.
+/// - `understanding`: `SoundAnalysis`'s labels a second over each track's copy (99v0c3), read
+///   only, one track at a time so each is timed alone, in each track's `understanding/` and
+///   `understanding.md`; `VISUALIZER_CORPUS_WINDOW` another window than 3 s, beside them.
 /// - `lane`: each track's cached features, map and identity, and the next track's, in
 ///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
 ///
@@ -51,9 +54,10 @@ struct CorpusRunTests {
         case "reading": try reading(manifest, tracks)
         case "lane": try lane(manifest, tracks)
         case "survey": try survey(tracks)
+        case "understanding": try understanding(tracks)
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane or survey, not \(mode)"
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey or understanding, not \(mode)"
             )
         }
     }
@@ -130,6 +134,28 @@ struct CorpusRunTests {
                 format: "visualizer corpus: the survey of %d tracks in %.0f s, in %@",
                 surveys.count, Date().timeIntervalSince(started),
                 Self.results.appendingPathComponent("director-survey.md").path))
+    }
+
+    /// `SoundAnalysis`'s labels over `tracks`, a track at a time, in each track's
+    /// `understanding/` and `understanding.md`, or with another window beside them.
+    func understanding(_ tracks: [CorpusManifest.Track]) throws {
+        let window =
+            try Self.environment["VISUALIZER_CORPUS_WINDOW"].map {
+                try #require(Double($0), "VISUALIZER_CORPUS_WINDOW is seconds, not \($0)")
+            } ?? SoundClassifier.defaultWindowSeconds
+        let folder = Self.folder
+        let started = Date()
+        let results = try CorpusRun.eachTrack(tracks, width: 1) {
+            try UnderstandingRun.run($0, folder: folder, windowSeconds: window)
+        }
+        let text = UnderstandingRun.report(
+            results, windowSeconds: window, wall: Date().timeIntervalSince(started),
+            commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown")
+        let report = Self.results.appendingPathComponent(
+            UnderstandingRun.folderName(windowSeconds: window) + ".md")
+        try text.write(to: report, atomically: true, encoding: .utf8)
+        print(text)
+        print("visualizer corpus: the understanding of \(results.count) tracks in \(report.path)")
     }
 
     func check() throws {

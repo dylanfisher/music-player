@@ -16,6 +16,8 @@ struct ReadingTrack {
     var trackers: [TrackerHop]
     /// The owner's marks on this track, in seconds.
     var marks: [Double]
+    /// `SoundAnalysis`'s labels a second, from the last understanding run (99v0c3).
+    var sounds: SoundScores? = nil
 
     var durationSeconds: Double { spectrogram.durationSeconds }
 
