@@ -556,19 +556,28 @@ Mac. The first run on a Mac took 12 s for 8 s of audio, compiling its models; af
 **Rhythm.** It finds a grid on all 30 tracks; the deep map has bars on 17, and on none where it
 has none. Where both have one, the tempo agrees or is its half on 16 of 17: half on drum and
 bass (18, 23, 27, 28), where the deep map's grid runs at the double; 10 is 113.2 against 120.0.
-Its beats fall within 70 ms of the deep map's on 98 to 100% on 06, 09, 13, 18, 22, 23, 24, 25,
-27, 28 and 30, its median a few ms early (−1 to −12 ms). On 08 and 17 only 17 and 18% do, the
-median lag +255 and +222 ms, about half a beat: one of the two is on the off-beat. On 01 (54%),
-26 (68%) and 10 (77%) part of the track agrees. Its bars start on the deep map's downbeat on
-06, 09, 13, 14, 18, 22, 24, 27, 28 and 30 (98 to 100%), on another beat of the bar on 01 (the
-second), 10, 26 (the fourth) and 23 (the second, at its half tempo), and on 25 60% and 17 39%.
-Which is right on those is for the sheets and the owner. Where the deep map has no bars
+Its beats fall within 70 ms of the deep map's on 98 to 100% on 06, 09, 13, 22, 24, 25 and 30,
+its median a few ms early (−1 to −12 ms). A beat falling anywhere would hit that window 19 to
+40% of the time at a ratio of 1 (the window, 140 ms, over the beat), and 34 to 41% at a ratio
+of 1/2. On the half-tempo tracks (18, 23, 27, 28) the 100% shows only that the beats line up:
+theirs fall on every other of ours, and which of each pair is the beat is not tested. On 08
+and 17 only 17 and 18% do, under chance (26 and 29%), the median lag +255 and +222 ms, about
+half a beat: one of the two is on the off-beat. 01 (54%, chance 30%) and 10 (77%, chance 28%,
+its tempo 6% off) are well short of agreement, nearer chance than the agreeing tracks, and 26
+(68%) is between. Its bars start on the deep map's downbeat on 06, 09, 13, 14, 18, 22, 24, 27,
+28 and 30 (98 to 100%), on another beat of the bar on 01 (the second), 10, 26 (the fourth) and
+23 (the second, at its half tempo), and on 25 60% and 17 39%. That share counts only the bar
+starts on a beat, so it is conditional on the beats that hit; by chance it would be one over
+the beats in a bar, 25% on every track here, and 17's 39% is near that. Which is right on those
+is for the sheets and the owner. Where the deep map has no bars
 (classical 07 and 31, jazz 15 and 19, rock 11, 12, 16, 20 and 21, ambient 02, 03, 04 and solo
 piano 05) its tempos are unchecked here: on 12 its 116.4 BPM, and on 21 its 106.6, are near
 the tempos those songs are usually given, and on 04 its 53.6 is a guess about a beatless track.
 
 **Boundaries.** It places two to three times the deep map's sections (19 a track against 7,
-57 on 26), and about half the deep map's boundaries (120 of 218) have one of its within a bar.
+57 on 26), and about half the deep map's boundaries (120 of 218) have one of its within a bar,
+against 44 if its boundaries fell anywhere (each track's count times the share of it within a
+bar of the other source's): about 2.7 times chance.
 Against the owner's marks, read as ideas: on the six tracks with marks, its boundaries have
 more marks within a bar than the deep map's (01 17 of 29 against 8; 06 15 of 55 against 5;
 22 24 of 49 against 9; 27 16 of 59 against 9; 30 19 of 49 against 7; 31 35 of 163 against
@@ -580,20 +589,21 @@ Per boundary, it reads no better than the deep map; it reaches more of the marks
 more boundaries.
 
 **The voice**, sorted by what is known of each track, not by its figures: its vocal ranges'
-share of seconds, `SoundAnalysis`'s voice share, and of the seconds `SoundAnalysis` hears a
-voice, the share inside its vocal ranges.
+share of seconds, `SoundAnalysis`'s voice share, the share of `SoundAnalysis`'s voice seconds
+it also calls vocal, and the share of its vocal seconds `SoundAnalysis` hears a voice in.
 
-| group | tracks: vocal, SA voice, SA's seconds inside |
+| group | tracks: vocal, SA voice, SA voice called vocal, vocal heard as voice |
 |---|---|
-| (a) a sung, rapped or spoken voice | 09 94%, 95%, 99%; 13 92%, 93%, 96%; 14 77%, 75%, 95%; 24 66%, 52%, 95%; 12 65%, 21%, 98%; 16 58%, 58%, 88%; 20 54%, 24%, 96%; 18 43%, 40%, 87%; 11 42%, 21%, 79%; 21 25%, 27%, 83% |
+| (a) a sung, rapped or spoken voice | 09 94%, 95%, 99%, 100%; 13 92%, 93%, 96%, 97%; 14 77%, 75%, 95%, 94%; 24 66%, 52%, 95%, 75%; 12 65%, 21%, 98%, 33%; 16 58%, 58%, 88%, 88%; 20 54%, 24%, 96%, 43%; 18 43%, 40%, 87%, 80%; 11 42%, 21%, 79%, 40%; 21 25%, 27%, 83%, 88% |
 | (b) instrumental | 01, 05, 07, 08, 26, 31 0%; 15 and 19 (jazz, horns) 2% |
 | (c) vocal samples or chops, or not known | 22 80%; 17 5%; 28 4%; 30 1%; 02, 03, 04, 06, 10, 23, 25, 27 0% |
 
 On the rock tracks where SoundAnalysis found a fifth of the voice, it finds two to three times
 as much: Black Dog (11) 42% against 21%, Teen Spirit (12) 65% against 21%, Happiest Days (20)
-54% against 24%, and it holds nearly all the seconds SoundAnalysis heard. On the eight
+54% against 24%, and it holds nearly all the seconds SoundAnalysis heard, while SoundAnalysis
+hears a voice in only 33 to 43% of its vocal seconds there. On the eight
 instrumental tracks it reads 0 to 2%. It reads a voice in 80% of Burial's track (22), whose
-vocal is chopped samples. Eight instrumental tracks are still few, and nothing here says its extra seconds on the
+vocal is chopped samples, SoundAnalysis in 37% of those seconds. Eight instrumental tracks are still few, and nothing here says its extra seconds on the
 rock tracks are all voice; the sheets show where they are.
 
 **Instruments as layers.** Drums: none on the quartets (07, 31), the ambient tracks (03) and the
