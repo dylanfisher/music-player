@@ -60,6 +60,16 @@ import Testing
         #expect(voice.share(of: .melody, in: .hue) < 0.1)
     }
 
+    /// The element layers, confident alone, lead the orbs and never the hue: they have no hue
+    /// of their own. Fails with the hue in their row (`[.hue, .orbs]`).
+    @Test func theLayersLeadTheOrbsAndNeverTheHue() {
+        var voice = LeadVoice()
+        Self.run(&voice, seconds: 5, [.layers: 1], section: true)
+        #expect(voice.lead(of: .orbs) == .layers)
+        #expect(voice.lead(of: .hue) == nil)
+        #expect(voice.owned(.hue) == 0)
+    }
+
     /// A lead between its keep and its floor holds; under its keep the channel is the
     /// director's own and every share eases to 0; and a section with no driver over its floor
     /// starts as the director's. Fails if a lead must stay over its floor
@@ -346,8 +356,8 @@ import Testing
                 orchestrated: ParameterOrchestrator.Values(base: base))
             return (moved.0, moved.1, abs(director.hueJump.target - jump))
         }
-        // The melody leads on the hard signal; the calm one, with no kick for the layers and
-        // no melody, leaves the hue to the director.
+        // The melody leads on the hard signal; the calm one, with no melody, key or piano,
+        // leaves the hue to the director.
         Self.play(&director, to: 14) { Self.sung($0, keyed: false) }
         let owned = moves(from: 14) { Self.sung($0, keyed: false) }
         Self.play(&director, from: 18, to: 36, heard: DirectorTests.ambient)

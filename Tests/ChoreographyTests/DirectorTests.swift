@@ -368,8 +368,8 @@ import Testing
         #expect(resumed < 0.25, "\(resumed)")
     }
 
-    /// The director's own hue goes around the wheel. At a Lead voice of 0, since at the
-    /// default the pattern's kick and hats give the hue to the layers, which hold it (ADR 0271).
+    /// The director's own hue goes around the wheel, at a Lead voice of 0 as before the lead
+    /// voice.
     @Test func theHueGoesAroundTheWholeWheel() {
         var base = TuningValues()
         base[.leadVoice] = 0
@@ -377,6 +377,45 @@ import Testing
         var covered = Set<Int>()
         for frame in frames { covered.insert(Int(frame.direction.baseHue * 12)) }
         #expect(covered.count == 12, "\(covered.sorted())")
+    }
+
+    /// At the default Lead voice, hard music with no key, melody or piano, whose kick and hats
+    /// lead no hue, leaves the hue to the director, which still goes around the wheel. Fails
+    /// if the layers lead the hue (`[.hue, .orbs]` in their row of `LeadVoice.Driver`).
+    @Test func withNoLeadTheHueStillGoesAroundTheWholeWheel() {
+        var director = Director()
+        var covered = Set<Int>()
+        var led = 0
+        let frames = 150 * 10
+        for index in 0..<frames {
+            let direction = director.step(
+                features: Self.hard(Double(index) / 10), occupancy: nil, dt: 1.0 / 10,
+                base: TuningValues())
+            covered.insert(Int(direction.baseHue * 12))
+            if director.leadVoice.lead(of: .hue) != nil { led += 1 }
+        }
+        #expect(led < frames / 20, "\(led) of \(frames) frames led")
+        #expect(covered.count == 12, "\(covered.sorted())")
+    }
+
+    /// At the default Lead voice, a steady key leads the hue and holds it within 10 degrees
+    /// of the key's hue once found. Fails if the lead's hue is never taken (`guard owned > 2`
+    /// in `HueLead.step`).
+    @Test func aSteadyKeyHoldsTheHueNearItsHue() {
+        var director = Director()
+        var furthest: Float = 0
+        for index in 0..<(60 * 30) {
+            let seconds = Double(index) / 30
+            var features = Self.ambient(seconds)
+            features.pitchClasses = ColorExpansionTests.classes(tonic: 7, minor: false)
+            let direction = director.step(
+                features: features, occupancy: nil, dt: 1.0 / 30, base: TuningValues())
+            guard seconds > 20 else { continue }
+            #expect(director.leadVoice.lead(of: .hue) == .key)
+            furthest = max(
+                furthest, abs(KeyHue.wrapped(direction.baseHue - director.colorist.key.hue)))
+        }
+        #expect(furthest < 10.0 / 360, "\(furthest * 360) degrees off the key's hue")
     }
 
     @Test func aRunRepeats() {

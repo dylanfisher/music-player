@@ -2,8 +2,7 @@
 /// key's pull, then the timbre's, then the melody's, one after another. The lead's hue (the
 /// key's, the melody's note's, the piano's struck note's, the timbre's warmth's) takes the
 /// base hue by the hue's owned share, the sum of the drivers' eased shares, times the panel's
-/// Lead voice. A driver with no hue of its own, the element layers, holds the hue where it
-/// is, its accents recoloring on top. The director's wanderers of the hue (its constant turn,
+/// Lead voice. With no lead the hue is the director's own. The director's wanderers of the hue (its constant turn,
 /// its wander and its jumps) act by `free`, so an owned hue stops wandering (rule 13).
 ///
 /// The hue shown for the lead glides to the lead's over `LeadVoice.easeSeconds`, so a

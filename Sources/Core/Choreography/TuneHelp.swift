@@ -446,8 +446,8 @@ extension Tune {
                 + "accent color of its own. Needs the director; 0 leaves the color as it is."
         case .leadVoice:
             "How far the base hue follows the one part of the music that leads it: the "
-                + "piano's notes, the melody's, the key or the timbre, in that order, or the "
-                + "layers, which hold it while their accents color. While one leads, the hue "
+                + "piano's notes, the melody's, the key or the timbre, in that order. While "
+                + "one leads, the hue "
                 + "stops drifting and jumping. Needs the director; 0 adds the key's and the "
                 + "timbre's pulls one after the other and keeps the drift, as before."
         case .chainLightning:

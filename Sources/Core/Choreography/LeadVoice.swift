@@ -35,7 +35,8 @@ package struct LeadVoice: Equatable, Sendable {
         case melody
         /// The key, by `KeyHue.confidence`.
         case key
-        /// The element layers over a kick, as `Colorist` recolors by them.
+        /// The element layers over a kick, as `Colorist` recolors by them. They have no hue
+        /// of their own, so they never lead the hue: leading it would only hold it still.
         case layers
         /// The sound's warmth, by how far it stands from neither warm nor cool.
         case timbre
@@ -77,7 +78,7 @@ package struct LeadVoice: Equatable, Sendable {
                 Row(label: "key", channels: [.hue], floor: LeadVoice.floor, keep: LeadVoice.keep)
             case .layers:
                 Row(
-                    label: "layers", channels: [.hue, .orbs], floor: LeadVoice.floor,
+                    label: "layers", channels: [.orbs], floor: LeadVoice.floor,
                     keep: LeadVoice.keep)
             case .timbre:
                 Row(
