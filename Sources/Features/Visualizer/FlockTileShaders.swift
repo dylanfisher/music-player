@@ -357,7 +357,10 @@ extension FlockShaders {
         // A sprite's capsule added into a tile's `light`: each pixel whose center lies within
         // `radius` of its streak, by the falloff `spriteFragment` gives it. Column by column
         // along the streak's longer axis, only the rows the strip `radius` round the streak's
-        // line crosses.
+        // line crosses. Every pixel taken lies in the tile, its steps and rows cut to it, so a
+        // column's rows are a step apart in `light` and along and across the streak; a pixel
+        // past the radius adds 0, with no branch. In the takeover, the per-pixel branches and
+        // sums cost more than the atomics (ADR 0251).
         static void addTileSprite(threadgroup atomic_uint *light, TileLine line, float radius,
                                   float2 origin) {
             float2 span = line.head - line.tail;
@@ -378,19 +381,21 @@ extension FlockShaders {
                 float center = tail.y + (float(step) + 0.5 - tail.x) * slope;
                 int first = int(ceil(max(center - reach, start.y) - 0.5));
                 float last = min(center + reach, start.y + float(tileSide));
-                for (int row = first; float(row) + 0.5 <= last; row++) {
-                    float2 pixel = float2(float(step), float(row)) + 0.5;
-                    if (!across) pixel = pixel.yx;
-                    float2 offset = pixel - line.tail;
-                    float x = dot(offset, along);
-                    float y = offset.x * along.y - offset.y * along.x;
+                float2 pixel = float2(float(step), float(first)) + 0.5;
+                if (!across) pixel = pixel.yx;
+                float2 offset = pixel - line.tail;
+                float x = dot(offset, along);
+                float y = offset.x * along.y - offset.y * along.x;
+                float2 down = across ? float2(along.y, -along.x) : float2(along.x, along.y);
+                uint2 local = uint2(pixel - origin);
+                uint at = local.y * tileSide + local.x;
+                uint next = across ? tileSide : 1u;
+                for (int row = first; float(row) + 0.5 <= last;
+                     row++, x += down.x, y += down.y, at += next) {
                     float dx = x - clamp(x, 0.0, streak);
                     float d2 = (dx * dx + y * y) * invRadius2;
-                    if (d2 >= 1.0) continue;
-                    float falloff = (1.0 - d2) * (1.0 - d2);
-                    uint2 local = uint2(pixel - origin);
-                    if (any(local >= tileSide)) continue;
-                    uint at = local.y * tileSide + local.x;
+                    float inside = max(1.0 - d2, 0.0);
+                    float falloff = inside * inside;
                     uint3 add = uint3(color * falloff + 0.5);
                     atomic_fetch_add_explicit(&light[at], add.r, memory_order_relaxed);
                     atomic_fetch_add_explicit(&light[tileSide * tileSide + at], add.g,
