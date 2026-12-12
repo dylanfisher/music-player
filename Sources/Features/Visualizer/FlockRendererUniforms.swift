@@ -66,7 +66,7 @@ extension FlockRenderer {
             director.speciesAllowed = device.supportsFamily(.apple1)
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
-                position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
+                focus: focus, position: songPosition?.seconds, seeks: songPosition?.seeks ?? 0)
         } else {
             if wasDirected { restingShapes = director.shapes }
             direction = nil

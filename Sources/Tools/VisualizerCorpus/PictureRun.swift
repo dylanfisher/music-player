@@ -17,6 +17,9 @@ struct PictureRun {
     private var white = 0.0
     private var lumaWhite = 0.0
     private var focus = 0.0
+    /// The focus figure's Gini index summed over the frames that have one, and their count.
+    private var focusGini = 0.0
+    private var focusFrames = 0
     private var frames = 0
 
     /// A run of a track mapped by `map`, whose sections' starts the empty frames count after.
@@ -35,6 +38,10 @@ struct PictureRun {
         white += Double(grid.white)
         lumaWhite += Double(grid.lumaWhite)
         focus += Double(grid.focus)
+        if let figure = grid.focusFigure {
+            focusGini += Double(figure.gini)
+            focusFrames += 1
+        }
         frames += 1
     }
 
@@ -76,6 +83,7 @@ struct PictureRun {
         let n = Double(max(frames, 1))
         var figures: [Scorecard.Figure: Double] = [
             .lit: lit / n, .white: white / n, .lumaWhite: lumaWhite / n, .focus: focus / n,
+            .focusGini: focusGini / Double(max(focusFrames, 1)),
             .flashes: Double(flicker.matches.count) / minutes,
             .uncausedFlashes: Double(flicker.uncaused.count) / minutes,
             .uncausedRuns: Double(flicker.failures.count),

@@ -260,10 +260,12 @@ package struct Ambience {
     }
 
     /// The frame for a step of `dt` with the track's `calm` as shown, the directed top speed,
-    /// the `lit` share of the frame the GPU last counted, and the panel's values.
+    /// the `lit` share of the frame the GPU last counted, the panel's values and the focus
+    /// hold's lean as shown (`FocusHold.shown`), which moves the lit share held and the banks.
     package mutating func step(
         dt: Float, calm: Float, topSpeed: Float, lit: Float?, base: TuningValues,
-        field: FieldTakeover.Frame = .none, trailMoment: TrailGradation.Moment? = nil
+        field: FieldTakeover.Frame = .none, focus: Float = 0,
+        trailMoment: TrailGradation.Moment? = nil
     ) -> Frame {
         seconds += dt
         reseeded = min(reseeded + dt / Self.reseedSeconds, 1)
@@ -280,7 +282,7 @@ package struct Ambience {
         // The track's push and pull apply only as the haze does, the calm's gate or a takeover.
         let temper = AmbientVariety.Values().mixed(with: variety.shown, hazed)
         let calmTemper = variety.shown
-        let target = base.float(.litShare)
+        let target = FocusHold.litShare(base.float(.litShare), shown: focus)
 
         frame.calm = gate
         // The push that keeps the frame lit, slowly, and only for calm music.
@@ -332,7 +334,7 @@ package struct Ambience {
             1 - gate * TrackCharacter.smooth(frame.sparse, Self.bankSparse...Self.bankEmpty)
         frame.bank =
             base.float(.hazeBanks) * exp2(0.5 * w(.bank)) * loosened * temper.pull
-            * (1 + take * (profile.bank - 1))
+            * (1 + take * (profile.bank - 1)) * FocusHold.banks(shown: focus)
         frame.bankScale =
             Self.bankWaves * exp2(0.4 * w(.bankScale)) * (1 + take * (profile.bankScale - 1))
         frame.bankLevel = 0.15 * w(.bankLevel)

@@ -252,6 +252,11 @@ enum CorpusSheets {
             Scorecard.sheetsPrefix + Scorecard.Figure.focus.rawValue:
                 atStills.reduce(0) { $0 + Double($1.focus) } / n,
         ]
+        let ginis = atStills.compactMap { $0.focusFigure?.gini }
+        if !ginis.isEmpty {
+            row[Scorecard.sheetsPrefix + Scorecard.Figure.focusGini.rawValue] =
+                Double(ginis.reduce(0, +)) / Double(ginis.count)
+        }
         var empty = EmptyFrames(map: loaded.cache.map)
         for still in planned {
             if let grid = grids[still.still] { empty.add(lit: grid.lit, seconds: still.seconds) }

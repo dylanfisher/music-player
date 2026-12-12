@@ -233,6 +233,12 @@ extension Tune {
         case .litShare:
             "The share of the frame a calm track keeps lit. Under it, slow forces spread the "
                 + "flock wider and the picture brightens, over tens of seconds, never at once."
+        case .focusHold:
+            "How far the director leans the picture toward somewhere to look: an even field "
+                + "of particles gathers its light (less of the frame kept lit, denser banks, "
+                + "less spread, a stronger pull to the orbs), and one small object alone opens "
+                + "up. It moves over seconds, never during a takeover, a drop or a burst. Needs "
+                + "the director; 0 leaves the picture as it was."
         case .ambientWind:
             "How hard a calm track's particles follow the haze: layers drifting past each "
                 + "other at different depths, and a cloud's slow curl. 0 turns it off."

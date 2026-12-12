@@ -42,6 +42,7 @@ package struct Director {
     var leadIn = DropLeadIn()
     /// What the flock does as the voice, the drums and the bass come and go (ADR 0279).
     var layers = LayerAnswers()
+    var focusHold = FocusHold()
     var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
@@ -268,14 +269,15 @@ package struct Director {
         log.add(text, seconds: trackSeconds, beat: clock.beats)
     }
 
-    /// The step for a frame of `dt` seconds with `features`, the last `occupancy` and `lit`
-    /// share of the frame counted, and the panel's values `base`; `position`, the seconds into the track played now, lets it
+    /// The step for a frame of `dt` seconds with `features`, the last `occupancy`, `lit` share
+    /// and `focus` figure of the frame counted, and the panel's values `base`; `position`, the seconds into the track played now, lets it
     /// plan from the map, and `seeks`, the seeks counted, says when it jumped. The position is
     /// what the output has taken, ahead of what is heard by the device's latency, so Map Lead
     /// moves it back.
     package mutating func step(
         features live: LiveFeatures, occupancy: Float?, lit: Float? = nil, dt: Float,
-        base: TuningValues, position reported: Double? = nil, seeks: Int = 0
+        base: TuningValues, focus: FocusFigure? = nil, position reported: Double? = nil,
+        seeks: Int = 0
     ) -> Direction {
         let position = reported.map { $0 - Double(base.float(.mapLead)) }
         if let position, lookArrival?.change != looks.changes {
@@ -862,7 +864,7 @@ package struct Director {
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
         direction.ambience = ambience.step(
             dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
-            field: direction.field,
+            field: direction.field, focus: focusHold.shown,
             trailMoment: TrailGradation.Moment(
                 calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
                 isGestural: gesturalPassage, sectionKind: outlook?.kind))
@@ -938,6 +940,7 @@ package struct Director {
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
         stepLeadIn(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         stepLayers(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
+        holdFocus(&direction, focus: focus, dt: dt, base: base)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
         return direction
     }

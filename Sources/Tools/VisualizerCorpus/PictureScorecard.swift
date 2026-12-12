@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 
 /// The picture's side of the scorecard (ADR 0273), from a render: the full run's figures, and
@@ -8,6 +9,10 @@ extension Scorecard {
     /// The fog figure's band: the round-0 critics' good stills all fall in it (the highest,
     /// 0.18, a receding point grid), and 129 of their 133 fog stills above it.
     static let fogBand = 0.0...0.2
+    /// The focus figure's band, on its Gini index: the one the director holds the live figure
+    /// in (`FocusFigure.band`, ADR 0271).
+    static let focusBand =
+        Double(FocusFigure.band.lowerBound)...Double(FocusFigure.band.upperBound)
 
     /// The picture's figures, the full run's then the sheets'.
     static let picture =
@@ -19,6 +24,7 @@ extension Scorecard {
         Definition(figure: .white, side: .picture, band: calm(0...0.01, else: 0...0.05)),
         Definition(figure: .lumaWhite, side: .picture, band: calm(0...0.01, else: 0...0.05)),
         Definition(figure: .focus, side: .picture, band: always(0.2...0.95)),
+        Definition(figure: .focusGini, side: .picture, band: always(focusBand)),
         Definition(figure: .fog, side: .picture, band: always(fogBand)),
         Definition(figure: .empty, side: .picture, band: always(0...0.01)),
         Definition(figure: .emptyAfterStart, side: .picture, band: always(0...0)),
@@ -70,6 +76,8 @@ extension Scorecard {
                 figure: .lumaWhite, side: .picture, band: calm(0...0.01, else: 0...0.05),
                 prefix: prefix),
             Definition(figure: .focus, side: .picture, band: always(0.2...0.95), prefix: prefix),
+            Definition(
+                figure: .focusGini, side: .picture, band: always(focusBand), prefix: prefix),
             Definition(figure: .fog, side: .picture, band: always(fogBand), prefix: prefix),
             Definition(figure: .empty, side: .picture, band: always(0...0.01), prefix: prefix),
             Definition(

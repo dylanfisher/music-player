@@ -34,6 +34,7 @@ enum Scorecard {
         case white = "white share"
         case lumaWhite = "luma white share"
         case focus = "focus share"
+        case focusGini = "focus gini"
         case fog
         case empty = "empty share"
         case emptyAfterStart = "empty after a start share"

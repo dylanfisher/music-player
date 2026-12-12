@@ -17,9 +17,10 @@ package struct FocusFigure: Equatable, Sendable {
     /// frame's height, a disc of about a ninth of the frame.
     package static let radius: Float = 4.5
     /// The Gini index of a picture with somewhere to look: over an even field's 0 and under
-    /// one small object alone's, near 1. The research note's band for the brightest tenth's
-    /// share, which is one point on the curve the Gini index sums.
-    package static let band: ClosedRange<Float> = 0.2...0.95
+    /// one small object alone's, near 1. Measured on three corpus tracks, a wall of sphere
+    /// surface and a wash of grain scored 0.21 to 0.25, since the frame's black edge makes even
+    /// a wall unequal, and one small crescent alone 0.97 (ADR 0271).
+    package static let band: ClosedRange<Float> = 0.4...0.95
 
     /// How unequal the cells' light is: 0 for an even field, (cells − 1) / cells for one lit
     /// cell. It doesn't change with the light's scale or the number of cells (Hurley and
