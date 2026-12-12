@@ -36,6 +36,8 @@ package struct Director {
     package internal(set) var macro = MacroEvents(seed: 1)
     /// Each planned drop's move besides its burst (99v-a).
     var dropMoves = DropMoves(seed: 1)
+    /// What a drop's build and stop do to the flock before it (99v-a).
+    var leadIn = DropLeadIn()
     var swarm = SwarmPhysics()
     /// Whether the GPU may run the species, which the renderer says (ADR 0259).
     package var speciesAllowed = true
@@ -196,6 +198,7 @@ package struct Director {
         }
         macro.startTrack(seed: seed)
         dropMoves.startTrack(seed: seed)
+        leadIn.startTrack()
         shapes.startTrack(seed: seed)
         swarm.reset()
         intensity.startTrack()
@@ -529,6 +532,7 @@ package struct Director {
         case nil: break
         }
         let fired = due(planned, level: features.level, at: mappedPosition)
+        if let fake = planned.fake { noteFake(fake) }
         if let fired {
             comebackAim = 1
             switch fired.kind {
@@ -592,7 +596,7 @@ package struct Director {
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.
         if let index = phrases != nil ? planned.sectionLook : planned.entered,
-            plan?.events.contains(where: { $0.section == index && $0.isDrop }) != true,
+            plan?.opensWithDrop(index) != true,
             sinceLook >= Float(Self.barBeats) * beat, !holdsLook,
             changeLook(.section, over: lookEase, base: base, hidden: takenOver)
         {
@@ -903,6 +907,7 @@ package struct Director {
             surge: contrastFrame.surge)
         direction.setSwarmValues(base: base, speciesAllowed: speciesAllowed)
         paced.pace(&direction, dt: dt, drifting: base.float(.driftDepth) > 0)
+        stepLeadIn(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
         return direction
     }

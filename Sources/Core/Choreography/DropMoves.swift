@@ -34,10 +34,12 @@ package enum DropMove: String, CaseIterable {
     }
 }
 
-/// Picks each planned drop's move from a seeded stream of its own, so a restart with the same
-/// seed plays the same moves and the director's other picks are drawn as without it. A drop's
-/// move is kept by its section: a plan made again mid-track, or a drop that fires late out of
-/// a rest, plays the move it was given. No move comes twice running.
+/// Picks each planned drop's move from a draw of its own, made from the track's seed and the
+/// drop's section, so a restart with the same seed plays the same moves, the director's other
+/// picks are drawn as without it, and a drop that fires nothing, a fake (`SongPlan.fakes`) or
+/// one a seek passed, moves no other drop's draw. A drop's move is kept by its section: a plan
+/// made again mid-track, or a drop that fires late out of a rest, plays the move it was given.
+/// No move comes twice running.
 struct DropMoves {
     /// The beats a bounded zoom's takeover lasts, its gather back included: one bar.
     static let zoomBeats = 4
@@ -90,7 +92,6 @@ struct DropMoves {
         var gathering = false
     }
 
-    private var random: SeededRandom
     private var picked: [Int: DropMove] = [:]
     private(set) var last: DropMove?
     /// The picks so far, for a corpus run's trace.
@@ -112,17 +113,20 @@ struct DropMoves {
     private var seed: UInt32
 
     init(seed: UInt32) {
-        (random, self.seed) = (Self.stream(seed), seed)
+        self.seed = seed
     }
 
-    private static func stream(_ seed: UInt32) -> SeededRandom {
-        SeededRandom(seed: seed ^ 0x0249_D209)
+    /// The draw that picks the move of the drop opening `section`.
+    func draw(_ section: Int) -> Float {
+        var random = SeededRandom(
+            seed: seed ^ 0x0249_D209 ^ (UInt32(truncatingIfNeeded: section) &* 0x85EB_CA6B))
+        return random.next()
     }
 
     /// A new track: no move picked yet, and a `seed` starts the stream over. A compression's
     /// camera eases back out as the pull does (`MacroEvents.startTrack`), so it doesn't jump.
     mutating func startTrack(seed: UInt32?) {
-        if let seed { (random, self.seed) = (Self.stream(seed), seed) }
+        if let seed { self.seed = seed }
         (picked, last, zoomFrom, zoomOpens) = ([:], nil, nil, false)
     }
 
@@ -168,7 +172,7 @@ struct DropMoves {
             return forced
         }
         let choices = DropMove.allCases.filter { $0 != last }.map { ($0, Self.weight($0, moment)) }
-        var left = random.next() * choices.reduce(0) { $0 + $1.1 }
+        var left = draw(drop.section) * choices.reduce(0) { $0 + $1.1 }
         // With every other move unable to run, the cut comes again.
         var move = choices.last { $0.1 > 0 }?.0 ?? .cut
         for (choice, weight) in choices where weight > 0 {

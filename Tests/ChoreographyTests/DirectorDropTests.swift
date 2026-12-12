@@ -450,6 +450,9 @@ import Testing
     @Test func aDropInsideACompressionsHoldLetsItGo() throws {
         var (_, _, director, time) = try Self.seeded(.compress, beats: 3)
         try #require(director.macro.isCompressing && director.dropMoves.closing > 0.9)
+        // A drop's move is drawn by its section: the premise, a move that holds nothing, is
+        // set rather than left to the draw.
+        director.dropMoves.forced = .cut
         director.playDrop(
             SongPlan.Event(kind: .drop(rank: 2), seconds: time, section: 99, size: 1),
             over: 0, base: TuningValues())

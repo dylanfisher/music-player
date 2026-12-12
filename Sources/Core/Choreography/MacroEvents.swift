@@ -405,7 +405,9 @@ package struct MacroEvents {
 extension SongPlan {
     /// What lies ahead of `seconds`, with `beatSeconds` the beat's length, for a macro-event.
     func macroOutlook(at seconds: Double, beatSeconds: Float) -> MacroEvents.Outlook {
-        let kind = map.sections[sectionIndex(at: seconds)].kind
+        let index = sectionIndex(at: seconds)
+        // A fake drop's part is the build it pulls back into.
+        let kind = fakes.contains { $0.section == index } ? .build : map.sections[index].kind
         let beat = Double(max(beatSeconds, 0.1))
         func beats(_ event: Event) -> Float { Float((event.seconds - seconds) / beat) }
         let next = events.first { $0.seconds > seconds }
