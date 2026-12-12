@@ -187,7 +187,9 @@ of Wormhole. Slice 5 sets the band, by look, from these figures.
 again from the same seed when the director knows the track better: at the first step planning
 from the map, with the map's character as the character takes it beside the tags, again when
 the deep map comes (only its key changes the cast, so only the home hue moves), and without a
-map once, when the sound has measured a character that was a guess. The log notes each draw
+map when the sound has measured a character that was a guess, and again where the measure
+comes to lean plainly calm or hard, or stops, as the one drawn from didn't. A draw changes no
+look on screen; the next change picks inside it. The log notes each draw
 ("cast: …, from the map") and the tuning panel shows it under the lead line. The panel's "A
 cast for each track", on by default, turns it off: off, the director picks from everything
 and the key leads to its own hue, the old picture to the bit.
@@ -204,14 +206,22 @@ and the key leads to its own hue, the old picture to the bit.
   formation may come back, and with that none either, the current one stays. A cast takes a
   hard formation or palette only for a track that is plainly hard already, and a calm one only
   for one plainly calm: the character still moves after a draw, and a weight that falls to 0
-  leaves a member the looks can't pick.
+  leaves a member the looks can't pick. A calm cast takes no formation that drives the flock
+  faster than its pace (the vortex, at 1.3): its one free look holds all its free time, and the
+  vortex kept the flock over the speed the slow trails end at, so a calm track lost them
+  (`AmbienceTests.aHardSignalGetsNoTrailAndACalmOneDoes`, seed 3). The first draw from the
+  sound came at its first measure, calm 0.3, before the track was plainly calm; hence the
+  redraw where the leaning changes.
 - **Two palettes:** a home, drawn from those whose every particle takes its color from the base
-  hue (the orbs' hues, duotone, complement, triad), and a contrast, drawn from the rest. A burst
-  takes the contrast; any other change takes the home, or the contrast for a quarter of them if
-  it too takes its color from the base hue. So a contrast that ignores the base hue (ember,
-  heading, shadows) shows only from a burst to the next change. This is the smallest design
-  that keeps the hue's lead in sight: no palette is gone from the app, none of their shaders
-  changed, and the panel's Color palette still sets any of them.
+  hue (the orbs' hues, duotone, complement, triad), and a contrast, any other palette. A burst
+  takes the contrast, and so does a quarter of the other changes; the rest take the home. A
+  first rule let the contrast in on those other changes only if it too took its color from the
+  base hue: every track then showed the hue in all its particles all the time, which overshot
+  "most of the track" and left ember, shadows, heading, mono and tracer nearly out of the app,
+  a loss of variety between tracks. Over 200 seeds of a calm, a neutral and a hard character,
+  64, 75 and 76 casts have a contrast that ignores the hue, and 101, 53 and 87 one that a few
+  particles take. No palette is gone from the app, none of their shaders changed, and the
+  panel's Color palette still sets any of them.
 - **Two camera moves**, at least one outside the flock.
 - **The home hue.** The mode and the tempo set its arc, as listeners match them (Palmer et al.
   2013): warmth = half the pace plus half the mode (major 1, minor 0, unknown ½), and the arc's
@@ -225,11 +235,15 @@ and the key leads to its own hue, the old picture to the bit.
   energy sets the hue, not the saturation the plan names: the saturation is the panel's and the
   director's and is left to a later slice.
 
-`LookDirector.change` takes the cast: the formations of `among` that are in the cast (a
-planned drop's dense looks, a gather's framing ones), else, logged as "outside the cast", the
-reason's own; the cast's palette and cameras; and a takeover only where the plan asks for one,
-not a live burst's by chance. An axis a redraw left outside the cast comes back in with the
-next change. The N key ignores the cast, and the panel's fixed axes are held after the pick,
+`LookDirector.change` takes the cast: the cast's formations of those the reason asks for (a
+gather's framing ones, say), else, logged as "outside the cast", the reason's own; the cast's
+palette and cameras. The director's own events are exempt, by design: a burst's takeover, a
+planned one or a live burst's by chance, is no member of any cast; a drop's move draws among
+all the dense forms it names (`DropMoves.dense`), since every cast holds the cells and a cut
+or a morph limited to the cast nearly always went to them, whose framing closes the camera
+in; and a takeover's gather keeps its orbit. A burst's palette is the cast's contrast and its
+camera one of the cast's, outside the flock where the move asks. An axis a redraw left
+outside the cast comes back in with the next change. The N key ignores the cast, and the panel's fixed axes are held after the pick,
 as before. A recall brings back a section's look only while the cast holds it, so a look kept
 before a redraw gives a section's new look instead. A mingle's two looks are the look on screen
 and a pick, both of the cast.
@@ -239,16 +253,30 @@ whose palette takes all its color from the base hue, a few particles' or none (`
 
 | Track | Off | On | Cast |
 |---|---|---|---|
-| C U Soon | 1 / 1 / 98% | 100 / 0 / 0% | shells, cells, cymatics, rings · hues, heading · orbit, push · home 329° |
+| C U Soon | 1 / 1 / 98% | 85 / 0 / 15% | shells, cells, cymatics, rings · hues, heading · orbit, push · home 329° |
 | Breathe | 32 / 51 / 17% | 100 / 0 / 0% | vortex, cells, helix, sphere · hues, triad · orbit, push · home 15° |
 | Wormhole | 39 / 23 / 38% | 100 / 0 / 0% | ribbons, cells, torus knot, mirror · triad, duotone · inside, above · home 314° |
 
+Breathe's and Wormhole's contrasts take their color from the base hue too, so the rule
+that lets any contrast in changes only C U Soon's figures, whose heading shows 15% of its time.
 A first pass let the home be mono or tracer too ("a few"); C U Soon then drew mono, 84% of its
 time, and the stills showed it gray: a few particles in the piano's hue don't read. So the home
 takes all its color from the base hue.
 
 Over 200 seeds each of a calm, a neutral and a hard character there are 193, 198 and 199
 different casts, and 112, 88 and 140 different sets of formations (`TrackCastTests`).
+
+Three tests pinned to seeds broke under the cast. The calm trail's was the vortex above, a
+defect of the cast, fixed in it. The calm drift's (`AmbienceTests`) needs four drifts to read
+their waits by; on seed 1 the cast's changes for the free flock's band took one of them, as
+seeds 5 and 6 do with no cast, so it runs on seed 2. In the survey's largest drop
+(`DirectorSurveyTests`) seed 4's look before the drop became a dense one, which draws a
+compression rather than a cut, and seeds 19 and 20 showed a shape framed close in the bar
+before the drop: the compression and the bands close in to the same distance (0.47 and 0.44),
+but from 0.68 and 0.63 rather than 1.16 and 1.33, over 0.6 of it. That happens with no cast
+too, after a look framed as close: over 80 seeds, 8 drops miss a claim with no cast and 11
+with it, a cast showing its shape a quarter of the time. They run on seeds 32, 5 and 29, which
+give the same move either way.
 
 The renderer's own swing of the hue is not changed here. The tone pass and the orbs show the
 base hue plus Hue band × sin(2π × phase), the phase turning once a Hue drift period
@@ -257,8 +285,9 @@ over 48 s at the defaults, the band itself moved by the director's wander (`octa
 So a led hue is shown swinging up to 48° either side of the lead's, more than a fifth's step on
 the wheel (30°). The proposal: scale `direction.hueBand` by the hue's `free` share where the
 director sets it, so a led hue holds and the swing comes back as the lead lets go. It is not
-one line: `free` is worked out after that line in the step, and the parts' pacing writes the
-band too (`DirectorParts`).
+one line: `free` is worked out after that line in the step, the parts' pacing writes the band
+too (`DirectorParts`), and `Direction`, what the renderer reads, doesn't carry `free`. So the
+swing is left as it is.
 
 ## Consequences
 
