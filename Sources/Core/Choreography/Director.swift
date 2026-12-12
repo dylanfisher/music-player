@@ -55,6 +55,8 @@ package struct Director {
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()
+    /// The track's cast (99u2), nil before a track starts.
+    package internal(set) var cast: TrackCast?
     /// Quiet-passage visibility floor and relative-contrast surges (ADR 0255).
     private var contrast = DynamicContrast()
     /// Living paused/idle sleep, seeded resting spread, and track-change haze dissolve (ADR 0255).
@@ -242,6 +244,7 @@ package struct Director {
             note("character: no genre known, from the sound")
         }
         loggedTraits = character.traits
+        drawCast(seed: seed)
     }
 
     /// The song's map for the track now (ADR 0249): from the next step with a position, the
@@ -605,6 +608,7 @@ package struct Director {
 
         // Calm music eases between looks over two bars, hard music over half of one.
         let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
+        stepCast(planning: planning)
         if pendingTrackLook {
             pendingTrackLook = false
             let trackEase = Float(Self.barBeats) * beat * (2 + traits.calm)

@@ -39,8 +39,9 @@ package struct TuningReadouts {
     package var beatSource: BeatSource?
     /// The look on screen and the change that brought it, nil with the director off.
     package var look: LookStatus?
-    /// Who leads each channel (99u2), nil with the director off.
+    /// Who leads each channel and the track's cast (99u2), nil with the director off.
     package var leads: LeadVoice?
+    package var cast: TrackCast?
     /// How far the analysis of the track playing has come.
     package var analysis: AnalysisStatus?
     package var gpuName: String
@@ -53,7 +54,7 @@ package struct TuningReadouts {
         features: LiveFeatures, occupancy: Double? = nil, focus: FocusFigure? = nil,
         director: [String]? = nil,
         beatSource: BeatSource? = nil, look: LookStatus? = nil, leads: LeadVoice? = nil,
-        analysis: AnalysisStatus? = nil, gpuName: String,
+        cast: TrackCast? = nil, analysis: AnalysisStatus? = nil, gpuName: String,
         system: String
     ) {
         self.frames = frames
@@ -73,6 +74,7 @@ package struct TuningReadouts {
         self.beatSource = beatSource
         self.look = look
         self.leads = leads
+        self.cast = cast
         self.analysis = analysis
         self.gpuName = gpuName
         self.system = system
@@ -117,7 +119,7 @@ package struct TuningReadouts {
                 "director off"
             ]) + (beatSource.map { ["  " + $0.text] } ?? [])
             + (look?.lines.map { "  " + $0 } ?? []) + (leads.map { ["  " + $0.line] } ?? [])
-            + (analysis.map { [$0.text] } ?? [])
+            + (cast.map { ["  " + $0.line] } ?? []) + (analysis.map { [$0.text] } ?? [])
     }
 
     /// The readouts as one comment line of the settings text.
@@ -134,7 +136,7 @@ package struct TuningReadouts {
                     + $0.lines.map { $0.trimmingCharacters(in: .whitespaces) }
                     .joined(separator: ", ") + ","
             } ?? "")
-            + (leads.map { " \($0.line)," } ?? "")
+            + (leads.map { " \($0.line)," } ?? "") + (cast.map { " \($0.line)," } ?? "")
             + (analysis.map { " \($0.text)," } ?? "")
             + " \(gpuName), \(system)"
     }

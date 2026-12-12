@@ -90,6 +90,27 @@ import Testing
         #expect(lines.dropLast().last?.hasPrefix("    arrived") == true, "under the look's lines")
     }
 
+    /// The renderer's director's cast, drawn as a track starts, reaches the panel's cast line,
+    /// under the lead line, through `FlockFrames.panel`. Fails if the panel part leaves the
+    /// cast out.
+    @Test func theCastReachesThePanelsLine() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        let frames = FlockFrames(
+            renderer: renderer, tier: 0, tuning: TuningValues(), gpuTimes: GPUTimes()
+        ) { _ in }
+        renderer.director.startTrack(nil, seed: 5)
+        let cast = try #require(renderer.director.cast)
+        let panel = frames.panel
+        #expect(panel.cast == cast)
+        let lines = TuningReadouts(
+            nominalSeconds: 1.0 / 60, particles: 0, headroom: 1, timestep: .fixed,
+            stepSeconds: 0, features: .untapped, look: panel.look, leads: panel.leads,
+            cast: panel.cast, gpuName: "", system: ""
+        ).lines
+        #expect(lines.last == "  cast  " + cast.description)
+        #expect(lines.dropLast().last?.hasPrefix("  lead  ") == true, "under the lead line")
+    }
+
     /// The layers come last (ADR 0279): the map the follower has, which the panel reads from
     /// the view, reaches the lanes before and after them, and the map with its layers replaces
     /// the image drawn before it, which the same map again keeps. The map before the layers

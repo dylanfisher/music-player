@@ -26,7 +26,7 @@ extension Director {
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
             outside: outside, massed: massed, mingle: mingle, recalling: recalling,
-            random: &draws)
+            cast: castInUse(base), random: &draws)
         // A mingle into a look with a cap on its stretch ends with a phrase to spare, the
         // time the band's change needs, so the stretch can end by its cap (ADR 0275).
         if mingle, let cap = FreeTime.cap(of: next.look.formation) {
@@ -37,7 +37,8 @@ extension Director {
         lookBeat = clock.beats
         sinceLook = 0
         let mingled = mingle ? String(format: ", mingled over %.2f s", looks.seconds) : ""
-        note("look: \(looks.look.description)\(mingled), \(reason.rawValue)")
+        let outside = looks.outsideCast ? ", outside the cast" : ""
+        note("look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)")
         return true
     }
 

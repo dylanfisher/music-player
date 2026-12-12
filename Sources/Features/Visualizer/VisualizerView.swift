@@ -437,6 +437,7 @@ final class VisualizerView: MTKView {
             occupancy: panelReport.occupancy, focus: panelReport.focus,
             director: panelReport.directorReadout,
             beatSource: panelReport.beatSource, look: panelReport.look, leads: panelReport.leads,
+            cast: panelReport.cast,
             analysis: song.map { AnalysisStatus(map: $0.map, playing: track()?.path != nil) },
             gpuName: gpuName,
             system: "macOS " + ProcessInfo.processInfo.operatingSystemVersionString)

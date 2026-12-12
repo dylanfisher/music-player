@@ -488,6 +488,11 @@ extension Tune {
         case .directorOrbs:
             "Lets the director change how many orbs there are with the look. Off, the Orbs "
                 + "value holds."
+        case .trackCast:
+            "Gives each track a cast: 3 or 4 formations, a home palette that shows the base "
+                + "hue and a contrast for the peaks, two camera moves, and a home hue the key "
+                + "leads to. The director picks inside it; the N key and the axes fixed here "
+                + "don't. Off, it picks from everything, and the key leads to its own hue."
         case .formationPull:
             "How hard sheets, a lattice, rings and columns pull the particles onto their shape. "
                 + "Higher draws crisper lines and planes. Rings' pull gives as the flock falls "

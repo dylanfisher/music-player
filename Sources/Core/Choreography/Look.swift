@@ -74,6 +74,25 @@ package enum Palette: String, TuneChoice {
     /// the fast and bright.
     case shadows
 
+    /// How much of a palette's color comes from the base hue, and so shows the hue's lead
+    /// (ADR 0271).
+    package enum HueUse: Int, CaseIterable {
+        /// All of it: the orbs' hues, or two or three hues set from it.
+        case all
+        /// A few particles in it, the rest gray or dark.
+        case few
+        /// None: a ramp by speed, a hue by heading, blue and orange by speed and crowding.
+        case none
+    }
+
+    package var hueUse: HueUse {
+        switch self {
+        case .director, .hues, .duotone, .complement, .triad: .all
+        case .mono, .tracer, .melody: .few
+        case .ember, .heading, .shadows: .none
+        }
+    }
+
     package var label: String { axisLabel(rawValue) }
     static let picks = allCases.filter { $0 != .director }
     static let hard: Set<Palette> = [.tracer]

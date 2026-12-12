@@ -38,14 +38,14 @@ extension Director {
     /// frame, at the panel's Lead voice in `base`.
     mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
         let color = direction.color
-        let (pianoHue, melodyHue) = (piano.hue, melody.hue)
+        let (pianoHue, melodyHue, keyHue) = (piano.hue, melody.hue, keyHue(color, base: base))
         return hueLead.step(
             wandered: direction.baseHue, color: color, voice: leadVoice,
             target: { driver in
                 switch driver {
                 case .piano: pianoHue
                 case .melody: melodyHue
-                case .key: color.keyHue
+                case .key: keyHue
                 case .timbre: Colorist.hue(warmth: color.warmth)
                 case .layers, .motif: nil
                 }

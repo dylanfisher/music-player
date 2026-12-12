@@ -85,6 +85,9 @@ package struct LookDirector {
     /// survey of what the director does (`DirectorTrace`).
     private(set) var lastReason = Reason.track
     private(set) var changes = 0
+    /// Whether the last change reached outside the track's cast for a formation, as a planned
+    /// drop's move may where the cast has nothing for it.
+    private(set) var outsideCast = false
     /// How the track's calm formations are weighed against each other (ADR 0257).
     package var ambient = AmbientVariety(seed: 1)
     /// Whether the track's character is measured yet: until it is, no hard formation or
@@ -190,15 +193,19 @@ package struct LookDirector {
     /// (ADR 0249); nil leaves it to chance. A new formation is one of `among`, by default the
     /// reason's own: `Formation.framing` for a gather, else `Formation.picks`. With `outside`
     /// the camera stays out of the flock: no inside camera and no tunnel, which is flown
-    /// through. A recall starts from `recalling`.
+    /// through. A recall starts from `recalling`. With a `cast` (99u2) every pick but the N
+    /// key's is one of the cast's, a formation outside it only where the cast has none of
+    /// `among` to give, and a takeover only where `allowed` asks for one.
     @discardableResult
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
-        recalling: Look? = nil,
+        recalling: Look? = nil, cast: TrackCast? = nil,
         random: inout SeededRandom
     ) -> Look {
+        let cast = reason == .hand ? nil : cast
+        var outsideCast = false
         let now = shape
         let ambient = self.ambient
         let mood = self.mood
@@ -206,23 +213,75 @@ package struct LookDirector {
         let left = look
         if reason == .track { band = FreeTime(length: band.length) }
         let band = self.band
+        let (current, last) = (look.formation, lastFormation)
         /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
-        /// the band where it leaves any choice.
+        /// the band where it leaves any choice. In a cast, the last formation comes back where
+        /// nothing else of the cast suits the band, and with that none either, the current one
+        /// stays: in four formations, never the current or the last could leave the band only
+        /// a formation it rules out.
         func pickFormation(_ choices: [Formation], avoiding: [Formation]) -> Formation {
             func weight(_ formation: Formation) -> Float {
                 Self.weight(formation, traits) * ambient.weight(formation, calm: traits.calm)
                     * unmeasured(formation) * Self.moodWeight(formation, mood)
             }
-            let banded = choices.contains {
-                !avoiding.contains($0) && weight($0) * band.weight($0) > 0
+            let casted = cast.map { cast in choices.filter(cast.formations.contains) } ?? choices
+            // The band's lift of the cells look brings it up among twenty formations; among a
+            // cast's two or three left it would show the cells at nearly every change, so in a
+            // cast the cells come only while the band finds their share short. A cast turning
+            // through its free look and two others gives the free looks a third of the time,
+            // the top of their aim, so it takes a free look only under the aim's middle.
+            let lifts = cast == nil
+            func banding(_ formation: Formation) -> Float {
+                guard !lifts else { return band.weight(formation) }
+                if formation == .cells && !band.cellsShort { return 0 }
+                let aim = FreeTime.aim
+                if Formation.free.contains(formation), let share = band.freeShare,
+                    share > (aim.lowerBound + aim.upperBound) / 2
+                {
+                    return 0
+                }
+                return min(band.weight(formation), 1)
             }
-            let weights = band.lifted(
-                choices.filter { !avoiding.contains($0) }.map {
-                    ($0, weight($0) * (banded ? band.weight($0) : 1))
-                })
+            func suits(_ avoiding: [Formation]) -> Bool {
+                casted.contains { !avoiding.contains($0) && weight($0) * banding($0) > 0 }
+            }
+            var avoiding = avoiding
+            if cast != nil, !suits(avoiding) {
+                if last != current, suits(avoiding.filter { $0 != last }) {
+                    avoiding.removeAll { $0 == last }
+                } else if casted.contains(current), weight(current) * banding(current) > 0 {
+                    // Nothing else of the cast suits the band: the formation stays.
+                    return current
+                }
+            }
+            let inCast = casted.contains { !avoiding.contains($0) && weight($0) > 0 }
+            if cast != nil && !inCast { outsideCast = true }
+            let choices = inCast ? casted : choices
+            let banded = choices.contains {
+                !avoiding.contains($0) && weight($0) * banding($0) > 0
+            }
+            let weighed = choices.filter { !avoiding.contains($0) }.map {
+                ($0, weight($0) * (banded ? banding($0) : 1))
+            }
+            let weights = lifts ? band.lifted(weighed) : weighed
             return Self.pick(weights.map(\.0), avoiding: [], random: &random) { formation in
                 weights.first { $0.0 == formation }!.1
             }
+        }
+        /// A palette picked as `picks` would, or the cast's.
+        func castPalette(_ picks: LookDirector, massed: Bool = false) -> Palette {
+            cast?.palette(burst: reason == .burst, massed: massed, random: &random)
+                ?? picks.pickPalette(traits, &random, massed: massed)
+        }
+        /// A camera picked as `picks` would, or one of the cast's other than the one it has;
+        /// with none left, the one it has.
+        func castCamera(_ picks: LookDirector, outside: Bool = false) -> CameraMove {
+            guard let cast else { return picks.pickCamera(traits, &random, outside: outside) }
+            let open = cast.cameras.filter {
+                $0 != picks.look.camera && !(outside && $0 == .inside)
+            }
+            guard !open.isEmpty else { return picks.look.camera }
+            return Self.pick(open, avoiding: [], random: &random) { Self.weight($0, traits) }
         }
         // A palette still easing keeps the one it eases to, so no color jumps.
         let paletteDone = paletteProgress >= 1 && heldPalette == nil
@@ -238,10 +297,8 @@ package struct LookDirector {
             switch Int(random.next() * 4) {
             // A recall's palette waits for one still easing (`heldPalette`), so its axis moves.
             case 0:
-                next.palette =
-                    paletteDone || recalling != nil
-                    ? picks.pickPalette(traits, &random) : look.palette
-            case 1: next.camera = picks.pickCamera(traits, &random)
+                next.palette = paletteDone || recalling != nil ? castPalette(picks) : look.palette
+            case 1: next.camera = castCamera(picks)
             case 2: next.law = picks.pickLaw(traits, &random)
             default:
                 next.arrangement = picks.pickArrangement(traits, &random)
@@ -258,8 +315,8 @@ package struct LookDirector {
             case 0, 1:
                 next.formation = pickFormation(
                     Formation.picks, avoiding: [look.formation, lastFormation] + avoided)
-            case 2: next.palette = paletteDone ? pickPalette(traits, &random) : look.palette
-            case 3: next.camera = pickCamera(traits, &random)
+            case 2: next.palette = paletteDone ? castPalette(self) : look.palette
+            case 3: next.camera = castCamera(self)
             case 4: next.law = pickLaw(traits, &random)
             default:
                 next.arrangement = pickArrangement(traits, &random)
@@ -268,7 +325,7 @@ package struct LookDirector {
         case .section, .burst, .hand, .track, .share:
             let takeover =
                 reason == .burst && allowed != false
-                && (allowed == true || chance(Self.burstTakeover * traits.drops))
+                && (allowed == true || cast == nil && chance(Self.burstTakeover * traits.drops))
                 && look.formation != .takeover && lastFormation != .takeover
             // A takeover belongs to a drop: never a new track's look, nor a change for the
             // free flock's share.
@@ -281,15 +338,22 @@ package struct LookDirector {
                     avoiding: [look.formation, lastFormation] + avoided + noTakeover)
             let all = reason == .hand || reason == .track
             if paletteDone && (all || reason == .burst || chance(0.5)) {
-                next.palette = pickPalette(traits, &random, massed: massed)
+                next.palette = castPalette(self, massed: massed)
             }
             if all || chance(0.5) || outside && look.camera == .inside {
-                next.camera = pickCamera(traits, &random, outside: outside)
+                next.camera = castCamera(self, outside: outside)
             }
             if all || chance(0.5) { next.law = pickLaw(traits, &random) }
             if all || chance(0.4) {
                 next.arrangement = pickArrangement(traits, &random)
                 next.orbs = pickOrbs(traits, &random)
+            }
+        }
+        // An axis a cast drawn again since left outside it comes back in with the change.
+        if let cast {
+            if !cast.cameras.contains(next.camera) { next.camera = castCamera(self) }
+            if ![cast.home, cast.contrast].contains(next.palette) {
+                next.palette = castPalette(self)
             }
         }
         if next.formation != look.formation { lastFormation = look.formation }
@@ -320,7 +384,7 @@ package struct LookDirector {
         progress = 0
         self.seconds = seconds
         (mingles, fromLook) = (mingle, left)
-        (lastReason, changes) = (reason, changes + 1)
+        (lastReason, changes, self.outsideCast) = (reason, changes + 1, outsideCast)
         return look
     }
 
@@ -471,21 +535,23 @@ package struct LookDirector {
         }
     }
 
+    package static func weight(_ camera: CameraMove, _ t: TrackCharacter.Traits) -> Float {
+        switch camera {
+        case .director: 0
+        case .orbit: 1 + t.calm
+        case .inside: 0.3 + 0.5 * t.drops
+        case .push: 0.4 + t.calm
+        case .above: 0.3 + 0.6 * t.hardness
+        }
+    }
+
     private func pickCamera(
         _ t: TrackCharacter.Traits, _ random: inout SeededRandom, outside: Bool = false
     ) -> CameraMove {
         Self.pick(
             CameraMove.picks, avoiding: [look.camera] + (outside ? [.inside] : []),
             random: &random
-        ) { camera in
-            switch camera {
-            case .director: 0
-            case .orbit: 1 + t.calm
-            case .inside: 0.3 + 0.5 * t.drops
-            case .push: 0.4 + t.calm
-            case .above: 0.3 + 0.6 * t.hardness
-            }
-        }
+        ) { Self.weight($0, t) }
     }
 
     private func pickArrangement(_ t: TrackCharacter.Traits, _ random: inout SeededRandom)

@@ -317,8 +317,9 @@ import Testing
     }
 
     /// When the melody fades the key takes the hue mid-section, and the hue glides from the
-    /// melody's note's to the key's with no step larger than the glide allows. Fails if the
-    /// hue shown for the lead jumps to the new lead's (`hue = goal` in `HueLead.step`).
+    /// melody's note's to the key's, the cast's home hue of the key heard, with no step larger
+    /// than the glide allows. Fails if the hue shown for the lead jumps to the new lead's
+    /// (`hue = goal` in `HueLead.step`).
     @Test func aHandoverOfTheHueHasNoJump() throws {
         var director = Director(seed: 3)
         director.startTrack(nil, seed: 3)
@@ -329,7 +330,9 @@ import Testing
             Self.sung($0, confidence: 0.1, note: 64)
         }
         try #require(director.leadVoice.lead(of: .hue) == .key)
-        let key = director.colorist.key.hue
+        let cast = try #require(director.cast)
+        let tonic = try #require(director.colorist.key.tonic)
+        let key = cast.homeHue(tonic: tonic, minorness: director.colorist.key.minorness)
         try #require(Self.gap(from, key) > 0.1, "a handover across the wheel")
         #expect(Self.gap(director.hueLead.hue, key) < 0.01)
         #expect(largest < Self.glideStep, "\(largest)")
