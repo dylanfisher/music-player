@@ -214,6 +214,48 @@ import simd
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
+    /// The share of a sphere's flock moving at under a fifth of the median speed it has with
+    /// no mingle, after a second at the middle of a mingle `setup` sets in the steer pass.
+    static func stalled(_ setup: @escaping (inout FlockUniforms) -> Void) throws -> (
+        Float, Float
+    ) {
+        func speeds(_ mingle: Bool) throws -> [Float] {
+            let made = try FlockShapeTests.live(.sphere, frames: 120, particles: 4096)
+            if mingle { made.steerUniforms = setup }
+            try OrganicShapeTests.step(made, frames: 60)
+            let before = try made.readVelocities()
+            try OrganicShapeTests.step(made, frames: 1)
+            return zip(try made.readVelocities(), before).map {
+                simd_length(SIMD3($0.x - $1.x, $0.y - $1.y, $0.z - $1.z))
+            }
+        }
+        let plain = try speeds(false).sorted()
+        let floor = 0.2 * plain[plain.count / 2]
+        func share(_ speeds: [Float]) -> Float {
+            Float(speeds.filter { $0 < floor }.count) / Float(speeds.count)
+        }
+        return (share(plain), share(try speeds(true)))
+    }
+
+    /// Halfway through a mingle between a free flock and a shape, the particles on the free
+    /// look's side flock freely, whichever way the change runs: none is held to the empty
+    /// slot, where the steering gives way and nothing pulls, and stalls there.
+    @Test func aMinglesFreeSideKeepsMoving() throws {
+        // Each side's shape weight against the blend's, half the sphere's: twice it on the
+        // shape's side, none on the free one.
+        func mingle(_ u: inout FlockUniforms, to: Float) {
+            u.mingle = SIMD4(0.5, 1, 0, to)
+            u.mingleShapes = to < 0 ? SIMD4(2, 0, 0, 0.12) : SIMD4(0, 2, 0, 0.12)
+        }
+        // Into the sphere: its slot is the new look's.
+        let into = try Self.stalled { u in mingle(&u, to: u.shapeKinds.x * 16 + u.shapeKinds.y) }
+        // Out of it: the new look has no shape.
+        let out = try Self.stalled { u in mingle(&u, to: -1) }
+        for (plain, mingled) in [into, out] {
+            #expect(mingled < plain + 0.05, "\(mingled) stalled against \(plain) with no mingle")
+        }
+    }
+
     /// Looking from above, the axis up through the center lands on the screen's center.
     @Test func fromAboveTheUpAxisIsTheCenter() {
         func onScreen(above: Float) -> SIMD2<Float> {

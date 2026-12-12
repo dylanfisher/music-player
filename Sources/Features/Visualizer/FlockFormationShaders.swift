@@ -4,7 +4,8 @@ import Choreography
 /// functions. One function serves every 99u formation: a spring from each particle of the Shape
 /// Share to its own place on up to two shapes, by its identity, at the weights in
 /// `u.shapeWeights`. At weight 0 it returns at once, so no shape costs anything while none is
-/// up.
+/// up. The geometric formations' pull (ADR 0248) and a mingle's change to the forces (ADR 0281)
+/// sit here beside it.
 enum FlockFormationShaders {
     static let source = """
         constant float shapeTau = 6.2831853;
@@ -64,6 +65,83 @@ enum FlockFormationShaders {
             float edge = u.mingleShapes.w;
             float over = (u.mingle.x * (1.0 + 2.0 * edge) - wave) / (2.0 * edge);
             return smoothstep(0.0, 1.0, over);
+        }
+
+        // The pull of the geometric formations (ADR 0248), each a spring toward its own shape
+        // at its weight in `u.form`, all in the frame of the axis `a`, `b`, `c`: sheets, planes
+        // square to the axis; a lattice of lines along all three, each particle drawn to one;
+        // rings about the axis, stacked along it a spacing apart, that the flock runs around;
+        // columns along it.
+        // `form` is `u.form`, or in a mingle (ADR 0281) a particle's change to it, which can be
+        // less than 0.
+        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u, float4 form) {
+            // Most looks have no formation: nothing to work out. The axis is unit length.
+            if (all(form == 0.0)) return float3(0.0);
+            float3 a = u.axis.xyz;
+            float3 b = sideOf(a);
+            float3 c = cross(a, b);
+            float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
+            float spacing = u.fold.w;
+            float3 off = offGrid(local, spacing);
+            float3 pull = float3(0.0);
+            pull.x -= form.x * off.x;
+            if (form.y != 0.0) {
+                // Drawn to the line along one axis: off the grid in the other two.
+                float3 keep = pick < 0.333 ? float3(0, 1, 1)
+                    : (pick < 0.667 ? float3(1, 0, 1) : float3(1, 1, 0));
+                pull -= form.y * off * keep;
+            }
+            if (form.z != 0.0) {
+                float2 across = local.yz;
+                float r = length(across);
+                float ring = max(spacing * rint(r / spacing), spacing);
+                float2 out = across / max(r, 1e-4);
+                pull.x -= form.z * off.x;
+                pull.yz -= form.z * (r - ring) * out;
+                // Around the ring, slower than the pull.
+                pull.yz += 0.15 * form.z * spacing * float2(-out.y, out.x);
+            }
+            pull.yz -= form.w * off.yz;
+            return pull.x * a + pull.y * b + pull.z * c;
+        }
+
+        // The change a mingle (ADR 0281) makes to `orbAcceleration` for a particle whose side
+        // scales the orbs' attraction by `own.x` and their spin by `own.y`.
+        static float3 orbMingle(float3 p, Orb orb, constant FlockUniforms &u, float2 own) {
+            float3 offset = p - orb.center.xyz;
+            float distance = length(offset);
+            if (distance < 1e-6) return float3(0.0);
+            float3 outward = offset / distance;
+            float x = distance / orb.center.w;
+            float spread = x / u.orbShape.y;
+            float scale = orb.axis.w * exp(-spread * spread);
+            float radial = -(own.x - 1.0) * u.orbForce.x * max(x - u.orbShape.x, 0.0);
+            float around = (own.y - 1.0) * u.orbForce.z * min(x / u.orbShape.x, 1.0);
+            return scale * (radial * outward + around * cross(orb.axis.xyz, outward));
+        }
+
+        // The change a mingle (ADR 0281) makes to the acceleration of particle `id`, at `p`
+        // and `q` in the flock and the grid, by its side's look: its own flow by `flowPull`,
+        // its orbs' attraction and spin, its formations' and shape's pulls, which give a little
+        // at the blend's middle; the flock's steering is turned by `back` and scaled by `give`.
+        // `pace` takes its side's pace.
+        static float3 mingleChange(float3 p, float3 q, float pick, uint id, float3x3 back,
+                                   float give,
+                                   float3 flowPull, float3 shapePull,
+                                   constant FlockUniforms &u, constant Orb *orbs,
+                                   thread float &pace) {
+            float side = mingleSide(id, u);
+            float loose = 1.0 - u.mingleShapes.z;
+            float4 own = mix(u.mingleFrom, u.mingleTo, side);
+            pace = own.x;
+            float3 change = (own.z - 1.0) * flowPull;
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                change += orbMingle(q, orbs[orb], u, own.wy);
+            }
+            float4 form = mix(u.formFrom, u.formTo, side) * loose - 1.0;
+            float shape = mix(u.mingleShapes.x, u.mingleShapes.y, side) * loose - 1.0;
+            return back * change * give + formationPull(p, pick, u, u.form * form)
+                + shape * shapePull;
         }
 
         // How far the particle of numbers `h` has switched from the first slot's shape to the
@@ -248,9 +326,15 @@ enum FlockFormationShaders {
             float placed = 0.0;
             // The fields' top speed; a shape of places sets `hold.top` itself.
             float flow = 0.0;
+            // In a mingle (ADR 0281) a particle on the side of a look with no shape flocks
+            // freely: the new side where the new look has none, and the old side, which
+            // `shapeSecond` sends to the empty slot, where the old look had none.
+            bool mingling = u.mingle.y > 0.0;
+            float free = mingling && u.mingle.w < 0.0 ? mingleSide(id, u) : 0.0;
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
+                if (mingling) share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
                 if (share <= 0.0) continue;
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
                 uint shape = uint(kind.x + 0.5);

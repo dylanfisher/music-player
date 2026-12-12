@@ -342,21 +342,6 @@ enum FlockShaders {
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
 
-        // The change a mingle (ADR 0281) makes to `orbAcceleration` for a particle whose side
-        // scales the orbs' attraction by `own.x` and their spin by `own.y`.
-        static float3 orbMingle(float3 p, Orb orb, constant FlockUniforms &u, float2 own) {
-            float3 offset = p - orb.center.xyz;
-            float distance = length(offset);
-            if (distance < 1e-6) return float3(0.0);
-            float3 outward = offset / distance;
-            float x = distance / orb.center.w;
-            float spread = x / u.orbShape.y;
-            float scale = orb.axis.w * exp(-spread * spread);
-            float radial = -(own.x - 1.0) * u.orbForce.x * max(x - u.orbShape.x, 0.0);
-            float around = (own.y - 1.0) * u.orbForce.z * min(x / u.orbShape.x, 1.0);
-            return scale * (radial * outward + around * cross(orb.axis.xyz, outward));
-        }
-
         // A particle's light, times the light one particle adds (u.look.x), all of it, however
         // long or wide it's drawn, so the brightness
         // of a pixel counts the particles that crossed it: dense parts of the flock build past
@@ -545,44 +530,6 @@ enum FlockShaders {
         // How far `x` is past the nearest multiple of `spacing`, from −spacing/2 to spacing/2.
         static float3 offGrid(float3 x, float spacing) {
             return x - spacing * rint(x / spacing);
-        }
-
-        // The pull of the geometric formations (ADR 0248), each a spring toward its own shape
-        // at its weight in `u.form`, all in the frame of the axis `a`, `b`, `c`: sheets, planes
-        // square to the axis; a lattice of lines along all three, each particle drawn to one;
-        // rings about the axis, stacked along it a spacing apart, that the flock runs around;
-        // columns along it.
-        // `form` is `u.form`, or in a mingle (ADR 0281) a particle's change to it, which can be
-        // less than 0.
-        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u, float4 form) {
-            // Most looks have no formation: nothing to work out. The axis is unit length.
-            if (all(form == 0.0)) return float3(0.0);
-            float3 a = u.axis.xyz;
-            float3 b = sideOf(a);
-            float3 c = cross(a, b);
-            float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
-            float spacing = u.fold.w;
-            float3 off = offGrid(local, spacing);
-            float3 pull = float3(0.0);
-            pull.x -= form.x * off.x;
-            if (form.y != 0.0) {
-                // Drawn to the line along one axis: off the grid in the other two.
-                float3 keep = pick < 0.333 ? float3(0, 1, 1)
-                    : (pick < 0.667 ? float3(1, 0, 1) : float3(1, 1, 0));
-                pull -= form.y * off * keep;
-            }
-            if (form.z != 0.0) {
-                float2 across = local.yz;
-                float r = length(across);
-                float ring = max(spacing * rint(r / spacing), spacing);
-                float2 out = across / max(r, 1e-4);
-                pull.x -= form.z * off.x;
-                pull.yz -= form.z * (r - ring) * out;
-                // Around the ring, slower than the pull.
-                pull.yz += 0.15 * form.z * spacing * float2(-out.y, out.x);
-            }
-            pull.yz -= form.w * off.yz;
-            return pull.x * a + pull.y * b + pull.z * c;
         }
 
         // Where `p` folds to in the mirror's symmetry (ADR 0248), in the camera's frame so the
@@ -798,18 +745,8 @@ enum FlockShaders {
             // steer kernel works out the same arithmetic as without it.
             float pace = 1.0;
             if (u.mingle.y > 0.0) {
-                float side = mingleSide(identity, u);
-                float loose = 1.0 - u.mingleShapes.z;
-                float4 own = mix(u.mingleFrom, u.mingleTo, side);
-                pace = own.x;
-                float3 change = (own.z - 1.0) * flowPull;
-                for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                    change += orbMingle(q, orbs[orb], u, own.wy);
-                }
-                float4 form = mix(u.formFrom, u.formTo, side) * loose - 1.0;
-                float shape = mix(u.mingleShapes.x, u.mingleShapes.y, side) * loose - 1.0;
-                acceleration += back * change * give + formationPull(p, pick, u, u.form * form)
-                    + shape * hold.pull;
+                acceleration += mingleChange(p, q, pick, identity, back, give,
+                                             flowPull, hold.pull, u, orbs, pace);
             }
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's

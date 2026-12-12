@@ -15,7 +15,7 @@ import Testing
 /// particles. One labelled sheet, `sheet.png`, and `README.md`, in the folder.
 @Suite struct MingleStills {
     static let pairs: [(from: Formation, to: Formation)] = [
-        (.torus, .vortex), (.torusKnot, .sphere),
+        (.torus, .vortex), (.torusKnot, .sphere), (.vortex, .sphere),
     ]
     static let shares = [0.25, 0.5, 0.75]
     static let (settle, start) = (80.0, 90.0)
