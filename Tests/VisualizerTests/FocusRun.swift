@@ -12,9 +12,11 @@ import Testing
 /// giving the corpus's figure and the renderer's last count of the drawn light the live one. In the folder: each
 /// track's figures a drawn frame (`<id>.tsv`), the stills of its lowest and highest Gini after
 /// the opening, and `summary.md` with the mean, the share in the band and at each end, and the
-/// longest stretches out of the band with their looks. `VISUALIZER_FOCUS_HOLD=<strength>` sets
-/// the Focus hold (slice 5); `VISUALIZER_FOCUS_STILLS=05@10,02@178` also keeps the drawn frame
-/// nearest each named track's second, as `<id>-<seconds>s.png`, its figure in the summary.
+/// longest stretches out of the band with their looks, and the spread and large changes of the
+/// picture's dominant hue against the render's base hue at the same frames.
+/// `VISUALIZER_FOCUS_HOLD=<strength>` sets the Focus hold (slice 5);
+/// `VISUALIZER_FOCUS_STILLS=05@10,02@178` also keeps the drawn frame nearest each named track's
+/// second, as `<id>-<seconds>s.png`, its figure in the summary.
 @Suite struct FocusRun {
     static let environment = ProcessInfo.processInfo.environment
     /// The tracks the brief named, by id prefix: C U Soon, Breathe, Wormhole.
@@ -29,6 +31,39 @@ import Testing
         var corpus: FocusFigure?
         var live: FocusFigure?
         var look: String
+        /// The drawn frame's dominant hue and the render's base hue, 0 to 1.
+        var picture: Float?
+        var base: Float?
+    }
+
+    /// The dominant hue of a reduced frame, RGBA floats, 0 to 1: the pixels' hues averaged
+    /// around the wheel, each weighted by its chroma, so gray and dark pixels count for
+    /// nothing; nil for a frame with no color.
+    static func pictureHue(_ image: [Float]) -> Float? {
+        var (x, y, weight): (Float, Float, Float) = (0, 0, 0)
+        for start in stride(from: 0, to: image.count - 3, by: 4) {
+            let color = SIMD3(image[start], image[start + 1], image[start + 2])
+            let chroma = color.max() - color.min()
+            guard chroma > 1e-4 else { continue }
+            let angle = 2 * Float.pi * ColorShaderTests.hue(color)
+            x += chroma * cos(angle)
+            y += chroma * sin(angle)
+            weight += chroma
+        }
+        guard weight > 1e-3 else { return nil }
+        let hue = atan2(y, x) / (2 * .pi)
+        return hue - hue.rounded(.down)
+    }
+
+    /// The hue's figures over `samples`, by `LeadStills.figures`, read by `hue`, and the
+    /// seconds the samples span.
+    static func hueLine(_ samples: [Sample], _ hue: (Sample) -> Float?) -> String {
+        let hues = samples.compactMap(hue)
+        let seconds = (samples.last?.seconds ?? 0) - (samples.first?.seconds ?? 0)
+        let figures = LeadStills.figures(hues, seconds: max(seconds, 1))
+        return String(
+            format: "spread %.1f°, %.1f changes of over 30° a minute, %d frames",
+            figures.spread, figures.changes, hues.count)
     }
 
     /// The stills asked for: each track's id prefix and the seconds into it.
@@ -113,6 +148,7 @@ import Testing
             var samples: [Sample] = []
             var live: [Int: FocusFigure] = [:]
             var looks: [Int: String] = [:]
+            var bases: [Int: Float] = [:]
             var lowest: (gini: Float, seconds: Double, image: [Float])?
             var highest: (gini: Float, seconds: Double, image: [Float])?
             _ = try render.run(
@@ -144,7 +180,9 @@ import Testing
                         Sample(
                             seconds: grid.seconds, corpus: figure,
                             live: live.removeValue(forKey: grid.frame),
-                            look: looks.removeValue(forKey: grid.frame) ?? "-"))
+                            look: looks.removeValue(forKey: grid.frame) ?? "-",
+                            picture: grid.image.flatMap(Self.pictureHue),
+                            base: bases.removeValue(forKey: grid.frame)))
                     guard let figure, let image = grid.image else { return }
                     if figure.gini < lowest?.gini ?? .infinity {
                         lowest = (figure.gini, grid.seconds, image)
@@ -157,19 +195,26 @@ import Testing
                     guard frame % Self.drawEvery == 0 else { return }
                     live[frame] = render.renderer.focus
                     if let direction = render.renderer.direction {
+                        bases[frame] = direction.baseHue
                         looks[frame] = TimelineRecorder.label(
                             render.renderer.director.trace(direction))
                     }
                 })
-            var rows = ["seconds\tgini\tdark\tcompact\tlive gini\tlive dark\tlive compact\tlook"]
+            var rows = [
+                "seconds\tgini\tdark\tcompact\tlive gini\tlive dark\tlive compact\tlook\tpicture hue\tbase hue"
+            ]
             func cells(_ figure: FocusFigure?) -> String {
                 figure.map { String(format: "%.3f\t%.3f\t%.3f", $0.gini, $0.dark, $0.compact) }
                     ?? "-\t-\t-"
             }
+            func degrees(_ hue: Float?) -> String {
+                hue.map { String(format: "%.0f", $0 * 360) } ?? "-"
+            }
             for sample in samples {
                 rows.append(
                     String(format: "%.2f\t", sample.seconds) + cells(sample.corpus) + "\t"
-                        + cells(sample.live) + "\t" + sample.look)
+                        + cells(sample.live) + "\t" + sample.look + "\t" + degrees(sample.picture)
+                        + "\t" + degrees(sample.base))
             }
             try (rows.joined(separator: "\n") + "\n").write(
                 to: folder.appendingPathComponent("\(track.id).tsv", isDirectory: false),
@@ -184,6 +229,8 @@ import Testing
                 String(
                     format: "- live against corpus Gini: r %.2f over %d frames",
                     Scorecard.correlation(pairs.map(\.0), pairs.map(\.1)), pairs.count),
+                "- the picture's dominant hue: " + Self.hueLine(samples, \.picture),
+                "- the render's base hue at the same frames: " + Self.hueLine(samples, \.base),
                 "- longest stretches out of the band (corpus):",
             ]
             readme += Self.worst(samples, count: 3).map { "  - " + $0 }

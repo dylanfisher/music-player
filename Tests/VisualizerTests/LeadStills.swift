@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
 
 @testable import Analysis
@@ -14,7 +15,15 @@ import Testing
 /// stretches of the hue's different leads at the default. Each moment is drawn at 2 million
 /// particles, played from the track's start, in two rows, before (0) and after (the default).
 /// One labelled sheet, `sheet.png`, and `README.md` with the figures, in the folder; with
-/// `VISUALIZER_LEAD_FIGURES_ONLY=1`, the figures alone, drawing nothing.
+/// `VISUALIZER_LEAD_FIGURES_ONLY=1`, the figures alone, drawing nothing. The figures also give
+/// who leads each channel at the default and for what share of the track, and the cast.
+///
+/// With `VISUALIZER_LEAD_SWING=before` or `after`, C U Soon alone: the start and end of the two
+/// stretches of `swingStretch` seconds where the piano leads the hue and holds it closest
+/// (`pianoHolds`), drawn at the
+/// default in one row, with the picture's dominant hue sampled four times a second through each
+/// stretch. Run once on the code before a change of the renderer's swing and once after; the
+/// second run puts both rows on the sheet.
 @Suite struct LeadStills {
     static let environment = ProcessInfo.processInfo.environment
 
@@ -29,6 +38,8 @@ import Testing
     static let apart = 15.0
     /// A change of hue counted, in turns: 30 degrees.
     static let change: Float = 30.0 / 360
+    /// The stretch of the piano's hue the swing's stills take, in seconds.
+    static let swingStretch = 20.0
 
     /// How far a palette's colors come from the base hue, by `Palette.hueUse`.
     static func governed(_ palette: Palette) -> Int { palette.hueUse.rawValue }
@@ -117,7 +128,10 @@ import Testing
         var momentLines: [String] = []
         var governLines: [String] = []
         var renderLines: [String] = []
-        for id in Self.tracks {
+        var channelLines: [String] = []
+        var swingLines: [String] = []
+        let swing = Self.environment["VISUALIZER_LEAD_SWING"]
+        for id in swing == nil ? Self.tracks : ["05"] {
             let track = try #require(manifest.tracks.first { $0.id.hasPrefix(id) })
             let loaded = try CorpusRenderTests.load(track, hash: hash)
             let cache = loaded.cache
@@ -125,6 +139,9 @@ import Testing
             var leads: [String] = []
             var runs: [[Float]] = []
             var governed = [Double](repeating: 0, count: 3)
+            var channelLeads = [[String: Int]](
+                repeating: [:], count: LeadVoice.Channel.allCases.count)
+            var cast = "-"
             for value in [0, strength] {
                 var base = TuningValues()
                 base[.leadVoice] = value
@@ -136,6 +153,11 @@ import Testing
                         hues.append(direction.baseHue)
                         guard value != 0 else { return }
                         leads.append(trace.leads.lead(of: .hue)?.label ?? "none")
+                        for channel in LeadVoice.Channel.allCases {
+                            let lead = trace.leads.lead(of: channel)?.label ?? "none"
+                            channelLeads[channel.rawValue][lead, default: 0] += 1
+                        }
+                        cast = trace.cast?.description ?? "-"
                         let look = direction.look
                         let share = Double(look.paletteShare)
                         governed[Self.governed(look.palette)] += share
@@ -151,6 +173,22 @@ import Testing
                 String(
                     format: "| %@ | %.1f° | %.1f° | %.1f | %.1f |", track.id, figures[0].spread,
                     figures[1].spread, figures[0].changes, figures[1].changes))
+            channelLines.append("- \(track.id), cast \(cast):")
+            for channel in LeadVoice.Channel.allCases {
+                let counts = channelLeads[channel.rawValue]
+                let total = Double(max(counts.values.reduce(0, +), 1))
+                channelLines.append(
+                    "  - \(channel.label): "
+                        + counts.sorted { $0.value > $1.value }.map {
+                            String(format: "%@ %.0f%%", $0.key, 100 * Double($0.value) / total)
+                        }.joined(separator: ", "))
+            }
+            if let swing {
+                swingLines += try Self.swingStills(
+                    loaded, leads: leads, hues: runs[1], phase: swing, strength: strength,
+                    folder: folder)
+                continue
+            }
             var moments = Self.moments(leads, fps: CorpusRun.framesPerSecond)
             // The piano's hue two seconds on, to see how far a few notes move it.
             if id == "05", moments.count > 2 { moments.insert(moments[2] + 2, at: 3) }
@@ -190,6 +228,21 @@ import Testing
                 + "particles' color comes from the base hue:",
         ]
         readme += governLines
+        readme += ["", "Who leads each channel at the default, a share of the track:"]
+        readme += channelLines
+        if swing != nil {
+            readme += ["", "The renderer's hue swing over the piano's stretches:"]
+            for phase in ["before", "after"] {
+                let file = folder.appendingPathComponent("swing-\(phase).md", isDirectory: false)
+                if phase == swing {
+                    readme += swingLines
+                    try (swingLines.joined(separator: "\n") + "\n").write(
+                        to: file, atomically: true, encoding: .utf8)
+                } else if let kept = try? String(contentsOf: file, encoding: .utf8) {
+                    readme += kept.split(separator: "\n").map(String.init)
+                }
+            }
+        }
         readme += [
             "",
             "The base hue's figures over the stretch each render played, the director "
@@ -199,6 +252,16 @@ import Testing
         try (readme.joined(separator: "\n") + "\n").write(
             to: folder.appendingPathComponent("README.md", isDirectory: false), atomically: true,
             encoding: .utf8)
+        if swing != nil {
+            let swingRows = try ["before", "after"].map { try Self.swingRow($0, in: folder) }
+                .filter { !$0.isEmpty }
+            try StillImage.writePNG(
+                try DropStills().sheet(
+                    swingRows,
+                    title: "the hue swing on C U Soon's piano: before (unscaled), then after"),
+                to: folder.appendingPathComponent("sheet.png", isDirectory: false))
+            return
+        }
         guard !rows.isEmpty else { return }
         try StillImage.writePNG(
             try DropStills().sheet(
@@ -241,5 +304,145 @@ import Testing
                 if let direction = render.renderer.direction { hues.append(direction.baseHue) }
             })
         return (made, hues)
+    }
+
+    /// The two stretches of `swingStretch` seconds after the opening, a second's step apart,
+    /// whose hue `leads` give to the piano throughout and whose base hue, `hues`, strays least
+    /// from its mean, the most it strays first; one a frame at `fps`, in time order, in
+    /// seconds, with how far each strays at most, in turns. The piano's hue moves with its
+    /// notes, so these are where it holds one hue.
+    static func pianoHolds(_ leads: [String], hues: [Float], fps: Double) -> [(
+        stretch: ClosedRange<Double>, strays: Float
+    )] {
+        let length = Int(swingStretch * fps)
+        let piano = LeadVoice.Driver.piano.label
+        var windows: [(stretch: ClosedRange<Double>, strays: Float)] = []
+        for start in stride(from: Int(settle * fps), to: hues.count - length, by: Int(fps)) {
+            let range = start..<(start + length)
+            guard leads[range].allSatisfy({ $0 == piano }) else { continue }
+            let mean = meanHue(hues[range])
+            let strays = hues[range].map { abs(KeyHue.wrapped($0 - mean)) }.max() ?? 0
+            windows.append((Double(start) / fps...Double(start + length) / fps, strays))
+        }
+        var chosen: [(stretch: ClosedRange<Double>, strays: Float)] = []
+        for window in windows.sorted(by: { $0.strays < $1.strays }) where chosen.count < 2 {
+            if chosen.allSatisfy({ !$0.stretch.overlaps(window.stretch) }) { chosen.append(window) }
+        }
+        return chosen.sorted { $0.stretch.lowerBound < $1.stretch.lowerBound }
+    }
+
+    /// The mean of `hues` around the wheel, 0 to 1.
+    static func meanHue(_ hues: ArraySlice<Float>) -> Float {
+        let x = hues.reduce(0) { $0 + cos(2 * .pi * $1) }
+        let y = hues.reduce(0) { $0 + sin(2 * .pi * $1) }
+        let mean = atan2(y, x) / (2 * .pi)
+        return mean - mean.rounded(.down)
+    }
+
+    /// The swing's stills of `loaded` at a Lead voice of `strength`: the start and end of each
+    /// of `pianoHolds`, from the director alone's `leads` and `hues`, each written full size as
+    /// `swing-<phase>-<n>.png` with its label in `swing-<phase>.tsv`, and the picture's
+    /// dominant hue and the render's base hue sampled four times a second through each
+    /// stretch. Returns the README's lines.
+    static func swingStills(
+        _ loaded: CorpusRun.Loaded, leads: [String], hues: [Float], phase: String,
+        strength: Double, folder: URL
+    ) throws -> [String] {
+        let fps = CorpusFull.framesPerSecond
+        let holds = pianoHolds(leads, hues: hues, fps: CorpusRun.framesPerSecond)
+        let stretches = holds.map(\.stretch)
+        guard !stretches.isEmpty else { return ["- \(phase): no stretch found"] }
+        let held = stretches.flatMap {
+            [Int(($0.lowerBound * fps).rounded()), Int(($0.upperBound * fps).rounded())]
+        }
+        let sampled = Set(
+            stretches.flatMap { stretch in
+                stride(
+                    from: Int((stretch.lowerBound * fps).rounded()),
+                    through: Int((stretch.upperBound * fps).rounded()), by: FocusRun.drawEvery)
+            })
+        let render = try CorpusRender(
+            particles: CorpusFull.particles, track: loaded.identity, seed: loaded.seed,
+            map: loaded.cache.map)
+        render.renderer.tuning[.leadVoice] = strength
+        var baseHues: [Int: Float] = [:]
+        var pictureHues: [Int: Float] = [:]
+        var labels: [String] = []
+        _ = try render.run(
+            features: CorpusRender.heard(loaded.cache, framesPerSecond: fps),
+            framesPerSecond: fps, last: held.max()! + 1,
+            draws: { held.contains($0) || sampled.contains($0) },
+            holds: { held.contains($0) }, imageEvery: 1,
+            onGrid: { grid in
+                if let image = grid.image, let hue = FocusRun.pictureHue(image) {
+                    pictureHues[grid.frame] = hue
+                }
+            },
+            onHeld: { _, seconds in
+                let image = try StillImage.image(
+                    render.pixels(), width: CorpusRender.width, height: CorpusRender.height)
+                let director = render.renderer.director
+                let lead = director.leadVoice.lead(of: .hue)?.label ?? "none"
+                let hue = render.renderer.direction.map { $0.baseHue * 360 } ?? 0
+                try StillImage.writePNG(
+                    image,
+                    to: folder.appendingPathComponent(
+                        "swing-\(phase)-\(labels.count).png", isDirectory: false))
+                labels.append(
+                    "05 \(ContactSheet.clock(seconds)) \(lead)"
+                        + String(format: " hue %.0f° free %.2f", hue, director.hueLead.free)
+                        + " (\(phase))")
+            },
+            onStep: { frame, _ in
+                if sampled.contains(frame), let direction = render.renderer.direction {
+                    baseHues[frame] = direction.baseHue
+                }
+            })
+        // A held frame's picture hue comes from its own grid, which arrives after its hold.
+        for (index, frame) in held.enumerated() where index < labels.count {
+            if let hue = pictureHues[frame] {
+                labels[index] += String(format: ", picture %.0f°", hue * 360)
+            }
+        }
+        try (labels.joined(separator: "\n") + "\n").write(
+            to: folder.appendingPathComponent("swing-\(phase).tsv", isDirectory: false),
+            atomically: true, encoding: .utf8)
+        var lines = ["- \(phase): " + labels.joined(separator: "; ")]
+        for (stretch, strays) in holds {
+            let frames = sampled.filter { stretch.contains(Double($0) / fps) }.sorted()
+            let seconds = stretch.upperBound - stretch.lowerBound
+            let picture = frames.compactMap { pictureHues[$0] }
+            let base = frames.compactMap { baseHues[$0] }
+            let (shown, own) = (figures(picture, seconds: seconds), figures(base, seconds: seconds))
+            func moved(_ hues: [Float]) -> Float {
+                360 * KeyHue.wrapped((hues.last ?? 0) - (hues.first ?? 0))
+            }
+            lines.append(
+                String(
+                    format: "  - %@ to %@ (%@; alone, the base hue strays %.0f° at most): "
+                        + "the picture's dominant hue %.1f° spread, "
+                        + "%.1f changes/min, first to last %+.0f°; the base hue %.1f°, %.1f/min, "
+                        + "first to last %+.0f°",
+                    ContactSheet.clock(stretch.lowerBound), ContactSheet.clock(stretch.upperBound),
+                    phase, strays * 360, shown.spread, shown.changes, moved(picture), own.spread,
+                    own.changes,
+                    moved(base)))
+        }
+        return lines
+    }
+
+    /// The swing's stills a run of `phase` wrote in `folder`, none if it hasn't run.
+    static func swingRow(_ phase: String, in folder: URL) throws -> [DropStills.Still] {
+        let tsv = folder.appendingPathComponent("swing-\(phase).tsv", isDirectory: false)
+        guard let text = try? String(contentsOf: tsv, encoding: .utf8) else { return [] }
+        return try text.split(separator: "\n").enumerated().map { index, label in
+            let url = folder.appendingPathComponent("swing-\(phase)-\(index).png")
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+                let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+            else { throw CorpusError.badImage("\(url.path) unreadable") }
+            return DropStills.Still(
+                label: String(label),
+                image: try StillImage.scaled(image, longEdge: DropStills.edge))
+        }
     }
 }
