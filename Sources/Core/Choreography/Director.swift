@@ -51,7 +51,7 @@ package struct Director {
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
-    private(set) var piano = PianoKeys()
+    var piano = PianoKeys()
     /// Who leads the hue, the shape, the orbs and the place (99u2), and the hue it leads.
     package internal(set) var leadVoice = LeadVoice()
     var hueLead = HueLead()

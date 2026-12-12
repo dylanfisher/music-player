@@ -259,7 +259,8 @@ import Testing
 
     /// Rule 13: while the melody leads the hue, the base hue is its note's hue, note after
     /// note, and two seeds give the same hue; at a Lead voice of 0 the seeds' wanderers part
-    /// them. Fails if the lead's hue is never taken (`guard owned > 2` in `HueLead.step`).
+    /// them. Fails if the lead's hue is never taken (`guard owned > 0` made `guard owned > 2`
+    /// in `HueLead.step`).
     @Test func theHueFollowsItsLeadAlikeWithAnotherSeed() {
         func hues(seed: UInt32, strength: Double, seconds: Double = 24) -> [Float] {
             var director = Director(seed: seed)
@@ -407,5 +408,76 @@ import Testing
         #expect(recall ? recalled : mingled, "the look changed as asked")
         #expect(leads.count > 1, "\(leads)")
         #expect(largest < Self.glideStep, "\(largest)")
+    }
+
+    /// With no driver leading the hue, the default gives the old hue to the bit, the key's and
+    /// the timbre's pulls whole: every direction equals that of a Lead voice of 0. Fails if
+    /// the pulls shrink by the panel's strength (`*= 1 - strength`, not `*= free`, in
+    /// `HueLead.step`).
+    @Test func withNoLeadTheDefaultIsTheOldHue() {
+        var plain = Director(seed: 3)
+        var old = Director(seed: 3)
+        plain.startTrack(nil, seed: 3)
+        old.startTrack(nil, seed: 3)
+        var zero = TuningValues()
+        zero[.leadVoice] = 0
+        var differing = 0
+        for index in 0..<Int(20 * Self.fps) {
+            let features = DirectorTests.hard(Double(index) / Self.fps)
+            let dt = Float(1 / Self.fps)
+            let direction = plain.step(
+                features: features, occupancy: nil, dt: dt, base: TuningValues())
+            if direction != old.step(features: features, occupancy: nil, dt: dt, base: zero) {
+                differing += 1
+            }
+            #expect(plain.leadVoice.owned(.hue) == 0)
+        }
+        #expect(differing == 0)
+        #expect(plain.colorist.ramp == 1, "the timbre's pull came in")
+    }
+
+    /// Moving the Lead voice from 0 to 1 and back while the melody leads moves the hue by
+    /// under half a turn a second, here across the far side of the wheel from the director's
+    /// own hue. Fails if the hue takes the panel's value at once (`strength = panel` in
+    /// `HueLead.step`), or mixes along the shorter way (`KeyHue.glide(own, toward: hue, share:
+    /// owned)`).
+    @Test func aMoveOfTheSliderEasesTheHue() {
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        var base = TuningValues()
+        base[.leadVoice] = 0
+        Self.play(&director, to: 10, base: base) { Self.sung($0, note: 64) }
+        base[.leadVoice] = 1
+        let up = Self.play(&director, from: 10, to: 20, base: base) { Self.sung($0, note: 64) }
+        let led = director.hueLead.hue
+        base[.leadVoice] = 0
+        let down = Self.play(&director, from: 20, to: 30, base: base) { Self.sung($0, note: 64) }
+        let most = Float(1 / Self.fps) / 2
+        #expect(up < most && down < most, "\(up), \(down)")
+        #expect(Self.gap(led, director.melody.hue) < 0.02)
+    }
+
+    /// Piano music with no note struck this track gives the piano no lead of the hue, which
+    /// would have no note's hue to give; a new track forgets the last one's notes. Fails if
+    /// the piano reports before a note (`features.isTapped ? features.piano : 0` in
+    /// `leadReports`) or without `piano.restart()` in `restartMelody`.
+    @Test func thePianoLeadsTheHueOnlyOnceANoteIsStruck() {
+        var director = Director(seed: 3)
+        director.startTrack(nil, seed: 3)
+        func heard(notes: Bool) -> (Double) -> LiveFeatures {
+            { seconds in
+                var features = DirectorTests.ambient(seconds)
+                features.piano = 0.9
+                if notes { features.notes = SIMD8(64, 0.8, 0, 0, 0, 0, 0, 0) }
+                return features
+            }
+        }
+        Self.play(&director, to: 6, heard: heard(notes: false))
+        #expect(director.leadVoice.lead(of: .hue) == nil)
+        Self.play(&director, from: 6, to: 10, heard: heard(notes: true))
+        #expect(director.leadVoice.lead(of: .hue) == .piano)
+        director.startTrack(nil, seed: 4)
+        Self.play(&director, to: 6, heard: heard(notes: false))
+        #expect(director.leadVoice.lead(of: .hue) == nil)
     }
 }

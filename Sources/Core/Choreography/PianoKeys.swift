@@ -22,14 +22,23 @@ struct PianoKeys {
 
     /// How far the glints are in, 0 to 1, eased.
     private(set) var weight: Float = 0
+    /// How sure the track is piano-like, 0 to 1: the detector held over `enterSeconds` and
+    /// `leaveSeconds` and eased as the weight is, whatever Piano Notes' amount.
+    private(set) var confidence: Float = 0
     /// The hue of the strongest note struck, 0 to 1 around the wheel (`PitchMap`), gliding
-    /// to a new note as `Melody`'s hue does.
+    /// to a new note as `Melody`'s hue does; and whether a note was struck since the track
+    /// started, before which the hue is no note's.
     private(set) var hue: Float = 0
+    private(set) var struck = false
     /// Dynamic brightness lift during loud or solo piano passages, 1 to `maxLift`, eased.
     private(set) var lift: Float = 1
     private var on = false
     private var sureFor: Float = 0
     private var unsureFor: Float = 0
+
+    /// A change of track or a seek: the notes struck say nothing of what comes, so the hue
+    /// waits for the next. The glints ease on.
+    mutating func restart() { struck = false }
 
     /// The glints for a frame of `dt` with `features`, at `amount`, Piano Notes' value: four
     /// of x, y, from -1 to 1 across and up the frame, and light, 0 for none, then 0.
@@ -40,6 +49,7 @@ struct PianoKeys {
         if on && unsureFor >= Self.leaveSeconds { on = false }
         let target: Float = on && amount > 0 ? 1 : 0
         weight += (target - weight) * SongCues.share(dt, Self.fadeSeconds)
+        confidence += ((on ? 1 : 0) - confidence) * SongCues.share(dt, Self.fadeSeconds)
         // Lift piano glints further on loud passages or sparse solo-piano phrases, easing back.
         let loudLift = TrackCharacter.smooth(features.level, 0.5...0.9)
         let soloLift =
@@ -51,9 +61,12 @@ struct PianoKeys {
                 features.notes[2 * $0 + 1] < features.notes[2 * $1 + 1]
             }), features.notes[2 * strongest + 1] > 0
         {
-            hue = KeyHue.glide(
-                hue, toward: PitchMap.hue(ofKey: features.notes[2 * strongest]),
-                share: SongCues.share(dt, Melody.glideSeconds))
+            let note = PitchMap.hue(ofKey: features.notes[2 * strongest])
+            hue =
+                struck
+                ? KeyHue.glide(hue, toward: note, share: SongCues.share(dt, Melody.glideSeconds))
+                : note
+            struck = true
         }
         var glints = SIMD16<Float>.zero
         guard weight > 0.001, features.isTapped else { return glints }

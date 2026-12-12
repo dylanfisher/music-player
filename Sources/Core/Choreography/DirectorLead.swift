@@ -12,7 +12,9 @@ extension Director {
     /// What each driver reports to the lead voice after this step heard `features`.
     func leadReports(_ features: LiveFeatures) -> LeadVoice.Reports {
         var reports = LeadVoice.Reports()
-        reports[.piano] = piano.weight
+        // The piano's own confidence, not the glints' weight, which Piano Notes scales; and
+        // none before a note this track, when the piano has no hue to give.
+        reports[.piano] = piano.struck ? piano.confidence : 0
         reports[.motif] = features.isTapped ? features.synth.motifConfidence : 0
         reports[.melody] = melody.confidence
         reports[.key] = colorist.key.confidence

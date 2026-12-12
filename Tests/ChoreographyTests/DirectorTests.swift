@@ -399,8 +399,8 @@ import Testing
     }
 
     /// At the default Lead voice, a steady key leads the hue and holds it within 10 degrees
-    /// of the key's hue once found. Fails if the lead's hue is never taken (`guard owned > 2`
-    /// in `HueLead.step`).
+    /// of the key's hue once found. Fails if the lead's hue is never taken (`guard owned > 0`
+    /// made `guard owned > 2` in `HueLead.step`).
     @Test func aSteadyKeyHoldsTheHueNearItsHue() {
         var director = Director()
         var furthest: Float = 0
