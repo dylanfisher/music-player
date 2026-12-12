@@ -888,6 +888,7 @@ package struct Director {
             &direction, &lookShape.shapes, features: features, dt: dt, beat: beat, began: began,
             kicked: lowRose, phrase: phrased, section: planned.entered != nil,
             lowOnset: direction.lowOnset ?? onsets[0])
+        direction.mingle.drawn(lookShape.shapes)
         direction.look = LookFrame(
             shape: lookShape, geometry: looks.geometry, fromPalette: looks.fromPalette,
             palette: looks.look.palette, paletteShare: looks.paletteShare,

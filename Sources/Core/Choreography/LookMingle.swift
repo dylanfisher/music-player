@@ -105,6 +105,19 @@ package struct LookMingle: Equatable {
         return whole + 2 * edge * (integral(t(low)) - integral(t(high)))
     }
 
+    /// Takes the new look's shape as `shapes` draws it: the director draws each shape's
+    /// variant (`Director.driveShapes`), which the look alone doesn't know, and the shader
+    /// finds the new look's slot by its kind and variant.
+    mutating func drawn(_ shapes: ShapeMix) {
+        guard toShape >= 0 else { return }
+        let kind = (toShape / 16).rounded(.down)
+        if let entry = [shapes.first, shapes.second].first(where: {
+            $0.weight > 0 && Float($0.kind.rawValue) == kind
+        }) {
+            toShape = entry.code
+        }
+    }
+
     /// `look`'s forces against `sides`'.
     static func side(_ look: LookShape, _ sides: LookShape, loud: Float) -> Side {
         let (own, all) = (look.mixed(with: LookShape(), loud), sides.mixed(with: LookShape(), loud))

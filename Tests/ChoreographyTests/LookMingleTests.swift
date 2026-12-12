@@ -89,6 +89,37 @@ import simd
         }
     }
 
+    /// Between two shapes, the new look's shape code is the one its slot is drawn with, with
+    /// the variant the director drew, so the shader finds the slot and gives each particle its
+    /// side's shape instead of the wipe.
+    @Test func aMinglesNewShapeIsTheDrawnOne() throws {
+        let base = Self.base()
+        var matched = 0
+        for seed: UInt32 in 1...6 {
+            var director = DirectorPhraseTests.director(Self.map(calm: 0.5), seed: seed, at: 6)
+            director.changeLook(.hand, over: 0.5, base: base, among: [.torusKnot, .helix, .mobius])
+            _ = Self.play(&director, from: 6, to: 8, base: base)
+            director.changeLook(
+                .hand, over: 10, base: base, among: [.sphere, .galaxy, .torus], mingle: true)
+            let kind = director.looks.look.formation.shapeKind
+            var direction = Direction(base: base)
+            for index in 1...40 {
+                let time = 8 + Double(index) / 20
+                direction = director.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: base,
+                    position: time)
+            }
+            let shapes = direction.look.shape.shapes
+            let entries: [ShapeMix.Entry] = [shapes.first, shapes.second]
+            let drawn = entries.first { $0.kind == kind && $0.weight > 0 }
+            let shape = try #require(drawn, "\(shapes)")
+            #expect(direction.mingle.toShape == shape.code, "\(shapes), \(direction.mingle)")
+            if shape.variant != 0 { matched += 1 }
+        }
+        // The default variant alone would pass by luck.
+        #expect(matched > 0)
+    }
+
     /// A calm track's drift mingles over the panel's crossfade, as `DirectorPhraseTests`' drift
     /// on unsure bars comes at once.
     @Test func aCalmDriftMinglesOverItsCrossfade() throws {

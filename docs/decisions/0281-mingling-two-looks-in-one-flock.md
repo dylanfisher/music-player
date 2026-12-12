@@ -24,7 +24,8 @@ a short smoothstep, so that share of the flock is on the new side and every part
 crossing both ways, twice a turn of the clock. Only a particle's own forces follow its side:
 its pace, its orbs' spin and attraction, its flow pull, the older formations' pulls, and its
 shape's weight. In a change between two shapes, a particle's side also says which shape it
-takes a place on, in place of the wipe. Alignment and cohesion read the one density grid, so
+takes a place on, in place of the wipe; the shader finds the new look's slot by its kind and the
+variant the director drew for it (`LookMingle.drawn`). Alignment and cohesion read the one density grid, so
 the two looks shear through each other as one flock.
 
 **Each side is a ratio to the blend.** The uniforms already carry the blended look; a side's
