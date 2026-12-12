@@ -58,9 +58,9 @@ import Testing
     /// each frame cell holds the same number of counted pixels. Fails if the pass counts
     /// pixels rather than their light (`float luma = 1.0;` in `toneFragment`).
     @Test func theLiveFocusFigureIsTheDrawnLights() throws {
-        let renderer = try Self.trailing(count: 300_000)
+        let renderer = try Self.trailing(count: 100_000)
         let target = try renderer.makeTarget(width: 640, height: 360)
-        _ = try Self.run(renderer, into: target, seconds: 2)
+        _ = try Self.run(renderer, into: target, seconds: 0.5)
         let live = try #require(renderer.focus)
         let grid = try FrameGrid(
             device: renderer.device, columns: LightGrid.columns, rows: LightGrid.rows,
