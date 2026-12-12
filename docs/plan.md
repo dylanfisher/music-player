@@ -587,7 +587,7 @@ Next:
    - **Events keep their lift:** Top speed when hit and Top speed in a scatter still raise `top`
      before the clip, so the ceiling follows them. Retune the two for the new ceiling.
    - **On by default:** Soft speed limits defaults to on, with its help text rewritten. The hard
-     clamp stays as the off setting for comparison. This replaces the help text fix that item 8
+     clamp stays as the off setting for comparison. This replaces the help text fix that item 9
      (99v-c) had.
    - **Retune what reads speed:** speed and ember palettes, tracer fire, White hot, streak
      length, Trails end at speed, and the base top speed (expect about 20 to 30% lower for the
@@ -603,29 +603,62 @@ Next:
      steer kernel.
    - **A new ADR:** the clip, the floor, the turn/speed split, and calm coming from the forces
      through the force scale. Speed limit drag's row in ADR 0267 is replaced by Headroom's.
-7. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
+7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
+   An audit found four more places where the picture changes in one frame. One commit each, each
+   with a test that fails on the current code, and stills of the moment before and after:
+   - **A third shape dropped from a blend.** The shader has two slots, and `ShapeMix.mixed`
+     keeps the two strongest of up to four entries. A change of look that starts while another
+     still eases (a new track, a drop, N, a section during a calm drift: `holdsLook` doesn't
+     stop these) can hold three shapes. When the new one outweighs the weaker old one, that one
+     goes from about a third to 0 in a frame, and every particle on it retargets to the new shape
+     at once. ADR 0260 guards the same flaw for a retie (`ShapeDrive`'s `cap`), but not for a
+     change of look. The fix: the new shape waits, weighing nothing, until the weakest old one
+     has faded out, then rises. On screen the leftover shape dissolves, then the new one wipes in.
+     Test: across a change started mid-change, no entry's weight moves more than 0.05 a frame at
+     60 fps.
+   - **Streams stop dead as their shape leaves.** Rain, the attractor and the old fountain raise
+     `hold.top` for their held particles at full size until the frame the shape weights reach 0
+     (`shapeHold`'s early return), when the clamp cuts their speed at once and they freeze, still
+     lit. The fix: scale the shape's `hold.top` by its weight, as its pull is. On screen the
+     particles slow over the fade and drift back into the flock. Build it on item 6's clip, whose
+     ceiling is a multiple of the same `top`. Test: the largest drop in a particle's speed in one
+     frame as the shape fades out stays under a bound.
+   - **Rain's re-entry switches on at once.** `shapeWrap` starts when the shape's weight passes
+     0.5, and every held particle below the bottom then moves to the top in that frame, a sheet
+     appearing in the cloud. The fix: each particle starts wrapping at its own weight, by its
+     number, across the fade in. On screen drops start appearing in the cloud a few at a time.
+     The old fountain's wrap (Fountain Jet at 0) stays as it is.
+   - **The incoming shape's rise after an interrupted retie.** `ShapeDrive.riseRate` is 2.4 a
+     second, 0 to whole in 0.42 s. Slow it to about 1 a second and update ADR 0260's line.
+   - **Next, if the owner wants them:** a mingle the backstop ends (`DirectorBeats.swift`, the
+     band at its cap) moves every particle from its side's forces and shape to the blend's in a
+     frame; fade the side ratios out over the unmingle's beat and note it in ADR 0281. The field
+     takeover's ease of 2 beats is about 0.5 s to half at 170 BPM; give it a floor of a second.
+     The changes rule 4 already allows stay: the one-beat cuts of hard music, a drop's cut, the
+     camera's moves.
+8. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
    owner's app closed; a fresh orchestrator session.
-8. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
+9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
-9. **The pulse, the drums and the build made to read:** a renderer question, since those levers
+10. **The pulse, the drums and the build made to read:** a renderer question, since those levers
    show nothing on a still.
-10. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
+11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
-11. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
-12. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
-13. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
+12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
+13. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
+14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice
     gate), 99v0d (reading by kind), 99v0e (the score).
-14. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
+15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
-15. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
-16. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
+16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
+17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
-17. **Quality round** over the corpus, then the retrospective.
-18. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
+18. **Quality round** over the corpus, then the retrospective.
+19. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.
-19. **Landing:** the full gate, the phase gate, a minor version bump, `main`.
-20. **Deferred until after the performance passes:** 99x (the cursor orb, live mode), 99y1 to 99y3
+20. **Landing:** the full gate, the phase gate, a minor version bump, `main`.
+21. **Deferred until after the performance passes:** 99x (the cursor orb, live mode), 99y1 to 99y3
     (the live recorder, a display each, AirPlay). 99o stays skipped.
 
 **Notes that still hold.**
