@@ -90,7 +90,7 @@ package struct SongPlan {
     /// The drops the deep map reads as fakes, sure from `leastFake`, which fire nothing of a
     /// drop's (99v-a): not in `events`, so nothing prepares for them, gathers into them or
     /// counts them as the next drop.
-    package let fakes: [Event]
+    let fakes: [Event]
     /// The section the strongest material is held for: the largest drop's, or the largest
     /// arrival's.
     let topSection: Int?

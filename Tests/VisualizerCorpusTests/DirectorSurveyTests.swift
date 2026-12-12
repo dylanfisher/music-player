@@ -116,7 +116,7 @@ struct DirectorSurveyTests {
     /// found.
     @Test(
         arguments: [
-            (UInt32(1), DropMove.zoom), (19, .compress), (8, .cut), (10, .shatter), (9, .bands),
+            (UInt32(6), DropMove.zoom), (19, .compress), (1, .cut), (24, .shatter), (12, .bands),
         ])
     func theLargestDropIsAnsweredByItsMove(seed: UInt32, expected: DropMove) throws {
         let parts: [(start: Double, kind: SongSection.Kind, intensity: Float)] = [

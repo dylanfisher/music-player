@@ -56,15 +56,12 @@ extension DeepMap {
                 stopBeats.map({ $0 > 0 && $0.isFinite }) ?? true
             else { throw invalidMap(decoder, "a drop's reading out of range") }
         }
-
-        /// The stop's end, the hit, when it has one.
-        package var stopSeconds: ClosedRange<Double>? { stopStart.map { $0...seconds } }
     }
 
     /// How near a drop's start a stop must start, and how sure it must be, to be the rest the
     /// drop hits out of.
-    package static let restReach = 4.0
-    package static let leastRest: Float = 0.5
+    static let restReach = 4.0
+    static let leastRest: Float = 0.5
 
     /// The stop that starts within `restReach` of a drop's start `seconds` and ends after it,
     /// sure from `leastRest`: the rest the drop hits out of. A drop's boundary can fall before
