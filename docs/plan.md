@@ -474,7 +474,7 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is f34b87b4.
+**Progress (2026-12-12).** The branch tip is e47557ec.
 
 - **Landed:** the organic field forms (ADR 0276), the cells look (ADRs 0275, 0277), the trackers
   (99v-b; only the melody is wired, ADR 0261), the deep map (99v0c, ADR 0274), the director on
@@ -572,7 +572,7 @@ Decided up front, each recorded in its part's ADR:
 - **The full gate has not passed end to end.** Its one run, at d54ee8ca, failed `check-test`
   (fixed) and `UPnPOutputTests` ("Address already in use"; 68 of 68 pass alone). Rerun it on a
   quiet Mac with the owner's app closed.
-- **99u2, landed to f34b87b4** (ADR 0271): `PitchMap`; `LeadVoice`, its line in the panel; the
+- **99u2, done, landed to e47557ec** (ADR 0271): `PitchMap`; `LeadVoice`, its line in the panel; the
   hue through the lead (`HueLead`, Lead voice strength, default 1); the focus figure, measured
   only; `TrackCast` and the home hue, its line in the panel; the lead on the shape, the orbs
   and the place (`LeadChannels`). Found on the way: the layers have no hue, so they lead the
@@ -580,18 +580,21 @@ Decided up front, each recorded in its part's ADR:
   home palette is one that does and its contrast may be any; a drop's move draws its dense
   forms whatever the cast; the place's lead moves a form about 0.2 of the frame's width over
   the register played lately, behind a 2 s glide, so stills two seconds apart barely show it.
-- **Running:** the focus hold (99u2 slice 5, branch `worktree-agent-ad7d0b1786e4c0b4e`, tip
-  5e205dc8, reviewed): the live figure now reads the drawn light in the tone pass, which cost
-  0.15 to 0.39 ms; the lane is spreading its counters to bring that under 0.05 ms before it
-  lands. The lane's round 19 on `mbp2021` (branch `worktree-agent-aa6d11001d34c3948`): the
-  sphere's own steer kernel (reviewed: land; about 0.25 ms off a held sphere, not bit-identical,
-  bounds of its own), the macro row re-recorded upward (the flock split's code and a bimodal
-  splat), Mingle Bars 0 on the lane's director-run states, new sphere and mingle rows.
-  `mbp2021` reports an M1 Max; earlier notes' "M1 Pro" meant the same machine.
-- **Next:** land the focus hold and round 19; 99u2's last slice (real-music reports on three
-  tracks, the renderer's ±48° hue swing scaled by the hue's free share, the plan's tick); the
-  full gate, then a fresh orchestrator session; 99v-c; the mingle's third slice only if the
-  owner sees mud in motion; making the pulse and the build read.
+- **Landed after that:** the focus hold (to 78f5b9c0), its live figure read from the drawn
+  light at +0.02 to +0.05 ms in the tone pass after the lane spread its counters; a splat rise
+  of 0.13 to 0.25 ms on hard, burst and macro since 4e9e983f is not bisected and waits for the
+  performance pass. 99u2's last slice (to e47557ec): the renderer's hue swing acts by the hue's
+  free share, and ADR 0271 closes with reports on three tracks. Both checks passed every test
+  and failed only the GPU lock's time (16 to 18 s against 12 s) on a loaded Mac.
+- **Running:** the lane's round 19 on `mbp2021` (branch `worktree-agent-aa6d11001d34c3948`): the
+  sphere's own steer kernel (reviewed: land), the ratchet's tolerance at 0.2 ms, new sphere and
+  mingle rows, the macro row re-recorded. The HDR accents' per-pixel version onto the tip. The
+  director's seed-pinned tests into share tests. `mbp2021` reports an M1 Max.
+- **Next:** land those three; the owner looks at 99u2 in the running app; the full gate, then a
+  fresh orchestrator session; 99v-c; the mingle's third slice only if the owner sees mud in
+  motion; making the pulse and the build read. The Soft speed limits help text says off looks
+  faster and it is on that does: fix the string in the next choreography slice (the owner tried
+  the toggle on, then chose not to change the default yet).
 - **Research notes for the items ahead** (2026-12-11, in
   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/`, not checked in). The
   folder is in the main checkout only, never in a worktree, so every link to it in this plan is a
@@ -1487,8 +1490,9 @@ Opus reviews of 99q to 99t3 read them there. What follows is the open work.
         [attractors on the GPU](https://rreusser.github.io/notebooks/strange-attractors-in-webgpu),
         [Chladni figures](https://github.com/luciopaiva/chladni). The rim, the wipe and the
         terrain rows are the researcher's reasoning, not published results.
-- [ ] **99u2. A lead voice, one meaning for pitch, a cast for each track, a focal point**
-      (ADR 0271). From a review of this plan on 2026-12-10, at the owner's word. It builds what
+- [x] **99u2. A lead voice, one meaning for pitch, a cast for each track, a focal point**
+      (ADR 0271). Result: done; one lead per channel, cast, focus hold, swing held under the
+      lead; reports on three tracks; place glide, melody flicks and layer orbs remain weak. From a review of this plan on 2026-12-10, at the owner's word. It builds what
       rules 12 to 15 need, over the drivers that exist, before 99v and 99w add more.
       - **What is wrong today.** `Direction.baseHue` is the panel's hue plus a constant drift,
         a wander and the hue jumps, then pulled to the key's hue, then to the timbre's warmth
