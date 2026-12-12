@@ -636,13 +636,17 @@ slice asked for none.
 seek shows the state there within a beat. Over a build the weight rises as the square root of
 its progress to 0.5 + 0.5 × tension: the swarm's noise falls by up to 0.9 and its alignment
 rises up to 7 times, the streaks lengthen up to 4 times and the top speed rises up to 1.6 times.
-A stop is a held breath: eased in over a quarter of it, the speeds fall by 0.85, the swarm's
-noise by 0.9 and the streaks by 0.7. Neither changes the flock's size or the camera, and both
-let go over a tenth of a beat at the hit. The first version also condensed the stop (spread
-0.7, attraction 1.5 times, the camera 0.2 nearer) and tightened the build: on 06 at 3:12 the
-drop then landed as a small ball half a beat and two beats on where without it the flock filled
-the frame, the flock pulled in by the stop not spread again by the hit, and a quarter beat's
-release still left an eighth of it at half a beat. Both act after the pacing and before the
+A stop is a held breath: eased in over a quarter of it, the swarm's noise falls by 0.9 and the
+streaks by 0.7. Neither changes the flock's size, its speeds or the camera, and both let go
+over a tenth of a beat at the hit. The first version also condensed the stop (spread 0.7,
+attraction 1.5 times, the camera 0.2 nearer), cut its speeds by 0.85 and tightened the build:
+on 06 at 3:12 the drop's compression then landed as a small ball half a beat and two beats on
+where without it the flock filled the frame. Taking out the condensing and the camera alone
+left it as small, with the director's lead-in already gone at the hit; taking out the speed cut
+too made it land as large as without the lead-in (stills in `.build/builds/round3/`). Cutting a
+stop's speeds made the compression that followed land small. On 17 at 2:48 and 30 at 1:30 the
+build does not read on stills, with nothing holding the flock: noise, alignment and streaks
+don't show in those looks, and it wants a different lever in a later look slice. Both act after the pacing and before the
 drop's move, times one less the share a takeover, a macro-event, a field or a drop's move
 holds; no light is raised. Their strengths are fixed, as the build's gather and slow are
 (`Director.buildGather`): they shape one moment the music names, and a value that wandered

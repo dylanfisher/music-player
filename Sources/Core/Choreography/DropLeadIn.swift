@@ -21,10 +21,9 @@ struct DropLeadIn {
     static let buildAlignment: Float = 6
     static let buildTrails: Float = 3
     static let buildSpeed: Float = 0.6
-    /// In a stop: the speeds, the swarm's noise and the streaks taken off. A stop that also
-    /// condensed the flock and brought the camera in left the drop landing as a small ball:
-    /// the flock's own pull takes longer than the hit to spread it again.
-    static let stopSlow: Float = 0.85
+    /// In a stop: the swarm's noise and the streaks taken off. A stop that also cut the
+    /// speeds, condensed the flock or brought the camera in left the drop's compression landing
+    /// as a small ball.
     static let stopStill: Float = 0.9
     static let stopTrails: Float = 0.7
     /// The share of a stop it takes to come in, and the fewest seconds; the beats a build
@@ -86,7 +85,6 @@ struct DropLeadIn {
             value = min(
                 max(value * by, Float(tune.range.lowerBound)), Float(tune.range.upperBound))
         }
-        let slow = 1 - Self.stopSlow * held
         scale(
             &direction.swarmJitter, .swarmJitter,
             (1 - Self.buildOrder * built) * (1 - Self.stopStill * held))
@@ -94,11 +92,7 @@ struct DropLeadIn {
         scale(
             &direction.streakFrames, .streakFrames,
             (1 + Self.buildTrails * built) * (1 - Self.stopTrails * held))
-        scale(&direction.topSpeed, .topSpeed, (1 + Self.buildSpeed * built) * slow)
-        scale(&direction.lowestSpeed, .lowestSpeed, slow)
-        scale(&direction.pathSpeed, .pathSpeed, slow)
-        scale(&direction.flowSpeed, .flowSpeed, slow)
-        scale(&direction.orbitSpeed, .orbitSpeed, slow)
+        scale(&direction.topSpeed, .topSpeed, 1 + Self.buildSpeed * built)
     }
 }
 
