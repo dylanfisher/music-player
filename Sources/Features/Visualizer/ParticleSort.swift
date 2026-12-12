@@ -342,17 +342,33 @@ extension ParticleSort {
 
         // Counts each cell's particles, and gives each its cell and its place among them.
         // `sizes` holds the identities drawn, the particles the buffers hold, and whether the
-        // scatter moves the drawn particles' previous positions.
+        // scatter moves the drawn particles' previous positions. Each run of a SIMD group's
+        // particles in the same cell, as the last sort laid them, takes one atomic, its first,
+        // for all of them, and each its place from that by its lane.
         kernel void sortCount(const device float4 *positions [[buffer(0)]],
                               device atomic_uint *counts [[buffer(8)]],
                               constant uint4 &sizes [[buffer(9)]],
                               const device uint *identities [[buffer(\(identitiesIndex))]],
                               device uint2 *ranks [[buffer(\(ranksIndex))]],
-                              uint id [[thread_position_in_grid]]) {
-            if (id >= sizes.y) return;
-            uint cell = sortCell(positions[id].xyz, identities[id], sizes.x);
-            ranks[id] = uint2(cell, atomic_fetch_add_explicit(&counts[cell], 1u,
-                                                              memory_order_relaxed));
+                              uint id [[thread_position_in_grid]],
+                              uint lane [[thread_index_in_simdgroup]],
+                              uint width [[threads_per_simdgroup]]) {
+            bool held = id < sizes.y;
+            uint cell = held ? sortCell(positions[id].xyz, identities[id], sizes.x) : ~0u;
+            bool first = lane == 0u || simd_shuffle_up(cell, 1) != cell;
+            uint firsts = uint(static_cast<simd_vote::vote_t>(simd_ballot(first)));
+            // The lanes up to this one, and the first lane of the run after this one's.
+            uint upTo = (2u << lane) - 1u;
+            uint start = 31u - clz(firsts & upTo);
+            uint later = firsts & ~upTo;
+            uint end = later == 0u ? width : ctz(later);
+            uint base = 0u;
+            if (first && held) {
+                base = atomic_fetch_add_explicit(&counts[cell], end - lane,
+                                                 memory_order_relaxed);
+            }
+            base = simd_shuffle(base, ushort(start));
+            if (held) ranks[id] = uint2(cell, base + lane - start);
         }
 
         // The inclusive scan of `sums`, one per thread, by one threadgroup.
