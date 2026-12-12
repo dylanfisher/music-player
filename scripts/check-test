@@ -5,7 +5,8 @@
 # new module folder and for Package.swift, and the whole gate for scripts/check itself. And the
 # files --changed and a named format step format in place, what each form passes the test step,
 # the last line of a pass whose GPU budget wasn't checked, each step's seconds, and what --start
-# and --wait print and exit with for a run that ends in time, outlasts the wait or is killed.
+# and --wait print and exit with for a run that ends in time, outlasts the wait (naming the steps
+# that have already failed) or is killed.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -171,6 +172,13 @@ grep -qxE '… still running after [0-9]+ s, on step test: ./scripts/check --wai
 started 2 'a second --start beside a run still going' ./scripts/check --start test
 started 0 '--wait for the run' env CHECK_WAIT_SECONDS=30 ./scripts/check --wait
 [ "$out" = "$foreground" ] || problem "--wait printed \"$out\", the foreground run \"$foreground\""
+# A step that has already failed is named while the run goes on.
+printf 'let = (\n' >"$scratch/Sources/A/Broken.swift"
+started 75 '--start of a failing run that outlasts the wait' env CHECK_WAIT_SECONDS=1 ./scripts/check --start format test
+grep -qx 'already failed: format (fix it while the run goes on)' <<<"$out" ||
+  problem "--start of a failing run that outlasts the wait didn't name the failed step: $out"
+started 1 '--wait for the failing run' env CHECK_WAIT_SECONDS=30 ./scripts/check --wait
+rm "$scratch/Sources/A/Broken.swift"
 # A started run whose process is killed fails, saying so.
 started 75 '--start of a run to kill' env CHECK_WAIT_SECONDS=1 ./scripts/check --start test
 kill "$(cat "$scratch/.build/check-run/pid")"

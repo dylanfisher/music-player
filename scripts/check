@@ -150,9 +150,10 @@ run_going() {
 
 # wait_run — waits up to CHECK_WAIT_SECONDS (default 170, under the 3 minutes a subagent's
 # command gets) for the started run, then exits: with the run's status after printing its whole
-# output if it has ended, and with 75 after naming the step it is on if it hasn't.
+# output if it has ended, and with 75 after naming the step it is on, and the steps that have
+# already failed, if it hasn't.
 wait_run() {
-  local waited=0 limit=${CHECK_WAIT_SECONDS:-170} step
+  local waited=0 limit=${CHECK_WAIT_SECONDS:-170} step failed
   if [ ! -f "$run_dir/pid" ]; then
     echo "no started run in this checkout: ./scripts/check --start [--changed [ref] | <step>...]" >&2
     exit 2
@@ -163,6 +164,10 @@ wait_run() {
   done
   if run_going; then
     step=$(sed -n $'s/^\033\\[1m▸ \\(.*\\)\033\\[0m$/\\1/p' "$run_dir/log" | tail -1)
+    failed=$(sed -n $'s/^\033\\[31m✗ \\(.*\\) failed\033\\[0m$/\\1/p' "$run_dir/log" | paste -sd' ' -)
+    if [ -n "$failed" ]; then
+      echo "already failed: $failed (fix it while the run goes on)"
+    fi
     echo "… still running after $(($(date +%s) - $(cat "$run_dir/started"))) s, on step" \
       "${step:-(none yet)}: ./scripts/check --wait"
     exit 75
@@ -239,7 +244,11 @@ run() {
   if [ ${#chosen[@]} -gt 0 ] && [[ " ${chosen[*]} " != *" $name "* ]]; then return; fi
   ran+=("$name")
   printf '\n\033[1m▸ %s\033[0m\n' "$name"
-  if ! "$@"; then failures+=("$name"); fi
+  # The failure goes on its own line now, for a --wait that finds the run still going.
+  if ! "$@"; then
+    failures+=("$name")
+    printf '\033[31m✗ %s failed\033[0m\n' "$name"
+  fi
   step_seconds+=("$name $((SECONDS - start))")
 }
 
