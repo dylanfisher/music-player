@@ -547,30 +547,85 @@ Next:
      of their own after the older formations.
 5. **One body for the older formations:** lattice, sheets, rings and columns, the centred lattice
    emblem first (the fourteenth note's item 4).
-6. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
+6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of
+   speeds, and calm music still looks calm. Today the hard clamp (`FlockShaders.swift`, the end
+   of the steer kernel) pins every speed between the lowest speed and the top speed. Turning soft
+   limits on makes ambient music and fields too fast. The drag is `speedDrag × (speed − top)`, so
+   a particle settles about push ÷ drag past the top in absolute units. The director lowers the
+   top speed for calm music but leaves the forces as they are, so on calm music that overshoot is
+   several times the top speed, up to the 4× guard. All of these are in the slice:
+   - **A soft clip relative to the top speed** replaces the drag and the 4× guard. Speed passes
+     unchanged up to a knee (about 0.7 × top), then bends smoothly toward a ceiling of headroom ×
+     top. Headroom (about 1.5 to 2.5) replaces Speed limit drag, and the knee may be a second
+     value. Both are director-driven panel values (rule 7) and go in ADR 0267's table. The clip
+     is the same at any frame rate.
+   - **A soft floor relative to the top speed:** particles ease down into the lowest speed
+     instead of being lifted to it.
+   - **Push split into turn and speed:** each force's part along the velocity changes speed and
+     is scaled by the top speed. Its part across the velocity turns the particle at full
+     strength, so forms and fields still bend paths on calm music without speeding it up.
+   - **Calm comes from the forces, not the cap:** the director's calm and pace terms (calm
+     slowing, build, swell, wind-down, the pace on `topSpeed` in `Director.swift`) move from
+     cutting the top speed to weakening the pushes and pulls: flow strength and flow speed,
+     separation, cohesion, alignment, centering and bounding pull, the form and field pulls, and
+     the shape holds. Slow then comes from how the flock moves, and the top speed is only the
+     ceiling. The top speed may still move with the music, but less. It is not the main way calm
+     music slows down.
+     Most of these forces the director already moves (ADR 0267): alignment, cohesion,
+     separation, centering pull and formation pull through `ParameterOrchestrator`, each by the
+     track's character and slow wander. Flow strength and flow speed are moved in `Director`.
+     What's missing is the moment-to-moment calm: today `pace`, build, swell and wind-down reach
+     only the top speed, the lowest speed and the flow speed. Add one director-driven force scale
+     (a new `Direction` value with its own panel value and ADR 0267 row) that those terms drive
+     instead, applied in the kernel to every steering force. The orchestrator's per-force
+     factors stay as they are, so each force's share still varies by track. Bounding pull stays
+     a fixed safety wall, outside the force scale.
+   - **A few can still run** (the owner's aim): the ceiling stays high enough on calm music that
+     a few particles a local push excites, such as a hit, a note, a squeeze in a crowd or a
+     flow's convergence, move clearly faster than the slow bulk. The range of speeds across the
+     flock is the point, not a cap on the mean.
+   - **Events keep their lift:** Top speed when hit and Top speed in a scatter still raise `top`
+     before the clip, so the ceiling follows them. Retune the two for the new ceiling.
+   - **On by default:** Soft speed limits defaults to on, with its help text rewritten. The hard
+     clamp stays as the off setting for comparison. This replaces the help text fix that item 8
+     (99v-c) had.
+   - **Retune what reads speed:** speed and ember palettes, tracer fire, White hot, streak
+     length, Trails end at speed, and the base top speed (expect about 20 to 30% lower for the
+     same feel).
+   - **Tests:** `softLimitsChangeTheSpeedGradually` is rewritten for the clip. A new test checks
+     that on calm music the flock's 95th-percentile speed stays within headroom × top, with the
+     forces weakened, not with the top speed cut, and that a local push still carries a few
+     particles past twice the median speed. One wiring test checks that headroom and the
+     force scale reach the kernel through every stage that can override them. Seed-pinned share
+     tests are re-recorded and the change is noted in the ADR. Stills, soft limits off against
+     on, at moments the brief names beforehand: an ambient track, a field takeover, a dense
+     groove and a hit-heavy track. Soak on `mbp2021` before landing, since this changes the
+     steer kernel.
+   - **A new ADR:** the clip, the floor, the turn/speed split, and calm coming from the forces
+     through the force scale. Speed limit drag's row in ADR 0267 is replaced by Headroom's.
+7. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
    owner's app closed; a fresh orchestrator session.
-7. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
-   `LeadVoice`. The Soft speed limits help text is fixed in this slice (it says off looks faster;
-   on does).
-8. **The pulse, the drums and the build made to read:** a renderer question, since those levers
+8. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
+   `LeadVoice`.
+9. **The pulse, the drums and the build made to read:** a renderer question, since those levers
    show nothing on a still.
-9. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
+10. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
-10. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
-11. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
-12. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
+11. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
+12. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
+13. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice
     gate), 99v0d (reading by kind), 99v0e (the score).
-13. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
+14. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
-14. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
-15. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
+15. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
+16. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
-16. **Quality round** over the corpus, then the retrospective.
-17. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
+17. **Quality round** over the corpus, then the retrospective.
+18. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.
-18. **Landing:** the full gate, the phase gate, a minor version bump, `main`.
-19. **Deferred until after the performance passes:** 99x (the cursor orb, live mode), 99y1 to 99y3
+19. **Landing:** the full gate, the phase gate, a minor version bump, `main`.
+20. **Deferred until after the performance passes:** 99x (the cursor orb, live mode), 99y1 to 99y3
     (the live recorder, a display each, AirPlay). 99o stays skipped.
 
 **Notes that still hold.**
