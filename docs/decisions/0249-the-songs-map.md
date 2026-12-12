@@ -84,7 +84,8 @@ non-finite sample or a file with no audio throws; nothing is stored then. `SongM
 maps in a `CacheFolder` named by a hash of the path and the file's stamp, as
 `SpectrogramStore` does (ADR 0115): a changed file is mapped again, bytes that don't decode
 (strict keys at every level, frame counts that match the length, sections that cover the track
-in order, drop ranks 1 to n) are discarded and logged, and it trims itself past 20 MB.
+in order, drop ranks 1 to n) are discarded and logged, and it trims itself past 200 MB (20 MB
+until 2026-12-11, when the owner raised it).
 
 **Cost** (M1 Max, release): a 10-minute 16/44.1 FLAC 1.1 s, a 10-minute 24/96 one 3.2 s, the
 same on the slow simulated NAS 7.8 s, each adding under 10 MB at its peak; the owner's
