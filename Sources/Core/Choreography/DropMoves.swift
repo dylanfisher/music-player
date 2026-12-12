@@ -34,19 +34,24 @@ struct DropMoves {
     static let spreadLook: Float = 0.5
     static let compressSpread: Float = 1.5
     static let cutFromDense: Float = 0.5
-    /// How much of a 16:9 frame's half width a compression's sphere takes as the camera closes
-    /// in on it, the frame's aspect, and the beats the camera eases back out over once it lets
-    /// go. Over 1, so the mass runs past every edge of the widest frame.
-    static let compressFill: Float = 1.2
-    static let frameAspect: Float = 16 / 9
+    /// How much of the frame's half height the gathered mass's measured reach takes as the
+    /// camera frames a compression (`CameraFloor.framed`): over 1, so the top and bottom edges
+    /// cut it and its limb shows at the sides. The beats the camera eases back out over once it
+    /// lets go.
+    static let compressFill: Float = 1.15
     static let releaseBeats: Float = 1
+    /// How far across the frame a compression puts the mass's center, in frame halves, drawn
+    /// per drop between these either side, so it is never dead center.
+    static let compressAim: ClosedRange<Float> = 0.12...0.25
 
-    /// The camera's distance from the flock's center at which a compression's sphere takes
-    /// `compressFill` of the frame's half width, through a vertical field of view
-    /// `fieldOfView`.
+    /// The camera's distance from the flock's center at which a compression's sphere, as the
+    /// GPU would measure its reach, takes `compressFill` of the frame's half height through a
+    /// vertical field of view `fieldOfView`: the director's own, before the renderer frames
+    /// the mass as measured.
     static func compressDistance(fieldOfView: Float) -> Float {
-        let half = compressFill * frameAspect * tan(fieldOfView / 2)
-        return MacroEvents.sphereRadius / sin(atan(half))
+        CameraFloor.least(
+            reach: MacroEvents.sphereRadius * cbrt(CameraFloor.reachShare),
+            fieldOfView: fieldOfView, fill: compressFill)
     }
 
     /// What the weights read of the moment a drop fires.
@@ -75,9 +80,12 @@ struct DropMoves {
     /// How far the camera has closed in on a compression, 0 to 1: the sphere's pull as it
     /// gathers and holds, then eased back out.
     var closing: Float = 0
+    /// Where the last compression puts the mass across the frame, in frame halves.
+    private(set) var aim = SIMD2<Float>.zero
+    private var seed: UInt32
 
     init(seed: UInt32) {
-        random = Self.stream(seed)
+        (random, self.seed) = (Self.stream(seed), seed)
     }
 
     private static func stream(_ seed: UInt32) -> SeededRandom {
@@ -86,8 +94,18 @@ struct DropMoves {
 
     /// A new track: no move picked yet, and a `seed` starts the stream over.
     mutating func startTrack(seed: UInt32?) {
-        if let seed { random = Self.stream(seed) }
+        if let seed { (random, self.seed) = (Self.stream(seed), seed) }
         (picked, last, zoomFrom, closing) = ([:], nil, nil, 0)
+    }
+
+    /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
+    /// picks don't change with it.
+    mutating func drawAim(for drop: SongPlan.Event) {
+        let section = UInt32(truncatingIfNeeded: drop.section)
+        var random = SeededRandom(seed: seed ^ (section &* 0x9E37_79B1))
+        let (least, most) = (Self.compressAim.lowerBound, Self.compressAim.upperBound)
+        let size = least + (most - least) * random.next()
+        aim = SIMD2(random.next() < 0.5 ? -size : size, 0)
     }
 
     /// How likely `move` is at `moment`.
@@ -163,6 +181,7 @@ extension Director {
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
         case .compress:
             changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
+            dropMoves.drawAim(for: drop)
             note(macro.compress())
         case .cut:
             changeLook(
@@ -172,8 +191,8 @@ extension Director {
     }
 
     /// A drop's move in a step's finished `direction`, over `dt` of a beat `beat` long: the
-    /// camera closing in on a compression with its sphere's pull, so the mass overfills the
-    /// frame, the camera floor giving way to it, and easing back out over
+    /// camera closing in on a compression with its sphere's pull, framing the gathered mass
+    /// large and off center (`CameraFloor.framed`), and easing back out over
     /// `DropMoves.releaseBeats` once it lets go, a field form's treatment giving way meanwhile.
     mutating func stepDropMove(
         _ direction: inout Direction, base: TuningValues, dt: Float, beat: Float
@@ -189,11 +208,13 @@ extension Director {
             let now = CameraFraming.distance(of: direction, base: base)
             let nearer = min(wanted / max(now, 1e-3), 1)
             direction.camera.distance *= 1 + (nearer - 1) * dropMoves.closing
-            // The floor frames the flock's reach as the GPU measured it, eased over seconds,
-            // so it would hold the camera back to the spread flock's; it gives way as the
-            // formations seen from inside make it.
+            // The floor frames the flock's reach eased over seconds, so it would hold the
+            // camera back to the spread flock's; it gives way as the formations seen from
+            // inside make it, and the renderer frames the mass on its reach as measured.
             let within = direction.look.shape.within
             direction.look.shape.within = within + (1 - within) * dropMoves.closing
+            direction.compression = dropMoves.closing
+            direction.compressionAim = dropMoves.aim * dropMoves.closing
             // A shape lights the particles it holds, or a field form the flock it doesn't, for
             // a share of the flock spread over it, and the sphere holds all of it: two stills
             // drew it dim. The look's shapes give way while it is compressed, and come back

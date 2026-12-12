@@ -13,6 +13,9 @@ package struct CameraFloor: Equatable {
     static let fill: Float = 0.9
     /// How long the reach takes to follow a new count, so the camera eases back and in.
     static let seconds: Float = 1.5
+    /// How long the reach a drop's compression is framed on takes to follow a new count: the
+    /// gathered mass as it is, without a jump at a count.
+    static let massSeconds: Float = 0.2
 
     /// The fog the floor lets a calm frame show, as the count measures it
     /// (`fog(lit:spread:)`): the calm haze seen from inside, which the owner wants, measures
@@ -40,6 +43,8 @@ package struct CameraFloor: Equatable {
 
     /// The flock's reach, eased, in world units; nil before the first count.
     package private(set) var reach: Float?
+    /// The flock's reach eased over `massSeconds`, nil before the first count.
+    private(set) var massReach: Float?
     /// How much of the floor applies, 0 to 1. On music that isn't calm it is all in, as quality
     /// round 1 set it. On calm music, which the owner wants seen from inside or close, it
     /// comes in only while the measured fog is over `fogAllowed` and gives way while it is
@@ -102,11 +107,13 @@ package struct CameraFloor: Equatable {
     /// Eases toward `measured` over `dt`; the first count is taken at once.
     package mutating func follow(_ measured: Float?, dt: Float) {
         guard let measured else { return }
-        guard let reach else {
-            reach = measured
-            return
+        func eased(_ reach: Float?, over seconds: Float) -> Float {
+            guard let reach else { return measured }
+            return reach + (measured - reach) * (1 - exp(-max(dt, 0) / seconds))
         }
-        self.reach = reach + (measured - reach) * (1 - exp(-max(dt, 0) / Self.seconds))
+        (reach, massReach) = (
+            eased(reach, over: Self.seconds), eased(massReach, over: Self.massSeconds)
+        )
     }
 
     /// The least distance from the center at which a ball of `reach` takes `fill` of the frame's
@@ -136,6 +143,32 @@ package struct CameraFloor: Equatable {
         let floor = Self.least(reach: reach, fieldOfView: fieldOfView, fill: fill)
         guard floor > distance else { return distance }
         return distance + (floor - distance) * min(max(outside, 0), 1) * engaged
+    }
+
+    /// The camera's distance as the renderer frames it: `distance` floored
+    /// (`distance(_:fieldOfView:outside:fill:)`), drawn by `compression`, 0 to 1, toward where
+    /// the flock's reach, eased over `massSeconds`, takes `DropMoves.compressFill` of the
+    /// frame's half height: a drop's compression framed on the gathered mass as it is.
+    package func framed(
+        _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil,
+        compression: Float
+    ) -> Float {
+        let floored = self.distance(
+            distance, fieldOfView: fieldOfView, outside: outside, fill: fill)
+        guard let massReach, compression > 0 else { return floored }
+        let mass = Self.least(
+            reach: massReach, fieldOfView: fieldOfView, fill: DropMoves.compressFill)
+        return floored + (mass - floored) * min(compression, 1)
+    }
+
+    /// What the particles' light is multiplied by for a drop's compression framed by
+    /// `compression`, 0 to 1 (`framed`): the mass at `DropMoves.compressFill` of the half
+    /// height covers the square of that over `fill` as many pixels as the whole ball the floor
+    /// frames, so each would hold that much less of its light; it lit dim and grey on 17's
+    /// cells.
+    package static func massLight(compression: Float) -> Float {
+        let spread = DropMoves.compressFill / fill
+        return 1 + (spread * spread - 1) * min(max(compression, 0), 1)
     }
 
     /// What the particles' light is multiplied by with the camera at `floored` where the look

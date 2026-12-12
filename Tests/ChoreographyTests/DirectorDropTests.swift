@@ -234,9 +234,11 @@ import Testing
         var burst: Float
         var shock: Float
         /// The camera's distance before its floor, and after it as the renderer floors it, for
-        /// a flock whose measured reach is `reach(macro:)`.
+        /// a flock whose measured reach is `reach(macro:)`; and the reach as the renderer frames
+        /// a compression on it (`CameraFloor.massReach`).
         var distance: Float
         var floored: Float
+        var reach: Float
         var fieldOfView: Float
     }
 
@@ -281,11 +283,12 @@ import Testing
                     base: TuningValues(), position: time)
                 floor.follow(Self.reach(macro: direction.macro.weight), dt: Float(1 / fps))
                 let distance = CameraFraming.distance(of: direction, base: TuningValues())
-                let floored = floor.distance(
+                let floored = floor.framed(
                     distance, fieldOfView: direction.fieldOfView,
                     outside: CameraFloor.outside(
                         direction.look.shape, organic: direction.shapeOrganic),
-                    fill: floor.fill(nearer: direction.body.nearer, calm: direction.ambience.calm))
+                    fill: floor.fill(nearer: direction.body.nearer, calm: direction.ambience.calm),
+                    compression: direction.compression)
                 if burst == nil, direction.burst > 0 {
                     burst = time
                     if director.dropMoves.last != move { break }
@@ -297,7 +300,7 @@ import Testing
                         look: director.looks.look,
                         progress: director.looks.progress, macro: direction.macro.weight,
                         burst: direction.burst, shock: direction.shock,
-                        distance: distance, floored: floored,
+                        distance: distance, floored: floored, reach: floor.massReach ?? 0,
                         fieldOfView: direction.fieldOfView))
             }
             if !frames.isEmpty { return (frames, seed, director, 10 - lead + Double(steps) / fps) }
@@ -370,18 +373,37 @@ import Testing
     }
 
     /// Through a compression's hold, from a beat after the drop to its release, the camera as
-    /// the renderer floors it stands where the sphere runs past both sides of a 16:9 frame:
-    /// the floor, which follows the spread flock's reach over seconds, gives way to it.
-    @Test func aCompressionsSphereOverfillsTheFrameThroughTheFloor() throws {
+    /// the renderer frames it, after the floor, holds the gathered mass's reach, as measured
+    /// and eased, at the frame's height to 1.4 of it: cut by the top and bottom, its limb at the sides. The
+    /// floor, which follows the spread flock's reach over seconds, gives way to it.
+    @Test func aCompressionsMassFillsTheFrameThroughTheFloor() throws {
         let held = try Self.played(.compress, beats: 9).filter {
             $0.since >= Self.beat + 0.05 && $0.since <= 8 * Self.beat - 0.05
         }
         try #require(!held.isEmpty)
         for frame in held {
-            let halfWidth = atan(DropMoves.frameAspect * tan(frame.fieldOfView / 2))
-            let sphere = asin(min(MacroEvents.sphereRadius / frame.floored, 1))
-            #expect(sphere > halfWidth, "\(frame.since) s: \(frame.floored)")
+            let fill =
+                tan(asin(min(frame.reach / frame.floored, 1))) / tan(frame.fieldOfView / 2)
+            #expect(fill >= 1 && fill <= 1.4, "\(frame.since) s: \(fill)")
         }
+    }
+
+    /// A compression puts the mass off center, either side, drawn per drop and the same again
+    /// from the seed.
+    @Test func aCompressionsMassIsNeverDeadCenter() {
+        var moves = DropMoves(seed: 7)
+        let aims = (0..<12).map { section in
+            moves.drawAim(
+                for: SongPlan.Event(
+                    kind: .drop(rank: 1), seconds: Double(section) * 30, section: section,
+                    size: 1))
+            return moves.aim
+        }
+        #expect(aims.allSatisfy { DropMoves.compressAim.contains(abs($0.x)) }, "\(aims)")
+        #expect(aims.contains { $0.x < 0 } && aims.contains { $0.x > 0 }, "\(aims)")
+        var again = DropMoves(seed: 7)
+        again.drawAim(for: SongPlan.Event(kind: .drop(rank: 1), seconds: 0, section: 0, size: 1))
+        #expect(again.aim == aims[0])
     }
 
     /// A drop whose move isn't a compression, come inside a compression's hold, lets it go, so

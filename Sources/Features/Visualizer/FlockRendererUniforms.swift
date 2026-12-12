@@ -167,14 +167,15 @@ extension FlockRenderer {
             turn: flowTurn)
         // The camera stays outside the flock where the frame measures as fog, unless the
         // formation is seen from inside, a takeover zooms into its field or a field form's
-        // view stands in its radii.
+        // view stands in its radii; a drop's compression is framed on the gathered mass.
         cameraFloor.follow(flockReach, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
         let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
         let outside = CameraFloor.outside(shape, organic: organic)
-        let floored = cameraFloor.distance(
+        let floored = cameraFloor.framed(
             framed.distance, fieldOfView: t.float(.fieldOfView), outside: outside,
-            fill: cameraFloor.fill(nearer: shownBody.nearer, calm: ambience.calm))
+            fill: cameraFloor.fill(nearer: shownBody.nearer, calm: ambience.calm),
+            compression: direction?.compression ?? 0)
         let distance = eyeDistance ?? floored
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)
         cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
@@ -184,7 +185,7 @@ extension FlockRenderer {
         let unaimed = camera.viewProjection(
             fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
             aspect: Float(width) / Float(max(height, 1)))
-        let aim = shownBody.aim * outside
+        let aim = shownBody.aim * outside + (direction?.compressionAim ?? .zero)
         let viewProjection = Self.aimed(unaimed, at: aim)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
@@ -246,6 +247,7 @@ extension FlockRenderer {
                             most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
                     * CameraFloor.light(look: framed.distance, floored: floored)
+                    * CameraFloor.massLight(compression: direction?.compression ?? 0)
                     * organic.nearLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
