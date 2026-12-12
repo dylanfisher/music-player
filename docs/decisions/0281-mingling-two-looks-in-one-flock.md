@@ -68,14 +68,15 @@ it goes to, and its seconds so far and in all, for the panel's look line; it sta
 module until that line reads it.
 
 **On the GPU**, six `float4` uniforms (`mingle`, `mingleFrom`, `mingleTo`, `formFrom`,
-`formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide` and `orbMingle`
-and `mingleChange` (new), `shapeSecond` (a branch, and the particle's identity), `shapeHold`
-(no share for a free side's slot), `formationPull` (its weights as a parameter, which may be
-below 0, its branches still by the look's weights), and the steer function's body. The
-mingle's functions and `formationPull` sit in `FlockFormationShaders` beside the shapes' pull.
-A mingle's forces are added as one change after the flock's sums, under one branch, and it
-works out its own flow and give again (`flowPull`, `shapeGiving`, the helpers the sums call)
-rather than reading the sums' terms.
+`formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide`, `mingleOwn` and
+`orbMingled` (new), `shapeSecond` (a branch, and the particle's identity), `shapeHold` (no
+share for a free side's slot), `formationPull` (its weights as a parameter, its branches still
+by the look's weights), and the steer function's body. The mingle's functions and
+`formationPull` sit in `FlockFormationShaders` beside the shapes' pull; `orbMingled`, the orbs'
+force with the side's attraction and spin, beside `orbAcceleration`. `mingleOwn` gives the
+particle's side's scales, and each term of the sums takes its scale where the sum takes it:
+the flow, each orb, the formations' and the shape's pulls, and the top speed. Only the twins
+below scale them; the other kernels keep the expressions they had before the mingle.
 
 **The mingle's code is a kernel variant.** A function constant, `steerMingle`, compiles every
 mingle branch (the steer function's, `shapeSecond`'s and `shapeHold`'s) into a twin of each of
@@ -88,9 +89,12 @@ mingle's start waits on nothing: seven more pipelines, about 1.5 s more on a fir
 after a build on this Mac, cached by the system after. The director starts a mingle at its
 share 0 and ends it at 1, where it changes nothing, so the switch is invisible, which
 `FlockLookTests.theMingleKernelSwitchIsInvisible` holds to 1e-4 for the step in and the step
-out (6e-8 here). In a mingle a particle pays `mingleSide` twice (a hash, a triangle wave and a
-smoothstep), three `mix`es, a second pass over the orbs (`orbMingle`: a length, an exponential
-and a few multiplies an orb) and a second `formationPull`. No new buffer, grid channel or pass.
+out (6e-8 here). In a mingle a particle pays `mingleSide` (a hash, a triangle wave and a
+smoothstep) in `shapeSecond`, `shapeHold` and `mingleOwn`, three `mix`es and a few multiplies.
+It used to add a second evaluation of the flow, the orbs and the formations' pull after the
+sums; scaling the sums' own terms instead took the steer pass on mbp2021 from 3.77 to 3.55 ms
+in a mingle between two shapes and from 2.18 to 1.97 between a shape and a free flock (1.90 with
+no mingle), for the same forces to 6e-8 of a speed of 0.5. No new buffer, grid channel or pass.
 
 ## Consequences
 

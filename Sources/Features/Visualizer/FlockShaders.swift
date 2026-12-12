@@ -342,6 +342,27 @@ enum FlockShaders {
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
 
+        // `orbAcceleration` in a mingle (ADR 0281), its attraction scaled by `own.x` and its
+        // spin by `own.y`, for the particle's side. A kernel without the mingle's code keeps
+        // `orbAcceleration` itself, so its sums stay as they were.
+        static float3 orbMingled(float3 p, Orb orb, constant FlockUniforms &u, float2 own) {
+            float3 offset = p - orb.center.xyz;
+            float distance = length(offset);
+            if (distance < 1e-6) return float3(0.0);
+            float3 outward = offset / distance;
+            float x = distance / orb.center.w;
+            float shell = u.orbShape.x;
+            float spread = x / u.orbShape.y;
+            float falloff = exp(-spread * spread);
+            float strength = orb.axis.w;
+            float kickSpread = x / (2.0 * shell * (1.0 + 0.5 * u.order.z));
+            float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
+                                       - own.x * u.orbForce.x * max(x - shell, 0.0)) * falloff
+                + u.orbForce.w * kickAt(distance, orb, u) * exp(-kickSpread * kickSpread);
+            float around = strength * own.y * u.orbForce.z * min(x / shell, 1.0) * falloff;
+            return radial * outward + around * cross(orb.axis.xyz, outward);
+        }
+
         // A particle's light, times the light one particle adds (u.look.x), all of it, however
         // long or wide it's drawn, so the brightness
         // of a pixel counts the particles that crossed it: dense parts of the flock build past
@@ -724,28 +745,26 @@ enum FlockShaders {
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
             steered += pull * crowding * gradient / (density + 1.0);
-            steered += flowPull(q, w, u);
+            // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
+            // flow, attraction and formations' and shape's pulls. Each term is scaled where the
+            // sum takes it, only in the kernels with the mingle's code: the others keep the
+            // expressions they had before it.
+            MingleOwn own = mingleOwn(identity, u);
+            float3 flow = flowPull(q, w, u);
+            steered += mingling(u) ? own.forces.z * flow : flow;
             // The planets' pull gives way where a cell is already past its settling density, so
             // it gathers a sparse haze into rings without crushing it onto the orbs.
             float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                steered += orbAcceleration(q, orbs[orb], u);
+                steered += mingling(u) ? orbMingled(q, orbs[orb], u, own.forces.wy)
+                                       : orbAcceleration(q, orbs[orb], u);
                 if (u.orbit.x > 0.0) steered += orbitRoom * gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(densityAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered * shapeGiving(hold, u);
-            acceleration += formationPull(p, pick, u, u.form);
-            acceleration += hold.pull;
-            // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
-            // flow, attraction and formations' pulls, which give a little at the blend's middle.
-            // It is added as one change after the flock's sums, which it reads nothing from and
-            // works its own terms out again, so every steer kernel's sums are the same
-            // expressions in the same order as with no mingle.
-            float pace = 1.0;
-            if (mingling(u)) {
-                acceleration += mingleChange(p, q, w, pick, identity, back, hold, u, orbs, pace);
-            }
+            acceleration += formationPull(p, pick, u, mingling(u) ? u.form * own.form : u.form);
+            acceleration += mingling(u) ? own.shape * hold.pull : hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's
             // snap, `u.macroAt.w`, stiffens it fourfold and damps it less, so the flock is in
@@ -857,7 +876,7 @@ enum FlockShaders {
                 speedFactor = exp2(u.macroAt.y * trait);
             }
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
-            if (mingling(u)) top *= pace;
+            if (mingling(u)) top *= own.forces.x;
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top);
