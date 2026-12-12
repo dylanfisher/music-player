@@ -161,10 +161,14 @@ is not at the calm row's numbers.
 
 - on a calm or a neutral track (`hardCut` at most 0.5), every phrase's change: the free flock's
   turn and the change within a long section; a calm track's drift too, over the director's
-  length in place of the panel's 30 s crossfade (`Director.driftSeconds`), which also spaces the
-  drift;
-- on a hard track (`hardCut` over 0.5), every other phrase's change, counted from the track's
-  start (`Director.trackPhrases`), so half of its phrase cuts become 1 to 4 bar mingles. A
+  length in place of the panel's 30 s crossfade (`Director.drift`), which also spaces the
+  drift. On a slow calm track the drifts are now at least a mingle's length plus the margin
+  apart (up to about 138 s), which is intended, since the mingle is itself the motion;
+- on a hard track (`hardCut` over 0.5), the change of every phrase whose index on the track's
+  grid is odd (the deep map's phrases where its bars are sure, else the clock's count), so
+  half of its phrase cuts become 1 to 4 bar mingles, and a seek or a replay gives the same
+  answer as playing through. A hard mingle lasts a beat less than its phrase at most, so the
+  next phrase's cut still comes. A
   mingle holds off the next phrase's change while it runs and starts none of its own, so a hard
   track changes look no more often than before: on the tests' hard map with every phrase's look
   past its hold, 4 changes in 70 s with the mingle and without, 2 of them mingled.
@@ -180,6 +184,11 @@ the director's chosen look stay a free or cells look for up to half a mingle pas
 caps of 60 and 45 s (`FreeTimeTests` on ambient seeds 3, 8 and 9: 47.6 s of cells, 62 and
 71 s of free looks). Counting from the start keeps the caps as the look's own, and a mingle
 out of a look at its cap ends its stretch at once.
+
+**A mingle respects the band's caps.** A mingle into the cells look or a free look is
+shortened as it starts to its cap, 45 or 60 s, less a phrase, the time the band's change
+needs; one into a shape keeps its length. As a backstop, a cap that falls due ends a running
+mingle as a boundary does (`unmingle`), and the band's change follows.
 
 **The look line** names a mingle as its own kind of change, with its seconds and the side
 change at the last step: `mingle ■■■□□□□□□□ 5.10 of 13.70 s, sides every 2.0 bars, phrase cut`.
