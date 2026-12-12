@@ -73,10 +73,10 @@ enum FlockFormationShaders {
         // rings about the axis, stacked along it a spacing apart, that the flock runs around;
         // columns along it.
         // `form` is `u.form`, or in a mingle (ADR 0281) a particle's change to it, which can be
-        // less than 0.
+        // less than 0 and is 0 wherever `u.form` is: the branches go by `u.form` alone.
         static float3 formationPull(float3 p, float pick, constant FlockUniforms &u, float4 form) {
             // Most looks have no formation: nothing to work out. The axis is unit length.
-            if (all(form == 0.0)) return float3(0.0);
+            if (all(u.form == 0.0)) return float3(0.0);
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
@@ -85,13 +85,13 @@ enum FlockFormationShaders {
             float3 off = offGrid(local, spacing);
             float3 pull = float3(0.0);
             pull.x -= form.x * off.x;
-            if (form.y != 0.0) {
+            if (u.form.y > 0.0) {
                 // Drawn to the line along one axis: off the grid in the other two.
                 float3 keep = pick < 0.333 ? float3(0, 1, 1)
                     : (pick < 0.667 ? float3(1, 0, 1) : float3(1, 1, 0));
                 pull -= form.y * off * keep;
             }
-            if (form.z != 0.0) {
+            if (u.form.z > 0.0) {
                 float2 across = local.yz;
                 float r = length(across);
                 float ring = max(spacing * rint(r / spacing), spacing);
@@ -118,30 +118,6 @@ enum FlockFormationShaders {
             float radial = -(own.x - 1.0) * u.orbForce.x * max(x - u.orbShape.x, 0.0);
             float around = (own.y - 1.0) * u.orbForce.z * min(x / u.orbShape.x, 1.0);
             return scale * (radial * outward + around * cross(orb.axis.xyz, outward));
-        }
-
-        // The change a mingle (ADR 0281) makes to the acceleration of particle `id`, at `p`
-        // and `q` in the flock and the grid, by its side's look: its own flow by `flowPull`,
-        // its orbs' attraction and spin, its formations' and shape's pulls, which give a little
-        // at the blend's middle; the flock's steering is turned by `back` and scaled by `give`.
-        // `pace` takes its side's pace.
-        static float3 mingleChange(float3 p, float3 q, float pick, uint id, float3x3 back,
-                                   float give,
-                                   float3 flowPull, float3 shapePull,
-                                   constant FlockUniforms &u, constant Orb *orbs,
-                                   thread float &pace) {
-            float side = mingleSide(id, u);
-            float loose = 1.0 - u.mingleShapes.z;
-            float4 own = mix(u.mingleFrom, u.mingleTo, side);
-            pace = own.x;
-            float3 change = (own.z - 1.0) * flowPull;
-            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                change += orbMingle(q, orbs[orb], u, own.wy);
-            }
-            float4 form = mix(u.formFrom, u.formTo, side) * loose - 1.0;
-            float shape = mix(u.mingleShapes.x, u.mingleShapes.y, side) * loose - 1.0;
-            return back * change * give + formationPull(p, pick, u, u.form * form)
-                + shape * shapePull;
         }
 
         // How far the particle of numbers `h` has switched from the first slot's shape to the
@@ -293,6 +269,38 @@ enum FlockFormationShaders {
         // place, at any Shape Share.
         constant float shapeGive = 0.85;
 
+        // The steering's flow toward the field around `q`, against the velocity `w`.
+        static float3 flowPull(float3 q, float3 w, constant FlockUniforms &u) {
+            return u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
+        }
+
+        // What the steering is scaled by where `hold` binds a particle to a shape.
+        static float shapeGiving(ShapeHold hold, constant FlockUniforms &u) {
+            return 1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w;
+        }
+
+        // The change a mingle (ADR 0281) makes to the acceleration of particle `id`, at `p`
+        // and `q` in the flock and the grid with velocity `w`, by its side's look: its own
+        // flow, its orbs' attraction and spin, its formations' and shape's pulls, which give a
+        // little at the blend's middle; the flock's steering is turned by `back` and given up
+        // by `hold`. `pace` takes its side's pace.
+        static float3 mingleChange(float3 p, float3 q, float3 w, float pick, uint id,
+                                   float3x3 back, ShapeHold hold, constant FlockUniforms &u,
+                                   constant Orb *orbs, thread float &pace) {
+            float side = mingleSide(id, u);
+            float loose = 1.0 - u.mingleShapes.z;
+            float4 own = mix(u.mingleFrom, u.mingleTo, side);
+            pace = own.x;
+            float3 change = (own.z - 1.0) * flowPull(q, w, u);
+            for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
+                change += orbMingle(q, orbs[orb], u, own.wy);
+            }
+            float4 form = mix(u.formFrom, u.formTo, side) * loose - 1.0;
+            float shape = mix(u.mingleShapes.x, u.mingleShapes.y, side) * loose - 1.0;
+            return back * change * shapeGiving(hold, u) + formationPull(p, pick, u, u.form * form)
+                + shape * hold.pull;
+        }
+
         \(FlockOrganicShaders.source)
         // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
         // Shape Share of the identities take a place: the R2 sequence's places of any first run
@@ -329,12 +337,13 @@ enum FlockFormationShaders {
             // In a mingle (ADR 0281) a particle on the side of a look with no shape flocks
             // freely: the new side where the new look has none, and the old side, which
             // `shapeSecond` sends to the empty slot, where the old look had none.
-            bool mingling = u.mingle.y > 0.0;
-            float free = mingling && u.mingle.w < 0.0 ? mingleSide(id, u) : 0.0;
             #pragma clang loop unroll(disable)
             for (uint slot = 0; slot < 2; slot++) {
                 float share = slot == 0 ? 1.0 - second : second;
-                if (mingling) share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
+                if (u.mingle.y > 0.0) {
+                    float free = u.mingle.w < 0.0 ? mingleSide(id, u) : 0.0;
+                    share = weights[slot] > 0.0 ? share * (1.0 - free) : 0.0;
+                }
                 if (share <= 0.0) continue;
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
                 uint shape = uint(kind.x + 0.5);

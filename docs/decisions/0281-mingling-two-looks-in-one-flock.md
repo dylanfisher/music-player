@@ -71,11 +71,14 @@ module until that line reads it.
 `formTo`, `mingleShapes`), and changes only in the steer kernel: `mingleSide` and `orbMingle`
 and `mingleChange` (new), `shapeSecond` (a branch, and the particle's identity), `shapeHold`
 (no share for a free side's slot), `formationPull` (its weights as a parameter, which may be
-below 0), and the steer function's body. The mingle's functions and `formationPull` sit in
-`FlockFormationShaders` beside the shapes' pull. A mingle's forces are added
-as one change after the flock's, under one branch, rather than as a scale in each force: a
-scale changed the steer kernels' rounding against each other, which
-`OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds to 1e-6. With no mingle, a particle
+below 0, its branches still by the look's weights), and the steer function's body. The
+mingle's functions and `formationPull` sit in `FlockFormationShaders` beside the shapes' pull.
+A mingle's forces are added as one change after the flock's sums, under one branch, and it
+works out its own flow and give again (`flowPull`, `shapeGiving`, the helpers the sums call)
+rather than reading the sums' terms: a scale in each force, or a term the sums share with the
+branch, let a compiler round the steer kernels differently against each other, which
+`OrganicShapeTests.theKernelSwitchIsInvisibleInAFade` holds to 1e-6. Out of a mingle every
+kernel's sums are the same expressions, in the same order, as before the mingle. With no mingle, a particle
 pays two uniform branches in the steer function, one in `shapeSecond` and one in
 `shapeHold`, and changes no
 pixel. In a mingle it pays `mingleSide` twice (a hash, a triangle wave and a smoothstep), three

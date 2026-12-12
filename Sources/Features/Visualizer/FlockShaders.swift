@@ -724,8 +724,7 @@ enum FlockShaders {
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
             steered += pull * crowding * gradient / (density + 1.0);
-            float3 flowPull = u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
-            steered += flowPull;
+            steered += flowPull(q, w, u);
             // The planets' pull gives way where a cell is already past its settling density, so
             // it gathers a sparse haze into rings without crushing it onto the orbs.
             float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
@@ -735,18 +734,17 @@ enum FlockShaders {
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(densityAt(q, curl, u).rgb, w);
-            float give = 1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w;
-            float3 acceleration = back * steered * give;
+            float3 acceleration = back * steered * shapeGiving(hold, u);
             acceleration += formationPull(p, pick, u, u.form);
             acceleration += hold.pull;
             // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
             // flow, attraction and formations' pulls, which give a little at the blend's middle.
-            // It is added as one change to the flock's forces, apart, so out of a mingle every
-            // steer kernel works out the same arithmetic as without it.
+            // It is added as one change after the flock's sums, which it reads nothing from and
+            // works its own terms out again, so every steer kernel's sums are the same
+            // expressions in the same order as with no mingle.
             float pace = 1.0;
             if (u.mingle.y > 0.0) {
-                acceleration += mingleChange(p, q, pick, identity, back, give,
-                                             flowPull, hold.pull, u, orbs, pace);
+                acceleration += mingleChange(p, q, w, pick, identity, back, hold, u, orbs, pace);
             }
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's
