@@ -11,8 +11,9 @@ import simd
 ///   form mostly in the frame. A new track's drift starts where the last one was, moving the
 ///   same way, so the frame never jumps.
 /// - Each showing of a look draws how much nearer than the whole ball the floor frames the
-///   flock, `nearer`, 0 to 1; the camera floor turns it into a fill by how calm the music is
-///   and the fog it counts (`CameraFloor.fill(nearer:calm:)`).
+///   flock on calm music, `nearer`, 0 to 1; on music that isn't calm the floor frames it
+///   nearer by how hard the showing's edge is. The camera floor turns them into a fill by how
+///   calm the music is and the fog it counts (`CameraFloor.fill(nearer:calm:hardness:)`).
 /// - Each showing draws how soft the flock's bound is, `softness`: hard is the rarer.
 ///
 /// Values in, values out; a track draws from a seed stream of its own.
@@ -26,6 +27,9 @@ package struct FormBody {
         package var nearer: Float = 0
         /// How soft the flock's bound is, 0 for its hard wall to 1.
         package var softness: Float = 0
+        /// How hard a showing's edge is, one less its drawn `softness`, for the camera floor's
+        /// fill on music that isn't calm; 0 with no showing, so the floor keeps the whole ball.
+        package var hardness: Float = 0
 
         package static let neutral = Frame()
     }
@@ -61,6 +65,7 @@ package struct FormBody {
             let showing = SongCues.share(dt, FormBody.showingSeconds)
             shown.nearer += (target.nearer - shown.nearer) * showing
             shown.softness += (target.softness - shown.softness) * showing
+            shown.hardness += (target.hardness - shown.hardness) * showing
             return shown
         }
     }
@@ -126,6 +131,7 @@ package struct FormBody {
     package mutating func draw() {
         drawn.nearer = random.next()
         drawn.softness = random.next()
+        drawn.hardness = 1 - drawn.softness
     }
 
     /// The aim at `seconds` into the track.
@@ -142,6 +148,7 @@ package struct FormBody {
         let showing = SongCues.share(dt, Self.showingSeconds)
         shown.nearer += (drawn.nearer - shown.nearer) * showing
         shown.softness += (drawn.softness - shown.softness) * showing
+        shown.hardness += (drawn.hardness - shown.hardness) * showing
         return shown
     }
 }

@@ -174,7 +174,8 @@ extension FlockRenderer {
         let outside = CameraFloor.outside(shape, organic: organic)
         let floored = cameraFloor.framed(
             framed.distance, fieldOfView: t.float(.fieldOfView), outside: outside,
-            fill: cameraFloor.fill(nearer: shownBody.nearer, calm: ambience.calm),
+            fill: cameraFloor.fill(
+                nearer: shownBody.nearer, calm: ambience.calm, hardness: shownBody.hardness),
             compression: direction?.compression ?? 0)
         let distance = eyeDistance ?? floored
         let camera = FlockCamera(orientation: framed.orientation, distance: distance)

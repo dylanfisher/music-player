@@ -37,19 +37,23 @@ package struct CameraFloor: Equatable {
     static let fogRate: Float = 1
 
     /// The fill the floor frames the flock's reach at when `FormBody` frames it nearest, on
-    /// calm music, which the owner wants seen close (his fill stills, 1.3 to 2.2). Music that
-    /// isn't calm keeps the whole ball's `fill`: nearer there, the frame turns to an even field
-    /// of grain (his drop note, "all you see is a field of pixels"), and the count's fog
-    /// doesn't see it. Over six foggy corpus tracks, frames of music that isn't calm with the
-    /// frame's fog over 0.2 went from 263 of 2,050 at 0.9 to 345 with up to 1.3 and 306 with up
-    /// to 1.1, the count's bound below on.
+    /// calm music, which the owner wants seen close (his fill stills, 1.3 to 2.2).
     static let calmFill: Float = 2
+    /// The fill on music that isn't calm for a showing with the hardest edge, falling to the
+    /// whole ball's `fill` for the softest: a hard ball is cut by the frame's edges rather
+    /// than held whole on black, and a soft one may sit whole. Nearer than this, the body
+    /// covers the frame from edge to edge with the camera still outside it, and the frame
+    /// turns to an even field of grain (the owner's drop note, "all you see is a field of
+    /// pixels"). On six corpus tracks (ADR 0276's fourth body round) the hard balls went from
+    /// 27.3% of the time to 16.4% with this and 13.3% with 1.5, and frames with the frame's
+    /// fog over 0.2 from 3.7% to 4.3% and 5.1%.
+    static let notCalmFill: Float = 1.3
     /// The count's fog over which the nearer framing gives way on music that isn't calm, and
     /// how fast, a second, for each unit the fog is over or under it; on calm music the bound
-    /// rises to `fogAllowed`, the calm haze's. Over the corpus, music that isn't calm with the
-    /// nearer framing of 0.9 to 2 counted over 0.4 in 64% of its foggy frames (the frame's
-    /// fog over 0.2) and 13% of the rest; the whole ball, in 75% and 9%.
-    static let nearFog: Float = 0.4
+    /// rises to `fogAllowed`, the calm haze's. On music that isn't calm framed nearer up to
+    /// 1.5, the count was over 0.25 in 78% of the foggy frames (the frame's fog over 0.2) and
+    /// 25% of the rest; at 0.4 the foggy frames on six tracks were 5.5%, at 0.25 5.1%.
+    static let nearFog: Float = 0.25
     static let nearFogRate: Float = 2
 
     /// The flock's reach, eased, in world units; nil before the first count.
@@ -89,12 +93,16 @@ package struct CameraFloor: Equatable {
         heldBack = min(max(heldBack + (fog - bound) * Self.nearFogRate * max(dt, 0), 0), 1)
     }
 
-    /// The fill the floor frames the reach at for a look framed `nearer`, 0 to 1 (`FormBody`),
-    /// on music `calm`, 0 to 1: from the whole ball's `fill` toward `calmFill` by the calm, less
-    /// what the counted fog has taken back.
-    package func fill(nearer: Float, calm: Float) -> Float {
-        let near = min(max(nearer, 0), 1) * min(max(calm, 0), 1) * (1 - heldBack)
-        return Self.fill + (Self.calmFill - Self.fill) * near
+    /// The fill the floor frames the reach at for a showing framed `nearer`, 0 to 1, with an
+    /// edge of `hardness`, 0 to 1 (`FormBody`), on music `calm`, 0 to 1: from the whole ball's
+    /// `fill` toward `calmFill` by the calm and the nearness, and toward `notCalmFill` by the
+    /// rest and the edge's hardness, less what the counted fog has taken back.
+    package func fill(nearer: Float, calm: Float, hardness: Float) -> Float {
+        let calm = min(max(calm, 0), 1)
+        let near =
+            (Self.calmFill - Self.fill) * calm * min(max(nearer, 0), 1)
+            + (Self.notCalmFill - Self.fill) * (1 - calm) * min(max(hardness, 0), 1)
+        return Self.fill + near * (1 - heldBack)
     }
 
     /// The radius inside which `reachShare` of the light lies, of `bins` each `width` wide from
@@ -146,7 +154,7 @@ package struct CameraFloor: Equatable {
     /// `distance`, raised toward the floor for the eased reach by `outside`, 0 to 1: how much
     /// the look keeps the camera outside the flock, times how much of the floor the measured
     /// fog brought in. The floor frames the reach at `fill` of the half height, by default
-    /// `Self.fill` (`fill(nearer:calm:)`). Before the first count, `distance`.
+    /// `Self.fill` (`fill(nearer:calm:hardness:)`). Before the first count, `distance`.
     package func distance(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil
     ) -> Float {

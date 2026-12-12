@@ -298,7 +298,9 @@ import Testing
                     direction.look.shape, organic: direction.shapeOrganic)
                 let floored = floor.framed(
                     distance, fieldOfView: direction.fieldOfView, outside: outside,
-                    fill: floor.fill(nearer: direction.body.nearer, calm: direction.ambience.calm),
+                    fill: floor.fill(
+                        nearer: direction.body.nearer, calm: direction.ambience.calm,
+                        hardness: direction.body.hardness),
                     compression: direction.compression)
                 if burst == nil, direction.burst > 0 {
                     burst = time

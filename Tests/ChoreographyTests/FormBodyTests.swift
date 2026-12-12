@@ -73,7 +73,7 @@ import simd
     /// With the director turned off, the renderer's copy of the body eases to the neutral
     /// frame: the aim from rest, as slowly as the drift's own pace allows, and back on again.
     @Test func turningTheDirectorOffEasesTheBodyOut() {
-        let far = FormBody.Frame(aim: FormBody.reach, nearer: 1, softness: 1)
+        let far = FormBody.Frame(aim: FormBody.reach, nearer: 1, softness: 1, hardness: 1)
         var follow = FormBody.Follow(shown: far)
         var last = far
         var firstStep: Float?
@@ -85,7 +85,8 @@ import simd
             if firstStep == nil { firstStep = step }
             largestStep = max(largestStep, step)
             largestOther = max(
-                largestOther, abs(shown.nearer - last.nearer), abs(shown.softness - last.softness))
+                largestOther, abs(shown.nearer - last.nearer), abs(shown.softness - last.softness),
+                abs(shown.hardness - last.hardness))
             last = shown
         }
         #expect(firstStep! < 2e-4, "starts at \(firstStep!) a frame")
@@ -95,19 +96,22 @@ import simd
         #expect(simd_length(last.aim) < 0.01 && last.nearer < 0.15 && last.softness < 0.15)
     }
 
-    /// The fill the floor frames the flock at: the whole ball for a look not framed nearer and
-    /// on music that isn't calm, up to 2 of the half height on calm music, and back to the
-    /// whole ball while the count's fog stays over what's allowed.
-    @Test func theFillIsNearerOnCalmMusicAndGivesWayToFog() {
+    /// The fill the floor frames the flock at: on calm music up to 2 of the half height by
+    /// the showing's nearness; on music that isn't calm up to `notCalmFill` by how hard the
+    /// showing's edge is, a soft one whole; and back to the whole ball while the count's fog
+    /// stays over what's allowed.
+    @Test func theFillIsNearerByTheMusicAndGivesWayToFog() {
         var floor = CameraFloor()
-        #expect(floor.fill(nearer: 0, calm: 1) == CameraFloor.fill)
-        #expect(floor.fill(nearer: 1, calm: 0) == CameraFloor.fill)
-        #expect(abs(floor.fill(nearer: 1, calm: 0.5) - 1.45) < 1e-5)
-        #expect(abs(floor.fill(nearer: 1, calm: 1) - 2) < 1e-5)
+        #expect(floor.fill(nearer: 0, calm: 1, hardness: 1) == CameraFloor.fill)
+        #expect(floor.fill(nearer: 1, calm: 0, hardness: 0) == CameraFloor.fill)
+        #expect(abs(floor.fill(nearer: 0, calm: 0, hardness: 1) - CameraFloor.notCalmFill) < 1e-5)
+        #expect(abs(floor.fill(nearer: 1, calm: 0.5, hardness: 0) - 1.45) < 1e-5)
+        #expect(abs(floor.fill(nearer: 1, calm: 1, hardness: 1) - 2) < 1e-5)
         for _ in 0..<(3 * 60) { floor.heed(fog: 0.95, calm: 1, dt: 1.0 / 60) }
-        #expect(abs(floor.fill(nearer: 1, calm: 1) - CameraFloor.fill) < 1e-5)
+        #expect(abs(floor.fill(nearer: 1, calm: 1, hardness: 1) - CameraFloor.fill) < 1e-5)
+        #expect(abs(floor.fill(nearer: 0, calm: 0, hardness: 1) - CameraFloor.fill) < 1e-5)
         for _ in 0..<(3 * 60) { floor.heed(fog: 0, calm: 1, dt: 1.0 / 60) }
-        #expect(abs(floor.fill(nearer: 1, calm: 1) - 2) < 1e-5)
+        #expect(abs(floor.fill(nearer: 1, calm: 1, hardness: 1) - 2) < 1e-5)
     }
 
     /// Over many showings the bound's edge is drawn from hard to soft, hard the rarer, and how

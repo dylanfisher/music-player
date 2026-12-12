@@ -59,7 +59,7 @@ import simd
         renderer.cameraFloor.follow(1.2, dt: 0)
         let aim = SIMD2<Float>(0.3, -0.15)
         renderer.body = FormBody.Follow(
-            shown: FormBody.Frame(aim: aim, nearer: 1, softness: 0.8))
+            shown: FormBody.Frame(aim: aim, nearer: 1, softness: 0.8, hardness: 0.2))
         let u = renderer.makeUniforms(
             LiveFeatures.untapped, dt: 1.0 / 60, headroom: 1, width: 160, height: 90)
         let center = u.viewProjection * SIMD4<Float>(0, 0, 0, 1)
@@ -67,9 +67,10 @@ import simd
         #expect(simd_length(shifted - aim) < 0.005, "the center at \(shifted)")
         #expect(abs(u.body.x - FormBody.softness(0.8, calm: 0.5)) < 0.01, "softness \(u.body.x)")
         // Half calm, the camera stands where the floor frames a reach of 1.2 at 1.45 of the
-        // half height.
+        // half height for the nearness, more for the edge's hardness.
         let fieldOfView = renderer.tuning.float(.fieldOfView)
-        let near = CameraFloor.least(reach: 1.2, fieldOfView: fieldOfView, fill: 1.45)
+        let fill = 1.45 + (CameraFloor.notCalmFill - CameraFloor.fill) * 0.5 * 0.2
+        let near = CameraFloor.least(reach: 1.2, fieldOfView: fieldOfView, fill: fill)
         let whole = CameraFloor.least(reach: 1.2, fieldOfView: fieldOfView)
         #expect(abs(center.w - near) < 0.01 * near, "at \(center.w), \(near) near, \(whole) whole")
         let own = FlockRenderer.aimed(u.viewProjection, at: -SIMD2(u.body.y, u.body.z))
@@ -77,6 +78,15 @@ import simd
         #expect(simd_dot(way, FlockRenderer.lookWay(own)) > 0.99999)
         // The shifted frame's way is off by more than a degree here.
         #expect(simd_dot(FlockRenderer.lookWay(u.viewProjection), way) < cos(Float.pi / 180))
+        // On music that isn't calm a hard edge is framed nearer, whatever the nearness.
+        renderer.ambience = Ambience.Frame()
+        renderer.body = FormBody.Follow(shown: FormBody.Frame(nearer: 0, softness: 0, hardness: 1))
+        let hard = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 60, headroom: 1, width: 160, height: 90)
+        let hardAt = (hard.viewProjection * SIMD4<Float>(0, 0, 0, 1)).w
+        let nearest = CameraFloor.least(
+            reach: 1.2, fieldOfView: fieldOfView, fill: CameraFloor.notCalmFill)
+        #expect(abs(hardAt - nearest) < 0.01 * nearest, "at \(hardAt), \(nearest) near")
     }
 
     /// The form's aim (`FormBody`) moves every point of the picture by the same share of the
