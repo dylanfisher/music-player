@@ -15245,3 +15245,144 @@ and sub-knee EDR unchanged (`heavyTrailsWithoutDarkTrailsStayControlledInHDR` pa
 1.2 s fall). Both soak tests (`theLitShareHoldsOnACalmSignal` and
 `hardTechnoStaysTightWithoutCollapsing` across all 11 formations) pass alongside
 `TrailGradationTests` and `LightCeilingTests`.
+
+#### Progress blocks retired from plan.md (2026-12-11)
+
+Moved word for word when the 2026-12-11 progress block and the research notes replaced them.
+Later blocks there hold where these disagree.
+
+**Where the run stands, and the rules from 99u on (2026-12-10).** Done since 99t: 99t's review and
+fixes (ADR 0259, including Apple-GPU gated Species Life), dark trails set to `0` with HDR
+highlight compression/roll-off and gestural high-energy trail restraint (ADR 0257 amended), 99t2
+(ADR 0266: particle-grid chain lightning, `speedSpread`, 5 `IdleSleep` rest archetypes, brighter
+`PianoKeys` glints, plus the `encodeSteer` `atlas`/`field`/`curl` texture-binding fix), and 99t3
+(ADR 0267: full `Tune` audit and table-driven `ParameterOrchestrator` moving 50 additional flock,
+orb, spread-field, event, and director tunes). Next, in this order, depth before breadth (the owner, on 2026-12-10: every later part builds
+on 99u's legibility and 99u2, so they come first): 99u's Wave 1 (7 geometric formations,
+`ShapeMix`, `FlockFormationShaders`, ADR 0260); the fixes from the Opus reviews of 99q to 99t3,
+which Sonnet subagents built on 2026-12-09 (99q, 99r, 99r2, 99s, 99t and its fixes, 99t2, 99t3,
+each read again against what was asked); 99t4 (the director's own module, per-test timing, the
+`mbp2021` script, ADR 0272), its module split only once Wave 1 and those fixes are committed,
+since it moves files; 99t5 (the corpus and the renders the quality rounds read, ADR 0273), after
+which a quality round follows every part; 99u's Legibility section on Wave 1; Wave 2 (7
+audio-reactive formations, with its amendments of 2026-12-10); 99u2 (`LeadVoice`, `PitchMap`,
+`TrackCast` and the focus figure, ADR 0271, rules 12 to 16); 99v0 (understanding a track: the
+reading sheet and the owner's marks, knowing a track as it starts, the deep map, Apple's
+Music Understanding and `SoundAnalysis` beside it, reading by kind, the score, ADR 0274; its parts a to c need no GPU and build beside the parts above);
+99v's part 2, now 99v-a to 99v-c with the trackers rebuilt first (song-map cues,
+`returnOf`, song arc, `peakStretches`, `MelodyPath`, and the repeating-riff `RiffDriver`, ADR
+0261); 99v2 (camera choreography in parts a to e: `CameraRig`, shots and moves, patterns,
+calm paths and `CameraPlan`, ADR 0268; a to d may build earlier, see its Order); 99w2 to 99w4
+(the vocal detector measured and fixed before its visuals, ADR 0262); then the full `VisualizerTests` (including `.soak`),
+`./scripts/check --changed main`, and the Phase 99 retrospective. 99x (`CursorOrb`,
+`PerformanceControls`, `?` key overlay, ADR 0263) and the rest of 99y (`DisplayLayout`,
+`AirPlayRouting`, now the LAN stream, ADR 0264) are deferred until after the performance passes, because they don't
+improve the picture.
+
+**Progress since that paragraph (2026-12-10).** Built by Opus subagents, each part reviewed by
+another and the findings sent back.
+
+- **99u's Wave 1** is built (35bb4896) and its review's findings fixed, but for one: four
+  shapes sit 0.16 to 0.19 R off their places against the 0.15 R asked, so the shape test's
+  bound is 0.2 R. Easing separation for particles on a shape reaches 0.03 to 0.05 R and
+  empties the screen, which the hard soak's occupancy floor refuses. It is built with Shape
+  Share in the Legibility step, and the bound restored there.
+- **The fixes from the reviews of 99q to 99t3** are in, in three passes (camera; trails,
+  takeovers and color; swarm, lightning and orchestration) and a check of the fixes with a
+  fourth pass for what it found. Every finding is fixed but these, each with its reason in its
+  ADR: the framing's panel value (99v2 replaces framing), a wave front's speed following a live
+  value (it needs a fifth grid channel for a few percent), and the 150k tier on the 2015 Mac,
+  whose Swift 5.7.2 can't build the package: it needs a small headless executable built here
+  for x86_64, scheduled with the performance passes. Hard music keeps its swarm noise by
+  circling each particle's noise heading in a plane of its own, so the flock is disordered
+  without growing: order 0.50 in a main part, 0.69 in a build, 0.14 in a breakdown. A build
+  was asked to go toward order; 0.69 is short of that and goes to a quality round.
+- **99t4** is built (ADR 0272): the director is the module `Choreography` with no Metal, its
+  tests take no GPU lock, and `./scripts/check --changed` for a shader change fell from 76 s to
+  36 s. For a director change it is 70 s, set by the director's own long tests, which no budget
+  covers yet.
+- **99t5** is built (ADR 0273): the 21 tracks the owner confirmed, cached features, the
+  timeline run (75 s for the corpus), the scorecard, and the renders: sheets, stills, strips
+  and critics' stills at each track's flagged moments (17.6 minutes for the corpus at 500k),
+  full-length runs at 2 million (0.36 of real time) with flashes and their causes, clips in
+  SDR and HDR, the picture's figures with their noise floor, and 922 control pairs for the
+  judge. A corpus render with no autorelease pool around a frame grew to 46.7 GB and
+  panicked the Mac; each frame now has one, a corpus run stops past 8 GB, and `scripts/test`
+  ends any test process past a quarter of the Mac's memory (ADR 0213). The first baseline has
+  18 director figures out of band on 13 tracks, kept as found for the first quality round.
+- **Quality round 1** has its critics' and refuters' findings (7 critics, 3 refuters, none
+  refuted outright): fog on about half of the stills on every track; the named shapes drawing
+  as a ball; white clipping; near-black empty frames, some at drops; color that doesn't
+  follow the look; flicker with no cause in the music on 7 of 8 full-run tracks; and the
+  stills' labels disagreeing with what was drawn. Its fixes follow Legibility, which answers
+  the second, and are judged before and after in both orders.
+- **99u's Legibility on Wave 1** is built (e4cba8cf to 99d116a9) and in review. Seen from the
+  framing camera, six of the seven shapes are placed above 0.85 and filled above 0.9 (before:
+  placed 0.30 to 0.72); the Möbius strip is short on depth (1.30 against 1.6) and the tunnel,
+  seen from inside, fails. The 0.15 R bound is restored (shapes sit 0.03 to 0.05 R off), spin
+  is capped at 0.8 rad/s, a crossfade is a wipe (0.945 of held light nearer one shape, from
+  0.017), and the white share at 2 million fell from 0.03 to 0.004 to 0.018. The share of
+  showings that count rose on 20 of 21 tracks; two hard tracks stay under 0.6, their older
+  formations broken by 18 and 29 camera cuts a minute, since the hold covers only the shape
+  library.
+- **The performance lane** runs on `mbp2021` (ADR 0251's lane section): the baseline matrix,
+  the ratchet, and three rounds. Round 1, on the steer pass, kept three (two swarm textures
+  read for three, the grids as 3D textures, the species splat in the main splat). Round 2, on
+  the tiles, the splat and the tone pass, kept none of 8. Round 3 sorts the particles by cell
+  every 16 steps (08e6b7a3) and bounds each orb's halo (f027dc64). At 2 million and 3456 by
+  2234 on the M1 Max, round 1 to round 3: hard 8.76 to 8.39 ms, calm 8.76 to 7.94, burst 8.44
+  to 7.60, takeover 8.25 to 7.00, lightning 9.00 to 8.27, macro 6.97 to 6.78. Round 4 starts
+  from a new baseline with Legibility in.
+- **A retrospective** after 99t5 counted 221 check runs across the agents, 37 failed, 26 of
+  them on the glass test alone, now a known issue. Open: three tests that flake under load
+  (`UPnPOutputTests`, a Metal victim fault, the analysis relaunch test), and no lint for a
+  render loop without an autorelease pool.
+- **Three tests outside the visualizer failed on main** and two are fixed here: the Downloads
+  window's rows were dated by the real clock against a fixture of 2026-11-07, and an AAC
+  decode's rounding differs between passes on this Mac. The third is in Waiting on the owner.
+- **Costs** (tokens, tool calls, wall time) for each subagent of these parts are in the
+  phase's retrospective notes, to be written into the Results when the parts are archived.
+
+**Progress since that list (2026-12-10, evening).** The orchestrator's notes, the owner's words
+and the reviews are under `.build/orchestrator/` (`specs/`, `round1/`, `refs/`); a new session
+starts from this section and that folder. The branch tip is 5d037e7e.
+
+- **The direction changed: organic, not drawn** (the owner, on 2026-12-10, in eleven notes kept
+  word for word in `specs/organic-shapes-spec.md`). A drawn helix or ball reads as a diagram.
+  Shapes are force fields that particles gather into, gestural and emergent, with crisp
+  full-field takeovers and inside views, and no pixel blur. A coil family replaces the fixed
+  helix: one to six strands that split and merge, nested windings, beads, struts, an outer
+  wrap, and several coils at once with their own settings. This supersedes Legibility's
+  placed and filled bars as the judge of a shape; the bars stay as tests of the place-spring
+  path. The first field pass (41006ad2, not landed) came back from review with twelve findings
+  and is being fixed in its worktree.
+- **Legibility's review fixes, the hold and the drift** landed (4bf5ee94 to 7c19a3f5), with the
+  round-1 picture fixes, each judged before and after: the camera floor (3dc630c8), luma white
+  (49572a62), the pump bound (622a10b6).
+- **Wave 2** landed and was reviewed twice. Cymatics, wave terrain, nova, fountain (calm) and
+  sub-flocks can be picked; the attractor is held for the organic pass (6b90b56f), and
+  landscape, rain and Aizawa are out (Thomas is removed). The second review sent back three
+  fixes that passed by moving the bar (a seed list, the measured gate, a shrunken nova); the
+  redo is in the `wave2-redo` worktree, with `Director.swift` split.
+- **Emergent cells** (`specs/emergent-cells-spec.md`): the dense streaming clumps the owner
+  liked came from a bug (7ee6fb74, fixed in 66838256). They return as a named free look, 5 to
+  15% of a track, with the free flock at 15 to 35%. In build.
+- **99v0a** landed (64bf55f3 to 1d658f4a): the reading sheet (`./scripts/visualizer-corpus
+  reading`), and the M and U keys that append the owner's marks in a development build. The
+  owner marked six tracks. The marks are ideas, never a bar or a test (the owner's words).
+  Read against the map, the owner marked nearly every boundary the map has and much inside
+  sections that it lacks: layer and filter moves every two bars, one- and two-bar dropouts,
+  loops on tracks with no beat grid. The notes are `round1/reading-*-marks.md`.
+- **The corpus has 29 tracks:** the 21, seven more the owner confirmed, and Ed Rush &
+  Optical's "Wormhole" (id 30, 5d037e7e). A copy of the Excision mix (29) is unused.
+- **99v-b, the trackers,** are built and reviewed, not landed: eleven findings (live drum hits
+  lost by frame rate, a kick read from retriggered bass, the melody following the bass) are
+  being fixed. **99v0c, the deep map,** is built in its worktree, not yet reviewed.
+- **The performance lane's rounds 4 and 5** landed (d2e6b42f to 683a6d6e): at 2 million and
+  3456 by 2234 on the M1 Max, hard 5.90 ms and calm 5.65 ms. The ratchet's fixture is still
+  the one from 678bba88; `mbp2021` was busy with work that isn't ours.
+- **The test picker** skips `MusicPlayerTests` for a change to the visualizer or the director
+  alone (ADR 0272's amendment).
+- **Open at the tip:** `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` fails since the camera
+  floor (a fix is in build); the GPU test budget runs 15 to 25 s against 8 s when the Mac is
+  loaded, most of it two window tests; and the full gate has not run on this branch.
