@@ -90,7 +90,7 @@ struct CorpusRunTests {
         let marks = ListeningMarks.standard
         _ = try CorpusFolderCheck.prove(
             marks.file.deletingLastPathComponent(),
-            outside: CorpusFolderCheck.fences(config: CorpusFolderCheck.appConfig()))
+            outside: CorpusFolderCheck.appFences())
         let made = try marks.read()
         let folder = Self.folder
         let results = try CorpusRun.eachTrack(tracks) {
@@ -220,7 +220,7 @@ struct CorpusRunTests {
         let marks = ListeningMarks.standard
         _ = try CorpusFolderCheck.prove(
             marks.file.deletingLastPathComponent(),
-            outside: CorpusFolderCheck.fences(config: CorpusFolderCheck.appConfig()))
+            outside: CorpusFolderCheck.appFences())
         let made = try marks.read()
         var comparisons: [MusicComparison] = []
         var missing: [String] = []
@@ -248,13 +248,8 @@ struct CorpusRunTests {
     }
 
     func check() throws {
-        let config = try CorpusFolderCheck.appConfig()
-        if !FileManager.default.fileExists(atPath: config.path) {
-            print(
-                "visualizer corpus: no app config at \(config.path), so no watched or sync folder")
-        }
         let fences = try CorpusFolderCheck.prove(
-            Self.folder, outside: CorpusFolderCheck.fences(config: config))
+            Self.folder, outside: CorpusFolderCheck.appFences())
         print("visualizer corpus: \(Self.folder.path) is outside each of:")
         for fence in fences { print("  \(fence.role): \(fence.path)") }
     }

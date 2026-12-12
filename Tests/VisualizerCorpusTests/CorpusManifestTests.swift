@@ -67,9 +67,26 @@ struct CorpusManifestTests {
             try CorpusFolderCheck.prove(
                 CorpusPaths.repository.appendingPathComponent(".build/corpus"), outside: fences)
         }
-        // A Mac where the app has no config, as mbp2021: Caches and the repository only.
+        // A Mac where the app has never run, as mbp2021: Caches and the repository only, said.
+        let absent = home.appendingPathComponent("absent", isDirectory: true)
+        let data = home.appendingPathComponent("data", isDirectory: true)
         let none = try CorpusFolderCheck.fences(
-            config: home.appendingPathComponent("absent/config.json"))
-        #expect(none.map(\.role) == ["Caches folder", "repository"])
+            config: absent.appendingPathComponent("config.json"), data: data)
+        #expect(none.fences.map(\.role) == ["Caches folder", "repository"])
+        #expect(none.note == CorpusFolderCheck.neverRan)
+        #expect(try CorpusFolderCheck.fences(config: config, data: data).note == nil)
+        // The app's data without its config: it may watch folders this check can't see.
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        #expect(throws: CorpusError.self) {
+            try CorpusFolderCheck.fences(
+                config: absent.appendingPathComponent("config.json"), data: data)
+        }
+        // A config that is a dangling link isn't an absent one.
+        let dangling = home.appendingPathComponent("dangling.json")
+        try FileManager.default.createSymbolicLink(
+            at: dangling, withDestinationURL: absent.appendingPathComponent("config.json"))
+        #expect(throws: CorpusError.self) {
+            try CorpusFolderCheck.fences(config: dangling, data: absent)
+        }
     }
 }

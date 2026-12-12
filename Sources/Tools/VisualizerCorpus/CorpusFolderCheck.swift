@@ -15,18 +15,48 @@ enum CorpusFolderCheck {
         var role: String
     }
 
-    /// The app's config file, where the app reads it.
-    static func appConfig() throws -> URL { try AppPaths.standard().configFile }
+    /// What a check says when the app has never run on this Mac.
+    static let neverRan = "no app config on this Mac: no watched or sync folder to check"
 
-    /// The fences from the config file at `config`, Caches and the repository. With no file at
-    /// `config`, as on a Mac where the app has never run, the app watches no folder and has no
-    /// sync folder, so only Caches and the repository.
-    static func fences(config: URL) throws -> [Fence] {
-        guard FileManager.default.fileExists(atPath: config.path) else {
-            return try [
-                cachesFence(), Fence(path: CorpusPaths.repository.path, role: "repository"),
-            ]
+    /// The fences from the app's config and data folder where the app keeps them, printing
+    /// `neverRan` when the app has never run here.
+    static func appFences() throws -> [Fence] {
+        let paths = try AppPaths.standard()
+        let (fences, note) = try fences(config: paths.configFile, data: paths.dataDirectory)
+        if let note { print("visualizer corpus: \(note)") }
+        return fences
+    }
+
+    /// The fences from the config file at `config`, Caches and the repository. With neither
+    /// the config nor the app's `data` folder there, the app has never run on this Mac, so it
+    /// watches no folder and has no sync folder: only Caches and the repository, and
+    /// `neverRan` as the note. A config missing beside the app's data, or one that can't be
+    /// looked at, fails: the app may watch folders this check can't see.
+    static func fences(config: URL, data: URL) throws -> (fences: [Fence], note: String?) {
+        guard try exists(config) else {
+            guard try !exists(data) else {
+                throw CorpusError.badConfig(
+                    "none at \(config.path), but the app's data is at \(data.path)")
+            }
+            return (
+                try [cachesFence(), Fence(path: CorpusPaths.repository.path, role: "repository")],
+                neverRan
+            )
         }
+        return (try fences(config: config), nil)
+    }
+
+    /// Whether anything, a dangling link included, is at `url`; a failure other than "no such
+    /// file" throws.
+    private static func exists(_ url: URL) throws -> Bool {
+        var info = stat()
+        guard lstat(url.path, &info) != 0 else { return true }
+        guard errno == ENOENT else { throw CorpusError.unreadable(url.path) }
+        return false
+    }
+
+    /// The fences from the config file at `config`, Caches and the repository.
+    static func fences(config: URL) throws -> [Fence] {
         let object: Any
         do {
             object = try JSONSerialization.jsonObject(
