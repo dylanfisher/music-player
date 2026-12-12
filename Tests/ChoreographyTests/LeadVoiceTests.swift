@@ -324,6 +324,31 @@ import Testing
         #expect(Self.gap(half.hue, full.hue) > 0.01, "\(half.hue) against \(full.hue)")
     }
 
+    /// The direction carries the hue's free share, and the band it gives the renderer acts by
+    /// it: while the melody owns the hue the swing is all but gone, and at a Lead voice of 0 it
+    /// is the band to the bit. Fails if the director leaves the share out (`direction.hueFree =
+    /// hueLead.free` dropped in `Director.step`).
+    @Test func theHuesSwingActsByItsFreeShare() {
+        func play(_ strength: Double) -> (direction: Direction, free: Float) {
+            var director = Director(seed: 3)
+            director.startTrack(nil, seed: 3)
+            var base = TuningValues()
+            base[.leadVoice] = strength
+            var last = Direction(base: base)
+            Self.play(
+                &director, to: 8, base: base, heard: { Self.sung($0) },
+                each: { _, direction, _ in last = direction })
+            return (last, director.hueLead.free)
+        }
+        let led = play(1)
+        #expect(led.free < 0.1, "\(led.free)")
+        #expect(led.direction.hueFree == led.free)
+        #expect(led.direction.value(of: .hueBand) == led.direction.hueBand * led.free)
+        let none = play(0).direction
+        #expect(none.hueFree == 1)
+        #expect(none.value(of: .hueBand) == none.hueBand)
+    }
+
     /// When the melody fades the key takes the hue mid-section, and the hue glides from the
     /// melody's note's to the key's, the cast's home hue of the key heard, with no step larger
     /// than the glide allows. Fails if the hue shown for the lead jumps to the new lead's

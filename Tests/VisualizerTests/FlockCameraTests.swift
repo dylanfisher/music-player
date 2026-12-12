@@ -117,6 +117,33 @@ import simd
         #expect(high.x - low.x > 0.2 && high.y - low.y > 0.1, "high \(high), low \(low)")
     }
 
+    /// The hue's lead holds the renderer's swing (99u2): with a melody leading the hue, the
+    /// hue the tone pass reads swings around the base hue by the band times the hue's free
+    /// share, nearly 0, not by the whole band. Fails if the band reaches the renderer unscaled
+    /// (`hueBand * hueFree` made `hueBand` in `Direction.value(of:)`).
+    @Test func theHuesLeadHoldsTheSwing() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        var u = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: 1.0 / 30, headroom: 1, width: 160, height: 90)
+        for index in 1...(8 * 30) {
+            var features = DirectorTests.hard(Double(index) / 30)
+            features.melody = MelodyReading(key: 64, confidence: 0.9)
+            // The last frame at the top of the swing's wave, where the whole band shows.
+            if index == 8 * 30 { renderer.huePhase = 0.25 }
+            u = renderer.makeUniforms(features, dt: 1.0 / 30, headroom: 1, width: 160, height: 90)
+        }
+        let direction = try #require(renderer.direction)
+        #expect(renderer.director.leadVoice.lead(of: .hue) == .melody)
+        #expect(direction.hueFree < 0.1, "free \(direction.hueFree)")
+        let wave = sin(2 * .pi * renderer.huePhase)
+        let swung = direction.baseHue + direction.hueBand * direction.hueFree * wave
+        let whole = direction.baseHue + direction.hueBand * wave
+        #expect(abs(u.stir.z - swung) < 1e-5, "\(u.stir.z) against \(swung)")
+        // The band the director paces in at a track's start is small, but far over the
+        // uniform's tolerance.
+        #expect(abs(whole - swung) > 1e-3, "the whole band's swing \(whole) is \(swung)'s")
+    }
+
     /// A view from inside the flock, which the drift's aim doesn't move, turns to a lead's
     /// aim by `FormBody.insideLook` of it, and not at all with no lead. Fails without the
     /// lead's share (`shownBody.held * FormBody.insideLook` dropped in `makeUniforms`).

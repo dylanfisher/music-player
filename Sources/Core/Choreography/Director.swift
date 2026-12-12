@@ -930,6 +930,7 @@ package struct Director {
         direction.glints = piano.step(features, dt: dt, amount: base.float(.pianoNotes))
         stepLeads(features, direction, entered: planned.entered != nil, began: began, dt: dt)
         direction.baseHue = leadHue(direction, base: base, dt: dt)
+        direction.hueFree = hueLead.free
         direction.spin = spin.value
         direction.flow = flow.value
         let sleepFrame = sleep.step(isIdle: isIdle, dt: dt)

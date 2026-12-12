@@ -28,6 +28,9 @@ package struct Direction: Equatable {
     /// 0 up to 1, around the wheel.
     package var baseHue: Float
     package var hueBand: Float
+    /// The hue's free share, `HueLead.free`: the renderer's swing of the hue by the band acts
+    /// by it, so a hue a lead owns holds and the swing comes back as the lead lets go.
+    var hueFree: Float = 1
     package var hueStep: Float
     package var saturation: Float
     package var whiteHot: Float
@@ -174,7 +177,7 @@ package struct Direction: Equatable {
         case .fieldOfView: fieldOfView
         case .orbitSpeed: orbitSpeed
         case .baseHue: baseHue
-        case .hueBand: hueBand
+        case .hueBand: hueBand * hueFree
         case .hueStep: hueStep
         case .saturation: saturation
         case .whiteHot: whiteHot
