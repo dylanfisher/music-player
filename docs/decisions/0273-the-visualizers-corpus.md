@@ -49,6 +49,17 @@ Their features took 1,136 s of cores, 5.3 min side by side; their baseline was r
 An eighth, Excision's one-file 92-minute Shambhala 2009 mix, was copied but held out of the
 manifest by the orchestrator; its copy stays in the folder, unread by any run.
 
+**Amended 2026-12-11: a second copy on `mbp2021`.** Music Understanding (99v0c2, ADR 0274)
+needs macOS 27, which only `mbp2021` runs. The owner, on 2026-12-11: "allow mbp2021 access to
+the same files as mbp2026 (isn't the corpus files enough?) otherwise pull a few of the relevant
+files from the nas." So the manifest's copies, and nothing else of the folder (not its
+`features/`, not the held-out mix), were copied with `rsync -a` from this Mac's corpus folder to
+the same path on `mbp2021`, `~/Library/Application Support/MusicPlayerDev/visualizer-corpus/`,
+outside every watched folder there and outside the owner's checkout; nothing was read from the
+NAS or the library. Runs there read them only, through `scripts/remote`, and bring back only
+results. The app has no config on `mbp2021`, so the folder check there finds no watched or sync
+folder and says so; Caches and the checkout's copy are still fenced.
+
 **A missing track fails the run** with its id and path. Nothing is skipped with a note.
 
 AGENTS.md's boundary names the copy: it reads the library, as the Discogs survey's runs do, and

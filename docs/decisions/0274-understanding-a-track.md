@@ -525,6 +525,94 @@ and for applause, and, on these tracks, to read no voice on instrumental music; 
 enough to name layers in electronic music, where it gives one label for everything, nor to
 find the whole of a sung voice under a dense rock mix.
 
+### 99v0c2: Music Understanding, measured
+
+**Amended 2026-12-11.** The measure step of 99v0c2. On macOS 27 the understanding run also
+runs `MusicUnderstandingSession(asset:).analyze()`, every analysis, over each copy, and writes
+beside the labels `music-understanding.json` (its `SessionResult` as it encodes it, infinities
+as strings: silence's momentary loudness is minus infinity), `music-run.json` (wall and CPU
+seconds, the Mac and system) and `music-summary.txt`. `MusicReading` reads that JSON on any
+macOS; an analysis with no result is named, not failed (the key on 06 and 30). Its results are
+compared with the deep map on this Mac, in a section of `understanding.md` that replaces only
+itself, and the sheet draws four rows under the sound labels: its beats and bars, its sections
+with segment and phrase ticks, its keys, and drum, bass and vocal activity in lanes. Pace,
+loudness and the `other` instrument are stored and summed up, not drawn. The runs were on
+`mbp2021` (MacBookPro18,2, M1 Max, macOS 27.2), between the performance lane's rounds, at
+`nice -n 10`, with the corpus copies the owner allowed there (ADR 0273).
+
+**From the SDK (Xcode 27.2).** macOS 27.0 and later; the SDK has the framework for Intel as well
+as Apple silicon. Nothing in its interface picks or names a compute unit. Every result is
+`Codable` (times as `CMTime`'s fields). A command-line process runs it with no app bundle and
+no entitlement. Its JSON has an undocumented `structurePredictions` too, unread.
+
+**Cost.** 354 s of wall clock for the 30 tracks, 239 minutes of music: 1.48 s a minute, 0.9 to
+1.9 s a minute for all but the 48-minute track (2.6), 2 to 18 s a track. CPU time is 134% of
+the wall clock. A `sample` of 15 minutes of generated clicks puts its busiest thread in Core ML
+waiting on Neural Engine requests (`AneInferenceOperation`, `_ANEClient`) and the rest in its
+own code and Core ML on the CPU, with 2 samples in `MetalPerformanceShadersGraph`: the Neural
+Engine and CPU, the GPU barely. About seven times SoundAnalysis's cost a minute, on a slower
+Mac. The first run on a Mac took 12 s for 8 s of audio, compiling its models; after that 0.7 s.
+
+**Rhythm.** It finds a grid on all 30 tracks; the deep map has bars on 17, and on none where it
+has none. Where both have one, the tempo agrees or is its half on 16 of 17: half on drum and
+bass (18, 23, 27, 28), where the deep map's grid runs at the double; 10 is 113.2 against 120.0.
+Its beats fall within 70 ms of the deep map's on 98 to 100% on 06, 09, 13, 18, 22, 23, 24, 25,
+27, 28 and 30, its median a few ms early (−1 to −12 ms). On 08 and 17 only 17 and 18% do, the
+median lag +255 and +222 ms, about half a beat: one of the two is on the off-beat. On 01 (54%),
+26 (68%) and 10 (77%) part of the track agrees. Its bars start on the deep map's downbeat on
+06, 09, 13, 14, 18, 22, 24, 27, 28 and 30 (98 to 100%), on another beat of the bar on 01 (the
+second), 10, 26 (the fourth) and 23 (the second, at its half tempo), and on 25 60% and 17 39%.
+Which is right on those is for the sheets and the owner. Where the deep map has no bars
+(classical 07 and 31, jazz 15 and 19, rock 11, 12, 16, 20 and 21, ambient 02, 03, 04 and solo
+piano 05) its tempos are unchecked here: on 12 its 116.4 BPM, and on 21 its 106.6, are near
+the tempos those songs are usually given, and on 04 its 53.6 is a guess about a beatless track.
+
+**Boundaries.** It places two to three times the deep map's sections (19 a track against 7,
+57 on 26), and about half the deep map's boundaries (120 of 218) have one of its within a bar.
+Against the owner's marks, read as ideas: on the six tracks with marks, its boundaries have
+more marks within a bar than the deep map's (01 17 of 29 against 8; 06 15 of 55 against 5;
+22 24 of 49 against 9; 27 16 of 59 against 9; 30 19 of 49 against 7; 31 35 of 163 against
+15), but it also covers more of the track: by chance a mark would fall that near its
+boundaries 12 to 25% of the time and the deep map's 5 to 14%. Over chance, its share is 2 to
+2.8 times on 01, 06, 22 and 30 and the deep map's 1.8 to 3.9; on 27 its is 1.7 and the deep
+map's near chance; on the Beethoven presto (31) both are at chance.
+Per boundary, it reads no better than the deep map; it reaches more of the marks by placing
+more boundaries.
+
+**The voice**, sorted by what is known of each track, not by its figures: its vocal ranges'
+share of seconds, `SoundAnalysis`'s voice share, and of the seconds `SoundAnalysis` hears a
+voice, the share inside its vocal ranges.
+
+| group | tracks: vocal, SA voice, SA's seconds inside |
+|---|---|
+| (a) a sung, rapped or spoken voice | 09 94%, 95%, 99%; 13 92%, 93%, 96%; 14 77%, 75%, 95%; 24 66%, 52%, 95%; 12 65%, 21%, 98%; 16 58%, 58%, 88%; 20 54%, 24%, 96%; 18 43%, 40%, 87%; 11 42%, 21%, 79%; 21 25%, 27%, 83% |
+| (b) instrumental | 01, 05, 07, 08, 26, 31 0%; 15 and 19 (jazz, horns) 2% |
+| (c) vocal samples or chops, or not known | 22 80%; 17 5%; 28 4%; 30 1%; 02, 03, 04, 06, 10, 23, 25, 27 0% |
+
+On the rock tracks where SoundAnalysis found a fifth of the voice, it finds two to three times
+as much: Black Dog (11) 42% against 21%, Teen Spirit (12) 65% against 21%, Happiest Days (20)
+54% against 24%, and it holds nearly all the seconds SoundAnalysis heard. On the eight
+instrumental tracks it reads 0 to 2%. It reads a voice in 80% of Burial's track (22), whose
+vocal is chopped samples. Eight instrumental tracks are still few, and nothing here says its extra seconds on the
+rock tracks are all voice; the sheets show where they are.
+
+**Instruments as layers.** Drums: none on the quartets (07, 31), the ambient tracks (03) and the
+solo piano (05); 50 to 99% on the rock, hip-hop, jazz and dance tracks; 100% on Göttsching
+(08), whose drum machine runs through. Bass: 96% on So What (15), the double bass, none on the
+quartets. On the one sheet looked at closely (12) the vocal lane runs in stretches whose gaps
+fall near section changes; a listener should check them. As a first per-bar layer of drums,
+bass and voice the shares look usable; their timing within a bar is not measured here.
+
+**Key.** None on 06 and 30, drum and bass. It agrees with the deep map's F minor on Teen
+Spirit; it was not compared across the corpus.
+
+**For the adopt step**, in this order: its vocal activity as the map's voice layer (the
+largest gain, and nothing in the deep map gives it); its drum and bass activity as layers; its
+beats and bars where the deep map has none (13 tracks: rock, jazz, classical, ambient), with
+the tempo octave and the downbeat left to the deep map where both have bars, and the half-beat
+disagreements (08, 17) and the shifted downbeats (01, 10, 23, 26) settled on the sheets first.
+Its boundaries only as candidates for the deep map's, not in their place.
+
 ## Alternatives considered
 
 - **Drawing the sheet on the GPU** with the renders. It needs no GPU, and drawing with Core
