@@ -29,6 +29,18 @@ import Testing
     /// A change of hue counted, in turns: 30 degrees.
     static let change: Float = 30.0 / 360
 
+    /// How far a palette's colors come from the base hue: all of them (the orbs' hues, two or
+    /// three hues set from it), a few particles in it and the rest gray or dark, or none (a
+    /// ramp by speed, a hue by heading, blue and orange by speed and crowding).
+    static func governed(_ palette: Palette) -> Int {
+        switch palette {
+        case .director, .hues, .duotone, .complement, .triad: 0
+        case .mono, .tracer, .melody: 1
+        case .ember, .heading, .shadows: 2
+        }
+    }
+    static let governance = ["all from the base hue", "a few in it", "none from it"]
+
     /// One run's hue figures.
     struct Figures {
         /// The hue's circular standard deviation, in degrees.
@@ -110,12 +122,16 @@ import Testing
             "|---|---|---|---|---|",
         ]
         var momentLines: [String] = []
+        var governLines: [String] = []
+        var renderLines: [String] = []
         for id in Self.tracks {
             let track = try #require(manifest.tracks.first { $0.id.hasPrefix(id) })
             let loaded = try CorpusRenderTests.load(track, hash: hash)
             let cache = loaded.cache
             var figures: [Figures] = []
             var leads: [String] = []
+            var runs: [[Float]] = []
+            var governed = [Double](repeating: 0, count: 3)
             for value in [0, strength] {
                 var base = TuningValues()
                 base[.leadVoice] = value
@@ -125,20 +141,46 @@ import Testing
                     framesPerSecond: CorpusRun.framesPerSecond, base: base,
                     observe: { _, direction, trace in
                         hues.append(direction.baseHue)
-                        if value != 0 { leads.append(trace.leads.lead(of: .hue)?.label ?? "none") }
+                        guard value != 0 else { return }
+                        leads.append(trace.leads.lead(of: .hue)?.label ?? "none")
+                        let look = direction.look
+                        let share = Double(look.paletteShare)
+                        governed[Self.governed(look.palette)] += share
+                        governed[Self.governed(look.fromPalette)] += 1 - share
                     },
                     features: { frame in
                         frame <= cache.features.count ? cache.features[frame - 1] : nil
                     })
                 figures.append(Self.figures(hues, seconds: run.seconds))
+                runs.append(hues)
             }
             readme.append(
                 String(
                     format: "| %@ | %.1f° | %.1f° | %.1f | %.1f |", track.id, figures[0].spread,
                     figures[1].spread, figures[0].changes, figures[1].changes))
-            let moments = Self.moments(leads, fps: CorpusRun.framesPerSecond)
-            for value in [0, strength] {
-                rows.append(try Self.stills(of: id, loaded, at: moments, strength: value))
+            var moments = Self.moments(leads, fps: CorpusRun.framesPerSecond)
+            // The piano's hue two seconds on, to see how far a few notes move it.
+            if id == "05", moments.count > 2 { moments.insert(moments[2] + 2, at: 3) }
+            let total = governed.reduce(0, +)
+            governLines.append(
+                "- \(track.id): "
+                    + zip(Self.governance, governed).map {
+                        String(format: "%@ %.0f%%", $0, 100 * $1 / max(total, 1))
+                    }.joined(separator: ", "))
+            for (index, value) in [0, strength].enumerated() {
+                let (stills, hues) = try Self.stills(of: id, loaded, at: moments, strength: value)
+                rows.append(stills)
+                // The director alone over the stretch the render played.
+                let seconds = Double(hues.count) / CorpusFull.framesPerSecond
+                let alone = Array(runs[index].prefix(Int(seconds * CorpusRun.framesPerSecond)))
+                let rendered = Self.figures(hues, seconds: seconds)
+                let own = Self.figures(alone, seconds: seconds)
+                renderLines.append(
+                    String(
+                        format: "- %@ at %.0f, first %.0f s: alone %.1f° %.1f/min, "
+                            + "rendering %.1f° %.1f/min",
+                        track.id, value, seconds, own.spread, own.changes, rendered.spread,
+                        rendered.changes))
             }
             momentLines.append(
                 "- \(track.id): "
@@ -147,6 +189,18 @@ import Testing
         }
         readme += ["", "Moments (time, the hue's lead there, the base hue in degrees after):"]
         readme += momentLines
+        readme += [
+            "",
+            "The palettes shown at the default, weighted by their blend: how much of the "
+                + "particles' color comes from the base hue:",
+        ]
+        readme += governLines
+        readme += [
+            "",
+            "The base hue's figures over the stretch each render played, the director "
+                + "alone against the render's own director:",
+        ]
+        readme += renderLines
         try (readme.joined(separator: "\n") + "\n").write(
             to: folder.appendingPathComponent("README.md", isDirectory: false), atomically: true,
             encoding: .utf8)
@@ -156,10 +210,11 @@ import Testing
             to: folder.appendingPathComponent("sheet.png", isDirectory: false))
     }
 
-    /// The stills of `loaded` at `moments`, in seconds, at a Lead voice of `strength`.
+    /// The stills of `loaded` at `moments`, in seconds, at a Lead voice of `strength`, and the
+    /// render's director's base hue at each frame it played.
     static func stills(
         of id: String, _ loaded: CorpusRun.Loaded, at moments: [Double], strength: Double
-    ) throws -> [DropStills.Still] {
+    ) throws -> ([DropStills.Still], [Float]) {
         let fps = CorpusFull.framesPerSecond
         let render = try CorpusRender(
             particles: CorpusFull.particles, track: loaded.identity, seed: loaded.seed,
@@ -167,6 +222,7 @@ import Testing
         render.renderer.tuning[.leadVoice] = strength
         let frames = Set(moments.map { Int(($0 * fps).rounded()) })
         var made: [DropStills.Still] = []
+        var hues: [Float] = []
         _ = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: fps),
             framesPerSecond: fps, last: frames.max()! + 1, draws: { frames.contains($0) },
@@ -184,7 +240,10 @@ import Testing
                     DropStills.Still(
                         label: label,
                         image: try StillImage.scaled(image, longEdge: DropStills.edge)))
+            },
+            onStep: { _, _ in
+                if let direction = render.renderer.direction { hues.append(direction.baseHue) }
             })
-        return made
+        return (made, hues)
     }
 }
