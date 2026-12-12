@@ -101,7 +101,7 @@ private func songMapRun(_ fixture: AnalysisFixture, latency: FileLatency? = nil)
     _ = try Data(contentsOf: url)
     return try withScratchDirectory("song-map") { directory in
         let store = SongMapStore(directory: directory)
-        let mapper = SongMapper(store: store, latency: latency)
+        let mapper = SongMapper(store: store, latency: latency, readers: .none)
         let before = try footprintMB()
         let peak = PeakFootprint()
         var map: SongMap?

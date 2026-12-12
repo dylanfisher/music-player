@@ -1,26 +1,39 @@
 import Accelerate
 import Foundation
 import HALOutput
+import Log
 import Metadata
+
+private let logger = moduleLogger()
 
 /// Maps songs behind their cache (ADR 0249): the map of a file, from `SongMapStore` when it
 /// holds one for the file as its size and modification time describe it, or else read from
 /// the file once, which it only reads, on a task of its own at utility priority, cancelled with
-/// the task that awaits it.
+/// the task that awaits it. The system frameworks read the file's sound layers (ADR 0279) on
+/// a task of their own beside that read.
 public final class SongMapper: Sendable {
     private let store: SongMapStore
     private let latency: FileLatency?
+    private let readers: LayerReaders
+
+    /// A mapper whose layers come from this Mac's frameworks.
+    public convenience init(store: SongMapStore) {
+        self.init(store: store, readers: .system)
+    }
 
     /// `latency` makes every read wait as on a network volume, for benchmarks.
-    public init(store: SongMapStore, latency: FileLatency? = nil) {
+    package init(store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders) {
         self.store = store
         self.latency = latency
+        self.readers = readers
     }
 
     /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
     /// in the store. `first` hears the map without its deep map as soon as it is made, before
-    /// the deep map (ADR 0274), or a stored map whole. Throws what reading the file throws;
-    /// nothing is stored then.
+    /// the deep map (ADR 0274), then the map with its deep map before its sound layers, which
+    /// can take longer (ADR 0279), or a stored map whole once. Throws what reading the file
+    /// throws; nothing is stored then. A reader of the layers that fails is logged and the map
+    /// returned without its layers, not stored, so the next ask reads the file again.
     public func map(
         of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
         first: @escaping @Sendable (SongMap) -> Void = { _ in }
@@ -32,12 +45,23 @@ public final class SongMapper: Sendable {
             return kept
         }
         let latency = latency
-        let map = try await offMain {
-            try mapFile(
-                at: URL(fileURLWithPath: path, isDirectory: false), latency: latency,
-                progress: progress, first: first)
+        let file = URL(fileURLWithPath: path, isDirectory: false)
+        async let reading = readers.read(file)
+        var map = try await offMain {
+            try mapFile(at: file, latency: latency, progress: progress, first: first)
         }
-        await offMain { self.store.store(map, path: path, stamp: stamp) }
+        first(map)
+        do {
+            let layers = try await reading
+            let durationSeconds = map.durationSeconds
+            map.layers = try await offMain { try layers.layers(durationSeconds: durationSeconds) }
+        } catch let cancelled as CancellationError {
+            throw cancelled
+        } catch {
+            logger.error("couldn't read the sound layers of \(path): \(error)")
+            return map
+        }
+        await offMain { [map] in self.store.store(map, path: path, stamp: stamp) }
         return map
     }
 }

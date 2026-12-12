@@ -1,0 +1,146 @@
+import Foundation
+import Testing
+
+@testable import Analysis
+@testable import Fixtures
+
+/// The map's voice, drums and bass (ADR 0279): which reader gives them, how each reading
+/// becomes a layer, and that a layer no reader gives stays absent. Written numbers stand in for
+/// the frameworks.
+struct SoundLayersTests {
+    /// Windows of 3 s a second apart over `seconds`, each voice label `voice(start)` and the
+    /// rest of the voice labels 0.
+    static func voiceWindows(_ seconds: Int, _ voice: (Int) -> Double) -> [SoundLabels.Window] {
+        (0..<(seconds - 2)).map { start in
+            var scores = Dictionary(uniqueKeysWithValues: SoundLabels.voice.map { ($0, 0.0) })
+            scores["rapping"] = voice(start)
+            return SoundLabels.Window(startSeconds: Double(start), seconds: 3, scores: scores)
+        }
+    }
+
+    /// A time as Music Understanding encodes it, at 44.1 kHz.
+    static func time(_ seconds: Double) -> [String: Any] {
+        ["epoch": 0, "flags": 1, "timescale": 44_100, "value": Int(seconds * 44_100)]
+    }
+
+    /// Music Understanding's JSON for instrument activity alone: drums 0.125, 0.25 and 0.375
+    /// in the first second and none after, present 0.5 to 2 s and again from 1.5 to past the end;
+    /// vocal named with no ranges and 0 activity; no bass.
+    static let instrumentsJSON: Data = {
+        func sample(_ seconds: Double, _ value: Double) -> [String: Any] {
+            ["time": time(seconds), "value": value]
+        }
+        func range(_ start: Double, _ end: Double) -> [String: Any] {
+            ["start": time(start), "duration": time(end - start)]
+        }
+        let json: [String: Any] = [
+            "instrumentActivity": [
+                "activity": [
+                    "drum": [sample(0, 0.125), sample(0.05, 0.25), sample(0.1, 0.375)],
+                    "vocal": [sample(0, 0)],
+                ],
+                "ranges": ["drum": [range(1.5, 9), range(0.5, 2)], "vocal": []],
+            ]
+        ]
+        return try! JSONSerialization.data(withJSONObject: json)
+    }()
+
+    /// A file the stand-ins never open.
+    static let file = URL(fileURLWithPath: "/nowhere/track.wav", isDirectory: false)
+
+    /// Music Understanding, where the system has it, gives all three parts and SoundAnalysis
+    /// isn't asked; without it SoundAnalysis gives the voice alone; with neither every layer is
+    /// absent. `system` has Music Understanding only from macOS 27.
+    @Test func theReaderIsTheFirstTheSystemHas() async throws {
+        let asked = Asked()
+        let voice: @Sendable (URL) throws -> [SoundLabels.Window] = { _ in
+            asked.ask()
+            return Self.voiceWindows(6) { _ in 0.8 }
+        }
+        let both = LayerReaders(instruments: { _ in Self.instrumentsJSON }, voice: voice)
+        let understood = try await both.read(Self.file).layers(durationSeconds: 4)
+        #expect(understood.drums?.reader == .musicUnderstanding)
+        #expect(understood.voice?.reader == .musicUnderstanding)
+        #expect(asked.count == 0)
+
+        let older = LayerReaders(instruments: nil, voice: voice)
+        let heard = try await older.read(Self.file).layers(durationSeconds: 4)
+        #expect(heard.voice?.reader == .soundAnalysis)
+        #expect(asked.count == 1)
+
+        #expect(try await LayerReaders.none.read(Self.file).layers(durationSeconds: 4) == .init())
+        var newer = false
+        if #available(macOS 27, *) { newer = true }
+        #expect((LayerReaders.system.instruments != nil) == newer)
+        #expect(LayerReaders.system.voice != nil)
+    }
+
+    /// Music Understanding's activity is a mean each second, the nearest value where a second
+    /// has none; its ranges are joined and cut at the track's end; an instrument it doesn't
+    /// name is absent, and one it names with nothing present is a layer of silence.
+    @Test func musicUnderstandingsActivityBecomesLayers() throws {
+        let layers = try LayerReaders.Reading.instruments(Self.instrumentsJSON)
+            .layers(durationSeconds: 3.5)
+        let drums = try #require(layers.drums)
+        #expect(drums.strength.count == 4)
+        #expect(drums.strength(at: 0.5) == Float(SoundLabels.code(0.25)) / 255)
+        #expect(drums.strength(at: 3.2) == Float(SoundLabels.code(0.375)) / 255)
+        #expect(drums.present == [.init(startSeconds: 0.5, endSeconds: 3.5)])
+        #expect(!drums.isPresent(at: 0.4) && drums.isPresent(at: 3.4))
+        #expect(layers.bass == nil)
+        let voice = try #require(layers.voice)
+        #expect(voice.present.isEmpty && voice.strength(at: 1) == 0)
+    }
+
+    /// SoundAnalysis's voice: each second the strongest voice label of the window centered
+    /// nearest it, present from `SoundLabels.heardScore`. An instrumental track is a voice
+    /// layer of silence, not an absent one; drums and bass are absent, not silent.
+    @Test func anAbsentLayerIsNotSilence() throws {
+        let sung = try SoundLayers(
+            voiceWindows: Self.voiceWindows(8) { $0 >= 3 ? 0.9 : 0.1 }, durationSeconds: 7.5)
+        let voice = try #require(sung.voice)
+        // Window n spans n to n + 3 s, centered on second n + 1.
+        #expect(
+            (0..<8).map { voice.isPresent(at: Double($0) + 0.25) } == [
+                false, false, false, false, true, true, true, true,
+            ])
+        #expect(voice.present == [.init(startSeconds: 4, endSeconds: 7.5)])
+        #expect(sung.drums == nil && sung.bass == nil)
+
+        let instrumental = try SoundLayers(
+            voiceWindows: Self.voiceWindows(8) { _ in 0 }, durationSeconds: 7.5)
+        let silent = try #require(instrumental.voice)
+        #expect(silent.present.isEmpty && silent.strength(at: 2) == 0)
+        let decoded = try PropertyListDecoder().decode(
+            SoundLayers.self, from: PropertyListEncoder().encode(instrumental))
+        #expect(decoded == instrumental)
+        #expect(decoded.voice != nil && decoded.drums == nil && decoded.bass == nil)
+    }
+
+    /// SoundAnalysis, which every macOS the app runs on has, reads the voice of 5 s of a
+    /// generated groove in a temporary folder. No real music is read; the run isn't timed.
+    @Test func soundAnalysisReadsAGeneratedTrack() throws {
+        let folder = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sound-layers-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("groove.wav", isDirectory: false)
+        var audio = SongAudio(seconds: 5)
+        audio.groove(bars: 0..<2, bpm: 120, kick: 0.5, hat: 0.1)
+        try audio.writeWAV(to: file)
+        let voice = try #require(LayerReaders.system.voice)
+        let windows = try voice(file)
+        #expect(windows.allSatisfy { Set($0.scores.keys) == Set(SoundLabels.voice) })
+        let layers = try SoundLayers(voiceWindows: windows, durationSeconds: 5)
+        #expect(layers.voice?.strength.count == 5)
+    }
+}
+
+/// Counts the asks of a stand-in reader, from any thread.
+private final class Asked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asks = 0
+
+    func ask() { lock.withLock { asks += 1 } }
+    var count: Int { lock.withLock { asks } }
+}

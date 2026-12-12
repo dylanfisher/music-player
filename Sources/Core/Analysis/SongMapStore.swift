@@ -7,7 +7,8 @@ private let logger = moduleLogger()
 
 /// Song maps kept on disk between launches, beside the spectrograms (ADR 0249), so a track
 /// played before is mapped once: about 24 kB for ten minutes, and as much again for its deep
-/// map (ADR 0274), which a stored map always has. A cache, not app state: a file
+/// map (ADR 0274), which a stored map always has, as it has its sound layers (ADR 0279), under
+/// 2 kB. A cache, not app state: a file
 /// that can't be read or written is logged and the song mapped again. Least recently used goes
 /// first once it holds more than `capacityBytes`. Safe to use from any thread.
 public final class SongMapStore: Sendable {
@@ -16,7 +17,7 @@ public final class SongMapStore: Sendable {
     /// The revision of the analysis that makes the maps. Bump it whenever a change to the
     /// analysis changes a map's values: it is part of every key, so maps made by an older
     /// revision are never found and age out under the trim.
-    static let analysisRevision = 1
+    static let analysisRevision = 2
     /// Bytes written between trims.
     static let trimEveryBytes = capacityBytes / 10
 
@@ -47,6 +48,10 @@ public final class SongMapStore: Sendable {
                 folder.discard(key, because: "has no deep map")
                 return nil
             }
+            guard map.layers != nil else {
+                folder.discard(key, because: "has no sound layers")
+                return nil
+            }
             return map
         } catch {
             folder.discard(key, because: "doesn't decode (\(error))")
@@ -57,6 +62,7 @@ public final class SongMapStore: Sendable {
     /// Stores `map`, made from `path` as `stamp` describes the file.
     func store(_ map: SongMap, path: String, stamp: FileStamp) {
         precondition(map.deep != nil, "a stored map has its deep map")
+        precondition(map.layers != nil, "a stored map has its sound layers")
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         do {

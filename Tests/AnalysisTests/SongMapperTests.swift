@@ -12,7 +12,10 @@ private struct Scratch {
     let store: SongMapStore
     let mapper: SongMapper
 
-    init(_ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil) throws {
+    init(
+        _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil,
+        readers: LayerReaders = .none
+    ) throws {
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("song-mapper-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -20,7 +23,7 @@ private struct Scratch {
         try audio.writeWAV(to: file, factor: factor)
         store = SongMapStore(
             directory: directory.appendingPathComponent("SongMaps", isDirectory: true))
-        mapper = SongMapper(store: store, latency: latency)
+        mapper = SongMapper(store: store, latency: latency, readers: readers)
     }
 
     func storedFiles() -> [String] {
@@ -58,13 +61,14 @@ private func clicks(bpm: Double, seconds: Double) -> SongAudio {
     #expect(second.values == [1])
 }
 
-/// What `first` was handed. `handed` is guarded by `lock`.
+/// What `first` was handed, in order. `handed` is guarded by `lock`.
 private final class Handed: @unchecked Sendable {
     private let lock = NSLock()
-    private var handed: SongMap?
+    private var handed: [SongMap] = []
 
-    func hand(_ map: SongMap) { lock.withLock { handed = map } }
-    var map: SongMap? { lock.withLock { handed } }
+    func hand(_ map: SongMap) { lock.withLock { handed.append(map) } }
+    var maps: [SongMap] { lock.withLock { handed } }
+    var map: SongMap? { maps.last }
 }
 
 /// A map from the store goes to `first` whole, its deep map with it, as no part of it is
@@ -77,6 +81,33 @@ private final class Handed: @unchecked Sendable {
     #expect(kept == mapped)
     #expect(handed.map == mapped)
     #expect(handed.map?.deep != nil)
+}
+
+/// The voice layer is read beside the map and stored with it. `first` hears the map's first
+/// part, then the map with its deep map before its layers (ADR 0279).
+@Test func theLayersAreReadBesideTheMapAndStored() async throws {
+    let readers = LayerReaders(
+        instruments: nil, voice: { _ in SoundLayersTests.voiceWindows(8) { _ in 0.9 } })
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: readers)
+    let handed = Handed()
+    let mapped = try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
+    #expect(mapped.layers?.voice?.reader == .soundAnalysis)
+    #expect(mapped.layers?.voice?.isPresent(at: 3) == true)
+    #expect(handed.maps.map { $0.deep != nil } == [false, true])
+    #expect(handed.maps.allSatisfy { $0.layers == nil })
+    #expect(scratch.storedFiles().count == 1)
+}
+
+/// A reader that fails leaves the map whole without its layers, and stores nothing, so the
+/// next ask reads the file again.
+@Test func aFailedReaderStoresNothing() async throws {
+    let readers = LayerReaders(
+        instruments: { _ in throw SoundReadingError.musicUnderstanding("written to fail") },
+        voice: nil)
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: readers)
+    let mapped = try await scratch.mapper.map(of: scratch.file.path)
+    #expect(mapped.deep != nil && mapped.layers == nil)
+    #expect(scratch.storedFiles().isEmpty)
 }
 
 /// A 88.2 kHz file is brought down to the tap's rate first, and keeps its tempo and beats.

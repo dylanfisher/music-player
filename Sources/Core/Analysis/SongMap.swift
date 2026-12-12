@@ -61,6 +61,15 @@ public struct SongMap: Sendable, Equatable, Codable {
     package var character: SongCharacter
     /// The deep map (ADR 0274); nil in a map handed on before it is made, never in a stored one.
     package var deep: DeepMap?
+    /// The voice, drums and bass (ADR 0279); nil in a map handed on before they are read, or
+    /// whose reader failed, never in a stored one.
+    var layers: SoundLayers? {
+        didSet {
+            precondition(
+                layers?.fits(durationSeconds: durationSeconds) ?? true,
+                "sound layers that fit their map")
+        }
+    }
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
@@ -141,7 +150,7 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
-        case character, deep
+        case character, deep, layers
     }
 
     public init(from decoder: any Decoder) throws {
@@ -170,6 +179,10 @@ public struct SongMap: Sendable, Equatable, Codable {
         deep = try container.decodeIfPresent(DeepMap.self, forKey: .deep)
         if let deep, !deep.fits(durationSeconds: durationSeconds) {
             throw invalidMap(decoder, "a deep map that doesn't fit its map")
+        }
+        layers = try container.decodeIfPresent(SoundLayers.self, forKey: .layers)
+        if let layers, !layers.fits(durationSeconds: durationSeconds) {
+            throw invalidMap(decoder, "sound layers that don't fit their map")
         }
         if let beats, beats.seconds(ofBeat: beats.count - 1) > durationSeconds {
             throw invalidMap(decoder, "beats past the end")
@@ -208,6 +221,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         try container.encode(peakStretches, forKey: .peakStretches)
         try container.encode(character, forKey: .character)
         try container.encodeIfPresent(deep, forKey: .deep)
+        try container.encodeIfPresent(layers, forKey: .layers)
     }
 }
 

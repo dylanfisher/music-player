@@ -12,11 +12,16 @@ private func scratchDirectory() throws -> URL {
     return directory
 }
 
-/// A small map: twenty seconds of a groove.
+/// A small map: twenty seconds of a groove, its voice heard by SoundAnalysis from 4 s, its
+/// drums and bass absent.
 private let groove: SongMap = {
     var audio = SongAudio(seconds: 20)
     audio.groove(bars: 0..<10, bpm: 128, kick: 0.5, hat: 0.1)
-    return audio.map
+    var map = audio.map
+    map.layers = try! SoundLayers(
+        voiceWindows: SoundLayersTests.voiceWindows(22) { $0 >= 3 ? 0.9 : 0.1 },
+        durationSeconds: map.durationSeconds)
+    return map
 }()
 
 private let stamp = FileStamp(sizeBytes: 1000, modifiedSeconds: 1_700_000_000)
@@ -26,6 +31,34 @@ private let stamp = FileStamp(sizeBytes: 1000, modifiedSeconds: 1_700_000_000)
     store.store(groove, path: "/music/a.flac", stamp: stamp)
     #expect(store.map(path: "/music/a.flac", stamp: stamp) == groove)
     #expect(store.map(path: "/music/b.flac", stamp: stamp) == nil)
+}
+
+/// The sound layers come back with the map, a layer no reader gave still absent (ADR 0279).
+@Test func theLayersComeBackWithTheMap() throws {
+    let store = SongMapStore(directory: try scratchDirectory())
+    store.store(groove, path: "/music/a.flac", stamp: stamp)
+    let layers = try #require(store.map(path: "/music/a.flac", stamp: stamp)?.layers)
+    #expect(layers == groove.layers)
+    #expect(layers.voice?.reader == .soundAnalysis)
+    #expect(layers.voice?.isPresent(at: 10) == true && layers.voice?.isPresent(at: 2) == false)
+    #expect(layers.drums == nil && layers.bass == nil)
+}
+
+/// A map of the revision before the layers, or one stored without them, is never read: the
+/// map is made again with them.
+@Test func aMapWithoutLayersIsMadeAgain() throws {
+    let directory = try scratchDirectory()
+    SongMapStore(directory: directory, capacityBytes: SongMapStore.capacityBytes, revision: 1)
+        .store(groove, path: "/music/a.flac", stamp: stamp)
+    let store = SongMapStore(directory: directory)
+    #expect(store.map(path: "/music/a.flac", stamp: stamp) == nil)
+    store.store(groove, path: "/music/a.flac", stamp: stamp)
+    var bare = groove
+    bare.layers = nil
+    let url = store.fileURL(path: "/music/a.flac", stamp: stamp)
+    try PropertyListEncoder().encode(bare).write(to: url)
+    #expect(store.map(path: "/music/a.flac", stamp: stamp) == nil)
+    #expect(!FileManager.default.fileExists(atPath: url.path))
 }
 
 @Test func aChangedStampFindsNoMap() throws {
