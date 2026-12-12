@@ -769,11 +769,15 @@ enum FlockShaders {
             acceleration += formationPull(p, pick, u);
             acceleration += hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
-            // particle's place in the shape, damped, so the flock settles into it.
+            // particle's place in the shape, damped, so the flock settles into it. A drop's
+            // snap, `u.macroAt.w`, stiffens it fourfold and damps it less, so the flock is in
+            // place inside a beat, past it and back.
             if (u.macro.x > 0.0) {
+                float stiffer = 1.0 + 3.0 * u.macroAt.w;
                 acceleration *= 1.0 - 0.85 * saturate(u.macro.x);
-                acceleration += u.macro.x * (macroStiffness * (macroTarget(stored.w, u) - p)
-                                             - macroDamping * v);
+                acceleration += u.macro.x * (macroStiffness * stiffer * (macroTarget(stored.w, u) - p)
+                                             - macroDamping * sqrt(stiffer)
+                                                 * (1.0 - 0.55 * u.macroAt.w) * v);
             }
             acceleration -= u.orbShape.w * p;
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
@@ -876,7 +880,7 @@ enum FlockShaders {
             }
             float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
             float floorSpeed = u.motion.z * speedFactor;
-            if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x;
+            if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top);
 
             float speed = length(v);

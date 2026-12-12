@@ -341,7 +341,8 @@ struct SwarmHarness {
         let harness = try SwarmHarness()
         var uniforms = harness.uniforms()
         let radius: Float = kind == .grid ? 0.8 : 0.3
-        uniforms.macro = SIMD4(1, Float(kind.rawValue), kind == .split ? 1 : 0, radius)
+        uniforms.macro = SIMD4(
+            1, Float(kind.rawValue), kind == .split || kind == .shatter ? 1 : 0, radius)
         uniforms.macroAt = SIMD4(3, 0, 0, 0)
         let count = 4000
         let targets = try harness.vectors(count, kernel: "probeMacro") { encoder, out in
@@ -379,6 +380,25 @@ struct SwarmHarness {
                     return "\(Int(index.x)),\(Int(index.y)),\(Int(index.z))"
                 })
             #expect(occupied.count == 27, "\(occupied.count) lattice points")
+        case .shatter:
+            // Thrown fully apart, three small clumps far from the center and from each other.
+            let near = targets.filter { simd_length($0) < 0.3 }.count
+            #expect(near == 0, "\(near) at the middle")
+            #expect(reach <= 0.85 + 0.32 * radius + 1e-4, "\(reach)")
+            let ways = Set(
+                targets.map {
+                    simd_normalize($0).z > 0.5 ? 1 : (simd_normalize($0).z < -0.5 ? -1 : 0)
+                })
+            #expect(ways.count == 3, "\(ways)")
+        case .bands:
+            // Upright, three bands through the ball, each a slab with black between them.
+            let heights = (0..<3).map { 1.15 * radius * 0.85 * ((Float($0) + 0.5) / 3 * 2 - 1) }
+            let held = targets.filter { target in
+                heights.contains { abs(target.y - $0) <= 1.15 * radius * 0.7 / 6 + 1e-4 }
+            }.count
+            #expect(held == count, "\(held) of \(count) in a band")
+            // A band's thickness reaches a little past the ball at its top and bottom.
+            #expect(reach <= 1.25 * radius, "\(reach)")
         }
     }
 

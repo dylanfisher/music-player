@@ -4,8 +4,9 @@ import Foundation
 /// moves, so a drop isn't always the takeover's zoom into a spread flock, which the owner saw
 /// as a field of pixels that lingered.
 package enum DropMove: String, CaseIterable {
-    /// The takeover's zoom into the spread flock, gone again within `DropMoves.zoomBeats`
-    /// onto a dense look (`DropMoves.dense`).
+    /// The flock snapped shut into a sphere that the camera closes in on, burst open on the
+    /// second beat into the takeover's field (`MacroEvents.zoomBeats`), gone again within
+    /// `DropMoves.zoomBeats` onto a dense look (`DropMoves.dense`).
     case zoom
     /// The flock pulled into a tight sphere over a beat, held two bars and let go, the new
     /// look's camera outside the flock and closing in with it (`MacroEvents.compress()`).
@@ -13,6 +14,24 @@ package enum DropMove: String, CaseIterable {
     /// A cut on the drop's frame to a dense look (`DropMoves.dense`), the camera outside the
     /// flock.
     case cut
+    /// The flock thrown into clumps that fly apart over half a beat, held apart to the beat
+    /// and slammed back together into one dense mass by the second, then let go a bar on, its
+    /// pull snapped so the clumps overshoot and ring (`MacroEvents.compress(_:variant:)`).
+    case shatter
+    /// The flock packed into a ball of bands whose count jumps on each beat, 2, 3, 5 and 8,
+    /// each jump snapping it into the new bands with an overshoot, held two bars.
+    case bands
+
+    /// The macro-event's shape that holds the flock through the move, nil for a move that
+    /// holds none.
+    var holds: MacroEvents.Kind? {
+        switch self {
+        case .compress, .zoom: .sphere
+        case .shatter: .shatter
+        case .bands: .bands
+        case .cut: nil
+        }
+    }
 }
 
 /// Picks each planned drop's move from a seeded stream of its own, so a restart with the same
@@ -28,7 +47,8 @@ struct DropMoves {
     static let dense: [Formation] = [.torusKnot, .cells, .shells]
     /// The zoom's weight beside the others', the rare move, and a lesser drop's beside a
     /// largest's; how much more a compression weighs out of a look spread this far, and how
-    /// much less a cut weighs out of a look already dense.
+    /// much less a cut weighs out of a look already dense. The shatter and the bands weigh 1,
+    /// as a cut out of a spread look does.
     static let zoomWeight: Float = 0.5
     static let lesserZoom: Float = 0.5
     static let spreadLook: Float = 0.5
@@ -82,6 +102,11 @@ struct DropMoves {
     var closing: Float = 0
     /// Where the last compression puts the mass across the frame, in frame halves.
     private(set) var aim = SIMD2<Float>.zero
+    /// The last drop's draw for its shatter's clumps or its bands' tilt, 0 to 1.
+    private(set) var variant: Float = 0
+    /// A move every drop plays instead of its pick, for the stills that show one move on the
+    /// corpus's drops; nil, as the app always has it, to pick.
+    var forced: DropMove?
     private var seed: UInt32
 
     init(seed: UInt32) {
@@ -100,24 +125,29 @@ struct DropMoves {
     }
 
     /// Draws where `drop`'s compression puts the mass, from its own stream, so the moves'
-    /// picks don't change with it.
+    /// picks don't change with it, and then the shatter's or the bands' variant.
     mutating func drawAim(for drop: SongPlan.Event) {
         let section = UInt32(truncatingIfNeeded: drop.section)
         var random = SeededRandom(seed: seed ^ (section &* 0x9E37_79B1))
         let (least, most) = (Self.compressAim.lowerBound, Self.compressAim.upperBound)
         let size = least + (most - least) * random.next()
         aim = SIMD2(random.next() < 0.5 ? -size : size, 0)
+        variant = random.next()
     }
 
     /// How likely `move` is at `moment`.
     static func weight(_ move: DropMove, _ moment: Moment) -> Float {
         switch move {
         case .zoom: zoomWeight * (moment.size >= 1 ? 1 : lesserZoom)
-        case .compress:
+        case .compress, .shatter, .bands:
+            // Each holds the flock in a macro-event's shape, which a field takeover, the next
+            // drop or a macro-event gathering into this one would fight.
             moment.fieldActive || moment.dropSoon || moment.gathering
                 ? 0
-                : LookShape.of(.start.with(moment.formation)).spread >= spreadLook
-                    ? compressSpread : 1
+                : move != .compress
+                    ? 1
+                    : LookShape.of(.start.with(moment.formation)).spread >= spreadLook
+                        ? compressSpread : 1
         case .cut: dense.contains(moment.formation) ? cutFromDense : 1
         }
     }
@@ -126,6 +156,11 @@ struct DropMoves {
     /// last drop's.
     mutating func pick(for drop: SongPlan.Event, at moment: Moment) -> DropMove {
         if let kept = picked[drop.section] { return kept }
+        if let forced {
+            picked[drop.section] = forced
+            (last, count) = (forced, count + 1)
+            return forced
+        }
         let choices = DropMove.allCases.filter { $0 != last }.map { ($0, Self.weight($0, moment)) }
         var left = random.next() * choices.reduce(0) { $0 + $1.1 }
         var move = choices.last { $0.1 > 0 }!.0
@@ -173,17 +208,27 @@ extension Director {
                 dropSoon: next.map { $0.seconds - drop.seconds < room ?? 0 } == true,
                 gathering: macro.gathersIntoDrop))
         note("\(drop.description): drop move \(move.rawValue)")
+        // A zoom holds its sphere unless a field takeover holds the flock, or a macro-event's
+        // gathered shape bursts open on the drop itself.
+        let holds =
+            move == .zoom && (field.isActive || macro.gathersIntoDrop) ? nil : move.holds
         // A plan made again mid-track can bring a drop inside a compression's hold: its move
         // takes the frame, so the compression lets go, as at its hold's end.
-        if move != .compress, macro.isCompressing { note(macro.letGo()) }
+        if holds == nil, macro.isCompressing { note(macro.letGo()) }
         switch move {
         case .zoom:
             changeLook(.burst, over: seconds, base: base, takeover: true)
             dropMoves.zoomFrom = looks.look.formation == .takeover ? lookBeat : nil
-        case .compress:
+            // Dense from the drop: the flock snapped into a sphere the camera closes in on,
+            // which bursts open into the takeover's field on the second beat.
+            if holds != nil {
+                dropMoves.drawAim(for: drop)
+                note(macro.compress(zoom: true))
+            }
+        case .compress, .shatter, .bands:
             changeLook(.burst, over: seconds, base: base, takeover: false, outside: true)
             dropMoves.drawAim(for: drop)
-            note(macro.compress())
+            note(macro.compress(move.holds ?? .sphere, variant: dropMoves.variant))
         case .cut:
             changeLook(
                 .burst, over: 0, base: base, takeover: false, among: DropMoves.dense,

@@ -133,7 +133,9 @@ enum SwarmShaders {
 
         // Where a particle of number `number` goes in a macro-event's shape: in a sphere, a
         // block, one of the daughter spheres a sphere has parted into, or one of a 3 by 3 by 3
-        // lattice of small spheres.
+        // lattice of small spheres; for a drop, one of `u.macroAt.x` clumps thrown apart by
+        // `u.macro.z` along ways spread over the sphere, each as far as its own number says,
+        // or one of `u.macroAt.x` bands stacked through a ball tilted `u.macro.z` about x.
         static float3 macroTarget(float number, constant FlockUniforms &u) {
             float a = fract(number * 37.13);
             float b = fract(number * 193.7);
@@ -146,6 +148,29 @@ enum SwarmShaders {
                 uint index = min(uint(fract(number * 53.7) * count), uint(count) - 1u);
                 float3 center = splitWays[index] * (0.55 * u.macro.z);
                 return center + radius * mix(1.6, 1.0, u.macro.z) * inBall(a, b, c);
+            }
+            if (kind == 4u) {
+                float count = max(u.macroAt.x, 2.0);
+                float index = min(floor(fract(number * 53.7) * count), count - 1.0);
+                float z = 1.0 - (2.0 * index + 1.0) / count;
+                float angle = index * 2.3999632;
+                float3 way = float3(sqrt(max(1.0 - z * z, 0.0)) * float2(cos(angle), sin(angle)), z);
+                float far = 0.55 + 0.45 * fract(index * 0.618034 + 0.3);
+                return way * (far * 0.85 * u.macro.z)
+                    + radius * mix(1.0, 0.32, u.macro.z) * inBall(a, b, c);
+            }
+            if (kind == 5u) {
+                float count = max(u.macroAt.x, 1.0);
+                float index = min(floor(fract(number * 53.7) * count), count - 1.0);
+                float height = 0.85 * ((index + 0.5) / count * 2.0 - 1.0);
+                float thick = (0.25 + 0.3 * fract(index * 0.618034 + 0.2)) / count;
+                float across = sqrt(max(1.0 - height * height, 0.0)) * (0.8 + 0.2 * sqrt(c));
+                float turn = b * 6.2831853;
+                float3 at = float3(across * cos(turn), height + (a - 0.5) * thick,
+                                   across * sin(turn));
+                float co = cos(u.macro.z);
+                float si = sin(u.macro.z);
+                return 1.15 * radius * float3(at.x, co * at.y - si * at.z, si * at.y + co * at.z);
             }
             if (kind == 3u) {
                 uint index = min(uint(fract(number * 53.7) * 27.0), 26u);

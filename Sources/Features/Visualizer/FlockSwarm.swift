@@ -206,7 +206,8 @@ extension FlockRenderer {
         uniforms.speciesBand = band
         uniforms.macro = SIMD4(
             macro.weight, Float(macro.kind.rawValue), macro.divide, macro.radius)
-        uniforms.macroAt = SIMD4(macro.daughters, t.float(.speedSpread), swarm.circling, 0)
+        uniforms.macroAt = SIMD4(
+            macro.daughters, t.float(.speedSpread), swarm.circling, macro.snap)
     }
 
     /// Steps the waves and slime and makes the species' forces, after the grid's gradient, for

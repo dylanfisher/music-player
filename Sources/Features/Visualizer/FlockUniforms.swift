@@ -160,10 +160,12 @@ struct FlockUniforms {
     /// What each species' force is multiplied by, from its band.
     var speciesBand = SIMD4<Float>.zero
     /// A macro-event's pull: x its weight, y its shape (`MacroEvents.Kind`), z how far its
-    /// daughters have moved apart, w its radius in world units.
+    /// daughters have moved apart (a drop's clumps; its bands' tilt), w its radius in world
+    /// units.
     var macro = SIMD4<Float>.zero
-    /// x: its daughters; y: the Speed Spread (ADR 0266); z: the share of the swarm's noise
-    /// that circles, for hard music (ADR 0259); w unused.
+    /// x: its daughters (a drop's clumps or bands); y: the Speed Spread (ADR 0266); z: the
+    /// share of the swarm's noise that circles, for hard music (ADR 0259); w: a drop's snap
+    /// (`MacroEvents.Frame.snap`).
     var macroAt = SIMD4<Float>.zero
     /// The shape library (ADR 0260): x the first shape's kind (`ShapeKind`), y its variant, z
     /// the second's kind, w its variant.

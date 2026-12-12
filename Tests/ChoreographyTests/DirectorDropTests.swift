@@ -242,6 +242,9 @@ import Testing
         /// the renderer's floor and the body's aim follow.
         var outside: Float
         var fieldOfView: Float
+        /// The macro-event's frame, and how far the renderer frames the gathered mass.
+        var held: MacroEvents.Frame
+        var compression: Float
     }
 
     /// The reach the GPU would measure of a flock pulled `macro` of the way from the whole
@@ -314,7 +317,8 @@ import Testing
                         progress: director.looks.progress, macro: direction.macro.weight,
                         burst: direction.burst, shock: direction.shock,
                         distance: distance, floored: floored, reach: reach, outside: outside,
-                        fieldOfView: direction.fieldOfView))
+                        fieldOfView: direction.fieldOfView, held: direction.macro,
+                        compression: direction.compression))
             }
             if !frames.isEmpty { return (frames, seed, director, 10 - lead + Double(steps) / fps) }
         }
@@ -323,12 +327,12 @@ import Testing
 
     enum DropError: Error { case noSeed(DropMove) }
 
-    /// Over a run of twelve drops no move comes twice running and each comes; a restart with
+    /// Over a run of twenty drops no move comes twice running and each comes; a restart with
     /// the same seed picks the same, and a drop picked again, as a plan made again mid-track
     /// fires it, keeps its move without counting as the last.
     @Test func dropMovesNeverRepeatAndReplayFromTheSeed() {
         func picks(_ moves: inout DropMoves) -> [DropMove] {
-            (0..<12).map { section in
+            (0..<20).map { section in
                 moves.pick(
                     for: SongPlan.Event(
                         kind: .drop(rank: section + 1), seconds: Double(section) * 30,
@@ -486,6 +490,80 @@ import Testing
         #expect(direction.shapeOrganic.a.x < 0.01, "\(direction.shapeOrganic.a.x)")
         let weights = direction.look.shape.shapes.weights
         #expect(weights.sum() < 0.01, "\(weights)")
+    }
+
+    /// A zoom is dense from the drop: its sphere snapped shut within half a beat, the camera
+    /// framing the mass through the floor, burst open on the second beat into the takeover.
+    @Test func aZoomSnapsShutBeforeItBurstsOpen() throws {
+        let frames = try Self.played(.zoom, lead: 1, beats: 4)
+        let shut = frames.filter { $0.since >= 0.5 * Self.beat && $0.since < Self.beat }
+        try #require(!shut.isEmpty)
+        for frame in shut {
+            #expect(frame.held.kind == .sphere && frame.held.weight > 0.9, "\(frame.held)")
+            #expect(frame.held.snap > 0.5, "\(frame.held)")
+            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+        }
+        let open = frames.filter { $0.since >= 2 * Self.beat + 0.4 }
+        #expect(!open.isEmpty && open.allSatisfy { $0.held.weight < 0.05 })
+    }
+
+    /// A shatter reaches the renderer through the floor: its clumps thrown apart with the snap
+    /// within the first beat, slammed back together by the second, the mass framed on its
+    /// measured reach with the floor given way, and let go a bar after the drop.
+    @Test func aShatterThrowsTheClumpsApartAndSlamsThemBack() throws {
+        let frames = try Self.played(.shatter, lead: 1, beats: 6)
+        let first = frames.filter { $0.since >= 0.6 * Self.beat && $0.since < Self.beat }
+        let slammed = frames.filter { $0.since >= 2 * Self.beat && $0.since < 3.8 * Self.beat }
+        try #require(!first.isEmpty && !slammed.isEmpty)
+        for frame in first + slammed {
+            #expect(frame.held.kind == .shatter && frame.held.weight > 0.9, "\(frame.held)")
+            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+        }
+        #expect(first.allSatisfy { $0.held.divide > 0.9 && $0.held.snap == 1 })
+        #expect(first.allSatisfy { MacroEvents.shatterClumps ~= $0.held.daughters })
+        #expect(slammed.allSatisfy { $0.held.divide == 0 }, "\(slammed.map(\.held.divide))")
+        let after = frames.filter { $0.since >= 4 * Self.beat + 0.4 }
+        #expect(!after.isEmpty && after.allSatisfy { $0.held.weight < 0.05 })
+    }
+
+    /// Bands reach the renderer through the floor: their count jumps on each beat from the
+    /// drop's, snapped, the mass framed on its measured reach with the floor given way, held
+    /// two bars.
+    @Test func theBandsCountJumpsOnEachBeat() throws {
+        let frames = try Self.played(.bands, lead: 1, beats: 9)
+        let counts = (0..<4).map { beat in
+            frames.filter {
+                $0.since >= (Double(beat) + 0.3) * Self.beat
+                    && $0.since < (Double(beat) + 0.75) * Self.beat
+            }.map(\.held.daughters)
+        }
+        #expect(counts.map { Set($0) } == MacroEvents.bandCounts.map { [$0] }, "\(counts)")
+        let held = frames.filter { $0.since >= Self.beat && $0.since <= 7 * Self.beat }
+        try #require(!held.isEmpty)
+        for frame in held {
+            #expect(frame.held.kind == .bands && frame.held.weight > 0.9, "\(frame.held)")
+            #expect(frame.compression > 0.9 && frame.outside < 0.01, "\(frame.since) s")
+        }
+        #expect(held.contains { $0.held.snap == 1 })
+        let after = frames.filter { $0.since >= 8 * Self.beat + 0.4 }
+        #expect(!after.isEmpty && after.allSatisfy { $0.held.weight < 0.05 })
+    }
+
+    /// The shatter and the bands weigh as a cut out of a spread look, and as a compression
+    /// none while a field takeover holds the flock, the next drop comes soon, or a macro-event
+    /// gathers into the drop.
+    @Test func theShatterAndTheBandsWeighAsTheOthers() {
+        let spread = DropMoves.Moment(size: 1, formation: .field, fieldActive: false)
+        for move in [DropMove.shatter, .bands] {
+            #expect(DropMoves.weight(move, spread) == DropMoves.weight(.cut, spread))
+            var held = spread
+            held.fieldActive = true
+            #expect(DropMoves.weight(move, held) == 0)
+            (held.fieldActive, held.dropSoon) = (false, true)
+            #expect(DropMoves.weight(move, held) == 0)
+            (held.dropSoon, held.gathering) = (false, true)
+            #expect(DropMoves.weight(move, held) == 0)
+        }
     }
 
     /// The zoom weighs half a cut's out of a spread look: the rare move.
