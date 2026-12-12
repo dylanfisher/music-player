@@ -470,19 +470,27 @@ owner wants the drop to come back to something dense and hard.
 
 - **The compression frames the gathered mass, big and off center.** While the sphere's pull
   gathers and holds, the renderer frames the mass on the flock's reach as the GPU measures it,
-  eased over 0.2 s, so that it takes 1.15 of the frame's half height (`CameraFloor.framed`):
-  the top and bottom cut it, its limb and spikes show at the sides. The mass's center sits off
-  the frame's, by 0.12 to 0.25 of its half width either side, drawn per drop
-  (`DropMoves.drawAim`). The camera eases back over a beat once it lets go. The camera floor
-  gives way as it does to the tunnel: the director raises the look's `within` by the pull
-  (`CameraFloor.outside`). The floor frames the reach eased over 1.5 s, at 0.9 of the half
-  height on music that isn't calm, so kept, it held the camera back to the spread flock's: a
-  first version, whose test measured the distance before the floor, rendered the hold as a
-  ball under half the frame's height on black. A second framed the nominal sphere at 1.2 of
-  a 16:9 frame's half width, so the camera stood inside the mass: an even mass read as the
-  field of grain the owner objects to. The gathered mass covers more of the frame than the
-  whole ball the floor frames, by the square of 1.15 over 0.9, so its light is raised by that
-  (`CameraFloor.massLight`). While it is compressed, the look's shapes and a field form's
+  eased over 0.03 s, so that it takes 1.15 of the frame's half height (`CameraFloor.framed`):
+  the top and bottom cut it, its limb and spikes show at the sides. The GPU counts the reach
+  about twice a second, and on every frame while a compression is framed
+  (`CameraFloor.counts`); a count costs 0.006 to 0.012 ms of GPU time at 500,000 and 2 million
+  particles. Counted twice a second and eased over 0.2 s, the camera framed the still-spread
+  flock through the gather's beat, and the mass came to the frame's height 1 to 1.6 s after the
+  drop. Leading the reach toward the gathered sphere's as the pull rose put the camera inside
+  the flock, which gathers behind the pull: the stills at half a beat to two beats were even
+  grain. The mass's center sits off the frame's, by 0.12 to 0.25 of its half width either
+  side, drawn per drop (`DropMoves.drawAim`). Once it lets go, the camera eases back with a
+  time constant of one beat; a new track mid-hold eases it out the same way, as the pull does.
+  The director raises the look's `within` by the pull (`CameraFloor.outside`), so the floor
+  and the body's aim give way and the compression's own aim places the mass. The floor frames
+  the reach eased over 1.5 s, at 0.9 of the half height on music that isn't calm, so kept, it
+  held the camera back to the spread flock's: a first version, whose test measured the
+  distance before the floor, rendered the hold as a ball under half the frame's height on
+  black. A second framed the nominal sphere at 1.2 of a 16:9 frame's half width, so the
+  camera stood inside the mass: an even mass read as the field of grain the owner objects to.
+  A third raised the mass's light 1.6 times, for the frame it covers; the light ceiling came
+  down 1.25 stops in 06's hold and was still 0.5 stops down four seconds after the release,
+  so the raise is gone. While it is compressed, the look's shapes and a field form's
   treatment give way: a shape lights the particles it holds, and a field form those it
   doesn't, for a share of the flock spread over it, and the sphere holds all of it; on a
   galaxy and a torus the mass drew dim and dark red two bars on. They come back as the flock
@@ -499,9 +507,12 @@ the mass sat whole in the frame, a large ball; at 1.3 the frame cut 17's rays sh
 even mass filled more of it; 1.15 keeps the rays' tips and the limb. Mid-hold, 17 at 0:30 is
 a star of rays and then a dense field of streaks and sparks, cut by the top and bottom; 17 at
 5:47 a grey mass of soft blobs at four beats, still dim, and bright blue filaments at seven;
-06 a large, even pink mass with a seam across it, crisp grain with no form. The light can't
-fill that: per lit pixel the hold is darker than the small ball's was, whose particles
-overlapped. 06's director counts its beat at about half a second, slower than the map's
+06 a large, even pink mass with a seam across it, crisp grain with no form. More light
+doesn't fill that: per lit pixel the hold is darker than the small ball's was, whose
+particles overlapped. Without the raise the ceiling still comes down in the hold where white
+spikes on a bar's accent, to 0.47 on 06 and 0.51 on 17 at 0:30, and on all three it is
+0.4 to 0.75 four seconds after the release, as trails the drop lit fade and give back the
+stops they held. 06's director counts its beat at about half a second, slower than the map's
 0.43, so its hold runs about 4 s and ends near 196.7 s; a beat after it, the next look
 shows as a small ball on black.
 
