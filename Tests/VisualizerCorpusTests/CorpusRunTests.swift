@@ -1,7 +1,8 @@
-import Analysis
 import Foundation
 import Testing
 
+@testable import Analysis
+@testable import Choreography
 @testable import VisualizerCorpus
 
 /// The corpus runs (ADR 0273), opt-in by `VISUALIZER_CORPUS`, through
@@ -29,6 +30,9 @@ import Testing
 ///   `sounds`, `music` and `compare`, comma-separated, to do only those.
 /// - `lane`: each track's cached features, map and identity, and the next track's, in
 ///   `.build/visualizer-corpus/lane/`, for a render on a Mac without the music (`RenderLane`).
+/// - `layers`: the voice, drum and bass events of each track's sound layers (ADR 0279), in
+///   `layer-events.md`: the voice from `SoundAnalysis` over each copy, read only, and all three
+///   from the Music Understanding results an `understanding` run stored, where there are any.
 ///
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated, for some tracks only;
 /// `VISUALIZER_CORPUS_FOLDER` another corpus folder. A missing track fails the run.
@@ -59,9 +63,10 @@ struct CorpusRunTests {
         case "lane": try lane(manifest, tracks)
         case "survey": try survey(tracks)
         case "understanding": try await understanding(manifest, tracks)
+        case "layers": try await layers(tracks)
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey or understanding, not \(mode)"
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey, understanding or layers, not \(mode)"
             )
         }
     }
@@ -182,6 +187,48 @@ struct CorpusRunTests {
         guard window == SoundClassifier.defaultWindowSeconds else { return }
         if sources.contains("music") { try await music(tracks) }
         if sources.contains("compare") { try compare(manifest, tracks, report: report) }
+    }
+
+    /// The events of each track's sound layers, from each reader it has layers from, in
+    /// `layer-events.md`. `SoundAnalysis` runs a track at a time, as the app's mapper runs it.
+    func layers(_ tracks: [CorpusManifest.Track]) async throws {
+        let hash = try FeatureCache.sourceHash()
+        let folder = Self.folder
+        let loaded = try CorpusRun.eachTrack(tracks) {
+            try CorpusRun.load($0, folder: folder, hash: hash)
+        }
+        var found: [LayerEventsReport.Track] = []
+        for (track, loaded) in zip(tracks, loaded) {
+            let map = loaded.cache.map
+            func events(_ layers: SoundLayers) -> LayerEvents {
+                LayerEvents(
+                    layers: layers, bars: map.deep?.bars, durationSeconds: map.durationSeconds)
+            }
+            let voice = try SoundLayers(
+                voiceWindows: await SoundLabels.windows(of: loaded.file, labels: SoundLabels.voice),
+                durationSeconds: map.durationSeconds)
+            var readings = [
+                LayerEventsReport.Reading(reader: "SoundAnalysis", events: events(voice))
+            ]
+            if let (reading, _) = try UnderstandingRun.storedMusic(of: track.id) {
+                readings.append(
+                    LayerEventsReport.Reading(
+                        reader: "Music Understanding",
+                        events: events(
+                            SoundLayers(
+                                instruments: reading.instruments,
+                                durationSeconds: map.durationSeconds))))
+            }
+            found.append(
+                LayerEventsReport.Track(
+                    id: track.id, durationSeconds: map.durationSeconds,
+                    hasBars: map.deep?.bars != nil, readings: readings))
+        }
+        let text = LayerEventsReport.text(
+            found, commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown")
+        let report = Self.results.appendingPathComponent("layer-events.md")
+        try text.write(to: report, atomically: true, encoding: .utf8)
+        print("visualizer corpus: the layers' events of \(found.count) tracks in \(report.path)")
     }
 
     /// The text of `file`, empty when there is none yet.
