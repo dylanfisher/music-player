@@ -48,7 +48,11 @@ enum SoundClassifier {
             switch request.windowDurationConstraint {
             case .durationRange(let range): range.start.seconds...range.end.seconds
             case .enumeratedDurations(let durations):
-                (durations.first?.seconds ?? 0)...(durations.last?.seconds ?? 0)
+                if let first = durations.first, let last = durations.last {
+                    first.seconds...last.seconds
+                } else {
+                    throw CorpusError.badSoundAnalysis("no window lengths allowed")
+                }
             @unknown default:
                 throw CorpusError.badSoundAnalysis("a window constraint of an unknown kind")
             }
@@ -87,7 +91,14 @@ enum SoundClassifier {
         init(labels: [String]) { self.labels = labels }
 
         func request(_ request: any SNRequest, didProduce result: any SNResult) {
-            guard let result = result as? SNClassificationResult else { return }
+            guard let result = result as? SNClassificationResult else {
+                lock.withLock {
+                    failure =
+                        failure
+                        ?? CorpusError.badSoundAnalysis("a result of kind \(type(of: result))")
+                }
+                return
+            }
             var scores: [String: Double] = [:]
             for label in labels {
                 if let found = result.classification(forIdentifier: label) {
