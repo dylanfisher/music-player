@@ -1510,7 +1510,9 @@ kernel that costs 0.06 to 0.11 ms of steer a frame whether the flock is split or
 it taken out, hard -0.06 and -0.10 ms, calm -0.11 and -0.08, three runs a side; with the
 split held off by its uniforms, within 0.02. The takeover and helix rows rose 0.15 to 0.2 ms
 and failed about one run in two, so they were recorded again, from the median of six quiet
-runs: takeover 5.41 and 6.22 (were 5.23 and 6.06), helix 5.89 and 6.97 (5.72 and 6.81). The
+runs: takeover 5.41 and 6.22 (were 5.23 and 6.06), helix 5.89 and 6.97 (5.72 and 6.81). Of that
+rise, 0.05 to 0.10 ms is not explained: the split's measured cost is 0.06 to 0.11 ms, and the
+old rows sat at their own medians. Round 18 looks for the rest. The
 landscape row at 3456×2234, recorded 0.12 under its own median, failed about one quiet run in
 three: now 6.22, p95 6.77 (6.14, 6.68; its runs read 6.17 to 6.39). The zoom rows came down
 to 7.68 and 9.19, p95 8.18 and 9.66. Hard, calm and burst rose by less than their margins and
