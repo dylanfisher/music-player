@@ -227,6 +227,46 @@ import simd
                 > 1e-3)
     }
 
+    /// The share of `positions` that `step`'s camera puts within `half` of the frame's half
+    /// width and height from its middle: 1 is the whole frame.
+    static func inFrame(_ positions: [SIMD4<Float>], _ step: FlockUniforms, half: Float = 1)
+        -> Float
+    {
+        let inside = positions.filter { p in
+            let clip = step.viewProjection * SIMD4(p.x, p.y, p.z, 1)
+            return clip.w > 1e-4 && max(abs(clip.x), abs(clip.y)) <= half * clip.w
+        }.count
+        return Float(inside) / Float(max(positions.count, 1))
+    }
+
+    /// The jets (ADR 0283) of the longest draw, which reach past the flock's bound, stay in the
+    /// frame of the camera that frames them, clear of its edges: from 4 s, as they grow, to
+    /// 10 s in, nearly all the flock is in the frame's middle half, and by 10 s a tenth of it
+    /// is out along the axis past 1.2 shape radii.
+    @Test func theFountainJetStaysInFrame() throws {
+        let seed = try FountainStills.seed(FountainStills.styles[0].1)
+        let made = try FlockShapeTests.live(.fountain, frames: 240, particles: 16_384) {
+            $0.follow(track: OrganicStills.track("hard"), seed: seed)
+            $0.tuning[.fountainJet] = 1
+        }
+        var (whole, middle, out) = (Float(1), Float(1), Float(0))
+        for _ in 0..<7 {
+            let step = try #require(made.lastStep)
+            #expect(step.fountain.x == 1 && step.shapeKinds.y == 1)
+            let positions = try made.readPositions()
+            whole = min(whole, Self.inFrame(positions, step))
+            middle = min(middle, Self.inFrame(positions, step, half: 0.5))
+            let r = step.shapeWeights.z
+            out =
+                Float(positions.filter { abs(Self.local($0, step).x) > 1.2 * r }.count)
+                / Float(positions.count)
+            try OrganicShapeTests.step(made, frames: 60)
+        }
+        print("JET IN FRAME whole \(whole) middle half \(middle) out along the axis \(out)")
+        #expect(out >= 0.1, "\(out) of the flock out along the axis")
+        #expect(whole >= 0.99 && middle >= 0.9, "\(whole) in frame, \(middle) in its middle half")
+    }
+
     /// The same measure on ribbons held to nothing, as the bound's other half.
     static func ribbons(_ measure: ([SIMD4<Float>], FlockUniforms) -> Float, _ step: FlockUniforms)
         throws -> Float
@@ -328,6 +368,8 @@ import simd
     @Test(.soak, arguments: [Float(0), 1])
     func theStreamsFlowAndReEnter(_ variant: Float) throws {
         let renderer = try FlockShapeTests.live(.fountain, frames: 1200) { renderer in
+            // The old fountain's streams, kept while the Fountain Jet lever (ADR 0283) exists.
+            renderer.tuning[.fountainJet] = 0
             renderer.steerUniforms = { u in u.shapeKinds.y = variant }
         }
         var step = try #require(renderer.lastStep)

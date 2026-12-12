@@ -139,6 +139,8 @@ import simd
             // A nova bursting, the moment that names it.
             if formation == .nova { $0.steerUniforms = Self.fullNova }
             if formation == .attractor { $0.steerUniforms = Self.typicalFlow }
+            // The old fountain's figure, kept while the Fountain Jet lever (ADR 0283) exists.
+            if formation == .fountain { $0.tuning[.fountainJet] = 0 }
         }
         var step = try #require(renderer.lastStep)
         if formation == .nova { Self.fullNova(&step) }
