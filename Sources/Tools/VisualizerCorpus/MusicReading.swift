@@ -244,7 +244,7 @@ struct MusicReading: Equatable {
                 clock(facts.durationSeconds), facts.wallSeconds, facts.cpuSeconds, facts.machine,
                 facts.system),
             "tempo "
-                + (beatsPerMinute.map { String(format: "%.2f BPM", $0) } ?? "none")
+                + (beatsPerMinute.map { String(format: "%.2f BPM", $0) } ?? "not given")
                 + ", \(beats.count) beats, \(bars.count) bars"
                 + (medianBarSeconds.map { String(format: ", median bar %.3f s", $0) } ?? ""),
             "sections (\(sections.count)): " + spans(sections),
@@ -253,7 +253,7 @@ struct MusicReading: Equatable {
             "keys: " + keyText.joined(separator: ", "),
             "pace: " + paceText.joined(separator: ", "),
             loudness,
-            "no result for: " + (missing.isEmpty ? "none" : missing.joined(separator: ", ")),
+            "no result for: " + (missing.isEmpty ? "–" : missing.joined(separator: ", ")),
         ]
         let shares = instrumentShares(durationSeconds: facts.durationSeconds)
         for instrument in instruments {
