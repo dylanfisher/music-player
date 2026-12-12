@@ -81,6 +81,47 @@ Understanding's session is cancelled the same way. The readers take turns in the
 the last track's reader has stopped before the next track's starts, and two never hold a core
 each.
 
+**Events from the layers.** `LayerEvents` turns a map's layers into what the director will
+answer: the voice entering and leaving, the drums dropping out and coming back, the bass
+dropping out and coming back. An event has its time, its kind, how long the new state lasts
+(to the part's next change or the track's end) and whether its time moved to a bar line. It
+reads each layer's stretches, not its strength:
+
+- A change counts once the new state holds for the part's hold: 6 s for the voice, 2 s for
+  the drums and for the bass. A gap shorter than the hold inside a stretch doesn't end it, a
+  stretch shorter than it is dropped, and an absence shorter than it at the track's start or
+  end joins the stretch beside it, so neither end of the track is a change.
+- A layer that is nil gives no events, and neither does one present all through or never.
+- The drums drop out only after they have played 8 s, so a few seconds of drums in an intro,
+  then none until the beat starts, aren't a dropout. A return is only the end of a dropout:
+  the drums' or the bass's first entrance is not one, since the deep map's sections and drops
+  already answer it.
+- Where the deep map has bars, a change moves to the nearest bar line within half a bar,
+  unless that would pass the part's change before or after it; the holds are judged on the
+  reader's times, before the move. Without bars, or past the bars' grid, a change keeps its
+  time.
+
+It answers the events between two times and each part's presence at a time, and reads no
+clock and not the player. `SongFollower`'s `layered` hears the first map with layers of the
+track playing, after `mapped` when both arrive at once, as from the store.
+
+One corpus pass (`./scripts/visualizer-corpus layers`, at a voice hold of 4 s) set the
+constants. Over the 30 tracks SoundAnalysis's voice gave 54 entrances and 52 exits, about half
+on a bar line where the track has bars. Music Understanding's layers, from the results stored
+on mbp2021's run, gave 45 and 44 for the voice, 43 drum dropouts and 23 returns, and 73 bass
+dropouts and 51 returns; the dropouts without a return are endings, the drums or the bass
+going for an outro. On Another Brick in the Wall, Part 2, Music Understanding's voice leaves
+between each sung line for 4 to 5 s, which gave 24 voice events in its first two minutes; at
+6 s those join into the verse, so the voice's hold is 6 s, and the counts above are at 4 s.
+SoundAnalysis on Teen Spirit gives the verses and choruses as 16 voice events, Music
+Understanding as 8. The drums' and the bass's 2 s stay: the bass's breaks of 3 to 4 s on
+Another Brick fall every 68 s, a part of the song, not noise. On Higher State of
+Consciousness the drums go out at 4:19 for 72 s and come back at 5:31, the bass comes back
+at the same bar, the kind of change the director is to answer.
+
+**The director reads no event yet.** `layered` has no listener and `LayerEvents` no caller in
+the app; another step hands them to the director.
+
 **Not taken in this step:** Music Understanding's beats, bars, tempo, key and sections. Its
 beats agree with the deep map's on some tracks, sit half a beat off on 08 and 17, and its bars
 start on another beat of the deep map's bar on 01, 10, 23 and 26; its boundaries reach more of

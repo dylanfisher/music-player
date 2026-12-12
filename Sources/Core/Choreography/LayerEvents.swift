@@ -36,10 +36,11 @@ package struct LayerEvents: Equatable {
         var bass: Bool?
     }
 
-    /// How long a part's new state must hold to count. A voice's phrases have breaths of a
-    /// second or two between them, so it takes 4 s; the drums and the bass are steadier, and a
-    /// break of 2 s in them is already heard as one.
-    static let voiceHoldSeconds = 4.0
+    /// How long a part's new state must hold to count (ADR 0279). A sung line has gaps of 4 to
+    /// 5 s between lines that Music Understanding reads as the voice gone, so the voice takes
+    /// 6 s; the drums and the bass are steadier, and a break of 2 s in them is already heard
+    /// as one.
+    static let voiceHoldSeconds = 6.0
     static let drumsHoldSeconds = 2.0
     static let bassHoldSeconds = 2.0
     /// How long the drums must have played before they can drop out, so a few seconds of drums
