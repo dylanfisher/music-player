@@ -75,6 +75,11 @@ struct ParameterOrchestrator {
         var macroEvents: Float = 0
         var fieldTakeovers: Float = 0
         var speedSpread: Float = 0
+        // The look mingle (ADR 0281).
+        var mingleBars: Float = 0
+        var mingleChurn: Float = 0
+        var mingleLoose: Float = 0
+        var mingleEdge: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -139,6 +144,10 @@ struct ParameterOrchestrator {
                 case .macroEvents: macroEvents
                 case .fieldTakeovers: fieldTakeovers
                 case .speedSpread: speedSpread
+                case .mingleBars: mingleBars
+                case .mingleChurn: mingleChurn
+                case .mingleLoose: mingleLoose
+                case .mingleEdge: mingleEdge
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -204,6 +213,10 @@ struct ParameterOrchestrator {
                 case .macroEvents: macroEvents = newValue
                 case .fieldTakeovers: fieldTakeovers = newValue
                 case .speedSpread: speedSpread = newValue
+                case .mingleBars: mingleBars = newValue
+                case .mingleChurn: mingleChurn = newValue
+                case .mingleLoose: mingleLoose = newValue
+                case .mingleEdge: mingleEdge = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -230,6 +243,8 @@ struct ParameterOrchestrator {
         var wanderSeconds: Float
         var morphSeconds: Float = 260
         var easeSeconds: Float = 6
+        /// The least factor of the panel's value, the lifts and the morph included.
+        var floor: Float = 0.2
 
         /// The range music neither calm nor hard wanders in: about the panel's value, from up
         /// to 15% under it to 20% over, within the calm's and the hard's ranges together.
@@ -503,6 +518,22 @@ struct ParameterOrchestrator {
         Spec(
             tune: .speedSpread, calmFactor: 0.85...1.25, hardFactor: 0.8...1.2,
             buildLift: -0.1, dropLift: 0.1, breakLift: 0.1, wanderSeconds: 120),
+        // The look mingle (ADR 0281): long, with slow sides and long switches, on calm music;
+        // short, its sides changing on the beat or the bar with quick switches and the pulls
+        // held whole, on hard music. A build quickens the side change toward its drop, and a
+        // breakdown stretches the length. The floors let a hard mingle reach a bar and its
+        // sides a beat.
+        Spec(
+            tune: .mingleBars, calmFactor: 2...4, hardFactor: 0.125...0.5, breakLift: 0.75,
+            wanderSeconds: 180, floor: 0.1),
+        Spec(
+            tune: .mingleChurn, calmFactor: 2...4, hardFactor: 0.25...1, buildLift: -0.6,
+            wanderSeconds: 140, floor: 0.25),
+        Spec(
+            tune: .mingleLoose, calmFactor: 0.5...1.2, hardFactor: 0...0.25, wanderSeconds: 160,
+            floor: 0),
+        Spec(
+            tune: .mingleEdge, calmFactor: 1.5...2.5, hardFactor: 0.3...0.7, wanderSeconds: 150),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.
@@ -608,7 +639,7 @@ struct ParameterOrchestrator {
                     spec.buildLift * buildWeight + spec.dropLift * dropWeight
                     + spec.breakLift * breakWeight
                 let totalFactor = max(
-                    rawFactor + sectionLift + Self.morphSpread * macroMorph * 0.4, 0.2)
+                    rawFactor + sectionLift + Self.morphSpread * macroMorph * 0.4, spec.floor)
                 let shifted =
                     baseVal * totalFactor
                     + spec.spanShift * span * (0.5 + 0.5 * wander + 0.25 * sectionWave)

@@ -11,10 +11,13 @@ package struct LookStatus: Equatable, Sendable {
         /// at the pace it runs at now, which a comeback shortens; the steer pass draws it as a
         /// wipe where both looks are shapes of the shape library.
         case ease(seconds: Float)
+        /// A mingle of the two looks in one flock (ADR 0281), over `seconds`, its particles
+        /// changing side twice in `sideBars` bars at the last step.
+        case mingle(seconds: Float, sideBars: Float)
 
         package var seconds: Float {
             switch self {
-            case .ease(let seconds): seconds
+            case .ease(let seconds), .mingle(let seconds, _): seconds
             }
         }
     }
@@ -63,11 +66,15 @@ package struct LookStatus: Equatable, Sendable {
             let bar =
                 String(repeating: "■", count: done)
                 + String(repeating: "□", count: Self.barCells - done)
+            let sides =
+                if case .mingle(_, let sideBars) = change {
+                    String(format: ", sides every %.1f bars", sideBars)
+                } else { "" }
             return [
                 "look \(left) → \(Self.label(look))",
                 String(
-                    format: "  %@ %@ %.2f of %.2f s, %@", kind, bar, elapsed,
-                    change.seconds, Self.cause(reason)),
+                    format: "  %@ %@ %.2f of %.2f s%@, %@", kind, bar, elapsed,
+                    change.seconds, sides, Self.cause(reason)),
             ]
         }
         return [
@@ -82,10 +89,11 @@ package struct LookStatus: Equatable, Sendable {
         "\(look.formation.label)/\(look.palette.label)/\(look.camera.label)"
     }
 
-    /// "wipe" where the steer pass hands particles from a library shape in the picture, one
-    /// of `formations`, to another, `look`'s, else "ease".
+    /// "mingle" for a mingle; "wipe" where the steer pass hands particles from a library
+    /// shape in the picture, one of `formations`, to another, `look`'s, else "ease".
     static func kind(from formations: [Formation], to look: Look, _ change: Change) -> String {
         switch change {
+        case .mingle: "mingle"
         case .ease:
             look.formation.shapeKind != .none
                 && formations.contains { $0 != look.formation && $0.shapeKind != .none }
@@ -121,11 +129,14 @@ extension LookStatus {
     /// takes the seconds it has run and those left at its pace now, so a comeback's shorter
     /// ease shows its own length.
     init(_ looks: LookDirector, since: Float, arrived: Double?) {
+        let length = looks.elapsed + (1 - looks.progress) * looks.easeTime
         self.init(
             look: looks.look, from: looks.from,
             earlier: looks.earlier.map { Earlier(from: $0.from, progress: $0.progress) },
             reason: looks.lastReason,
-            change: .ease(seconds: looks.elapsed + (1 - looks.progress) * looks.easeTime),
+            change: looks.mingles
+                ? .mingle(seconds: length, sideBars: looks.mingleSideBars)
+                : .ease(seconds: length),
             progress: looks.progress, elapsed: looks.elapsed, since: since, arrived: arrived)
     }
 }

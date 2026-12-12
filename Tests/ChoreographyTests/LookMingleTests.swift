@@ -21,6 +21,8 @@ import simd
         var mingle: LookMingle.State?
         var ease: Float
         var formation: Formation
+        /// The mingle's values as the step that made the change began.
+        var values: LookMingle.Values? = nil
     }
 
     /// A map of `duration` seconds of `parts` on sure bars, with the character `calm` and a
@@ -55,6 +57,7 @@ import simd
         for index in 1...Int((to - from) * 20) {
             let time = from + Double(index) / 20
             each(&director)
+            let values = director.mingleValues(base)
             _ = director.step(
                 features: heard(time), occupancy: nil, dt: 0.05, base: base, position: time)
             if director.looks.changes != count {
@@ -62,7 +65,7 @@ import simd
                     Change(
                         seconds: time, reason: director.looks.lastReason,
                         mingle: director.mingleState, ease: director.looks.seconds,
-                        formation: director.looks.look.formation))
+                        formation: director.looks.look.formation, values: values))
             }
             count = director.looks.changes
         }
@@ -70,9 +73,10 @@ import simd
     }
 
     /// A phrase's change of look within a long section, its look long past its hold, mingles
-    /// over the panel's 8 bars on a neutral track; on a hard one it is a quick cut, and with
-    /// the panel's length at 0 a plain change over the section's ease.
-    @Test(arguments: [(Float(0.5), 8.0, true), (0.1, 8, false), (0.5, 0, false)])
+    /// over the director's length on a neutral track, and on a hard one, whose every other
+    /// phrase mingles, this one; with the panel's length at 0 it is a plain change over the
+    /// section's ease.
+    @Test(arguments: [(Float(0.5), 8.0, true), (0.1, 8, true), (0.5, 0, false)])
     func aPhraseChangeMinglesOnNeutralMusic(calm: Float, bars: Double, mingles: Bool) throws {
         let base = Self.base(bars: bars)
         var director = DirectorPhraseTests.director(Self.map(calm: calm), at: 6)
@@ -82,7 +86,10 @@ import simd
         #expect(abs(change.seconds - Self.downbeat) <= 2 / 20, "\(changes)")
         #expect((change.mingle != nil) == mingles, "\(change)")
         if mingles {
-            #expect(change.mingle.map { abs($0.length - Float(32 * Self.beat)) < 0.01 } == true)
+            let bars = try #require(change.values?.bars)
+            #expect(
+                change.mingle.map { abs($0.length - bars * Float(4 * Self.beat)) < 0.01 } == true,
+                "\(change)")
         } else {
             // Quick, but over a beat at the least: never mingled over no time.
             #expect(change.ease >= Float(Self.beat) - 0.01, "\(change)")
@@ -120,9 +127,10 @@ import simd
         #expect(matched > 0)
     }
 
-    /// A calm track's drift mingles over the panel's crossfade, as `DirectorPhraseTests`' drift
-    /// on unsure bars comes at once.
-    @Test func aCalmDriftMinglesOverItsCrossfade() throws {
+    /// A calm track's drift mingles over the director's length, in place of the panel's
+    /// crossfade, as `DirectorPhraseTests`' drift on unsure bars comes at once. Fails with the
+    /// drift over the crossfade (`driftSeconds` giving `base.float(.ambientFade)`).
+    @Test func aCalmDriftMinglesOverTheDirectorsLength() throws {
         let map = DirectorPhraseTests.map(
             duration: 20, [SongPlanTests.Part(start: 0, kind: .main, intensity: 0.3)], calm: 0.95
         ) {
@@ -133,11 +141,14 @@ import simd
         var director = DirectorPhraseTests.director(map, at: from - 3)
         _ = Self.play(&director, from: from - 3, to: from, base: Self.base())
         director.looks.step(dt: 60)
-        let fade = TuningValues().float(.ambientFade)
-        director.sinceLook = fade + Director.driftMargin + 1
+        let beat = director.clock.beatSeconds
+        let length = director.mingleValues(Self.base()).bars * 4 * beat
+        director.sinceLook = length + Director.driftMargin + 1
         let changes = Self.play(&director, from: from, to: from + 0.2, base: Self.base())
         let drift = try #require(changes.first { $0.reason == .drift }, "\(changes)")
-        #expect(drift.mingle.map { abs($0.length - fade) < 1e-3 } == true, "\(drift)")
+        let bars = try #require(drift.values?.bars)
+        #expect(drift.mingle.map { abs($0.length - 4 * bars * beat) < 1e-3 } == true, "\(drift)")
+        #expect(abs(length - TuningValues().float(.ambientFade)) > 1, "\(length)")
     }
 
     /// A running mingle holds off the next phrase's change of look, though the look is long
@@ -173,8 +184,8 @@ import simd
         #expect(takeover.allSatisfy { $0.mingle == nil }, "\(takeover)")
     }
 
-    /// N is the one-beat change on a hard track; on a neutral one, where the director would
-    /// mingle a phrase's change, it mingles over the panel's 8 bars.
+    /// N is the one-beat change on a hard track; on a neutral one, where the director mingles
+    /// every phrase's change, it mingles over the director's length.
     @Test(arguments: [(Float(0.5), true), (0.1, false)])
     func nIsTheOneBeatChangeUnlessTheDirectorWouldMingle(calm: Float, mingles: Bool) {
         var director = DirectorPhraseTests.director(Self.map(calm: calm), at: 6)
@@ -183,7 +194,8 @@ import simd
         director.nextLook(base: Self.base())
         let beat = director.clock.beatSeconds
         if mingles {
-            #expect(director.mingleState.map { abs($0.length - 32 * beat) < 1e-3 } == true)
+            let bars = director.mingleValues(Self.base()).bars
+            #expect(director.mingleState.map { abs($0.length - 4 * bars * beat) < 1e-3 } == true)
         } else {
             #expect(director.mingleState == nil)
             #expect(abs(director.looks.seconds - beat) < 1e-4, "\(director.looks.seconds)")
@@ -384,5 +396,165 @@ import simd
                 }
             }
         }
+    }
+
+    // MARK: The director sets the values
+
+    /// The mingle's four values each wander in their character's range, as factors of the
+    /// panel's value: calm music's length 16 to 32 bars at the panel's 8 and its side change
+    /// 4 to 8 bars, neutral music's about the panel's, hard music's length 1 to 4 bars and its
+    /// side change half a bar to 2 (a particle changes side twice in it: on the beat to on the
+    /// bar), with little loosening and quick switches. The morph adds up to 0.08 either way.
+    /// Fails with any of the four rows out of `ParameterOrchestrator.specs`, or a row's calm
+    /// and hard ranges swapped.
+    @Test func theValuesRangesFollowTheCharacter() {
+        let calm = OrchestratorTests.factors(
+            calm: 1, hardness: 0, seconds: 400, settled: 40, dt: 0.25)
+        let neutral = OrchestratorTests.factors(
+            calm: 0, hardness: 0, seconds: 400, settled: 40, dt: 0.25)
+        let hard = OrchestratorTests.factors(
+            calm: 0, hardness: 1, seconds: 400, settled: 40, dt: 0.25)
+        let expected: [(Tune, ClosedRange<Float>, ClosedRange<Float>, ClosedRange<Float>)] = [
+            (.mingleBars, 1.92...4.08, 0.77...1.28, 0.1...0.58),
+            (.mingleChurn, 1.92...4.08, 0.77...1.28, 0.25...1.08),
+            (.mingleLoose, 0.42...1.28, 0.77...1.28, 0...0.33),
+            (.mingleEdge, 1.42...2.58, 0.77...1.28, 0.22...0.78),
+        ]
+        for (tune, calmRange, neutralRange, hardRange) in expected {
+            for (name, factors, range) in [
+                ("calm", calm, calmRange), ("neutral", neutral, neutralRange),
+                ("hard", hard, hardRange),
+            ] {
+                guard let (low, high) = factors[tune] else {
+                    Issue.record("\(tune.rawValue) isn't orchestrated")
+                    continue
+                }
+                // Within the range, the slider's top cutting it short, and over most of it.
+                let most = min(
+                    range.upperBound, Float(tune.range.upperBound) / Self.base().float(tune))
+                #expect(
+                    low >= range.lowerBound - 1e-3 && high <= most + 1e-3
+                        && high - low > 0.5 * (most - range.lowerBound - 0.16),
+                    "\(tune.rawValue) on \(name) music: \(low)...\(high) against \(range)")
+            }
+        }
+    }
+
+    /// The side change quickens through a build and the length stretches in a breakdown: the
+    /// same orchestrator stepped with each and with neither has every sample's side change
+    /// shorter in a build and its length longer in a breakdown. Fails with the side change's
+    /// `buildLift` or the length's `breakLift` at 0.
+    @Test func aBuildQuickensTheSidesAndABreakdownStretchesTheLength() {
+        func run(build: Float, breakdown: Bool) -> [ParameterOrchestrator.Values] {
+            var orchestrator = ParameterOrchestrator(seed: 5)
+            var samples: [ParameterOrchestrator.Values] = []
+            for index in 0..<Int(120 * 4) {
+                let values = orchestrator.step(
+                    base: Self.base(),
+                    moment: ParameterOrchestrator.Moment(
+                        dt: 0.25, driftRate: 1, fade: 1, depth: 1, calm: 0, hardness: 0,
+                        drive: 0.5, isBreakdown: breakdown, build: build, sectionKind: nil))
+                if index >= 30 * 4, index % 4 == 0 { samples.append(values) }
+            }
+            return samples
+        }
+        let plain = run(build: 0, breakdown: false)
+        let built = run(build: 1, breakdown: false)
+        let broken = run(build: 0, breakdown: true)
+        for (index, values) in plain.enumerated() {
+            #expect(
+                built[index].mingleChurn < 0.8 * values.mingleChurn,
+                "a build's side change \(built[index].mingleChurn) against \(values.mingleChurn)")
+            #expect(
+                broken[index].mingleBars > 1.3 * values.mingleBars,
+                "a breakdown's length \(broken[index].mingleBars) against \(values.mingleBars)")
+        }
+    }
+
+    /// Which changes mingle by the track's character: every phrase's change on a calm and a
+    /// neutral track, every other one on a hard track, and none with the panel's length at 0.
+    /// Fails with calm tracks left out (`character.traits.calm <= LookDirector.calmLooks`
+    /// added to `mingleSeconds`' guard), or hard ones mingling none (`trackPhrases % 2 == 1`
+    /// to `false`) or all (to `true`).
+    @Test(arguments: [(Float(0.95), true, true), (0.5, true, true), (0.1, false, true)])
+    func whichChangesMingleFollowsTheCharacter(calm: Float, even: Bool, odd: Bool) {
+        var director = DirectorPhraseTests.director(Self.map(calm: calm), at: 6)
+        // The character eases to the map's.
+        _ = Self.play(&director, from: 6, to: 10, base: Self.base())
+        let traits = director.character.traits
+        let hardCut = TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts)
+        let beat = director.clock.beatSeconds
+        for (phrases, mingles) in [(2, even), (3, odd)] {
+            director.trackPhrases = phrases
+            let seconds = director.mingleSeconds(hardCut: hardCut, beat: beat, base: Self.base())
+            #expect((seconds != nil) == mingles, "calm \(calm), phrase \(phrases), \(traits)")
+            #expect(
+                director.mingleSeconds(hardCut: hardCut, beat: beat, base: Self.base(bars: 0))
+                    == nil)
+        }
+    }
+
+    /// A hard track's mingles take the place of some of its phrase cuts and add none: with
+    /// the same seed and map it changes look no more often with the mingle than without, and
+    /// of its phrases' changes some mingle and some stay quick. Fails with every hard change
+    /// mingling (`trackPhrases % 2 == 1` to `true`), which leaves no quick cut.
+    @Test func aHardTracksMinglesAddNoChanges() {
+        func changes(bars: Double) -> [Change] {
+            // Each phrase's downbeat finds its look long past its hold, so each may change it.
+            var director = DirectorPhraseTests.director(Self.map(duration: 80, calm: 0.1), at: 6)
+            return Self.play(&director, from: 6, to: 76, base: Self.base(bars: bars)) {
+                $0.sinceLook = 200
+            }
+        }
+        let plain = changes(bars: 0)
+        let mingled = changes(bars: 8)
+        #expect(mingled.count <= plain.count, "\(mingled.count) against \(plain.count)")
+        let phrases = mingled.filter { $0.reason == .cut || $0.reason == .share }
+        #expect(phrases.contains { $0.mingle != nil }, "\(mingled)")
+        #expect(phrases.contains { $0.mingle == nil }, "\(mingled)")
+    }
+
+    /// A mingle's length is read once, as it starts, while its side change, loosening and
+    /// switch time are the orchestrator's at each frame: with the panel moved partway
+    /// through, the orchestrated values ease to the new centres, the frame's mingle carries
+    /// them in the same step, and the length holds. Fails with the panel's values in place of
+    /// the orchestrator's (`mingleValues` giving `.panel(base)`).
+    @Test func theLengthIsReadOnceAndTheOthersMoveLive() throws {
+        var director = DirectorPhraseTests.director(Self.map(duration: 60, calm: 0.5), at: 6)
+        // Long enough for the orchestrated values to wander off the panel's.
+        _ = Self.play(&director, from: 6, to: 36, base: Self.base())
+        director.nextLook(base: Self.base())
+        let length = try #require(director.mingleState?.length)
+        let before = director.mingleValues(Self.base())
+        var base = Self.base(bars: 2)
+        (base[.mingleChurn], base[.mingleLoose], base[.mingleEdge]) = (8, 0.9, 0.4)
+        var first: ParameterOrchestrator.Values?
+        var direction = Direction(base: base)
+        for index in 1...80 {
+            let time = 36 + Double(index) / 20
+            let turns = director.looks.mingleTurns
+            direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: 0.05, base: base,
+                position: time)
+            let now = direction.orchestrated
+            first = first ?? now
+            let state = try #require(director.mingleState, "the mingle ended early")
+            #expect(state.length == length)
+            let mingle = direction.mingle
+            let share = mingle.share
+            #expect(mingle.edge == now.mingleEdge, "\(mingle.edge) against \(now.mingleEdge)")
+            #expect(abs(mingle.looseness - now.mingleLoose * 4 * share * (1 - share)) < 1e-5)
+            let turned = 0.05 / (now.mingleChurn * 4 * director.clock.beatSeconds)
+            let step = (director.looks.mingleTurns - turns + 1).truncatingRemainder(dividingBy: 1)
+            #expect(abs(step - turned) < 1e-5, "\(step) against \(turned)")
+        }
+        // The panel's new centres moved the orchestrated values at once, the length too,
+        // which the running mingle doesn't read; the values aren't the panel's own.
+        let start = try #require(first)
+        #expect(
+            abs(start.mingleBars - (before.bars - 6)) < 0.5
+                && abs(start.mingleChurn - (before.sideBars + 6)) < 0.5,
+            "\(before) to \(start)")
+        #expect(abs(direction.orchestrated.mingleEdge - 0.4) > 1e-3, "\(direction.orchestrated)")
     }
 }

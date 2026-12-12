@@ -53,12 +53,12 @@ extension Director {
         let traits = moment.traits
         let count = clock.beats
         let phrase = moment.phrase
-        // A change that marks no boundary may mingle its two looks (ADR 0281).
-        let mingle = mingleSeconds(
-            traits: traits, hardCut: moment.hardCut, beat: beat, base: base)
         if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
+            trackPhrases += 1
         }
+        // A change that marks no boundary may mingle its two looks (ADR 0281).
+        let mingle = mingleSeconds(hardCut: moment.hardCut, beat: beat, base: base)
         let bounded = zoomEnds(at: count)
         if looks.look.formation == .takeover,
             bounded || phrase && count - lookBeat >= Self.takeoverBeats
@@ -113,7 +113,10 @@ extension Director {
             // on the rest.
             let reason: LookDirector.Reason =
                 (count / phraseBeats) % 2 == 0 ? .section : .cut
-            if changeLook(reason, over: beat, base: base, hidden: takenOver) {
+            if changeLook(
+                reason, over: mingle ?? beat, base: base, hidden: takenOver,
+                mingle: mingle != nil)
+            {
                 event = event ?? .look(looks.look.formation)
             }
         }

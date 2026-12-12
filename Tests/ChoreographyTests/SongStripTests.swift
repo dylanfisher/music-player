@@ -373,6 +373,32 @@ import Testing
         #expect(helix.lines[1].hasPrefix("  ease "))
     }
 
+    /// A mingle's line names it, with its seconds and its live side change, and the director's
+    /// status is a mingle while one runs. Fails if the kind reads the change as a wipe or an
+    /// ease (`case .mingle: "mingle"` dropped), if the side change is left out (`sides` to
+    /// ""), or if `LookStatus.init` reads every change as an ease.
+    @Test func aMinglesLookLineNamesItsSides() throws {
+        var mingle = Self.look(progress: 0.37, since: 5.1, from: Self.sheets)
+        (mingle.look.formation, mingle.from.formation) = (.helix, .galaxy)
+        (mingle.change, mingle.elapsed, mingle.reason) = (
+            .mingle(seconds: 13.7, sideBars: 2), 5.1, .cut
+        )
+        #expect(
+            mingle.lines[1]
+                == "  mingle ■■■□□□□□□□ 5.10 of 13.70 s, sides every 2.0 bars, phrase cut")
+        var director = Director()
+        _ = director.step(
+            features: .untapped, occupancy: nil, dt: 0.25, base: TuningValues(), position: 10)
+        director.nextLook(base: TuningValues())
+        _ = director.step(
+            features: .untapped, occupancy: nil, dt: 0.25, base: TuningValues(), position: 10.25)
+        let state = try #require(director.mingleState)
+        #expect(
+            director.lookStatus.change
+                == .mingle(seconds: state.length, sideBars: director.looks.mingleSideBars))
+        #expect(director.looks.mingleSideBars > 0)
+    }
+
     /// The look's arrival on the strip, at 40 s of 120 in 480 points, and while it comes in
     /// a band from there to the playhead. Fails if the band runs to the arrival's x
     /// (`max(playhead, x)` to `x`), or stays once the look has come in (`look.isChanging ?

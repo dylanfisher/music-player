@@ -148,20 +148,33 @@ extension Director {
     /// The mingle running now, by value; nil with none.
     var mingleState: LookMingle.State? { looks.mingleState }
 
-    /// The values the mingles run by now: the panel's.
-    func mingleValues(_ base: TuningValues) -> LookMingle.Values { .panel(base) }
+    /// The values the mingles run by now: the orchestrator's (ADR 0267), the panel's values
+    /// their centres; with the panel's length at 0, none.
+    func mingleValues(_ base: TuningValues) -> LookMingle.Values {
+        // The orchestrator eases a value the panel zeroes down to it; a mingle stops at once.
+        guard base.float(.mingleBars) > 0 else { return .panel(base) }
+        let now = orchestrator.current(base: base)
+        return LookMingle.Values(
+            bars: now.mingleBars, sideBars: now.mingleChurn, loosest: now.mingleLoose,
+            edge: now.mingleEdge)
+    }
 
-    /// How long a phrase's change of look that marks no boundary mingles its two looks: the
-    /// values' bars on a track neither calm nor cutting on phrases; nil on others, or with
-    /// no bars, for a plain change.
-    func mingleSeconds(
-        traits: TrackCharacter.Traits, hardCut: Float, beat: Float, base: TuningValues
-    )
+    /// How long a phrase's change of look that marks no boundary mingles its two looks, over
+    /// the values' bars: every such change on a track that doesn't cut on phrases, calm or
+    /// neutral; on one that does, with `cuts`, every other phrase's, so a mingle takes the
+    /// place of a cut and adds none. Nil for a plain change, or with no bars.
+    func mingleSeconds(hardCut: Float, beat: Float, base: TuningValues, cuts: Bool = true)
         -> Float?
     {
         let bars = mingleValues(base).bars
-        guard bars > 0, traits.calm <= LookDirector.calmLooks, hardCut <= 0.5 else { return nil }
+        guard bars > 0, hardCut <= 0.5 || cuts && trackPhrases % 2 == 1 else { return nil }
         return bars * Float(Self.barBeats) * beat
+    }
+
+    /// How long a calm track's drift changes the look: a mingle over the values' bars, or
+    /// with none the panel's crossfade.
+    func driftSeconds(beat: Float, base: TuningValues) -> Float {
+        mingleSeconds(hardCut: 0, beat: beat, base: base) ?? base.float(.ambientFade)
     }
 
     /// The share of each look's forces a loud part takes toward none, at `loud` from -1
@@ -178,6 +191,7 @@ extension Director {
     ) {
         let values = mingleValues(base)
         if values.bars <= 0 { looks.unmingle(over: beat) }
+        looks.mingleSideBars = values.sideBars
         looks.mingleTurns += dt / (values.sideBars * Float(Self.barBeats) * beat)
         looks.mingleTurns -= looks.mingleTurns.rounded(.down)
         guard let mingle = looks.mingle else {

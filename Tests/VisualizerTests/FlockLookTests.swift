@@ -187,13 +187,20 @@ import simd
         #expect(abs(near / far - zoom) < 1e-4, "\(near) against \(far)")
     }
 
-    /// N's mingle (ADR 0281) and the panel's values reach the steer pass's uniforms, and the
-    /// steer kernel runs it: the share, the clock of sides, each side's forces, the loosening
-    /// and the switch time are the director's frame's, and the flock stays finite.
+    /// N's mingle (ADR 0281) and the director's values for it reach the steer pass's
+    /// uniforms, and the steer kernel runs it: the share, the clock of sides, each side's
+    /// forces, the loosening and the switch time are the director's frame's, the switch time
+    /// the orchestrator's and not the panel's, and the flock stays finite.
     @Test func aMingleReachesTheSteerPass() throws {
         let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
         made.tuning[.mingleEdge] = 0.3
         made.tuning[.mingleLoose] = 0.6
+        // A track's first minute, so the orchestrated values have wandered off the panel's.
+        for index in 0..<240 {
+            _ = made.director.step(
+                features: .untapped, occupancy: nil, dt: 0.25, base: made.tuning,
+                position: Double(index) / 4)
+        }
         let commands = try #require(made.makeCommandBuffer())
         made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
         made.nextLook()
@@ -209,8 +216,10 @@ import simd
         #expect(u.mingle == SIMD4(mingle.share, 1, mingle.turns, mingle.toShape))
         #expect(u.mingleFrom == mingle.from.forces && u.mingleTo == mingle.to.forces)
         #expect(u.formFrom == mingle.from.form && u.formTo == mingle.to.form)
+        let edge = try #require(made.direction?.orchestrated.mingleEdge)
+        #expect(abs(edge - 0.3) > 1e-3, "\(edge), the panel's")
         #expect(
-            u.mingleShapes == SIMD4(mingle.from.shapes, mingle.to.shapes, mingle.looseness, 0.3))
+            u.mingleShapes == SIMD4(mingle.from.shapes, mingle.to.shapes, mingle.looseness, edge))
         let positions = try made.readPositions()
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }

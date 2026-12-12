@@ -44,12 +44,12 @@ extension Director {
     }
 
     /// N in the window: the next look, every axis the director picks, over a beat; or
-    /// mingled, where the director would mingle a phrase's change on this track (ADR 0281).
+    /// mingled, where the director mingles every phrase's change on this track (ADR 0281).
     package mutating func nextLook(base: TuningValues) {
         let traits = character.traits
         let mingle = mingleSeconds(
-            traits: traits, hardCut: TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts),
-            beat: clock.beatSeconds, base: base)
+            hardCut: TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts),
+            beat: clock.beatSeconds, base: base, cuts: false)
         changeLook(.hand, over: mingle ?? clock.beatSeconds, base: base, mingle: mingle != nil)
     }
 

@@ -519,14 +519,16 @@ extension Tune {
             "How long a comet's wake keeps spinning after it has passed."
         case .mingleBars:
             "How long a change of look that marks no boundary mingles the two looks: a "
-                + "phrase's change on a track neither calm nor hard, and N there; a calm "
-                + "track's slow drift mingles over its crossfade; sections, drops and bursts "
-                + "stay quick. Each particle steers by one look and keeps changing side, so the "
-                + "old look's share of the flock passes to the new one while they flock "
-                + "together; 0 mingles nothing."
+                + "phrase's change, on a hard track every other one, and a calm track's slow "
+                + "drift; sections, drops and bursts stay quick. Each particle steers by one "
+                + "look and keeps changing side, so the old look's share of the flock passes to "
+                + "the new one while they flock together. The director makes it longer on calm "
+                + "music and in a breakdown, shorter on hard music; 0 mingles nothing."
         case .mingleChurn:
             "How often a particle changes side in a mingle: twice in this many bars. Short "
-                + "mixes the two looks finely; long keeps two groups that hold each look."
+                + "mixes the two looks finely; long keeps two groups that hold each look. The "
+                + "director makes it slower on calm music, quicker on hard music and in a "
+                + "build."
         case .mingleLoose:
             "How much the formations' and shapes' pulls give at the mingle's middle, so "
                 + "neither look holds hard lines. 0 keeps them whole."

@@ -68,10 +68,12 @@ package struct LookDirector {
     package private(set) var progress: Float = 1
     package private(set) var seconds: Float = 2
     /// Whether the change easing now is a mingle (ADR 0281), and the look it leaves.
-    private var mingles = false
+    private(set) var mingles = false
     private var fromLook = Look.start
-    /// The particles' clock of sides in a mingle, in turns.
+    /// The particles' clock of sides in a mingle, in turns, and the bars in which a particle
+    /// changes side twice at the last step.
     var mingleTurns: Float = 0
+    var mingleSideBars: Float = 0
     /// The palette's change eases on its own, since two palettes are all the picture mixes: a
     /// change while it eases doesn't start it over, and a palette the panel fixes meanwhile
     /// waits in `heldPalette` until it's done.
