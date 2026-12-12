@@ -1303,6 +1303,13 @@ states are the same to the bit. The ratchet passed after it, and a `record` run 
 lower but one; those 19 rows were recorded again (hard 6.89 and 7.78 ms p95 to 6.54 and 7.49,
 calm 6.76 and 8.23 to 6.28 and 7.70).
 
+Where the tiles don't draw (`rasterizes` false: a GPU other than Apple's, such as the 2015
+MacBook Pro's, or tiles given up; the lens, the scene cap or the trails toggle on), in Sprites
+mode, and in the director's takeover formation (`shape.takeover` over 0), every frame reads the
+slots, so each sort's frame then ran the gather and a `sortSlots` pass besides, a dispatch more
+and an 8 MB read of the identities. The lane's ten states measure none of these; the fifteenth
+round below does.
+
 **Why the splat's bindings cost the ratchet's calm row.** In the ratchet's order calm at
 5120×2880 took 7.31 to 7.35 ms with the stand-in and 7.58 to 7.70 with the sort's buffers bound
 every frame, in every run of 15. With the particles' four spares replaced by the stand-in, the
@@ -1323,6 +1330,58 @@ disturb (three runs a side).
 - Each thread a run of a tile's list rather than every 256th line, so a SIMD group's lanes take
   lines far apart in the sort and add to different pixels: the raster 0.05 to 0.20 ms longer,
   macro at 3456×2234 0.21 ms a frame. The lines that share pixels weren't the cost.
+
+### The lane's fifteenth round: the light tile and the rank frame (2026-12-11)
+
+**What a light tile costs.** With patches that draw a wrong picture, two runs a side in hard,
+calm, burst and macro: the raster without any line takes 0.14 ms at 3456×2234 (7,560 tiles) and
+0.28 at 5120×2880 (14,400) in every state, of calm's 0.29 and 0.45 and macro's 0.34 and 0.48.
+Without the clear it takes the same time; without the write (one pixel a tile) 0.04 to 0.10 ms
+less; without both, calm's p95 is 0.11 and 0.19 ms lower and macro's 0.01 and 0.07, hard's and
+the burst's 0.04 to 0.12. So the clear is free, the rest is the dispatch and the write, and the
+most a cheaper clear and write could take off is under the 0.2 ms bar.
+
+**Where the sort's two frames go.** Each frame's passes by its place in the sort's 16 steps
+(the frame dump, which reads passes about twice as long): the frame that ranks and the frame
+that gathers each run 0.35 to 0.7 ms over their neighbours, the first by the rank pass, the
+second by the splat's gather. In calm and macro the rank frame is as long as the sort's, and in
+the landscape it sets the p95.
+
+**Kept: the slots written in the gather for a frame that reads them.** In the takeover
+formation (the director off, `Formation.takeover`) the fourteenth round's change made the p95
+0.23 and 0.25 ms longer at 3456×2234 and 5120×2880, the worst 0.16 and 0.21; in Sprites mode
+it moved nothing past the noise (three runs a side). The renderer now works out before the
+splat whether the frame draws by the slots, from the streaks, the takeover's morph and whether
+the tiles can draw; if so the gather writes them, and the sort notes them fresh. A frame the
+guess misses still has `sortSlots` write them before its draw. Three runs a side: the takeover
+formation's p95 17.21 and 19.12 ms to 16.98 and 18.90, its worst 17.68 and 19.47 to 17.44 and
+19.36 (its frames are 16 to 19 ms, all over the budget); Sprites mode within 0.1 of its 29.7
+and 34.5 ms p95; the ten lane states within 0.05 ms of their means and p95s. The picture
+digests are the same to the bit.
+
+**Kept: one atomic a run of a cell's particles in the ranks.** Dropped in the eleventh round,
+when the rank frame set no row's p95; it now does. Three runs a side, 3456×2234 and 5120×2880:
+
+| State | Rank pass before | after | p95 before | after | Worst before | after |
+|---|---|---|---|---|---|---|
+| calm | 0.46, 0.45 | 0.28, 0.28 | 6.26, 7.63 | 6.27, 7.65 | 6.53, 7.71 | 6.48, 7.95 |
+| macro | 0.70, 0.66 | 0.48, 0.47 | 5.54, 5.87 | 5.38, 5.82 | 5.69, 6.05 | 5.61, 5.98 |
+| landscape | 0.64, 0.63 | 0.48, 0.47 | 7.04, 7.59 | 6.76, 7.35 | 7.29, 7.81 | 6.98, 7.50 |
+
+Every other row's mean and p95 within -0.05 and +0.02. Calm's worst at 5120×2880 reached 7.94
+and 7.95 in two runs; the base reached 7.96 and 7.97 in runs of other A/Bs the same hour. The
+picture digests are the same to the bit. The ratchet passed at the round's tip, and a `record`
+run read the landscape rows past the noise under the fixture, which took them: 6.25 and 6.94 ms
+mean, 6.96 and 7.64 p95, to 6.14 and 6.82, 6.68 and 7.36.
+
+**Dropped.**
+- Only a tile's lit rows written, and read: each line marks its rows (a row to spare on either
+  side) in a threadgroup word, by one atomic a SIMD group; the raster writes those rows and a
+  word a tile, and the last pass reads the tile's pixel only where its row is lit. The picture
+  to the bit. Macro's p95 0.16 and 0.17 ms lower and calm's at 5120×2880 0.11, but every other
+  state's 0.07 to 0.17 higher, the raster 0.07 to 0.17 ms longer for the marks. With the marks
+  only in tiles of 256 lines or fewer, the rest written whole: macro 0.14 lower, calm 0.05 and
+  0.10, the others still 0.04 to 0.13 higher.
 
 ## Consequences
 
