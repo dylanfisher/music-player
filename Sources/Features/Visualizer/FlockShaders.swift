@@ -305,19 +305,23 @@ enum FlockShaders {
         // unit ball, so it doesn't carry the whole flock off center: the mean of sin(kx + φ)
         // there is sin φ · 3(sin k − k cos k)/k³, and of cos(kx + φ), cos φ times the same.
         static float3 flowAt(float3 p, float t, float k) {
-            float3 q = p * k;
+            // Each multiply-add written as `fma`, so every steer kernel rounds it alike. Left to
+            // the compiler, a kernel fused them or not by what else it compiled, so two kernels
+            // stepping the same particles parted by an ulp here, and the gap grew (ADR 0282).
             float3 phase = float3(0.11, 0.07, 0.05) * t;
-            float3 v = float3(sin(q.z + phase.x) + cos(q.y + phase.y),
-                              sin(q.x + phase.z) + cos(q.z + phase.x),
-                              sin(q.y + phase.y) + cos(q.x + phase.z));
+            float3 v = float3(sin(fma(p.z, k, phase.x)) + cos(fma(p.y, k, phase.y)),
+                              sin(fma(p.x, k, phase.z)) + cos(fma(p.z, k, phase.x)),
+                              sin(fma(p.y, k, phase.y)) + cos(fma(p.x, k, phase.z)));
             float ballMean = 3.0 * (sin(k) - k * cos(k)) / (k * k * k);
-            v -= ballMean * float3(sin(phase.x) + cos(phase.y), sin(phase.z) + cos(phase.x),
-                                   sin(phase.y) + cos(phase.z));
-            float3 r = p.yzx * 4.3 + float3(1.7, 0.3, 2.9);
+            v = fma(float3(-ballMean),
+                    float3(sin(phase.x) + cos(phase.y), sin(phase.z) + cos(phase.x),
+                           sin(phase.y) + cos(phase.z)),
+                    v);
+            float3 r = fma(p.yzx, float3(4.3), float3(1.7, 0.3, 2.9));
             float3 w = float3(sin(r.z - phase.y) + cos(r.y + phase.z),
                               sin(r.x - phase.x) + cos(r.z + phase.y),
                               sin(r.y - phase.z) + cos(r.x + phase.x));
-            return (v + 0.15 * w.zxy) * (1.0 / 2.3);
+            return fma(float3(0.15), w.zxy, v) * (1.0 / 2.3);
         }
 
         \(SwarmShaders.direction)// What an orb does to a particle at p: pushed out inside its shell and pulled in
