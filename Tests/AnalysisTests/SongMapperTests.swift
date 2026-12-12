@@ -5,12 +5,14 @@ import Testing
 @testable import Analysis
 @testable import Fixtures
 
-/// A folder of its own holding a WAV of `audio` at `factor` times its rate, and a mapper.
+/// A folder of its own holding a WAV of `audio` at `factor` times its rate, and a mapper that
+/// counts the files it maps.
 private struct Scratch {
     let directory: URL
     let file: URL
     let store: SongMapStore
     let mapper: SongMapper
+    let mappings = Count()
 
     init(
         _ audio: SongAudio, factor: Int = 1, latency: FileLatency? = nil,
@@ -23,7 +25,18 @@ private struct Scratch {
         try audio.writeWAV(to: file, factor: factor)
         store = SongMapStore(
             directory: directory.appendingPathComponent("SongMaps", isDirectory: true))
-        mapper = SongMapper(store: store, latency: latency, readers: readers)
+        let mappings = mappings
+        mapper = SongMapper(
+            store: store, latency: latency, readers: readers,
+            mapping: { file, latency, progress, first in
+                mappings.add()
+                return try mapFile(at: file, latency: latency, progress: progress, first: first)
+            })
+    }
+
+    /// The map the store holds for `file`.
+    func stored() throws -> SongMap? {
+        store.map(path: file.path, stamp: try fileStamp(file.path))
     }
 
     func storedFiles() -> [String] {
@@ -83,31 +96,134 @@ private final class Handed: @unchecked Sendable {
     #expect(handed.map?.deep != nil)
 }
 
-/// The voice layer is read beside the map and stored with it. `first` hears the map's first
-/// part, then the map with its deep map before its layers (ADR 0279).
-@Test func theLayersAreReadBesideTheMapAndStored() async throws {
-    let readers = LayerReaders(
-        instruments: nil, voice: { _ in SoundLayersTests.voiceWindows(8) { _ in 0.9 } })
-    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: readers)
+/// Counts, from any thread. `value` is guarded by `lock`.
+private final class Count: @unchecked Sendable {
+    private let lock = NSLock()
+    private var counted = 0
+
+    func add() { lock.withLock { counted += 1 } }
+    var value: Int { lock.withLock { counted } }
+}
+
+/// A voice reader that holds until released or cancelled, up to 60 s, and on a cancel
+/// takes 0.1 s more to stop, as a framework winding down does; it counts its calls and the
+/// most running at once. Every field is guarded by `lock`.
+private final class HeldReader: @unchecked Sendable {
+    private let lock = NSLock()
+    private var holding = true
+    private var calls = 0
+    private var running = 0
+    private var most = 0
+    private var cancels = 0
+
+    var readers: LayerReaders {
+        LayerReaders(instruments: nil, voice: { [self] _ in try await read() })
+    }
+    var callCount: Int { lock.withLock { calls } }
+    var mostAtOnce: Int { lock.withLock { most } }
+    var sawCancel: Bool { lock.withLock { cancels > 0 } }
+    func release() { lock.withLock { holding = false } }
+
+    private func read() async throws -> [SoundLabels.Window] {
+        lock.withLock {
+            calls += 1
+            running += 1
+            most = max(most, running)
+        }
+        defer { lock.withLock { running -= 1 } }
+        do {
+            for _ in 0..<6000 where lock.withLock({ holding }) {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+        } catch {
+            lock.withLock { cancels += 1 }
+            usleep(100_000)
+            throw error
+        }
+        return SoundLayersTests.voiceWindows(8) { _ in 0.9 }
+    }
+}
+
+/// Waits for `done`, up to 60 s, which a Mac under load can need to map the file.
+private func waitFor(_ done: () throws -> Bool) async throws {
+    for _ in 0..<6000 where try !done() { try await Task.sleep(nanoseconds: 10_000_000) }
+}
+
+/// The voice layer is read beside the map. `first` hears the map's first part, then the map
+/// with its deep map before its layers, which is stored then and stored again with its layers
+/// (ADR 0279).
+@Test func theLayersAreReadBesideTheMapAndStoredAgain() async throws {
+    let reader = HeldReader()
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
     let handed = Handed()
-    let mapped = try await scratch.mapper.map(of: scratch.file.path, first: { handed.hand($0) })
-    #expect(mapped.layers?.voice?.reader == .soundAnalysis)
-    #expect(mapped.layers?.voice?.isPresent(at: 3) == true)
+    let task = Task {
+        try await scratch.mapper.map(of: scratch.file.path) { _ in
+        } first: {
+            handed.hand($0)
+        }
+    }
+    try await waitFor { handed.maps.count == 2 }
     #expect(handed.maps.map { $0.deep != nil } == [false, true])
     #expect(handed.maps.allSatisfy { $0.layers == nil })
+    let early = try #require(try scratch.stored())
+    #expect(early.deep != nil && early.layers == nil && !early.layersFailed)
+    reader.release()
+    let mapped = try await task.value
+    #expect(mapped.layers?.voice?.reader == .soundAnalysis)
+    #expect(mapped.layers?.voice?.isPresent(at: 3) == true)
+    #expect(try scratch.stored() == mapped)
     #expect(scratch.storedFiles().count == 1)
 }
 
-/// A reader that fails leaves the map whole without its layers, and stores nothing, so the
-/// next ask reads the file again.
-@Test func aFailedReaderStoresNothing() async throws {
+/// A track skipped while its layers are read: the read stops at once, the deep map stays
+/// stored, and the next ask maps nothing and reads only the layers.
+@Test func aSkipDuringTheLayersKeepsTheDeepMap() async throws {
+    let reader = HeldReader()
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
+    let task = Task { try await scratch.mapper.map(of: scratch.file.path) }
+    try await waitFor { try scratch.stored() != nil && reader.callCount == 1 }
+    let cancelled = Date()
+    task.cancel()
+    await #expect(throws: CancellationError.self) { try await task.value }
+    #expect(Date().timeIntervalSince(cancelled) < 1)
+    #expect(reader.sawCancel)
+    reader.release()
+    let again = try await scratch.mapper.map(of: scratch.file.path)
+    #expect(scratch.mappings.value == 1)
+    #expect(reader.callCount == 2)
+    #expect(again.layers?.voice != nil)
+}
+
+/// The next track's reader starts only once the last one's has stopped.
+@Test func successiveTracksDontReadAtOnce() async throws {
+    let reader = HeldReader()
+    let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
+    let next = scratch.directory.appendingPathComponent("next.wav", isDirectory: false)
+    try clicks(bpm: 100, seconds: 6).writeWAV(to: next)
+    let task = Task { try await scratch.mapper.map(of: scratch.file.path) }
+    try await waitFor { reader.callCount == 1 }
+    task.cancel()
+    reader.release()
+    let mapped = try await scratch.mapper.map(of: next.path)
+    #expect(mapped.layers?.voice != nil)
+    #expect(reader.mostAtOnce == 1)
+}
+
+/// A reader that fails leaves the map whole without its layers, stored as failed, and isn't
+/// asked again.
+@Test func aFailedReaderIsStoredAndNotAskedAgain() async throws {
+    let asks = Count()
     let readers = LayerReaders(
-        instruments: { _ in throw SoundReadingError.musicUnderstanding("written to fail") },
-        voice: nil)
+        instruments: { _ in
+            asks.add()
+            throw SoundReadingError.musicUnderstanding("written to fail")
+        }, voice: nil)
     let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: readers)
     let mapped = try await scratch.mapper.map(of: scratch.file.path)
-    #expect(mapped.deep != nil && mapped.layers == nil)
-    #expect(scratch.storedFiles().isEmpty)
+    #expect(mapped.deep != nil && mapped.layers == nil && mapped.layersFailed)
+    #expect(try scratch.stored() == mapped)
+    #expect(try await scratch.mapper.map(of: scratch.file.path) == mapped)
+    #expect(asks.value == 1 && scratch.mappings.value == 1)
 }
 
 /// A 88.2 kHz file is brought down to the tap's rate first, and keeps its tempo and beats.

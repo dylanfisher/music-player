@@ -132,19 +132,7 @@ import Testing
     /// is made, and the whole map, with its deep map, when it follows.
     @MainActor @Test func theFirstPartIsHeardThenTheDeepMap() async throws {
         let first = SongPlanTests.dropMap
-        var whole = first
-        whole.deep = DeepMap(
-            bars: nil, tempoSpans: [], keys: [], chordChangesPerBar: 0, chordConfidence: 0,
-            chroma: Data(), dissonance: Data(), sections: first.sections,
-            readings: first.sections.map { _ in
-                DeepMap.SectionReading(
-                    letter: 0, prime: false, letterConfidence: 0, rhythm: .noPulse, swing: 0,
-                    rhythmConfidence: 0, fakeDrop: nil)
-            }, refrain: nil, refrainConfidence: 0, pulses: [], reverbSeconds: 0,
-            reverbConfidence: 0, grain: 0, grainConfidence: 0, moments: [], loudnessRangeDB: 0,
-            arc: .other, arcConfidence: 0, peakSeconds: 0, units: [], surprise: Data(),
-            head: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true),
-            tail: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true))
+        let whole = Self.deepened(first)
         let follower = SongFollower(
             source: SongSource(
                 map: { [whole] _, hand in
@@ -164,6 +152,50 @@ import Testing
         }
         #expect(follower.map == whole)
         #expect(mapped == [first, whole])
+    }
+
+    /// The map with its sound layers isn't replaced by the same deep map without them handed
+    /// on late (ADR 0279).
+    @MainActor @Test func aMapWithoutLayersDoesntReplaceOneWithThem() async throws {
+        let deep = Self.deepened(SongPlanTests.dropMap)
+        var whole = deep
+        whole.layers = SoundLayers(
+            voice: SoundLayers.Layer(
+                reader: .soundAnalysis,
+                strength: Data(
+                    count: SoundLayers.secondCount(durationSeconds: deep.durationSeconds)),
+                present: []))
+        let follower = SongFollower(
+            source: SongSource(
+                map: { [whole] _, hand in
+                    Task {
+                        try? await Task.sleep(nanoseconds: 50_000_000)
+                        hand(deep)
+                    }
+                    return whole
+                }, position: { nil }), clock: { 0 })
+        follower.follow(path: "/a.flac")
+        try await Task.sleep(nanoseconds: 150_000_000)
+        #expect(follower.map == whole)
+    }
+
+    /// `map` with a deep map of its sections and nothing else.
+    static func deepened(_ map: SongMap) -> SongMap {
+        var whole = map
+        let first = map
+        whole.deep = DeepMap(
+            bars: nil, tempoSpans: [], keys: [], chordChangesPerBar: 0, chordConfidence: 0,
+            chroma: Data(), dissonance: Data(), sections: first.sections,
+            readings: first.sections.map { _ in
+                DeepMap.SectionReading(
+                    letter: 0, prime: false, letterConfidence: 0, rhythm: .noPulse, swing: 0,
+                    rhythmConfidence: 0, fakeDrop: nil)
+            }, refrain: nil, refrainConfidence: 0, pulses: [], reverbSeconds: 0,
+            reverbConfidence: 0, grain: 0, grainConfidence: 0, moments: [], loudnessRangeDB: 0,
+            arc: .other, arcConfidence: 0, peakSeconds: 0, units: [], surprise: Data(),
+            head: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true),
+            tail: DeepMap.Edge(level: 0, bands: Array(repeating: 0, count: 16), silent: true))
+        return whole
     }
 
     @MainActor @Test func aMapForATrackNoLongerPlayingIsDroppedAndAFailureIsSaid() async {

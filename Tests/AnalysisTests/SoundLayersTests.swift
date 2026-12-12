@@ -53,7 +53,7 @@ struct SoundLayersTests {
     /// absent. `system` has Music Understanding only from macOS 27.
     @Test func theReaderIsTheFirstTheSystemHas() async throws {
         let asked = Asked()
-        let voice: @Sendable (URL) throws -> [SoundLabels.Window] = { _ in
+        let voice: @Sendable (URL) async throws -> [SoundLabels.Window] = { _ in
             asked.ask()
             return Self.voiceWindows(6) { _ in 0.8 }
         }
@@ -119,7 +119,7 @@ struct SoundLayersTests {
 
     /// SoundAnalysis, which every macOS the app runs on has, reads the voice of 5 s of a
     /// generated groove in a temporary folder. No real music is read; the run isn't timed.
-    @Test func soundAnalysisReadsAGeneratedTrack() throws {
+    @Test func soundAnalysisReadsAGeneratedTrack() async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("sound-layers-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -129,7 +129,7 @@ struct SoundLayersTests {
         audio.groove(bars: 0..<2, bpm: 120, kick: 0.5, hat: 0.1)
         try audio.writeWAV(to: file)
         let voice = try #require(LayerReaders.system.voice)
-        let windows = try voice(file)
+        let windows = try await voice(file)
         #expect(windows.allSatisfy { Set($0.scores.keys) == Set(SoundLabels.voice) })
         let layers = try SoundLayers(voiceWindows: windows, durationSeconds: 5)
         #expect(layers.voice?.strength.count == 5)

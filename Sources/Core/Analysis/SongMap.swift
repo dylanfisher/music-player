@@ -61,13 +61,21 @@ public struct SongMap: Sendable, Equatable, Codable {
     package var character: SongCharacter
     /// The deep map (ADR 0274); nil in a map handed on before it is made, never in a stored one.
     package var deep: DeepMap?
-    /// The voice, drums and bass (ADR 0279); nil in a map handed on before they are read, or
-    /// whose reader failed, never in a stored one.
-    var layers: SoundLayers? {
+    /// The voice, drums and bass (ADR 0279); nil until they are read, and in a map whose
+    /// reader failed.
+    package var layers: SoundLayers? {
         didSet {
             precondition(
                 layers?.fits(durationSeconds: durationSeconds) ?? true,
                 "sound layers that fit their map")
+            precondition(layers == nil || !layersFailed, "layers or a failed reader, not both")
+        }
+    }
+    /// The reader of the layers failed on this file, so they aren't read again at this
+    /// revision; a map with neither this nor `layers` hasn't had them read yet.
+    var layersFailed = false {
+        didSet {
+            precondition(layers == nil || !layersFailed, "layers or a failed reader, not both")
         }
     }
 
@@ -150,7 +158,7 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
-        case character, deep, layers
+        case character, deep, layers, layersFailed
     }
 
     public init(from decoder: any Decoder) throws {
@@ -183,6 +191,10 @@ public struct SongMap: Sendable, Equatable, Codable {
         layers = try container.decodeIfPresent(SoundLayers.self, forKey: .layers)
         if let layers, !layers.fits(durationSeconds: durationSeconds) {
             throw invalidMap(decoder, "sound layers that don't fit their map")
+        }
+        layersFailed = try container.decodeIfPresent(Bool.self, forKey: .layersFailed) ?? false
+        if layersFailed, layers != nil {
+            throw invalidMap(decoder, "sound layers beside a failed reader")
         }
         if let beats, beats.seconds(ofBeat: beats.count - 1) > durationSeconds {
             throw invalidMap(decoder, "beats past the end")
@@ -222,6 +234,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         try container.encode(character, forKey: .character)
         try container.encodeIfPresent(deep, forKey: .deep)
         try container.encodeIfPresent(layers, forKey: .layers)
+        if layersFailed { try container.encode(true, forKey: .layersFailed) }
     }
 }
 

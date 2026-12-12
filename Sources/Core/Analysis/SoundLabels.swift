@@ -34,14 +34,29 @@ package enum SoundLabels {
         return request
     }
 
-    /// The default request's windows over `file`, keeping `labels`' scores. Blocks the calling
-    /// thread for the whole analysis.
-    static func windows(of file: URL, labels: [String]) throws -> [Window] {
-        let analyzer = try SNAudioFileAnalyzer(url: file)
+    /// The default request's windows over `file`, keeping `labels`' scores, on a task of its
+    /// own at utility priority. Cancelling the task cancels the analysis, which then stops
+    /// within a window, and throws `CancellationError` rather than the windows read so far.
+    static func windows(of file: URL, labels: [String]) async throws -> [Window] {
+        let analyzer = Analyzer(try SNAudioFileAnalyzer(url: file))
         let collector = Collector(labels: labels)
-        try analyzer.add(request(windowSeconds: defaultWindowSeconds), withObserver: collector)
-        analyzer.analyze()
+        try analyzer.file.add(
+            request(windowSeconds: defaultWindowSeconds), withObserver: collector)
+        await withTaskCancellationHandler {
+            await offMain { analyzer.file.analyze() }
+        } onCancel: {
+            analyzer.file.cancelAnalysis()
+        }
+        try Task.checkCancellation()
         return try collector.windows()
+    }
+
+    /// The analyzer, reached from the task that runs it and from the cancel handler: Apple
+    /// documents `cancelAnalysis()` as the way to stop an `analyze()` running on another
+    /// thread, and the reference is set once and immutable.
+    private final class Analyzer: @unchecked Sendable {
+        let file: SNAudioFileAnalyzer
+        init(_ file: SNAudioFileAnalyzer) { self.file = file }
     }
 
     /// For each of `seconds` seconds, the index in `sorted`, windows in order of their starts,

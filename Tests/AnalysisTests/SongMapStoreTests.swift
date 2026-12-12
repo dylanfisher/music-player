@@ -44,21 +44,22 @@ private let stamp = FileStamp(sizeBytes: 1000, modifiedSeconds: 1_700_000_000)
     #expect(layers.drums == nil && layers.bass == nil)
 }
 
-/// A map of the revision before the layers, or one stored without them, is never read: the
-/// map is made again with them.
-@Test func aMapWithoutLayersIsMadeAgain() throws {
+/// A map of the revision before the layers is never read, so it is made again with them. A
+/// map whose layers weren't read, or whose reader failed, comes back as it was stored.
+@Test func theRevisionBeforeTheLayersIsNotReadAndEachStageComesBack() throws {
     let directory = try scratchDirectory()
     SongMapStore(directory: directory, capacityBytes: SongMapStore.capacityBytes, revision: 1)
         .store(groove, path: "/music/a.flac", stamp: stamp)
     let store = SongMapStore(directory: directory)
     #expect(store.map(path: "/music/a.flac", stamp: stamp) == nil)
-    store.store(groove, path: "/music/a.flac", stamp: stamp)
-    var bare = groove
-    bare.layers = nil
-    let url = store.fileURL(path: "/music/a.flac", stamp: stamp)
-    try PropertyListEncoder().encode(bare).write(to: url)
-    #expect(store.map(path: "/music/a.flac", stamp: stamp) == nil)
-    #expect(!FileManager.default.fileExists(atPath: url.path))
+    var unread = groove
+    unread.layers = nil
+    var failed = unread
+    failed.layersFailed = true
+    for map in [unread, failed] {
+        store.store(map, path: "/music/a.flac", stamp: stamp)
+        #expect(store.map(path: "/music/a.flac", stamp: stamp) == map)
+    }
 }
 
 @Test func aChangedStampFindsNoMap() throws {
@@ -81,7 +82,7 @@ private let stamp = FileStamp(sizeBytes: 1000, modifiedSeconds: 1_700_000_000)
 }
 
 /// Bytes that don't decode, or decode to a map with a key it doesn't know, are discarded.
-@Test(arguments: ["garbage", "unknown key", "short frames"])
+@Test(arguments: ["garbage", "unknown key", "unknown layer key", "short frames"])
 func aDamagedMapIsDiscarded(damage: String) throws {
     let store = SongMapStore(directory: try scratchDirectory())
     store.store(groove, path: "/music/a.flac", stamp: stamp)
@@ -96,6 +97,14 @@ func aDamagedMapIsDiscarded(damage: String) throws {
         var character = try #require(plist["character"] as? [String: Any])
         character["mood"] = 1.0
         plist["character"] = character
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+            .write(to: url)
+    case "unknown layer key":
+        var layers = try #require(plist["layers"] as? [String: Any])
+        var voice = try #require(layers["voice"] as? [String: Any])
+        voice["mood"] = 1.0
+        layers["voice"] = voice
+        plist["layers"] = layers
         try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
             .write(to: url)
     default:

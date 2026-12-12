@@ -7,7 +7,7 @@ import StrictKeys
 /// silent. Music Understanding, macOS 27 on, gives all three; below it SoundAnalysis gives the
 /// voice alone. Each layer keeps the reader's strength a second, and the stretches the reader
 /// calls the part present: about 3 bytes a second for the three, under 2 kB for ten minutes.
-struct SoundLayers: Sendable, Equatable, Codable {
+package struct SoundLayers: Sendable, Equatable, Codable {
     enum Reader: String, Sendable, Codable, CaseIterable {
         /// Music Understanding's instrument activity: its ranges and its activity, 0 to 1.
         case musicUnderstanding
@@ -103,14 +103,14 @@ struct SoundLayers: Sendable, Equatable, Codable {
         self.bass = bass
     }
 
-    init(from decoder: any Decoder) throws {
+    package init(from decoder: any Decoder) throws {
         let container = try strictContainer(decoder, CodingKeys.self)
         voice = try container.decodeIfPresent(Layer.self, forKey: .voice)
         drums = try container.decodeIfPresent(Layer.self, forKey: .drums)
         bass = try container.decodeIfPresent(Layer.self, forKey: .bass)
     }
 
-    func encode(to encoder: any Encoder) throws {
+    package func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(voice, forKey: .voice)
         try container.encodeIfPresent(drums, forKey: .drums)

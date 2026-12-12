@@ -11,16 +11,15 @@ package struct LayerReaders: Sendable {
     /// Music Understanding's instrument activity of a file, as the JSON its `SessionResult`
     /// encodes to.
     var instruments: (@Sendable (URL) async throws -> Data)?
-    /// SoundAnalysis's windows over a file, with the voice labels' scores. Blocks the calling
-    /// thread.
-    var voice: (@Sendable (URL) throws -> [SoundLabels.Window])?
+    /// SoundAnalysis's windows over a file, with the voice labels' scores.
+    var voice: (@Sendable (URL) async throws -> [SoundLabels.Window])?
 
     /// The readers of this Mac: Music Understanding from macOS 27, SoundAnalysis on every
     /// macOS the app runs on.
     static var system: LayerReaders {
         LayerReaders(
             instruments: systemInstruments,
-            voice: { try SoundLabels.windows(of: $0, labels: SoundLabels.voice) })
+            voice: { try await SoundLabels.windows(of: $0, labels: SoundLabels.voice) })
     }
 
     /// No readers, so a map's layers are all absent; for benchmarks of the map alone.
@@ -72,7 +71,7 @@ package struct LayerReaders: Sendable {
                     task.cancel()
                 })
         }
-        if let voice { return .voice(try await offMain { try voice(file) }) }
+        if let voice { return .voice(try await voice(file)) }
         return .nothing
     }
 }

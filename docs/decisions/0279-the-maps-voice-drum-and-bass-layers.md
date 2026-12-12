@@ -63,12 +63,23 @@ part of the run. The tool's outputs are byte for byte as before.
 **Where it runs.** `SongMapper` starts the reader on a task of its own, at utility priority,
 beside the read of the file, so the cost overlaps the map's. When the deep map is made it is
 handed to `first`, as the map's first part already is, so a slower reader never delays the
-deep map; the whole map, with its layers, is returned and stored when the reader is done.
+deep map; the whole map, with its layers, is returned when the reader is done.
 `SongFollower` already takes a map with a deep map once and the whole later without planning
-again. A reader that fails is logged, and the map is returned without layers and not stored,
-so the next play reads the file again: a stored map always has its `SoundLayers`, as it always
-has its deep map, and one without is discarded. `SongMapStore.analysisRevision` is 2, so maps
-of revision 1 are never found.
+again, and it keeps a map with layers over the same deep map handed on late without them.
+
+**Stored in two stages.** The map is stored as soon as its deep map is made, its layers not
+yet read, and stored again once they are. A track skipped while its layers are read keeps
+its stored deep map: the next play uses it at once and runs only the reader. A reader that
+fails is logged and the map stored with `layersFailed`, which is neither layers nor "no reader
+on this Mac", so the file isn't read again at this revision and the failure is logged once.
+`SongMapStore.analysisRevision` is 2, so maps of revision 1 are never found.
+
+**Cancelling stops the reader.** SoundAnalysis's analyzer is kept where the task's cancel
+handler reaches it, which calls `cancelAnalysis()`; the analysis then stops within a window
+and the reader throws `CancellationError`, not the windows read so far. Music
+Understanding's session is cancelled the same way. The readers take turns in the mapper, so
+the last track's reader has stopped before the next track's starts, and two never hold a core
+each.
 
 **Not taken in this step:** Music Understanding's beats, bars, tempo, key and sections. Its
 beats agree with the deep map's on some tracks, sit half a beat off on 08 and 17, and its bars
@@ -86,7 +97,8 @@ layer yet.
   activity alone is not measured), on the Neural Engine and CPU, longer than the map, so the
   whole map arrives after the deep map there. Neither runs on the audio thread or the main
   thread.
-- A track skipped before its layers are read is not stored and is read again next time, the
-  map's read included.
+- A track skipped before its layers are read keeps its deep map; only its layers are read
+  again on its next play.
+- A file a reader fails on has no layers until the next revision.
 - The old Mac's SoundAnalysis cost is not measured.
 - The benchmark rows of the song's map use no readers, so they measure the map as before.

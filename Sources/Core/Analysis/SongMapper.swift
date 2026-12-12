@@ -10,11 +10,21 @@ private let logger = moduleLogger()
 /// holds one for the file as its size and modification time describe it, or else read from
 /// the file once, which it only reads, on a task of its own at utility priority, cancelled with
 /// the task that awaits it. The system frameworks read the file's sound layers (ADR 0279) on
-/// a task of their own beside that read.
+/// a task of their own beside that read, one file at a time.
 public final class SongMapper: Sendable {
+    /// Reads a file into its map, as `mapFile` does; a stand-in for tests.
+    typealias Mapping =
+        @Sendable (
+            URL, FileLatency?, (Double) -> Void, (SongMap) -> Void
+        ) throws -> SongMap
+
     private let store: SongMapStore
     private let latency: FileLatency?
     private let readers: LayerReaders
+    private let mapping: Mapping
+    /// The layers' readers take turns, so the last track's reader has stopped before the next
+    /// track's starts: two at once would each take a core.
+    private let turns = Turns()
 
     /// A mapper whose layers come from this Mac's frameworks.
     public convenience init(store: SongMapStore) {
@@ -22,47 +32,99 @@ public final class SongMapper: Sendable {
     }
 
     /// `latency` makes every read wait as on a network volume, for benchmarks.
-    package init(store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders) {
+    package convenience init(
+        store: SongMapStore, latency: FileLatency? = nil, readers: LayerReaders
+    ) {
+        self.init(
+            store: store, latency: latency, readers: readers,
+            mapping: { try mapFile(at: $0, latency: $1, progress: $2, first: $3) })
+    }
+
+    init(
+        store: SongMapStore, latency: FileLatency?, readers: LayerReaders,
+        mapping: @escaping Mapping
+    ) {
         self.store = store
         self.latency = latency
         self.readers = readers
+        self.mapping = mapping
     }
 
     /// The map of the file at `path`. `progress` hears the share read, and 1 for a map found
     /// in the store. `first` hears the map without its deep map as soon as it is made, before
     /// the deep map (ADR 0274), then the map with its deep map before its sound layers, which
-    /// can take longer (ADR 0279), or a stored map whole once. Throws what reading the file
-    /// throws; nothing is stored then. A reader of the layers that fails is logged and the map
-    /// returned without its layers, not stored, so the next ask reads the file again.
+    /// can take longer (ADR 0279), or a stored map once. The map is stored when its deep map is
+    /// made and again once its layers are read; a stored map whose layers weren't read, as when
+    /// the track was skipped, has only its layers read. A reader that fails is logged, and the
+    /// map stored as failed, so it isn't read again at this revision. Throws what reading the
+    /// file throws; nothing is stored then.
     public func map(
         of path: String, progress: @escaping @Sendable (Double) -> Void = { _ in },
         first: @escaping @Sendable (SongMap) -> Void = { _ in }
     ) async throws -> SongMap {
         let stamp = try await offMain { try fileStamp(path) }
+        let file = URL(fileURLWithPath: path, isDirectory: false)
         if let kept = await offMain({ self.store.map(path: path, stamp: stamp) }) {
             progress(1)
             first(kept)
-            return kept
+            guard kept.layers == nil, !kept.layersFailed else { return kept }
+            let reading: Result<LayerReaders.Reading, any Error>
+            do { reading = .success(try await read(file)) } catch { reading = .failure(error) }
+            return try await withLayers(kept, reading: reading, path: path, stamp: stamp)
         }
         let latency = latency
-        let file = URL(fileURLWithPath: path, isDirectory: false)
-        async let reading = readers.read(file)
-        var map = try await offMain {
-            try mapFile(at: file, latency: latency, progress: progress, first: first)
-        }
+        let mapping = mapping
+        async let read = read(file)
+        let map = try await offMain { try mapping(file, latency, progress, first) }
+        await offMain { self.store.store(map, path: path, stamp: stamp) }
         first(map)
+        let reading: Result<LayerReaders.Reading, any Error>
+        do { reading = .success(try await read) } catch { reading = .failure(error) }
+        return try await withLayers(map, reading: reading, path: path, stamp: stamp)
+    }
+
+    private func read(_ file: URL) async throws -> LayerReaders.Reading {
+        let readers = readers
+        return try await turns.take { try await readers.read(file) }
+    }
+
+    /// `map` with the layers `reading` gives, or marked as failed, stored again.
+    private func withLayers(
+        _ map: SongMap, reading: Result<LayerReaders.Reading, any Error>,
+        path: String, stamp: FileStamp
+    ) async throws -> SongMap {
+        var map = map
         do {
-            let layers = try await reading
+            let layers = try reading.get()
+            try Task.checkCancellation()
             let durationSeconds = map.durationSeconds
             map.layers = try await offMain { try layers.layers(durationSeconds: durationSeconds) }
-        } catch let cancelled as CancellationError {
-            throw cancelled
         } catch {
+            // A reader stopped by the cancel throws what its framework throws then.
+            if error is CancellationError || Task.isCancelled { throw CancellationError() }
             logger.error("couldn't read the sound layers of \(path): \(error)")
-            return map
+            map.layersFailed = true
         }
         await offMain { [map] in self.store.store(map, path: path, stamp: stamp) }
         return map
+    }
+}
+
+/// Runs one body at a time, in the order they ask.
+private actor Turns {
+    private var busy = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func take<T: Sendable>(_ body: @Sendable () async throws -> T) async throws -> T {
+        if busy {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            busy = true
+        }
+        defer {
+            if waiting.isEmpty { busy = false } else { waiting.removeFirst().resume() }
+        }
+        return try await body()
     }
 }
 

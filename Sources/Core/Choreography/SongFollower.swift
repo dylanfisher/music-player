@@ -183,9 +183,11 @@ package final class SongFollower {
 
     /// Takes `map`, of the file at `path`, a first part or the whole, telling `mapped` of the
     /// first to arrive and of a deep map after a first part without one; a first part after
-    /// the whole is dropped.
+    /// the whole is dropped, as is a map without sound layers after one with them (ADR 0279).
     private func took(_ map: SongMap, of path: String) {
-        guard self.path == path, map.deep != nil || self.map?.deep == nil else { return }
+        guard self.path == path, map.deep != nil || self.map?.deep == nil,
+            map.layers != nil || self.map?.layers == nil
+        else { return }
         let news = self.map == nil || map.deep != nil && self.map?.deep == nil
         self.map = map
         if news { mapped(map) }
