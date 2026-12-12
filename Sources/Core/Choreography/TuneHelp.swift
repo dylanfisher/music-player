@@ -521,8 +521,9 @@ extension Tune {
             "How much the fountain looks like a jet from a galaxy's core: a swirling disc "
                 + "draws the flock in and throws it out both ways along its axis, in long thin "
                 + "jets that open into slow, churning lobes, longer and faster as the music "
-                + "drives, with a bright knot sent out along them on a hit. It grows in over "
-                + "seconds. 0 leaves the fountain as it was."
+                + "drives, with a bright knot sent out along them on a hit. Each showing draws "
+                + "its own jets, from long and thin to weak and wide or stronger on one side. "
+                + "It grows in over seconds. 0 leaves the fountain as it was."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

@@ -127,6 +127,19 @@ import simd
         #expect(share(3) > 0.6 && share(6) > 0.95)
     }
 
+    /// The fountain's jets draw their forces from the track's seed as it comes in (ADR 0283):
+    /// the same seed draws the same jets, another seed others. Fails if `FountainJets.reseed`
+    /// ignores the seed.
+    @Test func theFountainsJetsAreTheSeeds() {
+        func drawn(_ seed: UInt32) -> SIMD4<Float> {
+            let frame = Self.run(.fountain, frames: 2, seed: seed).frames.last!.music
+            return frame.jetShape + SIMD4(0, 0, 0, frame.jets.z)
+        }
+        #expect(drawn(3) == drawn(3))
+        #expect(drawn(3) != drawn(4))
+        #expect(drawn(3) != .zero)
+    }
+
     /// Rain for a calm track while rain shows, a fountain otherwise.
     @Test func calmMusicGetsRain() {
         let calm = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.8 }.drive

@@ -3,19 +3,21 @@ import simd
 
 /// What the music gives the audio-reactive shapes (ADR 0260, wave 2) beyond the phase, twist,
 /// pump and spin: the nova's shell, the flows' speed, the streams' share, the low band, the
-/// live bands, the sub-flocks' centers and the fountain's jets (ADR 0283). `ShapeDrive` owns one and steps it each frame;
-/// the frame it gives is all zero while no wave-2 shape that reads it is in the mix (rule 2),
-/// though its own state goes on, so a shape coming in finds it eased.
+/// live bands, the sub-flocks' centers and the fountain's jets (ADR 0283). `ShapeDrive` owns
+/// one and steps it each frame; the frame it gives is all zero while no wave-2 shape that reads
+/// it is in the mix (rule 2), though its own state goes on, so a shape coming in finds it eased.
 package struct ShapeMusic {
     /// What the shader reads: `extra` x the nova's shell, 0 to 1, y the flows' speed in R a
     /// second, z the streams' share of the held particles, w the low band, eased; the 16 bands,
     /// eased; the six sub-flocks' centers in R, w their radius; and the fountain's jets: x how
-    /// far they have grown, 0 to 1, y the seconds since the last kick, z that kick's drive.
+    /// far they have grown, 0 to 1, y the seconds since the last kick, z the showing's balance
+    /// (`FountainJets.Draw`), and its other forces.
     package struct Frame: Equatable {
         package var extra = SIMD4<Float>.zero
         package var bands = SIMD16<Float>.zero
         package var centers = [SIMD4<Float>](repeating: .zero, count: SubFlocks.slots)
         package var jets = SIMD3<Float>.zero
+        package var jetShape = SIMD4<Float>.zero
 
         package init() {}
     }
@@ -58,17 +60,22 @@ package struct ShapeMusic {
     private(set) var speed = ShapeMusic.rainSpeed
     private(set) var subFlocks: SubFlocks
     private(set) var jetGrowth: Float = 0
-    /// Seconds since the last kick, and its drive.
+    /// Seconds since the last kick.
     private var sinceKick = ShapeMusic.kickSecondsCap
-    private var kickDrive: Float = 0
+    /// The fountain's showings' forces, and whether it showed in the last frame.
+    private(set) var fountainJets: FountainJets
+    private var fountainShown = false
 
     init(seed: UInt32 = 1) {
         subFlocks = SubFlocks(seed: seed)
+        fountainJets = FountainJets(seed: seed)
     }
 
-    /// A new track: the sub-flocks' loop reseeds once none shows, as a shape's variant does;
-    /// nothing else resets, since what shows would jump.
+    /// A new track: the sub-flocks' loop reseeds once none shows, as a shape's variant does,
+    /// and the fountain's next showing draws from the new seed; nothing else resets, since what
+    /// shows would jump.
     mutating func reseed(_ seed: UInt32, showing: Bool) {
+        fountainJets.reseed(seed)
         guard !showing else { return }
         subFlocks = SubFlocks(seed: seed)
     }
@@ -128,7 +135,10 @@ package struct ShapeMusic {
                 ((fountain ? 1 : 0) - jetGrowth)
                 * SongCues.share(dt, fountain ? Self.jetGrowSeconds : Self.jetFadeSeconds)
             sinceKick = min(sinceKick + dt, Self.kickSecondsCap)
-            if moment.kicked { (sinceKick, kickDrive) = (0, moment.drive) }
+            if moment.kicked { sinceKick = 0 }
+            // Each showing draws its jets' forces as the fountain comes in.
+            if fountain, !fountainShown { fountainJets.draw() }
+            fountainShown = fountain
         }
         subFlocks.advance(
             dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
@@ -137,7 +147,8 @@ package struct ShapeMusic {
         if kinds.contains(.attractor) || kinds.contains(.fountain) { frame.extra.y = speed }
         if kinds.contains(.fountain) {
             frame.extra.z = streams
-            frame.jets = SIMD3(jetGrowth, sinceKick, kickDrive)
+            frame.jets = SIMD3(jetGrowth, sinceKick, fountainJets.drawn.balance)
+            frame.jetShape = fountainJets.drawn.shape
         }
         if kinds.contains(.waveTerrain) { frame.extra.w = low }
         if kinds.contains(.landscape) { frame.bands = bands }
