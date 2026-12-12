@@ -13,7 +13,8 @@ import Testing
 /// spread and its large changes a minute; the four moments are the middles of the longest
 /// stretches of the hue's different leads at the default. Each moment is drawn at 2 million
 /// particles, played from the track's start, in two rows, before (0) and after (the default).
-/// One labelled sheet, `sheet.png`, and `README.md` with the figures, in the folder.
+/// One labelled sheet, `sheet.png`, and `README.md` with the figures, in the folder; with
+/// `VISUALIZER_LEAD_FIGURES_ONLY=1`, the figures alone, drawing nothing.
 @Suite struct LeadStills {
     static let environment = ProcessInfo.processInfo.environment
 
@@ -167,7 +168,8 @@ import Testing
                     + zip(Self.governance, governed).map {
                         String(format: "%@ %.0f%%", $0, 100 * $1 / max(total, 1))
                     }.joined(separator: ", "))
-            for (index, value) in [0, strength].enumerated() {
+            let draws = Self.environment["VISUALIZER_LEAD_FIGURES_ONLY"] == nil
+            for (index, value) in [0, strength].enumerated() where draws {
                 let (stills, hues) = try Self.stills(of: id, loaded, at: moments, strength: value)
                 rows.append(stills)
                 // The director alone over the stretch the render played.
@@ -184,8 +186,9 @@ import Testing
             }
             momentLines.append(
                 "- \(track.id): "
-                    + rows.last!.map { $0.label.replacingOccurrences(of: "\(id) ", with: "") }
-                    .joined(separator: "; "))
+                    + (rows.last ?? []).map {
+                        $0.label.replacingOccurrences(of: "\(id) ", with: "")
+                    }.joined(separator: "; "))
         }
         readme += ["", "Moments (time, the hue's lead there, the base hue in degrees after):"]
         readme += momentLines
@@ -204,6 +207,7 @@ import Testing
         try (readme.joined(separator: "\n") + "\n").write(
             to: folder.appendingPathComponent("README.md", isDirectory: false), atomically: true,
             encoding: .utf8)
+        guard !rows.isEmpty else { return }
         try StillImage.writePNG(
             try DropStills().sheet(
                 rows, title: "the hue through the lead voice: each track before (0), then after"),
