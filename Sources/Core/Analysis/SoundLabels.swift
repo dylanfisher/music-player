@@ -1,0 +1,127 @@
+import CoreMedia
+import Foundation
+import SoundAnalysis
+
+/// `SoundAnalysis`'s built-in classifier (`.version1`, macOS 12 on) over a whole file, its
+/// windows a second apart (ADR 0274), which the corpus tool's labels and the map's voice layer
+/// (ADR 0279) both read. The request picks no compute unit: it runs mostly on the CPU, through
+/// Core ML, and sends a little work to the GPU through Metal. The file analyzer reads only the
+/// file's first channel.
+package enum SoundLabels {
+    package static let hopSeconds = 1.0
+    package static let defaultWindowSeconds = 3.0
+    /// The labels read as a voice, the vocal gate.
+    package static let voice = ["singing", "rapping", "speech", "choir_singing", "humming"]
+    /// The score from which a label counts as heard: over it, the voice labels read a voice in
+    /// no second of the corpus's instrumental tracks but 1%, and in at least 22% of every
+    /// track with a sung, rapped or spoken part (ADR 0274).
+    package static let heardScore: Float = 0.3
+
+    /// One classifier window: where it starts, how long it is, and its scores by label.
+    package struct Window: Equatable, Sendable {
+        package var startSeconds: Double
+        package var seconds: Double
+        package var scores: [String: Double]
+    }
+
+    /// The request, its windows `windowSeconds` long and `hopSeconds` apart. The overlap
+    /// factor is the share of a window the next one repeats, so the hop is the window times
+    /// one less the overlap.
+    package static func request(windowSeconds: Double) throws -> SNClassifySoundRequest {
+        let request = try SNClassifySoundRequest(classifierIdentifier: .version1)
+        request.windowDuration = CMTime(seconds: windowSeconds, preferredTimescale: 48_000)
+        request.overlapFactor = 1 - hopSeconds / windowSeconds
+        return request
+    }
+
+    /// The default request's windows over `file`, keeping `labels`' scores. Blocks the calling
+    /// thread for the whole analysis.
+    static func windows(of file: URL, labels: [String]) throws -> [Window] {
+        let analyzer = try SNAudioFileAnalyzer(url: file)
+        let collector = Collector(labels: labels)
+        try analyzer.add(request(windowSeconds: defaultWindowSeconds), withObserver: collector)
+        analyzer.analyze()
+        return try collector.windows()
+    }
+
+    /// For each of `seconds` seconds, the index in `sorted`, windows in order of their starts,
+    /// of the window whose middle is nearest the second's: each second's scores are heard
+    /// centered on it.
+    package static func nearest(_ sorted: [Window], seconds: Int) -> [Int] {
+        precondition(!sorted.isEmpty, "a window to take")
+        var nearest = 0
+        return (0..<seconds).map { second in
+            let middle = Double(second) + 0.5
+            func distance(_ index: Int) -> Double {
+                abs(sorted[index].startSeconds + sorted[index].seconds / 2 - middle)
+            }
+            while nearest + 1 < sorted.count, distance(nearest + 1) <= distance(nearest) {
+                nearest += 1
+            }
+            return nearest
+        }
+    }
+
+    /// A score of 0 to 1 in a byte, clamped.
+    package static func code(_ score: Double) -> UInt8 {
+        UInt8((min(max(score, 0), 1) * 255).rounded())
+    }
+
+    /// The analyzer's results, kept behind a lock as they come, from whichever thread it calls on.
+    package final class Collector: NSObject, SNResultsObserving, @unchecked Sendable {
+        let labels: [String]
+        // Every access holds `lock`.
+        private let lock = NSLock()
+        private var kept: [Window] = []
+        private var failure: (any Error)?
+
+        package init(labels: [String]) { self.labels = labels }
+
+        package func request(_ request: any SNRequest, didProduce result: any SNResult) {
+            guard let result = result as? SNClassificationResult else {
+                lock.withLock {
+                    failure =
+                        failure
+                        ?? SoundReadingError.soundAnalysis(
+                            "a result of kind \(type(of: result))")
+                }
+                return
+            }
+            var scores: [String: Double] = [:]
+            for label in labels {
+                if let found = result.classification(forIdentifier: label) {
+                    scores[label] = found.confidence
+                }
+            }
+            let window = Window(
+                startSeconds: result.timeRange.start.seconds,
+                seconds: result.timeRange.duration.seconds, scores: scores)
+            lock.withLock { kept.append(window) }
+        }
+
+        package func request(_ request: any SNRequest, didFailWithError error: any Error) {
+            lock.withLock { failure = error }
+        }
+
+        /// The windows kept, or the first failure.
+        package func windows() throws -> [Window] {
+            try lock.withLock {
+                if let failure { throw failure }
+                return kept
+            }
+        }
+    }
+}
+
+/// Why a system framework's reading of a file failed, or doesn't read.
+package enum SoundReadingError: Error, Equatable, CustomStringConvertible {
+    case soundAnalysis(String)
+    case musicUnderstanding(String)
+
+    package var description: String {
+        switch self {
+        case .soundAnalysis(let why): "SoundAnalysis: \(why)"
+        case .musicUnderstanding(let why): "Music Understanding: \(why)"
+        }
+    }
+}

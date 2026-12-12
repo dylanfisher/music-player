@@ -171,5 +171,5 @@ literal "Format" | files Sources/Core/Library/TrackColumnTitle.swift Sources/Fea
 literal "piano" | files Sources/Core/Choreography/GenreFamily.swift Sources/Tools/VisualizerCorpus/SoundScores.swift | a genre tag the classical family reads and a label SoundAnalysis's classifier names
 literal "silence" | files Sources/Features/NowPlaying/SignalPathLines.swift Sources/Tools/VisualizerCorpus/SoundScores.swift | the signal path's word for a gain of zero and a label SoundAnalysis's classifier names
 literal "music" | files Sources/Tools/Bench/TagEditorBenchmarks.swift Sources/Tools/VisualizerCorpus/SoundScores.swift | the bench's scratch folder and a label SoundAnalysis's classifier names
-literal "bass" | files Sources/Core/Analysis/Differences.swift Sources/Tools/VisualizerCorpus/MusicReading.swift | the band an audio comparison names and an instrument Music Understanding names
-literal "other" | files Sources/Core/HALOutput/DeviceOutput.swift Sources/Tools/VisualizerCorpus/MusicReading.swift | the rest of a format switch's time and the instrument category Music Understanding names for the rest
+literal "bass" | files Sources/Core/Analysis/Differences.swift Sources/Core/Analysis/MusicUnderstandingJSON.swift | the band an audio comparison names and an instrument Music Understanding names
+literal "other" | files Sources/Core/Analysis/MusicUnderstandingJSON.swift Sources/Core/HALOutput/DeviceOutput.swift | the rest of a format switch's time and the instrument category Music Understanding names for the rest

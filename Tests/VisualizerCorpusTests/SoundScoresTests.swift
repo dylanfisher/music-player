@@ -2,6 +2,7 @@ import CoreGraphics
 import Foundation
 import Testing
 
+@testable import Analysis
 @testable import VisualizerCorpus
 
 /// `SoundAnalysis`'s labels a second (99v0c3, ADR 0274): the stored form and the summary from

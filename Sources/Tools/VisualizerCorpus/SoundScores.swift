@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// `SoundAnalysis`'s built-in classifier read a second at a time (99v0c3, ADR 0274): the
@@ -30,16 +31,11 @@ struct SoundScores: Codable, Equatable {
     /// The label every second of a track holds, which the sheet and the report leave out.
     static let music = "music"
     /// The labels a later part reads as a voice, its vocal gate.
-    static let voice = ["singing", "rapping", "speech", "choir_singing", "humming"]
+    static let voice = SoundLabels.voice
     /// Scores a summary counts seconds over.
-    static let thresholds: [Float] = [0.3, 0.6]
+    static let thresholds: [Float] = [SoundLabels.heardScore, 0.6]
 
-    /// One classifier window: where it starts, how long it is, and its scores by label.
-    struct Window: Equatable {
-        var startSeconds: Double
-        var seconds: Double
-        var scores: [String: Double]
-    }
+    typealias Window = SoundLabels.Window
 
     var count: Int { labels.isEmpty ? 0 : bytes.count / labels.count }
 
@@ -58,20 +54,12 @@ struct SoundScores: Codable, Equatable {
         let sorted = windows.sorted { $0.startSeconds < $1.startSeconds }
         let seconds = Int(durationSeconds.rounded(.up))
         var bytes = Data(capacity: seconds * labels.count)
-        var nearest = 0
-        for second in 0..<seconds {
-            let middle = Double(second) + 0.5
-            func distance(_ index: Int) -> Double {
-                abs(sorted[index].startSeconds + sorted[index].seconds / 2 - middle)
-            }
-            while nearest + 1 < sorted.count, distance(nearest + 1) <= distance(nearest) {
-                nearest += 1
-            }
+        for nearest in SoundLabels.nearest(sorted, seconds: seconds) {
             for label in labels {
                 guard let score = sorted[nearest].scores[label] else {
                     throw CorpusError.badSoundAnalysis("no score for \(label)")
                 }
-                bytes.append(UInt8((min(max(score, 0), 1) * 255).rounded()))
+                bytes.append(SoundLabels.code(score))
             }
         }
         return SoundScores(

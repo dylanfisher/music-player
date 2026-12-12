@@ -1,31 +1,19 @@
+import Analysis
 import Foundation
 
 /// Apple's Music Understanding results for one track (99v0c2, ADR 0274), read from the JSON
-/// its `SessionResult` encodes to, on any macOS: times in seconds. Every analysis is asked
-/// for; one it gives no result for, as it can for a track with no clear key, is named in
-/// `missing`, its values left empty.
+/// its `SessionResult` encodes to, as `MusicUnderstandingJSON` reads it, on any macOS: times
+/// in seconds. Every analysis is asked for; one it gives no result for, as it can for a track
+/// with no clear key, is named in `missing`, its values left empty.
 struct MusicReading: Equatable {
-    struct Span: Equatable {
-        var start: Double
-        var end: Double
-        var seconds: Double { end - start }
-    }
-
-    struct Sample: Equatable {
-        var seconds: Double
-        var value: Float
-    }
+    typealias Span = MusicUnderstandingJSON.Span
+    typealias Sample = MusicUnderstandingJSON.Sample
+    typealias Instrument = MusicUnderstandingJSON.Instrument
 
     struct Key: Equatable {
         var span: Span
         /// The tonic and mode as the framework spells them: `fSharp minor`.
         var name: String
-    }
-
-    struct Instrument: Equatable {
-        var name: String
-        var ranges: [Span]
-        var activity: [Sample]
     }
 
     struct Pace: Equatable {
@@ -51,11 +39,11 @@ struct MusicReading: Equatable {
     static let analyses = ["rhythm", "structure", "key", "pace", "instrument activity", "loudness"]
 
     /// The instrument categories the framework names.
-    static let vocal = "vocal"
-    static let drum = "drum"
-    static let bass = "bass"
-    static let other = "other"
-    static let instrumentOrder = [vocal, drum, bass, other]
+    static let vocal = MusicUnderstandingJSON.vocal
+    static let drum = MusicUnderstandingJSON.drum
+    static let bass = MusicUnderstandingJSON.bass
+    static let other = MusicUnderstandingJSON.other
+    static let instrumentOrder = MusicUnderstandingJSON.instrumentOrder
 
     func instrument(_ name: String) -> Instrument? { instruments.first { $0.name == name } }
 
@@ -79,29 +67,21 @@ struct MusicReading: Equatable {
             })
     }
 
-    /// How the stored JSON spells the floats it has no number for: silence's loudness is minus
-    /// infinity.
-    static let infinity = "inf"
-    static let notANumber = "nan"
-
     /// The reading of the framework's JSON.
     static func decode(_ json: Data) throws -> MusicReading {
-        let result: Encoded.Result
-        let decoder = JSONDecoder()
-        decoder.nonConformingFloatDecodingStrategy = .convertFromString(
-            positiveInfinity: infinity, negativeInfinity: "-" + infinity, nan: notANumber)
         do {
-            result = try decoder.decode(Encoded.Result.self, from: json)
-        } catch {
-            throw CorpusError.badMusicUnderstanding("its results don't read: \(error)")
+            return try read(json)
+        } catch SoundReadingError.musicUnderstanding(let why) {
+            throw CorpusError.badMusicUnderstanding(why)
         }
+    }
+
+    private static func read(_ json: Data) throws -> MusicReading {
+        let result = try MusicUnderstandingJSON.decode(json)
         let present: [Bool] = [
             result.rhythm != nil, result.structure != nil, result.key != nil,
             result.pace != nil, result.instrumentActivity != nil, result.loudness != nil,
         ]
-        let activity = result.instrumentActivity
-        let names = Set(activity.map { Array($0.ranges.keys) + Array($0.activity.keys) } ?? [])
-        let order = instrumentOrder + names.subtracting(instrumentOrder).sorted()
         return MusicReading(
             beats: try (result.rhythm?.beats ?? []).map { try $0.seconds() },
             bars: try (result.rhythm?.bars ?? []).map { try $0.seconds() },
@@ -115,92 +95,9 @@ struct MusicReading: Equatable {
             pace: try (result.pace?.ranges ?? []).map {
                 Pace(span: try $0.range.span(), value: $0.value)
             },
-            instruments: try order.filter(names.contains).map { name in
-                Instrument(
-                    name: name,
-                    ranges: try (activity?.ranges[name] ?? []).map { try $0.span() },
-                    activity: try (activity?.activity[name] ?? []).map {
-                        Sample(seconds: try $0.time.seconds(), value: $0.value)
-                    })
-            },
+            instruments: try MusicUnderstandingJSON.instruments(result.instrumentActivity),
             integratedLUFS: result.loudness.map { Double($0.integrated.value) },
             missing: zip(analyses, present).filter { !$0.1 }.map(\.0))
-    }
-
-    /// The framework's results as it encodes them, the parts read.
-    enum Encoded {
-        /// A `CMTime` as the framework encodes it: also `epoch`, unread.
-        struct Time: Decodable {
-            var value: Int64
-            var timescale: Int32
-            var flags: UInt32
-
-            func seconds() throws -> Double {
-                // Bit 0 is `CMTimeFlags.valid`; bit 1, rounded, is allowed; infinite or
-                // indefinite times aren't.
-                guard timescale > 0, flags & 1 == 1, flags & 0b11100 == 0 else {
-                    throw CorpusError.badMusicUnderstanding(
-                        "a time of value \(value), timescale \(timescale), flags \(flags)")
-                }
-                return Double(value) / Double(timescale)
-            }
-        }
-
-        struct Range: Decodable {
-            var start: Time
-            var duration: Time
-
-            func span() throws -> Span {
-                let start = try start.seconds()
-                return Span(start: start, end: start + (try duration.seconds()))
-            }
-        }
-
-        struct Timed<Value: Decodable>: Decodable {
-            var time: Time
-            var value: Value
-        }
-
-        struct Ranged<Value: Decodable>: Decodable {
-            var range: Range
-            var value: Value
-        }
-
-        struct Rhythm: Decodable {
-            var beats: [Time]
-            var bars: [Time]
-            var beatsPerMinute: Float?
-        }
-
-        struct Structure: Decodable {
-            var sections: [Range]
-            var segments: [Range]
-            var phrases: [Range]
-        }
-
-        struct KeySignature: Decodable {
-            var tonic: String
-            var mode: String
-        }
-
-        struct KeyResult: Decodable { var ranges: [Ranged<KeySignature>] }
-        struct PaceResult: Decodable { var ranges: [Ranged<Double>] }
-
-        struct Activity: Decodable {
-            var ranges: [String: [Range]]
-            var activity: [String: [Timed<Float>]]
-        }
-
-        struct Loudness: Decodable { var integrated: Timed<Float> }
-
-        struct Result: Decodable {
-            var rhythm: Rhythm?
-            var structure: Structure?
-            var key: KeyResult?
-            var pace: PaceResult?
-            var instrumentActivity: Activity?
-            var loudness: Loudness?
-        }
     }
 
     static func median(_ values: [Double]) -> Double? {

@@ -1,7 +1,7 @@
 #if canImport(MusicUnderstanding)
     import AVFoundation
+    import Analysis
     import Foundation
-    import MusicUnderstanding
 
     /// Apple's Music Understanding over a whole file (99v0c2, ADR 0274), every analysis it has. It
     /// exists from macOS 27 on, and the SDK has it for Intel as well as Apple silicon; its
@@ -21,19 +21,11 @@
             let durationSeconds = Double(audio.length) / audio.processingFormat.sampleRate
             let cpuBefore = SoundClassifier.cpuSeconds()
             let started = Date()
-            let session = try await MusicUnderstandingSession(asset: AVURLAsset(url: file))
-            let result = try await session.analyze()
+            let result = try await MusicUnderstandingJSON.analyze(file)
             let wall = Date().timeIntervalSince(started)
             let cpu = SoundClassifier.cpuSeconds() - cpuBefore
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            // Silence's loudness is minus infinity, which JSON has no number for.
-            encoder.nonConformingFloatEncodingStrategy = .convertToString(
-                positiveInfinity: MusicReading.infinity,
-                negativeInfinity: "-" + MusicReading.infinity,
-                nan: MusicReading.notANumber)
             return Run(
-                json: try encoder.encode(result),
+                json: try MusicUnderstandingJSON.encode(result),
                 facts: MusicReading.RunFacts(
                     durationSeconds: durationSeconds, wallSeconds: wall, cpuSeconds: cpu,
                     system: ProcessInfo.processInfo.operatingSystemVersionString,
