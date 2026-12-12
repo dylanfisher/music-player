@@ -211,4 +211,18 @@ struct FlockUniforms {
     /// first how far apart they are, of the second how many, of the third each part's bound's
     /// radius in the whole flock's.
     var parts = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)
+    /// A mingle between two looks (ADR 0281, `LookMingle`): x the blend's share, y 1 while one
+    /// runs, z the particles' clock of sides in turns, w the new look's shape code, -1 for none.
+    var mingle = SIMD4<Float>(0, 0, 0, -1)
+    /// Each side's forces against the blend's: x pace, y spin, z flow, w attraction.
+    var mingleFrom = SIMD4<Float>(repeating: 1)
+    var mingleTo = SIMD4<Float>(repeating: 1)
+    /// Each side's formations' pulls against the blend's: x sheets, y lattice, z rings, w
+    /// columns.
+    var formFrom = SIMD4<Float>(repeating: 1)
+    var formTo = SIMD4<Float>(repeating: 1)
+    /// x, y: the old and the new side's shapes' weight against the blend's, z: how far the
+    /// formations' and shapes' pulls give now, w how long a particle's change of side takes,
+    /// as a share of its side's cycle.
+    var mingleShapes = SIMD4<Float>(1, 1, 0, 0.12)
 }

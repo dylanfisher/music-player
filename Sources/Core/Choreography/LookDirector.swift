@@ -64,6 +64,9 @@ package struct LookDirector {
     /// How far the change to `look` has eased, 0 to 1, and over how many seconds.
     package private(set) var progress: Float = 1
     package private(set) var seconds: Float = 2
+    /// Whether the change easing now is a mingle (ADR 0281), and the look it leaves.
+    private var mingles = false
+    private var fromLook = Look.start
     /// The palette's change eases on its own, since two palettes are all the picture mixes: a
     /// change while it eases doesn't start it over, and a palette the panel fixes meanwhile
     /// waits in `heldPalette` until it's done.
@@ -104,6 +107,21 @@ package struct LookDirector {
         return fromShape.mixed(with: .of(look), x * x * (3 - 2 * x))
     }
 
+    /// The two looks of a mingle still easing (ADR 0281) and how far it has gone, eased; nil
+    /// with none.
+    package var mingle: (from: LookShape, to: LookShape, share: Float)? {
+        guard mingles, progress < 1 else { return nil }
+        let x = progress
+        return (fromShape, .of(look), x * x * (3 - 2 * x))
+    }
+
+    /// The mingle running now, by value; nil with none.
+    package var mingleState: LookMingle.State? {
+        guard mingles, progress < 1 else { return nil }
+        return LookMingle.State(
+            from: fromLook, to: look, elapsed: progress * seconds, length: seconds)
+    }
+
     /// How far the palette has gone from `fromPalette` to the look's, eased.
     package var paletteShare: Float {
         let x = paletteProgress
@@ -117,7 +135,9 @@ package struct LookDirector {
         if progress < 1 { (elapsed, easeTime) = (elapsed + min(dt, (1 - progress) * time), time) }
         progress = min(progress + dt / max(time, 1e-3), 1)
         cells.step(dt: dt, toward: shape.cells)
-        band.step(dt: dt, formation: look.formation, hidden: hidden)
+        // A mingle's formation is the old one's until the new one has half the flock.
+        let shown = mingle.map { $0.share < 0.5 } == true ? fromLook.formation : look.formation
+        band.step(dt: dt, formation: shown, hidden: hidden)
         let paletteTime = fastest.map { min(paletteSeconds, $0) } ?? paletteSeconds
         paletteProgress = min(paletteProgress + dt / max(paletteTime, 1e-3), 1)
         if paletteProgress >= 1, let heldPalette {
@@ -156,12 +176,14 @@ package struct LookDirector {
     package mutating func change(
         _ reason: Reason, traits: TrackCharacter.Traits, fixed: Look?, over seconds: Float,
         takeover allowed: Bool? = nil, among: [Formation]? = nil,
-        outside: Bool = false, massed: Bool = false, random: inout SeededRandom
+        outside: Bool = false, massed: Bool = false, mingle: Bool = false,
+        random: inout SeededRandom
     ) -> Look {
         let now = shape
         let ambient = self.ambient
         let mood = self.mood
         let was = look.formation
+        let left = look
         if reason == .track { band = FreeTime(length: band.length) }
         let band = self.band
         /// A formation from `choices`, weighted by the track, the ambience and the mood, and by
@@ -270,6 +292,7 @@ package struct LookDirector {
         }
         progress = 0
         self.seconds = seconds
+        (mingles, fromLook) = (mingle, left)
         (lastReason, changes) = (reason, changes + 1)
         return look
     }
@@ -304,6 +327,7 @@ package struct LookDirector {
         look = held
         progress = 0
         self.seconds = seconds
+        mingles = false
         return true
     }
 

@@ -52,6 +52,8 @@ package struct Direction: Equatable {
     var orchestrated = ParameterOrchestrator.Values()
     /// The look (ADR 0248).
     package var look = LookFrame()
+    /// A long change of look's two looks in one flock (ADR 0281).
+    package var mingle = LookMingle.none
     /// The slow forces, trails and tracers (ADR 0248, 99i3).
     package var ambience = Ambience.Frame()
     /// The field takeover's weight, kind and beat-locked excitement (ADR 0257).

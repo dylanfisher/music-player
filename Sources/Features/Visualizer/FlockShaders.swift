@@ -78,6 +78,12 @@ enum FlockShaders {
             float4 organicG;
             float4 body;
             float4 parts[3];
+            float4 mingle;
+            float4 mingleFrom;
+            float4 mingleTo;
+            float4 formFrom;
+            float4 formTo;
+            float4 mingleShapes;
         };
 
         struct Orb {
@@ -318,7 +324,9 @@ enum FlockShaders {
         // beyond it, both fading with distance, so particles gather around it rather than on
         // it; pushed around its axis; and kicked outward on its onset. `Orbs.acceleration`
         // states the same in Swift for the tests.
-        static float3 orbAcceleration(float3 p, Orb orb, constant FlockUniforms &u) {
+        // `own` scales the orbs' attraction (x) and spin (y) for this particle, 1 but in a
+        // mingle (ADR 0281).
+        static float3 orbAcceleration(float3 p, Orb orb, constant FlockUniforms &u, float2 own) {
             float3 offset = p - orb.center.xyz;
             float distance = length(offset);
             if (distance < 1e-6) return float3(0.0);
@@ -330,9 +338,9 @@ enum FlockShaders {
             float strength = orb.axis.w;
             float kickSpread = x / (2.0 * shell * (1.0 + 0.5 * u.order.z));
             float radial = strength * (u.orbForce.y * max(shell - x, 0.0)
-                                       - u.orbForce.x * max(x - shell, 0.0)) * falloff
+                                       - own.x * u.orbForce.x * max(x - shell, 0.0)) * falloff
                 + u.orbForce.w * kickAt(distance, orb, u) * exp(-kickSpread * kickSpread);
-            float around = strength * u.orbForce.z * min(x / shell, 1.0) * falloff;
+            float around = strength * own.y * u.orbForce.z * min(x / shell, 1.0) * falloff;
             return radial * outward + around * cross(orb.axis.xyz, outward);
         }
 
@@ -531,9 +539,11 @@ enum FlockShaders {
         // square to the axis; a lattice of lines along all three, each particle drawn to one;
         // rings about the axis, stacked along it a spacing apart, that the flock runs around;
         // columns along it.
-        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u) {
+        // `own` scales each formation's pull for this particle, 1 but in a mingle (ADR 0281).
+        static float3 formationPull(float3 p, float pick, constant FlockUniforms &u, float4 own) {
             // Most looks have no formation: nothing to work out. The axis is unit length.
-            if (all(u.form == 0.0)) return float3(0.0);
+            float4 form = u.form * own;
+            if (all(form == 0.0)) return float3(0.0);
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
@@ -541,24 +551,24 @@ enum FlockShaders {
             float spacing = u.fold.w;
             float3 off = offGrid(local, spacing);
             float3 pull = float3(0.0);
-            pull.x -= u.form.x * off.x;
-            if (u.form.y > 0.0) {
+            pull.x -= form.x * off.x;
+            if (form.y > 0.0) {
                 // Drawn to the line along one axis: off the grid in the other two.
                 float3 keep = pick < 0.333 ? float3(0, 1, 1)
                     : (pick < 0.667 ? float3(1, 0, 1) : float3(1, 1, 0));
-                pull -= u.form.y * off * keep;
+                pull -= form.y * off * keep;
             }
-            if (u.form.z > 0.0) {
+            if (form.z > 0.0) {
                 float2 across = local.yz;
                 float r = length(across);
                 float ring = max(spacing * rint(r / spacing), spacing);
                 float2 out = across / max(r, 1e-4);
-                pull.x -= u.form.z * off.x;
-                pull.yz -= u.form.z * (r - ring) * out;
+                pull.x -= form.z * off.x;
+                pull.yz -= form.z * (r - ring) * out;
                 // Around the ring, slower than the pull.
-                pull.yz += 0.15 * u.form.z * spacing * float2(-out.y, out.x);
+                pull.yz += 0.15 * form.z * spacing * float2(-out.y, out.x);
             }
-            pull.yz -= u.form.w * off.yz;
+            pull.yz -= form.w * off.yz;
             return pull.x * a + pull.y * b + pull.z * c;
         }
 
@@ -687,6 +697,18 @@ enum FlockShaders {
             // a particle held to a shape gives up its separation as the shape comes in, since
             // a thin shape can't hold the density the flock settles at.
             ShapeHold hold = shapeHold(p, v, identity, u);
+            // In a mingle (ADR 0281) the particle steers by its side's look: its own pace, spin,
+            // flow, attraction and formations' pulls, which give a little at the blend's middle.
+            float4 own = float4(1.0);
+            float4 ownForm = float4(1.0);
+            float ownShape = 1.0;
+            if (u.mingle.y > 0.0) {
+                float side = mingleSide(identity, u);
+                float give = 1.0 - u.mingleShapes.z;
+                own = mix(u.mingleFrom, u.mingleTo, side);
+                ownForm = mix(u.formFrom, u.formTo, side) * give;
+                ownShape = mix(u.mingleShapes.x, u.mingleShapes.y, side) * give;
+            }
             float pull = crowding > 0.0 ? u.steer.y : u.flock.x * (1.0 - hold.bound * u.shapeLook.x);
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
@@ -754,20 +776,20 @@ enum FlockShaders {
                     * speciesPull(q, kind, speciesForces, u) / (density + 1.0);
             }
             steered += pull * crowding * gradient / (density + 1.0);
-            steered += u.steer.w * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
+            steered += u.steer.w * own.z * (flowAt(q, u.motion.w, u.flock.y) * u.bounds.w - w);
             // The planets' pull gives way where a cell is already past its settling density, so
             // it gathers a sparse haze into rings without crushing it onto the orbs.
             float orbitRoom = u.orbit.x > 0.0 ? 1.0 - smoothstep(settle, 2.0 * settle, density) : 0.0;
             for (uint orb = 0; orb < uint(u.orbShape.z); orb++) {
-                steered += orbAcceleration(q, orbs[orb], u);
+                steered += orbAcceleration(q, orbs[orb], u, own.wy);
                 if (u.orbit.x > 0.0) steered += orbitRoom * gravityAt(q, w, orbs[orb], u);
             }
             // The flock's own swirl, fed back, so it stirs itself.
             if (u.stir.x > 0.0) steered += u.stir.x * cross(densityAt(q, curl, u).rgb, w);
             float3 acceleration = back * steered
                 * (1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w);
-            acceleration += formationPull(p, pick, u);
-            acceleration += hold.pull;
+            acceleration += formationPull(p, pick, u, ownForm);
+            acceleration += ownShape * hold.pull;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's
             // snap, `u.macroAt.w`, stiffens it fourfold and damps it less, so the flock is in
@@ -878,7 +900,7 @@ enum FlockShaders {
                 float trait = sin(phase) * 0.65 + sin(phase * 1.73 + stored.w * 37.0) * 0.35;
                 speedFactor = exp2(u.macroAt.y * trait);
             }
-            float top = u.motion.y * speedFactor * (1.0 + u.hits.y * struck);
+            float top = u.motion.y * own.x * speedFactor * (1.0 + u.hits.y * struck);
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top);

@@ -52,14 +52,35 @@ enum FlockFormationShaders {
         // How much of the fade a particle's own switch from one shape to the other takes.
         constant float shapeWipeEdge = 0.15;
 
+        // Which look particle `id` steers by in a mingle (ADR 0281), 0 the old to 1 the new.
+        // Its own phase on the clock `u.mingle.z` runs a triangle wave, even over 0 to 1 across
+        // the particles, and it is on the new side while the wave is under the blend's share
+        // `u.mingle.x`: that share of the flock is, and each particle crosses twice a turn,
+        // both ways, over a short ease. At share 0 none is and at 1 all are.
+        static float mingleSide(uint id, constant FlockUniforms &u) {
+            float phase = fract(random01(id * 7u + 205u) + u.mingle.z);
+            float wave = 1.0 - abs(2.0 * phase - 1.0);
+            // How long the change of side takes, `u.mingleShapes.w` of the wave (ADR 0281).
+            float edge = u.mingleShapes.w;
+            float over = (u.mingle.x * (1.0 + 2.0 * edge) - wave) / (2.0 * edge);
+            return smoothstep(0.0, 1.0, over);
+        }
+
         // How far the particle of numbers `h` has switched from the first slot's shape to the
         // second's, 0 to 1. The wipe runs toward the shape of the larger code, whichever slot
         // holds it: the stronger shape is always first, so the slots swap halfway through a
         // fade.
-        static float shapeSecond(float4 h, constant FlockUniforms &u) {
+        static float shapeSecond(float4 h, uint id, constant FlockUniforms &u) {
             float2 weights = u.shapeWeights.xy;
             bool secondLater = u.shapeKinds.z * 16.0 + u.shapeKinds.w
                 > u.shapeKinds.x * 16.0 + u.shapeKinds.y;
+            // A mingle (ADR 0281) gives each particle the new look's shape by its side.
+            if (u.mingle.y > 0.0 && u.mingle.w >= 0.0) {
+                float side = mingleSide(id, u);
+                if (abs(u.shapeKinds.z * 16.0 + u.shapeKinds.w - u.mingle.w) < 0.5) return side;
+                if (abs(u.shapeKinds.x * 16.0 + u.shapeKinds.y - u.mingle.w) < 0.5)
+                    return 1.0 - side;
+            }
             float later = (secondLater ? weights.y : weights.x) / (weights.x + weights.y);
             float moment = 0.85 * h.x + 0.15 * h.w;
             float onLater = smoothstep(0.0, 1.0,
@@ -217,7 +238,7 @@ enum FlockFormationShaders {
             float3 c = cross(a, b);
             float4 h = shapeNumbers(id);
             float total = weights.x + weights.y;
-            float second = shapeSecond(h, u);
+            float second = shapeSecond(h, id, u);
             // One call site for both slots, in a loop kept rolled, so the shapes' code is
             // inlined once; the second slot's normal takes over past halfway. A field form
             // (ADR 0276) moves every particle by its slot's share and never falls back to its

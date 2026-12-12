@@ -186,6 +186,34 @@ import simd
         #expect(abs(near / far - zoom) < 1e-4, "\(near) against \(far)")
     }
 
+    /// N's mingle (ADR 0281) and the panel's values reach the steer pass's uniforms, and the
+    /// steer kernel runs it: the share, the clock of sides, each side's forces, the loosening
+    /// and the switch time are the director's frame's, and the flock stays finite.
+    @Test func aMingleReachesTheSteerPass() throws {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        made.tuning[.mingleEdge] = 0.3
+        made.tuning[.mingleLoose] = 0.6
+        let commands = try #require(made.makeCommandBuffer())
+        made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+        made.nextLook()
+        let length = try #require(made.director.mingleState?.length)
+        #expect(length > 1, "\(length)")
+        for _ in 0..<120 { made.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands) }
+        commands.commit()
+        commands.waitUntilCompleted()
+        #expect(commands.error == nil, "\(String(describing: commands.error))")
+        let mingle = try #require(made.direction?.mingle)
+        let u = try #require(made.lastStep)
+        #expect(mingle.isActive && mingle.share > 0 && mingle.looseness > 0, "\(mingle)")
+        #expect(u.mingle == SIMD4(mingle.share, 1, mingle.turns, mingle.toShape))
+        #expect(u.mingleFrom == mingle.from.forces && u.mingleTo == mingle.to.forces)
+        #expect(u.formFrom == mingle.from.form && u.formTo == mingle.to.form)
+        #expect(
+            u.mingleShapes == SIMD4(mingle.from.shapes, mingle.to.shapes, mingle.looseness, 0.3))
+        let positions = try made.readPositions()
+        #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
     /// Looking from above, the axis up through the center lands on the screen's center.
     @Test func fromAboveTheUpAxisIsTheCenter() {
         func onScreen(above: Float) -> SIMD2<Float> {

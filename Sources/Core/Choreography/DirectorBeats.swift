@@ -53,6 +53,9 @@ extension Director {
         let traits = moment.traits
         let count = clock.beats
         let phrase = moment.phrase
+        // A change that marks no boundary may mingle its two looks (ADR 0281).
+        let mingle = mingleSeconds(
+            traits: traits, hardCut: moment.hardCut, beat: beat, base: base)
         if phrase {
             (phraseSeconds, phraseAt) = (trackSeconds - phraseAt, trackSeconds)
         }
@@ -69,10 +72,10 @@ extension Director {
                 .gather, over: calm ? lookEase : Self.gatherBeats * beat, base: base,
                 among: bounded ? DropMoves.dense : nil)
             event = event ?? .look(looks.look.formation)
-        } else if holdsLook {
-            // A look that hasn't shown long enough to count is kept; and below, none
-            // starts under a macro-event or a field takeover, which would break its
-            // showing at once.
+        } else if holdsLook || looks.mingle != nil {
+            // A look that hasn't shown long enough to count is kept, and a mingle runs to its
+            // end; and below, none starts under a macro-event or a field takeover, which
+            // would break its showing at once.
         } else if LookFrame.fixedLook(base).formation == .director,
             phrase
                 ? looks.band.isDue(
@@ -81,7 +84,9 @@ extension Director {
                     && looks.band.atCap(
                         within: moment.phraseSpan.map { -$0 }
                             ?? 2 * max(beat, phraseSeconds / Float(phraseBeats))),
-            changeLook(.share, over: lookEase, base: base, hidden: takenOver)
+            changeLook(
+                .share, over: mingle ?? lookEase, base: base, hidden: takenOver,
+                mingle: mingle != nil)
         {
             // A stretch at its cap before the next phrase, or the free flock's time out of
             // its aim, on a phrase's downbeat; a phrase longer than the last can bring the
@@ -94,8 +99,8 @@ extension Director {
             // rate: hard music one axis, the rest its formation.
             if phrase, sinceLook >= moment.withinSection,
                 changeLook(
-                    moment.hardCut > 0.5 ? .cut : .section, over: lookEase, base: base,
-                    hidden: takenOver)
+                    moment.hardCut > 0.5 ? .cut : .section, over: mingle ?? lookEase, base: base,
+                    hidden: takenOver, mingle: mingle != nil)
             {
                 event = event ?? .look(looks.look.formation)
             }

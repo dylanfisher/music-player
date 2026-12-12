@@ -43,6 +43,8 @@ package enum Tune: String, CaseIterable {
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs
     case formationPull, shapeShare, selfStir, orbPairing, orbFade, monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
+    // The look mingle.
+    case mingleBars, mingleChurn, mingleLoose, mingleEdge
     // The particles' look.
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
@@ -67,6 +69,7 @@ package enum Tune: String, CaseIterable {
         case events = "Spread and Events"
         case director = "Director"
         case look = "Look"
+        case mingle = "Look Mingle"
         case particles = "Particles"
         case orbLight = "Orb Light and Lens"
         case color = "Color"
@@ -372,6 +375,12 @@ package enum Tune: String, CaseIterable {
         case .takeoverSprites: Self.number("Takeover sprite radius", .look, 1...4, 2.2, "px")
         case .cometSpin: Self.number("Comet wake spin", .look, 0...10, 3, "u/s²")
         case .cometSpinSeconds: Self.number("Comet wake time", .look, 0...12, 5, "s")
+
+        // The look mingle (ADR 0281).
+        case .mingleBars: Self.number("Length", .mingle, 0...32, 8, "bars")
+        case .mingleChurn: Self.number("Side change", .mingle, 0.25...16, 2, "bars")
+        case .mingleLoose: Self.number("Loosen at the middle", .mingle, 0...1, 0.4)
+        case .mingleEdge: Self.number("Switch time", .mingle, 0.01...0.5, 0.12)
 
         case .particles: Self.choice("Particles", .particles, ParticleChoice.tier)
         // The frames of motion a streak spans, up to the longest.

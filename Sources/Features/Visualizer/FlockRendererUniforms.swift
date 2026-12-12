@@ -352,6 +352,7 @@ extension FlockRenderer {
             SIMD4(centers[0], parts.apart), SIMD4(centers[1], parts.parts),
             SIMD4(centers[2], FormBody.scale(parts))
         )
+        Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
         uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
         uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
         return uniforms
@@ -390,6 +391,19 @@ extension FlockRenderer {
             b.lowHalf.lowHalf, b.lowHalf.highHalf, b.highHalf.lowHalf, b.highHalf.highHalf
         )
         uniforms.shapeCenters = (c[0], c[1], c[2], c[3], c[4], c[5])
+    }
+
+    /// A mingle between two looks in the shader's uniforms (ADR 0281); with none, the frame's
+    /// new uniforms keep their defaults, which change nothing.
+    static func encodeMingle(_ uniforms: inout FlockUniforms, _ mingle: LookMingle) {
+        guard mingle.isActive else { return }
+        uniforms.mingle = SIMD4(mingle.share, 1, mingle.turns, mingle.toShape)
+        uniforms.mingleFrom = mingle.from.forces
+        uniforms.mingleTo = mingle.to.forces
+        uniforms.formFrom = mingle.from.form
+        uniforms.formTo = mingle.to.form
+        uniforms.mingleShapes = SIMD4(
+            mingle.from.shapes, mingle.to.shapes, mingle.looseness, mingle.edge)
     }
 
     /// The banks' four waves for the shader: along tetrahedral ways in the frame of the haze's

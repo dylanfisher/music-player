@@ -517,6 +517,22 @@ extension Tune {
                 + "passed."
         case .cometSpinSeconds:
             "How long a comet's wake keeps spinning after it has passed."
+        case .mingleBars:
+            "How long a change of look that marks no boundary mingles the two looks: a "
+                + "phrase's change on a track neither calm nor hard, and N there; a calm "
+                + "track's slow drift mingles over its crossfade. Each particle steers by one "
+                + "look and keeps changing side, so the old look's share of the flock passes to "
+                + "the new one while they flock together. Sections, drops and bursts still "
+                + "change quickly. 0 mingles nothing."
+        case .mingleChurn:
+            "How often a particle changes side in a mingle: twice in this many bars. Short "
+                + "mixes the two looks finely; long keeps two groups that hold each look."
+        case .mingleLoose:
+            "How much the formations' and shapes' pulls give at the mingle's middle, so "
+                + "neither look holds hard lines. 0 keeps them whole."
+        case .mingleEdge:
+            "How long one particle's change of side takes, as a share of its side's cycle: "
+                + "small snaps it across, large eases it."
         case .sceneMegapixels:
             "With the scene capped, the most pixels drawn before scaling up. Higher is "
                 + "crisper on a big screen and costs more."

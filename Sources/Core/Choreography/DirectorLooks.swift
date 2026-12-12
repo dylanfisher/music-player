@@ -1,3 +1,5 @@
+import Foundation
+
 /// The director's changes of look, apart so its step stays short.
 extension Director {
     /// Changes the look for `reason`, eased over `seconds`, and returns whether it did. With
@@ -8,7 +10,7 @@ extension Director {
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
-        outside: Bool = false, massed: Bool = false
+        outside: Bool = false, massed: Bool = false, mingle: Bool = false
     ) -> Bool {
         var next = looks
         var draws = random
@@ -21,12 +23,14 @@ extension Director {
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
-            outside: outside, massed: massed, random: &draws)
+            outside: outside, massed: massed, mingle: mingle, random: &draws)
         if hidden { return false }
         (looks, random) = (next, draws)
         lookBeat = clock.beats
         sinceLook = 0
-        note("look: \(looks.look.description), \(reason.rawValue)")
+        note(
+            "look: \(looks.look.description), \(reason.rawValue)"
+                + (mingle ? String(format: ", mingling over %.0f s", seconds) : ""))
         return true
     }
 
@@ -37,9 +41,14 @@ extension Director {
         }
     }
 
-    /// N in the window: the next look, every axis the director picks, over a beat.
+    /// N in the window: the next look, every axis the director picks, over a beat; or
+    /// mingled, where the director would mingle a phrase's change on this track (ADR 0281).
     package mutating func nextLook(base: TuningValues) {
-        changeLook(.hand, over: clock.beatSeconds, base: base)
+        let traits = character.traits
+        let mingle = mingleSeconds(
+            traits: traits, hardCut: TrackCharacter.smooth(traits.hardness, LookDirector.hardCuts),
+            beat: clock.beatSeconds, base: base)
+        changeLook(.hand, over: mingle ?? clock.beatSeconds, base: base, mingle: mingle != nil)
     }
 
     /// How far the flock is gathered, dimmed and slowed for a drop, 0 to 1.
