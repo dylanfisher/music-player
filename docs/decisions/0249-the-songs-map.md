@@ -530,3 +530,53 @@ the boundary** need the shader too: the tracers are a palette's share of particl
 number, and nothing in the steering knows which they are. It would need the tracer share's test
 in the steering and an outward push, or a looser bound, for those particles, scaled by a uniform
 the drop raises for two bars.
+
+## More ways a drop can hit (99v-a, drop moves' second slice)
+
+The owner: "when a drop hits, it seems like right now the only thing (or the main thing) is the
+super dramatic zoom in. we should have other big and dramatic emergent behaviors happen so it
+always feels unique and fresh". Two moves join the draw, both the flock's own motion through
+the macro-event's pull (`macroTarget`), not the camera's:
+
+- **Shatter.** The flock is thrown into 7 to 13 clumps, drawn per drop, along ways spread over
+  the sphere, each as far out as its own number says (0.47 to 0.85 world units); they fly apart
+  over half a beat, are held apart to the beat and slammed back into one dense mass by beat 1.75,
+  which is held to the bar's end and let go with no burst. On 06 and 17 the clumps show at a
+  beat, the mass at two, both cut by the frame's edges.
+- **Bands.** The flock is packed into a ball of bands, tilted 0.2 to 0.7 rad off upright per
+  drop, whose count jumps on each beat, 2, 3, 5 and 8, held two bars like a compression; each
+  jump moves most particles to another band. The bands are hollow belts with black between
+  them (the owner's "multiple bands within the sphere"). Seen along their axis they read as a
+  ring or a donut rather than as bands.
+
+Both pull with a **snap**: while it is 1 the macro spring is four times stiffer and its damping
+ratio falls from 0.71 to about 0.32, so the flock is in place inside a beat and overshoots by
+about a third, ringing down over a second, and its top speed is three times the macro-event's.
+The snap is a uniform (`macroAt.w`); at 0, as every macro-event that isn't a drop's has it, the
+steering is as before.
+
+Each holds the flock as the compression does, so it shares its rules: none while a field
+takeover holds the flock, the next drop is within its room, or a macro-event gathers into the
+drop; the camera frames the mass on its measured reach, the floor and the body's split give
+way, and the look's shapes give way to it; no light is raised. A seek ends it over the
+macro-event's abort, as it ends a compression. Each weighs 1, as a cut out of a spread look
+does, so with five moves no one is drawn more than a third of the time out of a spread look.
+The new kinds are a drop's only: a macro-event of its own still picks among the first four.
+
+**The zoom is dense from the drop.** Its takeover now opens on the sphere snapped shut over a
+quarter beat, the camera closing in on it as on a compression's, held two beats and let go into
+the takeover's field, which gathers onto a dense look by the bar's end as before. Not over a
+field takeover or a macro-event gathering into the drop. Its first beat is now a dense ball;
+its second still shows the field of grain on four of six drops, as the takeover's spread and
+the drop's scatter loosen the sphere while it is still held.
+
+The cost per particle: nothing when no macro-event is up (the pull's branch is on its weight);
+with one up, about 7 more operations for the snap, and in the target about 20 for a shatter's
+clump and 22 for a band (a square root, sines and cosines). No new pass.
+
+The director's survey of the 30 corpus tracks, with no GPU, drew on 24 drops: no move 7 (a
+drop nothing built up to), cut 5, compression 4, shatter 4, bands 2, zoom 2, and no move twice
+running. Of the 17 drops with a move, none is drawn more than 29% of the time. Stills of each
+move forced on the six drops of 06 and 17 are made by `DropStills`
+(`VISUALIZER_DROP_STILLS=<folder> VISUALIZER_DROP_MOVE=<move or drawn>`), which plays every
+drop with the move through `DropMoves.forced`, nil in the app.
