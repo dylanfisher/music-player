@@ -57,6 +57,9 @@ package struct Ambience {
         /// its lit share draws the camera in.
         package var distance: Float = 1
         package var light: Float = 1
+        /// What the form's aim (`FormBody`) is multiplied by: a calm frame short of its lit
+        /// share draws the form back toward the center.
+        package var aim: Float = 1
         /// The slow trails: their light against the particle's, the share of particles that
         /// leave one, where in the particles that share starts, 0 to 1, how long they take to
         /// fade, and how many octaves shorter the shortest is than the longest.
@@ -140,6 +143,11 @@ package struct Ambience {
     static let bankGive: Float = 0.65
     static let bankSparse: Float = 0.15
     static let bankEmpty: Float = 0.3
+    /// How far short of its lit share, as a share of it, a calm frame lets the form's aim go,
+    /// all of it at the top; and how long the aim's give takes, so the form moves back no
+    /// faster than the aim drifts (0.05 frame halves a second at most, the drift 0.063).
+    static let aimSparse: ClosedRange<Float> = 0.05...0.1
+    static let aimSeconds: Float = 8
     /// At full banks, what the flock's settling density is multiplied by, and how much of its
     /// separation gives.
     static let bankSettle: Float = 2.5
@@ -341,6 +349,10 @@ package struct Ambience {
         frame.formationPull =
             (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull)) * temper.pull
         frame.light = exp2(Self.sparseLight * gate * max(frame.sparse, frame.fill))
+        // An aim far off the center on the haze seen close leaves a third of the frame black,
+        // which the push, whole by then, can't light.
+        let aimed = 1 - gate * TrackCharacter.smooth(frame.sparse, Self.aimSparse)
+        frame.aim += (aimed - frame.aim) * share(Self.aimSeconds)
 
         // Slow trails come in while the flock is slower than the speed they end at.
         // The gradation (ADR 0257) sets how much trail the track has, what speed it ends at,

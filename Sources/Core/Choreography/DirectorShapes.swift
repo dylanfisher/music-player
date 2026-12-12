@@ -56,6 +56,7 @@ extension Director {
         (direction.shapeParams, direction.shapeMusic, direction.shapeOrganic, look) =
             (driven.params, driven.music, driven.organic, driven.mix)
         direction.body = driven.body
+        direction.body.aim *= direction.ambience.aim
     }
 
     /// The lead pitched voice's pitch class for cymatics (rule 12): the newest struck note

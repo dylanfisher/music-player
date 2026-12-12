@@ -465,3 +465,19 @@ third in a main part, which moves a quarter of the light, easing to a tenth at f
 the shown calm. The renderer holds the pulse's top to it (`Direction.pump`), so the beat keeps
 its shape, and the flash accounting reads the same held depth. With the director off the panel's
 values are drawn as they are.
+
+## The aim gives to the lit share (2026-12-11)
+
+ADR 0276's body amendment drifts the whole picture's aim up to 0.4 of the frame's half width.
+On the calm signal held to rings (`theLitShareHoldsOnACalmSignal`) the camera stands at the
+haze's edge with the floor off, and an aim of 0.35 to 0.4 left a third of the frame near black
+on the side away from it, with the form cut by the other edge: 20.3% of the samples from 90 s
+were under 0.7 lit, nearly all of them in the two stretches the aim sat out there. The push
+couldn't answer: it was whole from before 90 s, so nothing was left to raise. Now a calm frame
+short of its share multiplies the aim down, by all of it from 0.05 to 0.1 short
+(`Ambience.aimSparse`, a smoothstep), eased over 8 s, so the form comes back at 0.05 frame halves
+a second at most, under the drift's own pace. Samples under 0.7: 2.7%, the rest at an aim near 0;
+the median 0.760 to 0.774. Where the frame holds its share the aim still reaches 0.39 (37% of
+the samples past 0.2 across, 64% before). Stills: `.build/soak/lit-share/sheet.png` and
+`sheet-after.png`. Rejected: a smaller calm reach for the aim, which would hold the form near
+the center on calm frames that stay lit off it.
