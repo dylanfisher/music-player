@@ -37,12 +37,16 @@ Spence's review, read only as quoted, and stays behind a tune at 0 when it comes
 
 ### `LeadVoice`: one lead a channel (slice 2)
 
-Each driver reports a confidence, 0 to 1: the piano (`PianoKeys.weight`), the synth's motif,
+Each driver reports a confidence, 0 to 1: the piano (`PianoKeys.confidence`, the detector held
+over its enter and leave seconds and eased, whatever Piano Notes' amount, and only once a note
+was struck this track, before which it has no hue to give), the synth's motif,
 the melody (`Melody.confidence`), the key (`KeyHue.confidence`), the element layers (the kick
 times the strongest other layer, as `Colorist` recolors only over a kick) and the timbre (how
 far the warmth stands from neither warm nor cool). `Driver` is one table: each row gives the
 channels a driver may lead (hue, shape, orbs, place), its floor and its keep. A later driver
-(99v's riff, 99w's voice) adds a case and a row.
+(99v's riff, 99w's voice) adds a case and a row. The rows are worked out once into a bit mask
+of channels and lanes of floors and keeps, so a step on the render thread allocates and
+retains nothing.
 
 The lead of a channel is the first driver in the table's order (piano, motif, melody, key,
 layers, timbre) that may lead it and is at or over its floor. The order decides, not the
@@ -69,11 +73,13 @@ panel say who leads what.
   hue shown for the lead glides to the lead's over `LeadVoice.easeSeconds`, so a new note or a
   handover moves around the wheel at most half a turn over 2 s, never in one frame, and many
   short notes give the region of the notes' hues, not a flash a note.
-- **One share, not one pull after another.** The base hue is the director's own hue pulled
-  toward the lead's hue by the hue's owned share (the drivers' shares summed, 1 through a
-  handover) times the panel's Lead voice. The key's and the timbre's pulls outside the lead
-  shrink by (1 − Lead voice), so at 1 the hue is the director's own while nothing leads and the
-  lead's once one does.
+- **One share, not one pull after another.** The base hue is the director's own hue mixed
+  with the lead's hue by the hue's owned share (the drivers' shares summed, 1 through a
+  handover) times the Lead voice. The two are mixed as points on the wheel, not along the
+  shorter way between them, which flips where they are opposite and would move a share of a
+  turn in one frame. The key's and the timbre's pulls are the director's own and act by
+  `free`, as the wanderers do: while a lead owns the hue only the lead pulls it, and with no
+  lead the hue is the old one to the bit, pulls included.
 - **An owned hue stops wandering (rule 13).** The constant turn's rate, the wander and each
   new hue jump are scaled by `free`, 1 − Lead voice × the owned share. A jump already easing
   finishes. The hue is not one of `ParameterOrchestrator`'s values, so its hold is this factor
@@ -81,22 +87,23 @@ panel say who leads what.
 - **The looks' palettes are apart.** A mingle's blend and a recall's palette move the palettes
   around the base hue (`LookFrame`), not the base hue, so the lead's hue goes on through their
   starts and ends; a test plays a handover through each.
-- **Lead voice**, a color tune, 0 to 1, default 1. At 0 every value of the direction is the old
-  one to the bit: a test steps two directors, one with every channel led at full shares, and
-  finds no difference. The director leaves it fixed, as its neighbors Key and chord hue,
+- **Lead voice**, a color tune, 0 to 1, default 1. The hue takes it eased over 2 s, so a move
+  of the slider moves no hue in one frame. At 0 every value of the direction is the old one to
+  the bit: a test steps two directors, one with every channel led at full shares, and finds no
+  difference. The director leaves it fixed, as its neighbors Key and chord hue,
   Timbre warmth and Layered color: it is how far the music may take the hue, not a value to
   wander.
 
 Default picture: this changes it. Where a driver leads, the base hue is the lead's hue and stops
-drifting; where none does, it drifts as before without the key's and the timbre's weak pulls.
+drifting; where none does, it is the old hue.
 Over three corpus tracks, the director alone, the base hue's circular standard deviation and its
 changes of over 30 degrees a minute, Lead voice 0 against 1 (`LeadStills`):
 
 | Track | Spread | Changes a minute |
 |---|---|---|
 | C U Soon (the piano leads) | 142° → 62° | 9.6 → 33.0 |
-| Breathe (timbre, key, melody, none) | 85° → 77° | 22.4 → 21.4 |
-| Wormhole (melody, piano, timbre, none) | 123° → 104° | 41.8 → 38.0 |
+| Breathe (timbre, key, melody, none) | 85° → 71° | 22.4 → 22.6 |
+| Wormhole (melody, piano, timbre, none) | 123° → 96° | 41.8 → 39.2 |
 
 On the piano track the hue narrows to the region of the notes played but changes more often:
 each struck key pulls the base hue toward its pitch class through the 2 s ease, and a semitone
