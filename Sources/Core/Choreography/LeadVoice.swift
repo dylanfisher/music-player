@@ -14,6 +14,8 @@ package struct LeadVoice: Equatable, Sendable {
     package enum Channel: Int, CaseIterable, Sendable {
         case hue, shape, orbs, place
 
+        static let count = allCases.count
+
         package var label: String {
             switch self {
             case .hue: "hue"
@@ -27,7 +29,7 @@ package struct LeadVoice: Equatable, Sendable {
     /// The drivers, in the order they take a channel. A later driver (the riff, the voice) is
     /// a case here and a row in `row`, not a second table.
     package enum Driver: Int, CaseIterable, Sendable {
-        /// The piano's struck notes, by how far its glints are in (`PianoKeys.weight`).
+        /// The piano's struck notes, by `PianoKeys.confidence`, once one is struck.
         case piano
         /// The synth tracker's motif, by its confidence.
         case motif
@@ -41,12 +43,14 @@ package struct LeadVoice: Equatable, Sendable {
         /// The sound's warmth, by how far it stands from neither warm nor cool.
         case timbre
 
-        package var label: String { Self.table[rawValue].label }
+        package var label: String { row.label }
         /// Whether it may lead `channel`.
-        func leads(_ channel: Channel) -> Bool { Self.table[rawValue].channels.contains(channel) }
+        func leads(_ channel: Channel) -> Bool {
+            Self.channels[rawValue] & (1 << UInt8(channel.rawValue)) != 0
+        }
         /// The confidence at which it may take a channel, and under which it loses one.
-        var floor: Float { Self.table[rawValue].floor }
-        var keep: Float { Self.table[rawValue].keep }
+        var floor: Float { Self.floors[rawValue] }
+        var keep: Float { Self.keeps[rawValue] }
 
         /// One driver's row of the table.
         struct Row: Sendable {
@@ -56,9 +60,20 @@ package struct LeadVoice: Equatable, Sendable {
             var keep: Float
         }
 
-        /// The table, the one place a driver's channels and confidences are set; worked out
-        /// once, so a step allocates nothing.
-        static let table = allCases.map(\.row)
+        /// The table's channels, one bit a channel, and confidences, one lane a driver, worked
+        /// out once in values that a step reads without allocating or retaining.
+        static let count = allCases.count
+        static let channels = table { driver in
+            driver.row.channels.reduce(UInt8(0)) { $0 | 1 << UInt8($1.rawValue) }
+        }
+        static let floors = table { $0.row.floor }
+        static let keeps = table { $0.row.keep }
+
+        private static func table<Lane: SIMDScalar>(_ value: (Driver) -> Lane) -> SIMD16<Lane> {
+            var lanes = SIMD16<Lane>()
+            for driver in allCases { lanes[driver.rawValue] = value(driver) }
+            return lanes
+        }
 
         private var row: Row {
             switch self {
@@ -143,14 +158,20 @@ package struct LeadVoice: Equatable, Sendable {
     package mutating func step(_ reports: Reports, sectionStart: Bool, dt: Float) -> String? {
         self.reports = reports
         var changes: [String] = []
-        for channel in Channel.allCases {
-            let index = channel.rawValue
+        for index in 0..<Channel.count {
+            let channel = Channel(rawValue: index)!
             let lead = leads[index]
             let holds = lead.map { reports[$0] >= $0.keep } ?? false
             if sectionStart || !holds {
-                let chosen = Driver.allCases.first { driver in
-                    driver.leads(channel)
+                var chosen: Driver?
+                for raw in 0..<Driver.count {
+                    let driver = Driver(rawValue: raw)!
+                    if driver.leads(channel)
                         && (holds && driver == lead || reports[driver] >= driver.floor)
+                    {
+                        chosen = driver
+                        break
+                    }
                 }
                 leads[index] = chosen
             }
