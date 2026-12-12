@@ -199,6 +199,8 @@ final class FlockRenderer {
     /// A second target the frame's tone pass also draws into, at another headroom: a clip's
     /// HDR picture of the frame its SDR one shows (ADR 0273). Nil for none.
     var secondTone: (target: MTLTexture, headroom: Float)?
+    /// The accents drawn on the flock's curve at any headroom, for a test (99t6).
+    var accentsOff = false
     /// What the brightness is multiplied by for the occupancy, eased.
     var occupancyLight: Float = 1
     /// What the shaders read of `events`, kept so a frame doesn't allocate them.

@@ -410,6 +410,137 @@ import Testing
         }
     }
 
+    /// Below a headroom of about 3.1 the accents' peak is the flock's cap, both the headroom
+    /// itself: a hit and the mass end at the same top, which neither passes.
+    @Test func underTheFlocksCapTheAccentsShareItsTop() throws {
+        for headroom: Float in [2, 2.5] {
+            let mass = Toned(sampled: SIMD3(repeating: 1e4))
+            let hit = Toned(sampled: SIMD3(repeating: 1e4), accent: 9000)
+            let out = try Self.toned([mass, hit], headroom: headroom).map { $0.new.max() }
+            #expect(abs(out[1] - out[0]) < 1e-3, "\(out) at \(headroom)")
+            #expect(out[1] <= headroom && out[1] > headroom - 1e-3, "\(out) at \(headroom)")
+        }
+    }
+
+    /// `accentHeld` over a 400 by 300 frame whose alpha is `accent` everywhere, at `pixels`.
+    static func held(accent: Float, at pixels: [SIMD2<Float>]) throws -> [Float] {
+        let device = try FlockRenderer.systemDevice()
+        let options = MTLCompileOptions()
+        options.languageVersion = .version2_4
+        let probe = """
+            kernel void probeHeld(texture2d<float, access::sample> accents [[texture(0)]],
+                                  constant float2 *pixels [[buffer(0)]],
+                                  constant FlockUniforms &u [[buffer(1)]],
+                                  device float *out [[buffer(2)]],
+                                  uint id [[thread_position_in_grid]]) {
+                float2 pixel = pixels[id];
+                float own = accents.read(uint2(pixel)).a;
+                out[id] = accentHeld(own, pixel, pixel, accents, accents, u);
+            }
+            """
+        let library = try device.makeLibrary(source: FlockShaders.source + probe, options: options)
+        let pipeline = try device.makeComputePipelineState(
+            function: FlockRenderer.function("probeHeld", in: library))
+        let (width, height) = (400, 300)
+        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+            pixelFormat: .rgba32Float, width: width, height: height, mipmapped: false)
+        descriptor.storageMode = .shared
+        descriptor.usage = .shaderRead
+        let texture = try #require(device.makeTexture(descriptor: descriptor))
+        let texels = [SIMD4<Float>](repeating: SIMD4(1, 1, 1, accent), count: width * height)
+        texture.replace(
+            region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, withBytes: texels,
+            bytesPerRow: width * MemoryLayout<SIMD4<Float>>.stride)
+        var uniforms = try FlockRenderer(device: device, particleCount: 64).makeUniforms(
+            FlockRendererTests.quiet, dt: 0, headroom: 8, width: width, height: height)
+        uniforms.raster = SIMD4(1, 0, 0.1, 0)
+        uniforms.tone.z = 1
+        let output = try #require(
+            device.makeBuffer(length: pixels.count * 4, options: .storageModeShared))
+        let queue = try #require(device.makeCommandQueue())
+        let commands = try #require(queue.makeCommandBuffer())
+        let encoder = try #require(commands.makeComputeCommandEncoder())
+        encoder.setComputePipelineState(pipeline)
+        encoder.setTexture(texture, index: 0)
+        encoder.setBytes(pixels, length: pixels.count * MemoryLayout<SIMD2<Float>>.stride, index: 0)
+        encoder.setBytes(&uniforms, length: MemoryLayout<FlockUniforms>.stride, index: 1)
+        encoder.setBuffer(output, offset: 0, index: 2)
+        encoder.dispatchThreads(
+            MTLSize(width: pixels.count, height: 1, depth: 1),
+            threadsPerThreadgroup: MTLSize(width: 1, height: 1, depth: 1))
+        encoder.endEncoding()
+        commands.commit()
+        commands.waitUntilCompleted()
+        let pointer = output.contents().bindMemory(to: Float.self, capacity: pixels.count)
+        return Array(UnsafeBufferPointer(start: pointer, count: pixels.count))
+    }
+
+    /// A hit over the whole frame is held as much at its edges and corners as at its center,
+    /// so its peak is the same there; and an alpha past half float's largest holds it, with
+    /// no NaN.
+    @Test func aWholeFrameHitIsHeldToItsEdges() throws {
+        let pixels: [SIMD2<Float>] = [
+            SIMD2(200.5, 150.5), SIMD2(0.5, 150.5), SIMD2(399.5, 150.5), SIMD2(200.5, 0.5),
+            SIMD2(0.5, 0.5), SIMD2(399.5, 299.5), SIMD2(2.5, 297.5),
+        ]
+        for accent in [Float(2), .infinity] {
+            let held = try Self.held(accent: accent, at: pixels)
+            #expect(held.allSatisfy { $0 == held[0] }, "\(held) with \(accent)")
+            #expect(held[0] == 1, "\(held) with \(accent)")
+        }
+    }
+
+    /// Drawn at headroom 1, a frame with struck particles is the frame with the accents off to
+    /// the bit: the scene's alpha and the hold change nothing on an SDR screen.
+    @Test func atHeadroomOneTheDrawnAccentsChangeNothing() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 65536)
+        renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
+        let target = try renderer.makeTarget(width: 240, height: 160)
+        let steps = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<60 {
+            renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
+        }
+        try Self.strike(renderer, every: 8, on: steps)
+        steps.commit()
+        func frame(off: Bool) throws -> [Float] {
+            renderer.accentsOff = off
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.loud, dt: 0, headroom: 1,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.pixels(of: target)
+        }
+        let on = try frame(off: false)
+        let off = try frame(off: true)
+        let again = try frame(off: false)
+        #expect(on.contains { $0 > 0.5 })
+        #expect(again == on, "the same frame drawn twice differs")
+        #expect(off == on)
+    }
+
+    /// Sets every `every`th particle's hit (the lights' alpha) to a whole one, the rest to
+    /// none (none at all for 0), on `commands`.
+    static func strike(_ renderer: FlockRenderer, every: Int, on commands: MTLCommandBuffer)
+        throws
+    {
+        let count = renderer.lights.length / MemoryLayout<SIMD4<UInt16>>.stride
+        let hits = (0..<count).map {
+            SIMD4<UInt16>(0, 0, 0, every > 0 && $0 % every == 0 ? 0x3C00 : 0)
+        }
+        let shared = try #require(
+            renderer.device.makeBuffer(
+                bytes: hits, length: renderer.lights.length, options: .storageModeShared))
+        let blit = try #require(commands.makeBlitCommandEncoder())
+        blit.copy(
+            from: shared, sourceOffset: 0, to: renderer.lights, destinationOffset: 0,
+            size: renderer.lights.length)
+        blit.endEncoding()
+    }
+
     /// A flock stepped a second on a loud signal, then every `every`th particle hit as hard as
     /// a hit goes (none for 0), then a frame drawn at `headroom`, and with `second` also by the
     /// second tone: each frame's brightest value and the share of its lit pixels (over 0.1)
@@ -433,18 +564,7 @@ import Testing
             renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
         }
         // The hit is the lights' alpha, which the next step fades from.
-        let count = renderer.lights.length / MemoryLayout<SIMD4<UInt16>>.stride
-        let hits = (0..<count).map {
-            SIMD4<UInt16>(0, 0, 0, every > 0 && $0 % every == 0 ? 0x3C00 : 0)
-        }
-        let shared = try #require(
-            renderer.device.makeBuffer(
-                bytes: hits, length: renderer.lights.length, options: .storageModeShared))
-        let blit = try #require(steps.makeBlitCommandEncoder())
-        blit.copy(
-            from: shared, sourceOffset: 0, to: renderer.lights, destinationOffset: 0,
-            size: renderer.lights.length)
-        blit.endEncoding()
+        try Self.strike(renderer, every: every, on: steps)
         let other = try second.map { (try renderer.makeTarget(width: width, height: height), $0) }
         renderer.secondTone = other
         renderer.encodeFrame(

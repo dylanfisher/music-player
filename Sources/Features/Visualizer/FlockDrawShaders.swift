@@ -389,8 +389,9 @@ extension FlockShaders {
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
             float3 light = clamp(sampled, 0.0, 60000.0);
-            // The accents' share of the light, `split` of it on their own curve.
-            float split = 1.0 - sdr;
+            // The accents' share of the light, `split` of it on their own curve; none with a
+            // negative margin, which only a test sets.
+            float split = u.raster.z < 0.0 ? 0.0 : 1.0 - sdr;
             float3 accent = float3(0.0);
             if (split > 0.0) {
                 if (accentLight > 0.0) {
@@ -560,8 +561,9 @@ extension FlockShaders {
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
             // Where accent light lies, how far the area around it holds it to the flock's curve.
+            accentLight = min(accentLight, 60000.0);
             float held = 0.0;
-            if (u.tone.x > 1.0 && accentLight > 0.0) {
+            if (u.tone.x > 1.0 && u.raster.z >= 0.0 && accentLight > 0.0) {
                 held = accentHeld(accentLight, pixel, at, scene, tiled, u);
             }
             // As the scene's light, brought down by the ceiling and the dark trails.
