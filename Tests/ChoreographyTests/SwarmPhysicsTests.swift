@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 
 /// The swarm's physics by the kind of part, the macro-events, the orbs' ripples and the
 /// renderer's use of them (ADR 0259).
-@Suite struct SwarmPhysicsTests {
+@Suite(.largeStack) struct SwarmPhysicsTests {
     static let dt: Float = 1 / 60
     static let beat: Float = 60.0 / 138
 
