@@ -1,3 +1,4 @@
+import Analysis
 import Foundation
 
 /// The Music Understanding section of `understanding.md` (99v0c2, ADR 0274): per track, its
@@ -86,14 +87,14 @@ enum MusicReport {
         var text = "### Their beats as a candidate grid\n\n"
         text +=
             "Spans: their beats cut where one line through a span no longer fits every beat "
-            + "within \(Int(BeatCandidate.spanFitSeconds * 1000)) ms, spans of "
-            + "\(BeatCandidate.leastSpanBeats) beats or more at a tempo a `BeatGrid` stores. "
+            + "within \(Int(BeatSpans.spanFitSeconds * 1000)) ms, spans of "
+            + "\(BeatSpans.leastSpanBeats) beats or more at a tempo a `BeatGrid` stores. "
             + "Steady: the share of their beats inside a span. Tempo agrees: of the spans' "
             + "seconds inside one of the deep map's tempo spans, the share inside one whose "
             + "tempo is the span's at half, one or double, within "
-            + percent(BeatCandidate.tempoAgreement) + ". Confidence: steady times tempo "
-            + "agrees, 0 at a calm of \(BeatCandidate.mostCalm) or more; it passes at "
-            + "\(BeatCandidate.leastConfidence). Where the deep map has a grid (its bars', or "
+            + percent(BeatSpans.tempoAgreement) + ". Confidence: steady times tempo "
+            + "agrees, 0 at a calm of \(BeatSpans.mostCalm) or more; it passes at "
+            + "\(BeatSpans.leastConfidence). Where the deep map has a grid (its bars', or "
             + "the felt one), on beat and half off: of the spans' beats inside it, the share "
             + "within \(Int(MusicComparison.beatTolerance * 1000)) ms of its beats and of the "
             + "points halfway between them. Tempo and steadiness can't tell those apart.\n\n"

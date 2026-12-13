@@ -464,3 +464,18 @@ extension SongAudio {
         return builder.beats()
     }
 }
+
+/// The map keeps the low peaks a grid is fitted to (ADR 0301): on a groove, one within 20 ms
+/// of each kick, to 10 ms, and a gap longer than 16 bits of steps holds. Fails if the builder
+/// passes no peaks to the map (`lowPeaks:` left out).
+@Test func theMapKeepsTheKicksAsLowPeaks() throws {
+    var audio = SongAudio(seconds: bar(8))
+    audio.groove(bars: 0..<8, bpm: bpm, kick: 0.6, hat: 0.05)
+    let map = audio.map
+    let kicks = (0..<32).map { Double($0) * 60 / bpm }
+    let found = kicks.filter { kick in map.lowPeaks.contains { abs($0 - kick) < 0.02 } }
+    #expect(found.count >= 30, "\(found.count) of 32 kicks: \(map.lowPeaks)")
+    #expect(map.lowPeaks.allSatisfy { abs($0 * 100 - ($0 * 100).rounded()) < 1e-6 })
+    let peaks = [0.5, 0.5, 700.25, 1400.5]
+    #expect(SongMap.decodePeaks(SongMap.encodePeaks(peaks)) == peaks)
+}

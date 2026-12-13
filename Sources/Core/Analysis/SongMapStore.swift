@@ -19,7 +19,7 @@ public final class SongMapStore: Sendable {
     /// The revision of the analysis that makes the maps. Bump it whenever a change to the
     /// analysis changes a map's values: it is part of every key, so maps made by an older
     /// revision are never found and age out under the trim.
-    static let analysisRevision = 3
+    static let analysisRevision = 4
     /// Bytes written between trims.
     static let trimEveryBytes = capacityBytes / 10
 

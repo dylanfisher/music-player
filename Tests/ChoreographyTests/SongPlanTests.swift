@@ -240,6 +240,21 @@ import Testing
         #expect(unmapped.director.log.lines.contains { $0.contains(", track") })
     }
 
+    /// A map with no grid of its own but a stored span of Music Understanding's beats
+    /// (ADR 0301): inside the span the clock follows it, at its beat; before it the clock
+    /// counts on its own. Fails if `SongPlan.grid(at:)` gives the map's grid only.
+    @Test func aStoredSpanIsTheGridWhereTheMapHasNone() {
+        var map = Self.map(
+            duration: 60, [Part(start: 0, kind: .main, intensity: 0.8)], grid: false)
+        map.beatSpans = BeatSpans(
+            spans: [.init(firstSeconds: 23 * Self.beat, beatSeconds: Self.beat, count: 64)],
+            confidence: 0.8)
+        let run = Self.run(seconds: 40, map: map, source: DirectorTests.hard)
+        #expect(run.director.plan?.grid(at: 5) == nil)
+        #expect(run.beatSeconds[Int(30 * Self.fps)] == Float(Self.beat))
+        #expect(run.locked[Int(30 * Self.fps)])
+    }
+
     /// Played to 85 s, sought back to 70 s and played through the drop again: one burst each
     /// time it is reached.
     @Test func seekingBackPastADropFiresItAgainOnce() {

@@ -318,7 +318,7 @@ package struct Director {
             wasPlanning = planning
             note(planning ? "planning from the map" : "live, without the map")
         }
-        let grid = planning ? plan?.map.beats : nil
+        let grid = planning ? position.flatMap { plan?.grid(at: $0)?.grid } : nil
         // Apply the learned kick phase nudge to the plan's position as well as the beat clock so
         // planned drops, section boundaries and camera cuts land on the audible beat.
         let mappedPosition = position.map { position in

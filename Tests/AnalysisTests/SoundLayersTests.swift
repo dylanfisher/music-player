@@ -117,6 +117,30 @@ struct SoundLayersTests {
         #expect(decoded.voice != nil && decoded.drums == nil && decoded.bass == nil)
     }
 
+    /// Music Understanding's beats are kept as spans only where the track's low peaks fall on
+    /// them (ADR 0301): 64 steady beats at 125 BPM, whose tempo the deep map agrees with, are
+    /// one span with the kicks on them, and none with the kicks half a beat off them, on a calm
+    /// track, or where the deep map's tempo disagrees. Fails if the phase check passes every
+    /// span (`onTheBeat` true), or without the calm gate (`calm < mostCalm` left out).
+    @Test func musicUnderstandingsBeatsAreKeptOnTheBeatOnly() {
+        let beat = 60.0 / 125
+        let beats = (0..<64).map { (index: Int) -> Double in
+            0.3 + Double(index) * beat + Double(index % 3 - 1) * 0.004
+        }
+        let kicks = (0..<64).map { 0.3 + Double($0) * beat }
+        let tempo = [DeepMap.TempoSpan(startSeconds: 0, endSeconds: 40, bpm: 125, confidence: 0.6)]
+        let kept = BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: tempo, lowPeaks: kicks)
+        #expect(kept?.spans.count == 1 && kept?.spans.first?.count == 64)
+        #expect(kept.map { abs($0.spans[0].bpm - 125) < 0.1 } == true)
+        let off = kicks.map { $0 + beat / 2 }
+        #expect(BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: tempo, lowPeaks: off) == nil)
+        #expect(BeatSpans.make(beats: beats, calm: 0.5, tempoSpans: tempo, lowPeaks: kicks) == nil)
+        var slower = tempo
+        slower[0].bpm = 100
+        #expect(
+            BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: slower, lowPeaks: kicks) == nil)
+    }
+
     /// SoundAnalysis, which every macOS the app runs on has, reads the voice of 5 s of a
     /// generated groove in a temporary folder. No real music is read; the run isn't timed.
     @Test func soundAnalysisReadsAGeneratedTrack() async throws {

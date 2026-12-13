@@ -8,8 +8,8 @@ import Foundation
 /// each a closure, so tests choose them without the frameworks. A nil reader is one the system
 /// doesn't have.
 package struct LayerReaders: Sendable {
-    /// Music Understanding's instrument activity of a file, as the JSON its `SessionResult`
-    /// encodes to.
+    /// Music Understanding's instrument activity and rhythm of a file, as the JSON its
+    /// `SessionResult` encodes to.
     var instruments: (@Sendable (URL) async throws -> Data)?
     /// SoundAnalysis's windows over a file, with the voice labels' scores.
     var voice: (@Sendable (URL) async throws -> [SoundLabels.Window])?
@@ -30,7 +30,8 @@ package struct LayerReaders: Sendable {
             if #available(macOS 27, *) {
                 return { file in
                     try MusicUnderstandingJSON.encode(
-                        await MusicUnderstandingJSON.analyze(file, for: [.instrumentActivity]))
+                        await MusicUnderstandingJSON.analyze(
+                            file, for: [.instrumentActivity, .rhythm]))
                 }
             }
         #endif
@@ -55,6 +56,17 @@ package struct LayerReaders: Sendable {
                 try SoundLayers(voiceWindows: windows, durationSeconds: durationSeconds)
             case .nothing: SoundLayers()
             }
+        }
+
+        /// Music Understanding's beats, kept where they pass on `map` (ADR 0301); nil from
+        /// any other reader, and from one that gave no rhythm.
+        func beatSpans(on map: SongMap) throws -> BeatSpans? {
+            guard case .instruments(let json) = self,
+                let rhythm = try MusicUnderstandingJSON.decode(json).rhythm
+            else { return nil }
+            return BeatSpans.make(
+                beats: try rhythm.beats.map { try $0.seconds() }, calm: map.character.calm,
+                tempoSpans: map.deep?.tempoSpans ?? [], lowPeaks: map.lowPeaks)
         }
     }
 

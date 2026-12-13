@@ -1264,6 +1264,15 @@ Next:
     opened on the tags' guess or the neutral one. What is drawn of the character still eases.
     With no map the first look comes half a second later. No stored data changes.
 
+    Result (D, first half, ADR 0301): the map keeps its low peaks (`SongMap.lowPeaks`, 10 ms
+    steps, about 3 kB for 10 minutes), Music Understanding is asked for its rhythm in the same
+    session as its instruments, and its steady spans are stored (`SongMap.beatSpans`) only where
+    they pass ADR 0279's gate and then a phase check against the low peaks: a span whose kicks
+    fall halfway between its beats fails. `BeatSpans` is the one copy of the span cut and the
+    tempo agreement; the corpus tool's `BeatCandidate` reads them from it. **Stored data:**
+    `analysisRevision` 3 to 4, so every stored map, and the corpus's cached maps, are made again,
+    layers included. Not built: the director taking a span as its grid where the map has none.
+    The phase check's thresholds are unmeasured.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

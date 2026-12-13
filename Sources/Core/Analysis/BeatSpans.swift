@@ -1,0 +1,209 @@
+import Foundation
+import StrictKeys
+
+/// Music Understanding's beats as the map keeps them (99v0c2, ADR 0301): the stretches of them
+/// one steady tempo fits, each checked against the track's own low peaks so it is on the beat,
+/// not half a beat off. The framework gives a list of beat times with no confidence, and they
+/// step in phase and tempo over a track, so one `BeatGrid` doesn't fit them (ADR 0279).
+package struct BeatSpans: Sendable, Equatable, Codable {
+    /// A stretch of the framework's beats that one line through them fits.
+    package struct Span: Sendable, Equatable, Codable {
+        package var firstSeconds: Double
+        package var beatSeconds: Double
+        package var count: Int
+
+        package var bpm: Double { 60 / beatSeconds }
+        var lastSeconds: Double { firstSeconds + Double(count - 1) * beatSeconds }
+        package var beats: [Double] { (0..<count).map { firstSeconds + Double($0) * beatSeconds } }
+    }
+
+    /// The farthest, in seconds, a beat may sit from the line through its span.
+    package static let spanFitSeconds = 0.05
+    /// The fewest beats a span keeps.
+    package static let leastSpanBeats = 32
+    /// A span's tempo agrees with a deep tempo span's within this share, at half, one or
+    /// double.
+    package static let tempoAgreement = 0.05
+    /// At or over this calm a track has no spans: the deep map reads calm music as having no
+    /// pulse on purpose.
+    package static let mostCalm: Float = 0.4
+    /// The least of steadiness times agreement that the track's spans are kept at.
+    package static let leastConfidence = 0.5
+    /// The phase check: a span is kept where at least `leastPeaks` low peaks fall inside it,
+    /// at least `leastOnBeat` of them within `BeatGrid.matchShare` of a beat of its beats, and
+    /// more than `onOverOff` times as many there as halfway between them.
+    static let leastPeaks = 16
+    static let leastOnBeat = 0.3
+    static let onOverOff = 1.25
+
+    /// The spans kept, in time order.
+    package var spans: [Span]
+    /// Steadiness, the share of the framework's beats inside a span, times the share of the
+    /// spans' time whose tempo agrees with the deep map's.
+    package var confidence: Double
+
+    /// The spans of the framework's `beats` on a track of `calm` whose deep map read
+    /// `tempoSpans` and whose low peaks are `lowPeaks`: none at `mostCalm` or over or under
+    /// `leastConfidence`, and of the rest those that pass the phase check. Nil with none kept.
+    package static func make(
+        beats: [Double], calm: Float, tempoSpans: [DeepMap.TempoSpan], lowPeaks: [Double]
+    ) -> BeatSpans? {
+        guard calm < mostCalm, !beats.isEmpty else { return nil }
+        let steady = spans(beats)
+        let steadiness = Double(steady.reduce(0) { $0 + $1.count }) / Double(beats.count)
+        let confidence = steadiness * (agreement(steady, tempoSpans) ?? 0)
+        guard confidence >= leastConfidence else { return nil }
+        let kept = steady.filter { onTheBeat($0, lowPeaks: lowPeaks) }
+        return kept.isEmpty ? nil : BeatSpans(spans: kept, confidence: confidence)
+    }
+
+    /// Whether `span` passes the phase check against `lowPeaks`, sorted.
+    static func onTheBeat(_ span: Span, lowPeaks: [Double]) -> Bool {
+        let reach = BeatGrid.matchShare
+        var (inside, on, off) = (0, 0, 0)
+        for peak in lowPeaks
+        where peak >= span.firstSeconds - span.beatSeconds / 2
+            && peak <= span.lastSeconds + span.beatSeconds / 2
+        {
+            inside += 1
+            let place = (peak - span.firstSeconds) / span.beatSeconds
+            let fromBeat = abs(place - place.rounded())
+            if fromBeat < reach { on += 1 }
+            if abs(fromBeat - 0.5) < reach { off += 1 }
+        }
+        return inside >= leastPeaks && Double(on) >= leastOnBeat * Double(inside)
+            && Double(on) > onOverOff * Double(off)
+    }
+
+    /// `beats` cut into spans: from each span's first beat, as many beats as one line fits
+    /// within `spanFitSeconds`, the next span starting at the first beat it doesn't; spans
+    /// under `leastSpanBeats` or at a tempo `BeatGrid` doesn't store are dropped.
+    package static func spans(_ beats: [Double]) -> [Span] {
+        var spans: [Span] = []
+        var start = 0
+        while start + 1 < beats.count {
+            var fitted = line(beats[start..<(start + 2)])
+            var end = start + 2
+            while end < beats.count, let next = fits(beats[start...end]) {
+                fitted = next
+                end += 1
+            }
+            let span = Span(
+                firstSeconds: fitted.first, beatSeconds: fitted.step, count: end - start)
+            if span.count >= leastSpanBeats,
+                (BeatGrid.shortestBeat * 0.9...BeatGrid.longestBeat * 1.1).contains(
+                    span.beatSeconds)
+            {
+                spans.append(span)
+            }
+            start = end
+        }
+        return spans
+    }
+
+    /// The least-squares line through `beats` against their index, if every beat is within
+    /// `spanFitSeconds` of it.
+    private static func fits(_ beats: ArraySlice<Double>) -> (first: Double, step: Double)? {
+        let fitted = line(beats)
+        let fitsAll = beats.enumerated().allSatisfy { index, seconds in
+            abs(seconds - fitted.first - Double(index) * fitted.step) <= spanFitSeconds
+        }
+        return fitsAll ? fitted : nil
+    }
+
+    private static func line(_ beats: ArraySlice<Double>) -> (first: Double, step: Double) {
+        let n = Double(beats.count)
+        let meanIndex = (n - 1) / 2
+        let meanSeconds = beats.reduce(0, +) / n
+        var covariance = 0.0
+        var variance = 0.0
+        for (index, seconds) in beats.enumerated() {
+            covariance += (Double(index) - meanIndex) * (seconds - meanSeconds)
+            variance += (Double(index) - meanIndex) * (Double(index) - meanIndex)
+        }
+        let step = covariance / variance
+        return (meanSeconds - step * meanIndex, step)
+    }
+
+    /// Whether `ours` is `theirs` at half, one or double, within `tempoAgreement`.
+    package static func agrees(_ ours: Double, _ theirs: Double) -> Bool {
+        [0.5, 1, 2].contains { abs(ours * $0 / theirs - 1) <= tempoAgreement }
+    }
+
+    /// Of `spans`' seconds inside one of `tempoSpans`, the share inside one whose tempo agrees.
+    package static func agreement(_ spans: [Span], _ tempoSpans: [DeepMap.TempoSpan]) -> Double? {
+        var met = 0.0
+        var agreeing = 0.0
+        for span in spans {
+            for tempo in tempoSpans {
+                let overlap =
+                    min(span.lastSeconds, tempo.endSeconds)
+                    - max(span.firstSeconds, tempo.startSeconds)
+                guard overlap > 0 else { continue }
+                met += overlap
+                if agrees(span.bpm, tempo.bpm) { agreeing += overlap }
+            }
+        }
+        return met > 0 ? agreeing / met : nil
+    }
+
+    /// The span playing at `seconds`, from half a beat before its first beat to half a beat
+    /// after its last, as a grid, and how many beats the spans before it hold, so a count
+    /// over the spans never goes back; nil between spans.
+    package func grid(at seconds: Double) -> (grid: BeatGrid, beatsBefore: Int)? {
+        var before = 0
+        for span in spans {
+            let reach = span.beatSeconds / 2
+            if seconds < span.firstSeconds - reach { return nil }
+            if seconds <= span.lastSeconds + reach {
+                let grid = BeatGrid(
+                    firstSeconds: span.firstSeconds, beatSeconds: span.beatSeconds,
+                    count: span.count, confidence: Float(confidence))
+                return (grid, before)
+            }
+            before += span.count
+        }
+        return nil
+    }
+
+    /// Whether every span lies inside a track `durationSeconds` long, at a tempo `BeatGrid`
+    /// stores, in time order.
+    func fits(durationSeconds: Double) -> Bool {
+        let range = BeatGrid.shortestBeat * 0.9...BeatGrid.longestBeat * 1.1
+        return spans.allSatisfy {
+            $0.count >= 2 && range.contains($0.beatSeconds) && $0.firstSeconds >= 0
+                && $0.lastSeconds <= durationSeconds
+        } && zip(spans, spans.dropFirst()).allSatisfy { $0.lastSeconds < $1.firstSeconds }
+    }
+}
+
+extension BeatSpans {
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case spans, confidence
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try strictContainer(decoder, CodingKeys.self)
+        spans = try container.decode([Span].self, forKey: .spans)
+        confidence = try container.decode(Double.self, forKey: .confidence)
+        guard !spans.isEmpty, (0...1).contains(confidence) else {
+            throw invalidMap(decoder, "beat spans out of range")
+        }
+    }
+}
+
+extension BeatSpans.Span {
+    enum CodingKeys: String, CodingKey, CaseIterable {
+        case firstSeconds, beatSeconds, count
+    }
+
+    package init(from decoder: any Decoder) throws {
+        let container = try strictContainer(decoder, CodingKeys.self)
+        firstSeconds = try container.decode(Double.self, forKey: .firstSeconds)
+        beatSeconds = try container.decode(Double.self, forKey: .beatSeconds)
+        count = try container.decode(Int.self, forKey: .count)
+        guard firstSeconds.isFinite, beatSeconds.isFinite, beatSeconds > 0, count >= 2 else {
+            throw invalidMap(decoder, "a beat span out of range")
+        }
+    }
+}

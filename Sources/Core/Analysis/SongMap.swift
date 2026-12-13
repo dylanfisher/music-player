@@ -78,10 +78,28 @@ public struct SongMap: Sendable, Equatable, Codable {
             precondition(layers == nil || !layersFailed, "layers or a failed reader, not both")
         }
     }
+    /// The times of the low band's peaks that can be beats, the ones `BeatGrid.find` fits a
+    /// grid to, to `peakStep` seconds: what a grid from elsewhere is checked against for its
+    /// phase (ADR 0301).
+    package private(set) var lowPeaks: [Double]
+    /// Music Understanding's beats where they keep a steady tempo on the low peaks' beat
+    /// (ADR 0301); nil where it gave none that pass, or isn't there, or hasn't been read.
+    package var beatSpans: BeatSpans? {
+        didSet {
+            precondition(
+                beatSpans?.fits(durationSeconds: durationSeconds) ?? true,
+                "beat spans that fit their map")
+        }
+    }
+    /// The low peaks' step, and the code of a gap with no peak at its end, the longest the
+    /// 16 bits of a step hold.
+    static let peakStep = 0.01
+    static let peakGap = UInt16.max
 
     init(
         durationSeconds: Double, frames: [Frame], beats: BeatGrid?, sections: [SongSection],
-        peakStretches: [PeakStretch] = [], character: SongCharacter, deep: DeepMap? = nil
+        peakStretches: [PeakStretch] = [], character: SongCharacter, deep: DeepMap? = nil,
+        lowPeaks: [Double] = []
     ) {
         precondition(
             frames.count == Self.frameCount(durationSeconds: durationSeconds),
@@ -99,6 +117,11 @@ public struct SongMap: Sendable, Equatable, Codable {
         self.peakStretches = peakStretches
         self.character = character
         self.deep = deep
+        precondition(
+            zip(lowPeaks, lowPeaks.dropFirst()).allSatisfy { $0 <= $1 }
+                && lowPeaks.allSatisfy { $0 >= 0 && $0 <= durationSeconds },
+            "low peaks in order inside the track")
+        self.lowPeaks = Self.decodePeaks(Self.encodePeaks(lowPeaks))
         if let deep {
             precondition(
                 deep.fits(durationSeconds: durationSeconds), "a deep map that fits its map")
@@ -158,7 +181,39 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
-        case character, deep, layers, layersFailed
+        case character, deep, layers, layersFailed, lowPeaks, beatSpans
+    }
+
+    /// `peaks`, in order from 0, as steps of `peakStep` from the last, 16 bits each, a step
+    /// too long for them carried by `peakGap`s.
+    static func encodePeaks(_ peaks: [Double]) -> Data {
+        var codes: [UInt16] = []
+        codes.reserveCapacity(peaks.count)
+        var last = 0
+        for peak in peaks {
+            let at = Int((peak / peakStep).rounded())
+            var step = at - last
+            while step >= Int(peakGap) {
+                codes.append(peakGap)
+                step -= Int(peakGap)
+            }
+            codes.append(UInt16(step))
+            last = at
+        }
+        return codes.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+
+    static func decodePeaks(_ data: Data) -> [Double] {
+        var peaks: [Double] = []
+        var at = 0
+        for index in stride(from: 0, to: data.count - 1, by: 2) {
+            let code =
+                UInt16(data[data.startIndex + index])
+                | UInt16(data[data.startIndex + index + 1]) << 8
+            at += Int(code)
+            if code != peakGap { peaks.append(Double(at) * peakStep) }
+        }
+        return peaks
     }
 
     public init(from decoder: any Decoder) throws {
@@ -193,6 +248,16 @@ public struct SongMap: Sendable, Equatable, Codable {
             throw invalidMap(decoder, "sound layers that don't fit their map")
         }
         layersFailed = try container.decodeIfPresent(Bool.self, forKey: .layersFailed) ?? false
+        let peakData = try container.decode(Data.self, forKey: .lowPeaks)
+        guard peakData.count % 2 == 0 else { throw invalidMap(decoder, "a half low peak") }
+        lowPeaks = Self.decodePeaks(peakData)
+        if let last = lowPeaks.last, last > durationSeconds + Self.peakStep {
+            throw invalidMap(decoder, "low peaks past the end")
+        }
+        beatSpans = try container.decodeIfPresent(BeatSpans.self, forKey: .beatSpans)
+        if let beatSpans, !beatSpans.fits(durationSeconds: durationSeconds) {
+            throw invalidMap(decoder, "beat spans that don't fit their map")
+        }
         if layersFailed, layers != nil {
             throw invalidMap(decoder, "sound layers beside a failed reader")
         }
@@ -235,6 +300,8 @@ public struct SongMap: Sendable, Equatable, Codable {
         try container.encodeIfPresent(deep, forKey: .deep)
         try container.encodeIfPresent(layers, forKey: .layers)
         if layersFailed { try container.encode(true, forKey: .layersFailed) }
+        try container.encode(Self.encodePeaks(lowPeaks), forKey: .lowPeaks)
+        try container.encodeIfPresent(beatSpans, forKey: .beatSpans)
     }
 }
 

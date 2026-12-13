@@ -252,11 +252,19 @@ package struct SongPlan {
         return "\(beat), \(map.sections.count) sections, \(planned)\(faked)\(phrased)"
     }
 
+    /// The grid the beat follows at `seconds`: the map's, else the span of Music
+    /// Understanding's beats stored for then (ADR 0301), with the beats of the spans before it;
+    /// nil with neither, where the beat clock counts on its own.
+    package func grid(at seconds: Double) -> (grid: BeatGrid, beatsBefore: Int)? {
+        if let beats = map.beats { return (beats, 0) }
+        return map.beatSpans?.grid(at: seconds)
+    }
+
     /// The beat count at `seconds`, its fraction the phase, nil with no grid; under 0 before
     /// the grid's first beat.
     package func beat(at seconds: Double) -> Double? {
-        guard let grid = map.beats else { return nil }
-        return (seconds - grid.firstSeconds) / grid.beatSeconds + Double(beatOffset)
+        guard let (grid, before) = grid(at: seconds) else { return nil }
+        return (seconds - grid.firstSeconds) / grid.beatSeconds + Double(before + beatOffset)
     }
 
     /// The seconds of `beats` beats at the grid's tempo, or `beats` seconds with no grid.

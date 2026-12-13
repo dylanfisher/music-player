@@ -230,10 +230,14 @@ final class SongMapBuilder {
         let character = SongCharacter(
             level: level, low: low, hitRate: hitRate, onsetRate: onsetRate,
             intensity: intensity, beats: beats, sections: sections, calm: calm)
+        let lowPeaks = BeatGrid.peaks(
+            deep.lowFlux, firstSeconds: deep.firstHopSeconds, hopSeconds: deep.hopSeconds
+        ).times.filter { $0 >= 0 && $0 <= durationSeconds }
         first(
             SongMap(
                 durationSeconds: durationSeconds, frames: frames, beats: beats,
-                sections: sections, peakStretches: peakStretches, character: character))
+                sections: sections, peakStretches: peakStretches, character: character,
+                lowPeaks: lowPeaks))
         deep.chroma = chroma
         deep.bands = bandMeans
         let deepMap = DeepMapBuilder.build(
@@ -246,7 +250,7 @@ final class SongMapBuilder {
         return SongMap(
             durationSeconds: durationSeconds, frames: frames, beats: beats,
             sections: sections, peakStretches: peakStretches, character: character,
-            deep: deepMap)
+            deep: deepMap, lowPeaks: lowPeaks)
     }
 }
 
