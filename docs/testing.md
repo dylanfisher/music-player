@@ -32,6 +32,16 @@ in `/tmp`, so a parallel agent's run waits for it and says so
 the lock only when its arguments name a GPU target, so filter a GPU test as
 `'^VisualizerTests\.<test>'`, not by the test's name alone.
 
+**Renderers alive at once.** A test with `.largeStack` waits for one of sixteen places before it
+runs, so about sixteen renderers have their buffers on the GPU at a time. Without it a full run
+with soak tests started about 311 test bodies at once, and on a 64 GB Mac their buffers took
+59.7 GB of the 60.13 GB limit for several seconds, which failed unrelated tests with
+`kIOGPUCommandBufferCallbackErrorOutOfMemory`
+([ADR 0341](decisions/0341-a-gate-on-the-tests-that-draw.md)). A new suite that makes a renderer
+needs `.largeStack` for this as for its stack, and a test that keeps a renderer in a static
+defeats the gate. If a run still shows that error, read the GPU's "In use system memory" in
+`ioreg -r -d 1 -c IOAccelerator` while it runs before you blame a test.
+
 **The GPU budget.** A `--changed` pass fails when a GPU target takes more than a quarter over its
 figure in `scripts/gpu-budget.txt`: `VisualizerTests` has 8 s, so it fails past 10 s
 ([ADR 0272](decisions/0272-the-directors-own-module-and-test-timing.md)). It measures the wall
