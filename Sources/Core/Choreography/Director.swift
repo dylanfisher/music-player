@@ -24,7 +24,7 @@ package struct Director {
     package private(set) var clock = BeatClock()
     private(set) var cues = SongCues()
     private(set) var intensity = Intensity()
-    var character = TrackCharacter()
+    private(set) var character = TrackCharacter()
     package private(set) var log: DirectorLog
     var looks = LookDirector()
     /// What it adds over minutes: the calm haze, slow trails, tracers and the calm hold.
@@ -78,7 +78,7 @@ package struct Director {
     /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
     /// (ADR 0267).
     private(set) var orchestrator = ParameterOrchestrator(seed: 1)
-    var pendingTrackLook = false
+    private var pendingTrackLook = false
     /// The palette the melody's took over from, to go back to.
     var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
@@ -628,7 +628,7 @@ package struct Director {
         // Calm music eases between looks over two bars, hard music over half of one.
         let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
         stepCast(planning: planning)
-        if openingDue(planning: planning) {
+        if pendingTrackLook {
             pendingTrackLook = false
             let trackEase = Float(Self.barBeats) * beat * (2 + traits.calm)
             changeLook(.track, over: trackEase, base: base, takeover: false)

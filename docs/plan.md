@@ -1258,11 +1258,13 @@ Next:
     beat a frame past its beat at 60 fps (it jumped 0.08 with the clock eased and the first step
     a seek, up to 0.5 before). No stored data changes.
 
-    Result (B, ADR 0300): a track's first look waits up to half a second for its map; a map in
-    that time is the character at once, measured (`TrackCharacter.take(mapped:)`), so a track
-    played before opens on a look picked from its map, hard formations included, where it
-    opened on the tags' guess or the neutral one. What is drawn of the character still eases.
-    With no map the first look comes half a second later. No stored data changes.
+    Result (B): built (f5fcbb5d, ADR 0300) and reverted. The first look waited up to half a
+    second for the map and took the map's character at once, so a track played before opened
+    on a look from its map; but six existing tests read the first look at the first step (the
+    look mingle's `.track` arrival, two of `DirectorPhraseTests`, `aHardTaggedTrackMayOpenHard`,
+    `aTrackChangeAlwaysTransitionsToANewLook`, `FreeTimeTests`' calm drift). Next: pick the
+    first look at once as now and let a map within its ease re-aim the same change (the look's
+    target, not a second change), so those tests hold. ADR 0300 is withdrawn with it.
 
     Result (D, ADR 0301): the map keeps its low peaks (`SongMap.lowPeaks`, 10 ms
     steps, about 3 kB for 10 minutes), Music Understanding is asked for its rhythm in the same

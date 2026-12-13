@@ -166,14 +166,6 @@ package struct TrackCharacter {
         isMeasured = prior != nil
     }
 
-    /// Takes the map's character, `mapped`, at once, as `advance` would over
-    /// `mappedSeconds`: for a map that comes before the track's first look (ADR 0300). What is
-    /// shown of the character still eases to it.
-    mutating func take(mapped: Traits) {
-        traits = (prior ?? mapped).mixed(with: mapped, Self.mapShare)
-        isMeasured = true
-    }
-
     /// Steps `dt` with what the sound gave and the fast intensity, at a beat `beatSeconds`
     /// long, slowing the motion by up to `slowing` of its pace. While `isIdle` the measure
     /// holds. `mapped`, the map's character, leads the traits instead of the sound.
