@@ -863,7 +863,24 @@ Next:
    5. **On by default.** Soft Speed Limits on, its help rewritten, the hard clamp the off
       setting; retune what reads speed (the speed and ember palettes, tracer fire, White Hot,
       streak length, Trails End at Speed, the base top speed); re-record the seed-pinned share
-      tests and note it in the ADR. Only once 1 to 4 pass.
+      tests and note it in the ADR. Only once 1 to 4 pass. Stills first, off beside on, at
+      Vapourspace's Breathe 30 s and 60 s, Wormhole 60 s and Caspa's Louder 39 s, with the
+      speeds over the top speed on Breathe and Louder; then measure which of the base top
+      speed, the headroom, the knee and the split's scale brings hard techno back inside its
+      bounds, before retuning what reads speed.
+
+   Result (slice 5): on by default. The cause of hard techno's looseness with soft limits on
+   was the turn/speed split, which on hard music, where the top is above the panel's,
+   strengthened every force's part along the velocity up to twofold; a 25% lower top speed, a
+   lower headroom or knee, or no `CalmForces` didn't bring it back. The split's scale is capped
+   at 1, and Speed Knee goes from 0.7 to 0.8 for the sphere's floor (0.119 to 0.122). With ON,
+   every formation is inside its bounds, its order the hard clamp's (lattice 0.375, 0.248
+   uncapped; 0.228, 0.430 capped; 0.271, 0.432 off; table in ADR 0294). With the cap the speeds
+   over the frame's top are the hard clamp's within a few hundredths, so nothing that reads
+   speed is retuned and the base Top Speed stays 0.45. `aCalmTrackMovesSlowerAndAHardOneDoesnt`
+   reads the top speed times the force scale. Still short: the cymatics plate seen from its
+   framing camera is filled 0.89 against 0.9 (0.91 off), and the flock's range of speeds over
+   the top is no wider than the hard clamp's (95th percentile 2.06 on, 2.17 off, on Breathe).
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
    An audit found four more places where the picture changes in one frame. One commit each, each
