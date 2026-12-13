@@ -403,8 +403,10 @@ import Testing
     /// them far over the knee, come under the old plateau and the flock's cap, keep their order
     /// a clear step apart and stay bluer than the old tone left them, and at HDR headrooms
     /// above SDR white; a spark with dark surroundings and light under the knee are as they
-    /// were. Fails with the gain left at 1 (`float gain = 1.0;` in `denser`) or with the white
-    /// scaled as the color (`denseWhite` 1).
+    /// were. Of two cores each as bright as its surroundings, the one ten times denser ends
+    /// over a twentieth of the room brighter. Fails with the gain left at 1 (`float gain =
+    /// 1.0;` in `denser`), with the white scaled as the color (`denseWhite` 1) or with no rise
+    /// (`denseRise` 0).
     @Test func denseLightBringsACoreUnderTheCapAndLeavesASparkAlone() throws {
         let blue = SIMD3<Float>(0.2, 0.5, 1)
         for headroom: Float in [1, 3.2, 8] {
@@ -436,6 +438,12 @@ import Testing
             #expect(tops[0] + 0.02 * (cap - knee) < tops[1] && tops[1] < tops[2], "\(tops)")
             if headroom > 3 { #expect(tops[0] > 1, "\(tops) at \(headroom)") }
             #expect(on[3].new == plain[3].new && on[4].new == plain[4].new, "at \(headroom)")
+
+            let cores = try Self.toned(
+                [4, 40].map { Toned(sampled: blue * $0, around: $0) }, headroom: headroom,
+                dense: 1
+            ).map { $0.new.max() }
+            #expect(cores[1] > cores[0] + 0.05 * (cap - knee), "\(cores) at \(headroom)")
         }
     }
 

@@ -28,11 +28,16 @@ values into the `dense` uniform. In both tone passes, for a pixel whose light is
   accents' ring, `denseReach` (1.5% of the frame's height) away: one pixel each in the lines' tiles,
   the mean of four in the scene. It is a measure that sets a gain, not a blur: the pixel's own light
   is scaled, never mixed with its neighbors'.
-- `denser`: where that light passes the knee by more than the flock's room, the pixel's light over
-  the knee is scaled by the room over that excess, to the power of the strength. A core's pixels
-  then lie around the knee plus one room, each by its own share of the light around it, where the
-  roll-off still has slope, so its streaks and gradients show. At headroom 3 or more that is about
-  2.3, above SDR white; the brightest streaks still reach near the cap.
+- `denser`: where that light passes the knee by more than the flock's room, `x` rooms, the pixel's
+  light over the knee is brought to its share of that excess times `1 + denseRise·ln x` rooms
+  (`denseRise` 0.2), to the power of the strength; a streak over its area's level rises by the
+  same `denseRise·ln x` rooms instead, so streaks keep their spacing. A core's pixels then lie a
+  little over the knee plus one room, each by its own share of the light around it, where the
+  roll-off still has slope, so its streaks and gradients show, and an area ten times denser lands
+  about half a room higher, so a gradient wider than the reach isn't flattened. Even thousands of
+  rooms over, the level stays under the cap. Over about 0.23 a streak twice its core's light at
+  headroom 1 comes back within 5% of the room under the cap, the plateau again. At headroom 3 or
+  more a core is about 2.3 to 3, above SDR white; the brightest streaks still reach near the cap.
 - Its least channel, the white in it, is scaled by the gain to the power `denseWhite` (0.25), its
   color by the gain itself, so the core keeps its hue: a blue core goes to blue-white, not white.
 - Light under the knee is unchanged, and so is a pixel whose surroundings are darker than the knee
@@ -52,8 +57,11 @@ change there would move every formation's light, not only the dense ones.
   and 1.64 on calm; the frame's mean 2.61 to 2.59 and 2.57 to 2.64, none over 8.33 ms.
 - Fewer pixels near white means the light ceiling brings the picture down less, so a frame whose
   ceiling had acted is brighter overall (the sphere on hard music).
-- The gain sets a dense area's level by its own surroundings, so a gradient wider than about twice
-  `denseReach` inside one dense area flattens: two dark vortices in a dense ribbon fog at headroom 1
-  mostly fill in. A log term on the light around, so the level still rises a little with density,
-  would keep them; not built.
+- At first the gain set every dense area to the same level, one room over the knee, so a gradient
+  wider than about twice `denseReach` flattened: two dark vortices in a dense ribbon fog at
+  headroom 1 filled in. `denseRise` keeps the rise; at headroom 3.2 the vortices show, but at
+  headroom 1 the stills still show them mostly filled in, since the room there is 0.31 and half a
+  room a decade is a few hundredths of the screen. Likely the light ceiling adds to it: with fewer
+  pixels over its 0.9 near white, it brings the whole picture down less, lifting the vortices
+  over the knee too. Not settled.
 - Stills: `DenseLightStills`, opt-in with `VISUALIZER_DENSE_STILLS=<folder>`.

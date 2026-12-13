@@ -40,6 +40,11 @@ extension FlockRenderer {
     /// The power of Dense Light's gain that a dense pixel's white, its least channel, is
     /// scaled by, against the gain itself for its color: under 1 keeps more of its hue.
     static let denseWhite: Float = 0.25
+    /// How many of the flock's rooms Dense Light raises an area for each factor of e its
+    /// surroundings pass the knee by more than a room: ten times denser is about half a room
+    /// brighter, and an area thousands of rooms over still lands under the cap. Over about
+    /// 0.23 a streak twice its core's light reaches the plateau again.
+    static let denseRise: Float = 0.2
 
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2

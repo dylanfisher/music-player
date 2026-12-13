@@ -238,12 +238,10 @@ import simd
     }
 
     /// The mean whiteness of the lit pixels of a frame drawn at `densityRamp`, from a flock
-    /// stacked on a small target with light to spare. Dense Light is off: it brings a stack
-    /// this dense under the 0.8 the lit pixels are counted from (ADR 0285).
+    /// stacked on a small target with light to spare.
     static func stacked(_ densityRamp: Double) throws -> Float {
         let renderer = try Self.renderer(frames: 60) {
             $0.tuning[.densityRamp] = densityRamp
-            $0.tuning[.denseLight] = 0
             $0.tuning[.brightness] = 1
             $0.tuning[.heat] = 0
             $0.tuning[.saturation] = 0.3
