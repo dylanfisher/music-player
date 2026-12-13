@@ -19,7 +19,8 @@ struct Score: Equatable {
     let roots: [Int?]
     /// The seed of each section's stream: the track's and the section's start alone (ADR 0312).
     let streams: [UInt32]
-    /// The planned events, in order, and the drops the deep map reads as fakes.
+    /// The planned events, in order, sized by the gesture budget (`budget(_:map:reading:)`),
+    /// and the drops the deep map reads as fakes.
     let events: [SongPlan.Event]
     let fakes: [SongPlan.Event]
     /// Each section's role in the arc and what the track's kind calls it (`roles(of:…)`).
@@ -46,7 +47,8 @@ struct Score: Equatable {
         let looks = SongPlan.Phrases(map.deep?.bars).map { _ in
             SongPlan.looks(at: starts, deep: map.deep)
         }
-        let (events, fakes) = Self.events(of: map)
+        let (planned, fakes) = Self.events(of: map)
+        let events = budget(planned, map: map, reading: reading)
         let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
         return Score(
             starts: starts, looks: looks, roots: roots,
@@ -95,4 +97,5 @@ struct Score: Equatable {
         }
         return (planned.filter { !isFake($0.section) }, planned.filter { isFake($0.section) })
     }
+
 }

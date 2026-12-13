@@ -173,6 +173,40 @@ import Testing
             ])
     }
 
+    /// Three drops: the map's largest at 10 s, the next at 30 s with a rest before it, which
+    /// surprises, and a small one at 50 s.
+    static let threeDrops: SongMap = {
+        var map = SongPlanTests.map(
+            duration: 60,
+            [
+                Part(start: 0, kind: .main, intensity: 0.5),
+                Part(start: 10, kind: .drop, intensity: 0.9, dropRank: 1),
+                Part(start: 20, kind: .breakdown, intensity: 0.2),
+                Part(start: 30, kind: .drop, intensity: 0.9, dropRank: 2),
+                Part(start: 40, kind: .breakdown, intensity: 0.2),
+                Part(start: 50, kind: .drop, intensity: 0.8, dropRank: 3),
+            ])
+        (map.sections[1].rise, map.sections[3].rise, map.sections[5].rise) = (0.6, 0.55, 0.3)
+        map.sections[3].preDropRestSeconds = 1
+        return map
+    }()
+
+    /// The largest gesture goes to the event ranked highest by rise and surprise, here the
+    /// drop a rest hides, not the map's largest by rise alone, and the strongest material is
+    /// held for it; a dance track gives its next two the lesser size, a song, whose kind
+    /// counts no drop as an event, gives them the least. Every drop still fires. Fails if
+    /// `weight` leaves the rest out (the first drop the largest), or if `budget` gives every
+    /// kind `dropGestures` (the song's lesser drops at 0.6).
+    @Test func theLargestGestureGoesToTheHighestRankedMoment() {
+        func sizes(_ families: [GenreFamily]) -> [Float] {
+            SongPlan(map: Self.threeDrops, families: families, phraseBeats: 16).events.map(\.size)
+        }
+        let least = Score.leastSize
+        #expect(sizes([.house]) == [SongPlan.lesserSize, 1, SongPlan.lesserSize])
+        #expect(sizes([.rock]) == [least, 1, least])
+        #expect(SongPlan(map: Self.threeDrops, families: [], phraseBeats: 16).topSection == 3)
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).
