@@ -21,18 +21,36 @@ struct LookRecall {
 }
 
 extension Director {
-    /// Changes the look at section `index`'s look time over `seconds`, and returns whether it
-    /// did: to its root's look with one axis moved, where it returns to a section whose look
-    /// `recall` kept, the free flock's band still allows that formation and the track's cast
-    /// holds it (a cast drawn again since may not); else a section's new look. A drop's
-    /// section never comes here: its drop changes the look.
+    /// The salt of a section's stream (ADR 0312).
+    static let sectionSalt: UInt32 = 0x0312_5EC7
+
+    /// The stream section `index`'s look is drawn from (99v0e, ADR 0312): the track's seed and
+    /// the section's start alone, so no other draw before it, no seek and no plan made again
+    /// changes what it draws.
+    func sectionStream(_ index: Int) -> SeededRandom {
+        let start = plan.map { $0.map.sections[index].startSeconds } ?? 0
+        let key = UInt32(truncatingIfNeeded: Int((start * 1000).rounded())) &* 0x9E37_79B9
+        return SeededRandom(seed: trackSeed ^ Self.sectionSalt ^ key)
+    }
+
+    /// Changes the look at section `index`'s look time over `seconds`, from the section's own
+    /// stream, and returns whether it did: to its root's look with one axis moved, where it
+    /// returns to a section whose look `recall` kept, the free flock's band still allows that
+    /// formation and the track's cast holds it (a cast drawn again since may not); else a
+    /// section's new look. A drop's section never comes here: its drop changes the look.
     mutating func changeSectionLook(
         _ index: Int, over seconds: Float, base: TuningValues, hidden: Bool
     ) -> Bool {
+        let stream = sectionStream(index)
         guard let root = plan?.roots[index], let recalled = recall.looks[root],
             looks.band.weight(recalled.formation) > 0, castInUse(base)?.holds(recalled) != false
-        else { return changeLook(.section, over: seconds, base: base, hidden: hidden) }
-        guard changeLook(.recall, over: seconds, base: base, hidden: hidden, recalling: recalled)
+        else {
+            return changeLook(.section, over: seconds, base: base, hidden: hidden, stream: stream)
+        }
+        guard
+            changeLook(
+                .recall, over: seconds, base: base, hidden: hidden, recalling: recalled,
+                stream: stream)
         else { return false }
         note("recall: section \(index + 1) returns to section \(root + 1)")
         return true

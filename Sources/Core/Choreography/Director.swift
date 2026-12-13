@@ -189,6 +189,8 @@ package struct Director {
     var zone = 0
     var wasCalm = false
     var random: SeededRandom
+    /// The seed the track's picks start from, which each section's look is drawn from.
+    var trackSeed: UInt32
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
     private var rates2 = SIMD16<Float>.zero
@@ -197,7 +199,7 @@ package struct Director {
 
     /// `log` carries over from a director this one replaces.
     package init(seed: UInt32 = 1, log: DirectorLog = DirectorLog()) {
-        random = SeededRandom(seed: seed)
+        (random, trackSeed) = (SeededRandom(seed: seed), seed)
         ambience = Ambience(seed: seed)
         field = FieldTakeover(seed: seed)
         macro = MacroEvents(seed: seed)
@@ -220,7 +222,7 @@ package struct Director {
     /// measuring over; what is shown eases from where it was. A `seed` starts the picks over from it.
     package mutating func startTrack(_ track: VisualizedTrack?, seed: UInt32? = nil) {
         if let seed {
-            random = SeededRandom(seed: seed)
+            (random, trackSeed) = (SeededRandom(seed: seed), seed)
             ambience.reseed(seed)
             field.reseed(seed)
             cuts.reseed(seed)

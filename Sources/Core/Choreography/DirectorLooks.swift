@@ -7,15 +7,16 @@ extension Director {
     /// broken as it starts: it waits, and nothing changes, nor the draws. `among` limits a new
     /// formation to those, `outside` keeps the camera out of the flock, and `massed` keeps
     /// the tracer palette from a drop that holds the flock in one mass, and a recall starts
-    /// from `recalling` (`LookDirector.change`).
+    /// from `recalling` (`LookDirector.change`). It draws from `stream` where given, a
+    /// section's own, and leaves the director's draws as they were.
     @discardableResult mutating func changeLook(
         _ reason: LookDirector.Reason, over seconds: Float, base: TuningValues,
         takeover: Bool? = nil, hidden: Bool = false, among: [Formation]? = nil,
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
-        recalling: Look? = nil
+        recalling: Look? = nil, stream: SeededRandom? = nil
     ) -> Bool {
         var next = picker(looks, measured: character.isMeasured, base: base)
-        var draws = random
+        var draws = stream ?? random
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
@@ -27,7 +28,8 @@ extension Director {
             next.shortenMingle(to: cap - max(phraseSeconds, Float(phraseBeats) * clock.beatSeconds))
         }
         if hidden { return false }
-        (looks, random) = (next, draws)
+        looks = next
+        if stream == nil { random = draws }
         lookBeat = clock.beats
         sinceLook = 0
         let mingled = looks.mingles ? String(format: ", mingled over %.2f s", looks.seconds) : ""
