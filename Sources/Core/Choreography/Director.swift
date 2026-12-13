@@ -54,6 +54,8 @@ package struct Director {
     package var melody = Melody()
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
+    /// The melody's key at the riff's last change, which the riff leads with.
+    var riffSteps = RiffSteps()
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     /// The key, timbre and layers' color (ADR 0258).

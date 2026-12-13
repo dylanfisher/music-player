@@ -30,6 +30,7 @@ extension Director {
     mutating func restartMelody() {
         melody = Melody()
         trackers = BeatTrackers()
+        riffSteps.restart()
         colorist.restart()
         piano.restart()
         leadVoice.restart()

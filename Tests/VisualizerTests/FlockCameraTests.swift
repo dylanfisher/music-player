@@ -118,6 +118,47 @@ import simd
         #expect(high.x - low.x > 0.2 && high.y - low.y > 0.1, "high \(high), low \(low)")
     }
 
+    /// The riff's hue reaches the tone pass (99v-c): over a four-beat figure at 150 BPM with
+    /// the melody under its floor, the riff leads the hue, and the hue the renderer reads, its
+    /// swing taken off, is the hue of the key the riff holds (`RiffSteps`), not the melody's
+    /// note now. Fails if the riff gives the melody's hue (`case .riff: melodyHue` in
+    /// `Director.leadHue`).
+    @Test func theRiffsHueReachesTheRenderer() throws {
+        let renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 1_000)
+        let figure: [Float] = [60, 62, 64, 65, 67, 69, 71, 72]
+        let fps = 30.0
+        var u = renderer.makeUniforms(
+            LiveFeatures.untapped, dt: Float(1 / fps), headroom: 1, width: 160, height: 90)
+        for index in 1...Int(40 * fps) {
+            let seconds = Double(index) / fps
+            let since = seconds.truncatingRemainder(dividingBy: 0.4)
+            let kick = Float(exp(-since / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.5)
+            for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
+            var features = LiveFeatures(
+                bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true)
+            let key = figure[Int(seconds / 0.2) % figure.count]
+            features.melody = MelodyReading(key: key, confidence: 0.4)
+            features.pitchClasses[Int(key) % 12] = 0.5
+            if since < 1 / fps {
+                features.drums = DrumReading(
+                    kick: 0.8, snare: 0, hat: 0, kickConfidence: 0.4, snareConfidence: 0,
+                    hatConfidence: 0)
+            }
+            u = renderer.makeUniforms(
+                features, dt: Float(1 / fps), headroom: 1, width: 160, height: 90)
+        }
+        let direction = try #require(renderer.direction)
+        let director = renderer.director
+        #expect(director.leadVoice.lead(of: .hue) == .riff, "\(director.leadVoice.line)")
+        let riffHue = PitchMap.hue(ofKey: try #require(director.riffSteps.key))
+        let swing = direction.hueBand * direction.hueFree * sin(2 * .pi * renderer.huePhase)
+        let shown = KeyHue.wrapped(u.stir.z - swing - riffHue)
+        #expect(abs(shown) < 0.02, "the tone pass's hue is \(shown) off the riff's")
+        let note = PitchMap.hue(ofClass: try #require(director.melody.note))
+        #expect(abs(KeyHue.wrapped(note - riffHue)) > 0.05, "the melody's note is the riff's")
+    }
+
     /// The hue's lead holds the renderer's swing (99u2): with a melody leading the hue, the
     /// hue the tone pass reads swings around the base hue by the band times the hue's free
     /// share, nearly 0, not by the whole band. Fails if the band reaches the renderer unscaled

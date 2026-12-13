@@ -4,7 +4,7 @@ import Analysis
 extension Director {
     /// Hears the melody, the chroma and the drums on the beat clock while it is locked, and in
     /// seconds into the track while it isn't, as `TrackerRun` hears them offline on the grid.
-    /// Nothing reads them yet: the drivers that follow do.
+    /// The riff's key steps at its figure's changes (`RiffSteps`).
     mutating func stepTrackers(_ features: LiveFeatures) {
         let beat =
             clock.isLocked
@@ -15,5 +15,6 @@ extension Director {
         trackers.advance(
             melody: features.melody, chroma: features.pitchClasses, drums: features.drums,
             melodyBeat: beat, drumBeat: beat, melodySeconds: seconds, seconds: seconds)
+        riffSteps.step(riff: trackers.riff, melody: features.isTapped ? features.melody : .none)
     }
 }

@@ -38,8 +38,9 @@ package struct LeadVoice: Equatable, Sendable {
         case melody
         /// The riff, a figure of the melody's notes that repeats, by its figure's confidence
         /// (`RiffReading`), which is 0 until three of its cycles were heard. After the melody,
-        /// whose notes it plays: the melody's values are wired, so a riff takes a channel
-        /// only where the melody isn't sure.
+        /// whose notes it plays, so a riff takes a channel only where the melody isn't sure. It
+        /// leads with the melody's key at its figure's last change (`RiffSteps`), which steps
+        /// at a change and holds between.
         case riff
         /// The acid sweep, a resonance moving over the bass, by its confidence, which
         /// `SweepReading.trust` caps under its floor: wired, and on real music never leading.

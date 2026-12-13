@@ -17,7 +17,7 @@ import Testing
     /// A kick on every beat, as a low onset and from `kicksFrom` as a drum hit, under the
     /// figure as the melody, at `confidence`, and the chroma.
     static func features(
-        _ seconds: Double, confidence: Float = 0.8, kicksFrom: Double = 0
+        _ seconds: Double, confidence: Float = 0.8, kicksFrom: Double = 0, shiftEvery: Double = 0
     ) -> LiveFeatures {
         let since = seconds.truncatingRemainder(dividingBy: beatSeconds)
         let kick = Float(exp(-since / 0.15))
@@ -25,7 +25,9 @@ import Testing
         for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
         var made = LiveFeatures(
             bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true)
-        let key = figure[Int(seconds / (beatSeconds / 2)) % figure.count]
+        var key = figure[Int(seconds / (beatSeconds / 2)) % figure.count]
+        // Every `shiftEvery` beats the figure moves to a new key, a whole tone up, five times.
+        if shiftEvery > 0 { key += Float(Int(seconds / beatSeconds / shiftEvery) % 5 * 2) }
         made.melody = MelodyReading(key: key, confidence: confidence)
         made.pitchClasses[Int(key) % 12] = 0.5
         if since < 1 / fps, seconds >= kicksFrom {
@@ -77,14 +79,16 @@ import Testing
     @discardableResult
     static func play(
         _ director: inout Director, from: Double = 0, to: Double, confidence: Float,
-        kicksFrom: Double = 0, each: (Double, Director) -> Void = { _, _ in }
+        kicksFrom: Double = 0, shiftEvery: Double = 0,
+        each: (Double, Director) -> Void = { _, _ in }
     ) -> Float {
         var largest: Float = 0
         for frame in Int(from * fps)..<Int(to * fps) {
             let seconds = Double(frame) / fps
             let before = director.leadVoice.shares[LeadVoice.Channel.hue.rawValue]
             _ = director.step(
-                features: features(seconds, confidence: confidence, kicksFrom: kicksFrom),
+                features: features(
+                    seconds, confidence: confidence, kicksFrom: kicksFrom, shiftEvery: shiftEvery),
                 occupancy: nil,
                 dt: Float(1 / fps), base: TuningValues())
             let change = director.leadVoice.shares[LeadVoice.Channel.hue.rawValue] - before
@@ -164,5 +168,69 @@ import Testing
         let surge = director.leadVoice.reports[.surge]
         #expect(surge > 0 && surge < TrackerRun.leading, "\(surge)")
         #expect(!led)
+    }
+
+    /// The riff's key is the melody's at its figure's change, held between: taken first once
+    /// the figure may lead, then only at a change, and only of a note heard. Fails if it takes
+    /// every note (`if true` for its condition in `RiffSteps.step`) or misses the changes
+    /// (`riff.changed ||` dropped).
+    @Test func theRiffsKeyStepsAtItsChanges() {
+        var steps = RiffSteps()
+        var riff = RiffReading.none
+        func hear(_ key: Float, confidence: Float = 0.8) -> Float? {
+            steps.step(riff: riff, melody: MelodyReading(key: key, confidence: confidence))
+            return steps.key
+        }
+        riff.figureConfidence = TrackerRun.leading - 0.1
+        #expect(hear(60) == nil)
+        riff.figureConfidence = TrackerRun.leading
+        #expect(hear(62) == 62)
+        #expect(hear(64) == 62)
+        riff.changed = true
+        #expect(hear(67) == 67)
+        #expect(hear(69, confidence: Melody.followed / 2) == 67)
+        steps.restart()
+        #expect(steps.key == nil)
+    }
+
+    /// While the riff leads, what it leads stands still over a figure whose notes span an
+    /// octave: the shape's value holds at one of the figure's notes. Fails with the riff giving
+    /// the melody's own key (`case .riff: melody.key` in `leadKey`).
+    @Test func theRiffsValueHoldsBetweenItsChanges() throws {
+        var director = Director()
+        Self.play(&director, to: 34, confidence: 0.4)
+        try #require(
+            Self.riffLeads(director) == [.hue, .shape, .orbs], "\(director.leadVoice.line)")
+        let key = try #require(director.riffSteps.key)
+        #expect(Self.figure.contains(key), "\(key)")
+        var values: [Float] = []
+        Self.play(&director, from: 34, to: 38, confidence: 0.4) { _, director in
+            values.append(director.leadChannels.shape.value)
+        }
+        #expect(values.max()! - values.min()! < 0.01, "\(values.min()!)...\(values.max()!)")
+        #expect(abs(values.last! - key) < 0.01, "\(values.last!) against \(key)")
+    }
+
+    /// A figure that moves a whole tone up every 16 beats: the riff's key steps with it, once
+    /// a move, each within half a beat of it (a change is known once its sixteenth ends, about
+    /// a third of a beat after the move here), and holds between. Fails if the key misses the
+    /// changes (`riff.changed ||` dropped in `RiffSteps.step`) or takes every note.
+    @Test func theRiffsKeyFollowsTheFiguresMoves() throws {
+        var director = Director()
+        var moves: [(seconds: Double, key: Float)] = []
+        var last: Float?
+        Self.play(&director, to: 50, confidence: 0.4, shiftEvery: 16) { seconds, director in
+            guard let key = director.riffSteps.key, key != last else { return }
+            last = key
+            moves.append((seconds, key))
+        }
+        let late = moves.filter { $0.seconds > 20 }
+        let period = 16 * Self.beatSeconds
+        // The moves after 20 s, at 25.6, 32, 38.4 and 44.8 s.
+        try #require(late.count == 4, "\(moves)")
+        for move in late {
+            let since = move.seconds.truncatingRemainder(dividingBy: period)
+            #expect(since <= Self.beatSeconds / 2, "\(move) is \(since) s late")
+        }
     }
 }

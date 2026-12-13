@@ -68,15 +68,16 @@ extension Director {
     }
 
     /// The key `driver` gives now, a MIDI number: the piano's strongest note struck last, the
-    /// synth's motif's, the melody's (the riff's notes too), the sweep's resonance; nil for a
-    /// driver with no pitch or none heard.
+    /// synth's motif's, the melody's, the melody's at the riff's last change, the sweep's
+    /// resonance; nil for a driver with no pitch or none heard.
     func leadKey(_ driver: LeadVoice.Driver, _ features: LiveFeatures) -> Float? {
         guard features.isTapped else { return nil }
         let key: Float? =
             switch driver {
             case .piano: piano.struck ? piano.key : nil
             case .motif: PitchMap.key(ofMotifFrequency: features.synth.motifFrequency)
-            case .melody, .riff: melody.key
+            case .melody: melody.key
+            case .riff: riffSteps.key
             case .sweep:
                 features.sweep.resonanceHz > 0
                     ? PitchMap.key(ofFrequency: features.sweep.resonanceHz) : nil
@@ -112,12 +113,14 @@ extension Director {
     mutating func leadHue(_ direction: Direction, base: TuningValues, dt: Float) -> Float {
         let color = direction.color
         let (pianoHue, melodyHue, keyHue) = (piano.hue, melody.hue, keyHue(color, base: base))
+        let riffHue = riffSteps.key.map(PitchMap.hue(ofKey:))
         return hueLead.step(
             wandered: direction.baseHue, color: color, voice: leadVoice,
             target: { driver in
                 switch driver {
                 case .piano: pianoHue
-                case .melody, .riff: melodyHue
+                case .melody: melodyHue
+                case .riff: riffHue
                 case .key: keyHue
                 case .timbre: Colorist.hue(warmth: color.warmth)
                 case .layers, .motif, .sweep, .accents, .surge: nil
