@@ -694,6 +694,36 @@ Next:
      `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/shape-presets-survey.md`.
      Each shape's slice takes its row; the torus knot, the attractor and the Möbius get a slice
      of their own.
+   - Implementation plan (one slice and commit a shape, in the survey's order; the jet's is
+     done):
+     - **Shared:** `ShapeProportions`, a small value type the organic treatment owns as it owns
+       `TerrainBend`, draws a showing's proportions from a stream of its own and eases them
+       over 2.5 s; the music moves them within the showing. One `FlockUniforms` lane at the end,
+       `shapeForm`, carries them as offsets from the old constants, so all 0 is the old shape
+       exactly. A Shape Proportions lever (Look group, 0 to 1, default 1) scales the drawn
+       offsets, with its Tune entry, panel row, help and ADR 0267 row. Stills shots added to
+       `Note17Stills` for each shape on 02 and 06 at 12 and 30 s, the before taken at the base.
+     - **Torus knot:** a field form (`organicField`, `organicFramed`, the `.object`
+       character), as the helix, torus and sphere are: its guide is the knot's nearest point
+       (a candidate per wind round the axis, refined by two Newton steps), so the flock is drawn
+       in by its wells, carried along the knot, swirled round it and thrown out by a kick. Its
+       core radius (0.8 to 1.2 of the old) and tube (0.7 to 1.5) are drawn per showing; the
+       tube breathes with the bass and opens with the intensity on hard music, a looser hold.
+       The winding numbers stay the variant: a knot's are whole. ADR 0302.
+     - **Attractor:** the Lorenz flow's σ (8 to 14), ρ (24.5 to 40) and β (2 to 3.2) drawn
+       per showing; ρ rises with the intensity (the wings open), σ with the build; the frame's
+       scale and center follow ρ, so the figure stays in its radius. Framed as a field form
+       (`organicFramed`) with the organic light, if its stills read. ADR 0303.
+     - **Möbius:** a field form whose guide is the strip's nearest point (the center circle,
+       across the strip clamped to its width); its ring (0.8 to 1.2) and width (0.7 to 1.8)
+       drawn per showing, the width breathing with the bass. The half-twists stay one: a
+       whole count, as the knot's. ADR 0304.
+     - **Each slice's exit:** one stills round (`Note17Stills`, calm 02 and hard 06 at 12 and
+       30 s, a before sheet) into `.build/item4/`, one wiring test with a named mutation, and
+       `hardTechnoStaysTightWithoutCollapsing`'s figures for the shape. A framing-camera known
+       issue goes only when its test passes without it.
+     - **Left for later slices:** the bands drop, the landscape's 16 rings, cymatics' mode
+       table, the sub-flocks' slots, the mirror's planes, and the easy uniforms of the survey.
 5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
    alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of
