@@ -1015,6 +1015,26 @@ Next:
       4. **Slow tracks doubled:** an open hat on every offbeat at 76 to 90 BPM reads as drum and
          bass's snare. Reproduce, try what tells them apart; if nothing does without a
          redesign, record what was found.
+    - **Result, 6/8** (cc13e8a2): reproduced at 120, 150, 165 and 180 8ths a minute, read at 80,
+      100, 110 and 120, four to the bar, meter 1.00. Now bars of six on the 8th at each, meter
+      1.00; the felt grid (`map.beats`) is unchanged. `BeatGrid.thirds` keeps a shuffle at 90
+      and 110 on its beat. Tests `DeepMapTests.aSixEightHasBarsOfSixOnItsEighths`,
+      `BeatGridTests.aShuffleKeepsItsBeat`. No corpus track is in 6/8.
+    - **Result, the meter's confidence** (bdf3a434): a 6/8 at 200 8ths stays on the dotted 8th at
+      133, four to the bar, and read a meter of 1.00; it now reads under 0.5. The confidence
+      is still a threshold on power, uncalibrated: the corpus has no meter but four to
+      calibrate it on. Test `DeepMapTests.aSixEightTooFastForItsEighthsHasAnUnsureMeter`.
+    - **Result, a riff that turns on beat 3** (36b2daa7): a loop of chords turning on beat 3
+      under a part entering on beat 1 read beat 3 at 0.50; now 0.00. A loop on 3 with nothing
+      entering stays sure and wrong: nothing in the content tells it from chords on 1. Tests
+      `DeepMapTests.aLoopTurningOnBeatThreeIsNoSureDownbeat`,
+      `aLoopTurningOnTheOneIsASureDownbeat`.
+    - **Result, slow tracks doubled:** not fixed. Reproduced (hip-hop at 78 under an open hat on
+      every offbeat reads 156, `doubledByMids` 0.74); a reading of the highs that needs the kick
+      on every beat didn't separate it, since a snare's body stays among the kicks. It needs a
+      reading of the halfway peak's sound (the highs split at about 5 kHz, or the lows under
+      100 Hz), a new flux group, and a decision on `drumAndBassIsFeltAtHalfItsTempo(crackOnly:)`,
+      whose crack is the same noise as the hat fixture (ADR 0295).
 18. **Quality round** over the corpus, then the retrospective.
 19. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.

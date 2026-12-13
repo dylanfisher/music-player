@@ -81,11 +81,34 @@ turn every 8 bars against one every bar is no evidence for a place, only against
 A loop with nothing entering stays as sure and as wrong as before: nothing in the content tells
 a loop on 3 from chords on 1.
 
+### Slow tracks doubled: not fixed, and what it needs
+
+Hip-hop at 78, a kick on 1 and 3, a snare on 2 and 4, a closed hat on each beat and an open
+hat twice as loud ringing 120 ms on each offbeat, reads at 156 (`doubledByMids` 0.74, from the
+highs: the open hats cover 0.95 of the beats and outweigh the on-beat highs 1.73 times); at 85
+it reads 0.32 and keeps its tempo. Tried here: a reading of the highs needing the kick on every
+beat of the low band's grid, as under Full Force (28), where the kick plays 1 and 3 of the
+doubled bar, against hip-hop's kick on every other beat. It doesn't tell them: the snare's
+body reaches the low band, and its peaks there are not 1.5 times under the mid peak, so they
+stay among the kicks (`own(low, against: mid)`), and the two beats of a pair hold 25.6 and
+18.1 of kick weight. Reverted. With ADR 0274's four tries (the highs' fall after the peak,
+the rise left, the mids on and off the beats, the mids on every other beat) none of the timing
+and level readings of the three flux groups separates an open hat from a snare's crack.
+
+What it needs: a reading of the halfway peak's sound rather than its timing, which the three
+flux groups can't give. Either the highs split at about 5 kHz (an open hat is mostly above,
+a crack spreads down to 1 kHz) or the low band split under about 100 Hz so a snare's body
+isn't a kick, each a new flux group in the builder's per-hop loop and so a new feature cache.
+Two things stand in the way and need deciding first: `BeatGridTests.drumAndBassIsFeltAtHalfItsTempo(crackOnly: true)`
+makes its crack of differenced white noise, the same sound as `SongAudio.hat`, so any reading
+of the sound fails it or passes the open hat; and the only corpus track that doubles from the
+highs is 28, so a change is judged on one real track. No corpus track has such an open hat.
+
 ## Consequences
 
 - Tests: `DeepMapTests.aSixEightHasBarsOfSixOnItsEighths` (fails with the compound branch
   taken out: bars of four at 100), `BeatGridTests.aShuffleKeepsItsBeat` (fails when 5/3 counts
-  for the compound: the shuffle at 110 is regridded to 165).
+  for the compound: the shuffle at 110 is regridded off its beat).
 - `DeepMapTests.aSixEightTooFastForItsEighthsHasAnUnsureMeter` fails without the factor
   (meter 1.00 at 133 BPM, four to the bar).
 - `DeepMapTests.aLoopTurningOnBeatThreeIsNoSureDownbeat` fails without the loop's four-bar
