@@ -1462,6 +1462,13 @@ Next:
       not (the torus looks alike from both sides). Incandescent reads calm from 1.7 s: the
       path's frames at 40 and 50 s show the torus close, low and cut by the frame's bottom,
       at 60 s from another side, farther; hazy before and after.
+    - **Fix round on 99v2d** (ADR 0317's "Measured"): the calm path's angle turn failed
+      `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` on rings (contrast 0.865 against the
+      even haze's 0.836, under the line 10.96%); split part by part, the turn alone failed and
+      the path without it passed. The path now runs only while a shape with views shows, with
+      narrower reaches (elevation 0.12, distance 1 to 1.1, roll 0.06, angle 0.02 to 0.05
+      rad/s); a track's first 8 s get the old eased change, so Kaito's shots equal the before
+      frames. The soak test passes. Stills in `.build/item15/tiers/fix/`.
     - **Result, push across a build** (ADR 0318): the move's distance closes in by 0.2 of
       itself with the director's build and lets go with it after the drop; a figure read
       whole keeps its distance. Wiring test `CameraRigTests.aBuildPushesTheCameraIn` through

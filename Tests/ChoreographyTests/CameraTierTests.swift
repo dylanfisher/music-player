@@ -115,7 +115,10 @@ import simd
                 started = nil
                 continue
             }
-            if !tweening, cuts.isTweening, moment.downbeat { started = index }
+            // A track's first seconds get the eased view change music that isn't hard always
+            // got (`CameraCuts.settleSeconds`).
+            let settled = Float(index) * Self.dt >= CameraCuts.settleSeconds
+            if settled, !tweening, cuts.isTweening, moment.downbeat { started = index }
             if let start = started, tweening, !cuts.isTweening {
                 let beats = Float(index + 1 - start) / Float(Self.framesPerBeat)
                 #expect(abs(beats - 8) <= 1.5 / Float(Self.framesPerBeat), "\(beats) beats")

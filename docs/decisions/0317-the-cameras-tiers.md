@@ -17,7 +17,9 @@ hardness crossed it.
 **Three tiers, decided per section.** `CameraTier` is the one definition: calm when the music's
 calm is at or above `LookDirector.calmLooks`, hard where `CameraCuts.cuts` says it cuts, medium
 otherwise. For a track's first 8 s the tier follows the music as shown (it eases from the last
-track's over 2 s); after that it changes only at a section's start of the map, or, on a track
+track's over 2 s) and music that isn't hard gets what it always got, an eased view change at a
+section's start drawn from the hard tier's stream: holding still instead would skip those draws
+and change a hard track's later sequences and shots. After that it changes only at a section's start of the map, or, on a track
 with no map, at a phrase's downbeat until a section has started. To leave its tier the music must
 go 0.05 past the threshold it crossed (`CameraTier.band`), so a brief dip across it changes
 nothing.
@@ -29,10 +31,12 @@ arrives on the beat the clock expects 8 beats on and stays under the turn ceilin
 Formations with no views keep the eased view change at a section's start and get a rotation of
 that size on the downbeats, without a jump: their framing is unchanged.
 
-**Calm music** never jumps. Its camera is one path (`CalmPath`) through waypoints of the move's
-angle, elevation, distance and roll. A leg lasts about 8 s at the calm tier's edge and 24 s at
-full calm, drawn ±30% and kept within 5 to 30 s; its angle's mean speed falls from 0.08 to 0.03
-rad/s as calm rises. The angle turns one way for the whole track, the way drawn from its seed.
+**Calm music** never jumps. While a shape with views shows, its camera is one path (`CalmPath`) through waypoints of the move's
+angle, elevation, distance and roll; on the flock's own looks, which have no views, it keeps
+the old calm camera. A leg lasts about 8 s at the calm tier's edge and 24 s at
+full calm, drawn ±30% and kept within 5 to 30 s; its angle's mean speed falls from 0.05 to 0.02
+rad/s as calm rises. The waypoints' elevation stays within 0.12 rad of level, their distance
+between 1 and 1.1 of the look's (never nearer) and their roll within 0.06 rad. The angle turns one way for the whole track, the way drawn from its seed.
 The legs join on a monotone cubic Hermite with the Fritsch–Butland tangents, so the speed carries
 through each waypoint: the angle's speed there is at least the slower of the two legs' mean
 speeds, and no value overshoots its waypoints. A leg with those tangents goes at most three times
@@ -47,8 +51,18 @@ waypoint is not an event, and the path never stops.
 
 **The roll's ceiling** is a directed value, `Tune.cameraRollCeiling`, 0.06 rad/s by default (0 to
 0.5, 0 keeps the picture level), the orchestrator taking it to 0.6 to 1 of the panel's on the
-calmest music (ADR 0267's row). The waypoints roll up to 0.15 rad either way. The move's roll
+calmest music (ADR 0267's row). The move's roll
 reaches the rig as `CameraCuts.Frame.roll`, added to its own.
+
+**Measured, the fix round.** The first version (angle 0.03 to 0.08 rad/s, elevation within
+0.35, distance 0.85 to 1.15, roll within 0.15) failed `AmbienceGPUTests.theLitShareHoldsOnACalmSignal`
+on rings: the held haze's contrast 0.865 against the even haze's 0.836 (the margin is 0.04), and
+the share under the lit line 10.96%. Split part by part on that test: the path with no turn of
+its angle passes; its angle's turn alone fails (contrast 0.878 against 0.864), and at half the
+speed still fails (0.898 against 0.860). On the flock's own looks the turn evens out the haze's
+banks, so the path runs only about a shape's views. On Incandescent the path's distance at 40 and
+50 s was 1.03 (not nearer) and its elevation -0.12 to -0.28: the torus seen from under and close
+came from the elevation and the turn, so the reaches are narrower.
 
 ## Not done
 

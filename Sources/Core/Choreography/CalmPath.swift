@@ -29,12 +29,12 @@ struct CalmPath: Equatable {
     static let shortLeg: Float = 8
     static let longLeg: Float = 24
     /// The angle's mean speed on a leg, in radians a second, at the tier's edge and at full calm.
-    static let fastTurn: Float = 0.08
-    static let slowTurn: Float = 0.03
+    static let fastTurn: Float = 0.05
+    static let slowTurn: Float = 0.02
     /// How far the waypoints reach: the elevation either way, the distance's factor, the roll.
-    static let elevationReach: Float = 0.35
-    static let distances: ClosedRange<Float> = 0.85...1.15
-    static let rollReach: Float = 0.15
+    static let elevationReach: Float = 0.12
+    static let distances: ClosedRange<Float> = 1...1.1
+    static let rollReach: Float = 0.06
     /// A leg's mean speed is a third of its ceiling at most, so its fastest stays under it.
     static let peak: Float = 3
 

@@ -51,6 +51,8 @@ struct Note17Stills {
         /// A terrain's bend every showing takes (ADR 0289) and a view it holds, if any.
         var pin: TerrainBend.Draw?
         var view: ShapeOrganic.View?
+        /// Whether the build pushes the camera in (ADR 0318).
+        var pushes = true
     }
 
     /// The flat plate pinned bent through `bend`, nothing else drawn.
@@ -114,6 +116,9 @@ struct Note17Stills {
         Shot(
             name: "push-build", formation: .helix, track: hard,
             seconds: stride(from: 176.0, through: 196, by: 1).map { $0 }),
+        Shot(
+            name: "push-off", formation: .helix, track: hard,
+            seconds: stride(from: 176.0, through: 196, by: 1).map { $0 }, pushes: false),
     ]
 
     /// The shapes drawn by their proportions (ADR 0302 to 0304) on each track.
@@ -223,8 +228,10 @@ struct Note17Stills {
                 let director = render.renderer.director
                 print(
                     String(
-                        format: "CAMERA FRAME %@ %.1f s build %.3f distance %.3f", shot.name,
-                        seconds, director.build.value, director.cuts.frame.distance))
+                        format:
+                            "CAMERA FRAME %@ %.1f s build %.3f distance %.3f elevation %.3f roll %.3f",
+                        shot.name, seconds, director.build.value, director.cuts.frame.distance,
+                        director.cuts.frame.elevation, director.cuts.frame.roll))
                 let pixels = try render.pixels()
                 let name = Self.file(shot, seconds, structure: structure)
                 try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))
@@ -242,6 +249,8 @@ struct Note17Stills {
                 }
             },
             onStep: { frame, _ in
+                // The director is made at the track's start, after the shot is set up.
+                render.renderer.director.cuts.pushesOnBuilds = shot.pushes
                 let director = render.renderer.director
                 if director.cuts.tier != tier {
                     tier = director.cuts.tier

@@ -26,6 +26,20 @@ extension CameraCuts {
         return tier ?? current
     }
 
+    /// Music that isn't hard in a track's first `settleSeconds`, while the music as shown is
+    /// still easing from the last track's: an eased view change at a section's start, drawn
+    /// from the hard tier's stream, as music that isn't hard always got. Holding still instead
+    /// would skip those draws and change a hard track's later sequences.
+    mutating func stepSettling(_ moment: Moment, blocked: Bool, rate: Float, dt: Float) {
+        if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
+            startGentleTween(moment)
+        } else if tween == nil {
+            let share = SongCues.share(dt, Self.cuttingSeconds)
+            cutDistance += (1 - cutDistance) * share
+            frame.elevation -= frame.elevation * share
+        }
+    }
+
     /// Medium music: at a section's start, a jump to a view of the shape showing on the
     /// section's first beat (`due`), or with none an eased view change; on another phrase's
     /// downbeat a rotation. Calm music's path runs after the tweens (`followPath`).

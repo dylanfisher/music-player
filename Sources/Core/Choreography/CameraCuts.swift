@@ -207,6 +207,9 @@ package struct CameraCuts {
     var pathing: Float = 0
     /// Medium music's section drew a jump, which fires on the section's first beat.
     var sectionJump = false
+    /// Whether the build pushes the camera in (ADR 0318); off only for a still that shows the
+    /// push by its absence.
+    var pushesOnBuilds = true
     /// The track's seed, which the calm path's legs are drawn from.
     var seed: UInt32
 
@@ -286,7 +289,14 @@ package struct CameraCuts {
         }
         let tier = decideTier(moment, dt: dt)
         let isHard = tier == .hard
-        pathing += ((tier == .calm ? 1 : 0) - pathing) * SongCues.share(dt, Self.cuttingSeconds)
+        // For a track's first seconds the softer tiers do what music that isn't hard always
+        // did (`settleSeconds`), and so does calm music while no shape with views shows: the
+        // path turns about a shape's views, and on the flock's own looks its turn evened out
+        // the haze's banks.
+        let settling = tierSeconds < Self.settleSeconds
+        let old = settling || (tier == .calm && moment.formation.shotViews.isEmpty)
+        let soft: CameraTier = old && tier == .calm ? .medium : tier
+        pathing += ((soft == .calm ? 1 : 0) - pathing) * SongCues.share(dt, Self.cuttingSeconds)
         cutting += ((isHard ? 1 : 0) - cutting) * SongCues.share(dt, Self.cuttingSeconds)
         let cadence =
             moment.burst || moment.beatsSinceBurst < Self.afterBurstBeats
@@ -305,8 +315,10 @@ package struct CameraCuts {
         if moment.beatBegan, restBeats > 0 { restBeats -= 1 }
         let rested = restBeats == 0
 
-        if tier != .calm { leavePath() }
-        if !isHard {
+        if soft != .calm { leavePath() }
+        if !isHard, old {
+            stepSettling(moment, blocked: blocked, rate: rate, dt: dt)
+        } else if !isHard {
             stepSofter(
                 tier, moment: moment, blocked: blocked, cadence: cadence, due: due, rate: rate,
                 dt: dt)
@@ -344,7 +356,7 @@ package struct CameraCuts {
         if frame.cut { sequenceCuts += 1 }
         density += ((frame.cut ? 1 : 0) - density * dt) / Self.densitySeconds
         advanceTween(dt: dt)
-        followPath(tier, moment: moment, dt: dt)
+        followPath(soft, moment: moment, dt: dt)
 
         // Between cuts the camera closes in, eased out over the push; music that doesn't cut
         // swings slowly in and out instead, and calm music's path sets the distance itself.
@@ -352,7 +364,9 @@ package struct CameraCuts {
         let pushed = 1 - Self.push * x * (2 - x)
         let swing = 1 - Self.calmPush * (0.5 - 0.5 * cos(2 * .pi * seconds / Self.calmPushSeconds))
         let factor = swing + (pushed - swing) * cutting
-        frame.distance = cutDistance * (factor + (1 - factor) * pathing) * Self.built(moment)
+        frame.distance =
+            cutDistance * (factor + (1 - factor) * pathing)
+            * (pushesOnBuilds ? Self.built(moment) : 1)
         return frame
     }
 
