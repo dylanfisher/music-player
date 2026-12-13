@@ -428,15 +428,16 @@ extension Tune {
                 + "they push. 0 keeps the top speed, so the clamp takes most of the push; 1 lets "
                 + "all of it through."
         case .snareTwist:
-            "On each snare the drums tracker hears, a thin front sweeps along the form's axis, "
-                + "turning what it passes about the axis, each snare the other way, with a glow on "
-                + "the band it turns. Deeper on hard music, near nothing on calm. 0 sends none."
+            "On each snare the drums tracker hears, a thin line of light sweeps across the "
+                + "flock from one side of the frame to the other and snaps what it passes up, "
+                + "each snare the other way and down. Larger on hard music, near nothing on calm. "
+                + "0 sends none."
         case .snareTwistPush:
-            "How far the snare's twist turns the particles it passes, times the size Snare "
-                + "Twist gives it. The flock's own forces settle them after. 0 turns none."
+            "How far the snare's sweep shoves the particles it passes, times the size Snare "
+                + "Twist gives it. The flock's own forces bring them back. 0 shoves none."
         case .snareSpeedAllowance:
-            "How much of the speed the snare's twist adds may pass the top speed while it "
-                + "turns. 0 keeps the top speed; 1 lets all of it through."
+            "How much of the speed the snare's sweep adds may pass the top speed while it "
+                + "shoves. 0 keeps the top speed; 1 lets all of it through."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

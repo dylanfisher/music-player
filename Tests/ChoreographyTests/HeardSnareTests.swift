@@ -3,12 +3,12 @@ import Testing
 @testable import Analysis
 @testable import Choreography
 
-/// The heard snare, which the snare's twist follows (ADR 0296), on scripted steps at 60 fps.
+/// The heard snare, which the snare's sweep follows (ADR 0296), on scripted steps at 60 fps.
 @Suite struct HeardSnareTests {
     static let dt: Float = 1.0 / 60
     static let snare = HeardKickTests.snare
 
-    /// Each snare the tracker is sure of starts a twist the other way from the last; a frame
+    /// Each snare the tracker is sure of starts a sweep the other way from the last; a frame
     /// that reads the same hits again, and a snare under `DrumReading.heard`, start none.
     /// Fails if the sense no longer flips, or if the confidence is not checked.
     @Test func eachHeardSnareTurnsTheOtherWay() {
@@ -23,9 +23,9 @@ import Testing
         #expect(first.map(abs) == 1 && second == first.map { -$0 })
     }
 
-    /// The director's twist is the heard snare's sense times Snare Twist and its kick, and none
+    /// The director's sweep is the heard snare's sense times Snare Twist and its kick, and none
     /// on a kick alone, or within `CameraCuts.afterBurstBeats` of a burst (rule 8). Fails if
-    /// `stepDrumWaves` leaves the burst's hold off the twist, or reads a kick as a snare.
+    /// `stepDrumWaves` leaves the burst's hold off the sweep, or reads a kick as a snare.
     @Test func theDirectorsTwistFollowsTheSnareAndStandsDownForABurst() {
         var director = Director()
         var direction = Direction(base: TuningValues())

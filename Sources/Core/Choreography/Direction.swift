@@ -105,7 +105,7 @@ package struct Direction: Equatable {
     /// The melody's path (99v-c, `MelodyPath`): xyz its point in the flock's radii, w its
     /// weight before the panel's Melody path, 0 for none.
     package var melodyPath = SIMD4<Float>.zero
-    /// The size of a snare's twist to start this frame, signed by the way it turns, 0 for none
+    /// The size of a snare's sweep to start this frame, signed by the way it goes, 0 for none
     /// (ADR 0296).
     package var snareTwist: Float = 0
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose

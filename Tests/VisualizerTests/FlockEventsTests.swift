@@ -552,13 +552,13 @@ import simd
             reach(pushed) > reach(unpushed) * 1.01, "\(reach(pushed)) against \(reach(unpushed))")
     }
 
-    /// The snare's twist (ADR 0296) reaches the steer pass through every stage that can hold
-    /// it: a snare the director hears starts a twist that turns the stored flock about the
-    /// formations' axis, in the sense the director gave it and far more than it moves the flock
-    /// out from the center, and at Snare Twist 0 the flock moves bit for bit as with no snare
-    /// heard (rule 2). Fails if the renderer drops `snareTwist.start`, or the kernel skips
-    /// `snareTwist`.
-    @Test func aHeardSnaresTwistTurnsTheStoredFlockAboutTheAxis() throws {
+    /// The snare's sweep (ADR 0296) reaches the steer pass through every stage that can hold
+    /// it: a snare the director hears starts a sweep whose front shoves the stored flock it has
+    /// passed along the camera's up, the way the director's sign gave it, far more than it
+    /// moves the flock out from the center, and at Snare Twist 0 the flock moves bit for bit as
+    /// with no snare heard (rule 2). Fails if the renderer drops `snareSweep.start`, or the
+    /// kernel skips `snareSweep`.
+    @Test func aHeardSnaresSweepShovesTheStoredFlockAcross() throws {
         let snare = DrumReading(
             kick: 0, snare: 0.8, hat: 0, kickConfidence: 0, snareConfidence: 0.5,
             hatConfidence: 0)
@@ -580,8 +580,9 @@ import simd
             if snares, frame % beatFrames == beatFrames / 2 { made.drums = snare }
             return made
         }
-        // Long enough after the twist starts for its front to have crossed most of the flock.
-        let after = 24
+        // Long enough after the sweep starts for its front to have crossed most of the flock,
+        // and short of its end, so the step still holds its ways.
+        let after = 16
         func run(_ strength: Double, snares: Bool = true, frames: Int? = nil) throws -> (
             first: Int?, twist: Float, positions: [SIMD3<Float>], step: FlockUniforms
         ) {
@@ -602,31 +603,35 @@ import simd
             commands.waitUntilCompleted()
             return (first, twist, try positions(made), try #require(made.lastStep))
         }
-        let twisted = try run(1)
-        let first = try #require(twisted.first, "no twist started")
+        let swept = try run(1)
+        let first = try #require(swept.first, "no sweep started")
         let frames = first + after + 1
         let still = try run(0, frames: frames)
         #expect(still.first == nil)
         #expect(still.positions == (try run(1, snares: false, frames: frames)).positions)
-        let axis = SIMD3(twisted.step.axis.x, twisted.step.axis.y, twisted.step.axis.z)
-        // Each particle's turn about the axis from the still run, and its move out: the mean
-        // turn is about three quarters of the twist's angle (the flock's forces hold the rest),
-        // nearly 9 in 10 particles turn its way, and the flock as a whole moves out by under a
-        // tenth of the turn, where a kick's wave moves it out.
-        var (turns, outs): ([Float], [Float]) = ([], [])
-        for (moved, held) in zip(twisted.positions, still.positions) {
-            let aside = held - simd_dot(held, axis) * axis
-            guard simd_length(aside) > 0.3 else { continue }
-            turns.append(simd_dot(simd_cross(held, moved), axis) / simd_length_squared(aside))
+        let travel = SIMD3(
+            swept.step.snareTravel.x, swept.step.snareTravel.y, swept.step.snareTravel.z)
+        let shove = SIMD3(
+            swept.step.snareShove.x, swept.step.snareShove.y, swept.step.snareShove.z)
+        #expect(simd_length(shove) > 0.99, "the sweep had ended")
+        // Each particle the front has passed by two widths: its move along the shove from the
+        // still run, and its move out. The mean move is over half the sweep's shift, nearly
+        // all particles move its way, and the flock as a whole moves out by under a fifth of
+        // the shove, where a kick's wave moves it out.
+        let passed = swept.step.snare.y - 2 * SnareSweep.width * FlockSpace.sphereRadius
+        var (shoves, outs): ([Float], [Float]) = ([], [])
+        for (moved, held) in zip(swept.positions, still.positions)
+        where simd_dot(held, travel) < passed {
+            shoves.append(simd_dot(moved - held, shove))
             outs.append(simd_length(moved) - simd_length(held))
         }
-        let turn = mean(turns)
-        let turnedItsWay = Float(turns.filter { $0 * twisted.twist > 0 }.count) / Float(turns.count)
+        let shoved = mean(shoves)
+        let shift = SnareSweep.shift * FlockSpace.sphereRadius * abs(swept.twist)
+        let movedItsWay = Float(shoves.filter { $0 > 0 }.count) / Float(shoves.count)
         let out = mean(outs)
         #expect(
-            turn * twisted.twist > 0 && abs(turn) > 0.3 * SnareTwist.angle * abs(twisted.twist)
-                && turnedItsWay > 0.75 && abs(out) < 0.2 * abs(turn),
-            "turned \(turn) by a twist of \(twisted.twist), \(turnedItsWay) its way, out \(out)")
+            shoved > 0.5 * shift && movedItsWay > 0.75 && abs(out) < 0.2 * shoved,
+            "shoved \(shoved) of \(shift), \(movedItsWay) its way, out \(out)")
     }
 
     @Test func theDirectorRunsOnlyWhileItsOn() throws {

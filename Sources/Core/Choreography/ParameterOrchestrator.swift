@@ -625,7 +625,7 @@ struct ParameterOrchestrator {
         Spec(
             tune: .formationLight, calmFactor: 0.25...0.5, hardFactor: 1...1.25,
             wanderSeconds: 150, fullCharacter: true),
-        // The snare's twist (ADR 0296), last for the same reason: as the kick's wave's push,
+        // The snare's sweep (ADR 0296), last for the same reason: as the kick's wave's push,
         // a little lighter, and its allowance lowered only.
         Spec(
             tune: .snareTwistPush, calmFactor: 0.55...1.05,

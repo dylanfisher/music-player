@@ -281,5 +281,14 @@ struct FlockUniforms {
     /// The snare's twist (ADR 0296, `SnareTwist.uniform`): x the angle it turns what it
     /// passes, signed, y its fronts' distance from the center along the axis, z their light, w the share of
     /// the speed it adds that may pass the top speed; all 0 for none.
+    /// The snare's sweep (ADR 0296, `SnareSweep.uniform`): x how far it shoves what it passes,
+    /// y its front's distance from the center along its travel, z its line's light, w the share
+    /// of the speed it adds that may pass the top speed; all 0 for none.
     var snare = SIMD4<Float>.zero
+    /// xyz: the way the snare's front crosses, the camera's right signed by the sweep's way; w:
+    /// unused.
+    var snareTravel = SIMD4<Float>.zero
+    /// xyz: the way the snare's sweep shoves, the camera's up signed by the sweep's way; w:
+    /// unused.
+    var snareShove = SIMD4<Float>.zero
 }

@@ -1,9 +1,9 @@
 import Analysis
 
 /// Whether a snare sounded this step, as the drums tracker hears it (ADR 0296): the one source
-/// the snare's twist answers. Only a snare the tracker is sure of counts, never a grid beat or a
-/// mid onset alone, since a voice or a guitar rises in the mids too. Each heard snare turns the
-/// other way from the last, so the flock twists and untwists over a backbeat.
+/// the snare's sweep answers. Only a snare the tracker is sure of counts, never a grid beat or a
+/// mid onset alone, since a voice or a guitar rises in the mids too. Each heard snare sweeps the
+/// other way from the last, so a backbeat snaps the flock up and then down.
 struct HeardSnare {
     /// A snare within this of the last is the same one read again: a frame with no new samples
     /// still holds the last call's hits. The tracker's own wait between snares.
@@ -12,7 +12,7 @@ struct HeardSnare {
     private var sinceSnare = Float.infinity
     private var sense: Float = -1
 
-    /// The sense of the twist a snare in `drums` starts, 1 or -1, nil for no snare heard.
+    /// The sense of the sweep a snare in `drums` starts, 1 or -1, nil for no snare heard.
     mutating func step(drums: DrumReading, dt: Float) -> Float? {
         if dt > 0 { sinceSnare += dt }
         guard drums.snare > 0, drums.snareConfidence >= DrumReading.heard,
@@ -25,9 +25,9 @@ struct HeardSnare {
 }
 
 extension Director {
-    /// The kick's wave and the snare's twist on `direction`, after every stage that can hold the
+    /// The kick's wave and the snare's sweep on `direction`, after every stage that can hold the
     /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), and given
-    /// way to a takeover, a macro-event, a field or a drop's move as the lead-in is. The twist
+    /// way to a takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep
     /// is signed by its sense. Out of line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepDrumWaves(

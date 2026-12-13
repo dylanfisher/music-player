@@ -24,8 +24,8 @@ import Testing
 ///   `<id>-<kind>-strip.png` and `<id>-strip/`; with `VISUALIZER_HIT_SECONDS=<n>`, the first n
 ///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
 /// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
-/// `VISUALIZER_HIT_PARTICLES` the flock's size, and `VISUALIZER_HIT_FORMATION` a `Formation`
-/// the panel holds.
+/// `VISUALIZER_HIT_PARTICLES` the flock's size, `VISUALIZER_HIT_FORMATION` a `Formation` the
+/// panel holds, and `VISUALIZER_HIT_LEVERS` the levers measured alone, by name.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_HIT_STILLS"] != nil),
     .serialized, .largeStack)
@@ -135,7 +135,9 @@ struct HitStills {
                 guard let direction = render.renderer.direction else { return }
                 let seconds = Double(frame) / fps
                 if direction.kickWave > 0 { fired.waves.append(seconds) }
+                if direction.kickWave > 0 { fired.waveSizes.append(direction.kickWave) }
                 if direction.snareTwist != 0 { fired.twists.append(seconds) }
+                if direction.snareTwist != 0 { fired.twistSizes.append(abs(direction.snareTwist)) }
                 let pulse = direction.lowOnset ?? 0
                 if pulse == 1, lastPulse < 1 { fired.pulses.append(seconds) }
                 lastPulse = pulse
@@ -144,11 +146,14 @@ struct HitStills {
     }
 
     /// The times the kick's wave started, the director's low pulse fired (ADR 0286) and the
-    /// snare's twist started (ADR 0296).
+    /// snare's sweep started (ADR 0296).
     struct Fired {
         var waves: [Double] = []
         var pulses: [Double] = []
         var twists: [Double] = []
+        /// The sizes the waves and the sweeps started at, the sweeps' unsigned.
+        var waveSizes: [Float] = []
+        var twistSizes: [Float] = []
 
         /// How many of `times` from `after` land from 10 ms before to 50 ms after a kick, one
         /// of `offBeat`, a snare or a hat, and how many on none.
@@ -206,7 +211,7 @@ struct HitStills {
     }
 
     /// A wider window than the measure's own, for answers that build over frames, as a force
-    /// does (ADR 0296): the fronts of the kick's wave and the snare's twist take 150 to 250 ms
+    /// does (ADR 0296): the fronts of the kick's wave and the snare's sweep take 150 to 250 ms
     /// to cross the flock's bulk.
     static let wideOnTime = -0.03...0.25
 
@@ -292,7 +297,9 @@ struct HitStills {
         var runs: [(String, [Tune])] = [
             ("all on (defaults)", Self.allTunes), ("all on, no twist", untwisted), ("all off", []),
         ]
-        runs += Self.levers.map { ($0.name, $0.tunes) }
+        // `VISUALIZER_HIT_LEVERS`, names joined by commas, keeps only those levers alone.
+        let kept = Self.environment["VISUALIZER_HIT_LEVERS"]?.split(separator: ",").map(String.init)
+        runs += Self.levers.filter { kept?.contains($0.name) ?? true }.map { ($0.name, $0.tunes) }
         // The and of 3, which a pulse on the grid's beats misses.
         let offBeat = (hits[.kick] ?? []).filter {
             Int(($0 / Synthetic.sixteenth).rounded()) % 16 == 10
@@ -364,14 +371,18 @@ struct HitStills {
         print(text)
     }
 
-    /// Where the kick's waves, the low pulses and the snare's twists of a run with every lever
+    /// Where the kick's waves, the low pulses and the snare's sweeps of a run with every lever
     /// on landed.
     static func firedText(
         _ fired: Fired, hits: [HitResponse.Kind: [Double]], offBeat: [Double]
     ) -> String {
         "\nall on, waves started: \(Fired.landings(fired.waves, hits, offBeat: offBeat))"
             + "\nall on, low pulses (pump, punch, thump): \(Fired.landings(fired.pulses, hits, offBeat: offBeat))"
-            + "\nall on, snare twists started: \(Fired.landings(fired.twists, hits, offBeat: offBeat))\n"
+            + "\nall on, snare sweeps started: \(Fired.landings(fired.twists, hits, offBeat: offBeat))"
+            + String(
+                format: "\nall on, median size: waves %.2f, sweeps %.2f\n",
+                fired.waveSizes.sorted().dropFirst(fired.waveSizes.count / 2).first ?? 0,
+                fired.twistSizes.sorted().dropFirst(fired.twistSizes.count / 2).first ?? 0)
     }
 
     /// A corpus track: the strip around the first hit of `VISUALIZER_HIT_KIND` the trackers

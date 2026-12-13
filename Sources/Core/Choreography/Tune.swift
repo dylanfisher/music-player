@@ -277,8 +277,8 @@ package enum Tune: String, CaseIterable {
         case .kickWavePush: Self.number("Kick wave push", .events, 0...4, 1, "×")
         case .thumpPush: Self.number("Thump push", .events, 0...4, 1, "×")
         case .kickSpeedAllowance: Self.number("Kick speed allowance", .events, 0...1, 1)
-        // A snare the drums tracker hears sends a thin front along the form's axis that turns
-        // what it passes about the axis and back (ADR 0296); 0 sends none, as before.
+        // A snare the drums tracker hears sends a thin front across the frame that shoves what
+        // it passes up or down (ADR 0296); 0 sends none, as before.
         case .snareTwist: Self.number("Snare twist", .events, 0...1, 0.8)
         case .snareTwistPush: Self.number("Snare twist push", .events, 0...4, 1, "×")
         case .snareSpeedAllowance: Self.number("Snare speed allowance", .events, 0...1, 1)

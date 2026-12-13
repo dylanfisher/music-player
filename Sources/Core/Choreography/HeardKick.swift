@@ -68,7 +68,7 @@ struct HeardKick {
     }
 }
 
-/// The size of a kick's wave (ADR 0286), and of a snare's twist (ADR 0296).
+/// The size of a kick's wave (ADR 0286), and of a snare's sweep (ADR 0296).
 enum KickWave {
     /// The panel's `strength` times the director's `kick`, which follows the drive and the
     /// hardness and is small on calm music, given way to what holds the flock, `giveWay` 0 to
