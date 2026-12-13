@@ -547,17 +547,7 @@ extension FlockShaders {
                                      const device uint *trails [[buffer(3)]],
                                      device atomic_uint *whites [[buffer(4)]],
                                      constant float *reaches [[buffer(5)]]) {
-            // The sway moves the composed frame as a whole, so the trails and the flock move
-            // together and nothing is resampled into the trails' accumulators. The nearest
-            // pixel is read, so a line stays one pixel wide.
             float2 pixel = in.position.xy;
-            if (u.sway.x != 1.0 || any(u.sway.yzw != 0.0)) {
-                float2 center = 0.5 * u.view.xy;
-                float2 offset = pixel - center;
-                pixel = center + float2(u.sway.x * offset.x - u.sway.y * offset.y,
-                                        u.sway.y * offset.x + u.sway.x * offset.y) + u.sway.zw;
-                pixel = clamp(floor(pixel) + 0.5, float2(0.5), u.view.xy - 0.5);
-            }
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
                 Orb orb = orbs[index];

@@ -269,10 +269,6 @@ extension Tune {
                 + "few saturated streaks in the hue of the note the melody holds, once the note "
                 + "has stood out for a few seconds, and out when it no longer does. 0 never, the default: "
                 + "it follows a held tone, a drone or a bass note, more than a tune."
-        case .sway:
-            "How far the whole picture, trails and all, slowly drifts, turns and breathes: "
-                + "calm music farther and slower, hard music a little and faster; at times it "
-                + "holds still. 0 turns it off."
         case .pianoNotes:
             "How brightly a piano's struck notes light the flock: each note lights and gently "
                 + "pushes the particles at its own place, low keys left and high keys right, as "

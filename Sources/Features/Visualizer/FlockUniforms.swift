@@ -107,9 +107,6 @@ struct FlockUniforms {
     /// Dense light (ADR 0285): x the Dense Light strength, 0 for the old tone exactly; yzw
     /// unused.
     var dense = SIMD4<Float>.zero
-    /// The sway (ADR 0253): the last pass shows each pixel from the frame drawn at the
-    /// center plus `[x -y; y x]` times its offset from the center, plus zw, in pixels.
-    var sway = SIMD4<Float>(1, 0, 0, 0)
     /// A piano's struck notes (ADR 0253): xyz where each lights and pushes the flock, in
     /// world units, w its light, 0 for none.
     var notes = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)

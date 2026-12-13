@@ -42,7 +42,6 @@ enum FlockShaders {
             float4 raster;
             float4 ceiling;
             float4 dense;
-            float4 sway;
             float4 notes[4];
             float4 noteShape;
             float4 tint;

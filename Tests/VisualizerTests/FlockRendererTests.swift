@@ -616,8 +616,52 @@ import simd
         #expect(picked.particleCount == 5_000_000)
     }
 
+    /// The last pass shows the frame drawn where it was drawn (rule 17; the sway of ADR 0253,
+    /// which moved the composed frame, is gone): with the director on over calm music, where
+    /// the sway moved it farthest, a frame drawn again unstepped lights in the frame shown the
+    /// pixels the particles lit in the scene, every one of them. A move of the composed frame
+    /// leaves some dark: `float2 pixel = in.position.xy + float2(1.0, 0.0);` in `toneFragment`
+    /// keeps 47%, and the sway, under a pixel here, kept 95%.
+    @Test func theFrameShownIsTheSceneInPlace() throws {
+        var values = TuningValues()
+        // The scene path, not the tiles, so the scene texture holds the frame drawn.
+        values[.trails] = 1
+        values[.sceneCap] = 0
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 20_000)
+        renderer.tuning = values
+        let (width, height) = (320, 180)
+        let target = try renderer.makeTarget(width: width, height: height)
+        var commands = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<240 {
+            renderer.encodeFrame(
+                into: target, features: CellsClumpTests.calm, dt: 1.0 / 60, headroom: 1,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            commands = try #require(renderer.makeCommandBuffer())
+        }
+        // A step of zero draws the same flock again into a scene that holds only this frame.
+        renderer.encodeFrame(
+            into: target, features: CellsClumpTests.calm, dt: 0, headroom: 1, on: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        let scene = try renderer.pixels(of: #require(renderer.scene))
+        let shown = try renderer.pixels(of: target)
+        try #require(scene.count == shown.count)
+        var lit = 0
+        var kept = 0
+        for index in stride(from: 0, to: scene.count, by: 4)
+        where scene[index] + scene[index + 1] + scene[index + 2] > 0.05 {
+            lit += 1
+            if shown[index] + shown[index + 1] + shown[index + 2] > 0.01 { kept += 1 }
+        }
+        #expect(lit > width * height / 50, "\(lit) pixels lit in the scene")
+        #expect(Double(kept) > 0.99 * Double(lit), "\(kept) of \(lit) lit where drawn")
+    }
+
     @Test func theUniformsHaveNoPadding() {
-        #expect(MemoryLayout<FlockUniforms>.size == 108 * 16 + 64)
+        #expect(MemoryLayout<FlockUniforms>.size == 107 * 16 + 64)
         #expect(MemoryLayout<FlockUniforms>.stride == MemoryLayout<FlockUniforms>.size)
     }
 

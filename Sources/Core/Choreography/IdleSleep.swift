@@ -69,8 +69,6 @@ struct IdleSleep {
         var lightScale: Float = 1
         /// Subtle haze wind steer active during sleep or a track-change dissolve.
         var hazeSteer: Float = 0
-        /// Subtle breathing sway added while sleeping.
-        var sway = SIMD4<Float>.zero
         /// Smooth haze-dissolve envelope (0...dissolvePeak) during a track change.
         var dissolve: Float = 0
         /// Seeded opening spread bias that gently yields as the new track's dynamics take over.
@@ -118,7 +116,6 @@ struct IdleSleep {
 
     private(set) var depth: Float = 0
     private var breathPhase: Float = 0
-    private var swayPhase: Float = 0
     private var restKindTarget: RestKind
     private var rest: RestShape
     private var restingSpreadTarget: Float
@@ -157,7 +154,6 @@ struct IdleSleep {
             let target: Float = isIdle ? 1 : 0
             depth += (target - depth) * SongCues.share(dt, rate)
             breathPhase = (breathPhase + dt / Self.breathPeriod).truncatingRemainder(dividingBy: 1)
-            swayPhase += dt
             rest.ease(to: RestShape(restKindTarget), SongCues.share(dt, Self.restEaseSeconds))
             restingSpread +=
                 (restingSpreadTarget - restingSpread) * SongCues.share(dt, Self.spreadEaseSeconds)
@@ -187,15 +183,10 @@ struct IdleSleep {
             case .clumps: 0.16
             }
         let hazeSteer = max(restSteer * depth, 0.4 * dissolve)
-        let sway =
-            depth
-            * SIMD4<Float>(
-                0.008 * sin(swayPhase * 0.21), 0.008 * sin(swayPhase * 0.17),
-                0.010 * sin(swayPhase * 0.13), 0.015 * (0.5 + 0.5 * breath))
         return Frame(
             depth: depth, speedScale: speedScale, restingSpread: restingSpread,
             restKind: restKindTarget, rest: rest, breath: breath, lightScale: lightScale,
-            hazeSteer: hazeSteer, sway: sway, dissolve: dissolve, openingSpread: openingSpread)
+            hazeSteer: hazeSteer, dissolve: dissolve, openingSpread: openingSpread)
     }
 
     /// Applies `frame`'s sleep and track-dissolve shaping onto `direction` smoothly within each
@@ -249,7 +240,6 @@ struct IdleSleep {
         direction.light = direction.light + (sleepLight - direction.light) * d
         direction.kick *= 1 - d
         direction.whiteness *= 1 - d
-        direction.ambience.sway += frame.sway * base.float(.sway)
         // Shape the resting swarm physics and ease out tight formations so pauses vary cleanly:
         // the clumps' rest keeps the orbs, the look and the camera, half its planes; the others
         // clear them. Each by its share of the rest, which eases from one rest to the next.

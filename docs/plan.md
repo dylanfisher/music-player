@@ -903,6 +903,16 @@ Next:
      force on the whole flock in the steer pass (a drift and a turn about the view's axis that
      the flock's forces answer), its amounts directed (rule 7), judged on stills and a clip
      against the old sway. The trails then follow the particles, not the frame.
+     Implementation plan (the orchestrator, 2026-12-12: remove it now, no replacement in this
+     slice):
+     - Delete `Sway.swift`, the `u.sway` lane (Swift and MSL; the struct's end untouched),
+       the tone pass's move of the frame, `Ambience.Frame.sway` and its wanderer, the
+       sleeping flock's sway in `IdleSleep`, the Sway value, its help and ADR 0267's row.
+     - Delete `SwayTests` (both its tests test the sway only). One wiring test: with the
+       director on over calm music, every pixel the particles light in the scene is lit at
+       the same pixel in the frame shown.
+     - ADR 0253's sway marked superseded by rule 17. Grep the draw, splat, raster and tone
+       passes for any other move of where a particle is drawn.
 
    Result (slice 1b): the wave (`FlockWaveShaders.wavePush`) and the thump (`KickPush`) push in
    the steer pass, with Kick Wave Push, Thump Push and Kick Speed Allowance directed (defaults 1,
