@@ -1,5 +1,6 @@
 import Foundation
 import HALOutput
+import Library
 import Log
 import Metadata
 import Playback
@@ -60,9 +61,21 @@ func audioDamage(at path: String) throws -> String? {
             let percent = decoder.lengthFrames > 0 ? 100 * decoded / decoder.lengthFrames : 0
             return "\(name) is damaged: it stops decoding \(percent)% of the way in (\(error))"
         }
-        guard frames > 0 else { return nil }
+        guard frames > 0 else {
+            guard declaresItsLength(path), decoded < decoder.lengthFrames else { return nil }
+            let percent = 100 * decoded / decoder.lengthFrames
+            return "\(name) is damaged: it stops decoding \(percent)% of the way in "
+                + "(it ends at \(decoded) of the \(decoder.lengthFrames) frames its header declares)"
+        }
         decoded += Int64(frames)
     }
+}
+
+/// Whether the file at `path` is in a format whose header counts its frames exactly. macOS 27's
+/// FLAC decoder ends a truncated or corrupt file cleanly instead of throwing, as earlier
+/// releases did, so for these the frames decoded are compared with that count.
+private func declaresItsLength(_ path: String) -> Bool {
+    exactLengthFileExtensions.contains((path as NSString).pathExtension.lowercased())
 }
 
 /// The size of the file at `path`; nil when it's gone or can't be read, which the callers log.

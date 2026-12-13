@@ -7,6 +7,10 @@ public let audioFileExtensions = Set([
     "flac", "m4a", "mp4", "mp3", "wav", "aif", "aiff", "aifc",
 ]).union(dsdFileExtensions)
 
+/// The extensions whose header counts the frames exactly (FLAC's stream info, a WAV or AIFF
+/// chunk size), so fewer frames decoded is damage. An mp3 or m4a's length is an estimate.
+public let exactLengthFileExtensions: Set<String> = ["flac", "wav", "aif", "aiff"]
+
 /// An audio file the walk found, with its size and dates from the directory listing.
 struct WalkedFile: Sendable {
     var path: String
