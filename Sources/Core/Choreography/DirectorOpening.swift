@@ -2,12 +2,18 @@
 /// aimed again, once, by a map that comes while it still eases (ADR 0300).
 extension Director {
     /// The director's looks and draws just before the track's first look, so a map that comes
-    /// while the look eases can make the same change again from what the map knows.
-    struct Opening {
-        var looks: LookDirector
-        var random: SeededRandom
+    /// while the look eases can make the same change again from what the map knows. A class,
+    /// so the director holds a reference, not a second `LookDirector`: its steps run near the
+    /// edge of a test thread's stack (ADR 0288).
+    final class Opening {
+        let looks: LookDirector
+        let random: SeededRandom
         /// The first look's change, as `LookDirector.changes` counts it.
-        var change: Int
+        let change: Int
+
+        init(looks: LookDirector, random: SeededRandom, change: Int) {
+            (self.looks, self.random, self.change) = (looks, random, change)
+        }
     }
 
     /// The track's first look, due at its first step, eased over two bars and more the calmer
