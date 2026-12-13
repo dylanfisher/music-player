@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 import simd
 
@@ -5,7 +6,7 @@ import simd
 @testable import Visualizer
 
 /// What the tile kernels draw for lines placed in pixels (ADR 0251).
-@Suite(.serialized) struct TileLineTests {
+@Suite(.serialized, .largeStack) struct TileLineTests {
     /// A slow trail's segment lays down light for the frame's time over the pixels it
     /// crosses: a particle that jumped, on a respawn or a takeover, adds no more than one that
     /// moved as far as a trail goes, and a longer segment isn't a trail.
