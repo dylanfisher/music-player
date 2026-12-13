@@ -287,6 +287,82 @@ import Testing
         }
     }
 
+    /// Forty seconds of hard music in two sections, with sure bars, and `moments`.
+    static func ended(_ moments: [DeepMap.Moment]) -> SongMap {
+        var map = DirectorPhraseTests.map(
+            duration: 40,
+            [
+                Part(start: 0, kind: .main, intensity: 0.8),
+                Part(start: 20, kind: .main, intensity: 0.8),
+            ]
+        ) {
+            DirectorPhraseTests.deep(
+                grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
+        }
+        map.deep?.moments = moments
+        return map
+    }
+
+    /// The ending is laid from the deep map: a last chord it is sure of, else the start of a
+    /// fade, else a quiet outro's fade over the section, else a cut; the wind-down runs from
+    /// its start to the end. Fails if `ending(of:)` reads the fade before the last chord, or
+    /// leaves the deep map out (both tracks a cut).
+    @Test func theEndingIsLaidFromTheFadeAndTheLastChord() {
+        func moment(_ kind: DeepMap.Moment.Kind, _ seconds: Double) -> DeepMap.Moment {
+            DeepMap.Moment(kind: kind, seconds: seconds, endSeconds: nil, confidence: 0.8)
+        }
+        let fade = SongPlan(
+            map: Self.ended([moment(.fadeStart, 30)]), families: [], phraseBeats: 16)
+        #expect(fade.score.ending == .fade(from: 30))
+        #expect(abs(fade.windDown(at: 35) - 0.5) < 1e-6 && fade.windDown(at: 29) == 0)
+        let chord = Score.ending(of: Self.ended([moment(.fadeStart, 30), moment(.lastChord, 36)]))
+        #expect(chord == .lastChord(at: 36))
+        #expect(Score.ending(of: Self.ended([])) == .cut)
+        #expect(Score.ending(of: Self.arc) == .fade(from: 50))
+    }
+
+    /// A plan made again with a fade that began 8 s ago winds the picture down from where it
+    /// is: the wind-down eases over a beat, and no value the panel tunes steps faster than the
+    /// director's fastest. Fails if `stepWind` takes the plan's wind-down at once.
+    @Test func aFadeFoundLateWindsDownEased() {
+        var first = Self.ended([])
+        first.deep = nil
+        var director = Director()
+        director.startTrack(nil, seed: 3)
+        director.useMap(first)
+        var frames: [DirectorTests.Frame] = []
+        var wind: [Float] = []
+        for frame in 0..<Int(36 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            if frame == Int(32 * Self.fps) {
+                director.useMap(
+                    Self.ended([
+                        DeepMap.Moment(
+                            kind: .fadeStart, seconds: 24, endSeconds: nil, confidence: 0.8)
+                    ]))
+            }
+            let direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / Self.fps),
+                base: TuningValues(), position: time)
+            guard time >= 30 else { continue }
+            frames.append(
+                DirectorTests.Frame(
+                    time: time, direction: direction, beats: 0, beatBegan: false, phraseBeats: 16))
+            wind.append(director.scoreFollow.wind.value)
+        }
+        let dt = Float(1 / Self.fps)
+        let beat = Float(SongPlanTests.beat)
+        for (last, next) in zip(wind, wind.dropFirst()) {
+            #expect(abs(next - last) <= dt / beat + 1e-4)
+        }
+        for tune in Tune.allCases where frames[0].direction.value(of: tune) != nil {
+            let steepest = DirectorTests.steepest(tune, frames)
+            #expect(
+                max(steepest.outside, steepest.within) <= DirectorTests.smoothest * dt, "\(tune)")
+        }
+        #expect(director.scoreFollow.wind.value > 0.4)
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).

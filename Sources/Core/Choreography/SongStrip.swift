@@ -180,9 +180,7 @@ package struct SongStrip {
         layout.curve = (0...Int(width / curveStep)).map { step in
             plan.map.frame(at: Double(step) * curveStep / width * duration).intensity
         }
-        if plan.fadesOut, let last = plan.map.sections.last {
-            layout.fadeFrom = x(last.startSeconds)
-        }
+        if let from = plan.score.ending.start { layout.fadeFrom = x(from) }
         if plan.map.deep == nil { layout.note = noDeepMap }
         return layout
     }

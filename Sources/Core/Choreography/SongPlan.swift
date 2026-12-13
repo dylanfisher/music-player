@@ -102,7 +102,6 @@ package struct SongPlan {
     /// The section the strongest material is held for: the largest drop's, or the largest
     /// arrival's.
     let topSection: Int?
-    let fadesOut: Bool
     /// What kind of music the track is (99v0d), from the tags and the map.
     package let reading: TrackReading
     /// Whether the tags name a genre known for its drops, or the reading is mostly of kinds
@@ -170,7 +169,6 @@ package struct SongPlan {
         self.phraseBeats = phraseBeats
         self.map = map
         phrases = Phrases(map.deep?.bars)
-        let sections = map.sections
         let grid = map.beats
         reading = TrackReading(map: map, families: families)
         score = Score.lay(map: map, reading: reading, seed: seed)
@@ -190,19 +188,6 @@ package struct SongPlan {
                 % phraseBeats
         } else {
             beatOffset = 0
-        }
-        if let last = sections.last {
-            let end = map.durationSeconds
-            let tail = stride(from: max(end - Self.fadeSeconds, 0), to: end, by: 0.1)
-                .map { map.frame(at: $0).intensity }
-            let mean = tail.reduce(0, +) / Float(max(tail.count, 1))
-            // An outro quieter than the part before it, whose last seconds are quieter still:
-            // a fade, not a cut.
-            fadesOut =
-                last.kind == .outro
-                && mean < Self.fadeShare * (sections.dropLast().last?.intensity ?? 0)
-        } else {
-            fadesOut = false
         }
         dropLed =
             families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || reading.dropLed
@@ -355,11 +340,10 @@ package struct SongPlan {
         return seconds < sectionStarts[topSection]
     }
 
-    /// How far into a faded ending `seconds` is, 0 to 1; 0 outside it or for a track that
-    /// ends by a cut.
+    /// How far into the ending `seconds` is, 0 to 1, from the fade's start or the last chord
+    /// to the track's end (`Score.Ending`); 0 before it and for a track that ends by a cut.
     func windDown(at seconds: Double) -> Float {
-        guard fadesOut, let last = map.sections.last else { return 0 }
-        return Float(
-            min(max((seconds - last.startSeconds) / (last.endSeconds - last.startSeconds), 0), 1))
+        guard let from = score.ending.start, let last = map.sections.last else { return 0 }
+        return Float(min(max((seconds - from) / max(last.endSeconds - from, 0.001), 0), 1))
     }
 }

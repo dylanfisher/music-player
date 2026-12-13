@@ -191,6 +191,7 @@ package struct Director {
     var random: SeededRandom
     /// The seed the track's picks start from, which each section's look is drawn from.
     var trackSeed: UInt32
+    var scoreFollow = ScoreFollow()
     /// Each wanderer's two rates and phases.
     private var rates = SIMD16<Float>.zero
     private var rates2 = SIMD16<Float>.zero
@@ -765,7 +766,8 @@ package struct Director {
             note(String(format: "contrast surge, shock %.2f", contrastFrame.shock))
         }
         let fade = min(seconds / Self.easeInSeconds, 1)
-        let wind = planning ? mappedPosition.map { plan!.windDown(at: $0) } ?? 0 : 0
+        let wind = stepWind(
+            planning ? mappedPosition.map { plan!.windDown(at: $0) } ?? 0 : 0, dt: dt, beat: beat)
         let depth = base.float(.driftDepth) * fade
         let stereoSpread = stepStereo(
             &direction, features: features, base: base, fade: fade, dt: dt)
