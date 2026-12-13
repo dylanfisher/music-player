@@ -474,75 +474,58 @@ Decided up front, each recorded in its part's ADR:
 - **Not in the MVP:** UPnP output and DoP have nothing tapped, and the orbs only idle;
   no settings, presets or bloom chain.
 
-**Progress (2026-12-12).** The branch tip is 9f0d35fe. Everything landed up to d9d3a770 is in
-[plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under the progress
-blocks retired on 2026-12-12.
+**Progress (2026-12-12).** The branch tip is d5c4bc65, a part boundary. Everything landed up to
+d9d3a770 is in [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), under
+the progress blocks retired on 2026-12-12.
 
 **Build order.** Work in flight first, then what follows, in the order it will be built. A
 line is deleted when its work lands; its history goes to the archive.
 
-HDR accents (99t6) landed at 736de846: free at headroom 1, compiled only when a frame first has
-room. On `mbp2021` at headroom 8 they cost 0.3 to 0.75 ms at 3456 wide and 0.7 to 1.4 ms at 5120
-wide, where burst and zoom go over 8.33 ms in about half the frames: the performance passes'
-first item. Its Intel compile and its look on a real HDR screen are not yet seen.
+Landed on 2026-12-12, to d5c4bc65. `./scripts/check --changed` over all of it passed at 9106bfd0
+(soak tests excluded); the full gate has not run:
 
-Form and field (ADR 0282) landed at 0d2ecf7c with the flow field's fma, and the terrain's rings
-pushed less so the legibility test passes (placed 0.88, 0.89). It costs 0.5 ms on landscape and
-sphere on `mbp2021`; those two ratchet rows are re-recorded in round 20. The window opening at
-once (ADR 0284) and 99v-c's first slice landed too. Not checked together at the tip yet.
-
-Landed to 9f0d35fe on 2026-12-12, none checked together at the tip beyond a typecheck: the two
-compile stages (ADR 0284; the 2015 Mac's time to the first frame is not measured); the orbs' lead
-giving way on hard music (ADR 0271; the rings soak test reads 0.2853 against 0.3); 99v-c's riff,
-sweep, accents and surge as rows in `LeadVoice` (the sweep and the surge never reach the floor on
-real music; the corpus figure is not taken); the fountain as a jet (ADR 0283) with its five forces
-drawn per showing, at lever 0 by default because two soak tests measure the old fountain: the
-owner decides whether they run against lever 0 so the jet can be the default. Compiled in, the
-jet's code costs the landscape's steer 0.2 ms at lever 0 on `mbp2021`.
+- **HDR accents** (99t6, 736de846): free at headroom 1. On `mbp2021` at headroom 4 they cost 0.3
+  to 0.95 ms at 3456 wide and 0.4 to 1.6 ms at 5120 wide, where burst and zoom are over 8.33 ms in
+  every frame. The 8-sample hold is 85% of the tone pass's rise; the fourth plane's atomics are
+  0.3 to 0.7 ms of the raster's. Their look on a real HDR screen is not yet seen.
+- **Form and field** (ADR 0282, 0d2ecf7c), and the **older formations** under the same lever
+  (d5c4bc65): lattice, sheets, rings and columns with their measures drawn per showing. Soak on
+  `mbp2021` green (308 tests; rings 0.284, lattice 0.259, sheets 0.242, columns 0.233 against
+  0.3). On calm music the lattice's emblem is gone and the rings fray; the sheets barely change.
+  Landscape and sphere rows recorded upward (69f676f9) by a headroom-1 delta on headroom-4 rows.
+- **The window opens at once, in two compile stages** (ADR 0284): not measured on the 2015 Mac.
+- **The orbs' lead gives way on hard music** (ADR 0271, 51e36daf).
+- **99v-c:** the trackers, and riff, sweep, accents and surge as rows in `LeadVoice` (the sweep
+  and the surge never reach the floor on real music; the corpus figure is not taken).
+- **The fountain as a jet** (ADR 0283), on by default since b78e5d33 (the owner, 2026-12-12: "the
+  whole point was avoiding the look of what lever 0 is"). The two old-fountain soak tests are
+  pinned to lever 0. Once the owner has seen the jet, the old fountain, its tests and the lever
+  go. Compiled in, the jet's code costs the landscape's steer 0.2 ms on `mbp2021`.
+- **Nothing jumps, parts 1 and 4** (02e4a921, b925eed5): a third shape fades before the new one
+  rises, and a shape after a retie rises over a second.
+- **The pre-commit hook** (daeb5e68): the owner links it with `./scripts/setup`.
 
 In flight:
 
-1. **One body for the older formations** (lattice, sheets, rings, columns), with their fixed
-   measures drawn per showing; one round of stills.
-1a. **Nothing jumps in a frame, parts 1 and 4** (item 7 below): the third shape in a blend, and
-   the slower rise.
-2. **The lane on `mbp2021`:** `LightCeilingTests` at the tip, the bisect of the red soak test, then round 20
-   (the splat's two speeds, the splat rise since 4e9e983f, the lane director's determinism, rows
-   that time a real mingle).
+1. **The lane on `mbp2021`:**
+   - `8a131232` on `worktree-agent-ae93486441ffdfa0d`: the accent hold taken only where it can
+     change a pixel. Digests exact on both Macs; −0.2 to −0.6 ms at headroom 4 from two clean
+     runs. It needs the accent suites' soak and one more clean timing run there, then lands.
+   - The fixture at headroom 1 with HDR rows beside it (patch `r20-hdr-rows.patch` in the round 20
+     lane folder): three record runs, ADR 0251's text, and an independent review.
+   - The older formations' timing against 9106bfd0 (running at the boundary; tables under
+     `.claude/worktrees/agent-acddbdca8ece7c2ad/.build/remote/mbp2021/visualizer-perf/`).
+   - Dropped in round 20: `p20-spriteskip` (no saving), `p20-lazyfray` (digests differ).
+   - Later: the fourth plane's atomics, the splat's two speeds, the splat rise since 4e9e983f,
+     the lane director's determinism, rows that time a real mingle.
 
 Next:
 
-3. **The visualizer opens without blocking the app** (the owner, 2026-12-12, from a run on the
-   2015 MacBook Pro): Visualizer Tuning took about 30 s to show the window, and the whole app
-   hung meanwhile. The Mac's log has `main thread stalled 33531 ms; last command:
-   view.visualizerTuning`. `VisualizerWindow.makeContent` builds the `FlockRenderer` on the main
-   actor, and the renderer calls `FlockPipelines.forDevice`, which compiles everything at once.
-   That makes 58 Metal compiles on the main thread, and on the Iris 6100 the time goes to:
-   - the library from source, 0.7 s;
-   - the render and small compute pipelines, under 1 s together;
-   - the 16 `steerParticles` specializations (8 variants and their mingle twins), about 1.85 s
-     each, 30 s together.
-
-   A later batch of 15 compiles ran off the main thread in 1.5 s, probably the HDR accents
-   (`FlockAccentPipelines`). If so, the Intel compile 99t6 left unseen works. The fix:
-   - **Open at once:** the window and the tuning panel show at once, with a "Preparing the
-     visualizer…" line where the flock will be. `FlockPipelines` is built off the main actor,
-     on a queue as `FlockAccentPipelines.start()` does it. The renderer and the view attach on the
-     main actor once it is ready. Closing the window while it compiles drops the result. A compile
-     error still shows in the window. Playback, the library and the menus keep working throughout.
-   - **Draw sooner:** compile the plain steer pipeline first and draw with it. The other 15
-     compile alongside it through Metal's asynchronous `makeComputePipelineState(function:
-     completionHandler:)`, so the compiler service runs several at once. The director picks
-     only shapes whose pipelines are ready, so a mingle still never waits on a compile. Measure
-     the 2015 Mac's open twice: the first after a new build, and a second after a relaunch,
-     which Metal's shader cache should make faster. Add a binary archive only if the second
-     open is still slow.
-   - **Test:** a window built with a pipeline source that has not finished comes back at once,
-     shows the preparing line, and attaches the flock when the source finishes. The test fails
-     on the current code. Add a budget row: opening the visualizer with no compiled pipelines
-     keeps the main thread under 100 ms a stall, on both Macs. The owner checks it on the 2015
-     MacBook Pro, which `StallDetector` makes easy: no stall line over 100 ms after Visualizer
-     Tuning.
+2. **Part boundary** (now): the owner looks at the running app (the jet, form and field, the
+   older formations, HDR accents, the window opening); the full gate on a quiet Mac with the
+   owner's app closed; a fresh orchestrator session.
+3. **The hard look's light on the older formations:** on hard music all four are a blown-out blob
+   at either lever setting.
 4. **The shapes after it:**
    - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
      from here): a shape's defining quantities are continuous, drawn per showing from the seed
@@ -551,9 +534,9 @@ Next:
      cymatics, sub-flocks, mirror), is
      `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/shape-presets-survey.md`.
      Each shape's slice takes its row; the torus knot, the attractor and the Möbius get a slice
-     of their own after the older formations.
-5. **One body for the older formations:** lattice, sheets, rings and columns, the centred lattice
-   emblem first (the fourteenth note's item 4).
+     of their own.
+5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
+   alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of
    speeds, and calm music still looks calm. Today the hard clamp (`FlockShaders.swift`, the end
    of the steer kernel) pins every speed between the lowest speed and the top speed. Turning soft
@@ -611,6 +594,7 @@ Next:
    - **A new ADR:** the clip, the floor, the turn/speed split, and calm coming from the forces
      through the force scale. Speed limit drag's row in ADR 0267 is replaced by Headroom's.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
+   Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
    An audit found four more places where the picture changes in one frame. One commit each, each
    with a test that fails on the current code, and stills of the moment before and after:
    - **A third shape dropped from a blend.** The shader has two slots, and `ShapeMix.mixed`
@@ -643,8 +627,6 @@ Next:
      takeover's ease of 2 beats is about 0.5 s to half at 170 BPM; give it a floor of a second.
      The changes rule 4 already allows stay: the one-beat cuts of hard music, a drop's cut, the
      camera's moves.
-8. **Part boundary:** the owner looks at the running app; the full gate on a quiet Mac with the
-   owner's app closed; a fresh orchestrator session.
 9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
 10. **The pulse, the drums and the build made to read:** a renderer question, since those levers

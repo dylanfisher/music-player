@@ -15883,3 +15883,37 @@ Moved word for word.
 - **Order changed:** 99v-a (the director on bars, phrases, builds and drops) starts as soon as the
   deep map lands and the half-tempo bars on tracks 27 and 28 are fixed. It is director work and
   runs beside the organic slices, which wait on the GPU.
+
+#### The visualizer opens without blocking the app (landed 2026-12-12, moved from plan.md)
+
+3. **The visualizer opens without blocking the app** (the owner, 2026-12-12, from a run on the
+   2015 MacBook Pro): Visualizer Tuning took about 30 s to show the window, and the whole app
+   hung meanwhile. The Mac's log has `main thread stalled 33531 ms; last command:
+   view.visualizerTuning`. `VisualizerWindow.makeContent` builds the `FlockRenderer` on the main
+   actor, and the renderer calls `FlockPipelines.forDevice`, which compiles everything at once.
+   That makes 58 Metal compiles on the main thread, and on the Iris 6100 the time goes to:
+   - the library from source, 0.7 s;
+   - the render and small compute pipelines, under 1 s together;
+   - the 16 `steerParticles` specializations (8 variants and their mingle twins), about 1.85 s
+     each, 30 s together.
+
+   A later batch of 15 compiles ran off the main thread in 1.5 s, probably the HDR accents
+   (`FlockAccentPipelines`). If so, the Intel compile 99t6 left unseen works. The fix:
+   - **Open at once:** the window and the tuning panel show at once, with a "Preparing the
+     visualizer…" line where the flock will be. `FlockPipelines` is built off the main actor,
+     on a queue as `FlockAccentPipelines.start()` does it. The renderer and the view attach on the
+     main actor once it is ready. Closing the window while it compiles drops the result. A compile
+     error still shows in the window. Playback, the library and the menus keep working throughout.
+   - **Draw sooner:** compile the plain steer pipeline first and draw with it. The other 15
+     compile alongside it through Metal's asynchronous `makeComputePipelineState(function:
+     completionHandler:)`, so the compiler service runs several at once. The director picks
+     only shapes whose pipelines are ready, so a mingle still never waits on a compile. Measure
+     the 2015 Mac's open twice: the first after a new build, and a second after a relaunch,
+     which Metal's shader cache should make faster. Add a binary archive only if the second
+     open is still slow.
+   - **Test:** a window built with a pipeline source that has not finished comes back at once,
+     shows the preparing line, and attaches the flock when the source finishes. The test fails
+     on the current code. Add a budget row: opening the visualizer with no compiled pipelines
+     keeps the main thread under 100 ms a stall, on both Macs. The owner checks it on the 2015
+     MacBook Pro, which `StallDetector` makes easy: no stall line over 100 ms after Visualizer
+     Tuning.
