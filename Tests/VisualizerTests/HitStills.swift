@@ -26,7 +26,7 @@ import Testing
 ///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
 /// - With `VISUALIZER_HIT_SPAN=<id>`: 12 frames spread evenly from `VISUALIZER_HIT_AT` to
 ///   `VISUALIZER_HIT_TO` seconds, or with neither over the strongest build's rise (ADR 0325)
-///   and a second past its peak, every lever at its default and then with the
+///   and a second past its peak, or for Pulse Breath two beats of a full breath (ADR 0327), every lever at its default and then with the
 ///   `VISUALIZER_HIT_LEVER` value at 0, in `<id>-span.png`, `<id>-span/` and `<id>-span.txt`.
 /// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
 /// `VISUALIZER_HIT_PARTICLES` the flock's size, `VISUALIZER_HIT_FORMATION` a `Formation` the
@@ -152,6 +152,7 @@ struct HitStills {
             onHeld: { frame, _ in frames.append((frame, try render.pixels())) },
             onStep: { frame, _ in
                 fired.rises.append(render.renderer.direction?.rise ?? 0)
+                fired.breaths.append(render.renderer.direction?.breath ?? .zero)
                 guard let direction = render.renderer.direction else { return }
                 let seconds = Double(frame) / fps
                 if direction.kickWave > 0 { fired.waves.append(seconds) }
@@ -177,8 +178,9 @@ struct HitStills {
         var twistSizes: [Float] = []
         /// The times the hat's sparkle started (ADR 0326).
         var sparkles: [Double] = []
-        /// Each frame's rise (ADR 0325).
+        /// Each frame's rise (ADR 0325), and its breath (ADR 0327): size, phase, beat.
         var rises: [Float] = []
+        var breaths: [SIMD3<Float>] = []
 
         /// How many of `times` from `after` land from 10 ms before to 50 ms after a kick, one
         /// of `offBeat`, a snare or a hat, and how many on none.
@@ -525,7 +527,8 @@ struct HitStills {
 extension HitStills {
     /// A corpus track's span: 12 frames spread from `VISUALIZER_HIT_AT` to `VISUALIZER_HIT_TO`,
     /// or with neither from the start of the strongest build's rise to a second past its peak,
-    /// with every lever at its default and with `VISUALIZER_HIT_LEVER` at 0, and the rise at
+    /// or for Pulse Breath over two beats from the first full breath after 30 s, with every
+    /// lever at its default and with `VISUALIZER_HIT_LEVER` at 0, and the rise or the breath at
     /// each frame.
     @Test func stripASpan() throws {
         guard let id = Self.environment["VISUALIZER_HIT_SPAN"] else { return }
@@ -548,6 +551,14 @@ extension HitStills {
             let to = Self.environment["VISUALIZER_HIT_TO"].flatMap(Double.init)
         {
             span = Int(at * Self.fps)...Int(to * Self.fps)
+        } else if lever == .pulseBreath {
+            let breaths = try run(zeroed: [], strip: [features.count - 1]).fired.breaths
+            let first = try #require(
+                breaths.indices.first { $0 >= Int(30 * Self.fps) && breaths[$0].x > 0.9 },
+                "no full breath in \(id)")
+            span =
+                first...min(
+                    first + Int(2 * breaths[first].z * Float(Self.fps)), features.count - 1)
         } else {
             // A first run, drawing nothing, finds the build: the frame its rise peaks, and the
             // last before it with no rise.
@@ -573,10 +584,12 @@ extension HitStills {
             sheet += try Self.rows(
                 result.strip, hit: Double(span.lowerBound) / Self.fps, name: name,
                 folder: out.appendingPathComponent("\(id)-span", isDirectory: true))
-            text += "\n\(name), the rise at each frame:\n"
+            text += "\n\(name), the rise, and the breath's size and phase, at each frame:\n"
             for frame in frames where result.fired.rises.indices.contains(frame) {
+                let breath = result.fired.breaths[frame]
                 text += String(
-                    format: "  %.2f s  %.3f\n", Double(frame) / Self.fps, result.fired.rises[frame])
+                    format: "  %.2f s  %.3f  %.3f  %.2f\n", Double(frame) / Self.fps,
+                    result.fired.rises[frame], breath.x, breath.y)
             }
         }
         text += curve

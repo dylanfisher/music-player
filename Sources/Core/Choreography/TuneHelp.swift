@@ -460,6 +460,10 @@ extension Tune {
             "On each hat the drums tracker hears, a scattered share of the flock jumps a little "
                 + "way, each particle its own way, and back, lit as it goes. Larger on hard "
                 + "music, near nothing on calm. 0 jolts none."
+        case .pulseBreath:
+            "Where the beat is steady and no kick is heard, as on calm and medium music, the "
+                + "flock swells out and draws in once a beat, most out just before it. Where "
+                + "kicks are heard the kick's own pushes carry the beat. 0 breathes none."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

@@ -61,6 +61,7 @@ package struct Director {
     var heardSnare = HeardSnare()
     var heardHat = HeardHat()
     var rise = Eased(0)
+    var breathing = Eased(0)
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -979,6 +980,7 @@ package struct Director {
         stepDrumWaves(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
         stepRise(&direction, base: base, dt: dt, beat: beat)
+        stepBreath(&direction, base: base, dt: dt, beat: beat)
         return direction
     }
 }

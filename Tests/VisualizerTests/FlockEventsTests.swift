@@ -636,7 +636,7 @@ import simd
 
     /// A build's rise (ADR 0325) reaches the steer pass through the director, from a map whose
     /// drop at 20 s it prepares for: half a second before the drop, the stored flock is drawn
-    /// in toward its center against the same run with Build Rise 0, whose lane is 0 and which
+    /// in toward its center against the same run with Build Rise 0, whose lanes are 0 and which
     /// the kernel skips. Fails if the renderer leaves `pulse` at 0 or the kernel skips
     /// `risePull`.
     @Test func aBuildsRiseGathersTheStoredFlock() throws {
@@ -687,7 +687,7 @@ import simd
         }
         let risen = try run(1)
         let still = try run(0)
-        #expect(still.rise == 0 && still.step.pulse == .zero)
+        #expect(still.rise == 0 && still.step.pulse.x == 0 && still.step.pulse.y == 0)
         #expect(risen.rise > 0.3 && risen.step.pulse.y > 0, "rise \(risen.rise)")
         #expect(
             risen.radius < 0.9 * still.radius,
@@ -755,6 +755,50 @@ import simd
         #expect(
             share > 0.5 * HatSparkle.share && share < 1.5 * HatSparkle.share,
             "\(share) of the flock moved over a quarter of \(most)")
+    }
+
+    /// The pulse's breath (ADR 0327) reaches the steer pass through the director: on a low
+    /// onset each beat of 0.5 s with no kick the tracker hears, the clock locks, and two beats
+    /// after the breath is whole the stored flock's mean distance from the center has moved from
+    /// the run with Pulse Breath 0, whose lanes are 0. Fails if the renderer leaves `pulse`'s z
+    /// and w at 0 or the kernel skips the breath.
+    @Test func thePulsesBreathSwingsTheStoredFlock() throws {
+        let beatFrames = 30
+        func features(_ frame: Int) -> LiveFeatures {
+            let onset = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.3)
+            for band in 0..<5 { bands[band] = 0.35 + 0.15 * onset }
+            return LiveFeatures(
+                bands: bands, level: 0.4, onsets: SIMD3(onset, 0, 0), isTapped: true)
+        }
+        func run(_ strength: Double, frames: Int? = nil) throws -> (
+            whole: Int?, radius: Float, step: FlockUniforms
+        ) {
+            let made = try renderer()
+            made.tuning[.director] = 1
+            made.tuning[.pulseBreath] = strength
+            var whole: Int?
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<(frames ?? 1800) {
+                made.encodeStep(features: features(frame), dt: Self.step, on: commands)
+                if whole == nil, let breath = made.direction?.breath, breath.x > 0.9 {
+                    whole = frame
+                }
+                if frames == nil, let whole, frame >= whole + 2 * beatFrames + 7 { break }
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let radius = mean(try positions(made).map { simd_length($0) })
+            return (whole, radius, try #require(made.lastStep))
+        }
+        let breathing = try run(1)
+        let whole = try #require(breathing.whole, "the breath never came in whole")
+        let still = try run(0, frames: whole + 2 * beatFrames + 8)
+        #expect(still.step.pulse.z == 0 && still.step.pulse.w == 0)
+        #expect(breathing.step.pulse.w != 0)
+        #expect(
+            abs(breathing.radius - still.radius) > 0.01 * still.radius,
+            "mean radius \(breathing.radius) against \(still.radius) with Pulse Breath 0")
     }
 
     @Test func theDirectorRunsOnlyWhileItsOn() throws {

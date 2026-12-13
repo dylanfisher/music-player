@@ -16,6 +16,8 @@ struct HeardKick {
     /// After this many beats with no kick heard, the tracker is unsure and the grid pulse leads.
     static let silentBeats: Float = 2
 
+    /// Whether kicks were being heard at the last step: one within `silentBeats`.
+    private(set) var hearing = false
     private var sinceKick = Float.infinity
     private var sinceLow = Float.infinity
     /// How long a tracker kick has waited for its low onset, nil with none waiting.
@@ -64,7 +66,8 @@ struct HeardKick {
                 waiting = nil
             }
         }
-        return Heard(now: now, hearing: sinceKick <= Self.silentBeats * moment.beatSeconds)
+        hearing = sinceKick <= Self.silentBeats * moment.beatSeconds
+        return Heard(now: now, hearing: hearing)
     }
 }
 

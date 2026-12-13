@@ -317,7 +317,8 @@ extension FlockRenderer {
         (uniforms.snare, uniforms.snareTravel, uniforms.snareShove) = snareSweep.uniform(
             tuning: t, camera: pose.camera)
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
-        uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
+        let breath = pulseBreath.uniform(breath: direction?.breath ?? .zero, dt: dt)
+        uniforms.pulse = SIMD4(rise.x, rise.y, breath.x, breath.y)
         uniforms.hat = hatSparkle.uniform(dt: dt)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds

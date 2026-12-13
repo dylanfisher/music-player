@@ -27,7 +27,8 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance
-    case snareTwist, snareTwistPush, snareSpeedAllowance, buildRise, hatSparkle
+    case snareTwist, snareTwistPush, snareSpeedAllowance, buildRise, hatSparkle,
+        pulseBreath
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -288,6 +289,9 @@ package enum Tune: String, CaseIterable {
         // A hat the drums tracker hears jolts a scattered share of the flock a little way and
         // back, lit (ADR 0326); 0 jolts none, as before.
         case .hatSparkle: Self.number("Hat sparkle", .events, 0...1, 0.8)
+        // With the beat clock locked and no kick heard, the flock breathes out and in once a
+        // beat (ADR 0327); 0 breathes none, as before.
+        case .pulseBreath: Self.number("Pulse breath", .events, 0...1, 1)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
