@@ -53,6 +53,30 @@ the seed, moved by the music, as a helix's are.
   its slot's share as its cover. The jet dims its far field to 0.04 itself; under the treatment
   that rises to 1 with the prominence, as `organicLight`'s own dimming comes in, so the two don't
   multiply.
+- **A terrain's free flock is lit as a field form's is** (amended 2026-12-12). The terrain's
+  field (`oneBodyAround`, ADR 0282) set each free particle's cover to its nearness to the disc,
+  whose tail is long: a particle a radius off the plate had 0.6. Off the treatment that cover
+  only keeps the particle out of the calm haze's drift, but under it `organicLight` lights a
+  particle by its cover, so the flock filling the ball round the terrain took the places' light,
+  the pale haze round the terrain in the note-17 stills, and the fog figure of the spectrum
+  landscape on hard music rose past the scorecard's 0.2 (0.215 on the M1 Max, 0.237 here).
+  Under the treatment the cover now eases, by the ramp the free flock's dimming comes in on, to
+  the one a field form's flock takes round its guide: `oneBodyCover` within `oneBodyLitOut`
+  radii of the disc, none past it, so the flock away from the plate is the dark free flock
+  (`oneBodyAroundCover`). Its nearness still streams and gathers it. Fog, before and after on
+  this Mac: landscape hard 0.237 to 0.069, landscape calm 0.087 to 0.050, wave terrain calm
+  0.135 to 0.099. The calm haze's drift now reaches the free flock past `oneBodyLitOut`, which
+  is dark.
+- **So is the jet's** (amended 2026-12-12). `fountainAround` set the same long nearness
+  (`fountainReach`, half at 0.45 radii) as the cover; under the treatment it eases to the
+  nearness the jet's own light goes by (`fountainLitReach`, half at 0.12). The fountain's fog on
+  calm music, 0.198 with the bound at 0.2, falls to 0.082; its free flock still gains 2.0 of
+  the untreated twin's light (2.4 before).
+- **What else moved the fog.** On the branch that carries dense light (ADR 0285) and the kick
+  wave (ADR 0286) as well, each set to 0 alone, by the test's own measure: on hard music the
+  kick wave raises it (sphere 0.171 to 0.222, landscape 0.049 to 0.069, after the fix); on calm
+  music, where no wave fires, dense light does (fountain 0.185 to 0.198 before the jet's fix,
+  wave terrain 0.093 to 0.099). Neither is changed here.
 
 **Decided for the owner by the orchestrator, 2026-12-12** (phase 99 runs without owner waits):
 

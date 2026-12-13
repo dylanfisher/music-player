@@ -72,11 +72,6 @@ enum FlockOrganicShaders {
         constant float organicTop = 1.2;
         // What a held particle's light gains, less 1, with the camera among the strands.
         constant float organicAmongLight = 8.0;
-        // As one body (ADR 0282), the cover a particle on the form takes from its nearness
-        // alone: most of the way to the flesh's light.
-        constant float oneBodyCover = 0.8;
-        // How far from the guide that cover reaches, in shape radii.
-        constant float oneBodyLitOut = 0.8;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {

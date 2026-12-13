@@ -21,6 +21,11 @@ enum FlockOneBodyShaders {
         constant float oneBodyRate = 1.5;
         // The share of a form's tight particles let go where its stroke frays.
         constant float oneBodyFray = 0.8;
+        // Under the organic treatment, the cover a particle on the form takes from its
+        // nearness alone: most of the way to the flesh's light.
+        constant float oneBodyCover = 0.8;
+        // How far from the form's guide that cover reaches, in shape radii.
+        constant float oneBodyLitOut = 0.8;
 
         // How near a particle `d` from a form's guide is, 1 on it, with a long tail, so the
         // field's density and light rise toward the form from anywhere on screen.
@@ -267,6 +272,19 @@ enum FlockOneBodyShaders {
 
     /// The terrains' field round their free particles, after `ShapeHold`, which it fills.
     static let around = """
+        // The cover of a terrain's free particle `d` from its disc, `near` its nearness. Off
+        // the organic treatment, its nearness, which keeps it out of the calm haze's drift.
+        // Under it, the cover `organicLight` lights a particle by, so as the treatment comes in
+        // it eases to a field form's flock's (ADR 0287): lit only close to the disc, past
+        // `oneBodyLitOut` the dark free flock. Lit by its nearness, the flock filling the ball
+        // round the disc was a bright haze, a fog round the terrain.
+        static float oneBodyAroundCover(float near, float d, float R, constant FlockUniforms &u) {
+            if (u.organicA.x <= 0.0) return near;
+            float lit = 1.0 - smoothstep(0.0, oneBodyLitOut * R, d);
+            float cover = oneBodyCover * u.oneBody.x * saturate(u.shapeLook.w) * lit;
+            return mix(near, cover, saturate(5.0 * u.organicA.x));
+        }
+
         // A free particle near a terrain (ADR 0282), which holds none of it: streamed round
         // the axis along its rings and gathered toward its disc by its nearness, lit by it,
         // and kept out of the calm haze's drift as near as it is. Any other shape leaves
@@ -298,8 +316,9 @@ enum FlockOneBodyShaders {
             float near = oneBodyNear(d, R) * saturate(u.shapeLook.w);
             hold.pull = force.x * a + force.y * b + force.z * c;
             hold.light = mix(1.0, 0.3 + 0.9 * near, u.oneBody.x);
-            // Out of the calm haze's drift as near the terrain as it is.
-            hold.organic = near;
+            // Out of the calm haze's drift as near the terrain as it is, and lit by the
+            // treatment as a field form's flock is.
+            hold.organic = oneBodyAroundCover(near, d, R, u);
             return hold;
         }
 

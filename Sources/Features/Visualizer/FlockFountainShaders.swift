@@ -217,7 +217,12 @@ enum FlockFountainShaders {
             float dark = mix(0.04, 1.0, saturate(5.0 * u.organicA.x));
             float lit = dark + flow.lit + 0.8 * flow.jet + 3.0 * flow.knot;
             hold.light *= mix(1.0, lit, share);
-            hold.organic = max(hold.organic, share * flow.near);
+            // The cover, which keeps a particle out of the calm haze's drift, is the long
+            // nearness; under the treatment, which lights a particle by its cover, it eases to
+            // the light's nearer one, or the flock filling the ball round the jet is lit as a
+            // haze (ADR 0287).
+            float cover = mix(flow.near, flow.lit, saturate(5.0 * u.organicA.x));
+            hold.organic = max(hold.organic, share * cover);
             // Separation gives way as near the structure as a particle is: kept, it pushes the
             // gathered flock out along the density grid's axes, a cross through the core.
             hold.bound = max(hold.bound, share * (held ? 1.0 : flow.near));

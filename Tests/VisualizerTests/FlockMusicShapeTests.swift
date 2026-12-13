@@ -260,8 +260,9 @@ import simd
     /// stands off the center; the flock's steering eases to the panel's by the whole
     /// prominence; and the treatment lights the particles, against a twin whose last step has
     /// none: the terrain's places keep their light (measured 1.7 of the twin's; 0.31 with their
-    /// cover left out, dimmed as the free flock), and the jet's free flock gains (2.4; 1.2 with
-    /// the jet's own dark kept under the treatment's dimming). 0.9 s.
+    /// cover left out, dimmed as the free flock), its free flock gains less than a fog's (1.5;
+    /// 2.04 lit by its whole nearness to the disc), and the jet's free flock gains (2.0; 1.2
+    /// with the jet's own dark kept under the treatment's dimming). 0.9 s.
     @Test(arguments: [Formation.fountain, .waveTerrain])
     func aFramedShapeReachesTheRenderer(_ formation: Formation) throws {
         let made = try (0..<2).map { _ in
@@ -295,6 +296,7 @@ import simd
             #expect(freeGain > 1.5, "the free flock's light \(freeGain) of the twin's")
         } else {
             #expect(heldGain > 0.8, "the places' light \(heldGain) of the twin's")
+            #expect(freeGain < 1.75, "the free flock's light \(freeGain) of the twin's")
         }
     }
 
