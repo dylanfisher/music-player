@@ -782,7 +782,8 @@ package struct Director {
         let depth = base.float(.driftDepth) * fade
         let stereoSpread = stepStereo(
             &direction, features: features, base: base, fade: fade, dt: dt)
-        stepVoice(&direction, features: features, fade: fade, dt: dt)
+        stepVoice(
+            &direction, features: features, at: planning ? position : nil, fade: fade, dt: dt)
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5

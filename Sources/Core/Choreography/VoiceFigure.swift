@@ -8,7 +8,10 @@ import Foundation
 /// over `onConfidence` for `onSeconds` and goes off once it has held under `offConfidence` for
 /// `offSeconds`, so a flicker neither starts nor ends it, and its weight eases in and out. The
 /// particles move by a force in the steer pass (rule 17); the cloud has no edge (organic, not
-/// drawn). Values in, values out.
+/// drawn). Where the track's stored map names its sounds, the detector is gated by them (99w3b,
+/// ADR 0324): a second in which no voice label of `SoundLabels.voice` scores
+/// `SoundLabels.heardScore` is heard as no voice, whatever the detector says, so a saxophone's
+/// or a lead synth's vibrato doesn't bring the figure on. Values in, values out.
 struct VoiceFigure: Equatable, Sendable {
     static let onConfidence: Float = 0.6
     static let onSeconds: Float = 0.5
@@ -41,10 +44,14 @@ struct VoiceFigure: Equatable, Sendable {
 
     init() {}
 
-    /// Eases toward `vocal`, heard only while the tap runs, scaled by `fade`, the track's
-    /// start.
-    mutating func step(_ vocal: VocalFeatures, heard: Bool, fade: Float, dt: Float) {
-        let sure = heard ? vocal.confidence : 0
+    /// Eases toward `vocal`, heard only while the tap runs and, with `named`, the stored
+    /// map's highest voice score at this second, only where it names a voice; scaled by
+    /// `fade`, the track's start.
+    mutating func step(
+        _ vocal: VocalFeatures, heard: Bool, named: Float? = nil, fade: Float, dt: Float
+    ) {
+        let gated = named.map { $0 >= SoundLabels.heardScore } ?? true
+        let sure = heard && gated ? vocal.confidence : 0
         let crossing = isOn ? sure < Self.offConfidence : sure > Self.onConfidence
         crossed = crossing ? crossed + dt : 0
         if crossed >= (isOn ? Self.offSeconds : Self.onSeconds) {
@@ -75,13 +82,20 @@ struct VoiceFigure: Equatable, Sendable {
 }
 
 extension Director {
-    /// Steps the voice's figure and puts it on `direction`. Out of line, so `step`'s frame
-    /// stays small.
+    /// Steps the voice's figure, gated by the stored map's sound names at `position`, the
+    /// seconds heard, while the director plans from the map, and puts it on `direction`. Out
+    /// of line, so `step`'s frame stays small.
     @inline(never)
     mutating func stepVoice(
-        _ direction: inout Direction, features: LiveFeatures, fade: Float, dt: Float
+        _ direction: inout Direction, features: LiveFeatures, at position: Double?, fade: Float,
+        dt: Float
     ) {
-        voice.step(features.vocal, heard: features.isTapped, fade: fade, dt: dt)
+        let named = position.flatMap { at in
+            plan?.map.sounds.map { names in
+                SoundLabels.voice.map { names.score($0, at: at) }.max() ?? 0
+            }
+        }
+        voice.step(features.vocal, heard: features.isTapped, named: named, fade: fade, dt: dt)
         direction.voice = voice.target(seconds: trackSeconds)
         direction.voiceShape = SIMD2(voice.swell, voice.shimmer)
     }

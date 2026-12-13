@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -5,7 +6,7 @@ import Testing
 
 /// The voice's figure (99w4b, ADR 0321): on once a voice is sure for long enough, through a
 /// phrase's gaps, off once none is, its weight eased and its height the voice's pitch.
-struct VoiceFigureTests {
+@Suite(.largeStack) struct VoiceFigureTests {
     static let dt: Float = 1.0 / 60
 
     static func sung(_ confidence: Float, hertz: Float = 330) -> VocalFeatures {
@@ -64,5 +65,31 @@ struct VoiceFigureTests {
         Self.run(&low, Self.sung(0.9, hertz: 150), seconds: 3)
         Self.run(&high, Self.sung(0.9, hertz: 700), seconds: 3)
         #expect(high.height > low.height + 0.2, "\(low.height) to \(high.height)")
+    }
+
+    /// The gate (99w3b, ADR 0324): a sure detector brings the figure on only where the stored
+    /// map names a voice, through the director planning from the map; with no names it is the
+    /// detector alone. Fails if the director leaves the names out (`named:` made nil in
+    /// `stepVoice`) or the figure ignores them (`gated` made true).
+    @Test func theMapsNamesGateTheDetector() throws {
+        func weight(_ heard: [String: Double]?) throws -> Float {
+            let map = try heard.map { try TrackReadingTests.named(TrackReadingTests.plain, $0) }
+            let frames = DirectorTests.run(
+                seconds: 6, map: map ?? TrackReadingTests.plain
+            ) { seconds in
+                var features = DirectorTests.pattern(seconds)
+                features.vocal = Self.sung(0.9)
+                return features
+            }
+            return frames.last!.direction.voice.w
+        }
+        #expect(try weight(["music": 0.9]) == 0)
+        #expect(try weight(["singing": 0.8, "music": 0.9]) > 0.5)
+        #expect(try weight(nil) > 0.5)
+        var figure = VoiceFigure()
+        for _ in 0..<120 {
+            figure.step(Self.sung(0.9), heard: true, named: 0.1, fade: 1, dt: Self.dt)
+        }
+        #expect(!figure.isOn)
     }
 }
