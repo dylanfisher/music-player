@@ -1381,6 +1381,29 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
    4. **The coil family:** the helix's strands wound round a coil and looped round themselves,
       clumping into beads along it, from the values `ShapeOrganic` already draws
       (`organicF.w`, `organicG`), as forces in `organicField`.
+   Implementation plan for 3 and 4 (ADR 0334, 0335). The plan names three soft-body
+   explorations, "a body that is thrown by a kick and springs back, squashing along the throw
+   with its volume kept (a force on the bound's centre, not a draw offset, rule 17); several
+   bands inside a sphere; tracers past a hard edge that don't move the framed reach", and one
+   coil family, "the helix's strands wound round a coil and looped round themselves, clumping
+   into beads along it".
+   - **The thrown body, built:** `ThrownBody` steps the bound's centre as a damped spring; a
+     new kick (the low orb's onset rising) throws it across the view, and while it is out the
+     bound is an ellipsoid squashed along the throw, its volume kept. The bound's spring and
+     the field forms' guides follow the centre, so the form and the flock move as one body.
+     Body Throw (Look, 0 to 1, default 0): at 0 the bound and the guides are the old ones to the
+     bit. Drivers: the kick's onset and hardness throw it, its size the panel's.
+   - **Several bands inside a sphere and tracers past a hard edge, not built here:** the band
+     the owner saw is not pinned to a source yet, and the tracers' escape needs the framed
+     reach measured without them first. Each is its own slice.
+   - **The coil family, built** as the helix's guide in `organicField`: its axis wound round a
+     coil (`organicG.xy`), each strand looped round itself (`organicG.zw`), the wells swelling
+     into beads that travel along it (`organicF.w`), all under the Shape Proportions lever,
+     whose 0 keeps the old helix to the bit. Drivers: the bass opens the loops, the intensity
+     clumps the beads, the flow carries them. The helix keeps its own views (close, crossing,
+     out of frame, as the owner's coil notes ask), not the whole view.
+   - **The fur ball,** a force-side change measured on the torus knot and cymatics, kept only
+     if `hardTechnoStaysTightWithoutCollapsing` holds.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
    Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
    and a named mutation; then the second wave's shapes that are still held by places
