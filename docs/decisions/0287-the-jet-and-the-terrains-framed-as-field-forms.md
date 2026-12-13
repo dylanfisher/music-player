@@ -88,5 +88,8 @@ the seed, moved by the music, as a helix's are.
   with the field forms' share (`organicD.w`). `MusicLegibilityTests.eachShapeHasNoFogAndNoWhiteCore`,
   which runs with the director on, reads it for the fountain, wave terrain and landscape on calm
   music.
+- With the director off and the treatment on, as the panel runs, a fixed landscape now draws
+  the treatment as a fixed helix does. The perf lane's `landscape` state is such a frame, so its
+  picture digest and its timing row move.
 - The next slices build on this: the terrain's bending (B1) and the jet's entrainment and body
   (A1).
