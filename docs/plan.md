@@ -677,11 +677,14 @@ Next:
    - One wiring test (the value reaches the kernel through the director and moves the lights,
      not the positions); stills after, same shots, before and after on one sheet. ADR 0298.
    Result: the Formation Light (ADR 0298), in a pass of its own after the steer, since in the
-   steer kernel its code moved the sheets' light at 0. Stills in `.build/item3/after/`
-   (`sheet.png` beside `before/`): the gray masses on 06 at 12 s and on 25 turn warm on one
-   side and blue on the other, washed-out 0.090 to 0.029 (sheets) and 0.083 to 0.027 (rings)
-   on 06; on 25 the rings' core is still pale (0.040 to 0.052) and the lattice's still a dim
-   blue-gray core; where the palette was already vivid (06 at 30 s) it is duller.
+   steer kernel its code moved the sheets' light at 0. Fix round: the tone, the focus dimming
+   and the crowd cap follow how far the color is being grayed (the layers' gray share doubled,
+   the complement or triad palette, the hit's wash), and the tone holds each particle's
+   brightest channel. Stills in `.build/item3/fix/` (`sheet.png`: before, round 1, fix): 06 at
+   30 s keeps its hue and light (lit share within 6% of before, washed-out 0); 06 at 12 s and
+   25 at 40 s keep the warm and cool gain (06 at 12 s washed-out 0.090 to 0.046 sheets, 0.083
+   to 0.032 rings, 0.024 to 0.004 lattice); the rings' core on 25 is still pale (0.040 to
+   0.055) and the lattice's on 25 a dim blue-gray.
 4. **The shapes after it:**
    - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
      from here): a shape's defining quantities are continuous, drawn per showing from the seed
