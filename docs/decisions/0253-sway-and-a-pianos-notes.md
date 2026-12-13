@@ -1,7 +1,9 @@
 # 0253. The picture sways, and a piano's notes
 
 - **Date:** 2026-12-09
-- **Status:** accepted
+- **Status:** accepted; the sway is superseded by rule 17 (plan, phase 99; recorded in
+  [0292](0292-the-kick-as-forces.md)): it moved the composed frame, and it was removed on
+  2026-12-12 with the sleeping flock's sway that `IdleSleep` added to it. A piano's notes stand.
 
 ## Context
 
