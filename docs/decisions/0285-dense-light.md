@@ -46,9 +46,10 @@ change there would move every formation's light, not only the dense ones.
 
 ## Consequences
 
-- The tone pass reads eight more texels for each pixel over the knee. GPU ms on the lane's matrix,
-  2M particles at 3456×2234, this Mac under other builders' load (load 21 to 51): tone pass mean
-  0.44 off, 0.65 on calm; 0.97 off, 0.52 on hard, inside the noise of a loaded Mac.
+- The tone pass reads eight more texels for each pixel over the knee. On the lane's matrix, 2M
+  particles at 3456×2234, this Mac at load 4: the tone pass's mean, p95 and worst go from 0.91,
+  1.08 and 1.74 ms to 1.03, 1.30 and 1.92 on hard music, and from 0.39, 0.49 and 1.11 to 0.48, 0.70
+  and 1.64 on calm; the frame's mean 2.61 to 2.59 and 2.57 to 2.64, none over 8.33 ms.
 - Fewer pixels near white means the light ceiling brings the picture down less, so a frame whose
   ceiling had acted is brighter overall (the sphere on hard music).
 - The gain sets a dense area's level by its own surroundings, so a gradient wider than about twice
