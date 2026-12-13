@@ -1,6 +1,7 @@
 import Foundation
 import ImageIO
 import Metal
+import TestSupport
 import Testing
 
 @testable import Choreography
@@ -19,7 +20,7 @@ import Testing
 /// `sheet.png` of every moment the folder holds, a row each.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_DENSE_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct DenseLightStills {
     struct Moment {
         var name: String
