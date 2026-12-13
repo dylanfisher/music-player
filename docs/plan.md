@@ -1241,8 +1241,9 @@ Next:
          lead orb when 99u2's figure reaches the camera), a size (far, full, close, inside) and
          an angle about the formation's axis, from the shape's `Formation.views` while one
          shows (rule 16). The next shot differs by 30° or a size unless a jump cut is asked.
-      5. **99v2b.2, moves.** `CameraMove`: jump, whip, arrival, rotation, stutter, push, pull,
-         roll, pass through, hold and drift as rows of curve, length and trails. Eased moves
+      5. **99v2b.2, moves.** `ShotMove` (`CameraMove` is the look's old weights): jump, whip,
+         arrival, rotation, stutter, push, pull, roll, pass through, hold and drift as rows of
+         curve, length and trails. Eased moves
          run a minimum-jerk curve that starts at the speed the last one left (rule 4). Tests:
          no jump in speed along a chain; a jump clears the trails, an ease and a stutter don't;
          a whip does most of its turn in its first eighth.
