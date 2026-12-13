@@ -123,11 +123,13 @@ import Testing
                 reader: .soundAnalysis,
                 strength: Data(repeating: 200, count: SoundLayers.secondCount(durationSeconds: 60)),
                 present: [SoundLayers.Stretch(startSeconds: 10, endSeconds: 50)]))
+        // The layers wait for the test, not for a time a loaded Mac can overrun.
+        let (layersGate, releaseLayers) = AsyncStream<Void>.makeStream()
         let follower = SongFollower(
             source: SongSource(
                 map: { [whole] _, hand in
                     hand(first)
-                    try await Task.sleep(nanoseconds: 50_000_000)
+                    for await _ in layersGate { break }
                     return whole
                 }, position: { nil }), clock: { 0 })
         let strip = SongStripView(
@@ -148,6 +150,7 @@ import Testing
         let before = try #require(strip.image)
         show()
         #expect(strip.image === before)
+        releaseLayers.yield()
         for _ in 0..<100 where follower.map?.layers == nil {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
