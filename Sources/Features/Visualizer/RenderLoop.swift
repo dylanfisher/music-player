@@ -164,7 +164,9 @@ private final class FrameQueue: @unchecked Sendable {
     func sync<T, Failure: Error>(_ work: () throws(Failure) -> T) throws(Failure) -> T {
         precondition(Thread.current !== thread, "sync from the frames' own thread waits forever")
         let outcome: Result<T, Failure> = withoutActuallyEscaping(work) { work in
+            // Read and cleared by the block before `done.signal()`: the semaphore orders it.
             nonisolated(unsafe) var pending: (() throws(Failure) -> T)? = work
+            // Written before `done.signal()`, read after `done.wait()`: the semaphore orders it.
             nonisolated(unsafe) var outcome: Result<T, Failure>?
             let done = DispatchSemaphore(value: 0)
             async {
