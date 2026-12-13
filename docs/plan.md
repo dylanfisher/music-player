@@ -1213,6 +1213,41 @@ Next:
 14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice
     gate), 99v0d (reading by kind), 99v0e (the score).
+
+    Implementation plan (2026-12-12), slices in the order they build, each naming what it takes
+    from the ones before. All are logic slices in `Core/Analysis` and `Core/Choreography`, with
+    no GPU work: a test per behaviour on generated signals, each with its named mutation.
+    - **A. The beat clock's eased handover (99v0b).** When the clock goes from its live count to
+      a map's grid, or from one grid to another without a seek, its phase and beat length ease
+      to the grid's over a bar instead of jumping (rule 4); the count takes the grid's numbers
+      at once, which moves no beat. Leaving the grid for the live count carries the phase and
+      tempo on. A seek still jumps, since the music did. Needs nothing; every later slice that
+      hands the director a map or a grid mid-track rests on it.
+    - **B. Knowing a track at second 0 (99v0b).** A stored map comes a few frames after the
+      track starts. The track's first look waits for it up to half a second, and a map that
+      comes in that wait is the track's character at once, measured, so the first look and the
+      first bars come from the map, not from the tags and a neutral guess, and the clock
+      starts on its grid unless it has already counted a beat (then A eases it). Needs A.
+    - **C. The map made ahead, the sketch and the richer prior (99v0b, the rest).** The next
+      track in the player's order mapped while this one plays, in the App tier; the sketch of
+      an unmapped track; year, `bpm` and sibling maps in the prior; the opening look committed
+      once with hysteresis. Needs B, whose wait is what a map made ahead fills; each source
+      hands over through A.
+    - **D. Music Understanding's grid, stored after an onset phase check (99v0c2).** The map
+      keeps the track's low onsets, compactly; the candidate spans of ADR 0279's amendment are
+      checked for phase against them the way `BeatGrid.find` scores a grid, and stored as
+      `BeatSpans` only where they pass, with a revision bump. The director takes a span as its
+      grid where the map has none. Needs A: the spans arrive with the layers, after the deep
+      map, and a grid arriving mid-track must ease in.
+    - **E. The labels in the map and the voice gate (99v0c3).** `SoundAnalysis`'s labels over
+      the file, about 40 at 8 bits a second, kept in the map; the voice gate below macOS 27.
+      Needs D's revision bump to share (one re-analysis, not two).
+    - **F. Reading by kind (99v0d).** `TrackReading` from the tags, the character, the deep map
+      and E's labels, one table row a reading. Needs E: only the labels tell the rock songs
+      from the ambient tracks.
+    - **G. The score (99v0e).** `SongPlan` laid out whole from the deep map and F's reading,
+      each section's look from its own stream, reconciled with what is heard. Needs F, and A
+      for a plan arriving mid-song.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The
