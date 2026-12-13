@@ -16,6 +16,16 @@ package struct CameraRig {
     /// The calm camera's turn with a field form's flow (`CameraFraming.turned`).
     var flowTurn = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
     private var overhead = OverheadView()
+    /// The way the last frame looked, which the next turns from by at most `turnCeiling`;
+    /// nil before the first frame and after a test sets the orbit.
+    package var shown: simd_quatf?
+
+    /// The fastest the view turns between two frames that don't cut, in radians a second:
+    /// above the fastest eased tween's peak (`CameraCuts.tweenSeconds`, about 11), so it holds
+    /// back only a fight between parts. The formation's framing turns the camera hardest
+    /// across its taper band (`CameraFraming.singularityBand`): a tween's elevation passing
+    /// through it turned the view by 0.63 rad in one frame.
+    static let turnCeiling: Float = 12
 
     package init() {}
 
@@ -25,12 +35,12 @@ package struct CameraRig {
         /// Whether the orbit turns (`Tune.cameraOrbit`), at what speeds in radians a second.
         package var orbits = true
         package var orbitSpeed: Float = 0
-        package var elevationSpeed: Float = 0
+        var elevationSpeed: Float = 0
         package var shape = LookShape()
         package var organic = ShapeOrganic.Frame.legacy
         package var axis = SIMD3<Float>(0, 1, 0)
         /// The look's distance (`CameraFraming.lookDistance`).
-        package var lookDistance: Float = 3
+        var lookDistance: Float = 3
         /// The move layer: the director's cuts, tweens and pushes.
         package var move = CameraCuts.Frame()
         package var formationPull: Float = 1
@@ -40,7 +50,7 @@ package struct CameraRig {
         /// The form's body as drawn, and a drop's compression and its aim.
         package var body = FormBody.Frame.neutral
         package var compression: Float = 0
-        package var compressionAim = SIMD2<Float>.zero
+        var compressionAim = SIMD2<Float>.zero
         package var fieldOfView: Float = 1
         /// The beat's punch, the share the field of view narrows by.
         package var punch: Float = 0
@@ -57,6 +67,26 @@ package struct CameraRig {
         var lensFrom: Float = 1
 
         package init() {}
+
+        /// The inputs the director's values and the look give for a step of `dt`: the orbit,
+        /// the look's distance, the framing's pull and calm, the move, a drop's compression
+        /// and the field of view. The floor, the body, the punch and the aspect are the
+        /// renderer's.
+        package init(
+            dt: Float, _ t: some TuningReading, orbits: Bool, look: LookFrame,
+            organic: ShapeOrganic.Frame, ambience: Ambience.Frame, direction: Direction?,
+            move: CameraCuts.Frame
+        ) {
+            (self.dt, self.orbits) = (dt, orbits)
+            (orbitSpeed, elevationSpeed) = (t.float(.orbitSpeed), ambience.elevationSpeed)
+            (shape, self.organic, axis) = (look.shape, organic, look.geometry.axis)
+            lookDistance = CameraFraming.lookDistance(t, shape: look.shape, organic: organic)
+            self.move = move
+            (formationPull, calm) = (ambience.formationPull, ambience.calm)
+            compression = direction?.compression ?? 0
+            compressionAim = direction?.compressionAim ?? .zero
+            fieldOfView = t.float(.fieldOfView)
+        }
     }
 
     /// The pose a frame is drawn from, and what the rest of the frame reads of it.
@@ -118,8 +148,8 @@ package struct CameraRig {
             fill: inputs.floor.fill(
                 nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
             compression: inputs.compression)
-        var camera = FlockCamera(
-            orientation: framed.orientation, distance: inputs.eyeDistance ?? floored)
+        let orientation = held(framed.orientation, dt: inputs.dt, cut: move.cut)
+        var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
         (camera.target, camera.roll) = (inputs.target, inputs.roll)
         var depth = floored
         if inputs.target != .zero { depth = simd_length(inputs.target + camera.back * floored) }
@@ -144,5 +174,22 @@ package struct CameraRig {
         guard inputs.lensHold != 0 else { return fieldOfView }
         let held = 2 * atan(tan(fieldOfView / 2) * inputs.lensFrom / max(distance, 1e-3))
         return fieldOfView + (held - fieldOfView) * min(max(inputs.lensHold, 0), 1)
+    }
+
+    /// `target`, turned toward from the last frame's way by at most `turnCeiling` a second,
+    /// the shorter way; a cut takes it whole.
+    private mutating func held(_ target: simd_quatf, dt: Float, cut: Bool) -> simd_quatf {
+        var way = target
+        if let last = shown, !cut {
+            let dot = simd_dot(last.vector, target.vector)
+            let turn = 2 * acos(min(abs(dot), 1))
+            let most = Self.turnCeiling * dt
+            if turn > most {
+                let near = dot < 0 ? simd_quatf(vector: -target.vector) : target
+                way = simd_slerp(last, near, most / turn)
+            }
+        }
+        shown = way
+        return way
     }
 }

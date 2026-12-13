@@ -169,21 +169,12 @@ extension FlockRenderer {
         let takeover = shape.takeover
         cameraFloor.follow(flockReach, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
-        var camera = CameraRig.Inputs()
-        camera.dt = dt
-        camera.orbits = base.isOn(.cameraOrbit)
-        camera.orbitSpeed = t.float(.orbitSpeed)
-        camera.elevationSpeed = ambience.elevationSpeed
-        (camera.shape, camera.organic, camera.axis) = (shape, organic, look.geometry.axis)
-        camera.lookDistance = CameraFraming.lookDistance(t, shape: shape, organic: organic)
-        camera.move = direction?.camera ?? self.cut
-        (camera.formationPull, camera.calm) = (ambience.formationPull, ambience.calm)
+        var camera = CameraRig.Inputs(
+            dt: dt, t, orbits: base.isOn(.cameraOrbit), look: look, organic: organic,
+            ambience: ambience, direction: direction, move: direction?.camera ?? self.cut)
         camera.floor = cameraFloor
         let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
         camera.body = shownBody
-        camera.compression = direction?.compression ?? 0
-        camera.compressionAim = direction?.compressionAim ?? .zero
-        camera.fieldOfView = t.float(.fieldOfView)
         camera.punch = t.float(.cameraPunch) * kick * beat
         camera.eyeDistance = eyeDistance
         camera.aspect = Float(width) / Float(max(height, 1))

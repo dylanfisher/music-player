@@ -93,7 +93,7 @@ package struct Ambience {
         /// smoothly so the camera can speed up and slow down while particles stay slow.
         package var orbitSpeed: Float = 1
         /// Gentle elevation drift speed in radians per second, wandering freely across 360°.
-        package var elevationSpeed: Float = 0
+        var elevationSpeed: Float = 0
         /// What a calm track's own spread and pace add and multiply (ADR 0257).
         package var spread: Float = 0
         package var pace: Float = 1

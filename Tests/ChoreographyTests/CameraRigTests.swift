@@ -68,9 +68,12 @@ import simd
         i.orbitSpeed = 0.2 + 0.1 * sin(x * 0.03)
         i.elevationSpeed = 0.05 * cos(x * 0.02)
         let formations: [Formation] = [.torus, .sheets, .helix, .tunnel, .vortex, .galaxy]
-        let formation = formations[(index / 40) % formations.count]
+        let from = formations[(index / 40) % formations.count]
+        let to = formations[(index / 40 + 1) % formations.count]
+        let share = Float(index % 40) / 40
         var shape = LookShape()
-        shape.framing = formation.cameraFraming
+        shape.framing = from.cameraFraming.mixed(
+            with: to.cameraFraming, share * share * (3 - 2 * share))
         shape.above = max(0, sin(x * 0.011))
         shape.inside = max(0, sin(x * 0.017 + 1))
         shape.push = max(0, cos(x * 0.013))
@@ -118,6 +121,8 @@ import simd
             floor.follow(index < 100 ? nil : 1.1 + 0.2 * sin(Float(index) * 0.01), dt: 1.0 / 60)
             floor.heed(fog: 0.6, calm: 0.3, dt: 1.0 / 60)
             let inputs = Self.inputs(index, floor: floor)
+            // The turn ceiling, new with the rig, is held apart (`theRigsViewMovesOnlyByACut`).
+            rig.shown = nil
             let pose = rig.step(inputs)
             let (matrix, aim, framed, floored) = legacy.step(inputs)
             #expect(pose.viewProjection == matrix, "frame \(index)")
@@ -202,5 +207,62 @@ import simd
         let eye = target + pose.camera.back * pose.floored
         #expect(abs(pose.depth - simd_length(eye)) < 1e-5)
         #expect(abs(pose.depth - pose.floored) > 0.05)
+    }
+}
+
+/// The rig driven by the director: one view, which nothing makes jump but a cut.
+extension DirectorTests {
+    /// The rig's poses over 90 s of hard music with a track change at 30 s and a seek at 60 s,
+    /// and whether each frame cut.
+    static func rigPoses(seed: UInt32, seconds: Double = 90) -> [CameraRig.Pose] {
+        var director = Director(seed: seed)
+        var rig = CameraRig()
+        let base = TuningValues()
+        let dt = Float(1 / fps)
+        var poses: [CameraRig.Pose] = []
+        var (position, seeks) = (0.0, 0)
+        for index in 0..<Int(seconds * fps) {
+            let time = Double(index) / fps
+            if index == Int(30 * fps) { director.startTrack(nil, seed: seed + 1) }
+            if index == Int(60 * fps) { (position, seeks) = (position + 40, seeks + 1) }
+            position += 1 / fps
+            let direction = director.step(
+                features: hard(time), occupancy: nil, dt: dt, base: base, position: position,
+                seeks: seeks)
+            var inputs = CameraRig.Inputs(
+                dt: dt, DirectedTuning(base: base, direction: direction), orbits: true,
+                look: direction.look, organic: direction.shapeOrganic,
+                ambience: direction.ambience, direction: direction, move: direction.camera)
+            inputs.aspect = 16.0 / 10
+            poses.append(rig.step(inputs))
+        }
+        return poses
+    }
+
+    /// Across the shot changes of 90 s of hard music, a track change and a seek, every frame
+    /// but a cut turns the view by under 0.25 rad, moves the eye's distance by under 10% and
+    /// the field of view by under 2%, and shifts the aim by under 0.02 of the frame; the same
+    /// seed gives the same poses, through the track change. The cuts are there, so the run holds shot changes. Without
+    /// the rig's turn ceiling a tween's elevation through the framing's taper band turned
+    /// the view 0.63 rad in a frame at 72 s. Mutation: `CameraRig.held` returns `target`.
+    @Test func theRigsViewMovesOnlyByACut() {
+        let poses = Self.rigPoses(seed: 7)
+        var cuts = 0
+        for (last, pose) in zip(poses, poses.dropFirst()) {
+            if pose.cut {
+                cuts += 1
+                continue
+            }
+            let (a, b) = (last.camera, pose.camera)
+            let turn = acos(min(simd_dot(a.back, b.back), 1))
+            #expect(turn < 0.25, "turned \(turn)")
+            #expect(abs(log(b.distance / a.distance)) < 0.1, "\(a.distance) to \(b.distance)")
+            #expect(abs(log(pose.fieldOfView / last.fieldOfView)) < 0.02)
+            #expect(simd_length(pose.aim - last.aim) < 0.02)
+            if turn >= 0.25 { return }
+        }
+        #expect(cuts > 4, "\(cuts) cuts")
+        let again = Self.rigPoses(seed: 7, seconds: 35)
+        #expect(again.map(\.viewProjection) == poses.prefix(again.count).map(\.viewProjection))
     }
 }

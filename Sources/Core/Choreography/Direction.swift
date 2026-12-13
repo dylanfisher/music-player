@@ -81,7 +81,7 @@ package struct Direction: Equatable {
     /// (`CameraFloor.framed`), and where in the frame it puts the mass, in frame halves across
     /// and up (ADR 0249).
     package var compression: Float = 0
-    package var compressionAim = SIMD2<Float>.zero
+    var compressionAim = SIMD2<Float>.zero
     /// The key, timbre and layers' color (ADR 0258).
     package var color = Colorist.Frame.neutral
     /// A piano's struck notes as glints (ADR 0253): four of x and y, -1 to 1 across and up

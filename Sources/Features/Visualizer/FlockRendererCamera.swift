@@ -35,9 +35,10 @@ extension FlockRenderer {
 }
 
 extension FlockRenderer {
-    /// The orbit's elevation, which a test sets to look at a shape from a set height.
+    /// The orbit's elevation, which a test sets to look at a shape from a set height: the
+    /// view goes there at once.
     var cameraElevation: Float {
         get { rig.orbitElevation }
-        set { rig.orbitElevation = newValue }
+        set { (rig.orbitElevation, rig.shown) = (newValue, nil) }
     }
 }

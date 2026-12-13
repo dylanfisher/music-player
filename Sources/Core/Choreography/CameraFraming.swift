@@ -42,7 +42,7 @@ package struct CameraFraming: Equatable {
     /// distance in `t`, moved into a takeover's field by its Takeover Distance, into the flock
     /// by the inside move and closer by the push, times the shapes' organic treatment's
     /// (ADR 0276).
-    package static func lookDistance(
+    static func lookDistance(
         _ t: some TuningReading, shape: LookShape, organic: ShapeOrganic.Frame
     ) -> Float {
         t.float(.cameraDistance) * (1 + (t.float(.takeoverZoom) - 1) * shape.takeover)
