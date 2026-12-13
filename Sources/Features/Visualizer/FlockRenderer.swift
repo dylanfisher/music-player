@@ -850,6 +850,10 @@ final class FlockRenderer {
             shocks.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 6) }
             comets.withUnsafeBytes { encoder.setBytes($0.baseAddress!, length: $0.count, index: 7) }
             dispatch(encoder, kernel)
+            if FlockOneBodyShaders.relights(steering) {
+                encoder.setComputePipelineState(pipelines.formationLightPipeline)
+                dispatch(encoder, pipelines.formationLightPipeline)
+            }
             encoder.endEncoding()
         }
         seconds += uniforms.motion.x

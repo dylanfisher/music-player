@@ -177,7 +177,8 @@ struct FlockUniforms {
     /// held particle's light depth, 0 for none.
     var shapeLook = SIMD4<Float>(0, 1, 1, 0)
     /// xyz: the way the light that shades a held particle comes from, unit length, off the
-    /// camera's axis; w: unused.
+    /// camera's axis; w: the Formation Light value (ADR 0298), how far the older formations are
+    /// lit by it, 0 for their old light.
     var shapeLight = SIMD4<Float>.zero
     /// The audio-reactive shapes (ADR 0260, wave 2), all 0 while none is up: x the nova's
     /// shell, 0 to 1, y the flows' speed in shape radii a second, z the streams' share of the

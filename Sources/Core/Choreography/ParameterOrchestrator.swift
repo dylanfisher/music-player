@@ -49,6 +49,8 @@ struct ParameterOrchestrator {
         var kickWavePush: Float = 0
         var thumpPush: Float = 0
         var kickSpeedAllowance: Float = 0
+        // The older formations' light (ADR 0298).
+        var formationLight: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -127,6 +129,7 @@ struct ParameterOrchestrator {
                 case .kickWavePush: kickWavePush
                 case .thumpPush: thumpPush
                 case .kickSpeedAllowance: kickSpeedAllowance
+                case .formationLight: formationLight
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -201,6 +204,7 @@ struct ParameterOrchestrator {
                 case .kickWavePush: kickWavePush = newValue
                 case .thumpPush: thumpPush = newValue
                 case .kickSpeedAllowance: kickSpeedAllowance = newValue
+                case .formationLight: formationLight = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -609,6 +613,12 @@ struct ParameterOrchestrator {
         Spec(
             tune: .speedKnee, calmFactor: 0.95...1.1, hardFactor: 0.85...1.05,
             wanderSeconds: 140),
+        // The older formations' light (ADR 0298), last for the same reason: whole on hard
+        // music, where their mixed hues added up to gray, and little on calm music, whose
+        // rings the owner likes as they are. The character sets the range in full.
+        Spec(
+            tune: .formationLight, calmFactor: 0.25...0.5, hardFactor: 1...1.25,
+            wanderSeconds: 150, fullCharacter: true),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

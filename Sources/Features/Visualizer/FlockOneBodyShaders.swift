@@ -291,7 +291,61 @@ enum FlockOneBodyShaders {
             return body;
         }
 
+        // The share of a formation particle's color the Formation Light's tone takes at its
+        // whole (ADR 0298), as `organicLight` toned a held particle; how far off the focus
+        // plane through the flock's center its light halves, in sphere radii; and the density,
+        // against the settling density, past which its light tops out.
+        constant float oneBodyToneShare = 0.65;
+        constant float oneBodyFocus = 1.0;
+        constant float oneBodyLitCrowd = 1.5;
+
+        // A formation particle at `p` lit as the field forms are, by the Formation Light value
+        // `u.shapeLight.w` (ADR 0298): toned warm toward the light and cool away by where it
+        // lies across the flock, so its neighbours share its hue and a dense element keeps it
+        // instead of adding its particles' mixed hues up to gray; dimmed off a focus plane
+        // through the flock's center, so the near and far layers part; and topping out where
+        // it crowds, `crowd` its density against the settling density.
+        static float3 formationLit(float3 light, float3 p, float depth, float crowd,
+                                   constant FlockUniforms &u) {
+            float R = u.bounds.x;
+            float3 view = u.noteShape.xyz;
+            float3 aside = u.shapeLight.xyz - dot(u.shapeLight.xyz, view) * view;
+            float side = dot(p, aside / max(length(aside), 1e-4)) / R;
+            float3 tone = mix(float3(0.25, 0.5, 1.0), float3(1.0, 0.52, 0.2),
+                              smoothstep(-0.7, 0.7, side));
+            float3 luma = float3(0.2126, 0.7152, 0.0722);
+            float3 toned = tone * (dot(light, luma) / dot(tone, luma));
+            float off = (depth - u.viewProjection[3].w) / (oneBodyFocus * R);
+            float soft = 1.0 / (1.0 + off * off);
+            float top = min(1.0, oneBodyLitCrowd / max(crowd, 1e-3));
+            float3 lit = mix(light, toned, oneBodyToneShare) * soft * top;
+            return mix(light, lit, u.shapeLight.w);
+        }
+
+        // The steer kernel's lights, the formations' relit by `formationLit`, in a pass of its
+        // own after the steer, which the renderer runs only with the Formation Light over 0:
+        // in the steer kernel its code moved the compiler's rounding of the sheets' light at
+        // 0. A struck particle's flash keeps its light and takes the tone too.
+        kernel void lightFormations(const device float4 *positions [[buffer(0)]],
+                                    const device float4 *velocities [[buffer(1)]],
+                                    constant FlockUniforms &u [[buffer(2)]],
+                                    device half4 *lights [[buffer(5)]],
+                                    uint id [[thread_position_in_grid]]) {
+            if (id >= uint(u.grid.w)) return;
+            float3 p = positions[id].xyz;
+            float depth = (u.viewProjection * float4(p, 1.0)).w;
+            half4 light = lights[id];
+            float3 lit = formationLit(float3(light.rgb), p, depth, velocities[id].w / u.steer.z, u);
+            lights[id] = half4(half3(lit), light.a);
+        }
+
         """
+
+    /// Whether the steer's lights take the older formations' light (ADR 0298): the Formation
+    /// Light over 0, the formations treated as one body, and one of them in the look.
+    static func relights(_ u: FlockUniforms) -> Bool {
+        u.shapeLight.w > 0 && u.oneBody.x > 0 && u.form != .zero
+    }
 
     /// The terrains' field round their free particles, after `ShapeHold`, which it fills.
     static let around = """

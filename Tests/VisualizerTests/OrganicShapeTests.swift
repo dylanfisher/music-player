@@ -118,6 +118,24 @@ import simd
         #expect(try off.readPositions() == none.readPositions())
     }
 
+    /// The Formation Light (ADR 0298) reaches the formations' lights through the director: on
+    /// hard music, with the director on, the kernel gets the directed value, over 0, and the
+    /// lattice's lights move from a run with the panel's value at 0, whose lane is 0, while
+    /// its particles step bit for bit the same.
+    @Test func theFormationLightReachesTheLights() throws {
+        let on = try Self.heard(.lattice, music: "hard", frames: 240) { _ in }
+        let off = try Self.heard(.lattice, music: "hard", frames: 240) {
+            $0.tuning[.formationLight] = 0
+        }
+        let directed = DirectedTuning(base: on.tuning, direction: on.direction)
+            .float(.formationLight)
+        #expect(directed > 0)
+        #expect(try #require(on.lastStep).shapeLight.w == directed)
+        #expect(try #require(off.lastStep).shapeLight.w == 0)
+        #expect(try on.readPositions() == off.readPositions())
+        #expect(try on.readLights() != off.readLights())
+    }
+
     /// A showing's structure (ADR 0291) reaches the steer kernel past the director's calm
     /// give, and tightens the lattice's lines. With the director on, over calm music, a
     /// structure held at 1 sends the lattice the ambience's structured pull, its give taken

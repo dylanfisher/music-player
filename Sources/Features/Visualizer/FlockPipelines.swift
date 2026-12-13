@@ -29,6 +29,8 @@ final class FlockPipelines: @unchecked Sendable {
     let gradientPipeline: MTLComputePipelineState
     let countPipeline: MTLComputePipelineState
     let seedPipeline: MTLComputePipelineState
+    /// The older formations' light, after the steer (ADR 0298).
+    let formationLightPipeline: MTLComputePipelineState
     let sort: ParticleSort.Pipelines
     let splat: GridSplat.Pipelines
     let swarm: SwarmGrid.Pipelines
@@ -221,6 +223,8 @@ final class FlockPipelines: @unchecked Sendable {
             function: try function("countOccupied"))
         seedPipeline = try device.makeComputePipelineState(
             function: try function("seedParticles"))
+        formationLightPipeline = try device.makeComputePipelineState(
+            function: try function("lightFormations"))
         sort = try ParticleSort.Pipelines(device: device, library: library)
         splat = try GridSplat.Pipelines(device: device, library: library)
         swarm = try SwarmGrid.Pipelines(device: device, library: library)

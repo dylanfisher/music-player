@@ -574,6 +574,11 @@ extension Tune {
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "
                 + "them and loosens the flock's own gathering. 0 leaves them as they were."
+        case .formationLight:
+            "How far the sheets, lattice, rings and columns are lit as the helix and the "
+                + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "
+                + "flock, and topping out where they crowd. The director raises it on hard music, "
+                + "where their mixed hues added up to gray. 0 leaves their light as it was."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

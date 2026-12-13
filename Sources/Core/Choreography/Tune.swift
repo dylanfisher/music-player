@@ -43,7 +43,7 @@ package enum Tune: String, CaseIterable {
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs, trackCast
-    case formationPull, shapeShare, formAndField, calmStructure,
+    case formationPull, shapeShare, formAndField, calmStructure, formationLight,
         jetEntrainment, jetGirth, jetKink, jetBillows,
         terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls
     case selfStir, orbPairing, orbFade,
@@ -404,6 +404,9 @@ package enum Tune: String, CaseIterable {
         // What each showing's drawn structure of a calm lattice and calm columns is
         // multiplied by (ADR 0291).
         case .calmStructure: Self.number("Calm structure", .look, 0...1, 1)
+        // How far the sheets, lattice, rings and columns are lit as the field forms are
+        // (ADR 0298); the director moves it, most on hard music.
+        case .formationLight: Self.number("Formation light", .look, 0...1, 0.8)
         // The share of the particles, by identity, that take a place on a shape (99u).
         case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.

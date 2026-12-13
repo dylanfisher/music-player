@@ -391,7 +391,8 @@ extension FlockRenderer {
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)
-        uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
+        // Its spare lane takes the older formations' light (ADR 0298).
+        uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), t.float(.formationLight))
         uniforms.body = SIMD4(
             FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)
         var parts = shownBody
