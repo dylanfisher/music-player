@@ -1289,6 +1289,38 @@ Next:
       (stutter clears); jumps fire in the frame containing the beat at 60 and 120 fps (fires a
       frame late); each fails under its mutation.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
+    - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
+      band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the
+      same measure off the live path, a voice reading the centre per bin, and pictures. In
+      dependency order:
+      1. **99w2a, the stereo feed off the live path.** `TrackFeatures` feeds a file's first two
+         channels to `LiveAnalyzer.addStereo` (the tap's stereo decimator from 88.2 kHz), so the
+         corpus, its stills and the feature cache read pan, width and onset bias as the live
+         tap does; a mono file stays on `add`. Tests on generated FLAC: a file with the same
+         samples in both channels reads width 0, a tone in one channel reads its side, an
+         anti-phase pair reads wide. Hop time measured before and after.
+      2. **99w2b, the stand-ins that should fail.** The plan's five in `VocalDetectorTests`: a
+         centred sawtooth with 6 Hz vibrato, a tremolo tone, a centred 8 Hz arpeggio, a
+         hard-panned voice, a voice at 110 Hz. Each measured; one the detector gets right is a
+         test, one it gets wrong a known gap in the ADR, never a test of the wrong answer.
+      3. **99w3a, the centre mask or gate.** A weight per bin from how centred the bin is,
+         applied to the mid power the voice cues read, on the two FFTs already taken. Measured
+         on generated signals before choosing: Avendano's level-only index against a mid and
+         side index that also reads phase, and a soft mask against a hard gate per bin. Tests:
+         a centred voice over a wide bed reads as a voice and the bed alone doesn't; a centred
+         voice beside a hard-panned instrument with vibrato; mono is unchanged.
+      4. **99w4a, the stereo visuals as forces and directed values.** New file
+         `StereoVisuals` (Choreography): width loosens the spread, eased; each orb group drifts
+         toward its band group's pan along the camera's right; a one-sided onset puts the
+         kick's shock on its side. Each a panel value the director scales (Tune, TuneHelp,
+         panel, ADR 0267 rows), weight 0 the old picture exactly (rule 2). One wiring test, one
+         round of stills of a generated stereo track into `.build/item16/`.
+      - **Left for later builders:** 99w2c, the owner's measurement tool (a `vocal` corpus mode
+        over hand-marked sung spans, after a 0.8 s median: frames right, precision, recall,
+        false alarms); 99w3b, the gate by `SoundAnalysis`'s labels or Music Understanding's
+        vocals, which waits on 99w2c's figure and on the labels stored in the map (another
+        branch); the slow-on, gap-holding confidence and pitch from the salience on the centred
+        signal; 99w4b, the voice figure, after the gate.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
     - **Implementation plan** (2026-12-12, ADR 0295). Four slices, each a failing test on a
