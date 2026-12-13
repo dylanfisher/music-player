@@ -880,7 +880,10 @@ Next:
    speed is retuned and the base Top Speed stays 0.45. `aCalmTrackMovesSlowerAndAHardOneDoesnt`
    reads the top speed times the force scale. Still short: the cymatics plate seen from its
    framing camera is filled 0.89 against 0.9 (0.91 off), and the flock's range of speeds over
-   the top is no wider than the hard clamp's (95th percentile 2.06 on, 2.17 off, on Breathe).
+   the top is no wider than the hard clamp's (95th percentile 2.06 on, 2.17 off, on Breathe);
+   the circling noise disorders the flock less (order 0.865 against 0.778 at most) and the
+   slime gathers it a little less (0.707 against 0.699), both failing their tests. The slow
+   trails, the haze's wind and the banks read the top speed times the force scale.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
    An audit found four more places where the picture changes in one frame. One commit each, each

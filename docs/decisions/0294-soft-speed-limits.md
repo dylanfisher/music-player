@@ -131,8 +131,21 @@ cymatics plate filled 0.89 against its 0.9 floor (0.91 off): a finding, not re-b
 
 `aCalmTrackMovesSlowerAndAHardOneDoesnt` read the director's top speed, which with soft limits
 on keeps a third of calm's cut; it now reads the top speed times the force scale, where the
-rest goes. Off, the force scale is 1 and its figures are the old ones. No seed-pinned share
-test moved, and no exact-match test depended on the hard clamp being the default.
+rest goes. Off, the force scale is 1 and its figures are the old ones. The ambience read the
+director's top speed too, so the slow trails (which come in under a speed), the haze's wind
+and the banks' slide now read the top speed times the force scale, the flock's pace: with the
+ceiling alone, the ambient signal's trail reached 0.26 against the 0.3 that
+`aHardSignalGetsNoTrailAndACalmOneDoes` asks. No seed-pinned share test moved. Three GPU
+tests held a flock's speed with the hard clamp as the default (`theKickSpeedAllowanceAt0KeepsTheHardClamp`, and
+`onlySlowChosenParticlesLeaveATrail` and `aLiftedEndSpeedLetsAFastFlockLeaveATrail` through
+their helper); they set soft limits off, so each says what it said.
+
+Two claims fail with soft limits on, findings left as they are: hard music's circling noise
+disorders the flock less (`aCirclingNoiseDisordersTheFlockWithoutSpreadingIt`: order 0.865
+against none's 0.978, the bound 0.2 below it), and the slime gathers it a little less
+(`theSlimeGathersTheFlockIntoVeins`: 0.707 against 0.95 × 0.736 = 0.699). Under the hard
+clamp a flock at its top speed turned the whole of such a push into a turn; under the soft
+limits its part along the velocity changes the speed instead.
 
 ## Consequences
 
