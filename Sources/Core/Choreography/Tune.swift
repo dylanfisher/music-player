@@ -27,7 +27,7 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance
-    case snareTwist, snareTwistPush, snareSpeedAllowance
+    case snareTwist, snareTwistPush, snareSpeedAllowance, buildRise
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -282,6 +282,9 @@ package enum Tune: String, CaseIterable {
         case .snareTwist: Self.number("Snare twist", .events, 0...1, 0.8)
         case .snareTwistPush: Self.number("Snare twist push", .events, 0...4, 1, "×")
         case .snareSpeedAllowance: Self.number("Snare speed allowance", .events, 0...1, 1)
+        // Over a build the flock gathers to its center and winds about the line of sight,
+        // faster toward the drop, and is let go at it (ADR 0325); 0 does neither, as before.
+        case .buildRise: Self.number("Build rise", .events, 0...1, 1)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.

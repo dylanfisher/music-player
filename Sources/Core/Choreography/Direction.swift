@@ -110,6 +110,8 @@ package struct Direction: Equatable {
     /// The size of a snare's sweep to start this frame, signed by the way it goes, 0 for none
     /// (ADR 0296).
     package var snareTwist: Float = 0
+    /// How far into its rise a build has the flock, 0 to 1, times Build Rise (ADR 0325).
+    package var rise: Float = 0
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
     /// shockwave's front is its shock, nor on a morph's, whose form the scatter would throw
     /// apart (`DropMove`).

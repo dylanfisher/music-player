@@ -634,6 +634,66 @@ import simd
             "shoved \(shoved) of \(shift), \(movedItsWay) its way, out \(out)")
     }
 
+    /// A build's rise (ADR 0325) reaches the steer pass through the director, from a map whose
+    /// drop at 20 s it prepares for: half a second before the drop, the stored flock is drawn
+    /// in toward its center against the same run with Build Rise 0, whose lane is 0 and which
+    /// the kernel skips. Fails if the renderer leaves `pulse` at 0 or the kernel skips
+    /// `risePull`.
+    @Test func aBuildsRiseGathersTheStoredFlock() throws {
+        let duration = 30.0
+        let drop = 20.0
+        let frames = (0..<SongMap.frameCount(durationSeconds: duration)).map {
+            let x: Float = Double($0) / SongMap.framesPerSecond < drop ? 0.8 : 0.95
+            return SongMap.Frame(intensity: x, level: 0.9, low: 0.75, onsetRate: 10)
+        }
+        let beat = 0.5
+        let map = SongMap(
+            durationSeconds: duration, frames: frames,
+            beats: BeatGrid(
+                firstSeconds: 0, beatSeconds: beat, count: Int(duration / beat), confidence: 0.8),
+            sections: [
+                SongSection(
+                    startSeconds: 0, endSeconds: drop, kind: .main, intensity: 0.8, rise: 0.5),
+                SongSection(
+                    startSeconds: drop, endSeconds: duration, kind: .drop, intensity: 0.95,
+                    rise: 0.5,
+                    dropRank: 1),
+            ],
+            character: SongCharacter(calm: 0.1, hardness: 0.9, drops: 1, pace: 0.7))
+        let beatFrames = Int(beat / Double(Self.step))
+        func run(_ strength: Double) throws -> (rise: Float, radius: Float, step: FlockUniforms) {
+            let made = try renderer()
+            made.tuning[.director] = 1
+            made.tuning[.buildRise] = strength
+            made.useMap(map)
+            var rise: Float = 0
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<Int((drop - 0.5) / Double(Self.step)) {
+                made.songPosition = SongPosition(
+                    seconds: Double(frame) * Double(Self.step), seeks: 0)
+                let kick = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
+                var bands = SIMD16<Float>(repeating: 0.5)
+                for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
+                made.encodeStep(
+                    features: LiveFeatures(
+                        bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true),
+                    dt: Self.step, on: commands)
+                rise = made.direction?.rise ?? 0
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let radius = mean(try positions(made).map { simd_length($0) })
+            return (rise, radius, try #require(made.lastStep))
+        }
+        let risen = try run(1)
+        let still = try run(0)
+        #expect(still.rise == 0 && still.step.pulse == .zero)
+        #expect(risen.rise > 0.3 && risen.step.pulse.y > 0, "rise \(risen.rise)")
+        #expect(
+            risen.radius < 0.9 * still.radius,
+            "mean radius \(risen.radius) against \(still.radius) with Build Rise 0")
+    }
+
     @Test func theDirectorRunsOnlyWhileItsOn() throws {
         let renderer = try renderer()
         try step(renderer, 2)

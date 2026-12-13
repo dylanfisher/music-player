@@ -59,6 +59,7 @@ package struct Director {
     /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
     var heardKick = HeardKick()
     var heardSnare = HeardSnare()
+    var rise = Eased(0)
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -976,6 +977,7 @@ package struct Director {
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
         stepDrumWaves(
             &direction, kickFires: kickFires, features: features, beat: beat, dt: dt, base: base)
+        stepRise(&direction, base: base, dt: dt, beat: beat)
         return direction
     }
 }

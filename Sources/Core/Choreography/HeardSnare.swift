@@ -34,9 +34,7 @@ extension Director {
         _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
         dt: Float, base: TuningValues
     ) {
-        let giveWay = max(
-            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
-            dropMoves.closing)
+        let giveWay = heldShare(direction)
         let calmed =
             direction.burst > 0 || direction.comet > 0
             || sinceBurst < CameraCuts.afterBurstBeats * beat
@@ -47,5 +45,13 @@ extension Director {
         let snareSize = KickWave.size(
             strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
         direction.snareTwist = sense.map { calmed ? 0 : $0 * snareSize } ?? 0
+    }
+
+    /// The share of the flock a takeover, a macro-event, a field or a drop's move holds, which
+    /// the beat's forces give way to.
+    func heldShare(_ direction: Direction) -> Float {
+        max(
+            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
+            dropMoves.closing)
     }
 }

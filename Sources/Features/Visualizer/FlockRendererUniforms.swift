@@ -314,6 +314,8 @@ extension FlockRenderer {
         uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
         (uniforms.snare, uniforms.snareTravel, uniforms.snareShove) = snareSweep.uniform(
             tuning: t, camera: pose.camera)
+        let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
+        uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =

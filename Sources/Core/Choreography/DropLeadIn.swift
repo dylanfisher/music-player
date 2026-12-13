@@ -113,9 +113,6 @@ extension Director {
     ) {
         let target = plan.flatMap { plan in position.map { DropLeadIn.target(at: $0, plan: plan) } }
         leadIn.step(target ?? (0, 0), dt: dt, beat: beat)
-        let giveWay = max(
-            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
-            dropMoves.closing)
-        leadIn.apply(to: &direction, giveWay: giveWay)
+        leadIn.apply(to: &direction, giveWay: heldShare(direction))
     }
 }

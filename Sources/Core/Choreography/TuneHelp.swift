@@ -452,6 +452,10 @@ extension Tune {
         case .snareSpeedAllowance:
             "How much of the speed the snare's sweep adds may pass the top speed while it "
                 + "shoves. 0 keeps the top speed; 1 lets all of it through."
+        case .buildRise:
+            "Over a build toward a drop, the flock draws in to its center and winds faster and "
+                + "faster about the line of sight, and at the drop it is let go. Only where the "
+                + "music is not calm. 0 leaves a build as it was."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

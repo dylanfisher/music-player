@@ -23,6 +23,10 @@ import Testing
 ///   pushes at 0 (ADR 0292) or for a snare Snare Twist 0 (ADR 0296), and off, in
 ///   `<id>-<kind>-strip.png` and `<id>-strip/`; with `VISUALIZER_HIT_SECONDS=<n>`, the first n
 ///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
+/// - With `VISUALIZER_HIT_SPAN=<id>`: 12 frames spread evenly from `VISUALIZER_HIT_AT` to
+///   `VISUALIZER_HIT_TO` seconds, or with neither over the strongest build's rise (ADR 0325)
+///   and a second past its peak, every lever at its default and then with the
+///   `VISUALIZER_HIT_LEVER` value at 0, in `<id>-span.png`, `<id>-span/` and `<id>-span.txt`.
 /// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
 /// `VISUALIZER_HIT_PARTICLES` the flock's size, `VISUALIZER_HIT_FORMATION` a `Formation` the
 /// panel holds, and `VISUALIZER_HIT_LEVERS` the levers measured alone, by name.
@@ -108,10 +112,12 @@ struct HitStills {
     /// the frames `strip` names read back.
     static func run(
         _ features: [LiveFeatures], map: SongMap?, track: VisualizedTrack, seed: UInt32,
-        on: [Tune], pushes: Bool = true, strip: ClosedRange<Int>? = nil, drawsAll: Bool = true
+        on: [Tune], pushes: Bool = true, zeroed: [Tune] = [], strip: [Int]? = nil,
+        drawsAll: Bool = true
     ) throws -> (motion: MotionCurve, strip: [(Int, [Float])], fired: Fired) {
         let render = try CorpusRender(particles: particles, track: track, seed: seed, map: map)
         configure(&render.renderer.tuning, on: on)
+        for tune in zeroed { render.renderer.tuning[tune] = 0 }
         if !pushes {
             (render.renderer.tuning[.kickWavePush], render.renderer.tuning[.thumpPush]) = (0, 0)
         }
@@ -124,7 +130,7 @@ struct HitStills {
         var frames: [(Int, [Float])] = []
         var fired = Fired()
         var lastPulse: Float = 0
-        let last = strip.map { min($0.upperBound, features.count) }
+        let last = strip.map { min(($0.max() ?? 0) + 1, features.count) }
         _ = try render.run(
             features: features, framesPerSecond: fps, last: drawsAll ? nil : last,
             draws: { frame in drawsAll || (strip?.contains(frame) ?? false) },
@@ -132,6 +138,7 @@ struct HitStills {
             onGrid: { curve.add($0.grid) },
             onHeld: { frame, _ in frames.append((frame, try render.pixels())) },
             onStep: { frame, _ in
+                fired.rises.append(render.renderer.direction?.rise ?? 0)
                 guard let direction = render.renderer.direction else { return }
                 let seconds = Double(frame) / fps
                 if direction.kickWave > 0 { fired.waves.append(seconds) }
@@ -154,6 +161,8 @@ struct HitStills {
         /// The sizes the waves and the sweeps started at, the sweeps' unsigned.
         var waveSizes: [Float] = []
         var twistSizes: [Float] = []
+        /// Each frame's rise (ADR 0325).
+        var rises: [Float] = []
 
         /// How many of `times` from `after` land from 10 ms before to 50 ms after a kick, one
         /// of `offBeat`, a snare or a hat, and how many on none.
@@ -316,7 +325,7 @@ struct HitStills {
             let stripped = runs.prefix(3).contains { $0.0 == name }
             let result = try Self.run(
                 features, map: cache.map, track: track, seed: 7, on: on,
-                strip: stripped ? strip : nil)
+                strip: stripped ? Array(strip) : nil)
             let motion = result.motion.motion
             let seconds = Date().timeIntervalSince(started)
             lines.append(
@@ -416,7 +425,7 @@ struct HitStills {
             let started = Date()
             let result = try Self.run(
                 features, map: loaded.cache.map, track: loaded.identity, seed: loaded.seed, on: on,
-                pushes: pushes, strip: strip, drawsAll: tableSeconds != nil)
+                pushes: pushes, strip: Array(strip), drawsAll: tableSeconds != nil)
             sheet += try Self.rows(
                 result.strip, hit: hit, name: name,
                 folder: out.appendingPathComponent("\(id)-strip", isDirectory: true))
@@ -458,6 +467,79 @@ struct HitStills {
                         "%@ %@ at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), on with %@ (middle two), off (bottom two)",
                     id, kind.rawValue, hit, kind == .snare ? "Snare Twist 0" : "no kick push")),
             to: out.appendingPathComponent("\(id)-\(kind.rawValue)-strip.png", isDirectory: false))
+    }
+}
+
+extension HitStills {
+    /// A corpus track's span: 12 frames spread from `VISUALIZER_HIT_AT` to `VISUALIZER_HIT_TO`,
+    /// or with neither from the start of the strongest build's rise to a second past its peak,
+    /// with every lever at its default and with `VISUALIZER_HIT_LEVER` at 0, and the rise at
+    /// each frame.
+    @Test func stripASpan() throws {
+        guard let id = Self.environment["VISUALIZER_HIT_SPAN"] else { return }
+        let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let track = try #require(try CorpusManifest.load().tracks([id]).first)
+        let loaded = try CorpusRenderTests.load(track, hash: try FeatureCache.sourceHash())
+        let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
+        let lever = try #require(
+            Tune(rawValue: Self.environment["VISUALIZER_HIT_LEVER"] ?? "buildRise"))
+        func run(zeroed: [Tune], strip: [Int]?) throws -> (strip: [(Int, [Float])], fired: Fired) {
+            let result = try Self.run(
+                features, map: loaded.cache.map, track: loaded.identity, seed: loaded.seed,
+                on: Self.allTunes, zeroed: zeroed, strip: strip, drawsAll: false)
+            return (result.strip, result.fired)
+        }
+        let span: ClosedRange<Int>
+        var curve = ""
+        if let at = Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init),
+            let to = Self.environment["VISUALIZER_HIT_TO"].flatMap(Double.init)
+        {
+            span = Int(at * Self.fps)...Int(to * Self.fps)
+        } else {
+            // A first run, drawing nothing, finds the build: the frame its rise peaks, and the
+            // last before it with no rise.
+            let rises = try run(zeroed: [], strip: [features.count - 1]).fired.rises
+            let peak = try #require(rises.indices.max { rises[$0] < rises[$1] })
+            #expect(rises[peak] > 0, "no build rises in \(id)")
+            let start = rises[..<peak].lastIndex { $0 <= 0.01 } ?? 0
+            span = start...min(peak + Int(Self.fps), features.count - 1)
+            curve = "\nthe rise, every quarter second it is over 0.01:\n"
+            for frame in stride(from: 0, to: rises.count, by: Int(Self.fps / 4))
+            where rises[frame] > 0.01 {
+                curve += String(format: "  %.2f s  %.3f\n", Double(frame) / Self.fps, rises[frame])
+            }
+        }
+        let frames = (0..<Self.stripFrames).map {
+            span.lowerBound + (span.upperBound - span.lowerBound) * $0 / (Self.stripFrames - 1)
+        }
+        var sheet: [[DropStills.Still]] = []
+        var text =
+            "\(id), \(Self.particles) particles, frames \(span), \(lever.rawValue) at 0 below\n"
+        for (name, zeroed) in [("on", [Tune]()), ("\(lever.rawValue) 0", [lever])] {
+            let result = try run(zeroed: zeroed, strip: frames)
+            sheet += try Self.rows(
+                result.strip, hit: Double(span.lowerBound) / Self.fps, name: name,
+                folder: out.appendingPathComponent("\(id)-span", isDirectory: true))
+            text += "\n\(name), the rise at each frame:\n"
+            for frame in frames where result.fired.rises.indices.contains(frame) {
+                text += String(
+                    format: "  %.2f s  %.3f\n", Double(frame) / Self.fps, result.fired.rises[frame])
+            }
+        }
+        text += curve
+        try text.write(
+            to: out.appendingPathComponent("\(id)-span.txt"), atomically: true, encoding: .utf8)
+        print(text)
+        try StillImage.writePNG(
+            try DropStills().sheet(
+                sheet,
+                title: String(
+                    format:
+                        "%@ from %.2f to %.2f s, 12 frames spread evenly (ms from the first): every lever at its default (top two rows), %@ at 0 (bottom two)",
+                    id, Double(span.lowerBound) / Self.fps, Double(span.upperBound) / Self.fps,
+                    lever.rawValue)),
+            to: out.appendingPathComponent("\(id)-span.png", isDirectory: false))
     }
 }
 

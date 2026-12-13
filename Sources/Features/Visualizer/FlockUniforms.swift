@@ -291,4 +291,7 @@ struct FlockUniforms {
     /// xyz: the way the snare's sweep shoves, the camera's up signed by the sweep's way; w:
     /// unused.
     var snareShove = SIMD4<Float>.zero
+    /// The flock's whole-body pulse: x the build's pull toward the center and y its turn about
+    /// the line of sight (ADR 0325, `BuildRise`), 0 for none; zw unused.
+    var pulse = SIMD4<Float>.zero
 }
