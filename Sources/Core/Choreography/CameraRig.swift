@@ -47,6 +47,14 @@ package struct CameraRig {
         /// A test's eye distance, which replaces the floored one.
         package var eyeDistance: Float?
         package var aspect: Float = 16.0 / 9
+        /// The pose's own values, each 0 by default: the point looked at, off the flock's
+        /// center; the roll about the line of sight; and the lens hold, 0 to 1, the share of
+        /// the way the field of view follows the distance so what the target's distance was
+        /// at `lensFrom` keeps its size on screen as the eye moves.
+        var target = SIMD3<Float>.zero
+        var roll: Float = 0
+        var lensHold: Float = 0
+        var lensFrom: Float = 1
 
         package init() {}
     }
@@ -63,6 +71,9 @@ package struct CameraRig {
         /// light and the depth cue read.
         package var framedDistance: Float
         package var floored: Float
+        /// The floored eye's distance from the flock's center, which the light and the depth
+        /// cue's range read: `floored` while the camera looks at the center.
+        package var depth: Float
         /// Whether the move jumped this frame, after which trails start over.
         package var cut: Bool
         /// The camera's matrix, without the aim.
@@ -107,9 +118,13 @@ package struct CameraRig {
             fill: inputs.floor.fill(
                 nearer: body.nearer, calm: inputs.calm, hardness: body.hardness),
             compression: inputs.compression)
-        let camera = FlockCamera(
+        var camera = FlockCamera(
             orientation: framed.orientation, distance: inputs.eyeDistance ?? floored)
-        let fieldOfView = inputs.fieldOfView * (1 - inputs.punch)
+        (camera.target, camera.roll) = (inputs.target, inputs.roll)
+        var depth = floored
+        if inputs.target != .zero { depth = simd_length(inputs.target + camera.back * floored) }
+        let fieldOfView =
+            Self.held(inputs.fieldOfView, at: camera.distance, inputs: inputs) * (1 - inputs.punch)
         // The frame shifts by the body's aim as far as the camera is outside the flock, so a
         // view from inside isn't pushed sideways by the drift; a lead voice's aim turns a view
         // from inside by part of it (`FormBody.insideLook`).
@@ -118,7 +133,16 @@ package struct CameraRig {
             camera: camera, fieldOfView: fieldOfView,
             aim: body.aim * aimed + inputs.compressionAim, outside: outside,
             framedDistance: framed.distance,
-            floored: floored, cut: move.cut,
+            floored: floored, depth: depth, cut: move.cut,
             viewProjection: camera.viewProjection(fieldOfView: fieldOfView, aspect: inputs.aspect))
+    }
+
+    /// `fieldOfView`, moved `lensHold` of the way to the one that shows what it showed at
+    /// `lensFrom` the same size at `distance`: the vertical half angle's tangent scales by
+    /// `lensFrom / distance`.
+    static func held(_ fieldOfView: Float, at distance: Float, inputs: Inputs) -> Float {
+        guard inputs.lensHold != 0 else { return fieldOfView }
+        let held = 2 * atan(tan(fieldOfView / 2) * inputs.lensFrom / max(distance, 1e-3))
+        return fieldOfView + (held - fieldOfView) * min(max(inputs.lensHold, 0), 1)
     }
 }

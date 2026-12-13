@@ -251,12 +251,12 @@ extension FlockRenderer {
                             t.float(.beatPulse) * kick * look.strobe,
                             most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
-                    * CameraFloor.light(look: pose.framedDistance, floored: pose.floored)
+                    * CameraFloor.light(look: pose.framedDistance, floored: pose.depth)
                     * organic.nearLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, pose.floored - Self.sphereRadius,
-                pose.floored + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, pose.depth - Self.sphereRadius,
+                pose.depth + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),

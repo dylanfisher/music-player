@@ -126,4 +126,81 @@ import simd
             if pose.viewProjection != matrix { return }
         }
     }
+
+    /// Where `point` falls on the screen, in frame halves.
+    static func projected(_ point: SIMD3<Float>, _ pose: CameraRig.Pose) -> SIMD2<Float> {
+        let clip = pose.viewProjection * SIMD4(point, 1)
+        return SIMD2(clip.x, clip.y) / clip.w
+    }
+
+    /// A pose of the default inputs with `change` made, the floor not yet counting.
+    static func pose(_ change: (inout CameraRig.Inputs) -> Void) -> CameraRig.Pose {
+        var inputs = CameraRig.Inputs()
+        inputs.move = CameraCuts.Frame(angle: 0.7, elevation: 0.4)
+        change(&inputs)
+        var rig = CameraRig()
+        return rig.step(inputs)
+    }
+
+    /// A look-at point off the center comes to the frame's center, and the eye keeps its
+    /// way and distance from it. Mutation: the view matrix's eye drops `target`.
+    @Test func theCameraLooksAtItsTarget() {
+        let target = SIMD3<Float>(0.4, -0.2, 0.3)
+        let pose = Self.pose { $0.target = target }
+        let centered = Self.pose { _ in }
+        #expect(simd_length(Self.projected(target, pose)) < 1e-5)
+        #expect(simd_length(Self.projected(.zero, pose)) > 0.1)
+        #expect(simd_length(Self.projected(.zero, centered)) < 1e-5)
+        #expect(
+            simd_length(pose.camera.eye - target - pose.camera.back * pose.camera.distance) < 1e-5)
+    }
+
+    /// A roll turns the picture about its center by the roll's angle, the other way, and
+    /// keeps the basis right-handed. Mutation: `up` drops its `sin(roll)` term.
+    @Test func aRollTurnsThePicture() {
+        let roll: Float = 0.5
+        let level = Self.pose { _ in }
+        let rolled = Self.pose { $0.roll = roll }
+        let camera = rolled.camera
+        #expect(abs(simd_dot(camera.up, level.camera.up) - cos(roll)) < 1e-5)
+        #expect(simd_length(simd_cross(camera.right, camera.up) - camera.back) < 1e-5)
+        // A point above the center, on the level picture's vertical, turns clockwise by the
+        // roll on screen.
+        let point = 0.3 * level.camera.up
+        let a = Self.projected(point, level)
+        let b = Self.projected(point, rolled)
+        let turn = atan2(b.y, b.x * 16 / 9) - atan2(a.y, a.x * 16 / 9)
+        #expect(abs(turn + roll) < 1e-4, "\(turn)")
+        #expect(
+            abs(simd_length(SIMD2(b.x * 16 / 9, b.y)) - simd_length(SIMD2(a.x * 16 / 9, a.y)))
+                < 1e-5)
+    }
+
+    /// With the lens held, a small subject at the target keeps its size on screen as the eye
+    /// moves from 1.5 to 3; without it, it halves. Mutation: `held` ignores `lensHold`.
+    @Test func aLensHoldKeepsTheSubjectsSize() {
+        func size(_ distance: Float, hold: Float) -> Float {
+            let pose = Self.pose {
+                ($0.eyeDistance, $0.lensHold, $0.lensFrom) = (distance, hold, 1.5)
+                $0.fieldOfView = 0.9
+            }
+            return Self.projected(0.1 * pose.camera.up, pose).y
+        }
+        let near = size(1.5, hold: 1)
+        #expect(abs(size(3, hold: 1) / near - 1) < 0.01)
+        #expect(abs(size(3, hold: 0) / size(1.5, hold: 0) - 0.5) < 0.01)
+    }
+
+    /// The depth cue's range and the light read the eye's distance from the flock's center:
+    /// the floored distance while the camera looks at the center, and more with the eye moved
+    /// along with a target off it. Mutation: `depth` stays `floored`.
+    @Test func theDepthFollowsTheEye() {
+        let centered = Self.pose { _ in }
+        #expect(centered.depth == centered.floored)
+        let target = SIMD3<Float>(0.5, 0, 0)
+        let pose = Self.pose { $0.target = target }
+        let eye = target + pose.camera.back * pose.floored
+        #expect(abs(pose.depth - simd_length(eye)) < 1e-5)
+        #expect(abs(pose.depth - pose.floored) > 0.05)
+    }
 }

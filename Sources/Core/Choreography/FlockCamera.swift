@@ -9,6 +9,11 @@ package struct FlockCamera: Equatable {
 
     package var orientation: simd_quatf
     package var distance: Float
+    /// The point the camera looks at, the flock's center by default (ADR 0315).
+    var target = SIMD3<Float>.zero
+    /// The camera's turn about its line of sight, in radians, counterclockwise as seen from
+    /// the eye: the picture turns the other way.
+    var roll: Float = 0
 
     /// Camera at `azimuth` (yaw around world Y) and `elevation` (pitch around the camera's
     /// local X, positive rising over the top pole and continuing through ±π underneath).
@@ -29,17 +34,26 @@ package struct FlockCamera: Equatable {
     }
 
     /// Orthonormal camera basis in world space; `back` points from the center toward the eye.
-    package var right: SIMD3<Float> { orientation.act(SIMD3(1, 0, 0)) }
-    package var up: SIMD3<Float> { orientation.act(SIMD3(0, 1, 0)) }
+    /// The roll turns `right` and `up` about `back`; at 0 they are the orientation's own.
+    package var right: SIMD3<Float> {
+        let right = orientation.act(SIMD3(1, 0, 0))
+        guard roll != 0 else { return right }
+        return cos(roll) * right + sin(roll) * orientation.act(SIMD3(0, 1, 0))
+    }
+    package var up: SIMD3<Float> {
+        let up = orientation.act(SIMD3(0, 1, 0))
+        guard roll != 0 else { return up }
+        return cos(roll) * up - sin(roll) * orientation.act(SIMD3(1, 0, 0))
+    }
     package var back: SIMD3<Float> { orientation.act(SIMD3(0, 0, 1)) }
-    var eye: SIMD3<Float> { back * distance }
+    var eye: SIMD3<Float> { target == .zero ? back * distance : target + back * distance }
 
-    /// View matrix looking from `eye` at the origin using the carried basis.
+    /// View matrix looking from `eye` at `target` using the carried basis.
     var viewMatrix: simd_float4x4 {
         let r = right
         let u = up
         let b = back
-        let e = b * distance
+        let e = eye
         return simd_float4x4(
             SIMD4(r.x, u.x, b.x, 0), SIMD4(r.y, u.y, b.y, 0), SIMD4(r.z, u.z, b.z, 0),
             SIMD4(-simd_dot(r, e), -simd_dot(u, e), -simd_dot(b, e), 1))
