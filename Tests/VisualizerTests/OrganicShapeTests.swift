@@ -188,6 +188,20 @@ import simd
         #expect(try #require(on.lastStep).body.x != off.lastStep?.body.x)
     }
 
+    /// The figure in the frame (ADR 0331) reads a field form where it stands, of its own
+    /// radius, not the flock's ball: the helix on hard music, with the director on, is in the
+    /// frame and measured off the flock's center by its stand.
+    @Test func theFigureInTheFrameIsTheForm() throws {
+        let made = try Self.heard(.helix, music: "hard", frames: 120) { _ in }
+        let step = try #require(made.lastStep)
+        let seen = FigureInFrame(step: step)
+        let ball = FigureInFrame(
+            center: .zero, radius: step.reach.x, viewProjection: step.viewProjection)
+        #expect(step.organicA.x > 0)
+        #expect(seen.inside > 0)
+        #expect(seen != ball)
+    }
+
     /// A showing's structure (ADR 0291) reaches the steer kernel past the director's calm
     /// give, and tightens the lattice's lines. With the director on, over calm music, a
     /// structure held at 1 sends the lattice the ambience's structured pull, its give taken

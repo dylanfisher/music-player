@@ -65,4 +65,29 @@ import simd
             previous = now
         }
     }
+
+    /// The figure in the frame (rule 16, ADR 0331): a figure ahead of the camera at the
+    /// center is whole and centered, one standing past the frame's side is mostly out of it
+    /// and off center, one behind the camera isn't in it at all, and nearer it spans more.
+    @Test func aFigureIsReadInTheFrameAsSeen() throws {
+        let fieldOfView: Float = 0.8
+        let aspect: Float = 16.0 / 9
+        func seen(_ center: SIMD3<Float>, radius: Float = 1, distance: Float = 4) -> FigureInFrame {
+            let camera = FlockCamera(azimuth: 0.4, elevation: 0.3, distance: distance)
+            let matrix = camera.viewProjection(fieldOfView: fieldOfView, aspect: aspect)
+            let world = camera.right * center.x + camera.up * center.y + camera.back * center.z
+            return FigureInFrame(center: world, radius: radius, viewProjection: matrix)
+        }
+        let whole = seen(.zero)
+        #expect(whole.inside == 1)
+        #expect(try #require(whole.offset) < 1e-4)
+        #expect(whole.span > 0.5 && whole.span < 1, "spans \(whole.span)")
+        let aside = seen(SIMD3(3.2, 0, 0))
+        #expect(aside.inside < 0.5, "inside \(aside.inside)")
+        #expect(try #require(aside.offset) > 1)
+        let behind = seen(SIMD3(0, 0, 8), radius: 0.5)
+        #expect(behind.inside == 0)
+        #expect(behind.offset == nil)
+        #expect(seen(.zero, distance: 3).span > seen(.zero, distance: 6).span)
+    }
 }

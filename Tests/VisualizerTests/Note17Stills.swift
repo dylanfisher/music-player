@@ -28,8 +28,9 @@ import simd
 /// `VISUALIZER_NOTE17_BEFORE` naming earlier runs' folders (comma-separated), `sheet.png` puts
 /// each of their frames, labelled by folder, beside this run's. `stats.tsv` gets a line a frame: its fog figure, its white, luma
 /// white, lit and washed-out shares as `FrameGrid` counts them, and the light ceiling's
-/// exposure.
-/// A knot's or a strip's frame prints what it shows of the figure (`framed`).
+/// exposure. `figure.tsv` gets the figure in the frame (`FigureInFrame`): the share of its
+/// outline inside, the frame's height it spans and its middle's distance from the frame's,
+/// and for a knot or a strip what the frame shows of its drawn figure (`framed`).
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -259,10 +260,14 @@ struct Note17Stills {
                     shares.lumaWhite, shares.lit, shares.pastel,
                     render.renderer.ceilingFrame.picture)
                 try Self.append(line, to: folder.appendingPathComponent("stats.tsv"))
-                if let step = render.renderer.lastStep, let seen = Self.framed(step, pixels) {
-                    print(
-                        "NOTE17 FRAME \(shot.name) \(seconds) s view"
-                            + " \(render.renderer.director.shapes.organic.view) \(seen)")
+                if let step = render.renderer.lastStep {
+                    let seen = FigureInFrame(step: step)
+                    try Self.append(
+                        String(
+                            format: "%@\t%.2f\t%.2f\t%@\t%@\n", name, seen.inside, seen.span,
+                            seen.offset.map { String(format: "%.2f", $0) } ?? "behind",
+                            Self.framed(step, pixels) ?? "-"),
+                        to: folder.appendingPathComponent("figure.tsv"))
                 }
             },
             onStep: { frame, _ in
