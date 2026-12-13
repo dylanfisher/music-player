@@ -38,8 +38,8 @@ import Testing
     }
 
     /// A gap shorter than a second keeps the figure; a longer silence turns it off and its
-    /// weight eases out to exactly 0, so the steer pass skips it again. Fails if the off hold
-    /// is left out (`offSeconds` made 0) or the weight never snaps to 0 (`gone` made 0).
+    /// weight eases out to exactly 0, so the steer pass skips it again. Fails if the weight
+    /// never snaps to 0 (the snap under `gone` dropped).
     @Test func theFigureHoldsThroughAGapAndGoesWhenTheVoiceDoes() {
         var figure = VoiceFigure()
         Self.run(&figure, Self.sung(0.9), seconds: 3)

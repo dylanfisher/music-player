@@ -1853,8 +1853,11 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
          track listed with no span is all instrumental, so the false-alarm figure can be read
          on 07, 15 and 19 before any marks. The scoring is unit-tested on a generated
          timeline. Waits on the owner: the sung spans of the voiced tracks.
-      8. **99w3b, the gate (not built).** It waits on `SongMap.sounds`, the stored labels,
-         from another branch, and on 99w2c's figure. ADR 0324 records what waits and on what.
+      8. **99w3b, the gate (built, ADR 0324), once item 14 landed `SongMap.sounds`.** Where the
+         map names its sounds, a second with no voice label of `SoundLabels.voice` at
+         `heardScore` is heard as no voice; with no names, the detector alone. A logic test
+         through the director. Music Understanding's vocals on macOS 27 wait on their being
+         stored in the map.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
     - **Implementation plan** (2026-12-12, ADR 0295). Four slices, each a failing test on a
