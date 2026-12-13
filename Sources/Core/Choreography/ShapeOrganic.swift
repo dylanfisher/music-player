@@ -62,6 +62,13 @@ package struct ShapeOrganic {
             }
         }
 
+        /// The camera's distance from a figure read whole (`ShapeKind.organicWhole`), in its
+        /// radii, on any music: its loops, at most `ShapeProportions.reach` out and their
+        /// flesh round them, fill about three quarters of the frame's height at the default
+        /// field of view, so the whole knot or strip is in the frame, near enough that its near
+        /// and far loops part in depth (ADR 0302).
+        static let wholeRadii: Float = 1.9
+
         /// `radii` with the music `calm` of the way to calm, 0 to 1: inside and among the
         /// strands only as calm comes in. On music that isn't calm they stand at the view along
         /// the form, since from inside most of the form is behind and beside the camera and
@@ -77,9 +84,11 @@ package struct ShapeOrganic {
         /// from inside, among its strands or crossing the frame more often than whole; a
         /// field, from inside or as it was. A terrain is never seen down its axis, where it is
         /// a flat map, and a jet is now and then seen end-on, its disc swirling round the core
-        /// (ADR 0287).
+        /// (ADR 0287). A figure read whole, the torus knot or the Möbius strip, is seen from
+        /// outside at `wholeRadii` (ADR 0302).
         static func odds(_ character: Character, kind: ShapeKind) -> [(View, Float)] {
             switch kind {
+            case _ where kind.organicWhole: [(.oblique, 1)]
             case .waveTerrain, .landscape: [(.oblique, 0.2), (.crossing, 0.35), (.inside, 0.45)]
             case .fountain: [(.oblique, 0.25), (.crossing, 0.3), (.along, 0.15), (.inside, 0.3)]
             default:
@@ -105,6 +114,31 @@ package struct ShapeOrganic {
         min(max((outsideRadii - radii) / (outsideRadii - View.among.radii), 0), 1)
     }
     static let outsideRadii: Float = 1.7
+
+    /// How far a figure read whole stands off the center, as a share of the drawn off-center:
+    /// enough that it isn't pinned to the frame's middle, little enough that the camera at
+    /// `View.wholeRadii` keeps all of it in the frame (ADR 0302).
+    static let wholeStand: Float = 0.3
+    /// The cover of a figure read whole: an object's drawn and moved coverage, 0.45 to 0.85,
+    /// carried onto 0.92 to 1, where the cover's waves dim stretches of the figure but leave
+    /// none. A stretch the cover leaves is let go and dark, which suits a helix seen in part;
+    /// a knot or a strip with stretches gone is no longer the figure, and its loose particles
+    /// spread as fur where its loops were (ADR 0302).
+    static func wholeCover(_ coverage: Float) -> Float {
+        let object = range(.coverage, .object)
+        let share = (coverage - object.lowerBound) / (object.upperBound - object.lowerBound)
+        return wholeCovers.lowerBound
+            + min(max(share, 0), 1) * (wholeCovers.upperBound - wholeCovers.lowerBound)
+    }
+    static let wholeCovers: ClosedRange<Float> = 0.92...1
+    /// What a figure read whole's thickness is multiplied by: at the object's 0.8 a stretch
+    /// billows to four times the mean and thins to a quarter, and a billowed loop spreads to a
+    /// dim haze the figure is lost in; at half, under twice (ADR 0302).
+    static let wholeThickness: Float = 0.5
+
+    /// A figure read whole's size, in shape radii: with `ShapeProportions.reach` and its
+    /// stand, its flesh stays inside the flock's ball.
+    static let wholeSize: Float = 1.5
 
     /// How long the calm share the camera's journey follows takes to ease to the music's.
     static let calmSeconds: Float = 8
@@ -414,6 +448,9 @@ package struct ShapeOrganic {
                 depth.lowerBound + (depth.upperBound - depth.lowerBound) * random.next(),
                 12 + 28 * random.next(), 2 * .pi * random.next())
         }
+        // A figure read whole fills the flock's ball, so the ball's free flock doesn't show
+        // round it as a shell.
+        if kind.organicWhole { drawn[Knob.size.rawValue] = Self.wholeSize }
         // Crossing the frame is the largest and farthest off-center an object stands.
         if view == .crossing {
             drawn[Knob.size.rawValue] = Self.range(.size, character).upperBound
@@ -505,8 +542,12 @@ package struct ShapeOrganic {
         // A field form's camera: the view's distance in its radii, and on calm music the
         // journey through it, turning with its flow.
         let calmAim = min(max((moment.calm - 0.4) / 0.4, 0), 1)
-        let viewRadii = view.radii(calm: calmness)
-        let radiiAim = viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness
+        // A figure read whole keeps its distance: the journey would take the camera into it.
+        let whole = kind.organicWhole
+        let viewRadii = whole ? View.wholeRadii : view.radii(calm: calmness)
+        let radiiAim =
+            whole
+            ? viewRadii : viewRadii + (journey.radii(at: journeySeconds) - viewRadii) * calmness
         journeySeconds += dt * calmness
         calmness += (calmAim - calmness) * SongCues.share(dt, Self.calmSeconds)
         formRadii += (radiiAim - formRadii) * SongCues.share(dt, Self.viewSeconds)
@@ -516,7 +557,7 @@ package struct ShapeOrganic {
         turn += (turnAim - turn) * SongCues.share(dt, Self.turnSeconds)
         // A new showing stands elsewhere: the form moves there as the camera turns, not in a
         // frame.
-        let stood = away * value(.offCenter)
+        let stood = away * value(.offCenter) * (kind.organicWhole ? Self.wholeStand : 1)
         stand = started ? stand + (stood - stand) * SongCues.share(dt, Self.viewSeconds) : stood
         guard amount > 0 else { return .legacy }
         // Only a form framed as a field form grows and stands off center, past the frame's
@@ -527,7 +568,11 @@ package struct ShapeOrganic {
                 amount * value(.prominence), value(.tightShare), value(.looseness),
                 value(.tendril)),
             b: SIMD4(value(.pullContrast), value(.bassPull), value(.warpDepth), value(.warpScale)),
-            c: SIMD4(value(.coverage), value(.lean), value(.thickness), value(.shed) * shed),
+            c: SIMD4(
+                kind.organicWhole ? Self.wholeCover(value(.coverage)) : value(.coverage),
+                value(.lean),
+                value(.thickness) * (kind.organicWhole ? Self.wholeThickness : 1),
+                value(.shed) * shed),
             d: SIMD4(flowSign * value(.flow), Float(travel), Float(warp), 0),
             e: SIMD4(
                 value(.focus), value(.dimming),
@@ -616,6 +661,16 @@ extension ShapeKind {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
             .landscape:
             true
+        default: false
+        }
+    }
+
+    /// Whether the treatment frames this field form whole, from outside, near the center
+    /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing or the
+    /// strip's one twist, and reads as neither from inside or in part.
+    var organicWhole: Bool {
+        switch self {
+        case .torusKnot, .mobius: true
         default: false
         }
     }

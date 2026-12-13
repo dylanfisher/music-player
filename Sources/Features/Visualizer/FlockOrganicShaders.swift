@@ -32,6 +32,9 @@ enum FlockOrganicShaders {
 
     static let source = """
         constant bool organicFields[\(ShapeKind.allCases.count)] = { \(fieldTable) };
+        // How far the knot's tube and the strip's edge reach from the axis, in shape radii
+        // (`ShapeProportions.reach`, ADR 0302).
+        constant float organicWholeReach = \(ShapeProportions.reach);
         // What the free flock's light is multiplied by with a shape fully present, so the form
         // has black around it instead of grain; and with the camera inside the form or close,
         // where the flock round the camera is the frame's depth and the form isn't an object
@@ -132,12 +135,13 @@ enum FlockOrganicShaders {
         // round the axis at `q`'s angle about it, each moved by two Gauss-Newton steps along
         // the curve, the nearest kept. Its core and tube are the old ones times the showing's
         // proportions, `u.shapeForm`; the tube stays inside the core, so the knot never
-        // crosses its axis.
+        // crosses its axis, and within `organicWholeReach` of the axis, so the framing holds it.
         static float3 organicKnot(float variant, float3 q, float R, constant FlockUniforms &u,
                                   thread float3 &tangent) {
             float2 knot = shapeKnots[clamp(int(variant + 0.5), 0, 4)];
             float core = 0.5 * R * (1.0 + u.shapeForm.x);
-            float tube = min(0.22 * R * (1.0 + u.shapeForm.y), 0.85 * core);
+            float tube = min(0.22 * R * (1.0 + u.shapeForm.y),
+                             min(0.85 * core, organicWholeReach * R - core));
             float spin = u.shapeParams.w;
             float angle = atan2(q.z, q.y) - spin;
             float best = 1e9;
@@ -166,13 +170,15 @@ enum FlockOrganicShaders {
         // about the axis, then across the strip, which turns half a turn about the circle in
         // one turn about the axis, clamped to its half width; the strip's places turn so with
         // the spin. Its ring and width are the old ones times the showing's proportions,
-        // `u.shapeForm`. The guide's direction is round the axis.
+        // `u.shapeForm`, its edge within `organicWholeReach`. The guide's direction is round
+        // the axis.
         static float3 organicMobius(float3 q, float R, constant FlockUniforms &u,
                                     thread float3 &tangent) {
             float angle = atan2(q.z, q.y);
             float2 round = float2(cos(angle), sin(angle));
             float ring = 0.55 * R * (1.0 + u.shapeForm.x);
-            float edge = min(0.2 * R * (1.0 + u.shapeForm.y), 0.9 * ring);
+            float edge = min(0.2 * R * (1.0 + u.shapeForm.y),
+                             min(0.9 * ring, organicWholeReach * R - ring));
             float twist = 0.5 * angle;
             float3 across = float3(sin(twist), cos(twist) * round.x, cos(twist) * round.y);
             float3 center = float3(0.0, ring * round.x, ring * round.y);

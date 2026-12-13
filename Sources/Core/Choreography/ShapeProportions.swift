@@ -7,7 +7,7 @@ import simd
 /// hard music, a looser hold, and the ring wanders slowly. Every value eases, so nothing snaps.
 /// The organic treatment owns one and puts what it shows in its frame
 /// (`ShapeOrganic.Frame.form`), as offsets from the old constants, so all 0 is the old shape.
-struct ShapeProportions {
+package struct ShapeProportions {
     /// A showing's values, each over the old constant.
     struct Draw: Equatable {
         /// The core's radius: the torus knot's torus, the strip's center circle.
@@ -28,6 +28,11 @@ struct ShapeProportions {
     static func girths(_ kind: ShapeKind) -> ClosedRange<Float> {
         kind == .mobius ? 0.7...1.8 : 0.7...1.5
     }
+    /// The farthest the knot's tube or the strip's edge reaches from the axis, in the shape's
+    /// radii, whatever the draw and the music: the tube and the width give way past it, so
+    /// the figure the camera frames whole (`ShapeOrganic.View.wholeRadii`) never outgrows the
+    /// frame or the flock's ball. The old proportions reach 0.72 and 0.75.
+    package static let reach: Float = 0.85
     /// The most the bass's breath and the hard music's opening add to the girth, as shares.
     static let breath: Float = 0.3
     static let opening: Float = 0.35

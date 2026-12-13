@@ -757,6 +757,20 @@ Next:
        issue stays: `ShapeLegibilityTests` measures the strip untreated, by its places.
        `hardTechnoStaysTightWithoutCollapsing` with the strip held: occupancy 0.138, order
        under the field form 0.86.
+     - Result, fix round for the knot and the strip (ADR 0302's fix round, 0304): both showings
+       had drawn the inside view, the camera 0.86 to 1.3 radii from the figure's middle, and
+       the cover (under 0.5 at 30 s) and thickness (0.79) let stretches of it go. Now figures
+       read whole: outside at 1.9 radii on any music, no calm journey, near the center at
+       size 1.5, tube and width within 0.85 of the radius, cover 0.92 to 1, thickness halved.
+       Stills in `.build/item4/fix/` (`sheet.png`: before, round 1, fix). Every frame holds
+       the whole figure (framed 1.00, camera 1.66 to 1.96 radii from it). The light on the
+       figure, `inside`: knot 0.71, 0.38, 0.62, 0.63; strip 0.42, 0.33, 0.49, 0.70 (calm 12
+       and 30 s, hard 12 and 30 s). Read: knot calm 30 s and hard 30 s show the loops as warm
+       and cool tubes in depth; knot calm 12 s and hard 12 s show the loops small inside a
+       fur ball; strip hard 12 s and 30 s show the strip and its twist; strip calm 12 s is a
+       small fold in fur, and calm 30 s is still a seam and a haze. On hard music at 30 s the
+       frame's lit share is about 40 to 50% of the 12 s frame (knot 0.100 against 0.257,
+       strip 0.149 against 0.304), not a tenth.
 5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
    alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of

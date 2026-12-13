@@ -86,6 +86,39 @@ import simd
         #expect(abs(loud.high - ShapeOrganic.View.oblique.radii) < 0.01, "\(loud)")
     }
 
+    /// A torus knot or a Möbius strip is framed whole on any music and any seed (ADR 0302):
+    /// from 10 s to 60 s into a showing, calm or loud, the camera, after the floor, stands at
+    /// `View.wholeRadii` of the form's radii from the flock's center, never on the calm
+    /// journey into it; the form stands under a third of the object's farthest off-center;
+    /// and its cover stays at 0.92 or more, so no stretch of it is let go. Fails if the
+    /// journey or another view reaches the figure, or the cover is the object's own.
+    @Test(arguments: [Formation.torusKnot, .mobius])
+    func aFigureReadWholeIsFramedWhole(_ formation: Formation) {
+        var (nearest, farthest, stand, cover) = (Float.infinity, Float(0), Float(0), Float(1))
+        for seed in UInt32(1)...6 {
+            for calm in [Float(0), 1] {
+                var organic = ShapeOrganic(seed: seed)
+                organic.draw(for: formation)
+                for index in 0..<(60 * 30) {
+                    let frame = organic.advance(
+                        ShapeOrganic.Moment(dt: 1 / 30, intensity: 1 - calm, calm: calm),
+                        formation: formation)
+                    guard index >= 10 * 30 else { continue }
+                    let radii = Self.distance(frame) / frame.formRadius(sphereRadius: 1)
+                    nearest = min(nearest, radii)
+                    farthest = max(farthest, radii)
+                    let f = frame.f
+                    stand = max(stand, simd_length(SIMD3(f.x, f.y, f.z)))
+                    cover = min(cover, frame.c.x)
+                }
+            }
+        }
+        let whole = ShapeOrganic.View.wholeRadii
+        #expect(nearest > whole - 0.01 && farthest < whole + 0.01, "\(nearest) to \(farthest)")
+        #expect(stand <= 0.5 / 3 + 1e-4, "stands \(stand) radii off the center")
+        #expect(cover >= 0.92 - 1e-4, "cover \(cover)")
+    }
+
     /// The field forms the calm journey is checked on, and the seeds.
     static let journeyForms: [Formation] = [.helix, .galaxy, .sphere, .torus]
     static let journeySeeds = UInt32(1)...8

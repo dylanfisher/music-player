@@ -26,6 +26,14 @@ the half width 0.7 to 1.8, wider than the knot's tube may go, so a showing can d
 enough to shade near and far. The width breathes with the bass and opens with the intensity on
 hard music, as the knot's tube does; the half width stays under 0.9 of the ring.
 
+**Framed whole and held whole** (ADR 0302's fix round): the strip is a figure read whole, as
+the knot is. Its first stills drew the inside view on both tracks, so a fold of it filled the
+frame, and its cover and thickness wandered until the strip was a seam and a haze. The camera
+now stands outside at 1.9 of the form's radii on any music, the strip near the center at size
+1.5, its edge within 0.85 of the shape's radius from the axis (the widest draw with the music's
+opening reached 1.25, out of the frame and the flock's ball), its cover carried onto 0.92 to 1
+and its thickness halved.
+
 **The half-twist stays one.** A whole count of half-twists is what makes the strip; an odd count
 above one is another surface, and between counts there is none.
 
