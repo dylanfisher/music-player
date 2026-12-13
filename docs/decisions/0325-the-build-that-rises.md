@@ -33,6 +33,20 @@ drop's burst. One lane at the end of `FlockUniforms`, `pulse` (x the pull, y the
 for the pulse's breath, ADR 0327); the view's way is `noteShape`, which the steer pass already
 reads. At Build Rise 0, or with no build, the lane is 0 and the steer pass skips it.
 
+**The release** (round 2, `BuildRelease`, into `Direction.release`): in the first round the
+drop's frames matched with Build Rise on and off, so the tension had no release of its own. A
+drop's burst now starts a throw out from the flock's center with the rise at the burst's frame,
+so a build that gathered the flock further throws it harder. It comes in over the tenth of a
+beat the rise lets go over, so the pull hands over to the throw, and eases out by 2 beats
+(rule 4). It is the drop's own event (rule 8): it starts on the burst's frame and never on its
+own, and none on a drop whose burst starts no shock (a shockwave's front or a morph's form,
+which a throw would break). It gives way to a shape or a field holding the flock but not to a
+macro-event: most drop moves hold the flock with one from the hit (on the test's map its weight
+is 1 half a second after it), and giving way to it cut the throw to nothing within a beat. In
+the steer pass (lane `release`) it is an acceleration out from the center, `throwing` 10 units
+a second squared at 1, and adds up to `throwSpeed` 1.5 units a second past the top speed, so the
+gathered flock flies out across the sphere within a beat.
+
 The director's own build terms (gather, slow, dim) and the lead-in's stay: the rise is on top
 of them, and Build Rise 0 is the old picture exactly.
 
@@ -41,8 +55,9 @@ of them, and Build Rise 0 is the old picture exactly.
 | value | range | default | driven by |
 |---|---|---|---|
 | Build Rise | 0–1 | 1 | the build, times one less the calm, given way, as above |
+| Build Release | 0–2 | 1 | the rise at a drop's burst, eased out over 2 beats, as above |
 
-The pull and the turn are constants in `BuildRise`: the rise directs both.
+The pull, the turn and the throw are constants in `BuildRise`: the rise directs them.
 
 ## Consequences
 

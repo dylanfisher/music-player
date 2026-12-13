@@ -117,6 +117,9 @@ package struct Direction: Equatable {
     package var breath = SIMD3<Float>.zero
     /// How far into its rise a build has the flock, 0 to 1, times Build Rise (ADR 0325).
     package var rise: Float = 0
+    /// The build's release at a drop, 0 to 1, times Build Release: the rise it had reached,
+    /// eased out over two beats (ADR 0325).
+    package var release: Float = 0
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
     /// shockwave's front is its shock, nor on a morph's, whose form the scatter would throw
     /// apart (`DropMove`).

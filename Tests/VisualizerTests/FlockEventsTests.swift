@@ -634,64 +634,111 @@ import simd
             "shoved \(shoved) of \(shift), \(movedItsWay) its way, out \(out)")
     }
 
+    /// A map whose drop at `buildDrop` s, after a main section, the director prepares for
+    /// with a build, beats of 0.5 s.
+    static let buildDrop = 20.0
+    static let buildMap: SongMap = {
+        let duration = 30.0
+        let frames = (0..<SongMap.frameCount(durationSeconds: duration)).map {
+            let x: Float = Double($0) / SongMap.framesPerSecond < buildDrop ? 0.8 : 0.95
+            return SongMap.Frame(intensity: x, level: 0.9, low: 0.75, onsetRate: 10)
+        }
+        let beat = 0.5
+        return SongMap(
+            durationSeconds: duration, frames: frames,
+            beats: BeatGrid(
+                firstSeconds: 0, beatSeconds: beat, count: Int(duration / beat), confidence: 0.8),
+            sections: [
+                SongSection(
+                    startSeconds: 0, endSeconds: buildDrop, kind: .main, intensity: 0.8,
+                    rise: 0.5),
+                SongSection(
+                    startSeconds: buildDrop, endSeconds: duration, kind: .drop, intensity: 0.95,
+                    rise: 0.5,
+                    dropRank: 1),
+            ],
+            character: SongCharacter(calm: 0.1, hardness: 0.9, drops: 1, pace: 0.7))
+    }()
+
+    /// What a run over `buildMap` with a low pulse on each beat gives up to `seconds`: the last
+    /// rise, the frames the first burst and the first release came on, the largest release,
+    /// the stored flock's mean distance from the center and the last step's uniforms.
+    struct BuildRun {
+        var rise: Float
+        var burstFrame: Int?
+        var releaseFrame: Int?
+        var release: Float
+        var radius: Float
+        var step: FlockUniforms
+    }
+
+    func runBuild(rise strength: Double, release: Double = 1, until seconds: Double) throws
+        -> BuildRun
+    {
+        let beatFrames = Int(0.5 / Double(Self.step))
+        let made = try renderer()
+        made.tuning[.director] = 1
+        made.tuning[.buildRise] = strength
+        made.tuning[.buildRelease] = release
+        made.useMap(Self.buildMap)
+        var (rise, most): (Float, Float) = (0, 0)
+        var (burstFrame, releaseFrame): (Int?, Int?) = (nil, nil)
+        let commands = try #require(made.makeCommandBuffer())
+        for frame in 0..<Int(seconds / Double(Self.step)) {
+            made.songPosition = SongPosition(seconds: Double(frame) * Double(Self.step), seeks: 0)
+            let kick = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.5)
+            for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
+            made.encodeStep(
+                features: LiveFeatures(
+                    bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true),
+                dt: Self.step, on: commands)
+            let direction = try #require(made.direction)
+            rise = direction.rise
+            if burstFrame == nil, direction.burst > 0 { burstFrame = frame }
+            if releaseFrame == nil, direction.release > 0 { releaseFrame = frame }
+            most = max(most, direction.release)
+        }
+        commands.commit()
+        commands.waitUntilCompleted()
+        return BuildRun(
+            rise: rise, burstFrame: burstFrame, releaseFrame: releaseFrame, release: most,
+            radius: mean(try positions(made).map { simd_length($0) }),
+            step: try #require(made.lastStep))
+    }
+
     /// A build's rise (ADR 0325) reaches the steer pass through the director, from a map whose
     /// drop at 20 s it prepares for: half a second before the drop, the stored flock is drawn
     /// in toward its center against the same run with Build Rise 0, whose lanes are 0 and which
     /// the kernel skips. Fails if the renderer leaves `pulse` at 0 or the kernel skips
     /// `risePull`.
     @Test func aBuildsRiseGathersTheStoredFlock() throws {
-        let duration = 30.0
-        let drop = 20.0
-        let frames = (0..<SongMap.frameCount(durationSeconds: duration)).map {
-            let x: Float = Double($0) / SongMap.framesPerSecond < drop ? 0.8 : 0.95
-            return SongMap.Frame(intensity: x, level: 0.9, low: 0.75, onsetRate: 10)
-        }
-        let beat = 0.5
-        let map = SongMap(
-            durationSeconds: duration, frames: frames,
-            beats: BeatGrid(
-                firstSeconds: 0, beatSeconds: beat, count: Int(duration / beat), confidence: 0.8),
-            sections: [
-                SongSection(
-                    startSeconds: 0, endSeconds: drop, kind: .main, intensity: 0.8, rise: 0.5),
-                SongSection(
-                    startSeconds: drop, endSeconds: duration, kind: .drop, intensity: 0.95,
-                    rise: 0.5,
-                    dropRank: 1),
-            ],
-            character: SongCharacter(calm: 0.1, hardness: 0.9, drops: 1, pace: 0.7))
-        let beatFrames = Int(beat / Double(Self.step))
-        func run(_ strength: Double) throws -> (rise: Float, radius: Float, step: FlockUniforms) {
-            let made = try renderer()
-            made.tuning[.director] = 1
-            made.tuning[.buildRise] = strength
-            made.useMap(map)
-            var rise: Float = 0
-            let commands = try #require(made.makeCommandBuffer())
-            for frame in 0..<Int((drop - 0.5) / Double(Self.step)) {
-                made.songPosition = SongPosition(
-                    seconds: Double(frame) * Double(Self.step), seeks: 0)
-                let kick = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
-                var bands = SIMD16<Float>(repeating: 0.5)
-                for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
-                made.encodeStep(
-                    features: LiveFeatures(
-                        bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true),
-                    dt: Self.step, on: commands)
-                rise = made.direction?.rise ?? 0
-            }
-            commands.commit()
-            commands.waitUntilCompleted()
-            let radius = mean(try positions(made).map { simd_length($0) })
-            return (rise, radius, try #require(made.lastStep))
-        }
-        let risen = try run(1)
-        let still = try run(0)
+        let risen = try runBuild(rise: 1, until: Self.buildDrop - 0.5)
+        let still = try runBuild(rise: 0, until: Self.buildDrop - 0.5)
         #expect(still.rise == 0 && still.step.pulse.x == 0 && still.step.pulse.y == 0)
         #expect(risen.rise > 0.3 && risen.step.pulse.y > 0, "rise \(risen.rise)")
         #expect(
             risen.radius < 0.9 * still.radius,
             "mean radius \(risen.radius) against \(still.radius) with Build Rise 0")
+    }
+
+    /// The drop throws out what the build gathered (ADR 0325): the release starts on the
+    /// drop's burst frame, as large as the rise was, and a beat after the drop the stored
+    /// flock is further out than in the same run with Build Release 0, whose lane is 0. Fails
+    /// if the renderer leaves `release` at 0 (mean radii equal) or the director starts the
+    /// release on a frame of its own.
+    @Test func aDropThrowsOutWhatTheBuildGathered() throws {
+        let after = Self.buildDrop + 0.5
+        let thrown = try runBuild(rise: 1, until: after)
+        let held = try runBuild(rise: 1, release: 0, until: after)
+        let burst = try #require(thrown.burstFrame, "no burst at the drop")
+        #expect(
+            thrown.releaseFrame == burst, "released on \(String(describing: thrown.releaseFrame))")
+        #expect(thrown.release > 0.3 && thrown.step.release.x > 0, "release \(thrown.release)")
+        #expect(held.release == 0 && held.step.release == .zero)
+        #expect(
+            thrown.radius > 1.1 * held.radius,
+            "mean radius \(thrown.radius) against \(held.radius) with Build Release 0")
     }
 
     /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:

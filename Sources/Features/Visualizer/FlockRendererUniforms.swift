@@ -320,6 +320,7 @@ extension FlockRenderer {
         let breath = pulseBreath.uniform(breath: direction?.breath ?? .zero, dt: dt)
         uniforms.pulse = SIMD4(rise.x, rise.y, breath.x, breath.y)
         uniforms.hat = hatSparkle.uniform(dt: dt)
+        uniforms.release = BuildRise.release(direction?.release ?? 0)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =

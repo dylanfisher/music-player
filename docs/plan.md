@@ -1283,6 +1283,24 @@ apart: the breath does not read on stills there. On the generated bar kicks are 
 off. Wiring test `thePulsesBreathSwingsTheStoredFlock` (mutation: the renderer's `pulse` z and
 w at 0; it fails). Stills in `.build/item10-rest/breath/`. Open: a depth that reads without
 thinning a calm flock's lit share, and why 02's clock locks so late.
+
+   Round 2 of slices 3 and 5, implementation plan (ADRs 0325 and 0327):
+   - **The release:** a drop's burst starts `BuildRelease` with the rise at its frame, a throw
+     out from the gathered center that comes in over the tenth of a beat the rise lets go over
+     and eases out by 2 beats, times Build Release (new, 0 to 2, default 1). The drop's own
+     event (rule 8): none on a drop whose burst starts no shock, given way to a shape, a
+     macro-event or a field. Lane `release`; wiring test against Build Release 0, and the
+     release starts on the burst's frame.
+   - **A climb that reads:** the rise follows the square root of the build, so a third of the
+     way in it is over half its end; and the point it gathers to climbs along the camera's up
+     with it, so the body rises in the frame bar by bar, a force toward a moving center (lane
+     `lift`). The release throws from that center.
+   - **A breath that reads:** the scale swing goes. Once a beat a soft front travels out from
+     the center through the body, reaching its edge a little before the beat: what it passes
+     glows and is pulled a little toward it, so light and density breathe along it and the
+     mean radius stays. Lane `breath`; `theLitShareHoldsOnACalmSignal` alone at the default.
+   - Stills in `.build/item10-rest/round2/`: 06's span 178 to 195 s and two frames past the
+     drop, a second hard track's build, and the breath on 03 against Pulse Breath 0.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

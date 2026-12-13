@@ -456,6 +456,10 @@ extension Tune {
             "Over a build toward a drop, the flock draws in to its center and winds faster and "
                 + "faster about the line of sight, and at the drop it is let go. Only where the "
                 + "music is not calm. 0 leaves a build as it was."
+        case .buildRelease:
+            "At the drop after a build, the flock the build drew in is thrown outward, harder "
+                + "the further the build had drawn it in, and settles over two beats. 0 throws "
+                + "none."
         case .hatSparkle:
             "On each hat the drums tracker hears, a scattered share of the flock jumps a little "
                 + "way, each particle its own way, and back, lit as it goes. Larger on hard "

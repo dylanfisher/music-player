@@ -3,9 +3,10 @@ import Choreography
 /// The build's rise as `FlockUniforms.pulse` holds it (ADR 0325, rule 17): over a build the
 /// flock is pulled toward its center, in proportion to each particle's distance, and wound
 /// about the line of sight, both growing with the rise, so the body draws in and turns faster
-/// toward the drop. At the drop the rise falls to 0 and the flock's own forces spread it out
-/// again. Against the kick's wave and the snare's sweep, which pass in a fraction of a second,
-/// it acts over the build's bars.
+/// toward the drop. At the drop the rise falls to 0 and the release throws the flock out from
+/// the center, as hard as the rise had gathered it, easing out over two beats. Against the
+/// kick's wave and the snare's sweep, which pass in a fraction of a second, it acts over the
+/// build's bars.
 enum BuildRise {
     /// The pull toward the center at a rise of 1, in its distances a second squared.
     static let gather: Float = 24
@@ -16,6 +17,18 @@ enum BuildRise {
     /// The lanes for `rise` (`Direction.rise`): x the pull, y the turn, 0 for none.
     static func uniform(rise: Float) -> SIMD2<Float> {
         SIMD2(gather, swirl) * max(rise, 0)
+    }
+
+    /// The release's throw out from the center at a release of 1, in units a second squared,
+    /// and the speed it may add past the top speed, in units a second: against a top speed of
+    /// 0.45, a gathered flock flies out across the sphere within a beat.
+    static let throwing: Float = 10
+    static let throwSpeed: Float = 1.5
+
+    /// The lane for `release` (`Direction.release`): x the throw, y the speed past the top.
+    static func release(_ release: Float) -> SIMD4<Float> {
+        let size = max(release, 0)
+        return SIMD4(throwing * size, throwSpeed * size, 0, 0)
     }
 
     static let source = """

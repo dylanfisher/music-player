@@ -61,6 +61,7 @@ package struct Director {
     var heardSnare = HeardSnare()
     var heardHat = HeardHat()
     var rise = Eased(0)
+    var release = BuildRelease()
     var breathing = Eased(0)
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
@@ -465,7 +466,10 @@ package struct Director {
             let size = planned.map { $0.size * (dropLed ? Self.dropLedBurst : 1) } ?? 1
             direction.burst =
                 orchestratedNow.directorBurst * (reason == .drop ? 1 + heavy : 1) * size
-            if reason == .drop { dropKick = heavy * min(size, 1) }
+            if reason == .drop {
+                dropKick = heavy * min(size, 1)
+                release.start(gathered: rise.value)
+            }
             sinceBurst = 0
             event = .burst(reason)
             note(
