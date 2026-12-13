@@ -1,4 +1,5 @@
 import Analysis
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 /// What the music does to the audio-reactive shapes (ADR 0260, wave 2): cymatics' mode, the
 /// terrains' bands and low band, the flows' speed, the nova's timer, the streams' share and
 /// the sub-flocks.
-@Suite struct ShapeMusicTests {
+@Suite(.largeStack) struct ShapeMusicTests {
     static let dt: Float = 1.0 / 60
 
     /// `formation` held, stepped `frames` frames of `moment` as `configure` changes it by

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -359,7 +360,7 @@ import Testing
     }
 }
 
-@Suite struct AudioShapingTests {
+@Suite(.largeStack) struct AudioShapingTests {
     static let loud = LiveFeatures(
         bands: SIMD16(repeating: 0.8), level: 0.8, onsets: SIMD3(1, 0, 0), isTapped: true)
 

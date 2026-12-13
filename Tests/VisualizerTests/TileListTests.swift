@@ -1,4 +1,5 @@
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 @testable import Visualizer
 
 /// The lines drawn in tiles, when their lists are too short for a frame (ADR 0251).
-@Suite(.serialized) struct TileListTests {
+@Suite(.serialized, .largeStack) struct TileListTests {
     static let width = 1280
     static let height = 720
 

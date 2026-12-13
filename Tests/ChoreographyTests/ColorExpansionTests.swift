@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 
 /// The color expansion (ADR 0258): the key and chord hue, timbre warmth, element layers,
 /// trails that cool, and what the shaders do with heat, depth and density.
-@Suite struct ColorExpansionTests {
+@Suite(.largeStack) struct ColorExpansionTests {
     static let step: Float = 1.0 / 20
 
     static func features(

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 /// The audio-reactive shapes on the GPU (ADR 0260, wave 2): each takes the particles its Shape
 /// Share holds to its figure or along its flow from noise, and a change of cymatics' mode or
 /// of the attractor's type moves the flock without a jump.
-@Suite(.serialized) struct FlockMusicShapeTests {
+@Suite(.serialized, .largeStack) struct FlockMusicShapeTests {
     static let shapes: [Formation] = [
         .cymatics, .waveTerrain, .landscape, .attractor, .nova, .fountain, .subFlocks,
     ]

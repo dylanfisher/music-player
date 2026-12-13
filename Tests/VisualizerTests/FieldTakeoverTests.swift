@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 @testable import Visualizer
 
 /// The field takeovers of medium and fast music and their beat-locked excitement (ADR 0257).
-@Suite struct FieldTakeoverTests {
+@Suite(.largeStack) struct FieldTakeoverTests {
     /// A core is brighter at the top of a field takeover's pulse and as it was at its rest.
     @Test func theCoresPulse() {
         #expect(FlockRenderer.pulsed(3, pulse: 0) == 3)

@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 /// The band on the free flock's time (ADR 0275): over the director's timeline on generated
 /// tracks, the free looks and the cells look take their shares of the time the picture shows
 /// and no stretch outlasts its cap.
-@Suite struct FreeTimeTests {
+@Suite(.largeStack) struct FreeTimeTests {
     static let fps = 30.0
 
     /// A run's shares and longest stretches.

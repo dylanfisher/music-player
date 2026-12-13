@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// The tuning panel's song strip laid out from a plan, its lanes from the map's sound layers,
 /// and the panel's beat-source and analysis lines (ADR 0280), on the hand-built maps of
 /// `SongPlanTests`, 120 s at 138 BPM in 480 points: 4 points a second.
-@Suite struct SongStripTests {
+@Suite(.largeStack) struct SongStripTests {
     typealias Part = SongPlanTests.Part
     static let width = 480.0
 

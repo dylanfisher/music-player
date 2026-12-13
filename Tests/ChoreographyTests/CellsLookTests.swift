@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 /// The cells look (ADR 0275): its conditions stay in their ranges, ease at their pace, spread
 /// wide over showings, reach the frame the director gives the renderer, and weigh more in a
 /// calm part or a breakdown.
-@Suite struct CellsLookTests {
+@Suite(.largeStack) struct CellsLookTests {
     static let fps: Float = 60
 
     /// Over 200 s of each of 20 showings, every value stays in its range and moves at most

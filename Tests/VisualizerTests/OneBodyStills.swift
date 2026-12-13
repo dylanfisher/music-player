@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Choreography
@@ -13,7 +14,7 @@ import Testing
 /// frame full size and `sheet.png`, the lever at 0 above the lever at 1.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_ONEBODY_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct OneBodyStills {
     static let shown: [(Formation, String)] = [
         (.helix, "calm"), (.helix, "hard"), (.waveTerrain, "calm"), (.waveTerrain, "hard"),
@@ -62,7 +63,7 @@ struct OneBodyStills {
 /// lever's 1 from two more seeds, whose showings draw other measures.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_ONEBODY_OLDER_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct OneBodyOlderStills {
     static let formations: [Formation] = [.sheets, .lattice, .rings, .columns]
     static let otherSeeds: [UInt32] = [11, 12]

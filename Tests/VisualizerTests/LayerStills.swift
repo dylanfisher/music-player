@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -13,7 +14,7 @@ import Testing
 /// under `VISUALIZER_LAYER_RESULTS` (default the corpus's results); each moment at 2 million
 /// particles, played from the track's start, in two rows, the answers shown and not
 /// (`LayerAnswers.shown`). One labelled sheet, `sheet.png`, in the folder.
-@Suite struct LayerStills {
+@Suite(.largeStack) struct LayerStills {
     static let environment = ProcessInfo.processInfo.environment
 
     /// A still's time: seconds into the track, or after the first event of `kind` within 8 s

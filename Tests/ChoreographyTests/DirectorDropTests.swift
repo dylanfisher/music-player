@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// When a planned drop fires and which drops take the picture over (99v-a), on the hand-built
 /// maps of `DirectorPhraseTests`.
-@Suite struct DirectorDropTests {
+@Suite(.largeStack) struct DirectorDropTests {
     static let beat = SongPlanTests.beat
 
     /// A map of 20 s whose largest drop starts at `at` after a part of `before`, rising `rise`

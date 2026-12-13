@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// Full 360° quaternion camera (ADR 0256): continuous pole-crossing basis, overhead and
 /// underneath orb projection, and piano glint unprojection from any angle.
-@Suite struct FlockCameraTests {
+@Suite(.largeStack) struct FlockCameraTests {
     /// Looking straight down from the top pole (+π/2), straight up from underneath (-π/2), and
     /// inverted (+π) keeps positive, identical projected orb radii for an orb at the center.
     @Test func orbProjectionStaysPositiveOverheadAndUnderneath() {

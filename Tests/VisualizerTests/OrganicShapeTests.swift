@@ -1,4 +1,5 @@
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -9,7 +10,7 @@ import simd
 /// The organic treatment on the GPU (ADR 0276): what it leaves alone stays as it was, a field
 /// form draws finite, its fades are continuous for the flock and for each particle, and its
 /// skeleton holds alike at any frame rate.
-@Suite struct OrganicShapeTests {
+@Suite(.largeStack) struct OrganicShapeTests {
     static let particles = 20_000
 
     static func step(_ made: FlockRenderer, frames: Int, dt: Float = 1.0 / 60) throws {

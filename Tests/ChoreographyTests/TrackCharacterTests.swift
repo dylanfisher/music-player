@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// The track's character (ADR 0248): the tag table, and the character a director reads from
 /// the stand-ins with and without tags.
-@Suite struct TrackCharacterTests {
+@Suite(.largeStack) struct TrackCharacterTests {
     @Test(
         arguments: [
             ("Techno", nil, [GenreFamily.techno]),

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -22,7 +23,7 @@ import Testing
 /// `VISUALIZER_HIT_PARTICLES` sets the flock's size.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_HIT_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct HitStills {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = 60.0

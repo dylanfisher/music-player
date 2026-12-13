@@ -1,4 +1,5 @@
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// Frames rendered offscreen on this Mac's GPU, with few particles so each test takes about a
 /// second.
-@Suite struct FlockRendererTests {
+@Suite(.largeStack) struct FlockRendererTests {
     /// A count a later one took over from reads nothing: its handler, late, would read the
     /// buffers the later `begin` zeroed.
     @Test func aCountTakenOverFromIsDropped() throws {

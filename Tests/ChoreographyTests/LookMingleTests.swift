@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 /// Mingling two looks in one flock (ADR 0281): which changes of look mingle, what a running
 /// mingle holds off, N's change, and each side's forces against the blend. On the hand-built
 /// maps of `DirectorPhraseTests`, whose sure bars phrase every 8 bars from bar 2.
-@Suite struct LookMingleTests {
+@Suite(.largeStack) struct LookMingleTests {
     static let beat = SongPlanTests.beat
     /// The second phrase's downbeat, bar 11.
     static let downbeat = 40 * beat

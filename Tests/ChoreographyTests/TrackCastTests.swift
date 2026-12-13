@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// A track's cast (rule 15, 99u2): what it holds, its home hue, and the director keeping to
 /// it over a track.
-@Suite struct TrackCastTests {
+@Suite(.largeStack) struct TrackCastTests {
     typealias Traits = TrackCharacter.Traits
 
     static let calm = Traits(hardness: 0.05, pace: 0.2, drops: 0.1, calm: 0.85)

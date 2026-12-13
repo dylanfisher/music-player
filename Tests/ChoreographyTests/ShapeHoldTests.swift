@@ -1,10 +1,11 @@
 import Analysis
+import TestSupport
 import Testing
 
 @testable import Choreography
 
 /// 99u's Time on shape: the director holds a shape long enough for its showing to count.
-@Suite struct ShapeHoldTests {
+@Suite(.largeStack) struct ShapeHoldTests {
     static let fps = 60.0
 
     /// One showing of a shape: how long it held before something broke it, and the beat then.

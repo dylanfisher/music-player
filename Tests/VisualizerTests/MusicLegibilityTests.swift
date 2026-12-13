@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -12,7 +13,7 @@ import simd
 /// silhouette of their places; the attractor against the figure its field draws, its own
 /// orbit, integrated on the CPU. A still names the shape when the held particles' light lies
 /// on that figure and fills it.
-@Suite(.serialized) struct MusicLegibilityTests {
+@Suite(.serialized, .largeStack) struct MusicLegibilityTests {
     /// The figure the flows draw, in world space, for `step`'s shape with the particles at
     /// `positions`.
     static func figure(_ step: FlockUniforms, positions: [SIMD4<Float>]) -> [SIMD3<Float>]? {

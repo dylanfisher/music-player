@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 @testable import Visualizer
 
 /// The whole picture's sway (ADR 0253).
-@Suite(.serialized) struct SwayTests {
+@Suite(.serialized, .largeStack) struct SwayTests {
     /// The sway over `seconds` at 60 frames a second, for a track of `calm` with Sway at
     /// `sway`, each frame's.
     static func sways(calm: Float, sway: Double, seconds: Float = 240) -> [SIMD4<Float>] {

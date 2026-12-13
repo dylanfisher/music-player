@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -5,7 +6,7 @@ import Testing
 @testable import Visualizer
 
 /// The flock's own motion eased to the panel's while a field holds the form (ADR 0276).
-@Suite struct FlockOrganicMotionTests {
+@Suite(.largeStack) struct FlockOrganicMotionTests {
     /// The director's values for a milling ball: strong separation, no alignment, a low top
     /// speed, jitter and circling.
     static func directed() throws -> FlockUniforms {

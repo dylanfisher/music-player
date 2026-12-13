@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// The lead voice on the shape, the orbs and the place (99u2, ADR 0271): each owned value
 /// follows its lead and stops wandering while owned; one channel follows events on hard
 /// music; the pulls stand down for the director's own events; a handover glides.
-@Suite struct LeadChannelsTests {
+@Suite(.largeStack) struct LeadChannelsTests {
     static let fps = LeadVoiceTests.fps
     static let dt = Float(1 / fps)
     /// The melody's keys, 6 s each: low, high, middle, upper middle.

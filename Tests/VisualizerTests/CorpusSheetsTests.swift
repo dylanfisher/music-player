@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -10,7 +11,7 @@ import Testing
 
 /// The sheets run over generated music, small: a still, a critic's still and a strip for each
 /// flagged moment, and its own director's causes (ADR 0273).
-struct CorpusSheetsTests {
+@Suite(.largeStack) struct CorpusSheetsTests {
     @Test func theSheetHasAStillAndAStripForEachMoment() throws {
         let fps = 60.0
         let seconds = 5.0

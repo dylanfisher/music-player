@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -9,7 +10,7 @@ import Testing
 
 /// Light that holds (ADR 0252): the ceiling on white, trails that leave after a change of track
 /// or once they stop being drawn, and dark trails.
-@Suite(.serialized) struct LightCeilingTests {
+@Suite(.serialized, .largeStack) struct LightCeilingTests {
     static let fps: Float = 60
 
     /// A renderer of `count` slow particles, every one trailing, with the director off.

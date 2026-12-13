@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -24,7 +25,7 @@ import Testing
 /// default in one row, with the picture's dominant hue sampled four times a second through each
 /// stretch. Run once on the code before a change of the renderer's swing and once after; the
 /// second run puts both rows on the sheet.
-@Suite struct LeadStills {
+@Suite(.largeStack) struct LeadStills {
     static let environment = ProcessInfo.processInfo.environment
 
     /// The tracks the brief named, by id prefix: the piano, the melody some of the time, the

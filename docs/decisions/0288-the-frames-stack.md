@@ -58,6 +58,15 @@ cold functions, files that other slices change every day; and the next slice wou
 again. A table for `Tune.spec`'s 217-case switch saves 21 KB on a branch the deepest path
 doesn't take. Either may still be worth it for the frame time, not for the stack.
 
-The tests that drive a director on Swift Testing's pool threads (512 KB) are not changed here:
-`CorpusRender` runs on a 64 MB thread of its own, and the director tests that step a `Director`
-without the renderer skip `makeUniforms`, about 360 KB deep by the frames above.
+**The tests that step a director or draw a frame run on a 64 MB thread too.** Painted the same
+way (a trait that ran each job on a thread of its own), the director tests of `ChoreographyTests`,
+which skip `makeUniforms`, reached 495,600 bytes of the pool thread's 512 KB, the renderer tests of
+`VisualizerTests` 490,384, and `CorpusSheetsTests`, whose stills crashed twice on 2026-12-12 under
+`Tune.spec` (the 21 KB frame was the one that went over), 485,224; the median test that draws a
+frame takes 170,000. The pool thread's stack can't be set, so `.largeStack`, from `TestSupport`
+(a module only the test targets depend on, since it imports `Testing`), is a suite trait that
+runs the test's nonisolated work through a task executor whose every job gets a `Thread` with a
+64 MB stack. It is on every suite that steps a `Director` or calls `encodeFrame`;
+`TestSupportTests` fails if a test with it runs on a smaller stack. A test on the main actor stays
+on main (8 MB), and before macOS 15, which has no task executors, a test runs where it would. A
+suite that steps a director and lacks the trait is exposed again at about 500 KB: add it.

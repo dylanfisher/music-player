@@ -1,5 +1,6 @@
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 
 @testable import Choreography
@@ -14,7 +15,7 @@ import Testing
 /// thumbnails under its label, and a sheet of every label's row it finds in the folder.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOJUMP_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct NoJumpStills {
     static let environment = ProcessInfo.processInfo.environment
     static let particles = 200_000

@@ -353,6 +353,12 @@ let package = Package(
             path: "Sources/App/ScriptTool",
             swiftSettings: strictSwift
         ),
+        // `Testing` isn't in a built app or a tool: only test targets depend on this.
+        .target(
+            name: "TestSupport",
+            path: "Sources/Tools/TestSupport",
+            swiftSettings: strictSwift
+        ),
         .target(
             name: "Fixtures",
             dependencies: [
@@ -462,7 +468,7 @@ let package = Package(
         ),
         .testTarget(
             name: "ChoreographyTests",
-            dependencies: ["Analysis", "Choreography", "Playback"],
+            dependencies: ["Analysis", "Choreography", "Playback", "TestSupport"],
             swiftSettings: strictSwift
         ),
         .testTarget(
@@ -644,7 +650,7 @@ let package = Package(
             name: "VisualizerTests",
             dependencies: [
                 "Analysis", "Choreography", "Fixtures", "HALOutput", "Metadata", "Playback",
-                "SleepAssertion", "Visualizer", "VisualizerCorpus",
+                "SleepAssertion", "TestSupport", "Visualizer", "VisualizerCorpus",
             ],
             // The performance lane's baseline, read and written by its path, not bundled.
             exclude: ["Fixtures"],
@@ -655,6 +661,11 @@ let package = Package(
             dependencies: ["Analysis", "Choreography", "Fixtures", "VisualizerCorpus"],
             // The manifest and the baseline, read and written by their paths, not bundled.
             exclude: ["Fixtures"],
+            swiftSettings: strictSwift
+        ),
+        .testTarget(
+            name: "TestSupportTests",
+            dependencies: ["TestSupport"],
             swiftSettings: strictSwift
         ),
         .testTarget(

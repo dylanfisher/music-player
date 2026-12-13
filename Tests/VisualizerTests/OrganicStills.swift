@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -17,7 +18,7 @@ import Testing
 /// hard music, a frame every 1/30 s for 4 s.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_ORGANIC_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct OrganicStills {
     static let environment = ProcessInfo.processInfo.environment
     static let width = 1920

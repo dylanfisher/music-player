@@ -1,5 +1,6 @@
 import Accelerate
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -8,7 +9,7 @@ import Testing
 
 /// The splat in compute (ADR 0251) sums each cell's particles as whole numbers: the same as
 /// the sums worked out here, and the same in any order the particles lie in, to the bit.
-@Suite struct GridSplatTests {
+@Suite(.largeStack) struct GridSplatTests {
     static let particles = 8192
     static let cells = FlockRenderer.gridCells
     static let side = cells * FlockRenderer.atlasColumns

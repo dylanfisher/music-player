@@ -1,5 +1,6 @@
 import Analysis
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// The shape library on the GPU and in its parts (ADR 0260): each formation takes the flock to
 /// its shape, a weight of 0 costs nothing, a variant crossfades without a jump.
-@Suite(.serialized) struct FlockShapeTests {
+@Suite(.serialized, .largeStack) struct FlockShapeTests {
     static let shapes: [Formation] = [
         .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .tunnel,
     ]

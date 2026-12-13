@@ -2,13 +2,14 @@ import AVFoundation
 import CoreVideo
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
 @testable import Visualizer
 
 /// Clips written from drawn frames, SDR and HDR, with audio (ADR 0273).
-struct ClipWriterTests {
+@Suite(.largeStack) struct ClipWriterTests {
     static let width = 128
     static let height = 72
     static let fps: Int32 = 30

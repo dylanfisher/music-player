@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// Every parameter orchestrated in a table (ADR 0267): starts at the panel's value, stays within
 /// its slider range without jumping over 10-minute calm and hard tracks, morphs over minutes,
 /// diverges between calm and hard music, and flows through `FlockEvents`.
-@Suite struct OrchestratorTests {
+@Suite(.largeStack) struct OrchestratorTests {
     static let fps = 60.0
 
     @Test func tenMinuteCalmAndHardRunsMoveAllOrchestratedValuesSmoothly() {

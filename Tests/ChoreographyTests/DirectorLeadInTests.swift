@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// A drop the deep map reads as a fake fires nothing, and a real drop's build and stop reach
 /// the renderer (99v-a), on the hand-built maps of `DirectorDropTests`.
-@Suite struct DirectorLeadInTests {
+@Suite(.largeStack) struct DirectorLeadInTests {
     static let beat = SongPlanTests.beat
     static let bar = 4 * beat
     /// The real drop, four bars after the fake at 10 s.

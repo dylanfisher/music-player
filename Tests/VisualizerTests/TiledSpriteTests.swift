@@ -1,4 +1,5 @@
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 @testable import Visualizer
 
 /// The sprites drawn in tiles, as capsules, where the tiles draw (ADR 0251).
-@Suite(.serialized) struct TiledSpriteTests {
+@Suite(.serialized, .largeStack) struct TiledSpriteTests {
     /// A 20,000-particle flock in the takeover, eased in to its whole weight, so every
     /// particle is a sprite, and its renderer and target.
     static func takeover(sprites: Bool = false) throws -> (FlockRenderer, MTLTexture) {

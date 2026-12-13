@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// What the director answers of the map's sound layers (ADR 0279), on the hand-built maps of
 /// `DirectorPhraseTests`: one main part of 60 s with bars at 138 BPM.
-@Suite struct DirectorLayerTests {
+@Suite(.largeStack) struct DirectorLayerTests {
     static let duration = 60.0
 
     /// A layer present over `stretches`.

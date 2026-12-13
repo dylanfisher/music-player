@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// A section that returns brings back the look of its first hearing (99v-a, ADR 0249), on the
 /// hand-built maps of `SongPlanTests` and `DirectorPhraseTests`.
-@Suite struct DirectorRecallTests {
+@Suite(.largeStack) struct DirectorRecallTests {
     static let beat = SongPlanTests.beat
     /// Where the second and third sections start.
     static let second = 16 * beat

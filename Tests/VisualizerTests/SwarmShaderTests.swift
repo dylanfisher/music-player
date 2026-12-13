@@ -1,4 +1,5 @@
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -256,7 +257,7 @@ struct SwarmHarness {
     }
 }
 
-@Suite struct SwarmShaderTests {
+@Suite(.largeStack) struct SwarmShaderTests {
     static func rounded(_ vector: SIMD3<Float>) -> SIMD3<Float> {
         SIMD3(vector.x.rounded(), vector.y.rounded(), vector.z.rounded())
     }

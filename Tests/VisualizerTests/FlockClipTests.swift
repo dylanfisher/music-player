@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -13,7 +14,9 @@ import Testing
 /// about a minute, so it runs only when `VISUALIZER_CLIP` is set. `VISUALIZER_SETTINGS` names
 /// a file of settings in Copy Settings' text to draw with, as `--visualizer-settings` does,
 /// and the frames go in a folder named after it.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CLIP"] != nil), .serialized)
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_CLIP"] != nil), .serialized,
+    .largeStack)
 struct FlockClipTests {
     static let width = 1920
     static let height = 1080

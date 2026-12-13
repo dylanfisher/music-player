@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -17,7 +18,7 @@ import Testing
 /// `VISUALIZER_FOCUS_HOLD=<strength>` sets the Focus hold (slice 5);
 /// `VISUALIZER_FOCUS_STILLS=05@10,02@178` also keeps the drawn frame nearest each named track's
 /// second, as `<id>-<seconds>s.png`, its figure in the summary.
-@Suite struct FocusRun {
+@Suite(.largeStack) struct FocusRun {
     static let environment = ProcessInfo.processInfo.environment
     /// The tracks the brief named, by id prefix: C U Soon, Breathe, Wormhole.
     static let tracks = ["05", "02", "30"]

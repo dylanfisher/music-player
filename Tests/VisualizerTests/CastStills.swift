@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -15,7 +16,7 @@ import Testing
 /// 2 million particles, played from the track's start, before (off) and after (on). One
 /// labelled sheet, `sheet.png`, and `README.md` with the figures, in the folder; with
 /// `VISUALIZER_CAST_FIGURES_ONLY=1`, the figures alone, drawing nothing.
-@Suite struct CastStills {
+@Suite(.largeStack) struct CastStills {
     static let environment = ProcessInfo.processInfo.environment
 
     @Test func renderTheCast() throws {

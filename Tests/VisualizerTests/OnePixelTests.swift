@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -10,7 +11,7 @@ import simd
 /// A particle at rest is one crisp pixel (ADR 0251): it lights the pixel it is in and no
 /// other, the scene maps 1:1 to the target with the cap off, and the count changes only each
 /// particle's light, not the frame's.
-@Suite(.serialized) struct OnePixelTests {
+@Suite(.serialized, .largeStack) struct OnePixelTests {
     struct Lit {
         /// The pixels particles are in, those lit, and those lit that no particle is in.
         var heads: Int

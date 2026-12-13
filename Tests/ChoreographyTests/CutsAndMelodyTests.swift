@@ -1,11 +1,12 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
 @testable import Choreography
 
 /// The camera's cuts and the melody's color (ADR 0250), on generated audio.
-@Suite struct CutsAndMelodyTests {
+@Suite(.largeStack) struct CutsAndMelodyTests {
     static let fps = DirectorTests.fps
     static let rateHz = 44_100.0
 

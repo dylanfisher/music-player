@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// The lead voice (99u2): one lead a channel by the drivers' order and floors, chosen at a
 /// section's start or when the lead falls under its keep, its shares eased; and the director
 /// stepping it, reading and logging only.
-@Suite struct LeadVoiceTests {
+@Suite(.largeStack) struct LeadVoiceTests {
     static let dt: Float = 1.0 / 60
 
     /// Steps `voice` for `seconds` with the drivers at `values`, the rest at 0, a section

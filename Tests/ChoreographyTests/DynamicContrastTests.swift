@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// Classical and wide-dynamic-range passages (ADR 0255): quiet acoustic passages stay clearly
 /// visible, and sudden fortissimo transients out of quiet music trigger a proportional visual
 /// surge.
-@Suite struct DynamicContrastTests {
+@Suite(.largeStack) struct DynamicContrastTests {
     static let fps = DirectorTests.fps
 
     /// A Beethoven Op. 74 string-quartet stand-in: pianissimo strings for `quietSeconds`, then

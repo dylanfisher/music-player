@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// The director planning from a song's map (ADR 0249), on hand-built maps and the generated
 /// stand-ins, with the played position given each frame.
-@Suite struct SongPlanTests {
+@Suite(.largeStack) struct SongPlanTests {
     static let fps = DirectorTests.fps
     static let beat = 60.0 / 138
 

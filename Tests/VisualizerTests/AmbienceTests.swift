@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 @testable import Visualizer
 
 /// The slow trails and the lit share on the GPU.
-@Suite(.serialized) struct AmbienceGPUTests {
+@Suite(.serialized, .largeStack) struct AmbienceGPUTests {
     static let fps: Float = 60
 
     /// A slow particle leaves a trail in the trail's picture and a fast one leaves none, and

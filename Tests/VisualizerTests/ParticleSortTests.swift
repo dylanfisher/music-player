@@ -1,5 +1,6 @@
 import Fixtures
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 @testable import Visualizer
 
 /// The particles sorted by cell (ADR 0251) step and draw to the bit as unsorted ones.
-@Suite struct ParticleSortTests {
+@Suite(.largeStack) struct ParticleSortTests {
     static let particles = 65_536
 
     /// A flock with every part that reads a particle's number on: a shape, lit by its normal,

@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -10,7 +11,7 @@ import simd
 /// The shocks, bursts, comets and spread (ADR 0246): their bookkeeping on the CPU, and what
 /// they do to the flock on this Mac's GPU, each against the same run without them, which
 /// repeats exactly.
-@Suite struct FlockEventsTests {
+@Suite(.largeStack) struct FlockEventsTests {
     static let quiet = LiveFeatures.untapped
     static let step: Float = 1.0 / 60
     /// Enough particles that a cell inside the sphere holds about two on average, so the

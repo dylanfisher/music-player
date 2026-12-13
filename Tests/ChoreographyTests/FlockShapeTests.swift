@@ -1,4 +1,5 @@
 import Analysis
+import TestSupport
 import Testing
 import simd
 
@@ -6,7 +7,7 @@ import simd
 
 /// The shape library on the GPU and in its parts (ADR 0260): each formation takes the flock to
 /// its shape, a weight of 0 costs nothing, a variant crossfades without a jump.
-@Suite struct FlockShapeTests {
+@Suite(.largeStack) struct FlockShapeTests {
     static let shapes: [Formation] = [
         .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .tunnel,
     ]
@@ -252,7 +253,7 @@ import simd
 }
 
 /// The shape mix's arithmetic.
-@Suite struct ShapeMixTests {
+@Suite(.largeStack) struct ShapeMixTests {
     let knot = ShapeMix(.torusKnot, variant: 2)
     let galaxy = ShapeMix(.galaxy, variant: 3)
 
@@ -340,7 +341,7 @@ import simd
 }
 
 /// What the music does to the shapes.
-@Suite struct ShapeDriveTests {
+@Suite(.largeStack) struct ShapeDriveTests {
     /// The phase's turn a second over `seconds`, after a settling time.
     static func phaseRate(
         _ moment: ShapeDrive.Moment, seconds: Float = 12, look: ShapeMix = ShapeMix(.torus)

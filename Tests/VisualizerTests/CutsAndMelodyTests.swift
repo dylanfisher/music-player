@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 @testable import Visualizer
 
 /// The camera's cuts and the melody's color (ADR 0250), on generated audio.
-@Suite struct CutsAndMelodyTests {
+@Suite(.largeStack) struct CutsAndMelodyTests {
     /// A cut moves the camera but changes no particle's drawn size: the line's streak and the
     /// sprite's radius stay, and each particle's light.
     @Test func aCutChangesNoParticlesDrawnSize() throws {

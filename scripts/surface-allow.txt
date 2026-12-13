@@ -24,3 +24,7 @@ TypedQuery.init | PaletteQuery
 # SyncFolder(path:share:), DumpsFolder(…) and StagingFolder(…) outside Settings construct a
 # SettingFolder.
 SettingFolder.init | SyncFolder
+# Only test targets use TestSupport, and the check reads Sources alone (ADR 0288).
+Trait.largeStack | test targets
+LargeStackTrait.isRecursive | SuiteTrait
+LargeStackTrait.provideScope | TestScoping

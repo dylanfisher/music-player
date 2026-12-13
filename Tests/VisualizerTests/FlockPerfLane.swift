@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -298,7 +299,7 @@ enum FlockPerfLane {
 /// checked-in baseline.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_RATCHET"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct FlockPerfRatchet {
     @Test func noRowIsSlowerThanItsRecordedFrames() async throws {
         // Frames at the lane's headroom draw the accents from the first.
@@ -385,7 +386,7 @@ struct FlockPerfRatchet {
 /// same file. Runs only with `VISUALIZER_PERF_PICTURE=<label>`.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF_PICTURE"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct FlockPerfPicture {
     /// FNV-1a over the bytes of `values`.
     static func digest<T>(_ values: [T]) -> String {

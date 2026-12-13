@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -9,7 +10,7 @@ import Testing
 /// The strobe in dense light (ADR 0252): a dense, bright, near-still clump, drawn frame after
 /// frame, and how much the light of its bright blocks jumps from one frame to the next beyond
 /// what a steady motion moves it.
-@Suite(.serialized) struct StrobeTests {
+@Suite(.serialized, .largeStack) struct StrobeTests {
     static let fps: Float = 120
     static let block = 16
 

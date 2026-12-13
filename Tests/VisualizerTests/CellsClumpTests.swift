@@ -1,3 +1,4 @@
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 /// The cells look's clumps on the GPU (ADR 0275): its showing gathers the flock into cells
 /// its own density reads, and neither it nor a calm showing of another free look brings back
 /// the overwhelming clumping, a frame of nothing else.
-@Suite struct CellsClumpTests {
+@Suite(.largeStack) struct CellsClumpTests {
     /// Soft, steady music, which the director reads as calm.
     static let calm = LiveFeatures(
         bands: SIMD16(repeating: 0.25), level: 0.25, onsets: .zero, isTapped: true)

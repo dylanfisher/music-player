@@ -1,5 +1,6 @@
 import Analysis
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// The looks on the GPU (ADR 0248): the formations' forces take the flock to their shapes, the
 /// palettes color it differently, and the brightness laws spread its light.
-@Suite(.serialized) struct FlockLookTests {
+@Suite(.serialized, .largeStack) struct FlockLookTests {
     static let particles = 65536
 
     /// A renderer with the director off and `formation`, `palette` and `law` fixed in the

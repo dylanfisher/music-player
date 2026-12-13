@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -6,7 +7,7 @@ import simd
 @testable import Choreography
 
 /// The field takeovers of medium and fast music and their beat-locked excitement (ADR 0257).
-@Suite struct FieldTakeoverTests {
+@Suite(.largeStack) struct FieldTakeoverTests {
     static let dt: Float = 1 / 60
     static let beat: Float = 60.0 / 138
 

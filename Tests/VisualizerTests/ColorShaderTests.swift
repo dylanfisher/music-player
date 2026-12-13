@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// What the shaders do with the color expansion (ADR 0258): the harmonies, heat turned to
 /// color, the depth hue, the density ramp, the layers' accents and the lightning.
-@Suite(.serialized) struct ColorShaderTests {
+@Suite(.serialized, .largeStack) struct ColorShaderTests {
     static let particles = 65536
 
     /// A renderer with the director off, `configure`d, stepped `frames` frames with no audio.

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -7,7 +8,7 @@ import simd
 
 /// One meaning for pitch (99u2): `PitchMap` places a key and colors a pitch class, and every
 /// reader of pitch agrees with it.
-@Suite struct PitchMapTests {
+@Suite(.largeStack) struct PitchMapTests {
     /// A higher key sits right of and above a lower one, everywhere on the keyboard, with
     /// the ends at the frame's reach and keys past them held there.
     @Test func thePlaceRisesWithTheKey() {

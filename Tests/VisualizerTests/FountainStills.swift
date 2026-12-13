@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Choreography
@@ -14,7 +15,7 @@ import Testing
 /// `sheet.png`, and `clip-hard.mov`, the first 9 s of seed 7 over hard music.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_FOUNTAIN_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct FountainStills {
     /// The calm frames, in seconds, and when the look changes away.
     static let calm: [Double] = [4, 12, 20, 23]

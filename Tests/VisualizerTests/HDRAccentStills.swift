@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -18,7 +19,7 @@ import Testing
 /// `highlightRoom`. Into `.build/hdr/round1/<label>/`, and with both labels there, the sheet,
 /// `.build/hdr/round1/sheet.png`. `VISUALIZER_HDR_ROUND` names another round's folder, and
 /// `VISUALIZER_HDR_BASE` the label the sheet sets `after` against, `before` without it.
-@Suite struct HDRAccentStills {
+@Suite(.largeStack) struct HDRAccentStills {
     static let environment = ProcessInfo.processInfo.environment
     static let folder = CorpusPaths.repository.appendingPathComponent(
         ".build/hdr/\(environment["VISUALIZER_HDR_ROUND"] ?? "round1")", isDirectory: true)

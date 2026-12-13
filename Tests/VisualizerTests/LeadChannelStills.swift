@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -20,7 +21,7 @@ import simd
 /// track's start, before (0) and after (the default). One labelled sheet, `sheet.png`, each
 /// still full size, and `README.md` with the figures, in the folder; with
 /// `VISUALIZER_LEAD_FIGURES_ONLY=1`, the figures alone, drawing nothing.
-@Suite struct LeadChannelStills {
+@Suite(.largeStack) struct LeadChannelStills {
     static let environment = ProcessInfo.processInfo.environment
 
     static let tracks = ["05", "02", "30"]

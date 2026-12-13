@@ -1,6 +1,7 @@
 import Foundation
 import Metal
 import QuartzCore
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -20,7 +21,9 @@ import Testing
 /// times the steer pass at the first size with each named feature off in turn, and
 /// `VISUALIZER_PERF_WARM_OFF` keeps the named features off in it from the warm-up on.
 /// `VISUALIZER_PERF_SORT_STEPS` sorts the particles every that many steps, 0 for never.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized)
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_PERF"] != nil), .serialized,
+    .largeStack)
 struct FlockPerfTests {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = 120.0

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -6,7 +7,7 @@ import Testing
 
 /// The riff and the drums' pattern run live by the director on its beat clock (99v-c, ADR
 /// 0261), on scripted features.
-@Suite struct DirectorTrackersTests {
+@Suite(.largeStack) struct DirectorTrackersTests {
     static let fps = DirectorTests.fps
     /// 150 BPM, off the riff's 120 BPM of seconds, so a riff counted in seconds misreads it.
     static let beatSeconds = 0.4

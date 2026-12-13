@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -13,7 +14,7 @@ import Testing
 /// particles from its start, every drop that takes over playing the move (or its own draw), a
 /// still at the frame before the drop, its first frame, half a beat, a beat, two beats and a
 /// bar on, and a bar after the move ends; one labelled sheet in the folder, `<move>-sheet.png`.
-@Suite struct DropStills {
+@Suite(.largeStack) struct DropStills {
     static let environment = ProcessInfo.processInfo.environment
     static let edge = 640
 

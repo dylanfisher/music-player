@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 @testable import Visualizer
 
 /// A piano's struck notes as glints (ADR 0253).
-@Suite struct PianoKeysTests {
+@Suite(.largeStack) struct PianoKeysTests {
     /// Two notes, a low one soft and a high one hard, at a piano confidence of `piano`.
     static func heard(piano: Float) -> LiveFeatures {
         LiveFeatures(

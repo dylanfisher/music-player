@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 
 /// The director (ADR 0246), driven frame by frame on the CPU: over the test pattern, over
 /// music with no steady kick, and over nothing.
-@Suite struct DirectorTests {
+@Suite(.largeStack) struct DirectorTests {
     static let fps = 60.0
 
     static func pattern(_ seconds: Double) -> LiveFeatures { TestPattern.at(seconds) }

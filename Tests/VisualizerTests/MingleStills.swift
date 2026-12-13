@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -13,7 +14,7 @@ import Testing
 /// change to `to` over 8 bars, mingled or plain, with the camera held to an orbit so the
 /// change is the formation's. A still at 25, 50 and 75% of the change, at 2 million
 /// particles. One labelled sheet, `sheet.png`, and `README.md`, in the folder.
-@Suite struct MingleStills {
+@Suite(.largeStack) struct MingleStills {
     static let pairs: [(from: Formation, to: Formation)] = [
         (.torus, .vortex), (.torusKnot, .sphere), (.vortex, .sphere),
     ]

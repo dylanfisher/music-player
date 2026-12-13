@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// The director holding the focus figure in its band (99u2 slice 5, ADR 0271): under the floor
 /// it gathers, over the ceiling it opens, inside it and at a Focus hold of 0 it changes
 /// nothing, it gives way to what owns the picture, and its loop with the picture doesn't swing.
-@Suite struct FocusHoldTests {
+@Suite(.largeStack) struct FocusHoldTests {
     static let fps = 10.0
     static let dt = Float(1 / fps)
 

@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 
 /// The color expansion (ADR 0258): the key and chord hue, timbre warmth, element layers,
 /// trails that cool, and what the shaders do with heat, depth and density.
-@Suite(.serialized) struct ColorExpansionTests {
+@Suite(.serialized, .largeStack) struct ColorExpansionTests {
     @Test func noChannelOutlastsThePanelsFadeSoTheFlushKeepsItsWindow() {
         for warmth in stride(from: Float(0), through: 1, by: 0.25) {
             for amount in stride(from: Float(0), through: 1, by: 0.25) {

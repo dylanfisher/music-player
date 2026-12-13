@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -17,7 +18,7 @@ extension TuningValues {
 
 /// The swarm's physics in the whole renderer (ADR 0259): what the weights do to the flock, and
 /// that an effect at weight 0 makes and runs nothing.
-@Suite struct SwarmRendererTests {
+@Suite(.largeStack) struct SwarmRendererTests {
     static let particles = 8192
     static let dt: Float = 1 / 60
     static let quiet = LiveFeatures(bands: .zero, level: 0, onsets: .zero, isTapped: false)

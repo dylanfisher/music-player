@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -7,7 +8,7 @@ import Testing
 /// The director's phrases on the deep map's bars (99v-a), on hand-built maps of
 /// `SongPlanTests`: where the bars are sure, its phrase is the map's 8 bars; where they aren't,
 /// its own count of 16 beats.
-@Suite struct DirectorPhraseTests {
+@Suite(.largeStack) struct DirectorPhraseTests {
     static let beat = SongPlanTests.beat
 
     /// A deep map whose bars are on `grid` from its `firstDownbeat`, its phrases from bar

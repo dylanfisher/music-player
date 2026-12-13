@@ -1,4 +1,5 @@
 import Foundation
+import TestSupport
 import Testing
 import simd
 
@@ -8,7 +9,7 @@ import simd
 /// What the director adds over minutes for calm music (ADR 0248, 99i3): the slow haze that
 /// keeps the frame lit, slow trails that fast particles never leave, the calm hold and the
 /// values that wander.
-@Suite struct AmbienceTests {
+@Suite(.largeStack) struct AmbienceTests {
     static let fps = DirectorTests.fps
 
     /// The director over `source` for `seconds`, with the looks after each frame.

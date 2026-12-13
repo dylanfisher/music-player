@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import TestSupport
 import Testing
 import simd
 
@@ -11,7 +12,7 @@ import simd
 /// framing camera, against the silhouette its formula draws. These measure what the shape test
 /// can't: that a frame shows the outline, its holes dark, a cue for depth, and a crossfade that
 /// reads as one shape or the other rather than a blob.
-@Suite(.serialized) struct ShapeLegibilityTests {
+@Suite(.serialized, .largeStack) struct ShapeLegibilityTests {
     static let width = 320
     static let height = 180
     /// A pixel this bright or brighter counts as lit.

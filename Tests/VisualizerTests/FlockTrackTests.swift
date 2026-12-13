@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreText
 import Foundation
 import Metal
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -26,7 +27,9 @@ import Testing
 /// never with `VISUALIZER_MAP_AT=none`. `VISUALIZER_FPS` runs it at another frame rate. The
 /// files are the owner's, read only; nothing derived from their audio but these measures is
 /// written.
-@Suite(.enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_TRACK"] != nil), .serialized)
+@Suite(
+    .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_TRACK"] != nil), .serialized,
+    .largeStack)
 struct FlockTrackTests {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = environment["VISUALIZER_FPS"].flatMap(Double.init) ?? 120
