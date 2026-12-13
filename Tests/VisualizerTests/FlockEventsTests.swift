@@ -511,16 +511,16 @@ import simd
         #expect(far > near * 1.03 && inside < held, "\(far) \(inside) against \(near) \(held)")
     }
 
-    /// At Kick Speed Allowance 0 the hard clamp holds the top speed through a wave; at 1 the
-    /// speed the wave adds passes it. Fails if the steer pass raises the top speed by the
-    /// push's speed without `u.kick.w`.
+    /// At Kick Speed Allowance 0 the hard clamp, soft limits off, holds the top speed through
+    /// a wave; at 1 the speed the wave adds passes it. Fails if the steer pass raises the top
+    /// speed by the push's speed without `u.kick.w`.
     @Test func theKickSpeedAllowanceAt0KeepsTheHardClamp() throws {
-        let clamped = try waved([.kickSpeedAllowance: 0])
+        let clamped = try waved([.kickSpeedAllowance: 0, .softLimits: 0])
         let top = clamped.step.motion.y
         #expect(
             clamped.speeds.max() ?? 0 <= top * (1 + 1e-4),
             "\(clamped.speeds.max() ?? 0) over \(top)")
-        let allowed = try waved([.kickSpeedAllowance: 1])
+        let allowed = try waved([.kickSpeedAllowance: 1, .softLimits: 0])
         #expect(allowed.speeds.max() ?? 0 > top * 1.05, "\(allowed.speeds.max() ?? 0) at \(top)")
     }
 

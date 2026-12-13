@@ -15,12 +15,14 @@ import simd
     /// A slow particle leaves a trail in the trail's picture and a fast one leaves none, and
     /// none is drawn for particles outside the trailing share.
     /// The light in the slow trails' picture after half a second of a flock at `speed`, with
-    /// the trailing `share` and the trails' end speed multiplied by `endScale`.
+    /// the trailing `share` and the trails' end speed multiplied by `endScale`. The hard clamp,
+    /// soft limits off, holds every particle between `speed` and a little past it.
     static func trail(speed: Float, share: Float, endScale: Float = 1) throws -> Float {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 4096)
         renderer.tuning[.director] = 0
         renderer.tuning.silenceSwarm()
+        renderer.tuning[.softLimits] = 0
         renderer.tuning[.topSpeed] = Double(speed * 1.2)
         renderer.tuning[.lowestSpeed] = Double(speed)
         var ambience = Ambience.Frame()
