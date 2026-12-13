@@ -86,6 +86,10 @@ enum FlockMusicShaders {
             // The pull `shapeHold` multiplies a delta by is the shapes' weight times the
             // formation pull: a flow's delta is over the pull alone, so it keeps its rate.
             float perPull = u.shapeLook.w / max(u.shapeWeights.x + u.shapeWeights.y, 1e-4);
+            // A stream's speed past the top comes and goes with the shapes' weight, as its pull
+            // does, so a fade slows it over the fade, not in the frame the weight reaches 0
+            // (rule 4).
+            float weight = saturate(u.shapeLook.w);
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
             float3 target = local;
             float3 n = float3(1.0, 0.0, 0.0);
@@ -171,7 +175,7 @@ enum FlockMusicShaders {
                 along /= max(length(along), 1e-4);
                 float3 t = along.x * a + along.y * b + along.z * c;
                 float speed = u.shapeExtra.y * R;
-                top = 1.2 * speed;
+                top = 1.2 * speed * weight;
                 float out = max(length(local) - 1.15 * R, 0.0);
                 // Lit between a thread turned to the camera and the solid it fills, outward
                 // from its center, a third of the way: its far side is turned partly from the light,
@@ -199,7 +203,7 @@ enum FlockMusicShaders {
                 if (h.x < u.shapeExtra.z) {
                     float2 out = local.yz / max(length(local.yz), 1e-4);
                     normal = out.x * b + out.y * c;
-                    top = 2.2 * R;
+                    top = 2.2 * R * weight;
                 } else {
                     normal = a;
                     if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
@@ -211,21 +215,27 @@ enum FlockMusicShaders {
                 // A drop that leaves the streams as their share falls keeps falling, to
                 // re-enter at the top, instead of springing up through the rain to the cloud.
                 bool falling = local.x < R * (shapeCloud - 0.1);
+                // Each drop at its own speed, 0.6 to 1.4 of the rain's, so drops that left the
+                // cloud together spread down the columns instead of falling in bands.
+                float speed = u.shapeExtra.y * R * (0.6 + 0.8 * h.z);
                 if (h.x < u.shapeExtra.z || falling) {
                     // Lit outward from the axis, so a stream's far side is turned from the
                     // light.
                     float2 out = local.yz / max(length(local.yz), 1e-4);
                     normal = out.x * b + out.y * c;
-                    // Each drop at its own speed, 0.6 to 1.4 of the rain's, so drops that
-                    // left the cloud together spread down the columns instead of falling
-                    // in bands.
-                    float speed = u.shapeExtra.y * R * (0.6 + 0.8 * h.z);
-                    top = 1.2 * speed;
+                    top = 1.2 * speed * weight;
                     float2 aside = 0.3 * (home - local.yz);
                     return perPull * shapeFlowRate * (-speed * a - v) + aside.x * b
                         + aside.y * c;
                 }
                 target = float3(R * shapeCloud + 0.06 * R * (h.z - 0.5), home);
+                // A drop that re-entered above the cloud comes in at its stream's speed: it
+                // keeps what it has past the top, up to that speed, losing it at the soft
+                // limits' rate past their ceiling, so it slows into the cloud over a few frames
+                // and doesn't stop dead in the frame it enters it (rule 4). Not by the weight:
+                // what it carries already eases.
+                top = min(1.2 * speed,
+                          length(v) * exp(-\(FlockSpeedShaders.ceilingRate) * u.motion.x));
                 // A weak spring, so the disc stays loose.
                 float3 d = 0.3 * (target - local);
                 normal = a;

@@ -387,10 +387,9 @@ enum FlockFormationShaders {
                 touched = true;
             }
             hold.bound = max(hold.bound, saturate(placed));
-            // The speed a shape needs past the top comes and goes with the particle's share of
-            // its slot and with its weight, as its pull does, so a fade slows the streams it
-            // carries over the fade, not in the frame the weight reaches 0 (rule 4).
-            hold.top = max(hold.top, flow) * saturate(u.shapeLook.w);
+            // The fields' speed past the top comes and goes with the shapes' weight, as a
+            // stream's does in `shapeMusicDelta`.
+            hold.top = max(hold.top, flow * saturate(u.shapeLook.w));
             if (touched) {
                 hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }

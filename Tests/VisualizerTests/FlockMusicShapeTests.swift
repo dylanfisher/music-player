@@ -691,11 +691,28 @@ import simd
     /// stream share runs at 2.2 radii a second, about three times the top; with its top held
     /// whole until the weight was 0, a held particle lost 1.93 times the top in that frame,
     /// 3.16 with Soft Speed Limits on (measured: 0.67 and 0.90 with it following the weight).
-    /// Fails with `hold.top` not multiplied by `u.shapeLook.w` in `shapeHold`. Under 1 s.
+    /// Fails with the jet's `top` not multiplied by `weight` in `shapeMusicDelta`. Under 1 s.
     @Test(arguments: [false, true]) func aStreamSlowsAsItsShapeFadesOut(_ soft: Bool) throws {
         let largest = try Self.largestDrop(.fountain, soft: soft) { _ in }
         print("STREAM DROP soft \(soft): \(largest) of the top in a frame")
         #expect(largest <= (soft ? 2 : 1.2), "\(largest)")
+    }
+
+    /// Rain at full drive, its drops falling at up to three times the top: a drop not of the
+    /// streams' share that fell from the cloud re-enters above it, where it takes the cloud's
+    /// branch and its top fell to the flock's in one frame. Its speed comes down over a few
+    /// frames, as it does with Soft Speed Limits on, not at once (item 7, rule 4): a frame
+    /// takes at most 1 - e^(-16/60), 23%, of its speed, about half the top for the fastest
+    /// drop. Measured while rain fades out: the clamp took 1.14 times the top from a held
+    /// particle in one frame. Fails with the cloud branch's `top` taken out of
+    /// `shapeMusicDelta`. Under 1 s.
+    @Test(arguments: [false, true]) func aReEnteredDropSlowsOverFrames(_ soft: Bool) throws {
+        let largest = try Self.largestDrop(.fountain, soft: soft) { u in
+            u.shapeKinds.y = 0
+            u.shapeExtra.y = ShapeMusic.rainSpeed + ShapeMusic.rainPerDrive
+        }
+        print("REENTERED DROP soft \(soft): \(largest) of the top in a frame")
+        #expect(largest <= 0.75, "\(largest)")
     }
 
     /// Rain falls, its streams at the speed asked, and the re-entry keeps the flock in the
