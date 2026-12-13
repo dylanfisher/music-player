@@ -4,17 +4,17 @@ import Choreography
 /// a force in the steer pass (rule 17). Each particle belongs, by its own number, to one of the
 /// three band groups the analysis reads a pan of, and is pushed along the camera's right toward
 /// the side its group is panned to, so a hard-panned hat draws a third of the flock its way;
-/// and a mix wider than a usual master's pulls the flock's two sides apart along the same line,
-/// a spring outward from the middle. At a push of 0 the steer pass doesn't call it, and the
-/// flock moves as before.
+/// and a mix wider than a usual master's pushes the flock's two sides apart along the same
+/// line, each particle away from the middle by a push that levels off a radius out, so it never
+/// grows with the distance and the bound's pull holds the flock in the sphere. At a push of 0
+/// the steer pass doesn't call it, and the flock moves as before.
 enum FlockStereoShaders {
     /// The push at a pan of 1, in the flock's radii a second squared: about a third of a radius
     /// against the formation's pull at its default.
     static let push: Float = 14
-    /// The outward spring's rate a width of 1 over a usual master's gives, 1/s², and its most,
-    /// under the formation's pull so a form keeps.
-    static let stretch: Float = 60
-    static let mostStretch: Float = 20
+    /// The share of `push` that pushes the sides apart for each unit of width over a usual
+    /// master's, at most `push` itself.
+    static let apartPerWidth: Float = 2
 
     static let source = """
         // The stereo sides' acceleration of the particle `identity` at `p`.
@@ -22,7 +22,7 @@ enum FlockStereoShaders {
             float3 right = u.stereoSides.xyz;
             float group = random01(identity * 31u + 1501u) * 3.0;
             float pan = group < 1.0 ? u.stereoPan.x : (group < 2.0 ? u.stereoPan.y : u.stereoPan.z);
-            return right * (u.stereoSides.w * pan + u.stereoPan.w * dot(p, right));
+            return right * (u.stereoSides.w * pan + u.stereoPan.w * tanh(dot(p, right) / u.bounds.x));
         }
 
         """
@@ -41,6 +41,7 @@ extension FlockRenderer {
         uniforms.stereoSides = SIMD4(right, FlockStereoShaders.push * sphereRadius)
         uniforms.stereoPan = SIMD4(
             sides.x, sides.y, sides.z,
-            min(FlockStereoShaders.stretch * sides.w, FlockStereoShaders.mostStretch))
+            min(FlockStereoShaders.apartPerWidth * sides.w, 1) * FlockStereoShaders.push
+                * sphereRadius)
     }
 }

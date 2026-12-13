@@ -1845,6 +1845,8 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
          than a usual master's pulls the flock's two sides apart. Two uniform lanes, a panel
          lever, Stereo pulls the sides; at 0 the steer pass skips it and the frame is the old
          one to the bit (an exact-match test on the particles).
+         Stills decide its default; it ended at 0 (ADR 0322: on the widest mix it empties the
+         frame, on a mono one it doesn't show).
       7. **99w2c, the measure (built in the parts that need no owner, ADR 0323).** Corpus mode
          `vocal`: reads a table of sung spans the owner marks (`vocal-spans.tsv` beside the
          corpus), the detector's confidence from each track's cached features, a 0.8 s
