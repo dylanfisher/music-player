@@ -38,6 +38,9 @@ package struct FormationMeasures: Equatable {
     static let circulations: ClosedRange<Float> = 0.05...0.25
     static let spins: ClosedRange<Float> = -0.12...0.12
     static let drags: ClosedRange<Float> = 2...4
+    /// A showing's structure: from 0.6, the least at which 02's lattice and columns show lines
+    /// at 12 s and not streaks, to crisp lines.
+    static let structures: ClosedRange<Float> = 0.6...1
     /// The structure's and the drag's own stream, apart from the other measures', so drawing
     /// them moves none of theirs.
     static let structureSeed: UInt32 = 0x0291_5C1D
@@ -56,9 +59,10 @@ package struct FormationMeasures: Equatable {
         // Never 0, which is the panel's formation.
         measures.seed = within(0.001...1)
         var own = SeededRandom(seed: UInt32(measures.seed * 16_777_216) ^ Self.structureSeed)
-        // The square root of an even draw: half the showings are past 0.71, a twentieth
-        // under 0.22, so most hold their lines and the haze still comes round.
-        measures.structure = own.next().squareRoot()
+        // Even across its range: every showing has lines, and loose ones come round as often
+        // as crisp ones.
+        measures.structure =
+            structures.lowerBound + own.next() * (structures.upperBound - structures.lowerBound)
         measures.drag = drags.lowerBound + own.next() * (drags.upperBound - drags.lowerBound)
         return measures
     }

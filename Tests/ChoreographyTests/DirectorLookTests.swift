@@ -159,16 +159,17 @@ extension DirectorTests {
         #expect(drawn.seed > 0)
     }
 
-    /// A showing's structure (ADR 0291) leans toward crisp lines and still reaches the haze:
-    /// over 400 showings, at least 65% draw past a half and some under a quarter, each with
-    /// a drag in its range.
+    /// Every showing's structure (ADR 0291) holds lines, never the old haze, spread over its
+    /// range: over 400 showings, all draw 0.6 or more, and from 35% to 65% past 0.8, with
+    /// some under 0.65 and some past 0.95, each with a drag in its range.
     @Test func mostShowingsHoldTheirLines() {
         var random = SeededRandom(seed: 0x0291)
         let drawn = (0..<400).map { _ in FormationMeasures.drawn(&random) }
-        let past = drawn.filter { $0.structure > 0.5 }.count
-        #expect(past >= 260, "\(past) of 400")
-        #expect(drawn.contains { $0.structure < 0.25 })
-        #expect(drawn.allSatisfy { (0...1).contains($0.structure) })
+        let past = drawn.filter { $0.structure > 0.8 }.count
+        #expect((140...260).contains(past), "\(past) of 400")
+        #expect(drawn.contains { $0.structure < 0.65 })
+        #expect(drawn.contains { $0.structure > 0.95 })
+        #expect(drawn.allSatisfy { (0.6...1).contains($0.structure) })
         #expect(drawn.allSatisfy { FormationMeasures.drags.contains($0.drag) })
     }
 

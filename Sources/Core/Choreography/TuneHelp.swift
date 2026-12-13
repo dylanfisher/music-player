@@ -562,8 +562,7 @@ extension Tune {
                 + "draw the particles in and raise or sink the sheet. 0 keeps the rings."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
-                + "from a loose haze to crisp lines, mostly toward the lines, hard music half "
-                + "of it, and this scales it. Higher pulls them stiffer, damps motion across "
+                + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "
                 + "them and loosens the flock's own gathering. 0 leaves them as they were."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
