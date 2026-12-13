@@ -828,13 +828,12 @@ Next:
         picture is unchanged; over a fade the top, and the soft limits' ceiling with it, comes
         down with the pull. Test: the jet faded out, the largest one-frame drop of a held
         particle's speed, off and on.
-     2. **The hard clamp eases a fall of the top.** A particle over its top after the step
-        keeps the speed it had times `exp(-softCeilingRate · dt)`, the soft limits' rate past
-        their ceiling, if that is more, so a top that falls in a frame (rain's `falling`
-        branch at a re-entry, a wave dropped from the uniform's four, a Shape Share or a hold
-        that lets a particle go) brings the speed down over about a quarter second, as it does
-        with soft limits on. A particle under a steady top and a push is held at the top as
-        before. Test: driven rain, the largest one-frame drop and the count over ½, off.
+     2. **A re-entered drop carries its speed into the cloud.** In rain's cloud branch the
+        top is the particle's own speed times `exp(-ceilingRate · dt)`, up to its stream's, so
+        it slows into the cloud at the soft limits' rate past their ceiling. (Easing the hard
+        clamp itself, planned first, was dropped: `softLimitsChangeTheSpeedGradually` pins the
+        clamp rescaling every velocity in one step, the comparison setting ADR 0294 keeps.)
+        Test: driven rain, the largest one-frame drop, off and on.
      3. **The grid's edge as a force.** A drag on the outward speed in a shell inside the
         grid's reach, growing to the edge, so a thrown particle slows over frames there
         instead of losing its outward speed in one step; the guard stays for what still
@@ -842,6 +841,20 @@ Next:
      Left, with the reason in the result: the attractor's free particles (a force's strength
      beside a dense shape, the flock's own; rule 4 doesn't ask for it), and the split's scale
      with soft limits on, which another branch caps at 1.
+
+     Result (ADR 0306): built, three commits. The largest one-frame drop of a held particle's
+     speed as the jet fades out (`aStreamSlowsAsItsShapeFadesOut`, 8,192 particles) fell from
+     1.93 to 0.67 of the top, 3.16 to 0.90 with soft limits on; the weight's factor moved into
+     `shapeMusicDelta` in the second commit, where each stream's top is set. Driven rain
+     (`aReEnteredDropSlowsOverFrames`): 1.14 to 0.50, on 0.22 either way. A burst at the
+     grid's edge (`aThrownParticleSlowsBeforeTheGridsEdge`): 2.63 to 0.49, on 4.53 to 2.31,
+     the rest the ceiling's own ease past a hit. Each test fails with its line taken out. The
+     audit's other rows: the seed at a rebuild and the late frames' cut are left (a panel
+     change of the particle count and the frame-time guard, not the music); the rain wrap's
+     teleport is kept as part 3 has it; the drawn thump, kick waves and lens went with ADR 0292,
+     the sway with its removal; the wave slot cap moved no speed measurably (hard music with
+     every kick push at 0 steps as much). No stills: the steady picture is unchanged, and the
+     moments that change are single frames of a fade, a re-entry and a throw.
 9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
    Built already: slice 1, the riff, the pattern and the surge run live on the beat clock
