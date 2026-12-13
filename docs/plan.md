@@ -638,6 +638,19 @@ Next:
    - **C1 to C3, the lattice and the columns:** a drawn structure that keeps its pull on calm
      music with cross-element damping; off-axis views, a depth cue and two scales; the columns
      as pillars, off the square grid, so the two stop looking alike.
+     - C1 implementation plan:
+       - One still first: the lattice and the columns on 02 with the calm give at 0, to see
+         whether the give is what washes them out.
+       - `FormationMeasures` draws a `structure` (0 to 1, leaning high) and a drag (2 to 4 /s)
+         per showing from a stream of the showing's own; the panel's formation has 0.
+       - `Ambience.Frame` keeps the calm share of the formations' give apart, so the renderer
+         restores it by `calm × structure` for the lattice and the columns only.
+       - In `oneBodyFormation`, for those two: their unevenness and far-side loss eased by
+         `calm × structure`, and motion across a line or a column damped at the drag by it.
+       - A Calm Structure lever (Tune, panel row, help, ADR 0267 row) scales the drawn
+         structure; 0, and hard music at any value, leave the picture as it was.
+       - Tests: hard music exact at the lever's 0 and 1; structure reaches the kernel past the
+         director's calm give and tightens the lines. Stills before and after. ADR 0291.
 3. **The hard look's light on the older formations:** on hard music all four are a blown-out blob
    at either lever setting.
 4. **The shapes after it:**
