@@ -318,7 +318,8 @@ enum FlockOneBodyShaders {
                 float near = oneBodyNear(d, R) * saturate(u.shapeLook.w);
                 hold.pull = force.x * a + force.y * b + force.z * c;
                 hold.light = mix(1.0, 0.3 + 0.9 * near, u.oneBody.x);
-                hold.organic = near;
+                // Lit by the treatment as a field form's flock is, as on the flat plate.
+                hold.organic = oneBodyAroundCover(near, d, R, u);
                 return hold;
             }
             float r = length(local.yz);
