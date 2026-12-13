@@ -529,6 +529,19 @@ extension Tune {
                 + "swell, fray and break up with the music, and light follows how near the "
                 + "shape a particle is, not whether the shape holds it. Applies to the helix, "
                 + "galaxy, sphere and torus and the terrains; 0 leaves the picture as it was."
+        case .jetEntrainment:
+            "How far the fountain jet draws the whole flock into its flow: in toward the "
+                + "disc, up around the jets, out at their heads and back down, a turning cell "
+                + "the size of the jet. 0 moves only the flock near it."
+        case .jetGirth:
+            "How wide and turbulent the fountain jet's columns grow: wider, swelling along "
+                + "their length, rolling into billows at the edge. 0 keeps them thin."
+        case .jetKink:
+            "How far the fountain jet's axis bends and corkscrews, turning slowly. 0 keeps it "
+                + "straight."
+        case .jetBillows:
+            "How large the fountain jet's lobes grow and how far they spread before they "
+                + "fall back. 0 keeps them small."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

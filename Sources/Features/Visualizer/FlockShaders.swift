@@ -90,6 +90,8 @@ enum FlockShaders {
             float4 fountainShape;
             float4 formMeasures;
             float4 kickWaves[\(FlockWaveShaders.drawn * 2)];
+            float4 fountainBody;
+            float4 fountainBend;
         };
 
         struct Orb {

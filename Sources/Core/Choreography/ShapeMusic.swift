@@ -11,13 +11,17 @@ package struct ShapeMusic {
     /// second, z the streams' share of the held particles, w the low band, eased; the 16 bands,
     /// eased; the six sub-flocks' centers in R, w their radius; and the fountain's jets: x how
     /// far they have grown, 0 to 1, y the seconds since the last kick, z the showing's balance
-    /// (`FountainJets.Draw`), and its other forces.
+    /// (`FountainJets.Draw`), and its other forces; and the jets' body before the panel's levers
+    /// (`FountainJets.Body`, ADR 0290): x the entrainment, y the girth less 1, z the churn, w the
+    /// billow; and x the kink, y the bend, z the bend's way, w the kink's waves.
     package struct Frame: Equatable {
         package var extra = SIMD4<Float>.zero
         package var bands = SIMD16<Float>.zero
         package var centers = [SIMD4<Float>](repeating: .zero, count: SubFlocks.slots)
         package var jets = SIMD3<Float>.zero
         package var jetShape = SIMD4<Float>.zero
+        package var jetBody = SIMD4<Float>.zero
+        package var jetBend = SIMD4<Float>.zero
 
         package init() {}
     }
@@ -139,6 +143,7 @@ package struct ShapeMusic {
             // Each showing draws its jets' forces as the fountain comes in.
             if fountain, !fountainShown { fountainJets.draw() }
             fountainShown = fountain
+            if fountain { fountainJets.advance(dt: dt) }
         }
         subFlocks.advance(
             dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
@@ -149,6 +154,9 @@ package struct ShapeMusic {
             frame.extra.z = streams
             frame.jets = SIMD3(jetGrowth, sinceKick, fountainJets.drawn.balance)
             frame.jetShape = fountainJets.drawn.shape
+            let body = fountainJets.body
+            frame.jetBody = SIMD4(body.entrain, body.girth - 1, body.churn, body.billow)
+            frame.jetBend = SIMD4(body.kink, body.bend, body.bendWay, body.waves)
         }
         if kinds.contains(.waveTerrain) { frame.extra.w = low }
         if kinds.contains(.landscape) { frame.bands = bands }

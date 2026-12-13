@@ -377,6 +377,7 @@ extension FlockRenderer {
         uniforms.formMeasures = formEased.shown(measures)
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
+        Self.encodeJetBody(&uniforms, shapeMusic, t: t)
         uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), 0)
         uniforms.body = SIMD4(
             FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)
@@ -431,6 +432,19 @@ extension FlockRenderer {
             b.lowHalf.lowHalf, b.lowHalf.highHalf, b.highHalf.lowHalf, b.highHalf.highHalf
         )
         uniforms.shapeCenters = (c[0], c[1], c[2], c[3], c[4], c[5])
+    }
+
+    /// The fountain jet's body under the panel's levers (ADR 0290): each lever scales its
+    /// drawn values, the girth's from 1. Out of `makeUniforms`'s frame, which a test's stack
+    /// holds whole.
+    @inline(never)
+    static func encodeJetBody(
+        _ uniforms: inout FlockUniforms, _ music: ShapeMusic.Frame, t: DirectedTuning
+    ) {
+        let (girth, kink) = (t.float(.jetGirth), t.float(.jetKink))
+        uniforms.fountainBody =
+            music.jetBody * SIMD4(t.float(.jetEntrainment), girth, girth, t.float(.jetBillows))
+        uniforms.fountainBend = music.jetBend * SIMD4(kink, kink, 1, 1)
     }
 
     /// A mingle between two looks in the shader's uniforms (ADR 0281); with none, the frame's

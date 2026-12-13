@@ -141,6 +141,34 @@ import simd
         #expect(drawn(3) != .zero)
     }
 
+    /// The jets' body (ADR 0290) is drawn from the track's seed as the fountain comes in and
+    /// wanders while it shows, a little each frame, within its ranges. Fails if
+    /// `FountainJets.advance` stops the showing's clock (nothing wanders) or the body draws
+    /// from the jets' stream.
+    @Test func theJetsBodyIsTheSeedsAndWanders() {
+        func bodies(_ seed: UInt32) -> [SIMD8<Float>] {
+            Self.run(.fountain, frames: 1800, seed: seed).frames.map {
+                SIMD8(lowHalf: $0.music.jetBody, highHalf: $0.music.jetBend)
+            }
+        }
+        let one = bodies(3)
+        #expect(one == bodies(3))
+        #expect(one[1] != bodies(4)[1])
+        var jets = FountainJets(seed: 3)
+        jets.draw()
+        #expect(
+            Self.run(.fountain, frames: 2, seed: 3).frames.last!.music.jetShape
+                == jets.drawn.shape)
+        let entrain = one.map { $0[0] }
+        let girth = one.map { $0[1] + 1 }
+        #expect(entrain.allSatisfy { FountainJets.entrains.contains($0) })
+        #expect(girth.allSatisfy { FountainJets.girths.contains($0) })
+        #expect(entrain.max()! - entrain.min()! > 1e-3, "the entrainment never wandered")
+        for (before, after) in zip(one.dropFirst(), one.dropFirst(2)) {
+            #expect(abs(after[0] - before[0]) < 0.01)
+        }
+    }
+
     /// Rain for a calm track while rain shows, a fountain otherwise.
     @Test func calmMusicGetsRain() {
         let calm = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.8 }.drive

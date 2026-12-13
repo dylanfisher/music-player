@@ -41,7 +41,8 @@ package enum Tune: String, CaseIterable {
     case ambientVariety, fieldTakeovers, fieldExcitement, macroEvents
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs, trackCast
-    case formationPull, shapeShare, formAndField, selfStir, orbPairing, orbFade,
+    case formationPull, shapeShare, formAndField, jetEntrainment, jetGirth, jetKink, jetBillows
+    case selfStir, orbPairing, orbFade,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
     // The look mingle.
@@ -375,6 +376,12 @@ package enum Tune: String, CaseIterable {
         case .formationPull: Self.number("Formation pull", .look, 0...120, 40, "1/s²")
         // A form and the field around it as one body (ADR 0282).
         case .formAndField: Self.number("Form and field", .look, 0...1, 1)
+        // What the fountain jet's drawn body is multiplied by (ADR 0290); 0 leaves the jet as
+        // ADR 0287 framed it.
+        case .jetEntrainment: Self.number("Jet entrainment", .look, 0...1, 1)
+        case .jetGirth: Self.number("Jet girth", .look, 0...1, 1)
+        case .jetKink: Self.number("Jet kink", .look, 0...1, 1)
+        case .jetBillows: Self.number("Jet billows", .look, 0...1, 1)
         // The share of the particles, by identity, that take a place on a shape (99u).
         case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.

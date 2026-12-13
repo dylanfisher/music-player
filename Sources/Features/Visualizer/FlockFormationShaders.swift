@@ -303,7 +303,7 @@ enum FlockFormationShaders {
             return 1.0 - shapeGive * hold.give * hold.bound * u.shapeLook.w;
         }
 
-        \(FlockOneBodyShaders.around)\(FlockOrganicShaders.source)\(FlockFountainShaders.source)
+        \(FlockOneBodyShaders.around)\(FlockOrganicShaders.source)\(FlockFountainShaders.source)\(FlockFountainBodyShaders.source)
         // The shape library's formations (ADR 0260) on particle `id` at `p`. Only the first
         // Shape Share of the identities take a place: the R2 sequence's places of any first run
         // of indices cover a shape evenly, so a share holds the shape whole, thinner, and the
@@ -323,7 +323,7 @@ enum FlockFormationShaders {
             // A terrain's free particles feel it as one body with them (ADR 0282), and the
             // fountain's jets move every particle (ADR 0283).
             if (!held && !fields) {
-                return steerMusic ? fountainAround(p, v, id, oneBodyAround(p, v, hold, u), u)
+                return steerMusic ? fountainHold(p, v, id, oneBodyAround(p, v, hold, u), u)
                                   : hold;
             }
             float3 a = u.axis.xyz;
@@ -389,7 +389,7 @@ enum FlockFormationShaders {
             if (touched) {
                 hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }
-            return steerMusic ? fountainAround(p, v, id, hold, u) : hold;
+            return steerMusic ? fountainHold(p, v, id, hold, u) : hold;
         }
 
         // How much of the rim's extra light the shading takes away: an evenly covered additive

@@ -247,4 +247,10 @@ struct FlockUniforms {
         SIMD4<Float>, SIMD4<Float>
     )
     var kickWaves: KickWaves = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+    /// The fountain jet's body under the panel's levers (ADR 0290, `ShapeMusic.Frame.jetBody`
+    /// and `jetBend`): x the entrainment, y the girth less 1, z the churn, w the billow; and x
+    /// the kink, y the bend, z the bend's way, w the kink's waves. With the first four and the
+    /// kink and bend 0 the jet is ADR 0287's exactly.
+    var fountainBody = SIMD4<Float>.zero
+    var fountainBend = SIMD4<Float>.zero
 }

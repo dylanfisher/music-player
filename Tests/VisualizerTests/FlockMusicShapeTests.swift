@@ -300,6 +300,41 @@ import simd
         }
     }
 
+    /// The jet's body (ADR 0290) reaches the steer kernel through every stage that could
+    /// override its levers: with the director on, the steer pass's entrainment is the Jet
+    /// Entrainment lever times the showing's draw (a product on the CPU, within 1e-6), and with
+    /// it and the other three levers at 0 the body's uniforms are 0, so the kernel runs ADR
+    /// 0283's flow, whose particles match ADR 0287's bit for bit (the ADR records the
+    /// digests). The entrainment moves the free flock: 2 s in, its mean distance from where it
+    /// is without the entrainment is far past a GPU's rounding (1e-6, `OrganicShapeTests`).
+    @Test func theJetsEntrainmentReachesTheKernel() throws {
+        let made = try [0, 0.37, 1].map { lever in
+            try FlockShapeTests.live(.fountain, frames: 120, particles: 4_096, organic: true) {
+                $0.tuning[.director] = 1
+                $0.follow(track: OrganicStills.track("hard"), seed: 7)
+                for tune in [Tune.jetGirth, .jetKink, .jetBillows] { $0.tuning[tune] = 0 }
+                $0.tuning[.jetEntrainment] = lever
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        #expect(steps[2].shapeKinds.x == Float(ShapeKind.fountain.rawValue))
+        #expect(steps[2].fountainBody.x > 0)
+        #expect(abs(steps[1].fountainBody.x - 0.37 * steps[2].fountainBody.x) <= 1e-6)
+        #expect(steps[0].fountainBody == .zero)
+        #expect(steps[0].fountainBend.x == 0 && steps[0].fountainBend.y == 0)
+        let held = Int(steps[0].shapeWeights.w * Float(made[0].particleCount))
+        let (still, entrained) = (try made[0].readPositions(), try made[2].readPositions())
+        let free = held..<still.count
+        let moved =
+            free.reduce(Float(0)) { sum, index in
+                let (a, b) = (still[index], entrained[index])
+                return sum + simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))
+            } / Float(free.count)
+        print("JET ENTRAINED the free flock moved \(moved) on average")
+        #expect(moved > 1e-3, "the free flock moved \(moved)")
+        #expect(entrained.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
     /// The same measure on ribbons held to nothing, as the bound's other half.
     static func ribbons(_ measure: ([SIMD4<Float>], FlockUniforms) -> Float, _ step: FlockUniforms)
         throws -> Float
