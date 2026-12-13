@@ -136,7 +136,8 @@ extension FlockRenderer {
         orbs.update(
             features, seconds: orbSeconds, huePhase: huePhase, dt: dt, tuning: t,
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
-            pairing: look.pairing, atOnce: look.orbsAtOnce)
+            pairing: look.pairing, atOnce: look.orbsAtOnce,
+            lean: direction?.stereoPan ?? .zero, along: cameraRight)
         events.advance(dt: dt, tuning: t)
         snareSweep.advance(dt: dt)
         // The kick's hardness, from the panel and, with the director on, the intensity.
@@ -184,6 +185,7 @@ extension FlockRenderer {
         if pose.cut { (trailWeight, slowTrailsClear) = (0, true) }
         cameraAlong = simd_dot(
             pose.camera.back, FlockSpace.formationAxis(look.geometry.axis))
+        cameraRight = pose.camera.right
         let viewProjection = Self.aimed(pose.viewProjection, at: pose.aim)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0

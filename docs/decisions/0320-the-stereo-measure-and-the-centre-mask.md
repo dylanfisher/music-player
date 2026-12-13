@@ -1,4 +1,4 @@
-# 0320. The stereo measure off the live path, and the centre mask
+# 0320. The stereo measure off the live path, the centre mask and the stereo visuals
 
 - **Date:** 2026-12-13
 - **Status:** accepted
@@ -66,11 +66,30 @@ Cost: on this Mac in a debug build, the analysis takes 0.50 ms a hop mono and 0.
 with the mask, of which the mask is 0.04 ms, against a hop's 5.3 ms at 48 kHz. It runs on the
 analysis thread, never the IO proc, and allocates nothing after its buffers are made.
 
+**The stereo visuals, as a directed value and a force.** `StereoVisuals` (Choreography) eases
+the live width and pan in the director, faded in with the track: width over 0.15, a usual
+master's, adds 0.6 of itself to the spread, eased over 2 s; each band group's pan leans its
+orbs along the last frame's camera right by 0.35 of their path's radius, eased over 0.5 s.
+The orbs are attractors, so the lean moves particles only through the steer pass's forces
+(rule 17), and a group's shocks, which start at its orbs, land on its side with them; no
+separate onset-bias shock. Two panel levers, Stereo Width Spreads and Orbs Follow the Pan
+(`stereoSpread`, `stereoOrbs`, 0 to 1, default 1), scale them; at 0 the frame is the mono one
+to the bit. Nothing leads the orbs' place in `LeadVoice` today, so the pan always may; a guard
+joins when a driver takes the orbs' place.
+
+Stills (`StereoStills`, `.build/item16/`): a generated track with the hats hard right for 8 s,
+hard left for 8 s, then centred, under a wide pad. The analysis reads it (the high group's pan
++0.94 and −0.91, width 0.25; the lean +0.89 and −0.87; the spread 0.66 against 0.57 at 6 s),
+but the frames on and off differ only in the hollows' shape: the flock isn't seen to lean
+toward the hats. One orb in four carries the high group, and its lean is a third of its path.
+
 ## Consequences
 
 - Tests: `FeatureCacheTests.aFileReadsItsStereoImage` (same samples in both channels read no
   width, one channel alone its side, an anti-phase pair wide; at 44.1 and 96 kHz);
-  `theCentreMaskKeepsTheCentreBinByBin`; `aVoiceBesideAHardPannedInstrumentReadsAsAVoice`.
+  `theCentreMaskKeepsTheCentreBinByBin`; `aVoiceBesideAHardPannedInstrumentReadsAsAVoice`;
+  `StereoVisualsTests.theStereoImageReachesTheOrbsAndTheSpread` (through the director and the
+  renderer; both levers at 0 give the mono frame exactly).
 - Not built: 99w2's tool over the owner's marked passages, the gate (it waits on that figure
   and on the labels stored in the map), the slow, gap-holding confidence, pitch from the
   salience on the centred signal, and 99w4's voice figure.

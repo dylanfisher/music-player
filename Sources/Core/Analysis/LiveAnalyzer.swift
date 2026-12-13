@@ -1,11 +1,11 @@
 import Accelerate
 
 /// Stereo image features for one live frame (ADR 0262).
-struct StereoFeatures: Sendable, Equatable {
+package struct StereoFeatures: Sendable, Equatable {
     /// Low, mid and high band-group pan from -1 (left) to +1 (right).
-    var pan: SIMD3<Float>
+    package var pan: SIMD3<Float>
     /// Overall stereo width from 0 (mono) to 1 (out-of-phase), as the side energy ratio.
-    var width: Float
+    package var width: Float
     /// Which side recent onsets landed on, from -1 (left) to +1 (right); decays toward 0.
     var onsetBias: Float
 
@@ -38,7 +38,7 @@ public struct LiveFeatures: Sendable, Equatable {
     /// decaying, on one tuning.
     public var piano: Float
     /// Stereo image features (pan, width, onset bias).
-    var stereo: StereoFeatures = .zero
+    package var stereo: StereoFeatures = .zero
     /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
     var vocal: VocalFeatures = .zero
     /// Live hi-hat and high-frequency percussive accent features.

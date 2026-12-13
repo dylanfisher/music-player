@@ -140,6 +140,7 @@ package struct Director {
     var spreadShift = Eased(0)
     /// The intensity's push on the spread, eased over two beats.
     private var spreadPush = Eased(0)
+    var stereo = StereoVisuals()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
     var accent: Float = 0
@@ -759,6 +760,8 @@ package struct Director {
         let fade = min(seconds / Self.easeInSeconds, 1)
         let wind = planning ? mappedPosition.map { plan!.windDown(at: $0) } ?? 0 : 0
         let depth = base.float(.driftDepth) * fade
+        let stereoSpread = stepStereo(
+            &direction, features: features, base: base, fade: fade, dt: dt)
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5
@@ -798,7 +801,7 @@ package struct Director {
                 + ambience.frame.spread
                 + depth * 0.2 * w(0) + base.float(.dynamicSpread) * spreadPush.value
                 - Self.buildGather * build.value + Self.swellSpread * swell
-                + Self.windDownSpread * wind)
+                + Self.windDownSpread * wind + stereoSpread)
         direction.spread = clamped(
             .spread, rawSpread - DynamicContrast.surgeSpreadPull * contrastFrame.surge)
         direction.topSpeed = clamped(

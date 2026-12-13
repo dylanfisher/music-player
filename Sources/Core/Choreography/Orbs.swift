@@ -220,11 +220,14 @@ package struct Orbs {
     /// energy and the pulse that size and strengthen an orb ease toward the features' over
     /// `dt`, so the force field around it changes over the attack instead of in one frame.
     /// `count` orbs, or the Orbs parameter's, in `arrangement`, `pairing` of the way to pairs
-    /// that circle each other; `atOnce` takes a new count or arrangement in this step.
+    /// that circle each other; `atOnce` takes a new count or arrangement in this step. Each
+    /// orb leans `along` a way by its band group's `lean`, a share of `StereoVisuals.lean` of
+    /// its path's radius: the camera's right, toward the side the group is panned to.
     package mutating func update(
         _ features: LiveFeatures, seconds: Float, huePhase: Float, dt: Float,
         tuning: some TuningReading, count: Int? = nil, arrangement: OrbArrangement = .paths,
-        pairing: Float = 0, atOnce: Bool = false
+        pairing: Float = 0, atOnce: Bool = false, lean: SIMD3<Float> = .zero,
+        along: SIMD3<Float> = .zero
     ) {
         // With no time to ease over, the value follows at once, except in a step of zero,
         // which changes nothing.
@@ -303,6 +306,10 @@ package struct Orbs {
             let swing = 1 + swingShare * sin(0.13 * (1 + 0.29 * Float(index)) * seconds + phase)
             let corner = from.corners[index] + (layout.corners[index] - from.corners[index]) * s
             centers[index] = turn.act(corner) * (pathRadius * swing)
+            if lean != .zero {
+                centers[index] +=
+                    along * (lean[layout.onsets[index]] * StereoVisuals.lean * pathRadius)
+            }
             let g = SIMD3<Float>(0.037, 0.029, 0.043) * (1 + 0.31 * Float(index))
             let axis = simd_normalize(
                 SIMD3(

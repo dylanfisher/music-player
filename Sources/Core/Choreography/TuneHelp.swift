@@ -190,6 +190,12 @@ extension Tune {
         case .spreadLight:
             "How much the light rises as the flock fills more of the picture, so a field is "
                 + "as bright as the ribbons."
+        case .stereoSpread:
+            "How much a wide mix loosens the flock, from the side channel's share of the "
+                + "sound over a usual master's. 0 is the picture without it."
+        case .stereoOrbs:
+            "How far each group of orbs leans toward the side its bands are panned to, so a "
+                + "hard-panned sound draws the flock its way. 0 is the picture without it."
         case .director:
             "Lets the director move the values around the panel's, follow the song and fire "
                 + "events. Off, the picture uses the panel's values only."

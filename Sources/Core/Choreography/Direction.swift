@@ -52,6 +52,8 @@ package struct Direction: Equatable {
     /// The orbs the look asks for, which `Orbs` fades to rather than taking at once, so it
     /// isn't one of the values the panel's markers follow.
     package var orbCount: Float
+    /// Each band group's lean toward the side it is panned to, low first, -1 to 1 (ADR 0320).
+    package var stereoPan = SIMD3<Float>.zero
     /// The director's orchestrated values for the remaining musical, orb, spread, and event
     /// parameters (ADR 0267).
     var orchestrated = ParameterOrchestrator.Values()

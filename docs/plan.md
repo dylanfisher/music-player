@@ -1321,6 +1321,25 @@ Next:
         vocals, which waits on 99w2c's figure and on the labels stored in the map (another
         branch); the slow-on, gap-holding confidence and pitch from the salience on the centred
         signal; 99w4b, the voice figure, after the gate.
+    - **Result, 99w2a** (the stereo feed): `TrackFeatures` reads two channels; a file with the
+      same samples in both reads width under 0.01, one channel alone pan under −0.95 and width
+      0.5, an anti-phase pair width over 0.95, at 44.1 and 96 kHz. Every corpus timeline changes
+      a little and the feature caches are made again. Test
+      `FeatureCacheTests.aFileReadsItsStereoImage`.
+    - **Result, 99w2b** (the stand-ins): all five read wrong on 99w1's detector: the centred
+      sawtooth with vibrato 0.65, the tremolo tone 0.55 and the 8 Hz arpeggio 0.50 are false
+      alarms, the hard-panned voice 0 a miss, the 110 Hz voice 0.35 with its pitch read 127 Hz.
+      Known gaps in ADR 0320, no tests.
+    - **Result, 99w3a** (the centre mask): Avendano's index, soft, chosen by measurement over a
+      phase-aware index and a hard gate (ADR 0320): a voice beside a sawtooth panned hard left
+      at twice its level read 0.006 and reads 0.86; the wide pad alone stays at 0.0004, where
+      the phase index lifted it to 0.27. The analysis takes 0.56 ms a hop stereo in a debug
+      build (0.50 mono; the mask 0.04) of a hop's 5.3 ms. Tests
+      `theCentreMaskKeepsTheCentreBinByBin`, `aVoiceBesideAHardPannedInstrumentReadsAsAVoice`.
+    - **Result, 99w4a** (the stereo visuals): width to spread and pan to the orbs' lean, two
+      panel levers, 0 the old picture exactly. One wiring test,
+      `StereoVisualsTests.theStereoImageReachesTheOrbsAndTheSpread`. Stills in `.build/item16/`:
+      the analysis reads the hats' side, but the flock isn't seen to lean toward it.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
     - **Implementation plan** (2026-12-12, ADR 0295). Four slices, each a failing test on a

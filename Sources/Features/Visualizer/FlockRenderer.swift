@@ -184,6 +184,8 @@ final class FlockRenderer {
     var restingShapes = ShapeDrive()
     /// The last frame's camera side of the formations' axis, for the tunnel's scroll.
     var cameraAlong: Float = 1
+    /// The last frame's camera's right, which the orbs lean along toward the pan (ADR 0320).
+    var cameraRight = SIMD3<Float>(1, 0, 0)
     var wasDirected = false
     /// The track the director last heard of, and the seed it came with, nil before one.
     var track: VisualizedTrack?
