@@ -395,6 +395,15 @@ extension Tune {
             "A kick excites the cells around its orb and the excitement spreads through the "
                 + "dense parts as a lit front that stops at a gap, then rests before it can "
                 + "pass again. 0 draws none."
+        case .kickWave:
+            "On each kick the drums tracker hears, a soft front crosses the whole flock from "
+                + "its centre, carrying what it passes out and back, harder on hard music and "
+                + "near nothing on calm. Where no kick is heard it follows the beat. 0 sends none."
+        case .kickWaveSpeed:
+            "How fast the kick's wave crosses the flock, in the flock's radii a second."
+        case .kickWaveWidth:
+            "How deep the kick's wave front is, in the flock's radii: wider moves more of the "
+                + "flock at once."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

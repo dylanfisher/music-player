@@ -98,6 +98,11 @@ package struct Direction: Equatable {
     package var burst: Float = 0
     package var comet: Float = 0
     package var shock: Float = 0
+    /// The size of a kick wave to start this frame, 0 for none, and the strength it is sized
+    /// by, the panel's Kick Wave times the kick's hardness, which the panel's marker shows
+    /// (ADR 0286).
+    package var kickWave: Float = 0
+    var kickWaveStrength: Float
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
     /// shockwave's front is its shock, nor on a morph's, whose form the scatter would throw
     /// apart (`DropMove`).
@@ -153,6 +158,7 @@ package struct Direction: Equatable {
         cellExplode = base.float(.cellExplode)
         planetGravity = base.float(.planetGravity)
         excitationWaves = base.float(.excitationWaves)
+        kickWaveStrength = base.float(.kickWave)
         // The species come in only where the director lets them, so they start at none.
         speciesLife = 0
         orbCount = base.float(.orbCount)
@@ -196,6 +202,7 @@ package struct Direction: Equatable {
         case .planetGravity: kept(planetGravity, in: tune)
         case .excitationWaves: kept(excitationWaves, in: tune)
         case .speciesLife: kept(speciesLife, in: tune)
+        case .kickWave: kept(kickWaveStrength, in: tune)
         default: ParameterOrchestrator.value(of: tune, in: orchestrated).map { kept($0, in: tune) }
         }
     }

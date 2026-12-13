@@ -357,6 +357,77 @@ import simd
         #expect(lit > dark * 1.05, "\(lit) against \(dark)")
     }
 
+    /// The kick's wave (ADR 0286) reaches the steer pass through every stage that can hold
+    /// it: the director's give-way and burst gate, the renderer's events and the kernel. With
+    /// Kick Wave at 1, a heard kick starts one, and what its front has reached is carried
+    /// outward against the same run at 0, where none ever starts. Fails if the renderer
+    /// drops `startWave` or the kernel skips `waveCarry`.
+    @Test func aHeardKicksWaveCarriesTheFlockOutward() throws {
+        let beat = 0.5
+        // Quiet first, so the kicks that follow are loud on the track's own measure.
+        let quietFrames = 180
+        func features(_ frame: Int) -> LiveFeatures {
+            guard frame >= quietFrames else {
+                return LiveFeatures(
+                    bands: SIMD16(repeating: 0.05), level: 0.05, onsets: .zero, isTapped: true)
+            }
+            let since = (Double(frame) * Double(Self.step)).truncatingRemainder(dividingBy: beat)
+            let kick = Float(exp(-since / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.5)
+            for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
+            var made = LiveFeatures(
+                bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true)
+            if since < Double(Self.step) {
+                made.drums = DrumReading(
+                    kick: 0.8, snare: 0, hat: 0, kickConfidence: 0.4, snareConfidence: 0,
+                    hatConfidence: 0)
+            }
+            return made
+        }
+        // After the first wave, long enough for its front to reach the flock's middle.
+        let after = 24
+        func run(_ strength: Double, until last: Int?) throws -> (
+            first: Int?, size: Float, wave: Shock?, positions: [SIMD3<Float>]
+        ) {
+            let renderer = try renderer()
+            renderer.tuning[.director] = 1
+            renderer.tuning[.kickWave] = strength
+            var first: Int?
+            var size: Float = 0
+            var commands: MTLCommandBuffer?
+            for frame in 0..<(last ?? 1200) {
+                let made = renderer.makeCommandBuffer()!
+                renderer.encodeStep(features: features(frame), dt: Self.step, on: made)
+                made.commit()
+                commands = made
+                if first == nil, let wave = renderer.direction?.kickWave, wave > 0.05 {
+                    (first, size) = (frame, wave)
+                }
+                if last == nil, let first, frame >= first + after { break }
+            }
+            commands?.waitUntilCompleted()
+            let wave = renderer.events.shapes.shocks.first { $0.shape.w > 0 }
+            return (first, size, wave, try positions(renderer))
+        }
+        let waved = try run(1, until: nil)
+        let first = try #require(waved.first, "no wave started")
+        let still = try run(0, until: first + after + 1)
+        #expect(still.first == nil)
+        let wave = try #require(waved.wave, "the wave ended")
+        let center = SIMD3(wave.center.x, wave.center.y, wave.center.z)
+        let (front, width) = (wave.center.w, wave.shape.y)
+        var reached: [Float] = []
+        for (was, now) in zip(still.positions, waved.positions) {
+            let distance = simd_length(was - center)
+            guard abs(distance - front) < width / 2 else { continue }
+            reached.append(simd_dot(now - was, (was - center) / max(distance, 1e-4)))
+        }
+        let depth = FlockEvents.waveDepth * FlockSpace.sphereRadius * waved.size
+        #expect(
+            reached.count > 100 && mean(reached) > 0.25 * depth,
+            "\(reached.count) at the front moved \(mean(reached)), depth \(depth)")
+    }
+
     @Test func theDirectorRunsOnlyWhileItsOn() throws {
         let renderer = try renderer()
         try step(renderer, 2)

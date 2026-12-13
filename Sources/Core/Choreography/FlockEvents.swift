@@ -5,7 +5,8 @@ package struct Shock: Equatable {
     /// xyz: where it started, w: its radius now, in world units.
     package var center: SIMD4<Float>
     /// x: the outward acceleration at its shell, y: the shell's width, z: how far it lights
-    /// what it passes, 0 for a slot with no shock, which the shaders skip; w: unused.
+    /// what it passes, 0 for a slot with no shock, which the shaders skip; w: 1 for a kick's
+    /// wave (ADR 0286), whose x is the speed it carries what it passes at, else 0.
     package var shape: SIMD4<Float>
 
     package static let none = Shock(center: .zero, shape: .zero)
@@ -60,6 +61,8 @@ package struct FlockEvents {
         /// The shock of a field takeover's bar shake, which may only take what a parting shock
         /// may.
         var isShake = false
+        /// A kick's wave (ADR 0286), which may only take a free slot or another wave's.
+        var isWave = false
         /// What it started with, kept while it runs (rule 3): its speed, its shell's width,
         /// its kick and its life, the seconds until it has gone its reach.
         var speed: Float = 0
@@ -129,9 +132,21 @@ package struct FlockEvents {
         if let burst, !burst.isShake { return }
         burst = (0, size, true, tuning.float(.burstSeconds))
         let center = randomInBall() * tuning.float(.eventAim)
-        guard let slot = takeoverSlot() else { return }
+        guard let slot = slot(own: { $0.isParting || $0.isShake }) else { return }
         shocks[slot] = started(
             RunningShock(center: center, age: 0, size: size, isBurst: true, isShake: true))
+    }
+
+    /// Starts a kick's wave (ADR 0286): a front from a point near the center that crosses the
+    /// whole flock, carrying what it passes out by up to `waveDepth` times `size` and back.
+    /// It takes a free slot or a wave's own, never another shock's.
+    package mutating func startWave(size: Float) {
+        guard size > 0 else { return }
+        guard let slot = slot(own: { $0.isWave }) else { return }
+        shocks[slot] = started(
+            RunningShock(
+                center: randomInBall() * tuning.float(.eventAim), age: 0, size: min(size, 1),
+                isBurst: false, isWave: true))
     }
 
     /// Starts a shock at a random place near the center, which parts the particles there:
@@ -139,21 +154,21 @@ package struct FlockEvents {
     /// It takes a free slot or a parting shock's, never a shock of the director's or a drop's.
     package mutating func startPart(size: Float) {
         guard size > 0 else { return }
-        guard let slot = takeoverSlot() else { return }
+        guard let slot = slot(own: { $0.isParting || $0.isShake }) else { return }
         shocks[slot] = started(
             RunningShock(
                 center: randomInBall() * tuning.float(.eventAim), age: 0, size: size,
                 isBurst: false, isParting: true))
     }
 
-    /// A free slot, or else the field takeover's own shock with least left, nil if every slot
-    /// holds someone else's. A loop, so a kick inside a takeover allocates nothing.
-    private func takeoverSlot() -> Int? {
+    /// A free slot, or else the shock with least left of those `own` says are the caller's
+    /// kind, nil if every slot holds someone else's. A loop, so a kick allocates nothing.
+    private func slot(own: (RunningShock) -> Bool) -> Int? {
         var slot: Int?
         var least = Float.infinity
         for index in shocks.indices {
             guard let shock = shocks[index] else { return index }
-            guard shock.isParting || shock.isShake else { continue }
+            guard own(shock) else { continue }
             let rest = left(shock)
             if rest < least { (slot, least) = (index, rest) }
         }
@@ -247,6 +262,10 @@ package struct FlockEvents {
                 shocks[index] = .none
                 continue
             }
+            if shock.isWave {
+                shocks[index] = Self.wave(shock)
+                continue
+            }
             let fade = 1 - shock.age / shock.life
             let kick = shock.kick * shock.size
             // An acceleration that, over the time the shell takes to pass, adds `kick`.
@@ -286,6 +305,26 @@ package struct FlockEvents {
         }
     }
 
+    /// How far a wave of size 1 carries what it passes, in the flock's radii.
+    static let waveDepth: Float = 0.15
+    /// How far a wave's front goes from its start, in the flock's radii: past the bound.
+    static let waveReach: Float = 1.4
+    /// How many widths behind its start a wave's front begins.
+    static let waveLead: Float = 2
+    /// How far a wave of size 1 lights what it passes, a share of a shock's: it passes the
+    /// whole flock, and a beat may not move more than a quarter of the frame's light (ADR 0248).
+    static let waveLight: Float = 0.12
+
+    /// A wave as the shaders read it. Its front's displacement is `depth` times a Gaussian of
+    /// its distance from the front over its width, so what it carries at is the change of that
+    /// as the front moves; neither fades, so what it passes ends where it started.
+    private static func wave(_ shock: RunningShock) -> Shock {
+        let depth = waveDepth * FlockSpace.sphereRadius * shock.size
+        return Shock(
+            center: SIMD4(shock.center, shock.speed * shock.age - waveLead * shock.width),
+            shape: SIMD4(depth * shock.speed / shock.width, shock.width, waveLight * shock.size, 1))
+    }
+
     package typealias Shapes = (shocks: [Shock], comets: [Comet])
 
     /// The shocks and comets as the shaders read them, for the tests.
@@ -300,6 +339,15 @@ package struct FlockEvents {
     /// and its life, the seconds until it has gone its reach.
     private func started(_ shock: RunningShock) -> RunningShock {
         var shock = shock
+        if shock.isWave {
+            let radius = FlockSpace.sphereRadius
+            shock.speed = tuning.float(.kickWaveSpeed) * radius
+            shock.width = tuning.float(.kickWaveWidth) * radius
+            // From `waveLead` widths inside its start to as far past its reach, so it takes
+            // up and leaves every particle at rest.
+            shock.life = (Self.waveReach * radius + 2 * Self.waveLead * shock.width) / shock.speed
+            return shock
+        }
         shock.speed = tuning.float(.shockSpeed)
         shock.width = tuning.float(.shockWidth)
         shock.kick = tuning.float(shock.isBurst ? .burstKick : .shockKick)

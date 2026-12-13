@@ -709,6 +709,24 @@ Next:
      the same strip for a corpus track by id.
    - No change to the picture; the stale `picture-full.txt` baseline is the orchestrator's to
      rerun.
+
+   Slice 1, the kick as a wave the whole body answers (ADR 0286), implementation plan:
+   - `KickWave` (Choreography, new file): a wave on each kick the drum tracker hears at
+     `DrumReading.heard` with a low onset within 30 ms, wherever it falls; none on a snare; the
+     grid pulse as before where the tracker has heard no kick for 2 beats. Its size is
+     `kickWave` times the director's `kick`, so it follows the hardness and is near 0 when
+     calm, times one less the share a takeover, a macro-event, a field or a drop move holds,
+     and none within `CameraCuts.afterBurstBeats` of a burst (rule 8).
+   - `FlockEvents.startWave`: a shock flagged in its unused `shape.w`, from the centre jittered
+     by `eventAim`, in a free slot or a wave's own (rule 3). The orbs' low shells shrink by the
+     wave's share.
+   - `FlockWaveShaders` (new): the front carries what it passes out and back, a displacement
+     of a Gaussian's shape added to the position past the speed limit, so it compresses then
+     releases with no net drift; a modest light through the existing hit.
+   - Values `kickWave` (0.6), `kickWaveSpeed` (3.5 radii/s), `kickWaveWidth` (0.4 radii):
+     Tune, TuneHelp, panel, ADR 0267 rows. Logic tests in `KickWaveTests`; one wiring test
+     (an exact match at 0, a front that moves the flock at 1); the kick wave alone as a lever
+     in `HitStills`.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

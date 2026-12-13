@@ -145,11 +145,14 @@ extension FlockRenderer {
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1
+        // The kick's wave takes its share of the low orbs' shells (ADR 0286).
+        let waveShare = direction == nil ? 0 : base.float(.kickWave)
         events.follow(
             onsets: features.onsets, isTapped: features.isTapped, orbs: orbs, dt: dt,
             scales: SIMD3(
                 Self.shockScale(
-                    kick: kick, hardness: base.float(.kickHardness), directed: direction != nil),
+                    kick: kick, hardness: base.float(.kickHardness), directed: direction != nil)
+                    * (1 - waveShare),
                 minor, minor))
         if let direction {
             events.startBurst(size: direction.burstShock ? direction.burst : 0)
@@ -157,6 +160,7 @@ extension FlockRenderer {
             events.startShock(at: orbs.orbs[0].position, size: direction.shock)
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)
+            events.startWave(size: direction.kickWave)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.

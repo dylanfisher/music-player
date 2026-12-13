@@ -39,7 +39,7 @@ package struct DrumReading: Sendable, Equatable {
 /// them, less one that is a snare's; and a snare or clap from a mid body and a 2 to 8 kHz
 /// burst rising together, at low confidence, since a snare's body and noise are what other
 /// sounds have too; a snare may land with a kick. Values in, values out; its buffers are made once.
-struct DrumTracker {
+package struct DrumTracker {
     static let kickHz = 30.0...150.0
     static let bodyHz = 150.0...600.0
     static let burstHz = 2000.0...8000.0
@@ -61,7 +61,7 @@ struct DrumTracker {
     static let harmonicShare: Float = 0.1
     static let snareShare: Float = 2
     /// After a kick or a snare, the same waits this long.
-    static let refractorySeconds = 0.09
+    package static let refractorySeconds = 0.09
     /// Under -60 dB a band is quiet, and its flicker no hit.
     static let quiet = LiveAnalyzer.scaled(1e-6)
     /// A kick is loud in the lows: under -30 dB they hold none, and a tone's splatter there

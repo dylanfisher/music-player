@@ -55,6 +55,7 @@ struct HitStills {
         Lever(name: "excitation waves", tunes: [.excitationWaves]),
         Lever(name: "chain lightning", tunes: [.chainLightning]),
         Lever(name: "camera cuts", tunes: [.cameraCuts]),
+        Lever(name: "kick wave alone", tunes: [.kickWave]),
     ]
     static var allTunes: [Tune] {
         var seen: [Tune] = []

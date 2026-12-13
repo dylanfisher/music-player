@@ -632,7 +632,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -828,6 +828,8 @@ enum FlockShaders {
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
             float glow = 0.0;
+            float3 carried = 0.0;
+            bool waved = false;
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0) continue;
@@ -835,8 +837,13 @@ enum FlockShaders {
                 float distance = length(offset);
                 float across = (distance - shock.center.w) / shock.shape.y;
                 float shell = exp(-across * across);
-                acceleration += shock.shape.x * shell * offset / max(distance, 1e-4);
                 hit = max(hit, shock.shape.z * shell);
+                if (shock.shape.w > 0.0) {
+                    carried += waveCarry(shock, offset, distance, across, shell);
+                    waved = true;
+                    continue;
+                }
+                acceleration += shock.shape.x * shell * offset / max(distance, 1e-4);
             }
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
@@ -912,6 +919,8 @@ enum FlockShaders {
             else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
                                                           : float3(0, 0, floorSpeed);
             p += v * dt;
+            // A kick's wave moves the particle past the speed limit (ADR 0286).
+            if (waved) p += carried * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
             // A hit at the top speeds can carry a particle several units in a step, past the

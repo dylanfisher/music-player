@@ -54,6 +54,8 @@ package struct Director {
     package var melody = Melody()
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
+    /// When the kick's wave starts (ADR 0286).
+    var kickWave = KickWave()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -951,6 +953,9 @@ package struct Director {
         stepLayers(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         holdFocus(&direction, focus: focus, dt: dt, base: base)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
+        stepKickWave(
+            &direction, features: features, lowRose: lowRose,
+            gridPulse: clock.isLocked && !isIdle ? kicked : lowRose, beat: beat, dt: dt, base: base)
         return direction
     }
 }
