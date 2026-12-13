@@ -140,11 +140,12 @@ enum FlockMusicShaders {
                                   R, u)
                     : 1.0;
                 if (u.terrainWave.z > 0.0) {
-                    // The song's pulls raise its relief and gather its particles (ADR 0293).
-                    float3 place = terrainPulled(kind, at, height, slope, h, local, R, u, n);
+                    // The song's pulls raise its relief and gather its particles (ADR 0293),
+                    // off the rings, and off their gaps' spring too, which goes ring by ring.
+                    float3 place = terrainPulled(kind, h, local, R, u, n);
                     normal = n.x * a + n.y * b + n.z * c;
                     if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
-                    float3 d = spring * shapeLineSpring * (place - local);
+                    float3 d = shapeLineSpring * (place - local);
                     return d.x * a + d.y * b + d.z * c;
                 }
                 if (terrainBends(u)) {

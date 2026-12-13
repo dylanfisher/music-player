@@ -51,7 +51,10 @@ silent one lets go. A different song, with another spectrum, raises other column
 
 **Drawn per showing.** `TerrainBend` draws the pulls, 0.6 to 1, last in its draw, so the draws
 before it keep their values, and eases them over 2.5 s as it does the bend. The pinned flat
-draw has none. The place is the ring place and the pulled place mixed by the pulls shown.
+draw has none. With any pulls the place is the pulled one alone, no share of the ring place
+and none of the rings' gap spring, which goes ring by ring; the pulls shown scale the wells'
+draw and lift. A first build mixed the ring place and the pulled one by the pulls, and a
+showing that drew 0.6 kept faint rings on hard music.
 
 **One lever and no new uniform.** Terrain Pulls, Look group, 0 to 1, default 1, the share of
 the showing's pulls shown. It rides in `terrainWave.z`, which was spare. At 0 the kernel takes
@@ -76,9 +79,8 @@ none of the new code, and the old picture returns bit for bit
   measure; those tests run with the treatment off, whose frame has no pulls, and are
   unchanged.
 - Stills (`Note17Stills`, terrain and landscape shots, views oblique and along, into
-  `.build/note17-b2/`): on calm music the rings are gone and the terrain is a lit body of
-  folds and mounds; on hard music its relief reads as a surface, but faint rings still show
-  where a showing drew pulls near 0.6 of the range, because the place mixes the ring place
-  with the pulled one. Drawing the pulls nearer 1, or scaling the wells' strength in place of
-  the mix, would take the rest out.
+  `.build/note17-b2/fix/`): on calm music the terrain is a lit body of folds and mounds, and
+  on hard music a lit relief surface, with no rings in either. The landscape on hard music
+  still shows soft concentric terraces: its bands raise the sheet from the middle out, which
+  is the landscape's own relief, not the ring layout.
 - `ShapeMusicTests.theTerrainsFollowTheBands` now expects the wave terrain to hear the bands.

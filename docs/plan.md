@@ -632,10 +632,9 @@ Next:
      - ADR 0293; one wiring test; a draw test; stills oblique and along on both tracks, the
        landscape and cymatics too.
      Result: the wells (ADR 0293). The standing waves were cymatics again, curved strokes.
-     Stills in `.build/note17-b2/`: on calm music the rings are gone, a lit body of folds
-     and mounds; on hard music the relief reads as a surface, but faint rings still show
-     where a showing drew pulls near 0.6, since the place is the ring place and the pulled
-     place mixed by the pulls.
+     Stills in `.build/note17-b2/fix/`: no rings on calm or hard music, a lit body of folds
+     and mounds and a lit relief surface. A first round mixed the ring place in by the
+     pulls and left faint rings on hard music; the pulls now scale the wells instead.
    - **C1 to C3, the lattice and the columns:** a drawn structure that keeps its pull on calm
      music with cross-element damping; off-axis views, a depth cue and two scales; the columns
      as pillars, off the square grid, so the two stop looking alike.

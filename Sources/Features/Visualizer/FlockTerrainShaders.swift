@@ -133,11 +133,12 @@ enum FlockTerrainShaders {
         constant float terrainWellRest = 0.1;
         constant float terrainWellLift = 0.5;
 
-        // The song's pulls at `q` on the flat plate of radius `W`: in `move` how far across
-        // the plate they draw a particle there, toward the wells its bands feed; returned how
-        // far they raise it, every other well a column up and the rest a well down, each by
-        // its band's level, and in `slope` that height's slope.
-        static float terrainPulls(float2 q, float W, constant FlockUniforms &u,
+        // The song's pulls at `q` on the flat plate of radius `W`, at `strength` of their
+        // full: in `move` how far across the plate they draw a particle there, toward the
+        // wells its bands feed; returned how far they raise it, every other well a column up
+        // and the rest a well down, each by its band's level, and in `slope` that height's
+        // slope.
+        static float terrainPulls(float2 q, float W, float strength, constant FlockUniforms &u,
                                   thread float2 &move, thread float2 &slope) {
             float t = u.shapeParams.x;
             move = float2(0.0);
@@ -154,8 +155,9 @@ enum FlockTerrainShaders {
                 float level = u.shapeBands[band >> 2u][band & 3u];
                 float2 off = center - q;
                 float near = exp(-dot(off, off) / (width * width));
-                move += terrainWellDraw * level * near * off;
-                float height = side * W * (terrainWellRest + terrainWellLift * level) * near;
+                move += strength * terrainWellDraw * level * near * off;
+                float height = strength * side * W
+                    * (terrainWellRest + terrainWellLift * level) * near;
                 lift += height;
                 slope += height * 2.0 * off / (width * width);
             }
@@ -167,19 +169,14 @@ enum FlockTerrainShaders {
         constant float terrainHome = 0.05;
 
         // A terrain's held particle at `local`, from where the plate of radius `W` stands,
-        // under the song's pulls (ADR 0293): no longer on its ring but where it is on the
-        // sheet, raised or sunk by the wells and drawn toward them, the sheet's own height
-        // and slope there (the wave terrain's waves, or the landscape's bands from the middle
-        // out, eased between rings), and the whole bent as the plate is. Mixed with its ring
-        // place at `at` and `height`, sloping by `slope`, by `u.terrainWave.z`; in `n` the
-        // normal, mixed alike. `h` is the particle's numbers.
-        static float3 terrainPulled(uint kind, float2 at, float height, float2 slope, float4 h,
-                                    float3 local, float W, constant FlockUniforms &u,
-                                    thread float3 &n) {
+        // under the song's pulls (ADR 0293): no longer on a ring at all but where it is on
+        // the sheet, raised or sunk by the wells at `u.terrainWave.z` of their strength and
+        // drawn toward them, the sheet's own height and slope there (the wave terrain's
+        // waves, or the landscape's bands from the middle out, eased between rings), and the
+        // whole bent as the plate is; in `n` its normal. `h` is the particle's numbers.
+        static float3 terrainPulled(uint kind, float4 h, float3 local, float W,
+                                    constant FlockUniforms &u, thread float3 &n) {
             bool bends = terrainBends(u);
-            float3 ringN = normalize(float3(1.0, -slope));
-            float3 ring = bends ? terrainBent(at, height, slope, W, u, ringN)
-                                : float3(height, at);
             float3 up;
             float3 along;
             float3 q = bends ? terrainUnbent(local, W, u, up, along) : local;
@@ -205,15 +202,11 @@ enum FlockTerrainShaders {
             }
             float2 move;
             float2 wells;
-            lift += terrainPulls(q.yz, W, u, move, wells);
+            lift += terrainPulls(q.yz, W, saturate(u.terrainWave.z), u, move, wells);
             rise += wells;
             float2 across = q.yz + move + terrainHome * (even - q.yz);
-            float3 pulledN = normalize(float3(1.0, -rise));
-            float3 pulled = bends ? terrainBent(across, lift, rise, W, u, pulledN)
-                                  : float3(lift, across);
-            float s = saturate(u.terrainWave.z);
-            n = normalize(mix(ringN, pulledN, s));
-            return mix(ring, pulled, s);
+            n = normalize(float3(1.0, -rise));
+            return bends ? terrainBent(across, lift, rise, W, u, n) : float3(lift, across);
         }
 
         // The terrains' field round a free particle at `local`, from where the plate of
