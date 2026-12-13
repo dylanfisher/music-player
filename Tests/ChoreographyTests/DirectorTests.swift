@@ -728,7 +728,7 @@ import Testing
     }
 
     /// A calm track moves at well under the pattern's pace; hard techno isn't slowed. With soft
-    /// limits on, the default, calm slows mostly by the forces (ADR 0294), so the pace is the
+    /// limits on, calm slows mostly by the forces (ADR 0294), so the pace is the
     /// top speed times the force scale.
     @Test func aCalmTrackMovesSlowerAndAHardOneDoesnt() {
         func paces(_ source: (Double) -> LiveFeatures) -> (top: Float, flow: Float, path: Float) {
