@@ -879,8 +879,11 @@ package struct Director {
         looks.cells.apply(to: &direction)
         let gesturalPassage =
             piano.weight > 0.3 || (!isIdle && intensity.onsetRate < 1.2 && drive < 0.55)
+        // The flock's pace, most of which the force scale carries with soft limits on
+        // (ADR 0294): the slow trails, the wind and the banks follow it, not the ceiling.
+        let flockPace = direction.topSpeed * (base.isOn(.softLimits) ? direction.forceScale : 1)
         direction.ambience = ambience.step(
-            dt: dt, calm: shown.calm, topSpeed: direction.topSpeed, lit: lit, base: base,
+            dt: dt, calm: shown.calm, topSpeed: flockPace, lit: lit, base: base,
             field: direction.field, focus: focusHold.shown,
             trailMoment: TrailGradation.Moment(
                 calm: shown.calm, drive: drive, isBreakdown: cues.isBreakdown,
