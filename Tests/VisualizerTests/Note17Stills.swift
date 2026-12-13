@@ -16,7 +16,9 @@ import Testing
 /// corpus track's cached features and map, with the track's own seed. Each shot writes its
 /// frames full size at 1920 by 1080. `VISUALIZER_NOTE17_SHOTS` narrows the shots (their names,
 /// comma-separated), `VISUALIZER_NOTE17_PARTICLES` sets the count (2 million by default) and
-/// `VISUALIZER_NOTE17_VIEW` holds every showing's view (`ShapeOrganic.View`'s case name). With
+/// `VISUALIZER_NOTE17_VIEW` holds every showing's view (`ShapeOrganic.View`'s case name), but
+/// a shot's own. The terrain-bend shots pin the terrain's bend (ADR 0289) at 0, a third, two
+/// thirds and nearly all of its range, from outside, and the last from inside. With
 /// `VISUALIZER_NOTE17_BEFORE` naming an earlier run's folder, `sheet.png` puts each of its
 /// frames beside this run's.
 @Suite(
@@ -35,17 +37,38 @@ struct Note17Stills {
         var formation: Formation
         var track: String
         var seconds: [Double]
+        /// A terrain's bend every showing takes (ADR 0289) and a view it holds, if any.
+        var pin: TerrainBend.Draw?
+        var view: ShapeOrganic.View?
     }
 
-    static let shots = [
-        Shot(name: "jet-calm", formation: .fountain, track: calm, seconds: [12, 40]),
-        Shot(name: "jet-hard", formation: .fountain, track: hard, seconds: [12, 30]),
-        Shot(name: "terrain-calm", formation: .waveTerrain, track: calm, seconds: [12, 40]),
-        Shot(name: "terrain-hard", formation: .waveTerrain, track: hard, seconds: [12, 30]),
-        Shot(name: "helix-hard", formation: .helix, track: hard, seconds: [12, 30]),
-        // Half a second apart, so the jet's flow can be followed (ADR 0290).
-        Shot(name: "jet-hard-run", formation: .fountain, track: hard, seconds: [20, 20.5, 21]),
-    ]
+    /// The flat plate pinned bent through `bend`, nothing else drawn.
+    static func bent(_ bend: Float) -> TerrainBend.Draw {
+        var pin = TerrainBend.Draw.flat
+        pin.bend = bend
+        return pin
+    }
+
+    static let shots =
+        [
+            Shot(name: "jet-calm", formation: .fountain, track: calm, seconds: [12, 40]),
+            Shot(name: "jet-hard", formation: .fountain, track: hard, seconds: [12, 30]),
+            Shot(name: "terrain-calm", formation: .waveTerrain, track: calm, seconds: [12, 40]),
+            Shot(name: "terrain-hard", formation: .waveTerrain, track: hard, seconds: [12, 30]),
+            Shot(name: "helix-hard", formation: .helix, track: hard, seconds: [12, 30]),
+            // Half a second apart, so the jet's flow can be followed (ADR 0290).
+            Shot(name: "jet-hard-run", formation: .fountain, track: hard, seconds: [20, 20.5, 21]),
+        ]
+        + [Float(0), 0.57, 1.13, 1.65].map { share in
+            // The bend's range at one moment, seen from outside (ADR 0289).
+            Shot(
+                name: String(format: "terrain-bend%03.0f", 100 * share), formation: .waveTerrain,
+                track: calm, seconds: [12], pin: bent(share * .pi), view: .oblique)
+        } + [
+            Shot(
+                name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
+                pin: bent(1.65 * .pi), view: .inside)
+        ]
 
     /// A shot's file at `seconds`, with the tenth where it isn't whole.
     static func file(_ shot: Shot, _ seconds: Double) -> String {
@@ -79,7 +102,10 @@ struct Note17Stills {
                 map: loaded.cache.map)
             render.renderer.tuning[.formation] = Double(
                 Formation.allCases.firstIndex(of: shot.formation)!)
-            if let view { render.renderer.restingShapes.organic.heldView = view }
+            if let view = shot.view ?? view {
+                render.renderer.restingShapes.organic.heldView = view
+            }
+            render.renderer.restingShapes.organic.terrain.pinned = shot.pin
             let frames = Dictionary(
                 uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })
             _ = try render.run(
@@ -103,6 +129,8 @@ struct Note17Stills {
             URL(fileURLWithPath: $0, isDirectory: true)
         }
         var rows: [[DropStills.Still]] = []
+        // The pinned bends share a row.
+        var pinnedRow: Int?
         for shot in Self.shots {
             var row: [DropStills.Still] = []
             for seconds in shot.seconds {
@@ -115,14 +143,20 @@ struct Note17Stills {
                     row.append(DropStills.Still(label: "after " + label, image: image))
                 }
             }
-            if !row.isEmpty { rows.append(row) }
+            if row.isEmpty { continue }
+            if shot.pin != nil, let index = pinnedRow {
+                rows[index] += row
+            } else {
+                if shot.pin != nil { pinnedRow = rows.count }
+                rows.append(row)
+            }
         }
         guard !rows.isEmpty else { return }
         try StillImage.writePNG(
             try DropStills().sheet(
                 rows,
                 title: "Note 17: jet and wave terrain on \(Self.calm) and \(Self.hard)"
-                    + ", the helix on \(Self.hard)"),
+                    + ", the helix on \(Self.hard); the terrain's bends pinned"),
             to: folder.appendingPathComponent("sheet.png", isDirectory: false))
     }
 
