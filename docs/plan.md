@@ -517,6 +517,13 @@ In flight:
    - Dropped in round 20: `p20-spriteskip` (no saving), `p20-lazyfray` (digests differ).
    - Later: the fourth plane's atomics, the splat's two speeds, the splat rise since 4e9e983f,
      the lane director's determinism, rows that time a real mingle.
+- **The frames' stack** (ADR 0288). Implementation plan:
+  1. Measure the deepest director frame on `RenderLoop`'s own thread in a debug build, by
+     painting the stack, against the thread's size; read the five largest frames from the
+     debug and release objects.
+  2. Run the frames on a thread of their own with an 8 MB stack in place of the dispatch
+     queue's 512 KB, keeping the loop's order and close guarantees and its tests as they are.
+  3. One test that the deepest path leaves half the frames' stack, and the ADR.
 
 Next:
 

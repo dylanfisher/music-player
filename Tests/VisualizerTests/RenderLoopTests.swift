@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 import Testing
 
 @testable import Analysis
@@ -142,6 +143,91 @@ final class InputLog: RenderBody, @unchecked Sendable {
     }
 
     func frame() -> Int? { nil }
+}
+
+/// How deep the current thread's stack has been, read by painting: `paint` fills the part
+/// below the caller with a pattern, and `measure` finds the lowest byte overwritten since. A
+/// frame's bytes that were reserved and never written aren't counted, so the depth can read
+/// short by a part of the deepest function's frame.
+enum StackUse {
+    static let pattern: UInt64 = 0xA5A5_A5A5_A5A5_A5A5
+    /// Left unpainted above the bottom, so the scan never reads near the guard page.
+    static let floor = 16 << 10
+
+    /// The thread's stack: its lowest address and its size.
+    static var stack: (bottom: UInt, size: Int) {
+        let size = pthread_get_stacksize_np(pthread_self())
+        return (UInt(bitPattern: pthread_get_stackaddr_np(pthread_self())) - UInt(size), size)
+    }
+
+    /// Fills the stack from `floor` to 64 KB below the caller with the pattern, the 64 KB left
+    /// for this function and the fill's own frames.
+    @inline(never) static func paint() {
+        var here = 0
+        let top = withUnsafeMutablePointer(to: &here) { UInt(bitPattern: $0) } - (64 << 10)
+        let start = (stack.bottom + UInt(floor) + 7) & ~7
+        let words = Int(top - start) / 8
+        UnsafeMutablePointer<UInt64>(bitPattern: start)!.update(repeating: pattern, count: words)
+    }
+
+    /// The bytes used at the deepest since `paint`, and the stack's size.
+    static func measure() -> (used: Int, size: Int) {
+        let (bottom, size) = stack
+        var word = UnsafePointer<UInt64>(bitPattern: (bottom + UInt(floor) + 7) & ~7)!
+        while word.pointee == pattern { word += 1 }
+        return (Int(bottom) + size - Int(bitPattern: word), size)
+    }
+}
+
+/// The renderer drawing into a small target, its director on music with a kick on every beat
+/// at 138 BPM, a step of 0.05 s a frame. `frame` reports nothing; `lastChange` is the
+/// director's reason for the latest change of look and the count of changes so far, and
+/// `stack` the stack of the thread the last frame ran on.
+final class DirectorFrames: RenderBody, @unchecked Sendable {
+    let renderer: FlockRenderer
+    private let target: MTLTexture
+    private var seconds = 0.0
+    private(set) var stack: (bottom: UInt, size: Int)?
+
+    init() throws {
+        renderer = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4096)
+        renderer.tuning = TuningValues()
+        target = try renderer.makeTarget(width: 64, height: 64)
+    }
+
+    var lastChange: (reason: LookDirector.Reason, changes: Int) {
+        (renderer.director.looks.lastReason, renderer.director.looks.changes)
+    }
+
+    func take(_ inputs: [Int]) {}
+
+    func frame() -> Int? {
+        stack = StackUse.stack
+        seconds += 0.05
+        guard let commands = renderer.makeCommandBuffer() else { return nil }
+        renderer.encodeFrame(
+            into: target, features: Self.beating(seconds), dt: 0.05, headroom: 1, on: commands)
+        commands.commit()
+        return nil
+    }
+
+    /// A kick on every beat at 138 BPM and a bass between, loud, as `DirectorTests.hard`.
+    static func beating(_ seconds: Double) -> LiveFeatures {
+        let beat = 60.0 / 138
+        func pulse(every period: Double, offset: Double = 0) -> Float {
+            let since = (seconds - offset).truncatingRemainder(dividingBy: period)
+            return since < 0 ? 0 : Float(exp(-since / 0.12))
+        }
+        let kick = pulse(every: beat)
+        let bass = pulse(every: beat, offset: beat / 2)
+        var bands = SIMD16<Float>(repeating: 0.7 + 0.05 * pulse(every: beat / 4))
+        for band in Orbs.lowBands { bands[band] = min(1, 0.8 + 0.08 * max(kick, bass)) }
+        return LiveFeatures(
+            bands: bands, level: min(1, 0.93 + 0.04 * kick),
+            onsets: SIMD3(
+                max(kick, bass), pulse(every: 2 * beat, offset: beat), pulse(every: beat / 4)),
+            isTapped: true)
+    }
 }
 
 @MainActor @Suite struct RenderLoopTests {
@@ -323,5 +409,56 @@ final class InputLog: RenderBody, @unchecked Sendable {
         #expect(heard.reports.count >= 3)
         #expect(heard.offMain == 0)
         #expect(zip(heard.reports, heard.reports.dropFirst()).allSatisfy { $0 < $1 })
+    }
+
+    /// The deepest frame the director is known to draw, a takeover ended on a phrase's
+    /// downbeat while two changes of look still ease (`Director.step`, `onBeat`, `changeLook`,
+    /// `LookDirector.change`, the look's shape mix, under `makeUniforms`), leaves at least half
+    /// the frames' stack (ADR 0288). In a debug build it takes 492 KB, and any frame 416 KB.
+    /// Half is a margin for the paths this run doesn't reach and for what the slices to come
+    /// add, with the test failing long before a frame could overflow. Mutations: the frames on
+    /// a dispatch queue, whose thread isn't the one `sync` runs on, fail `framesThread`; a
+    /// 512 KB stack leaves 44 KB and fails the margin.
+    @Test func theDeepestFrameLeavesHalfTheStack() throws {
+        let body = try DirectorFrames()
+        let loop = RenderLoop(body: body) { _ in }
+        loop.open()
+        defer { loop.close() }
+        loop.sync { _ in StackUse.paint() }
+        func draw(_ frames: Int, until done: (DirectorFrames) -> Bool = { _ in false }) -> Bool {
+            for _ in 0..<frames {
+                loop.tick()
+                if loop.sync(done) { return true }
+            }
+            return false
+        }
+        // The clock locks on the kick; then two long changes, the second to a takeover, so the
+        // gather that ends it mixes three looks' shapes.
+        _ = draw(80)
+        let base = TuningValues()
+        _ = loop.sync {
+            $0.renderer.director.changeLook(.hand, over: 30, base: base, among: [.sphere])
+        }
+        _ = draw(10)
+        let before = loop.sync {
+            $0.renderer.director.changeLook(
+                .hand, over: 30, base: base, takeover: true, among: [.takeover])
+            $0.renderer.director.lookBeat = Int.min / 2
+            return $0.lastChange.changes
+        }
+        #expect(loop.sync { $0.renderer.director.looks.look.formation } == .takeover)
+        // A phrase is 16 beats, 7 s, 140 frames.
+        let gathered = draw(300) {
+            $0.lastChange.changes > before && $0.lastChange.reason == .gather
+        }
+        #expect(gathered, "no gather in 15 s: \(loop.sync { $0.lastChange })")
+        let (used, size, framesThread) = loop.sync { body in
+            let (used, size) = StackUse.measure()
+            return (used, size, body.stack?.bottom == StackUse.stack.bottom)
+        }
+        print("render stack: \(used) bytes used of \(size), \(size - used) left")
+        // Painted and read on the thread the frames ran on.
+        #expect(framesThread)
+        #expect(size - used >= size / 2, "\(used) bytes used of \(size)")
     }
 }
