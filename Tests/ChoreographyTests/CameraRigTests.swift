@@ -304,3 +304,35 @@ extension DirectorTests {
         #expect(again.map(\.viewProjection) == poses.prefix(again.count).map(\.viewProjection))
     }
 }
+
+extension CameraRigTests {
+    /// A build pushes the camera in, through the rig and after the floor: at full preparation
+    /// the eye stands `CameraCuts.buildPush` nearer than without it, frame for frame, while the
+    /// helix shows; the torus knot, read whole, keeps its distance, so the push never puts the
+    /// camera inside it. Mutation: `CameraCuts.built` returns 1, fails.
+    @Test func aBuildPushesTheCameraIn() {
+        func distances(_ formation: Formation, preparation: Float) -> [Float] {
+            var cuts = CameraCuts(seed: 4)
+            var rig = CameraRig()
+            var inputs = CameraRig.Inputs()
+            (inputs.dt, inputs.orbits) = (1 / 60, false)
+            inputs.shape.framing = formation.cameraFraming
+            return (0..<240).map { _ in
+                inputs.move = cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        preparation: preparation, hardness: 0.3, calm: 0.3, formation: formation),
+                    rate: 1)
+                return rig.step(inputs).camera.distance
+            }
+        }
+        for (formation, push) in [(Formation.helix, CameraCuts.buildPush), (.torusKnot, 0)] {
+            let (free, built) = (
+                distances(formation, preparation: 0), distances(formation, preparation: 1)
+            )
+            for (a, b) in zip(free, built) {
+                #expect(abs(b / a - (1 - push)) < 1e-4, "\(formation): \(a) to \(b)")
+            }
+        }
+    }
+}

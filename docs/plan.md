@@ -1454,6 +1454,22 @@ Next:
       on any downbeat), no pose jump across tier changes through the rig (mutation: the path
       starts at the front view); each fails under its mutation. `CameraCutsTests` pass
       unchanged.
+      Stills in `.build/item15/tiers/` (`sheet-<moment>.png`, before on top): Kaito's cuts
+      fire at the same 28 times as before; the shots differ from 29 s on, because the track's
+      first 3.7 s read medium (the shown hardness easing up from 0.40) and its section-start
+      jump moved the shot later cuts are drawn from. Breathe reads medium: rotations at 9.6,
+      25.2 and 44.9 s, the last visible (above the ring to closer and side-on), the π turns
+      not (the torus looks alike from both sides). Incandescent reads calm from 1.7 s: the
+      path's frames at 40 and 50 s show the torus close, low and cut by the frame's bottom,
+      at 60 s from another side, farther; hazy before and after.
+    - **Result, push across a build** (ADR 0318): the move's distance closes in by 0.2 of
+      itself with the director's build and lets go with it after the drop; a figure read
+      whole keeps its distance. Wiring test `CameraRigTests.aBuildPushesTheCameraIn` through
+      the rig after the floor (mutations: no push; the push on the knot too; each fails).
+      On Caspa's Louder the build rises from 0 to 0.57 over 177 to 192 s, the distance
+      closes from 0.838 to 0.730, and lets go to 0.814 by 194 s; the stills
+      (`sheet-push.png`) show the helix nearer over 184 to 192 s, the drop's look at 193 to
+      195 s unchanged.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the

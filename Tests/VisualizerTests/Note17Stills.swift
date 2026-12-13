@@ -220,6 +220,11 @@ struct Note17Stills {
             draws: { frames[$0] != nil }, holds: { frames[$0] != nil },
             onHeld: { frame, _ in
                 let seconds = try #require(frames[frame])
+                let director = render.renderer.director
+                print(
+                    String(
+                        format: "CAMERA FRAME %@ %.1f s build %.3f distance %.3f", shot.name,
+                        seconds, director.build.value, director.cuts.frame.distance))
                 let pixels = try render.pixels()
                 let name = Self.file(shot, seconds, structure: structure)
                 try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))

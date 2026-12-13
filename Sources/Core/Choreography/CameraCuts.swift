@@ -130,6 +130,9 @@ package struct CameraCuts {
     static let pushSeconds: Float = 30
     static let calmPush: Float = 0.12
     static let calmPushSeconds: Float = 90
+    /// How far the camera closes in across a build, as a share of the distance, at its full
+    /// preparation (ADR 0318).
+    static let buildPush: Float = 0.2
     /// The distances a jump picks between, as shares of the directed distance.
     static let distances: ClosedRange<Float> = 0.7...1.3
     /// Rhythmic sequence lengths in beats.
@@ -347,7 +350,7 @@ package struct CameraCuts {
         let pushed = 1 - Self.push * x * (2 - x)
         let swing = 1 - Self.calmPush * (0.5 - 0.5 * cos(2 * .pi * seconds / Self.calmPushSeconds))
         let factor = swing + (pushed - swing) * cutting
-        frame.distance = cutDistance * (factor + (1 - factor) * pathing)
+        frame.distance = cutDistance * (factor + (1 - factor) * pathing) * Self.built(moment)
         return frame
     }
 
@@ -446,6 +449,15 @@ package struct CameraCuts {
             views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
             axis: moment.axis, random: &random, jumpCut: jumpCut,
             sizes: whole ? [.full] : CameraShot.cutSizes, turning: turning)
+    }
+
+    /// The distance's factor across a build: it closes in by `buildPush` with the director's
+    /// preparation for the planned event, which eases in over the build and lets go over a
+    /// beat after its drop. A figure read whole keeps its one distance (ADR 0302), so the push
+    /// never puts the camera inside it.
+    static func built(_ moment: Moment) -> Float {
+        guard !moment.formation.shapeKind.organicWhole else { return 1 }
+        return 1 - buildPush * min(max(moment.preparation, 0), 1)
     }
 
     /// The frame's angle and elevation that look along `shot`'s way back about `axis`.
