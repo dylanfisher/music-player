@@ -645,8 +645,9 @@ Next:
          per showing from a stream of the showing's own; the panel's formation has 0.
        - `Ambience.Frame` keeps the calm share of the formations' give apart, so the renderer
          restores it by `calm × structure` for the lattice and the columns only.
-       - In `oneBodyFormation`, for those two: their unevenness and far-side loss eased by
-         `calm × structure`, and motion across a line or a column damped at the drag by it.
+       - For those two: their far-side loss eased by `calm × structure` and motion across a
+         line or a column damped at the drag by it, in `oneBodyFormation`; their unevenness
+         eased on the CPU by the look's share of them, so the sheets' code compiles as it did.
        - A Calm Structure lever (Tune, panel row, help, ADR 0267 row) scales the drawn
          structure; 0, and hard music at any value, leave the picture as it was.
        - Tests: hard music exact at the lever's 0 and 1; structure reaches the kernel past the
