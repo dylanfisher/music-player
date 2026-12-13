@@ -79,6 +79,11 @@ track, director off and on, digests `2563a0f6…`, `ad34dcd3…`, `21a510b7…` 
   twin's (2.4), over its 1.5; `eachShapeHasNoFogAndNoWhiteCore`, fountain on calm music: fog 0
   (0.185 before), white 0, pastel 0.0013 (0.0036). The same run's landscape on hard music, fog
   0.214 over its 0.2, is the same at the commit before and not this change's.
+- The body lowers the treatment's lit gain on the jet's free flock, to 1.57 of the twin's on the
+  primary Mac and 1.41 on the M1 Max, with the fog fix's cover in: the cell gathers the free flock
+  away from the jet's light and packs it, so the crowd caps dim it. Lighting the ring to win it
+  back would bring back the haze the fog fix took out, so this is accepted, and
+  `aFramedShapeReachesTheRenderer` measures the jet with Jet Entrainment at 0 (1.89).
 - Not done from the research note's list: the disc's slow tilt and the light's change in the
   knots and channels (knot 3 to 1.5, jet 0.8 to 0.5).
 - Cost: the body's flow runs only while the fountain shows with a lever above 0; the perf lane's

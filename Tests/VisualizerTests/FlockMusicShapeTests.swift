@@ -324,6 +324,10 @@ import simd
         let made = try (0..<2).map { _ in
             try FlockShapeTests.live(formation, frames: 480, particles: 4_096, organic: true) {
                 $0.restingShapes.organic.heldView = .oblique
+                // The jet's body's entrainment (ADR 0290) gathers the free flock away from the
+                // jet's light, which lowers the gain measured here; it has its own wiring test,
+                // so this one measures the treatment on the jet without it.
+                if formation == .fountain { $0.tuning[.jetEntrainment] = 0 }
             }
         }
         made[1].steerUniforms = { $0.organicA.x = 0 }
