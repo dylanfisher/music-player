@@ -141,19 +141,53 @@ struct HitStills {
     static func run(
         _ features: [LiveFeatures], map: SongMap?, track: VisualizedTrack, seed: UInt32,
         on: [Tune], strip: ClosedRange<Int>? = nil, drawsAll: Bool = true
-    ) throws -> (motion: MotionCurve, strip: [(Int, [Float])]) {
+    ) throws -> (motion: MotionCurve, strip: [(Int, [Float])], fired: Fired) {
         let render = try CorpusRender(particles: particles, track: track, seed: seed, map: map)
         configure(&render.renderer.tuning, on: on)
         var curve = MotionCurve(framesPerSecond: fps)
         var frames: [(Int, [Float])] = []
+        var fired = Fired()
+        var lastPulse: Float = 0
         let last = strip.map { min($0.upperBound, features.count) }
         _ = try render.run(
             features: features, framesPerSecond: fps, last: drawsAll ? nil : last,
             draws: { frame in drawsAll || (strip?.contains(frame) ?? false) },
             holds: { strip?.contains($0) ?? false },
             onGrid: { curve.add($0.grid) },
-            onHeld: { frame, _ in frames.append((frame, try render.pixels())) })
-        return (curve, frames)
+            onHeld: { frame, _ in frames.append((frame, try render.pixels())) },
+            onStep: { frame, _ in
+                guard let direction = render.renderer.direction else { return }
+                let seconds = Double(frame) / fps
+                if direction.kickWave > 0 { fired.waves.append(seconds) }
+                let pulse = direction.lowOnset ?? 0
+                if pulse == 1, lastPulse < 1 { fired.pulses.append(seconds) }
+                lastPulse = pulse
+            })
+        return (curve, frames, fired)
+    }
+
+    /// The times the kick's wave started and the director's low pulse fired (ADR 0286).
+    struct Fired {
+        var waves: [Double] = []
+        var pulses: [Double] = []
+
+        /// How many of `times`, after the settle, land from 10 ms before to 50 ms after a kick,
+        /// the off-beat kick, a snare or a hat, and how many on none.
+        static func landings(_ times: [Double], _ hits: [HitResponse.Kind: [Double]]) -> String {
+            let times = times.filter { $0 >= Synthetic.settleSeconds - 0.05 }
+            func on(_ at: [Double]) -> Int {
+                times.filter { time in at.contains { (-0.01...0.05).contains(time - $0) } }.count
+            }
+            let offBeat = (hits[.kick] ?? []).filter {
+                Int(($0 / Synthetic.sixteenth).rounded()) % 16 == 10
+            }
+            let landed = on(hits.values.flatMap { $0 })
+            return String(
+                format:
+                    "%d in all: %d on kicks (%d off-beat), %d on snares, %d on hats, %d on none",
+                times.count, on(hits[.kick] ?? []), on(offBeat), on(hits[.snare] ?? []),
+                on(hits[.hat] ?? []), times.count - landed)
+        }
     }
 
     /// The strip's frames as sheet rows of `stripColumns`, each labeled with its time from the
@@ -233,6 +267,7 @@ struct HitStills {
             + (-6...18).map { String(format: "%+.0f", Double($0) / Self.fps * 1000) }
             .joined(separator: "\t") + "\n"
         var sheet: [[DropStills.Still]] = []
+        var fired = ""
         for (name, on) in runs {
             let started = Date()
             let stripped = name == "all on (defaults)" || name == "all off"
@@ -274,12 +309,18 @@ struct HitStills {
             }
             let line: String = name + "\t" + columns.joined(separator: "\t")
             average += line + "\n"
+            if name == "all on (defaults)" {
+                fired =
+                    "\nall on, waves started: \(Fired.landings(result.fired.waves, hits))"
+                    + "\nall on, low pulses (pump, punch, thump): \(Fired.landings(result.fired.pulses, hits))\n"
+            }
             if stripped {
                 sheet += try Self.rows(
                     result.strip, hit: kickAt, name: name == "all off" ? "off" : "on",
                     folder: out.appendingPathComponent("strip", isDirectory: true))
             }
         }
+        text += fired
         text +=
             "\nreads: the share of hits whose m peaks −30 to +100 ms after them at 1.5× the quiet's median; "
             + "null: as many random times (kicks'); kick resp: the kicks' median peak over the quiet; "
