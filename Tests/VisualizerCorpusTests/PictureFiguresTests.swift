@@ -143,6 +143,31 @@ struct PictureFiguresTests {
         #expect(abs((figure.medianLag ?? 0) - 3 / Self.fps) < 1e-9)
     }
 
+    /// A hit reads as its own (ADR 0328) when its peak, even 200 ms late, stands over the same
+    /// frames of the run with its answer off; a peak both runs have, as a snare's sweep after
+    /// a hat would be, does not, though it reads on the old measure's wide window. Fails with
+    /// the peak measured against the quiet's median in place of `without`.
+    @Test func aHitReadsAsItsOwnOnlyOverTheRunWithoutItsAnswer() throws {
+        let hit = 2.0
+        let late = Self.peaked(at: hit + 0.2)
+        let flat = [Float](repeating: 0.01, count: 240)
+        let own = try #require(
+            HitResponse.ownAnswer(
+                at: hit, motion: late, without: flat, framesPerSecond: Self.fps))
+        #expect(own.reads && abs(own.response - 5) < 1e-4)
+        let shared = try #require(
+            HitResponse.ownAnswer(
+                at: hit, motion: late, without: late, framesPerSecond: Self.fps))
+        #expect(!shared.reads)
+        let wide = try #require(
+            HitResponse.answer(
+                at: hit, motion: late, framesPerSecond: Self.fps, onTime: -0.03...0.25))
+        #expect(wide.reads)
+        #expect(
+            HitResponse.ownAnswer(at: 0.01, motion: late, without: flat, framesPerSecond: Self.fps)
+                == nil)
+    }
+
     /// The trackers' hits are the readings at `DrumReading.heard` or more, at their sound: the
     /// snare's lateness taken off. Fails with the snare's `snareLateSeconds` left on.
     @Test func theTrackersHitsAreTheHeardOnesAtTheirSound() {

@@ -92,16 +92,22 @@ struct HitResponse {
         _ hits: [Double], motion: [Float], framesPerSecond: Double,
         onTime: ClosedRange<Double> = onTime
     ) -> Figure {
-        let answers = answers(
-            hits, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
+        figure(of: hits) {
+            answers($0, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
+        }
+    }
+
+    /// The figure of the answers `answered` gives `hits`, the null the answers it gives as
+    /// many random times between the first hit answered and the last.
+    static func figure(of hits: [Double], answered: ([Double]) -> [Answer]) -> Figure {
+        let answers = answered(hits)
         var random = SeededRandom(seed: nullSeed)
         let fitted = answers.map(\.seconds)
         let span = (fitted.min() ?? 0)...(fitted.max() ?? 0)
         let null = answers.indices.map { _ in
             span.lowerBound + Double(random.next()) * (span.upperBound - span.lowerBound)
         }
-        let nullAnswers = Self.answers(
-            null, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
+        let nullAnswers = answered(null)
         func share(_ of: [Answer]) -> Double {
             of.isEmpty ? 0 : Double(of.filter(\.reads).count) / Double(of.count)
         }
@@ -110,6 +116,44 @@ struct HitResponse {
             hits: answers.count, reads: share(answers),
             medianResponse: MotionCurve.median(answers.map(\.response)),
             medianLag: lags.isEmpty ? nil : lags[lags.count / 2], nullReads: share(nullAnswers))
+    }
+
+    /// A force builds over frames and peaks 150 to 250 ms after its hit, past `onTime`; a wide
+    /// window credits it to whatever hit came just before its peak, a hat after a snare. The
+    /// own read (ADR 0328) asks the cause instead: a hit reads as its own if m's peak within
+    /// `ownOnTime` is `readsOver` times the peak in the same frames of a run with that kind's
+    /// answer off, so what the other kinds' answers do shows in both runs and cancels.
+    static let ownOnTime = -0.03...0.25
+
+    /// A hit's own answer at `seconds`: the peak of `motion` in `ownOnTime` over the peak of
+    /// `without`, the same run with the kind's answer off, in the same frames; nil when the
+    /// window runs off either curve.
+    static func ownAnswer(
+        at seconds: Double, motion: [Float], without: [Float], framesPerSecond: Double
+    ) -> Answer? {
+        let low = Int(((seconds + ownOnTime.lowerBound) * framesPerSecond).rounded(.up)) - 1
+        let high = Int(((seconds + ownOnTime.upperBound) * framesPerSecond).rounded(.down)) - 1
+        guard low >= 0, high < min(motion.count, without.count), low <= high else { return nil }
+        let peak = (low...high).max { motion[$0] < motion[$1] }!
+        let base = without[low...high].max()!
+        let response = motion[peak] > 0 ? motion[peak] / max(base, 1e-9) : 0
+        return Answer(
+            seconds: seconds, response: response,
+            lag: Double(peak + 1) / framesPerSecond - seconds, reads: response >= readsOver)
+    }
+
+    /// The own figure of `hits` (`ownAnswer`), the null as many random times between the first
+    /// hit and the last read the same way: how often the kind's answer lifts m on its own at
+    /// any moment.
+    static func ownFigure(
+        _ hits: [Double], motion: [Float], without: [Float], framesPerSecond: Double
+    ) -> Figure {
+        figure(of: hits) {
+            $0.compactMap {
+                ownAnswer(
+                    at: $0, motion: motion, without: without, framesPerSecond: framesPerSecond)
+            }
+        }
     }
 
     /// The hits of each kind the trackers heard at `DrumReading.heard` or more, at the seconds

@@ -17,7 +17,7 @@ import Testing
 ///   each run's per-hit figure (`HitResponse`), in the measure's window and a wider one, in
 ///   `ablation.txt`, the mean m around a hit in `<kind>-average.tsv`, and a strip of 12
 ///   consecutive frames around a hit, the levers on, on with Snare Twist 0 and off, in
-///   `strip.png` and `strip/`.
+///   `strip.png` and `strip/`; then the own read of each kind (ADR 0328).
 /// - With `VISUALIZER_HIT_TRACK=<id>`: the same strip around the first hit the trackers hear
 ///   at or after `VISUALIZER_HIT_AT` seconds (default 30), the levers on, on with the kick's
 ///   pushes at 0 (ADR 0292) or for a snare Snare Twist 0 (ADR 0296), and off, in
@@ -66,6 +66,10 @@ struct HitStills {
         Lever(name: "camera cuts", tunes: [.cameraCuts]),
         Lever(name: "kick wave alone", tunes: [.kickWave]),
         Lever(name: "snare twist alone", tunes: [.snareTwist]),
+    ]
+    /// Each kind's answers, off in its run for the own read (ADR 0328).
+    static let answers: [(HitResponse.Kind, [Tune])] = [
+        (.kick, [.kickWave, .thump, .beatPulse, .cameraPunch]), (.snare, [.snareTwist]),
     ]
     static var allTunes: [Tune] {
         var seen: [Tune] = []
@@ -320,6 +324,7 @@ struct HitStills {
             .joined(separator: "\t") + "\n"
         var sheet: [[DropStills.Still]] = []
         var fired = ""
+        var onMotion: [Float] = []
         for (name, on) in runs {
             let started = Date()
             let stripped = runs.prefix(3).contains { $0.0 == name }
@@ -354,6 +359,7 @@ struct HitStills {
             average += line + "\n"
             if name == "all on (defaults)" {
                 fired = Self.firedText(result.fired, hits: hits, offBeat: offBeat)
+                onMotion = motion
             }
             if stripped {
                 sheet += try Self.rows(
@@ -364,6 +370,8 @@ struct HitStills {
             }
         }
         text += Self.tables(lines) + fired + Self.readsNote
+        text += try Self.ownTable(
+            features, map: cache.map, track: track, seed: 7, on: onMotion, hits: hits)
         try text.write(
             to: out.appendingPathComponent("ablation.txt"), atomically: true, encoding: .utf8)
         try average.write(
@@ -378,6 +386,33 @@ struct HitStills {
                     Self.stripKind.rawValue.capitalized, hitAt)),
             to: out.appendingPathComponent("strip.png", isDirectory: false))
         print(text)
+    }
+
+    /// The own read (ADR 0328) of each kind of `hits`: the run with every lever on, `on`,
+    /// against a run with that kind's answers off, read within `HitResponse.ownOnTime`.
+    static func ownTable(
+        _ features: [LiveFeatures], map: SongMap?, track: VisualizedTrack, seed: UInt32,
+        on: [Float], hits: [HitResponse.Kind: [Double]]
+    ) throws -> String {
+        var text = String(
+            format:
+                "\nown reads within %+.0f to %+.0f ms, over the run with the kind's answers off (ADR 0328):\nkind    reads   null  median response  answers off\n",
+            HitResponse.ownOnTime.lowerBound * 1000, HitResponse.ownOnTime.upperBound * 1000)
+        for (kind, off) in answers {
+            let without = try run(
+                features, map: map, track: track, seed: seed,
+                on: allTunes.filter { !off.contains($0) }
+            ).motion.motion
+            let settled = (hits[kind] ?? []).filter { $0 >= Synthetic.settleSeconds }
+            let figure = HitResponse.ownFigure(
+                settled, motion: on, without: without, framesPerSecond: fps)
+            text += String(
+                format: "%@ %5.2f  %5.2f  %15.2f  %@\n",
+                kind.rawValue.padding(toLength: 6, withPad: " ", startingAt: 0), figure.reads,
+                figure.nullReads, figure.medianResponse,
+                off.map(\.rawValue).joined(separator: ", "))
+        }
+        return text
     }
 
     /// Where the kick's waves, the low pulses and the snare's sweeps of a run with every lever
