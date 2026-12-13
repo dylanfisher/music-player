@@ -118,6 +118,7 @@ package final class LiveAnalyzer {
     private let fft = PowerSpectrum(points: points)
     let struckNotes = StruckNotes()
     let vocalDetector = VocalDetector()
+    private let centreMask = CentreMask(bins: points / 2)
     let accentTracker = AccentTracker()
     let synthMotifTracker = SynthMotifTracker()
     private var melodyTracker = MelodyTracker(rateHz: 44_100)
@@ -420,11 +421,8 @@ package final class LiveAnalyzer {
         } else {
             features.stereo = .zero
         }
+        updateVocal()
         power.withUnsafeBufferPointer { mid in
-            sidePower.withUnsafeBufferPointer { side in
-                vocalDetector.update(
-                    midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
-            }
             accentTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             synthMotifTracker.update(power: mid, fullScalePower: fft.fullScalePower)
             if runsTrackers {
@@ -438,6 +436,23 @@ package final class LiveAnalyzer {
         features.vocal = vocalDetector.features
         features.accents = accentTracker.features
         features.synth = synthMotifTracker.features
+    }
+
+    /// The voice's cues read the centre of a stereo input, bin by bin (99w3, ADR 0320); a mono
+    /// input is all centre.
+    private func updateVocal() {
+        let stereo = isStereoInput
+        if stereo {
+            centreMask.apply(
+                midPower: power, sidePower: sidePower, leftPower: leftPower,
+                rightPower: rightPower)
+        }
+        (stereo ? centreMask.mid : power).withUnsafeBufferPointer { mid in
+            (stereo ? centreMask.side : sidePower).withUnsafeBufferPointer { side in
+                vocalDetector.update(
+                    midPower: mid, sidePower: side, fullScalePower: fft.fullScalePower)
+            }
+        }
     }
 
     /// Computes left, right, mid (`power`), and side power spectra from two forward FFTs.

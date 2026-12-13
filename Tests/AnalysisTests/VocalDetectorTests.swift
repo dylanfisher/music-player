@@ -350,3 +350,52 @@ private func pinkNoise(seconds: Double, rate: Double = 48_000) -> [Float] {
         analyzer.features.vocal.confidence > 0.80,
         "stale sidePower corrupted mono vocal confidence: \(analyzer.features.vocal.confidence)")
 }
+
+/// A sawtooth's first 20 harmonics on `f0`, with `vibratoHz` vibrato of `semitones`: a lead
+/// synth or bowed string with vibrato, a voice's cues without a voice.
+private func sawtoothVibrato(
+    f0: Double, seconds: Double, rate: Double, vibratoHz: Double, semitones: Double
+) -> [Float] {
+    var phase = 0.0
+    return (0..<Int(seconds * rate)).map { index in
+        let t = Double(index) / rate
+        let hz = f0 * pow(2, semitones * sin(2 * .pi * vibratoHz * t) / 12)
+        phase += 2 * .pi * hz / rate
+        var sample = 0.0
+        for harmonic in 1...20 where Double(harmonic) * hz < rate / 2 {
+            sample += sin(phase * Double(harmonic)) / Double(harmonic)
+        }
+        return Float(0.2 * sample)
+    }
+}
+
+/// The centre mask (ADR 0320) keeps a bin as loud in both channels, drops one in one channel
+/// alone or panned 80 to 20, and keeps one panned 60 to 40; mid and side alike.
+@Test func theCentreMaskKeepsTheCentreBinByBin() {
+    let mask = CentreMask(bins: 4)
+    let left: [Float] = [1, 1, 0.36, 0.64]
+    let right: [Float] = [1, 0, 0.16, 0.04]
+    mask.apply(
+        midPower: [2, 2, 2, 2], sidePower: [1, 1, 1, 1], leftPower: left, rightPower: right)
+    #expect(mask.mid == [2, 0, 2, 0])
+    #expect(mask.side == [1, 0, 1, 0])
+}
+
+/// A centred voice beside a louder instrument with vibrato panned hard left reads as a voice
+/// once each bin is weighed by how centred it is (it read 0.006 before the mask), and the
+/// instrument alone still reads none.
+@Test func aVoiceBesideAHardPannedInstrumentReadsAsAVoice() {
+    let rate = 48_000.0
+    let seconds = 2.5
+    let voice = harmonicTone(
+        f0: 330, seconds: seconds, rate: rate, vibratoHz: 6.0, vibratoSemitones: 0.35,
+        syllableHz: 5.5, syllableDepth: 0.60)
+    let lead = sawtoothVibrato(
+        f0: 196, seconds: seconds, rate: rate, vibratoHz: 6.5, semitones: 0.4)
+    let beside = measureVocal(left: zip(voice, lead).map { $0 + 2 * $1 }, right: voice, rate: rate)
+    #expect(beside.meanConfidence > 0.7, "voice beside the lead: \(beside.meanConfidence)")
+    #expect(abs(beside.meanPitchHz - 330) < 10, "voice's pitch: \(beside.meanPitchHz)")
+    let silence = [Float](repeating: 0, count: lead.count)
+    let alone = measureVocal(left: lead.map { 2 * $0 }, right: silence, rate: rate)
+    #expect(alone.maxConfidence < 0.05, "the lead alone: \(alone.maxConfidence)")
+}
