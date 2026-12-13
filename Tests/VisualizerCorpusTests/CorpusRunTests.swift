@@ -277,13 +277,13 @@ struct CorpusRunTests {
                 continue
             }
             let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
-            comparisons.append(
-                MusicComparison.make(
-                    id: track.id, reading: reading, facts: facts, map: loaded.cache.map,
-                    marks: ReadingRun.marks(
-                        on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file,
-                        among: made),
-                    sounds: try UnderstandingRun.storedScores(of: track.id)))
+            var comparison = MusicComparison.make(
+                id: track.id, reading: reading, facts: facts, map: loaded.cache.map,
+                marks: ReadingRun.marks(
+                    on: track, sourceRoot: manifest.sourceRoot, copy: loaded.file, among: made),
+                sounds: try UnderstandingRun.storedScores(of: track.id))
+            comparison.expectedReading = track.expectedReading
+            comparisons.append(comparison)
         }
         let section = MusicReport.section(
             comparisons, missing: missing,

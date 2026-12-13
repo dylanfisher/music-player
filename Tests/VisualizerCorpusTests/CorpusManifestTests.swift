@@ -12,6 +12,7 @@ struct CorpusManifestTests {
         for track in manifest.tracks {
             #expect(!track.why.isEmpty, "\(track.id)")
             #expect(!track.windows.isEmpty, "\(track.id)")
+            #expect(!track.expectedReading.isEmpty, "\(track.id)")
         }
         #expect(manifest.tracks.contains { $0.runsInto != nil })
     }

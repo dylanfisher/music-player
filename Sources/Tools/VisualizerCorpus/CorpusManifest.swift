@@ -1,3 +1,4 @@
+import Choreography
 import Foundation
 
 /// The corpus the quality rounds render (ADR 0273): each track, why it is in, what kind of
@@ -15,6 +16,10 @@ struct CorpusManifest: Codable, Equatable {
         var source: String
         var why: String
         var character: Character
+        /// The kinds the track is expected to read as (99v0d, ADR 0311), the first the one it
+        /// should read most as: from the track's `why` and its genre, a hint the reading is
+        /// reported beside, never a bar.
+        var expectedReading: [TrackReading.Kind] = []
         var windows: [Window]
         /// The id of the track this one runs into without a gap, if any.
         var runsInto: String?

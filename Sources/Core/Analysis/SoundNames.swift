@@ -47,6 +47,26 @@ package struct SoundNames: Sendable, Equatable, Codable {
         return Float(bytes[second * labels.count + index]) / 255
     }
 
+    /// The share of the seconds named in which any of `labels` scores `SoundLabels.heardScore`
+    /// or more. A label the map doesn't keep is a mistake in the caller.
+    package func heardShare(_ labels: [String]) -> Float {
+        let indices = labels.map { label in
+            guard let index = self.labels.firstIndex(of: label) else {
+                preconditionFailure("\(label) isn't a label the map keeps")
+            }
+            return index
+        }
+        let least = SoundLabels.code(Double(SoundLabels.heardScore))
+        var heard = 0
+        for second in 0..<seconds {
+            let row = second * self.labels.count
+            if indices.contains(where: { bytes[bytes.startIndex + row + $0] >= least }) {
+                heard += 1
+            }
+        }
+        return Float(heard) / Float(max(seconds, 1))
+    }
+
     /// Whether it names each second of a track `durationSeconds` long.
     func fits(durationSeconds: Double) -> Bool {
         seconds == SoundLayers.secondCount(durationSeconds: durationSeconds)

@@ -3,6 +3,7 @@ import Foundation
 import Testing
 
 @testable import Analysis
+@testable import Choreography
 @testable import VisualizerCorpus
 
 /// Apple's Music Understanding (99v0c2, ADR 0274): its recorded results read back, compared
@@ -51,6 +52,24 @@ struct MusicReadingTests {
         return DirectorSurveyTests.map(
             duration: 60, [(0, .main, 0.5)],
             deep: DirectorSurveyTests.deep([], sections: sections))
+    }
+
+    /// The kinds table says whether the map's top kind is among the manifest's expected
+    /// kinds, and counts the tracks where it is. Fails if `kinds` reads `contains` the wrong
+    /// way round (`!contains`).
+    @Test func theKindsTableSaysWhetherTheReadingIsAmongTheExpected() throws {
+        var comparison = MusicComparison.make(
+            id: "t", reading: Self.reading(sections: [0], vocal: []), facts: Self.facts,
+            map: Self.map, marks: [], sounds: nil)
+        let top = try #require(comparison.reading?.top)
+        comparison.expectedReading = [top]
+        var other = comparison
+        other.expectedReading = TrackReading.Kind.allCases.filter { $0 != top }
+        let table = MusicReport.kinds([comparison, other])
+        #expect(
+            table.contains(
+                MusicReport.line(["t", top.rawValue, comparison.reading!.summary, "yes"])))
+        #expect(table.contains("Top kind among the expected on 1 of 2 tracks"))
     }
 
     /// The same grid at the same phase: every beat hit, every bar on our downbeat; a boundary

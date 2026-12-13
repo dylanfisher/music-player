@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import Foundation
 
 /// One track's Music Understanding results against its deep map (99v0c2, ADR 0274): the tempo
@@ -71,6 +72,10 @@ struct MusicComparison: Equatable {
     var missing: [String]
     /// Its beats as a candidate grid.
     var candidate: BeatCandidate
+    /// The map's reading by kind, with no tags, as the corpus has none, and the kinds the
+    /// manifest expects (99v0d).
+    var reading: TrackReading?
+    var expectedReading: [TrackReading.Kind] = []
 
     var ourGrid: Bool { ourBPM != nil }
     var theirGrid: Bool { theirBPM != nil }
@@ -94,7 +99,8 @@ struct MusicComparison: Equatable {
             theirsHit: 0, oursHit: 0, marks: marks.count, marksNearTheirs: 0, marksNearOurs: 0,
             instrumentShares: reading.instrumentShares(durationSeconds: facts.durationSeconds),
             facts: facts, missing: reading.missing,
-            candidate: BeatCandidate.make(reading: reading, map: map))
+            candidate: BeatCandidate.make(reading: reading, map: map),
+            reading: map.map { TrackReading(map: $0, families: []) })
         if let reference, let ratio, theirBPM != nil {
             if let (hits, offset, chance) = beatHits(reading.beats, reference, ratio: ratio) {
                 (comparison.beatHits, comparison.beatOffset, comparison.beatChance) =

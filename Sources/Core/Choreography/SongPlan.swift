@@ -98,8 +98,10 @@ package struct SongPlan {
     /// arrival's.
     let topSection: Int?
     let fadesOut: Bool
-    /// Whether the tags name a genre known for its drops, which are prepared longer and hit
-    /// harder.
+    /// What kind of music the track is (99v0d), from the tags and the map.
+    package let reading: TrackReading
+    /// Whether the tags name a genre known for its drops, or the reading is mostly of kinds
+    /// whose drops lead: they are prepared longer and hit harder.
     let dropLed: Bool
     package let range: (lowest: Float, highest: Float)
     package let traits: TrackCharacter.Traits
@@ -230,7 +232,9 @@ package struct SongPlan {
         } else {
             fadesOut = false
         }
-        dropLed = families.contains { $0.prior.drops >= GenreFamily.dropLedPrior }
+        self.reading = TrackReading(map: map, families: families)
+        dropLed =
+            families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || self.reading.dropLed
         range = map.mixRange
         let character = map.character
         traits = TrackCharacter.Traits(

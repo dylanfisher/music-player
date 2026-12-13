@@ -267,6 +267,10 @@ extension Director {
     /// the next step with a position; a map without layers keeps the ones it has. What the
     /// answers read of them and the plan is worked out again, as the plan may be new.
     package mutating func useLayers(_ map: SongMap) {
+        // The names read the track again; planning from the map answers its layers too.
+        if let plan, plan.map.sounds == nil, map.sounds != nil, map.deep != nil {
+            return useMap(map)
+        }
         if map.layers != nil {
             let made = LayerEvents(map: map)
             if made != layers.events {

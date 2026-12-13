@@ -6,6 +6,9 @@
       "source": "Traversable Wormhole/CLR Special Edition - Traversable Wormhole Remixes/01 Where 2D Meets 3D (Chris Liebing Remix).flac",
       "why": "The hard techno remix the plan names: a relentless kick, where strobe and hits belong.",
       "character": "hard",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -24,6 +27,9 @@
       "source": "Vapourspace/Sweep/02 Breathe.flac",
       "why": "\"Breathe\", named in the plan: a long build in steady techno.",
       "character": "mixed",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 30.0,
@@ -42,6 +48,9 @@
       "source": "TMA3/Autogenesis/01 Incandescent Powder Fog.mp3",
       "why": "One of the two ambient tracks: 22 minutes with no beat, so the calm world and its slow looks.",
       "character": "calm",
+      "expectedReading": [
+        "ambient"
+      ],
       "windows": [
         {
           "startSeconds": 120.0,
@@ -60,6 +69,9 @@
       "source": "peakgabber/Unknown Album/12 Untitled12.flac",
       "why": "The second ambient track: 48 minutes, the longest, for whether a long track shows the whole library.",
       "character": "calm",
+      "expectedReading": [
+        "ambient"
+      ],
       "windows": [
         {
           "startSeconds": 300.0,
@@ -78,6 +90,9 @@
       "source": "Harry Hunt/Playing Piano For Dad/01 C U Soon.mp3",
       "why": "\"C U Soon\": solo piano, for the struck notes and a calm track.",
       "character": "calm",
+      "expectedReading": [
+        "soloInstrument"
+      ],
       "windows": [
         {
           "startSeconds": 20.0,
@@ -96,6 +111,9 @@
       "source": "Caspa/Pitch Black-(PITCH004)/01 Louder.mp3",
       "why": "Caspa's \"Louder\": dubstep, half-time drops on a heavy low end.",
       "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -114,6 +132,9 @@
       "source": "Beethoven/Complete Beethoven Edition Vol. 12 - The Middle String Quartets (Emerson String Quartet)/2-05 Op. 74 In E Flat - I. Poco Adagio - Allegro.flac",
       "why": "The Op. 74 quartet: no drums, a slow introduction into an Allegro, dynamics without a beat.",
       "character": "calm",
+      "expectedReading": [
+        "classical"
+      ],
       "windows": [
         {
           "startSeconds": 30.0,
@@ -132,6 +153,9 @@
       "source": "Manuel Göttsching/E2–E4/03 ... Und Mittelspiel.flac",
       "why": "\"... Und Mittelspiel\": a steady sequenced pulse under a guitar, hypnotic and unchanging.",
       "character": "mixed",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -150,6 +174,9 @@
       "source": "Coolio/Gangsta's Paradise/03 Gangsta's Paradise.flac",
       "why": "Hip-hop: a slow beat, a choir and a rapped voice.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 15.0,
@@ -168,6 +195,9 @@
       "source": "PCB/Deft EP/01 Delay Offset.flac",
       "why": "Techno with delays and offbeat percussion: a second hard track unlike the first.",
       "character": "hard",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -186,6 +216,9 @@
       "source": "Led Zeppelin/Led Zeppelin IV/01 Black Dog.flac",
       "why": "Rock: a cappella calls answered by the riff, stop and start.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -204,6 +237,9 @@
       "source": "Nirvana/Nevermind/01 Smells Like Teen Spirit.flac",
       "why": "Rock at 24/96, quiet verses and loud choruses; the one file the tap decimates.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -222,6 +258,9 @@
       "source": "A Tribe Called Quest/Midnight Marauders/03 Award Tour.flac",
       "why": "A second hip-hop track: a brisk boom-bap loop and two voices.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 10.0,
@@ -240,6 +279,10 @@
       "source": "Michael Jackson/Thriller/06 Billie Jean.flac",
       "why": "Vocal pop: the drum and bass intro, a voice over a fixed groove.",
       "character": "mixed",
+      "expectedReading": [
+        "songs",
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -258,6 +301,9 @@
       "source": "Miles Davis/Kind Of Blue/01 So What.flac",
       "why": "Jazz: a bass and piano introduction, then the solos over a swung ride.",
       "character": "calm",
+      "expectedReading": [
+        "jazzAndLive"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -276,6 +322,10 @@
       "source": "Nirvana/MTV Unplugged In New York/14 Where Did You Sleep Last Night.flac",
       "why": "A live acoustic recording that ends in a scream: a crowd, no drums to speak of, a late climax.",
       "character": "mixed",
+      "expectedReading": [
+        "songs",
+        "jazzAndLive"
+      ],
       "windows": [
         {
           "startSeconds": 30.0,
@@ -294,6 +344,9 @@
       "source": "Josh Wink/Higher State Of Consciousness/01 Higher State Of Consciousness.flac",
       "why": "The acid track: a 303 whose filter opens and closes over minutes.",
       "character": "hard",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -312,6 +365,10 @@
       "source": "Goldie/Timeless (25th Anniversary Edition)/20 Inner City Life.flac",
       "why": "Drum and bass: fast breakbeats under strings and a voice.",
       "character": "mixed",
+      "expectedReading": [
+        "breaksAndBass",
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 30.0,
@@ -330,6 +387,9 @@
       "source": "Charlie Parker/A Studio Chronicle 1940 - 1948/3-06 Koko.flac",
       "why": "An old mono recording, 1945: fast bebop, a narrow band and surface noise.",
       "character": "mixed",
+      "expectedReading": [
+        "jazzAndLive"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -348,6 +408,9 @@
       "source": "Pink Floyd/Is There Anybody Out There_ (The Wall Live 1980-81)/1-05 The Happiest Days Of Our Lives.flac",
       "why": "Under two minutes, live, and it runs into the next track with no gap.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -367,6 +430,9 @@
       "source": "Pink Floyd/Is There Anybody Out There_ (The Wall Live 1980-81)/1-06 Another Brick In The Wall - Part 2.flac",
       "why": "The track the last one runs into: live rock, a groove, a guitar solo.",
       "character": "mixed",
+      "expectedReading": [
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -385,6 +451,10 @@
       "source": "Burial/Untrue/02 Archangel.flac",
       "why": "Burial's \"Archangel\": 2-step drums over vinyl crackle and a large reverb; the map finds no beat grid in its swing.",
       "character": "mixed",
+      "expectedReading": [
+        "breaksAndBass",
+        "ambient"
+      ],
       "windows": [
         {
           "startSeconds": 20.0,
@@ -408,6 +478,9 @@
       "source": "Ed Rush & Optical/Wormhole/1-01 Mystery Machine.flac",
       "why": "Ed Rush & Optical's \"Mystery Machine\": techstep at 170 BPM on a Reese bass.",
       "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
       "windows": [
         {
           "startSeconds": 46.0,
@@ -431,6 +504,10 @@
       "source": "daft punk/Discovery/01 One More Time.mp3",
       "why": "Daft Punk's \"One More Time\": house whose pads and voice duck under each kick, the sidechain pumping.",
       "character": "mixed",
+      "expectedReading": [
+        "dance",
+        "songs"
+      ],
       "windows": [
         {
           "startSeconds": 70.0,
@@ -454,6 +531,9 @@
       "source": "Kaito/Special Life/01 Release Your Body.flac",
       "why": "Kaito's \"Release Your Body\": trance at 127 BPM with a long breakdown; whether it has a gated pad is unverified.",
       "character": "hard",
+      "expectedReading": [
+        "dance"
+      ],
       "windows": [
         {
           "startSeconds": 60.0,
@@ -477,6 +557,10 @@
       "source": "Basic Channel/Quadrant Dub/01 Quadrant Dub I.flac",
       "why": "Basic Channel's \"Quadrant Dub I\": dub techno, chords in a long reverb tail over a steady kick for 15.6 minutes.",
       "character": "mixed",
+      "expectedReading": [
+        "dance",
+        "ambient"
+      ],
       "windows": [
         {
           "startSeconds": 24.0,
@@ -500,6 +584,9 @@
       "source": "Ed Rush & Optical/Fabriclive 82/02 Chubrub.mp3",
       "why": "\"Chubrub\" from Ed Rush & Optical's mixed CD Fabriclive 82: drum and bass mixed into the next track with no gap, a DJ mix's join.",
       "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
       "windows": [
         {
           "startSeconds": 27.0,
@@ -524,6 +611,9 @@
       "source": "Ed Rush & Optical/Fabriclive 82/03 Full Force.mp3",
       "why": "\"Full Force\", the track the last one is mixed into on Fabriclive 82.",
       "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
       "windows": [
         {
           "startSeconds": 0.0,
@@ -547,6 +637,9 @@
       "source": "Ed Rush & Optical/Wormhole/1-10 Wormhole.flac",
       "why": "Ed Rush & Optical's \"Wormhole\": techstep whose bass line warps; the owner marked it by ear (49 marks).",
       "character": "hard",
+      "expectedReading": [
+        "breaksAndBass"
+      ],
       "windows": [
         {
           "startSeconds": 45.0,
@@ -570,6 +663,9 @@
       "source": "Beethoven/Complete Beethoven Edition Vol. 12 - The Middle String Quartets (Emerson String Quartet)/2-07 Op. 74 In E Flat - III. Presto - Piu Presto Quasi Prestissimo - Attacca-.flac",
       "why": "The Op. 74 quartet's third movement, a Presto scherzo with a Piu Presto trio and no drums; the owner marked it by ear (163 marks).",
       "character": "calm",
+      "expectedReading": [
+        "classical"
+      ],
       "windows": [
         {
           "startSeconds": 97.0,

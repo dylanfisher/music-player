@@ -268,13 +268,16 @@ package struct Director {
 
     /// The song's map for the track now (ADR 0249): from the next step with a position, the
     /// director plans from it. A map with its deep map, after one without, plans again from
-    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`). Its
+    /// where the track has played (`SongPlan.init(map:families:phraseBeats:following:)`), as
+    /// does one whose sound layers bring SoundAnalysis's names, which the reading reads. Its
     /// sound layers, where it has them, are answered as `useLayers(_:)` answers them.
     package mutating func useMap(_ map: SongMap) {
         let made = SongPlan(
             map: map, families: character.families, phraseBeats: tunedPhraseBeats,
             following: plan)
-        note((plan == nil ? "map: " : "deep map: ") + made.summary)
+        let news = plan == nil ? "map: " : plan?.map.deep == nil ? "deep map: " : "names: "
+        note(news + made.summary)
+        note("reading: " + made.reading.summary)
         plan = made
         useLayers(map)
     }

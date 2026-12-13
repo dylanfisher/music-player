@@ -203,10 +203,10 @@ extension DeepMap {
         /// How sure the mids are that the tempo is twice the low band's, from snares between
         /// the kicks, as drum and bass has; from `BeatGrid.doublingConfidence` the grid is
         /// the double.
-        var doubledByMids: Float
+        package var doubledByMids: Float
         /// How much the snare falls on the bar's third beat, not its second and fourth: a
         /// half-time feel against the tempo, as dubstep and much drum and bass have.
-        var halfTimeFeel: Float
+        package var halfTimeFeel: Float
 
         enum CodingKeys: String, CodingKey, CaseIterable {
             case grid, beatsPerBar, firstDownbeat, meterConfidence, downbeatConfidence

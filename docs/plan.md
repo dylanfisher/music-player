@@ -1307,9 +1307,17 @@ Next:
     (item 16); the voice layer below macOS 27 was already SoundAnalysis's. The labels' worth on
     full mixes is measured by the same corpus run as D's column.
 
-    F (reading by kind) is not started: E's names are in, so it can be built next, from the
-    99v0d research note, `TrackReading` reading `SongMap.sounds` beside the tags, the character
-    and the deep map. G follows F.
+    Result (F, ADR 0311): `TrackReading`, seven kinds in one table (`Kind.row`: sections,
+    events, values, whether drops lead) and the general reading, read as a mix from the tags
+    (0.5), SoundAnalysis's names (0.8: the shares of seconds a voice, drums, strings, a piano,
+    a jazz band, a crowd, a synthesizer are heard), the deep map's bars where sure (half time
+    or doubled by the mids is breaks and bass, else dance) and the character (calm and slow is
+    ambient). `SongPlan.reading`; its one consumer is `dropLed`, now the tags' rule or half the
+    mix drop-led; the build eases to the longer preparation. The director plans again when the
+    names come with the layers, and logs the reading. The manifest gives each of the 30 tracks
+    an `expectedReading`, and the understanding report a "Reading by kind" table beside it, a
+    report, not a test. No stored data changes. Not built: the rows' sections and events have
+    no consumer until G; the weights await that table from the corpus run.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

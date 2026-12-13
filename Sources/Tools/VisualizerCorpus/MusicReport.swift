@@ -1,4 +1,5 @@
 import Analysis
+import Choreography
 import Foundation
 
 /// The Music Understanding section of `understanding.md` (99v0c2, ADR 0274): per track, its
@@ -76,7 +77,7 @@ enum MusicReport {
             wall, music > 0 ? wall / music * 60 : 0, cpu, wall > 0 ? cpu / wall * 100 : 0)
         text +=
             rhythm(comparisons) + candidates(comparisons) + structure(comparisons)
-            + instruments(comparisons) + cost(comparisons)
+            + instruments(comparisons) + kinds(comparisons) + cost(comparisons)
         return text
     }
 
@@ -233,6 +234,29 @@ enum MusicReport {
                     ])
         }
         return text + "\n"
+    }
+
+    /// The reading by kind of each track's map (99v0d, ADR 0311) beside the kinds the
+    /// manifest expects, which are hints: "yes" where the reading's top kind is among them.
+    static func kinds(_ comparisons: [MusicComparison]) -> String {
+        var text = "### Reading by kind\n\n"
+        text +=
+            "`TrackReading` from the map alone, with no tags (the corpus keeps none): its "
+            + "mix, the share of the evidence its top kind had, and its sources. Expected: the "
+            + "manifest's kinds, a hint from each track's genre, not a bar.\n\n"
+        text += header("track|expected|read|top among expected")
+        for c in comparisons {
+            let expected = c.expectedReading.map(\.rawValue).joined(separator: ", ")
+            let among = c.reading.map { reading in
+                reading.top.map { c.expectedReading.contains($0) ? "yes" : "no" }
+                    ?? TrackReading.general
+            }
+            text += line([c.id, expected, c.reading?.summary ?? "-", among ?? "-"])
+        }
+        let read = comparisons.filter { $0.reading != nil }
+        let agreed = read.filter { c in c.reading?.top.map(c.expectedReading.contains) == true }
+        return text
+            + "\nTop kind among the expected on \(agreed.count) of \(read.count) tracks.\n\n"
     }
 
     static func cost(_ comparisons: [MusicComparison]) -> String {

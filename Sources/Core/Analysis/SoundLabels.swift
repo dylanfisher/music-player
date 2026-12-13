@@ -27,6 +27,15 @@ package enum SoundLabels {
             "rain", "thunder", "sea_waves", "wind", "bird", "fire_crackle",
             "disc_scratching", "silence", music,
         ]
+    /// The groups of labels the reading by kind counts (99v0d, ADR 0311), each heard where
+    /// any of its labels is.
+    package static let drums = ["drum_kit", "bass_drum", "snare_drum", "hi_hat", "cymbal"]
+    package static let strings = ["orchestra", "violin_fiddle", "cello", "timpani", "harp"]
+    package static let jazzBand = ["saxophone", "brass_instrument", "double_bass", "vibraphone"]
+    package static let crowd = ["applause", "cheering", "crowd"]
+    package static let piano = ["piano"]
+    package static let electricGuitar = ["electric_guitar"]
+    package static let synthesizer = ["synthesizer"]
     /// The label every second of a track holds.
     package static let music = "music"
     /// The score from which a label counts as heard: over it, the voice labels read a voice in
