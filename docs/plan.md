@@ -1342,7 +1342,48 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
 `/Users/dylanfisher/projects/music-player/.build/item10-rest/round2/breath-03/`.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
+   Implementation plan (ADR 0330). Where it stands: the flock's bound already draws a softness
+   per showing, evenly 0 to 1, and on music that isn't calm takes 0.4 of it; the aim drifts the
+   picture off centre when the camera is outside the flock (ADR 0276's body amendments). Each
+   slice exits on one round of `Note17Stills` (calm 02 and hard 06 at 12 and 30 s, before and
+   after on one sheet, into `.build/item11-12/`) and one wiring test with a named mutation.
+   1. **Edge Swing:** the edge moves within a showing with the music, softer in a quiet stretch
+      and harder in a loud one, about the showing's drawn softness. `FormBody` eases a push
+      from the director's intensity over 2 s (`Frame.swing`, -1 to 1); the renderer adds Edge
+      Swing (Look, 0 to 1, default 1, moved by the orchestrator: more on calm music, less on
+      hard) times half that push to the drawn softness before the calm share is taken. At 0
+      `u.body.x` is the old softness to the bit. Tests: the push follows the intensity (logic),
+      and the directed value reaches `u.body.x` through the director and the follow (wiring).
+   2. **Place off centre for a form framed from outside:** a field form seen from its oblique
+      or crossing view takes the aim's drift as the ball does, by Form Drift (Look, 0 to 1);
+      inside and among views stay unaimed. At 0 the projection is the old one.
+   3. **To explore, each judged on stills and a clip before it is kept:** a body that is thrown
+      by a kick and springs back, squashing along the throw with its volume kept (a force on
+      the bound's centre, not a draw offset, rule 17); several bands inside a sphere; tracers
+      past a hard edge that don't move the framed reach.
+   4. **The coil family:** the helix's strands wound round a coil and looped round themselves,
+      clumping into beads along it, from the values `ShapeOrganic` already draws
+      (`organicF.w`, `organicG`), as forces in `organicField`.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
+   Implementation plan (ADR 0331). The legibility measures first, as logic each with a test
+   and a named mutation; then the second wave's shapes that are still held by places
+   (cymatics, the nova, the sub-flocks) rebuilt as forces, one shape a commit, each framed
+   from outside holding the whole figure (ADR 0302's fix round), hard music keeping half the
+   hold. The torus knot, the Möbius strip and the attractor are another branch's.
+   1. **The figure in the frame** (`FigureInFrame`, Visualizer): from the step's uniforms,
+      the form's center and reach projected through the frame's own matrix, the share of the
+      figure's outline inside the frame, how much of the frame's height it spans and how far
+      its center sits from the frame's. `Note17Stills` prints it a frame and
+      `FlockTrackTests`' showings summary its median a showing. Tests per behaviour: a figure
+      centred and whole, one past the frame's side, one behind the camera, a span that grows
+      as the camera nears.
+   2. **Cymatics as forces:** the plate's nodal lines as a field the flock settles into (the
+      gradient of f² with a drag across the line), no places; framed from outside, face-on
+      turned off its axis.
+   3. **The nova as forces:** a shell the flock is thrown out to on a kick and falls back
+      from, a radial force with the bound's spring answering it.
+   4. **The sub-flocks as forces:** centres the flock is drawn to by its number, chasing and
+      merging, with the free flock streaming between them.
 13. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
 14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice
