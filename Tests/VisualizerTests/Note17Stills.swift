@@ -1,6 +1,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import TestSupport
 import Testing
 
 @testable import Analysis
@@ -20,7 +21,7 @@ import Testing
 /// frames beside this run's.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
-    .serialized)
+    .serialized, .largeStack)
 struct Note17Stills {
     static let environment = ProcessInfo.processInfo.environment
     static let fps = 60.0
