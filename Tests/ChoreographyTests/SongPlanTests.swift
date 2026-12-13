@@ -216,6 +216,30 @@ import Testing
         #expect(run.beatSeconds.last == Float(Self.beat))
     }
 
+    /// A stored map that comes a few frames into an untagged track is its character at once,
+    /// measured, and the first look waits for it (ADR 0300): the look picked is the one picked
+    /// with the map there from the first frame, on most seeds. Fails if the first look doesn't
+    /// wait (`openingDue` true from the first step): it is picked from the neutral guess,
+    /// unmeasured, before the map comes.
+    @Test func aStoredMapInTheFirstFramesPicksTheFirstLook() {
+        var same = 0
+        let seeds = 1...12 as ClosedRange<UInt32>
+        for seed in seeds {
+            let late = Self.run(
+                seconds: 0.6, map: Self.dropMap, mapAt: 0.1, seed: seed,
+                source: DirectorTests.hard)
+            let first = Self.run(
+                seconds: 0.6, map: Self.dropMap, seed: seed, source: DirectorTests.hard)
+            #expect(late.director.character.isMeasured)
+            #expect(late.director.character.traits == first.director.character.traits)
+            if late.looks.last?.formation == first.looks.last?.formation { same += 1 }
+        }
+        #expect(same >= 10, "\(same) of \(seeds.count)")
+        let unmapped = Self.run(seconds: 0.6, map: nil, source: DirectorTests.hard)
+        #expect(!unmapped.director.character.isMeasured)
+        #expect(unmapped.director.log.lines.contains { $0.contains(", track") })
+    }
+
     /// Played to 85 s, sought back to 70 s and played through the drop again: one burst each
     /// time it is reached.
     @Test func seekingBackPastADropFiresItAgainOnce() {

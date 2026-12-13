@@ -1257,6 +1257,13 @@ Next:
     is. Handed a map 6 s in, 0.4 of a beat off, the director's phase moves at most 0.004 of a
     beat a frame past its beat at 60 fps (it jumped 0.08 with the clock eased and the first step
     a seek, up to 0.5 before). No stored data changes.
+
+    Result (B, ADR 0300): a track's first look waits up to half a second for its map; a map in
+    that time is the character at once, measured (`TrackCharacter.take(mapped:)`), so a track
+    played before opens on a look picked from its map, hard formations included, where it
+    opened on the tags' guess or the neutral one. What is drawn of the character still eases.
+    With no map the first look comes half a second later. No stored data changes.
+
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The
