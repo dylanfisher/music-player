@@ -23,7 +23,7 @@ extension Trait where Self == LargeStackTrait {
 }
 
 /// Runs each job on a thread of its own with a 64 MB stack. The stack is reserved, not
-/// committed.
+/// committed. Sendable because it holds no state: nothing here needs a lock.
 @available(macOS 15, *)
 final class LargeStackExecutor: TaskExecutor, @unchecked Sendable {
     static let shared = LargeStackExecutor()
