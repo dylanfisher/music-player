@@ -1164,7 +1164,11 @@ Next:
      what they pass about the axis by a few degrees and back to its speed as they leave (the
      kick's bipolar profile, tangential), with a glow on the band they turn. One twist at a time; one uniform lane at
      the end of `FlockUniforms` (the twist's angle times Snare Twist Push, its front, its glow
-     and Snare Speed Allowance).
+     and Snare Speed Allowance). Fix round: the twist didn't read, so **`SnareSweep`** replaces
+     it: a thin plane front that crosses the flock from one side of the frame to the other,
+     along the camera's right, so it is always seen side on, and shoves what it passes along
+     the camera's up (the kick's bipolar profile, across), each snare the other way, with a
+     narrow line of light on the front; two more lanes for the ways.
    - Values: Snare Twist (0.8, driver-owned like Kick Wave), Snare Twist Push and Snare Speed
      Allowance (1 and 1, directed specs appended last): Tune, TuneHelp, panel, ADR 0267 rows.
    - Tests: the tracker test; `HeardSnareTests` (a heard snare fires with alternating sense, an
@@ -1184,6 +1188,24 @@ Next:
    way. Stills (sphere, rings, a mirror, 06): the snare can't be told from the kick, or from
    Snare Twist 0, at sheet size; a twist about the axis is near invisible on a shape round
    about it. Stills and tables in `/Users/dylanfisher/projects/music-player/.build/item10-snare/`.
+
+   Result (slice 2, fix round): the twist became a sweep (`SnareSweep`, ADR 0296): a plane
+   front along the camera's right, from 0.7 radii on one side to 1.5 past the center on the
+   other, at 7 radii a second, 0.25 wide, shoving what it passes 0.5 radii along the camera's up
+   at size 1, each snare the other way, with a line of light 6 bright half the push's width.
+   Median size on the generated bar 0.56 (the kick's waves 0.38), on 06 0.64. Stills: on the
+   sphere, the rings and the director's mirror a bright vertical band enters at +33 ms, sweeps
+   across by +150 ms and leaves the flock shifted behind it, plain at sheet size and unlike the
+   kick's frames (a rings kick strip beside it barely moves) or Snare Twist 0; on 06-caspa-louder,
+   a dense cloud filling the frame, it does not show. The measure (on / Snare Twist 0 / alone /
+   off, kick, snare, hat, null, −30 to +100 ms): sphere 0.98/0.67/0.51/0.57, 0.98/0.63/0.00/0.43,
+   0.90/0.63/0.59/0.48, 0.98/0.26/0.00/0.31; rings 0.43/0.59/0.61/0.48, 0.52/0.78/0.02/0.33,
+   0.21/0.74/0.61/0.38, 0.29/0.63/0.00/0.17; director 0.45/0.81/0.61/0.50, 0.45/0.78/0.05/0.29,
+   0.10/0.59/0.63/0.31, 0.29/0.52/0.02/0.17; 06 snare 0.42 on, 0.58 Snare Twist 0, 0.08 off. The
+   sweep's motion lasts a third of a second, so it reads on the hats after the snare and raises
+   the quiet's median, lowering the kick's reads. The wiring test shoves the flock the front
+   has passed by 83% of the shift, 99% of particles its way. Stills and tables in
+   `/Users/dylanfisher/projects/music-player/.build/item10-snare/fix/`.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
