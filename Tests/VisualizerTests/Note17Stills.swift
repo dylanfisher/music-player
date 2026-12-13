@@ -267,7 +267,8 @@ struct Note17Stills {
                             format: "%@\t%.2f\t%.2f\t%@\t%@\n", name, seen.inside, seen.span,
                             seen.offset.map { String(format: "%.2f", $0) } ?? "behind",
                             Self.framed(step, pixels) ?? "-"),
-                        to: folder.appendingPathComponent("figure.tsv"))
+                        to: folder.appendingPathComponent("figure.tsv"),
+                        header: "frame\tinside\tspan\toffset\tdrawn figure\n")
                 }
             },
             onStep: { frame, _ in
@@ -470,10 +471,12 @@ struct Note17Stills {
     }
 
     /// `line` added to the end of `url`, which starts with a header if it is new.
-    static func append(_ line: String, to url: URL) throws {
+    static func append(
+        _ line: String, to url: URL,
+        header: String = "frame\tfog\twhite\tluma white\tlit\tpastel\texposure\n"
+    ) throws {
         if !FileManager.default.fileExists(atPath: url.path) {
-            try "frame\tfog\twhite\tluma white\tlit\tpastel\texposure\n".write(
-                to: url, atomically: true, encoding: .utf8)
+            try header.write(to: url, atomically: true, encoding: .utf8)
         }
         let handle = try FileHandle(forWritingTo: url)
         defer { try? handle.close() }
