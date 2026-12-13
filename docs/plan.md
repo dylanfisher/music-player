@@ -785,6 +785,13 @@ Next:
    - **The Lens** (Diagnostics, off by default; Lens Strength, Reach and Twist): the last pass
      bends the picture around each orb, which rule 17 forbids. Remove it and its values in the
      same slice or the next.
+   - **The sway** (ADR 0253; the owner, 2026-12-12: "sway gone too - should be recreated in
+     physics if we keep it"): the last pass turns, zooms and shifts the composed frame
+     (`Sway.swift`, `u.sway`, `Ambience.Frame.sway`). Remove it, in its own slice, with an
+     exact match for a frame with no sway. Whether to keep it is open: if kept, it is a slow
+     force on the whole flock in the steer pass (a drift and a turn about the view's axis that
+     the flock's forces answer), its amounts directed (rule 7), judged on stills and a clip
+     against the old sway. The trails then follow the particles, not the frame.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
@@ -1172,8 +1179,9 @@ viewer can read in the picture, which the rules above don't cover.
     it. An effect that moves the flock is a force in the steer pass, which the flock's own
     forces answer. Nothing moves where a particle is drawn apart from where it is: no offset or
     scale in a draw pass, and no warp of the picture around a point (a lens, a ripple, a
-    bulge) in any pass. The camera's moves and the whole frame's sway (ADR 0253) move the view,
-    not the particles, and stay. Break this only when the owner says so, not on a spec's word.
+    bulge) in any pass, and no move of the composed frame, which is what the sway (ADR 0253)
+    is. The camera's moves stay: they move the view through the projection, not the picture
+    after it. Break this only when the owner says so, not on a spec's word.
 
 The finished parts (99a to 99n, 99p to 99t3 and 99z) and every Result paragraph up to 99r2
 are in [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), unchanged. The
