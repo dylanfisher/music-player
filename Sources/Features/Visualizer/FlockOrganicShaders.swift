@@ -115,6 +115,53 @@ enum FlockOrganicShaders {
             return kind < \(ShapeKind.allCases.count)u && organicFields[kind];
         }
 
+        // The torus knot's point at `t` and its derivative, the (p, q) knot wound on a core of
+        // `core` and a tube of `tube`, turned by `spin` about the axis.
+        static float3 organicKnotAt(float2 knot, float core, float tube, float spin, float t,
+                                    thread float3 &slope) {
+            float s = knot.y * t;
+            float rho = core + tube * cos(s);
+            float turn = knot.x * t + spin;
+            float drho = -tube * knot.y * sin(s);
+            slope = float3(tube * knot.y * cos(s), drho * cos(turn) - rho * knot.x * sin(turn),
+                           drho * sin(turn) + rho * knot.x * cos(turn));
+            return float3(tube * sin(s), rho * cos(turn), rho * sin(turn));
+        }
+
+        // The torus knot's point nearest `q` (ADR 0302): a candidate for each of its p winds
+        // round the axis at `q`'s angle about it, each moved by two Gauss-Newton steps along
+        // the curve, the nearest kept. Its core and tube are the old ones times the showing's
+        // proportions, `u.shapeForm`; the tube stays inside the core, so the knot never
+        // crosses its axis.
+        static float3 organicKnot(float variant, float3 q, float R, constant FlockUniforms &u,
+                                  thread float3 &tangent) {
+            float2 knot = shapeKnots[clamp(int(variant + 0.5), 0, 4)];
+            float core = 0.5 * R * (1.0 + u.shapeForm.x);
+            float tube = min(0.22 * R * (1.0 + u.shapeForm.y), 0.85 * core);
+            float spin = u.shapeParams.w;
+            float angle = atan2(q.z, q.y) - spin;
+            float best = 1e9;
+            float3 guide = float3(0.0);
+            tangent = float3(0.0, 1.0, 0.0);
+            int winds = int(knot.x);
+            for (int k = 0; k < winds; k++) {
+                float t = (angle + shapeTau * float(k)) / knot.x;
+                float3 slope;
+                float3 at = organicKnotAt(knot, core, tube, spin, t, slope);
+                for (int step = 0; step < 2; step++) {
+                    t -= dot(at - q, slope) / max(dot(slope, slope), 1e-6);
+                    at = organicKnotAt(knot, core, tube, spin, t, slope);
+                }
+                float d = distance(q, at);
+                if (d < best) {
+                    best = d;
+                    guide = at;
+                    tangent = slope / max(length(slope), 1e-6);
+                }
+            }
+            return guide;
+        }
+
         // The point of shape `kind`'s guide nearest `q`, in the shape's frame, and the guide's
         // direction there: a helix's strands, a galaxy's arms, a sphere's surface (its
         // direction round the axis), a torus's core ring.
@@ -179,6 +226,7 @@ enum FlockOrganicShaders {
                 tangent = length(round) > 1e-3 ? normalize(round) : float3(0.0, 1.0, 0.0);
                 return out * radius;
             }
+            if (kind == 2u) return organicKnot(variant, q, R, u, tangent);
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));

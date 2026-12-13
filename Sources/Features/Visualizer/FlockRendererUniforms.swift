@@ -379,6 +379,8 @@ extension FlockRenderer {
             TerrainBend.restWaves
             + t.float(.terrainWaves) * (organic.waves - TerrainBend.restWaves)
         uniforms.terrainWave.z = t.float(.terrainPulls) * organic.waves.z
+        // A showing's proportions (ADR 0302), as much as the panel's lever lets through.
+        uniforms.shapeForm = t.float(.shapeProportions) * organic.form
         Self.encodeStructure(
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),

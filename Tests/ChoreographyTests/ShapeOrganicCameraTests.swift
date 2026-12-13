@@ -263,7 +263,7 @@ import simd
     /// from inside the form out to the floor as the treatment fades over a second, the
     /// largest step (0.029); a cut moves it 0.5 and more.
     @Test(arguments: [
-        (Formation.helix, Formation.torusKnot), (.helix, .sphere), (.columns, .helix),
+        (Formation.helix, Formation.tunnel), (.helix, .sphere), (.columns, .helix),
         (.sphere, .sheets), (.galaxy, .torus),
     ])
     func theCameraEasesThroughAChangeOfLook(_ from: Formation, _ to: Formation) {

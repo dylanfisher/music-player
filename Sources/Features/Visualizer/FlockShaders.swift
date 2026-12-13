@@ -96,6 +96,7 @@ enum FlockShaders {
             float4 formFirm;
             float4 softSpeed;
             float4 melodyPath;
+            float4 shapeForm;
         };
 
         struct Orb {

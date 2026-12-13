@@ -252,6 +252,9 @@ package struct ShapeOrganic {
         package var bend = SIMD4<Float>.zero
         /// The wave terrain's waves (`TerrainBend.waves`), the old fixed ones untreated.
         package var waves = TerrainBend.restWaves
+        /// A showing's proportions (ADR 0302, `ShapeProportions.offsets`): x the ring and y
+        /// the girth less 1; 0 is the old shape.
+        package var form = SIMD4<Float>.zero
         /// What the shape's radius is multiplied by.
         package var size: Float = 1
         /// What the camera's distance is multiplied by, and how far its framing turns to look
@@ -345,11 +348,14 @@ package struct ShapeOrganic {
     private var shed: Float = 0
     /// A terrain's bend, drawn per showing from a stream of its own (ADR 0289).
     var terrain: TerrainBend
+    /// A torus knot's proportions, drawn per showing from a stream of their own (ADR 0302).
+    var proportions: ShapeProportions
 
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
         terrain = TerrainBend(seed: seed)
+        proportions = ShapeProportions(seed: seed)
     }
 
     /// A new track: the next showing draws from `seed`.
@@ -357,6 +363,7 @@ package struct ShapeOrganic {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
         terrain.reseed(seed)
+        proportions.reseed(seed)
     }
 
     /// Draws a showing's values for `formation` from the seed; the values shown ease to them.
@@ -386,6 +393,7 @@ package struct ShapeOrganic {
         away = SIMD3(across * cos(turn), across * sin(turn), height)
         drawValues(for: formation.shapeKind)
         if [.waveTerrain, .landscape].contains(formation.shapeKind) { terrain.draw() }
+        proportions.draw(for: formation.shapeKind)
     }
 
     private mutating func drawValues(for kind: ShapeKind) {
@@ -489,6 +497,8 @@ package struct ShapeOrganic {
         shed = moment.kicked ? 1 : shed * exp(-dt / Self.shedSeconds)
         terrain.advance(
             dt: dt, intensity: moment.intensity, build: moment.build, bass: moment.bass)
+        proportions.advance(
+            dt: dt, intensity: moment.intensity, calm: moment.calm, bass: moment.bass)
         let aimed = view.camera
         let aim = SIMD2(aimed.distance, aimed.axis)
         camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
@@ -529,6 +539,7 @@ package struct ShapeOrganic {
             g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
             bend: amount * terrain.bend,
             waves: TerrainBend.restWaves + amount * (terrain.waves - TerrainBend.restWaves),
+            form: amount * proportions.offsets,
             size: 1 + field * amount * (value(.size) - 1),
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
             formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn)
@@ -542,12 +553,13 @@ extension Formation {
         switch self {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
-        case .helix, .galaxy, .sphere, .torus, .columns, .fountain, .waveTerrain, .landscape:
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .columns, .fountain, .waveTerrain,
+            .landscape:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .torusKnot, .mobius, .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
+        case .mobius, .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
@@ -589,7 +601,7 @@ extension ShapeKind {
     /// through, with no places: the kinds whose guide's nearest point is cheap to find.
     package var organicField: Bool {
         switch self {
-        case .helix, .galaxy, .sphere, .torus: true
+        case .helix, .torusKnot, .galaxy, .sphere, .torus: true
         default: false
         }
     }
@@ -601,7 +613,8 @@ extension ShapeKind {
     /// shader's field path.
     var organicFramed: Bool {
         switch self {
-        case .helix, .galaxy, .sphere, .torus, .fountain, .waveTerrain, .landscape: true
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .fountain, .waveTerrain, .landscape:
+            true
         default: false
         }
     }

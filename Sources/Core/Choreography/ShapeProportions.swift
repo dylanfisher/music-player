@@ -1,0 +1,92 @@
+import simd
+
+/// A showing's proportions (ADR 0302): the torus knot's core radius and tube, each a value on a
+/// range drawn from the track's seed as the showing comes in, not a constant. The music moves
+/// them within the showing: the girth breathes with the bass and opens with the intensity on
+/// hard music, a looser hold, and the ring wanders slowly. Every value eases, so nothing snaps.
+/// The organic treatment owns one and puts what it shows in its frame
+/// (`ShapeOrganic.Frame.form`), as offsets from the old constants, so all 0 is the old shape.
+struct ShapeProportions {
+    /// A showing's values, each over the old constant.
+    struct Draw: Equatable {
+        /// The core's radius: the torus knot's torus.
+        var ring: Float
+        /// The tube's radius about the core.
+        var girth: Float
+
+        /// The old proportions.
+        static let rest = Draw(ring: 1, girth: 1)
+    }
+
+    /// The kinds that draw proportions.
+    static let kinds: Set<ShapeKind> = [.torusKnot]
+
+    static func rings(_ kind: ShapeKind) -> ClosedRange<Float> { 0.8...1.2 }
+    static func girths(_ kind: ShapeKind) -> ClosedRange<Float> { 0.7...1.5 }
+    /// The most the bass's breath and the hard music's opening add to the girth, as shares.
+    static let breath: Float = 0.3
+    static let opening: Float = 0.35
+    /// The ring's slow wander: its depth each way, as a share, and its period in seconds.
+    static let wanderDepth: Float = 0.08
+    static let wanderPeriods: ClosedRange<Float> = 12...40
+    /// How long the values take to ease to their aims, and the bass's breath to its.
+    static let easeSeconds: Float = 2.5
+    static let breathSeconds: Float = 0.4
+
+    private var random: SeededRandom
+    /// A draw every showing takes in place of its own, the music and the wander left out.
+    var pinned: Draw?
+    private(set) var drawn = Draw.rest
+    private(set) var shown = Draw.rest
+    /// The ring's wander: its period in seconds and its phase; the showing's clock; the
+    /// girth's breath and opening, eased.
+    private var wander = SIMD2<Float>(20, 0)
+    private var seconds: Float = 0
+    private var breathing: Float = 0
+
+    init(seed: UInt32 = 1) {
+        random = SeededRandom(seed: seed ^ 0x0302_C0DE)
+    }
+
+    /// A new track: the stream its showings draw from, of its own so the treatment's other
+    /// draws keep their order. What shows keeps its draw.
+    mutating func reseed(_ seed: UInt32) {
+        random = SeededRandom(seed: seed ^ 0x0302_C0DE)
+    }
+
+    /// A new showing of `kind`; another kind takes the old proportions back.
+    mutating func draw(for kind: ShapeKind) {
+        guard Self.kinds.contains(kind) else {
+            drawn = .rest
+            return
+        }
+        func within(_ range: ClosedRange<Float>) -> Float {
+            range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+        }
+        drawn = Draw(ring: within(Self.rings(kind)), girth: within(Self.girths(kind)))
+        wander = SIMD2(within(Self.wanderPeriods), within(0...(2 * .pi)))
+        seconds = 0
+    }
+
+    /// Steps the values a frame: `intensity`, `calm` and `bass` 0 to 1.
+    mutating func advance(dt: Float, intensity: Float, calm: Float, bass: Float) {
+        guard dt > 0 else { return }
+        seconds += dt
+        let target = pinned ?? drawn
+        var ring = target.ring
+        if pinned == nil {
+            ring *= 1 + Self.wanderDepth * sin(2 * .pi * seconds / wander.x + wander.y)
+        }
+        let share = SongCues.share(dt, Self.easeSeconds)
+        shown.ring += (ring - shown.ring) * share
+        shown.girth += (target.girth - shown.girth) * share
+        let breath =
+            pinned == nil ? Self.breath * bass + Self.opening * intensity * (1 - calm) : 0
+        breathing += (breath - breathing) * SongCues.share(dt, Self.breathSeconds)
+    }
+
+    /// For the shader: x the ring and y the girth less 1, the girth with its breath; zw 0.
+    var offsets: SIMD4<Float> {
+        SIMD4(shown.ring - 1, shown.girth * (1 + breathing) - 1, 0, 0)
+    }
+}

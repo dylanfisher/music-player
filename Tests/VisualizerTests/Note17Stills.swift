@@ -81,7 +81,17 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older
+        ] + structured + older + proportioned
+
+    /// The shapes drawn by their proportions (ADR 0302 to 0304) on each track.
+    static let proportioned = [
+        ("knot", Formation.torusKnot), ("attractor", .attractor), ("mobius", .mobius),
+    ].flatMap { name, formation in
+        [("calm", calm), ("hard", hard)].map { label, track in
+            Shot(
+                name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])
+        }
+    }
 
     /// The lattice and the columns on each track (ADR 0291).
     static let structured = [Formation.lattice, .columns].flatMap { formation in

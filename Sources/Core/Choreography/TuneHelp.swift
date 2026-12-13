@@ -570,6 +570,10 @@ extension Tune {
             "How far the wave terrain and the spectrum landscape leave their rings for the "
                 + "song's pulls: wells and columns, each fed by its own part of the spectrum, "
                 + "draw the particles in and raise or sink the sheet. 0 keeps the rings."
+        case .shapeProportions:
+            "How far each showing of the torus knot draws its own proportions, a thinner or "
+                + "fatter tube on a wider or narrower core, which the bass and hard music swell. "
+                + "0 keeps the old knot."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

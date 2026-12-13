@@ -724,6 +724,16 @@ Next:
        issue goes only when its test passes without it.
      - **Left for later slices:** the bands drop, the landscape's 16 rings, cymatics' mode
        table, the sub-flocks' slots, the mirror's planes, and the easy uniforms of the survey.
+     - Result, torus knot (ADR 0302): a field form with its proportions drawn per showing.
+       Stills in `.build/item4/knot/` (before in `.build/item4/before/`, `sheet.png` beside
+       them). Before: a small clean tube in the middle on grain, on both tracks. After, on 02
+       at 12 s: large warm and cool lobes swirling through the lower two thirds of the frame,
+       the knot's loops readable as streams in depth; at 30 s one bright strand crossing the
+       frame with diffuse lobes round it, the knot as a whole not read. On 06 at 12 s, close:
+       a broad warm band across the frame, little of the knot; at 30 s a dim even fur with no
+       structure, worse than before for reading a knot. The wiring test
+       `aKnotsProportionsReachTheKernel` fails with the guide's core and tube read as the old
+       constants (farthest apart 0.0 against 0.69).
 5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
    alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of

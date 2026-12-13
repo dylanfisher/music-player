@@ -25,7 +25,7 @@ import simd
     }
 
     /// The shapes held by places draw bit for bit the same with the treatment on or off.
-    @Test(arguments: [Formation.torusKnot, .mobius])
+    @Test(arguments: [Formation.mobius])
     func aShapeOfPlacesIsTheSameOnOrOff(_ formation: Formation) throws {
         let on = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: true)
@@ -35,12 +35,36 @@ import simd
     }
 
     /// A field form under the treatment keeps every particle somewhere.
-    @Test(arguments: [Formation.helix, .galaxy, .sphere, .torus])
+    @Test(arguments: [Formation.helix, .torusKnot, .galaxy, .sphere, .torus])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: true)
         let positions = try made.readPositions()
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
+    /// A torus knot showing's proportions (ADR 0302) reach the steer kernel through the
+    /// treatment's frame, the Shape Proportions lever and the uniforms: pinned at a wide core
+    /// and a fat tube with the director off, the uniform is the lever times the offsets shown
+    /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
+    /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the knot's guide
+    /// ignores it.
+    @Test func aKnotsProportionsReachTheKernel() throws {
+        let made = try [0, 0.37, 1].map { lever in
+            try FlockShapeTests.live(.torusKnot, frames: 120, particles: 4_096, organic: true) {
+                $0.restingShapes.organic.proportions.pinned = .init(ring: 1.2, girth: 1.5)
+                $0.tuning[.shapeProportions] = lever
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        let shown = made[2].restingShapes.organic.proportions.offsets
+        #expect(shown.x > 0.05 && shown.y > 0.15, "the offsets shown \(shown)")
+        #expect(simd_length(steps[2].shapeForm - shown) <= 1e-6)
+        #expect(simd_length(steps[1].shapeForm - 0.37 * shown) <= 1e-6)
+        #expect(steps[0].shapeForm == .zero)
+        let apart = Self.farthest(try made[0].readPositions(), try made[2].readPositions())
+        print("KNOT PROPORTIONS farthest apart \(apart)")
+        #expect(apart > 1e-3, "the flock moved \(apart)")
     }
 
     /// The Form and Field lever (ADR 0282) reaches the steer kernel: with the director on, which
@@ -419,7 +443,7 @@ import simd
                 let pull = u.shapeWeights.x + u.shapeWeights.y
                 Self.trade(&u, from: field, share: knot, pull: pull)
                 if knot >= 1 {
-                    u.shapeKinds = SIMD4(Float(ShapeKind.torusKnot.rawValue), 2, 0, 0)
+                    u.shapeKinds = SIMD4(Float(ShapeKind.mobius.rawValue), 2, 0, 0)
                     (u.shapeWeights.x, u.shapeWeights.y) = (pull, 0)
                 }
             }
@@ -491,8 +515,10 @@ import simd
     /// `u`'s shapes `field`, the helix unless said, and `other`, `other` at `share` of the
     /// shapes' `pull`, the stronger in the first slot, as `ShapeMix` puts them: the slots swap
     /// halfway.
+    // The "knot" of these fades is the Möbius strip, a shape of places; the torus knot is a
+    // field form (ADR 0302).
     static func trade(
-        _ u: inout FlockUniforms, from field: ShapeKind = .helix, to other: ShapeKind = .torusKnot,
+        _ u: inout FlockUniforms, from field: ShapeKind = .helix, to other: ShapeKind = .mobius,
         share: Float, pull: Float
     ) {
         let helix = SIMD2(Float(field.rawValue), u.shapeKinds.y)

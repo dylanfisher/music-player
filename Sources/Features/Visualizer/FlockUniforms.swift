@@ -272,4 +272,8 @@ struct FlockUniforms {
     /// The melody's path (99v-c, `FlockPathShaders`): xyz its point, w its weight under the
     /// panel's Melody path, 0 for none.
     var melodyPath = SIMD4<Float>.zero
+    /// A showing's proportions (ADR 0302, `ShapeOrganic.Frame.form`) under the Shape
+    /// Proportions lever: x the torus knot's core radius and y its tube, each as a share of
+    /// the old less 1; zw unused. All 0 is the old shape exactly.
+    var shapeForm = SIMD4<Float>.zero
 }

@@ -54,7 +54,7 @@ import Testing
     }
 
     /// The shapes held by places are left alone, so they draw as they did without it.
-    @Test(arguments: [Formation.torusKnot, .mobius, .nova, .subFlocks, .cymatics])
+    @Test(arguments: [Formation.mobius, .nova, .subFlocks, .cymatics])
     func aShapeOfPlacesIsLeftAlone(_ formation: Formation) {
         var organic = ShapeOrganic(seed: 4)
         organic.draw(for: formation)
@@ -220,7 +220,7 @@ import Testing
     /// shape of places, a field, another field form, and arriving from an object of places.
     /// At 60 frames a second neither moves more than 0.02 of a shape radius in a frame.
     @Test(arguments: [
-        (Formation.helix, Formation.torusKnot), (.helix, .sphere), (.columns, .helix),
+        (Formation.helix, Formation.tunnel), (.helix, .sphere), (.columns, .helix),
         (.helix, .sheets),
     ])
     func theFormsSizeAndPlaceEaseThroughAChangeOfLook(_ from: Formation, _ to: Formation) {
