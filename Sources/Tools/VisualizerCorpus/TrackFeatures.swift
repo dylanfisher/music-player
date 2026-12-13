@@ -4,8 +4,9 @@ import Foundation
 import HALOutput
 
 /// The features of a decoded file, a frame at a time, as the tap and the live analysis give
-/// them: the channels' mean at the file's rate, which the tap keeps for 44.1 and 48 kHz, and
-/// from 88.2 kHz up the tap's decimation to one of them (ADR 0243). The real-track runs read a
+/// them: the first two channels at the file's rate, which the tap keeps for 44.1 and 48 kHz, and
+/// from 88.2 kHz up the tap's decimation to one of them (ADR 0243), so pan, width and onset bias
+/// read as the live tap's do (ADR 0320); a mono file as one channel. The real-track runs read a
 /// file through it (ADR 0248), and a corpus run through it once, into the feature cache.
 final class TrackFeatures {
     static let readFrames = 4096
@@ -14,10 +15,12 @@ final class TrackFeatures {
     private let decoder: FileDecoder
     private let channels: Int
     let analyzer = LiveAnalyzer()
-    /// The tap's decimator, for a rate it divides.
+    /// The tap's decimator, for a rate it divides, and the stereo one for the features.
     private let decimator: TapDecimator?
+    private let stereoDecimator: TapDecimator?
     private var interleaved: [Float]
     private var mono: [Float]
+    private var right: [Float]
     private var fed = 0
 
     init(url: URL) throws {
@@ -25,33 +28,45 @@ final class TrackFeatures {
         let format = decoder.fileFormat
         rateHz = format.mSampleRate
         channels = Int(format.mChannelsPerFrame)
-        let divided = TapDecimator(floatChannels: channels, sampleRateHz: rateHz)
-        decimator = rateHz >= 2 * 44_100 ? divided : nil
-        if rateHz >= 2 * 44_100, decimator == nil { throw CorpusError.unreadable(url.path) }
+        let divides = rateHz >= 2 * 44_100
+        decimator = divides ? TapDecimator(floatChannels: channels, sampleRateHz: rateHz) : nil
+        stereoDecimator =
+            divides && channels > 1
+            ? TapDecimator(floatChannels: channels, sampleRateHz: rateHz, stereo: true) : nil
+        if divides, decimator == nil { throw CorpusError.unreadable(url.path) }
         try decoder.setOutputFormat(
             clientFormat(rateHz: rateHz, channels: channels, integer: false))
         durationSeconds = Double(decoder.lengthFrames) / rateHz
         interleaved = [Float](repeating: 0, count: Self.readFrames * channels)
         mono = [Float](repeating: 0, count: Self.readFrames)
+        right = [Float](repeating: 0, count: channels > 1 ? Self.readFrames : 0)
     }
 
     /// The features once the file up to `seconds` has played; nil past its end.
     func features(through seconds: Double) throws -> LiveFeatures? {
-        let reached = try feed(Int(seconds * rateHz) - fed) { mono, rateHz in
-            analyzer.add(mono, sampleRateHz: rateHz)
-        }
+        let frames = Int(seconds * rateHz) - fed
+        let reached =
+            channels > 1
+            ? try feed(frames, stereo: true) { left, right, rateHz in
+                analyzer.addStereo(left: left, right: right, sampleRateHz: rateHz)
+            }
+            : try feed(frames, stereo: false) { mono, _, rateHz in
+                analyzer.add(mono, sampleRateHz: rateHz)
+            }
         return reached ? analyzer.features : nil
     }
 
     /// The rest of the file, as the tap's mono samples, to `each` with their rate, and not
     /// to the analyzer.
     func readMono(_ each: (UnsafeBufferPointer<Float>, Double) -> Void) throws {
-        while try feed(Self.readFrames, each) {}
+        while try feed(Self.readFrames, stereo: false, { mono, _, rateHz in each(mono, rateHz) }) {}
     }
 
-    /// The next `frames` of the file as mono to `each`; false at its end.
+    /// The next `frames` of the file to `each` with their rate, as the left and right channels
+    /// if `stereo`, else as mono twice; false at its end.
     private func feed(
-        _ frames: Int, _ each: (UnsafeBufferPointer<Float>, Double) -> Void
+        _ frames: Int, stereo: Bool,
+        _ each: (UnsafeBufferPointer<Float>, UnsafeBufferPointer<Float>, Double) -> Void
     ) throws -> Bool {
         var need = frames
         while need > 0 {
@@ -60,22 +75,53 @@ final class TrackFeatures {
                 try Int(decoder.read(into: $0.baseAddress!, frames: UInt32(frames)))
             }
             if got == 0 { return false }
-            if let decimator {
+            if stereo, let stereoDecimator {
+                interleaved.withUnsafeBytes { bytes in
+                    stereoDecimator.addStereo(bytes.baseAddress!, frames: got, at: UInt64(fed)) {
+                        left, right, _ in each(left, right, stereoDecimator.outputRateHz)
+                    }
+                }
+            } else if stereo {
+                Self.channel(0, of: interleaved, channels: channels, frames: got, into: &mono)
+                Self.channel(1, of: interleaved, channels: channels, frames: got, into: &right)
+                mono.withUnsafeBufferPointer { left in
+                    right.withUnsafeBufferPointer { right in
+                        each(
+                            UnsafeBufferPointer(rebasing: left[..<got]),
+                            UnsafeBufferPointer(rebasing: right[..<got]), rateHz)
+                    }
+                }
+            } else if let decimator {
                 interleaved.withUnsafeBytes { bytes in
                     decimator.add(bytes.baseAddress!, frames: got, at: UInt64(fed)) { mono, _ in
-                        each(mono, decimator.outputRateHz)
+                        each(mono, mono, decimator.outputRateHz)
                     }
                 }
             } else {
                 Self.mixDown(interleaved, channels: channels, frames: got, into: &mono)
                 mono.withUnsafeBufferPointer {
-                    each(UnsafeBufferPointer(rebasing: $0[..<got]), rateHz)
+                    let mono = UnsafeBufferPointer(rebasing: $0[..<got])
+                    each(mono, mono, rateHz)
                 }
             }
             fed += got
             need -= got
         }
         return true
+    }
+
+    /// One channel of the first `frames` frames of `interleaved` into `target`.
+    private static func channel(
+        _ channel: Int, of interleaved: [Float], channels: Int, frames: Int,
+        into target: inout [Float]
+    ) {
+        interleaved.withUnsafeBufferPointer { samples in
+            target.withUnsafeMutableBufferPointer { target in
+                vDSP_mmov(
+                    samples.baseAddress! + channel, target.baseAddress!, 1, vDSP_Length(frames),
+                    vDSP_Length(channels), 1)
+            }
+        }
     }
 
     /// The channels' mean of the first `frames` frames of `interleaved` into `mono`, with vDSP:

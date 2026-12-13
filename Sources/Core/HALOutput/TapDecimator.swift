@@ -59,11 +59,14 @@ package final class TapDecimator {
     }
 
     /// For interleaved Float32 frames of `channels` channels, as a decoder hands them out; nil
-    /// for no channels.
-    package convenience init?(floatChannels channels: Int, sampleRateHz: Double) {
+    /// for no channels. A `stereo` one emits the first two channels through `addStereo`.
+    package convenience init?(
+        floatChannels channels: Int, sampleRateHz: Double, stereo: Bool = false
+    ) {
         self.init(
             samples: HALRenderSamplesFloat32, channels: channels,
-            bytesPerFrame: channels * MemoryLayout<Float>.size, sampleRateHz: sampleRateHz)
+            bytesPerFrame: channels * MemoryLayout<Float>.size, sampleRateHz: sampleRateHz,
+            stereo: stereo)
     }
 
     /// A low-pass at the output's Nyquist, its gain 1 at DC; a single tap of 1 at factor 1.
@@ -128,7 +131,7 @@ package final class TapDecimator {
     /// Takes `frames` frames from `bytes`, the first of them written frame `frame`, and hands
     /// `emit` the decimated left and right channels with the written frame of the first. Mono
     /// sources emit identical left and right buffers.
-    func addStereo(
+    package func addStereo(
         _ bytes: UnsafeRawPointer, frames: Int, at frame: UInt64,
         emit: (UnsafeBufferPointer<Float>, UnsafeBufferPointer<Float>, UInt64) -> Void
     ) {

@@ -83,6 +83,35 @@ enum GeneratedTrack {
         return url
     }
 
+    /// Where a stereo tone sits between the two channels.
+    enum Image: String, CaseIterable, Sendable {
+        /// The same samples in both.
+        case centre
+        /// The left channel alone; the right is silent.
+        case left
+        /// The right channel the left's negative.
+        case antiPhase
+    }
+
+    /// A 660 Hz sine at half scale, `seconds` long at `rateHz`, placed as `image`, as FLAC in
+    /// `folder`.
+    static func stereo(_ image: Image, seconds: Int, rateHz: Int, in folder: URL) throws -> URL {
+        let url = folder.appendingPathComponent("generated-\(image.rawValue)-\(rateHz).flac")
+        try makeEncoded(
+            at: url, sampleRateHz: rateHz, bitsPerSample: 24, frames: rateHz * seconds
+        ) { frame, channel in
+            let value = 0.5 * sin(2 * .pi * 660 * Double(frame) / Double(rateHz))
+            let side: Double =
+                switch image {
+                case .centre: 1
+                case .left: channel == 0 ? 1 : 0
+                case .antiPhase: channel == 0 ? 1 : -1
+                }
+            return Int32(side * value * Double((1 << 23) - 1))
+        }
+        return url
+    }
+
     /// A new empty folder of its own under the temporary directory.
     static func folder() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(

@@ -126,6 +126,26 @@ struct FeatureCacheTests {
                 == FeatureCache.keptPerTrack * 2 + 1)
     }
 
+    /// A file's two channels read as the live tap's do (ADR 0320): the same samples in both have
+    /// no width, one channel alone pans to its side, and an anti-phase pair is wide. At 44.1 kHz,
+    /// read as it is, and at 96 kHz, through the tap's stereo decimator.
+    @Test(arguments: [44_100, 96_000])
+    func aFileReadsItsStereoImage(rateHz: Int) throws {
+        let folder = try GeneratedTrack.folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var read: [GeneratedTrack.Image: StereoFeatures] = [:]
+        for image in GeneratedTrack.Image.allCases {
+            let file = try GeneratedTrack.stereo(image, seconds: 1, rateHz: rateHz, in: folder)
+            read[image] = try #require(try TrackFeatures(url: file).features(through: 0.9)).stereo
+        }
+        let centre = try #require(read[.centre])
+        #expect(centre.width < 0.01 && abs(centre.pan[1]) < 0.01, "\(centre)")
+        let left = try #require(read[.left])
+        #expect(left.pan[1] < -0.95 && abs(left.width - 0.5) < 0.05, "\(left)")
+        let antiPhase = try #require(read[.antiPhase])
+        #expect(antiPhase.width > 0.95 && abs(antiPhase.pan[1]) < 0.05, "\(antiPhase)")
+    }
+
     @Test func theRealSourcesHash() throws {
         let hash = try FeatureCache.sourceHash()
         #expect(hash.count == 16)

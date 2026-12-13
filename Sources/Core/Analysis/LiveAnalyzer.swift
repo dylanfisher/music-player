@@ -205,7 +205,7 @@ package final class LiveAnalyzer {
     }
 
     /// Adds stereo `left` and `right` frames at `sampleRateHz`. A new rate starts over.
-    func addStereo(
+    package func addStereo(
         left: UnsafeBufferPointer<Float>, right: UnsafeBufferPointer<Float>, sampleRateHz: Double
     ) {
         precondition(left.count == right.count, "stereo buffers must have equal length")
