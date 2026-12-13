@@ -743,6 +743,48 @@ Next:
      `glow`), no hit and no raised top speed. Deeper (about 12% of the radius on a hard kick),
      slower (2 radii a second), Kick Wave default 0.8.
    - `HitStills` counts the waves and pump pulses that land on kicks, off-beat kicks and snares.
+
+   Slice 1b, the kick's wave and thump as forces (the owner, 2026-12-12, rule 17), not built.
+   The owner compared the drawn wave with the piano's notes: the notes read as physics, the
+   wave as a lens. A spike that pushes the particles themselves "is much better". The spike is
+   uncommitted in the main checkout's working tree, where the owner runs it, and saved as
+   `/Users/dylanfisher/projects/music-player/.build/orchestrator/specs/physical-kick-spike.patch`
+   (against 21719432). Implementation plan:
+   - **The wave** (`FlockWaveShaders.wavePush`, in the steer pass): a front carries what it
+     passes outward at `exp(-x²)` of its distance x from the front in widths, so the
+     acceleration is out ahead of the front and back in behind it. A free particle ends as far
+     out as the drawn wave's largest move (`waveDepth` times the size) at the speed it had, and
+     the flock's forces bring it back.
+   - **The thump**: an acceleration out from the center, in proportion to the distance, as the
+     thump's share rises, and back in as it falls. The spike's pace (4 distances a second at a
+     share of 1) is a guess: set it from stills.
+   - **The speed limit**: each raises the particle's top speed by what it adds, only while it
+     acts, so the hard clamp keeps the push. No hit is kept.
+   - **Delete the drawn versions**: `waveShift` and its calls in `streakOf`, `spriteVertex`
+     and `spriteLine`, the thump's scale there (`u.draw.w`), `thumpShare`'s near-plane cap, and
+     `FlockEvents.waveFold` if nothing else reads it. The spike's toggle (Physical Kick) goes:
+     the forces are the only version.
+   - **Directed values** (the owner, 2026-12-12; rule 7): how hard the wave pushes, how hard
+     the thump pushes, and how far past the top speed a kick may take a particle are panel
+     values the director moves with the song, as it does the others, each with its marker and
+     its ADR 0267 row. The spike has one scale for both pushes (Physical Kick Push) and a
+     speed allowance fixed at what the push adds: split them into the three values, with the
+     allowance as a share of that (0 the hard clamp, 1 the whole push). Kick Wave Speed and
+     Kick Wave Width become directed too, unless the stills show the same kick must look the
+     same from bar to bar (ADR 0286 kept them fixed for that).
+   - **The glow** on the band stays (`waveGlow`).
+   - **Measure**: on the spike hard techno's rings framed 0.291 against the bound of 0.3 (0.293
+     drawn, 0.284 with no wave), one run, not checked that waves fired in it. Confirm with a
+     count of the waves, rerun `HitStills`' table and the 12-frame strips, and scale the push
+     by the form's hold only if a form loosens past its bound.
+   - **Tests**: a wiring test that a wave moves stored positions and that Kick Wave 0 is the
+     old picture (rule 2); `FlockEventsTests.aHeardKicksWaveLightsTheBandAtItsFront` kept. A
+     steer-kernel slice, so the soak runs on `mbp2021` before it lands.
+   - **ADR**: a new one that supersedes ADR 0286's "moves where the flock is drawn" and its two
+     rejections, and records rule 17.
+   - **The Lens** (Diagnostics, off by default; Lens Strength, Reach and Twist): the last pass
+     bends the picture around each orb, which rule 17 forbids. Remove it and its values in the
+     same slice or the next.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
@@ -1125,6 +1167,13 @@ viewer can read in the picture, which the rules above don't cover.
     the viewer sees it: its silhouette, its holes dark, a cue for depth, and time held with a
     steady camera. 99u's Legibility section has the measures. A shape that fails them after
     one attempt at a fix is cut, and the ADR says so.
+17. **Only forces move a particle** (the owner, 2026-12-12). The visualizer is one set of
+    particles that always act on each other, and a particle is drawn where the simulation has
+    it. An effect that moves the flock is a force in the steer pass, which the flock's own
+    forces answer. Nothing moves where a particle is drawn apart from where it is: no offset or
+    scale in a draw pass, and no warp of the picture around a point (a lens, a ripple, a
+    bulge) in any pass. The camera's moves and the whole frame's sway (ADR 0253) move the view,
+    not the particles, and stay. Break this only when the owner says so, not on a spec's word.
 
 The finished parts (99a to 99n, 99p to 99t3 and 99z) and every Result paragraph up to 99r2
 are in [plan-archive.md](plan-archive.md#99-a-particle-visualizer-finished-parts), unchanged. The
