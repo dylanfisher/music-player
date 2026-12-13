@@ -11,19 +11,20 @@ package struct LayerReaders: Sendable {
     /// Music Understanding's instrument activity and rhythm of a file, as the JSON its
     /// `SessionResult` encodes to.
     var instruments: (@Sendable (URL) async throws -> Data)?
-    /// SoundAnalysis's windows over a file, with the voice labels' scores.
-    var voice: (@Sendable (URL) async throws -> [SoundLabels.Window])?
+    /// SoundAnalysis's windows over a file, with the scores of `SoundLabels.listed`, the voice
+    /// labels among them.
+    var sounds: (@Sendable (URL) async throws -> [SoundLabels.Window])?
 
     /// The readers of this Mac: Music Understanding from macOS 27, SoundAnalysis on every
     /// macOS the app runs on.
     static var system: LayerReaders {
         LayerReaders(
             instruments: systemInstruments,
-            voice: { try await SoundLabels.windows(of: $0, labels: SoundLabels.voice) })
+            sounds: { try await SoundLabels.windows(of: $0, labels: SoundLabels.listed) })
     }
 
     /// No readers, so a map's layers are all absent; for benchmarks of the map alone.
-    package static let none = LayerReaders(instruments: nil, voice: nil)
+    package static let none = LayerReaders(instruments: nil, sounds: nil)
 
     private static var systemInstruments: (@Sendable (URL) async throws -> Data)? {
         #if canImport(MusicUnderstanding)
@@ -38,31 +39,38 @@ package struct LayerReaders: Sendable {
         return nil
     }
 
-    /// What one reader gives for a file, before the map's length is known.
-    enum Reading: Sendable {
-        case instruments(Data)
-        case voice([SoundLabels.Window])
-        case nothing
+    /// What the readers give for a file, before the map's length is known: Music
+    /// Understanding's JSON and SoundAnalysis's windows, each nil where this Mac hasn't the
+    /// reader.
+    struct Reading: Sendable {
+        var instruments: Data?
+        var sounds: [SoundLabels.Window]?
 
-        /// The layers of a track `durationSeconds` long.
+        /// The layers of a track `durationSeconds` long: Music Understanding's, which hears
+        /// all three parts, else SoundAnalysis's voice, else none.
         func layers(durationSeconds: Double) throws -> SoundLayers {
-            switch self {
-            case .instruments(let json):
-                SoundLayers(
+            if let instruments {
+                return SoundLayers(
                     instruments: try MusicUnderstandingJSON.instruments(
-                        MusicUnderstandingJSON.decode(json).instrumentActivity),
+                        MusicUnderstandingJSON.decode(instruments).instrumentActivity),
                     durationSeconds: durationSeconds)
-            case .voice(let windows):
-                try SoundLayers(voiceWindows: windows, durationSeconds: durationSeconds)
-            case .nothing: SoundLayers()
             }
+            if let sounds {
+                return try SoundLayers(voiceWindows: sounds, durationSeconds: durationSeconds)
+            }
+            return SoundLayers()
+        }
+
+        /// What SoundAnalysis names over a track `durationSeconds` long; nil without it.
+        func names(durationSeconds: Double) throws -> SoundNames? {
+            try sounds.flatMap { try SoundNames.make($0, durationSeconds: durationSeconds) }
         }
 
         /// Music Understanding's beats, kept where they pass on `map` (ADR 0301); nil from
         /// any other reader, and from one that gave no rhythm.
         func beatSpans(on map: SongMap) throws -> BeatSpans? {
-            guard case .instruments(let json) = self,
-                let rhythm = try MusicUnderstandingJSON.decode(json).rhythm
+            guard let instruments,
+                let rhythm = try MusicUnderstandingJSON.decode(instruments).rhythm
             else { return nil }
             return BeatSpans.make(
                 beats: try rhythm.beats.map { try $0.seconds() }, calm: map.character.calm,
@@ -70,20 +78,20 @@ package struct LayerReaders: Sendable {
         }
     }
 
-    /// The reading of `file` by the first reader the system has: Music Understanding, which
-    /// hears all three parts, before SoundAnalysis, which hears only the voice. Off the
+    /// The reading of `file` by every reader the system has, one after the other: Music
+    /// Understanding, then SoundAnalysis, which names what plays on every Mac. Off the
     /// calling thread, at utility priority.
     func read(_ file: URL) async throws -> Reading {
+        var reading = Reading()
         if let instruments {
             let task = Task.detached(priority: .utility) { try await instruments(file) }
-            return .instruments(
-                try await withTaskCancellationHandler {
-                    try await task.value
-                } onCancel: {
-                    task.cancel()
-                })
+            reading.instruments = try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
         }
-        if let voice { return .voice(try await voice(file)) }
-        return .nothing
+        if let sounds { reading.sounds = try await sounds(file) }
+        return reading
     }
 }

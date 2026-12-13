@@ -8,13 +8,14 @@ private let logger = moduleLogger()
 /// Song maps kept on disk between launches, beside the spectrograms (ADR 0249), so a track
 /// played before is mapped once: about 24 kB for ten minutes, and as much again for its deep
 /// map (ADR 0274), which a stored map always has, and its sound layers (ADR 0279), under 2 kB,
-/// once they are read: a map is stored when its deep map is made and again with its layers. A
-/// cache, not app state: a file that can't be read or written is logged and the song mapped
-/// again. Least recently used goes first once it holds more than `capacityBytes`, 200 MB. Safe
-/// to use from any thread.
+/// and the names SoundAnalysis gives (ADR 0310), 28 kB, once they are read: a map is stored
+/// when its deep map is made and again with its layers. A cache, not app state: a file that
+/// can't be read or written is logged and the song mapped again. Least recently used goes
+/// first once it holds more than `capacityBytes`, 200 MB. Safe to use from any thread.
 public final class SongMapStore: Sendable {
-    /// About 4,000 maps of ten minutes, each about 50 kB with its deep map. A trim lists the
-    /// folder's few thousand files once every 20 MB written, on a utility queue.
+    /// About 2,500 maps of ten minutes, each about 80 kB with its deep map and its sound names
+    /// (ADR 0310). A trim lists the folder's few thousand files once every 20 MB written, on a
+    /// utility queue.
     static let capacityBytes = 200_000_000
     /// The revision of the analysis that makes the maps. Bump it whenever a change to the
     /// analysis changes a map's values: it is part of every key, so maps made by an older

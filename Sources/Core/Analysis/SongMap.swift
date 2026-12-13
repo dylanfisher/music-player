@@ -71,6 +71,15 @@ public struct SongMap: Sendable, Equatable, Codable {
             precondition(layers == nil || !layersFailed, "layers or a failed reader, not both")
         }
     }
+    /// What SoundAnalysis names over the track (ADR 0310), read with the layers; nil until
+    /// they are read, in a map whose reader failed, and for a track shorter than a window.
+    package var sounds: SoundNames? {
+        didSet {
+            precondition(
+                sounds?.fits(durationSeconds: durationSeconds) ?? true,
+                "sound names that fit their map")
+        }
+    }
     /// The reader of the layers failed on this file, so they aren't read again at this
     /// revision; a map with neither this nor `layers` hasn't had them read yet.
     package var layersFailed = false {
@@ -181,7 +190,7 @@ public struct SongMap: Sendable, Equatable, Codable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case durationSeconds, intensity, level, low, onsetRate, beats, sections, peakStretches
-        case character, deep, layers, layersFailed, lowPeaks, beatSpans
+        case character, deep, layers, layersFailed, lowPeaks, beatSpans, sounds
     }
 
     /// `peaks`, in order from 0, as steps of `peakStep` from the last, 16 bits each, a step
@@ -258,6 +267,10 @@ public struct SongMap: Sendable, Equatable, Codable {
         if let beatSpans, !beatSpans.fits(durationSeconds: durationSeconds) {
             throw invalidMap(decoder, "beat spans that don't fit their map")
         }
+        sounds = try container.decodeIfPresent(SoundNames.self, forKey: .sounds)
+        if let sounds, !sounds.fits(durationSeconds: durationSeconds) {
+            throw invalidMap(decoder, "sound names that don't fit their map")
+        }
         if layersFailed, layers != nil {
             throw invalidMap(decoder, "sound layers beside a failed reader")
         }
@@ -302,6 +315,7 @@ public struct SongMap: Sendable, Equatable, Codable {
         if layersFailed { try container.encode(true, forKey: .layersFailed) }
         try container.encode(Self.encodePeaks(lowPeaks), forKey: .lowPeaks)
         try container.encodeIfPresent(beatSpans, forKey: .beatSpans)
+        try container.encodeIfPresent(sounds, forKey: .sounds)
     }
 }
 

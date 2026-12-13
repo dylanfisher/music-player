@@ -12,7 +12,7 @@ struct SoundLayersTests {
     /// rest of the voice labels 0.
     static func voiceWindows(_ seconds: Int, _ voice: (Int) -> Double) -> [SoundLabels.Window] {
         (0..<(seconds - 2)).map { start in
-            var scores = Dictionary(uniqueKeysWithValues: SoundLabels.voice.map { ($0, 0.0) })
+            var scores = Dictionary(uniqueKeysWithValues: SoundLabels.listed.map { ($0, 0.0) })
             scores["rapping"] = voice(start)
             return SoundLabels.Window(startSeconds: Double(start), seconds: 3, scores: scores)
         }
@@ -48,38 +48,39 @@ struct SoundLayersTests {
     /// A file the stand-ins never open.
     static let file = URL(fileURLWithPath: "/nowhere/track.wav", isDirectory: false)
 
-    /// Music Understanding, where the system has it, gives all three parts and SoundAnalysis
-    /// isn't asked; without it SoundAnalysis gives the voice alone; with neither every layer is
-    /// absent. `system` has Music Understanding only from macOS 27.
+    /// Music Understanding, where the system has it, gives all three parts; without it
+    /// SoundAnalysis gives the voice alone; with neither every layer is absent. SoundAnalysis
+    /// is asked on every Mac, for the names (ADR 0310). `system` has Music Understanding only
+    /// from macOS 27.
     @Test func theReaderIsTheFirstTheSystemHas() async throws {
         let asked = Asked()
         let voice: @Sendable (URL) async throws -> [SoundLabels.Window] = { _ in
             asked.ask()
             return Self.voiceWindows(6) { _ in 0.8 }
         }
-        let both = LayerReaders(instruments: { _ in Self.instrumentsJSON }, voice: voice)
+        let both = LayerReaders(instruments: { _ in Self.instrumentsJSON }, sounds: voice)
         let understood = try await both.read(Self.file).layers(durationSeconds: 4)
         #expect(understood.drums?.reader == .musicUnderstanding)
         #expect(understood.voice?.reader == .musicUnderstanding)
-        #expect(asked.count == 0)
+        #expect(asked.count == 1)
 
-        let older = LayerReaders(instruments: nil, voice: voice)
+        let older = LayerReaders(instruments: nil, sounds: voice)
         let heard = try await older.read(Self.file).layers(durationSeconds: 4)
         #expect(heard.voice?.reader == .soundAnalysis)
-        #expect(asked.count == 1)
+        #expect(asked.count == 2)
 
         #expect(try await LayerReaders.none.read(Self.file).layers(durationSeconds: 4) == .init())
         var newer = false
         if #available(macOS 27, *) { newer = true }
         #expect((LayerReaders.system.instruments != nil) == newer)
-        #expect(LayerReaders.system.voice != nil)
+        #expect(LayerReaders.system.sounds != nil)
     }
 
     /// Music Understanding's activity is a mean each second, the nearest value where a second
     /// has none; its ranges are joined and cut at the track's end; an instrument it doesn't
     /// name is absent, and one it names with nothing present is a layer of silence.
     @Test func musicUnderstandingsActivityBecomesLayers() throws {
-        let layers = try LayerReaders.Reading.instruments(Self.instrumentsJSON)
+        let layers = try LayerReaders.Reading(instruments: Self.instrumentsJSON)
             .layers(durationSeconds: 3.5)
         let drums = try #require(layers.drums)
         #expect(drums.strength.count == 4)
@@ -141,8 +142,37 @@ struct SoundLayersTests {
             BeatSpans.make(beats: beats, calm: 0.1, tempoSpans: slower, lowPeaks: kicks) == nil)
     }
 
-    /// SoundAnalysis, which every macOS the app runs on has, reads the voice of 5 s of a
-    /// generated groove in a temporary folder. No real music is read; the run isn't timed.
+    /// SoundAnalysis's names a second (ADR 0310): each label's score from the window centered
+    /// nearest the second, kept through the store's coding; names of another label list don't
+    /// decode, a window without a label fails, and no window is no names. Fails if `score`
+    /// reads the bytes label by label rather than second by second, as `SoundLabels.codes`
+    /// writes them.
+    @Test func theNamesAreKeptASecondEach() throws {
+        var windows = Self.voiceWindows(8) { $0 >= 3 ? 0.9 : 0.1 }
+        for index in windows.indices { windows[index].scores["piano"] = index >= 4 ? 0.6 : 0 }
+        let names = try #require(try SoundNames.make(windows, durationSeconds: 7.5))
+        #expect(names.seconds == 8)
+        #expect(abs(names.score("rapping", at: 5.5) - 0.9) < 0.01)
+        #expect(names.score("piano", at: 0.5) == 0)
+        #expect(abs(names.score("piano", at: 7.9) - 0.6) < 0.01)
+        let data = try JSONEncoder().encode(names)
+        #expect(try JSONDecoder().decode(SoundNames.self, from: data) == names)
+        var json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        json["labels"] = Array(SoundLabels.listed.dropLast())
+        let other = try JSONSerialization.data(withJSONObject: json)
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(SoundNames.self, from: other)
+        }
+        windows[2].scores["piano"] = nil
+        #expect(throws: SoundReadingError.soundAnalysis("a window without piano")) {
+            try SoundNames.make(windows, durationSeconds: 7.5)
+        }
+        #expect(try SoundNames.make([], durationSeconds: 2) == nil)
+    }
+
+    /// SoundAnalysis, which every macOS the app runs on has, reads every label the map keeps
+    /// over 5 s of a generated groove in a temporary folder. No real music is read; the run
+    /// isn't timed.
     @Test func soundAnalysisReadsAGeneratedTrack() async throws {
         let folder = FileManager.default.temporaryDirectory
             .appendingPathComponent("sound-layers-\(UUID().uuidString)", isDirectory: true)
@@ -152,9 +182,9 @@ struct SoundLayersTests {
         var audio = SongAudio(seconds: 5)
         audio.groove(bars: 0..<2, bpm: 120, kick: 0.5, hat: 0.1)
         try audio.writeWAV(to: file)
-        let voice = try #require(LayerReaders.system.voice)
-        let windows = try await voice(file)
-        #expect(windows.allSatisfy { Set($0.scores.keys) == Set(SoundLabels.voice) })
+        let sounds = try #require(LayerReaders.system.sounds)
+        let windows = try await sounds(file)
+        #expect(windows.allSatisfy { Set($0.scores.keys) == Set(SoundLabels.listed) })
         let layers = try SoundLayers(voiceWindows: windows, durationSeconds: 5)
         #expect(layers.voice?.strength.count == 5)
     }

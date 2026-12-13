@@ -117,7 +117,7 @@ private final class HeldReader: @unchecked Sendable {
     private var cancels = 0
 
     var readers: LayerReaders {
-        LayerReaders(instruments: nil, voice: { [self] _ in try await read() })
+        LayerReaders(instruments: nil, sounds: { [self] _ in try await read() })
     }
     var callCount: Int { lock.withLock { calls } }
     var mostAtOnce: Int { lock.withLock { most } }
@@ -152,7 +152,7 @@ private func waitFor(_ done: () throws -> Bool) async throws {
 
 /// The voice layer is read beside the map. `first` hears the map's first part, then the map
 /// with its deep map before its layers, which is stored then and stored again with its layers
-/// (ADR 0279).
+/// and names (ADR 0279, ADR 0310).
 @Test func theLayersAreReadBesideTheMapAndStoredAgain() async throws {
     let reader = HeldReader()
     let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: reader.readers)
@@ -168,10 +168,13 @@ private func waitFor(_ done: () throws -> Bool) async throws {
     #expect(handed.maps.allSatisfy { $0.layers == nil })
     let early = try #require(try scratch.stored())
     #expect(early.deep != nil && early.layers == nil && !early.layersFailed)
+    #expect(early.sounds == nil)
     reader.release()
     let mapped = try await task.value
     #expect(mapped.layers?.voice?.reader == .soundAnalysis)
     #expect(mapped.layers?.voice?.isPresent(at: 3) == true)
+    // With them what SoundAnalysis names (ADR 0310): fails if `withLayers` stores no names.
+    #expect(mapped.sounds.map { abs($0.score("rapping", at: 3) - 0.9) < 0.01 } == true)
     #expect(try scratch.stored() == mapped)
     #expect(scratch.storedFiles().count == 1)
 }
@@ -232,7 +235,7 @@ private func waitFor(_ done: () throws -> Bool) async throws {
         instruments: { _ in
             asks.add()
             throw SoundReadingError.musicUnderstanding("written to fail")
-        }, voice: nil)
+        }, sounds: nil)
     let scratch = try Scratch(clicks(bpm: 128, seconds: 6), readers: readers)
     let mapped = try await scratch.mapper.map(of: scratch.file.path)
     #expect(mapped.deep != nil && mapped.layers == nil && mapped.layersFailed)

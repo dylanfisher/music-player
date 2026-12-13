@@ -165,7 +165,7 @@ extension SoundLayers {
             try SoundLabels.code(
                 SoundLabels.voice.map { label in
                     guard let score = sorted[index].scores[label] else {
-                        throw SoundReadingError.soundAnalysis("a window without \(label)")
+                        throw SoundLabels.Missing(label: label).reading
                     }
                     return score
                 }.max() ?? 0)

@@ -109,6 +109,7 @@ public final class SongMapper: Sendable {
             try Task.checkCancellation()
             let durationSeconds = map.durationSeconds
             map.layers = try await offMain { try layers.layers(durationSeconds: durationSeconds) }
+            map.sounds = try await offMain { try layers.names(durationSeconds: durationSeconds) }
             let mapped = map
             map.beatSpans = try await offMain { try layers.beatSpans(on: mapped) }
         } catch {

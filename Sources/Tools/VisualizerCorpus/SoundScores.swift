@@ -13,23 +13,10 @@ struct SoundScores: Codable, Equatable {
     /// A byte a label a second, second by second: 0 to 255 for a score of 0 to 1.
     var bytes: Data
 
-    /// The music labels of the plan's 99v0c3: the voice, instruments, a room and a crowd,
-    /// field sounds, the rest, and `music`, which says whether the classifier hears music at
-    /// all.
-    static let listed =
-        voice + [
-            "whistling", "yodeling",
-            "piano", "electric_piano", "synthesizer", "hammond_organ", "organ", "electric_guitar",
-            "acoustic_guitar", "bass_guitar", "double_bass", "drum_kit", "bass_drum", "snare_drum",
-            "hi_hat", "cymbal", "tabla", "violin_fiddle", "cello", "orchestra", "brass_instrument",
-            "saxophone", "flute", "harp", "sitar", "steelpan", "vibraphone", "marimba_xylophone",
-            "timpani", "gong", "theremin",
-            "applause", "cheering", "crowd", "booing", "laughter",
-            "rain", "thunder", "sea_waves", "wind", "bird", "fire_crackle",
-            "disc_scratching", "silence", music,
-        ]
-    /// The label every second of a track holds, which the sheet and the report leave out.
-    static let music = "music"
+    /// The labels the map keeps (`SoundLabels.listed`), and `music`, the label every second of
+    /// a track holds, which the sheet and the report leave out.
+    static let listed = SoundLabels.listed
+    static let music = SoundLabels.music
     /// The labels a later part reads as a voice, its vocal gate.
     static let voice = SoundLabels.voice
     /// Scores a summary counts seconds over.
@@ -53,14 +40,11 @@ struct SoundScores: Codable, Equatable {
         guard !windows.isEmpty else { throw CorpusError.badSoundAnalysis("no windows") }
         let sorted = windows.sorted { $0.startSeconds < $1.startSeconds }
         let seconds = Int(durationSeconds.rounded(.up))
-        var bytes = Data(capacity: seconds * labels.count)
-        for nearest in SoundLabels.nearest(sorted, seconds: seconds) {
-            for label in labels {
-                guard let score = sorted[nearest].scores[label] else {
-                    throw CorpusError.badSoundAnalysis("no score for \(label)")
-                }
-                bytes.append(SoundLabels.code(score))
-            }
+        let bytes: Data
+        do {
+            bytes = try SoundLabels.codes(sorted, seconds: seconds, labels: labels)
+        } catch {
+            throw CorpusError.badSoundAnalysis("no score for \(error.label)")
         }
         return SoundScores(
             labels: labels, windowSeconds: windowSeconds, hopSeconds: hopSeconds, bytes: bytes)

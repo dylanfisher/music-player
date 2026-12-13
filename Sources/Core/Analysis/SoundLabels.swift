@@ -12,6 +12,23 @@ package enum SoundLabels {
     package static let defaultWindowSeconds = 3.0
     /// The labels read as a voice, the vocal gate.
     package static let voice = ["singing", "rapping", "speech", "choir_singing", "humming"]
+    /// The labels a map keeps, and the corpus tool reads (99v0c3, ADR 0310): the voice,
+    /// instruments, a room and a crowd, field sounds, the rest, and `music`, which says
+    /// whether the classifier hears music at all. Kept by name, in this order.
+    package static let listed =
+        voice + [
+            "whistling", "yodeling",
+            "piano", "electric_piano", "synthesizer", "hammond_organ", "organ", "electric_guitar",
+            "acoustic_guitar", "bass_guitar", "double_bass", "drum_kit", "bass_drum", "snare_drum",
+            "hi_hat", "cymbal", "tabla", "violin_fiddle", "cello", "orchestra", "brass_instrument",
+            "saxophone", "flute", "harp", "sitar", "steelpan", "vibraphone", "marimba_xylophone",
+            "timpani", "gong", "theremin",
+            "applause", "cheering", "crowd", "booing", "laughter",
+            "rain", "thunder", "sea_waves", "wind", "bird", "fire_crackle",
+            "disc_scratching", "silence", music,
+        ]
+    /// The label every second of a track holds.
+    package static let music = "music"
     /// The score from which a label counts as heard: over it, the voice labels read a voice in
     /// no second of the corpus's instrumental tracks but 1%, and in at least 22% of every
     /// track with a sung, rapped or spoken part (ADR 0274).
@@ -92,6 +109,30 @@ package enum SoundLabels {
     }
 
     /// A score of 0 to 1 in a byte, clamped.
+    /// A label a window has no score for.
+    package struct Missing: Error, Equatable {
+        package let label: String
+
+        /// The reading's error for it.
+        var reading: SoundReadingError { .soundAnalysis("a window without \(label)") }
+    }
+
+    /// `labels`' scores each of `seconds` seconds from `sorted`, windows in order of their
+    /// starts, a byte a label, second by second, from the window centered nearest each second
+    /// (`nearest`). The first label a window lacks fails.
+    package static func codes(
+        _ sorted: [Window], seconds: Int, labels: [String]
+    ) throws(Missing) -> Data {
+        var bytes = Data(capacity: seconds * labels.count)
+        for nearest in nearest(sorted, seconds: seconds) {
+            for label in labels {
+                guard let score = sorted[nearest].scores[label] else { throw Missing(label: label) }
+                bytes.append(code(score))
+            }
+        }
+        return bytes
+    }
+
     package static func code(_ score: Double) -> UInt8 {
         UInt8((min(max(score, 0), 1) * 255).rounded())
     }

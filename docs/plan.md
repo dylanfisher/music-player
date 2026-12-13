@@ -1297,6 +1297,15 @@ Next:
     understanding` (the maps are made again at revision 4), read in `understanding.md`'s
     "Their beats as a candidate grid": the check should keep none or few of the spans on 17, 01
     and 26, which sat half a beat off, and the spans of the tracks whose beats were on.
+
+    Result (E, ADR 0310): SoundAnalysis's 46 labels (`SoundLabels.listed`, moved from the corpus
+    tool, one list for both) are kept in the map as `SongMap.sounds`, a byte a label a second,
+    28 kB for ten minutes, from the same per-second codes as the tool's table. SoundAnalysis is
+    now asked on every Mac, beside Music Understanding on macOS 27, so every map is named; the
+    layers are as before. **Stored data:** a new `sounds` key, at revision 4 with D (one
+    re-analysis). Not built: the voice gate for the 99w3 detector, which waits on 99w2 and 99w3
+    (item 16); the voice layer below macOS 27 was already SoundAnalysis's. The labels' worth on
+    full mixes is measured by the same corpus run as D's column.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The
