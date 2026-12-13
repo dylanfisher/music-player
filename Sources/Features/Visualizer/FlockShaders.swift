@@ -89,6 +89,7 @@ enum FlockShaders {
             float3 fountain;
             float4 fountainShape;
             float4 formMeasures;
+            float4 kickWaves[\(FlockWaveShaders.drawn * 2)];
         };
 
         struct Orb {
@@ -827,23 +828,18 @@ enum FlockShaders {
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
-            float glow = 0.0;
-            float3 carried = 0.0;
-            bool waved = false;
+            // A kick's wave, which moves where the particle is drawn, lights the band it
+            // compresses (ADR 0286).
+            float glow = waveGlow(p, u);
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
-                if (shock.shape.z <= 0.0) continue;
+                if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
                 float3 offset = p - shock.center.xyz;
                 float distance = length(offset);
                 float across = (distance - shock.center.w) / shock.shape.y;
                 float shell = exp(-across * across);
-                hit = max(hit, shock.shape.z * shell);
-                if (shock.shape.w > 0.0) {
-                    carried += waveCarry(shock, offset, distance, across, shell);
-                    waved = true;
-                    continue;
-                }
                 acceleration += shock.shape.x * shell * offset / max(distance, 1e-4);
+                hit = max(hit, shock.shape.z * shell);
             }
             for (uint index = 0; index < cometCount; index++) {
                 Comet comet = comets[index];
@@ -919,8 +915,6 @@ enum FlockShaders {
             else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
                                                           : float3(0, 0, floorSpeed);
             p += v * dt;
-            // A kick's wave moves the particle past the speed limit (ADR 0286).
-            if (waved) p += carried * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
             // A hit at the top speeds can carry a particle several units in a step, past the

@@ -114,11 +114,14 @@ extension FlockShaders {
             Streak out;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
-            // The kick's thump pushes the whole drawn flock out from the center and back.
+            // The kick's thump pushes the whole drawn flock out from the center and back, and
+            // its waves move it in and out as their fronts pass (ADR 0286).
             float thump = 1.0 + u.draw.w;
+            float3 shift = waveShift(stored.xyz, u);
             float longer = tracerLonger(lights[id].rgb, stored.w, u);
-            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, longer) * thump;
-            stored.xyz *= thump;
+            float3 back =
+                (streakTail(stored.xyz, velocity, previous[id].xyz, u, longer) + shift) * thump;
+            stored.xyz = (stored.xyz + shift) * thump;
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
@@ -289,8 +292,10 @@ extension FlockShaders {
             uint id = slots[instance];
             float4 stored = positions[id];
             float thump = 1.0 + u.draw.w;
-            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u) * thump;
-            float4 head = u.viewProjection * float4(stored.xyz * thump, 1.0);
+            float3 shift = waveShift(stored.xyz, u);
+            float3 back =
+                (streakTail(stored.xyz, velocities[id], previous[id].xyz, u) + shift) * thump;
+            float4 head = u.viewProjection * float4((stored.xyz + shift) * thump, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             out.local = float2(0.0);
             out.length = 0.0;

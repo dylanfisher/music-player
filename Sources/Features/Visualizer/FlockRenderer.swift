@@ -832,6 +832,7 @@ final class FlockRenderer {
             }
         }
         events.write(shocks: &shocks, comets: &comets)
+        uniforms.kickWaves = FlockWaveShaders.uniform(shocks)
         pass("steer", commands) { commands in
             guard let encoder = commands.makeComputeCommandEncoder() else { return }
             var steering = uniforms

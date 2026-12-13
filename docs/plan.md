@@ -727,6 +727,22 @@ Next:
      Tune, TuneHelp, panel, ADR 0267 rows. Logic tests in `KickWaveTests`; one wiring test
      (an exact match at 0, a front that moves the flock at 1); the kick wave alone as a lever
      in `HitStills`.
+
+   Slice 1, redesign round (the wave didn't read, and pushed rings' occupancy past 0.3),
+   implementation plan:
+   - `HeardKick` (the trigger half of `KickWave`, renamed): one decision, the heard kick while
+     kicks are heard, else the grid pulse. The wave and the director's low pulse (`lowOnset`,
+     which the light pump, the camera punch and the thump read) both follow it; with no kick
+     heard for 2 beats the pulse is today's, bit for bit. The camera cuts keep the grid.
+   - The wave's displacement becomes odd across the front (in ahead, out behind), times an
+     envelope that rises from 0 as the front leaves its start; a fold cap keeps a front from
+     turning particles over. It moves where the particles are drawn, as the thump does, so
+     the flock's forces never answer it and the push is zero (moving the particles themselves,
+     even net-zero, loosened the rings: 0.310 against 0.284).
+   - Its light becomes a non-persisted glow on the compressed band (the comets' and notes'
+     `glow`), no hit and no raised top speed. Deeper (about 12% of the radius on a hard kick),
+     slower (2 radii a second), Kick Wave default 0.8.
+   - `HitStills` counts the waves and pump pulses that land on kicks, off-beat kicks and snares.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

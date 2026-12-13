@@ -5,8 +5,8 @@ package struct Shock: Equatable {
     /// xyz: where it started, w: its radius now, in world units.
     package var center: SIMD4<Float>
     /// x: the outward acceleration at its shell, y: the shell's width, z: how far it lights
-    /// what it passes, 0 for a slot with no shock, which the shaders skip; w: 1 for a kick's
-    /// wave (ADR 0286), whose x is the speed it carries what it passes at, else 0.
+    /// what it passes, 0 for a slot with no shock, which the shaders skip; w: 0, or for a
+    /// kick's wave (ADR 0286) its front's speed, and then x is its amplitude (`wave`).
     package var shape: SIMD4<Float>
 
     package static let none = Shock(center: .zero, shape: .zero)
@@ -138,7 +138,8 @@ package struct FlockEvents {
     }
 
     /// Starts a kick's wave (ADR 0286): a front from a point near the center that crosses the
-    /// whole flock, carrying what it passes out by up to `waveDepth` times `size` and back.
+    /// whole flock, drawing in what lies ahead of it and letting it out behind, by up to
+    /// `waveDepth` times `size`, so the band at the front is drawn dense and lit.
     /// It takes a free slot or a wave's own, never another shock's.
     package mutating func startWave(size: Float) {
         guard size > 0 else { return }
@@ -305,22 +306,32 @@ package struct FlockEvents {
         }
     }
 
-    /// How far a wave of size 1 carries what it passes, in the flock's radii.
-    static let waveDepth: Float = 0.15
+    /// How far a wave of size 1 carries what it passes at most, in the flock's radii: in
+    /// ahead of its front and out behind it.
+    static let waveDepth: Float = 0.2
     /// How far a wave's front goes from its start, in the flock's radii: past the bound.
     static let waveReach: Float = 1.4
-    /// How far a wave of size 1 lights what it passes, a share of a shock's: it passes the
-    /// whole flock, and a beat may not move more than a quarter of the frame's light (ADR 0248).
-    static let waveLight: Float = 0.12
+    /// How bright a wave of size 1 makes the band it compresses, over its own light: a front is
+    /// a band, so it may be bright there and still move the frame's light less than a beat may
+    /// (ADR 0248).
+    static let waveLight: Float = 1.2
+    /// The most a wave's front steepens: its move's slope across the front, under 1, so no
+    /// particle is drawn past another.
+    static let waveFold: Float = 0.85
+    /// The largest displacement of a profile `x · exp(-x²)` of amplitude 1, at x = 1/√2.
+    static let wavePeak: Float = 0.428_882
 
-    /// A wave as the shaders read it. Its front's displacement is `depth` times a Gaussian of
-    /// its distance from the front over its width, so what it carries at is the change of that
-    /// as the front moves; neither fades, so what it passes ends where it started.
+    /// A wave as the shaders read it: its start and its front's radius; its amplitude, the
+    /// displacement's `x · exp(-x²)` across the front scaled so its largest is `waveDepth`
+    /// times its size, capped at `waveFold` of its width; its width; its light; its speed,
+    /// which flags it as a wave. `FlockWaveShaders` moves where what it passes is drawn by
+    /// that profile, in ahead and out behind, and lights the band between.
     private static func wave(_ shock: RunningShock) -> Shock {
-        let depth = waveDepth * FlockSpace.sphereRadius * shock.size
+        let amplitude = min(
+            waveDepth * FlockSpace.sphereRadius * shock.size / wavePeak, waveFold * shock.width)
         return Shock(
             center: SIMD4(shock.center, shock.speed * shock.age),
-            shape: SIMD4(depth * shock.speed / shock.width, shock.width, waveLight * shock.size, 1))
+            shape: SIMD4(amplitude, shock.width, waveLight * shock.size, shock.speed))
     }
 
     package typealias Shapes = (shocks: [Shock], comets: [Comet])

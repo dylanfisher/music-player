@@ -240,4 +240,11 @@ struct FlockUniforms {
     /// The older formations' measures under the lever (`FormationMeasures.Eased.shown`): x the
     /// lattice's split, y the unevenness, z the stiffness, w the rings' circulation.
     var formMeasures = SIMD4<Float>(1.0 / 3, 0, 1, 0.15)
+    /// The kick's waves (ADR 0286, `FlockWaveShaders.uniform`): for each, its start and its
+    /// front's radius, then its amplitude, width, light and speed; 0 for none.
+    typealias KickWaves = (
+        SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
+        SIMD4<Float>, SIMD4<Float>
+    )
+    var kickWaves: KickWaves = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
 }

@@ -54,8 +54,8 @@ package struct Director {
     package var melody = Melody()
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
-    /// When the kick's wave starts (ADR 0286).
-    var kickWave = KickWave()
+    /// The kick the drums tracker hears, which the wave and the low pulse follow (ADR 0286).
+    var heardKick = HeardKick()
     /// The key, timbre and layers' color (ADR 0258).
     var colorist = Colorist()
     /// A piano's struck notes as glints (ADR 0253).
@@ -157,8 +157,8 @@ package struct Director {
     /// The fast intensity a beat apart over the last `lullBeats`, newest first, for a return.
     var beatFast = [Float](repeating: 1, count: Self.lullBeats)
     private var sinceSample: Float = 0
-    /// The pulse on the beat, and the seconds since the last low onset.
-    private var beatKick: Float = 0
+    /// The pulse on the beat or the heard kick, and the seconds since the last low onset.
+    var beatKick: Float = 0
     private var sinceLow: Float = .infinity
     private var quietFor: Float = 0
     var idlePhrases = 0
@@ -684,8 +684,8 @@ package struct Director {
         loosen.target = loosenFor > 0 ? Self.loosenSpread : 0
         let heardBeats = grid == nil ? Self.kickHeardBeats : Self.gridKickHeardBeats
         let kicked = began && sinceLow < heardBeats * beat
-        if kicked { beatKick = 1 }
-        if clock.isLocked && !isIdle { direction.lowOnset = beatKick }
+        let kickFires = stepPulse(
+            &direction, features: features, lowRose: lowRose, kicked: kicked, beat: beat, dt: dt)
         if let event, event != .bar { lastEvent = event }
         direction.event = event
 
@@ -953,9 +953,7 @@ package struct Director {
         stepLayers(&direction, position: planning ? mappedPosition : nil, dt: dt, beat: beat)
         holdFocus(&direction, focus: focus, dt: dt, base: base)
         stepDropMove(&direction, base: base, dt: dt, beat: beat)
-        stepKickWave(
-            &direction, features: features, lowRose: lowRose,
-            gridPulse: clock.isLocked && !isIdle ? kicked : lowRose, beat: beat, dt: dt, base: base)
+        stepKickWave(&direction, fires: kickFires, beat: beat, base: base)
         return direction
     }
 }

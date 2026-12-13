@@ -257,10 +257,10 @@ package enum Tune: String, CaseIterable {
         case .kickRipples: Self.number("Kick ripples", .events, 0...1, 0.5)
         case .rippleSpeed: Self.number("Ripple speed", .events, 0.5...8, 2.5, "u/s")
         case .excitationWaves: Self.number("Excitation waves", .events, 0...1, 0.4)
-        // A kick the drums tracker hears sends a front from the flock's centre across its whole
-        // body, out and back (ADR 0286); 0 sends none, and the picture is as before.
-        case .kickWave: Self.number("Kick wave", .events, 0...1, 0.6)
-        case .kickWaveSpeed: Self.number("Kick wave speed", .events, 1...8, 3.5, "radii/s")
+        // A kick the drums tracker hears sends a front from the flock's center across its whole
+        // body, a dense lit band (ADR 0286); 0 sends none, and the picture is as before.
+        case .kickWave: Self.number("Kick wave", .events, 0...1, 0.8)
+        case .kickWaveSpeed: Self.number("Kick wave speed", .events, 1...8, 2, "radii/s")
         case .kickWaveWidth: Self.number("Kick wave width", .events, 0.1...1, 0.4, "radii")
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")

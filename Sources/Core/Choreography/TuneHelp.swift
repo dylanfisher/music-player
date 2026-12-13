@@ -140,9 +140,11 @@ extension Tune {
         case .hitSeconds:
             "How long a hit's glow and extra speed take to fade."
         case .beatPulse:
-            "How much the whole picture brightens on a kick."
+            "How much the whole picture brightens on a kick: on each kick the drums tracker "
+                + "hears, wherever it falls, and not on a snare; where it hears none, on the beat."
         case .cameraPunch:
-            "How far the camera zooms in on a kick, as a share of the field of view."
+            "How far the camera zooms in on a kick, as a share of the field of view. Its kicks "
+                + "are the light pulse's."
         case .kickHardness:
             "How hard the kick hits: it scales the kick's shock, brightness pulse, camera "
                 + "punch and thump; the shock stops growing at 0.75 of the onset kick. With the "
@@ -150,7 +152,7 @@ extension Tune {
         case .thump:
             "How far a kick pushes every particle out from the center for a few frames, as "
                 + "drawn; the simulation isn't moved. Higher makes the whole field jump, short of "
-                + "the camera."
+                + "the camera. Its kicks are the light pulse's."
         case .burstKick:
             "How hard a burst throws the flock outward."
         case .burstSeconds:
@@ -396,9 +398,10 @@ extension Tune {
                 + "dense parts as a lit front that stops at a gap, then rests before it can "
                 + "pass again. 0 draws none."
         case .kickWave:
-            "On each kick the drums tracker hears, a soft front crosses the whole flock from "
-                + "its centre, carrying what it passes out and back, harder on hard music and "
-                + "near nothing on calm. Where no kick is heard it follows the beat. 0 sends none."
+            "On each kick the drums tracker hears, a front crosses the whole flock from its "
+                + "center, drawing in what lies ahead and letting it out behind, so a dense, lit "
+                + "band travels through the body and the form, deeper on hard music and near "
+                + "nothing on calm. Where no kick is heard it follows the beat. 0 sends none."
         case .kickWaveSpeed:
             "How fast the kick's wave crosses the flock, in the flock's radii a second."
         case .kickWaveWidth:
