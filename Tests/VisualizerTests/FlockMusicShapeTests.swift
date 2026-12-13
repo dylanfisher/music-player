@@ -641,6 +641,63 @@ import simd
         #expect(largest <= particles / 100, "\(largest) in frame \(at)")
     }
 
+    /// The largest drop of a held particle's speed in one frame, over the top speed, while
+    /// `formation`, held 3 s at 8,192 particles, fades out over a second and is gone for a
+    /// second: its weight eased from whole as `ShapeDrive` eases a change of look. `configure`
+    /// sets the renderer up before the first step and may scale the steering's uniforms.
+    static func largestDrop(
+        _ formation: Formation, soft: Bool, configure: @escaping (inout FlockUniforms) -> Void
+    ) throws -> Float {
+        var fade: Float = 1
+        let particles = 8192
+        let renderer = try FlockShapeTests.live(formation, frames: 180, particles: particles) {
+            renderer in
+            renderer.tuning[.softLimits] = soft ? 1 : 0
+            renderer.steerUniforms = { u in
+                configure(&u)
+                u.shapeWeights.x *= fade
+                u.shapeWeights.y *= fade
+                u.shapeLook.x *= fade
+                u.shapeLook.w *= fade
+            }
+        }
+        let held = Int((try #require(renderer.lastStep).shapeWeights.w * Float(particles)))
+        var before = try renderer.readVelocities()
+        var largest: Float = 0
+        for frame in 1...120 {
+            let t = min(Float(frame) / 60, 1)
+            fade = 1 - t * t * (3 - 2 * t)
+            try autoreleasepool {
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let top = try #require(renderer.lastStep).motion.y
+            let after = try renderer.readVelocities()
+            for (was, now) in zip(before.prefix(held), after.prefix(held)) {
+                let drop =
+                    simd_length(SIMD3(was.x, was.y, was.z))
+                    - simd_length(SIMD3(now.x, now.y, now.z))
+                largest = max(largest, drop / top)
+            }
+            before = after
+        }
+        return largest
+    }
+
+    /// A shape's streams slow as it fades out, not in the frame its weight reaches 0: the
+    /// speed the shape lets them past the top follows its weight (item 7, rule 4). The jet's
+    /// stream share runs at 2.2 radii a second, about three times the top; with its top held
+    /// whole until the weight was 0, a held particle lost 1.93 times the top in that frame,
+    /// 3.16 with Soft Speed Limits on (measured: 0.67 and 0.90 with it following the weight).
+    /// Fails with `hold.top` not multiplied by `u.shapeLook.w` in `shapeHold`. Under 1 s.
+    @Test(arguments: [false, true]) func aStreamSlowsAsItsShapeFadesOut(_ soft: Bool) throws {
+        let largest = try Self.largestDrop(.fountain, soft: soft) { _ in }
+        print("STREAM DROP soft \(soft): \(largest) of the top in a frame")
+        #expect(largest <= (soft ? 2 : 1.2), "\(largest)")
+    }
+
     /// Rain falls, its streams at the speed asked, and the re-entry keeps the flock in the
     /// sphere after 1200 frames. A soak test.
     @Test(.soak) func theStreamsFlowAndReEnter() throws {

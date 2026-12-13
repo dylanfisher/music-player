@@ -371,8 +371,10 @@ enum FlockFormationShaders {
                     continue;
                 }
                 if (!held) continue;
+                float top = 0.0;
                 hold.pull += total * share * shapeDelta(shape, kind.y, p, v, h, a, b, c, u,
-                                                        normal, hold.top);
+                                                        normal, top);
+                hold.top = max(hold.top, share * top);
                 // Under the organic treatment a terrain's places are its form, which
                 // `organicLight` lights; uncovered, it would dim them as the free flock
                 // (ADR 0287).
@@ -385,7 +387,10 @@ enum FlockFormationShaders {
                 touched = true;
             }
             hold.bound = max(hold.bound, saturate(placed));
-            hold.top = max(hold.top, flow);
+            // The speed a shape needs past the top comes and goes with the particle's share of
+            // its slot and with its weight, as its pull does, so a fade slows the streams it
+            // carries over the fade, not in the frame the weight reaches 0 (rule 4).
+            hold.top = max(hold.top, flow) * saturate(u.shapeLook.w);
             if (touched) {
                 hold.light = mix(1.0, mix(u.shapeLook.y, u.shapeLook.z, second), u.shapeLook.w);
             }
