@@ -1824,6 +1824,37 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       panel levers, 0 the old picture exactly. One wiring test,
       `StereoVisualsTests.theStereoImageReachesTheOrbsAndTheSpread`. Stills in `.build/item16/`:
       the analysis reads the hats' side, but the flock isn't seen to lean toward it.
+    - **Implementation plan, the second builder** (2026-12-13, ADRs 0321 to 0324). What is left,
+      and which of it this builder builds:
+      5. **99w4b, the voice figure (built, ADR 0321).** New file `VoiceFigure` (Choreography):
+         on once the detector's confidence has held over 0.6 for 0.5 s, off once it has held
+         under 0.35 for 1 s, its weight eased in over 1 s and out over 1.5 s, so it disperses
+         in a phrase's gaps. While on, a share of the particles, by their own number, springs
+         toward places of their own in a loose ball round a point that circles the flock's
+         middle slowly at the height `PitchMap` gives the voice's pitch; syllables swell the
+         ball, vibrato shimmers it. A force in the steer pass (rule 17, `FlockVoiceShaders`
+         beside `FlockPathShaders`), two uniform lanes at the struct's end, a panel lever,
+         Voice figure, default 0 until the gate (99w3b) answers the detector's false alarms.
+         Logic tests on generated confidences (when it comes on, holds through a gap, goes
+         off), one wiring test with a named mutation, and a GPU case that a share gathers.
+         The hue and the place the voice may lead (rules 12 to 14) are `LeadVoice`'s, after
+         the gate; not here.
+      6. **A stereo image that shows (built, ADR 0322).** The orbs' lean didn't read. A force
+         per particle along the camera's right: each particle, by its number, belongs to a
+         band group and is pushed toward the side its group is panned to, and a mix wider
+         than a usual master's pulls the flock's two sides apart. Two uniform lanes, a panel
+         lever, Stereo pulls the sides; at 0 the steer pass skips it and the frame is the old
+         one to the bit (an exact-match test on the particles).
+      7. **99w2c, the measure (built in the parts that need no owner, ADR 0323).** Corpus mode
+         `vocal`: reads a table of sung spans the owner marks (`vocal-spans.tsv` beside the
+         corpus), the detector's confidence from each track's cached features, a 0.8 s
+         median, and reports frames right, precision, recall and false alarms on the passages
+         with no voice, against the 15% gate, in `.build/visualizer-corpus/vocal.md`. A
+         track listed with no span is all instrumental, so the false-alarm figure can be read
+         on 07, 15 and 19 before any marks. The scoring is unit-tested on a generated
+         timeline. Waits on the owner: the sung spans of the voiced tracks.
+      8. **99w3b, the gate (not built).** It waits on `SongMap.sounds`, the stored labels,
+         from another branch, and on 99w2c's figure. ADR 0324 records what waits and on what.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
     - **Implementation plan** (2026-12-12, ADR 0295). Four slices, each a failing test on a
