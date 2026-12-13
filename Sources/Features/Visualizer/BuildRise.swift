@@ -52,5 +52,11 @@ enum BuildRise {
             return -u.pulse.x * from + u.pulse.y * cross(view, from);
         }
 
+        // The release's throw at `p`, out from the climbed center.
+        static float3 releaseThrow(float3 p, constant FlockUniforms &u) {
+            float3 out = p - u.lift.xyz;
+            return u.release.x * out / max(length(out), 1e-4);
+        }
+
         """
 }

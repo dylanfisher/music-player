@@ -926,16 +926,11 @@ enum FlockShaders {
             // A build draws the flock in and winds it about the line of sight (ADR 0325).
             if (u.pulse.x > 0.0) acceleration += risePull(p, u);
             // At the drop it throws out what it gathered (ADR 0325).
-            if (u.release.x > 0.0) {
-                float3 out = p - u.lift.xyz;
-                acceleration += u.release.x * out / max(length(out), 1e-4);
-            }
+            if (u.release.x > 0.0) acceleration += releaseThrow(p, u);
             // The beat's breath: a soft front out through the body, lit (ADR 0327).
-            if (u.breath.y > 0.0) {
-                float4 breathed = breathFront(p, u);
-                acceleration += breathed.xyz;
-                glow = max(glow, breathed.w);
-            }
+            float4 breathed = u.breath.y > 0.0 ? breathFront(p, u) : float4(0.0);
+            acceleration += breathed.xyz;
+            glow = max(glow, breathed.w);
             if (sparkled > 0.0) acceleration += hatJolt(identity, u);
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
