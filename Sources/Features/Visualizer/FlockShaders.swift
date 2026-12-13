@@ -94,6 +94,7 @@ enum FlockShaders {
             float4 fountainBend;
             float4 terrainBend;
             float4 terrainWave;
+            float4 formFirm;
         };
 
         struct Orb {

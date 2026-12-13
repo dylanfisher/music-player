@@ -159,6 +159,19 @@ extension DirectorTests {
         #expect(drawn.seed > 0)
     }
 
+    /// A showing's structure (ADR 0291) leans toward crisp lines and still reaches the haze:
+    /// over 400 showings, at least 65% draw past a half and some under a quarter, each with
+    /// a drag in its range.
+    @Test func mostShowingsHoldTheirLines() {
+        var random = SeededRandom(seed: 0x0291)
+        let drawn = (0..<400).map { _ in FormationMeasures.drawn(&random) }
+        let past = drawn.filter { $0.structure > 0.5 }.count
+        #expect(past >= 260, "\(past) of 400")
+        #expect(drawn.contains { $0.structure < 0.25 })
+        #expect(drawn.allSatisfy { (0...1).contains($0.structure) })
+        #expect(drawn.allSatisfy { FormationMeasures.drags.contains($0.drag) })
+    }
+
     /// A burst after a takeover's gather never takes over again at once, however much drops
     /// matter.
     @Test func aBurstNeverTakesOverTwiceRunning() {

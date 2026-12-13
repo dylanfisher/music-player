@@ -21,6 +21,12 @@ package struct FormationMeasures: Equatable {
     /// The showing's own number, 0 to 1, which places its waves, its tilt and the side it is
     /// strongest on; 0 for a formation no showing drew, the panel's, which has none of them.
     package var seed: Float = 0
+    /// How firmly a calm lattice and calm columns keep their lines, 0 to 1 (ADR 0291): 0 the
+    /// loose haze they had, 1 crisp lines. The panel's formation has 0.
+    package var structure: Float = 0
+    /// How fast motion across a line of the lattice or a column dies away by the structure,
+    /// per second.
+    var drag: Float = 3
 
     package init() {}
 
@@ -31,6 +37,10 @@ package struct FormationMeasures: Equatable {
     static let stiffnesses: ClosedRange<Float> = 0.6...1.4
     static let circulations: ClosedRange<Float> = 0.05...0.25
     static let spins: ClosedRange<Float> = -0.12...0.12
+    static let drags: ClosedRange<Float> = 2...4
+    /// The structure's and the drag's own stream, apart from the other measures', so drawing
+    /// them moves none of theirs.
+    static let structureSeed: UInt32 = 0x0291_5C1D
 
     /// A showing's measures, from `random`.
     package static func drawn(_ random: inout SeededRandom) -> FormationMeasures {
@@ -45,6 +55,11 @@ package struct FormationMeasures: Equatable {
         measures.spin = within(spins)
         // Never 0, which is the panel's formation.
         measures.seed = within(0.001...1)
+        var own = SeededRandom(seed: UInt32(measures.seed * 16_777_216) ^ Self.structureSeed)
+        // The square root of an even draw: half the showings are past 0.71, a twentieth
+        // under 0.22, so most hold their lines and the haze still comes round.
+        measures.structure = own.next().squareRoot()
+        measures.drag = drags.lowerBound + own.next() * (drags.upperBound - drags.lowerBound)
         return measures
     }
 
@@ -55,6 +70,8 @@ package struct FormationMeasures: Equatable {
         package private(set) var level: Float = 0
         /// The formations' turn about their axis, in radians.
         package private(set) var turned: Float = 0
+        /// A structure every showing takes in place of its draw, for stills of one.
+        var heldStructure: Float?
         static let seconds: Float = 2
 
         package init() {}
@@ -77,5 +94,32 @@ package struct FormationMeasures: Equatable {
                 measures.split, measures.uneven * (0.75 + 0.5 * level),
                 measures.stiffness * (1 + 0.3 * level), measures.circulation * (1 + level))
         }
+
+        /// The showing's structure under the panel's `lever`.
+        package func structure(_ measures: FormationMeasures, lever: Float) -> Float {
+            (heldStructure ?? measures.structure) * lever
+        }
+
+        /// For the shader (ADR 0291): x how firm the lattice and the columns are, the calm's
+        /// gate `calm` times `structure`; y and z the drag across the lattice's lines and
+        /// across the columns, per second, by it, the music's level and each one's weight in
+        /// the look. All 0 at a structure of 0 or on music that isn't calm.
+        package func firmness(
+            _ measures: FormationMeasures, structure: Float, calm: Float, lattice: Float,
+            columns: Float
+        ) -> SIMD4<Float> {
+            let firm = calm * structure
+            let drag = measures.drag * (0.7 + 0.6 * level) * firm
+            return SIMD4(firm, drag * lattice, drag * columns, 0)
+        }
+
+        /// What the shown unevenness is multiplied by at `firm`, with the lattice and the
+        /// columns `share` of the look: 1 for a look of neither, so the sheets and the rings
+        /// keep theirs.
+        package static func evened(firm: Float, share: Float) -> Float {
+            1 - Self.firmEven * firm * min(share, 1)
+        }
+        /// The share of the lattice's and the columns' unevenness that goes at full firmness.
+        static let firmEven: Float = 0.6
     }
 }

@@ -50,6 +50,11 @@ package struct Ambience {
         /// multiplied by.
         package var reach: Float = 1
         package var formationPull: Float = 1
+        /// The parts of `formationPull`: the share of it the calm's push gives, and the
+        /// wander's and the track's factors on what is left (`formationPull(structure:)`).
+        var formationGive: Float = 0
+        var formationWander: Float = 1
+        var formationTemper: Float = 1
         /// What the mirror's share of folded particles is multiplied by: a calm frame far
         /// short of its lit share lets the mirror go with its banks.
         package var mirror: Float = 1
@@ -126,6 +131,9 @@ package struct Ambience {
     package static let widest: Float = 0.45
     static let formationGive: Float = 0.75
     static let closer: Float = 0.8
+    /// How far a showing's full structure stiffens a calm lattice's and columns' pull, in
+    /// octaves, past taking back what the push gives (ADR 0291).
+    static let structureOctaves: Float = 2
     /// The stops of light a calm frame gains, fully sparse or fully pushed wide, since the push
     /// spreads the same light over about three times the room; and how fast it follows.
     static let sparseLight: Float = 1.5
@@ -348,8 +356,10 @@ package struct Ambience {
         frame.white = Self.calmWhite * max(gate, take * profile.white)
         frame.reach = 1 + Self.widest * gate * frame.fill * min(temper.push, 1.5)
         frame.distance = 1 - Self.closer * gate * frame.fill
-        frame.formationPull =
-            (1 - Self.formationGive * push) * exp2(0.3 * w(.formationPull)) * temper.pull
+        frame.formationGive = Self.formationGive * push
+        frame.formationWander = exp2(0.3 * w(.formationPull))
+        frame.formationTemper = temper.pull
+        frame.formationPull = frame.formationPull(structure: 0)
         frame.light = exp2(Self.sparseLight * gate * max(frame.sparse, frame.fill))
         // An aim far off the center on the haze seen close leaves a third of the frame black,
         // which the push, whole by then, can't light.
@@ -403,5 +413,17 @@ package struct Ambience {
         frame.spread = gate * calmTemper.spread
         frame.pace = 1 + gate * (calmTemper.pace - 1)
         return frame
+    }
+}
+
+extension Ambience.Frame {
+    /// The lattice's and the columns' pull for a showing of `structure`, 0 to 1 (ADR 0291): by
+    /// the calm's gate times it, the push gives back less of the pull, none at the full
+    /// product, and the pull stiffens by up to `Ambience.structureOctaves`. At 0, and on music
+    /// that isn't calm, it is `formationPull` exactly.
+    package func formationPull(structure: Float) -> Float {
+        let firm = calm * structure
+        return (1 - formationGive * (1 - firm)) * formationWander * formationTemper
+            * exp2(Ambience.structureOctaves * firm)
     }
 }

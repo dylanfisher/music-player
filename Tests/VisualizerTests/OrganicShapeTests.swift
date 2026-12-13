@@ -99,6 +99,102 @@ import simd
         #expect(try on.readPositions() == off.readPositions())
     }
 
+    /// A showing's structure (ADR 0291) leaves hard music as it was: with the director on, the
+    /// Calm Structure lever at 0 and at 1 step the same particles bit for bit, though the
+    /// showing drew a structure.
+    @Test(arguments: [Formation.lattice, .columns])
+    func structureLeavesHardMusicAsItWas(_ formation: Formation) throws {
+        let made = try [0.0, 1.0].map { lever in
+            try Self.heard(formation, music: "hard", frames: 240) {
+                $0.tuning[.calmStructure] = lever
+            }
+        }
+        #expect(made[1].director.looks.geometry.measures.structure > 0)
+        let step = try #require(made[1].lastStep)
+        #expect(formation == .lattice ? step.form.y > 0 : step.form.w > 0)
+        #expect(step.formFirm == .zero)
+        #expect(try made[0].readPositions() == made[1].readPositions())
+    }
+
+    /// A calm showing's structure (ADR 0291) reaches the steer kernel past the director's
+    /// calm give, and tightens the lattice's lines. With the director on, over calm music, a
+    /// structure held at 1 sends the lattice the ambience's structured pull, its give taken
+    /// back and stiffer, and the firmness the calm's gate; GPU floats, to 1e-4 of the value.
+    /// With the director off and the calm's gate set whole, the particles' median distance
+    /// from the nearest line at a structure of 1 is under 0.8 of that at 0.
+    @Test func aCalmStructureReachesTheKernelAndTightensTheLines() throws {
+        // The lattice is whole in the look by 6 s.
+        let directed = try Self.heard(.lattice, music: "calm", frames: 360) {
+            $0.formEased.heldStructure = 1
+        }
+        let direction = try #require(directed.direction)
+        let ambience = direction.ambience
+        let step = try #require(directed.lastStep)
+        #expect(direction.look.shape.lattice > 0.9)
+        #expect(ambience.calm > 0.5 && ambience.formationGive > 0)
+        let pull =
+            DirectedTuning(base: directed.tuning, direction: direction).float(.formationPull)
+            * direction.look.shape.lattice * ambience.formationPull(structure: 1)
+        #expect(abs(step.form.y - pull) <= 1e-4 * pull, "\(step.form.y) against \(pull)")
+        #expect(ambience.formationPull(structure: 1) > 2 * ambience.formationPull)
+        #expect(abs(step.formFirm.x - ambience.calm) <= 1e-4)
+        let spread = try [Float(0), 1].map { structure in
+            let made = try FlockShapeTests.live(
+                .lattice, frames: 240, particles: Self.particles, organic: true
+            ) {
+                $0.ambience.calm = 1
+                $0.formEased.heldStructure = structure
+            }
+            return Self.offLines(try made.readPositions(), try #require(made.lastStep))
+        }
+        #expect(spread[1] < 0.8 * spread[0], "\(spread)")
+    }
+
+    /// A renderer of 1,024 particles with the director on and `formation` held, after
+    /// `frames` of the synthetic hard or ambient music: in silence the director lets a
+    /// formation go.
+    static func heard(
+        _ formation: Formation, music: String, frames: Int,
+        configure: (FlockRenderer) -> Void
+    ) throws -> FlockRenderer {
+        let made = try FlockShapeTests.live(formation, frames: 1, particles: 1024, organic: true) {
+            $0.tuning[.director] = 1
+            $0.follow(track: OrganicStills.track(music), seed: 7)
+            configure($0)
+        }
+        let source = OrganicStills.source(music)
+        var shaping = AudioShaping()
+        for frame in 1..<frames {
+            let commands = try #require(made.makeCommandBuffer())
+            let features = shaping.features(
+                live: source(Double(frame) / 60), mode: .live,
+                smoothingSeconds: made.tuning[.audioSmoothing], dt: 1.0 / 60)
+            made.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+        }
+        return made
+    }
+
+    /// The particles' median distance from the nearest line of a lattice no showing drew,
+    /// which has no tilt, turn or shift.
+    static func offLines(_ positions: [SIMD4<Float>], _ u: FlockUniforms) -> Float {
+        let a = SIMD3(u.axis.x, u.axis.y, u.axis.z)
+        let side: SIMD3<Float> = abs(a.x) < 0.9 ? SIMD3(1, 0, 0) : SIMD3(0, 1, 0)
+        let b = simd_normalize(simd_cross(a, side))
+        let c = simd_cross(a, b)
+        let spacing = u.fold.w
+        let distances = positions.map { p -> Float in
+            let q = SIMD3(p.x, p.y, p.z)
+            let local = SIMD3(simd_dot(q, a), simd_dot(q, b), simd_dot(q, c))
+            let off = local - spacing * (local / spacing).rounded(.toNearestOrEven)
+            return min(
+                simd_length(SIMD2(off.y, off.z)), simd_length(SIMD2(off.x, off.z)),
+                simd_length(SIMD2(off.x, off.y)))
+        }
+        return distances.sorted()[distances.count / 2]
+    }
+
     /// The steer kernel carries the fields' code exactly when `shapeHold` would run it: a field
     /// form in either slot with the prominence over 0. Without it, its registers cost every
     /// particle of a shape of places, and the places' code costs a field form alone, so with

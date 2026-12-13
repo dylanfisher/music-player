@@ -560,6 +560,11 @@ extension Tune {
             "How far the wave terrain and the spectrum landscape leave their rings for the "
                 + "song's pulls: wells and columns, each fed by its own part of the spectrum, "
                 + "draw the particles in and raise or sink the sheet. 0 keeps the rings."
+        case .calmStructure:
+            "How firmly a lattice or columns keep their lines on calm music. Each showing "
+                + "draws its own structure, from a loose haze to crisp lines, mostly toward "
+                + "the lines; this scales it. Higher pulls them stiffer and damps motion "
+                + "across them. Hard music is unchanged; 0 leaves the calm haze as it was."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

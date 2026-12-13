@@ -178,6 +178,25 @@ import simd
         #expect(Set(held) == [hold])
     }
 
+    /// A showing's structure (ADR 0291) takes back the give a calm frame's push takes from the
+    /// lattice's and columns' pull, and stiffens it two octaves at the full calm and
+    /// structure; at a structure of 0, and on music that isn't calm, the pull is the frame's.
+    @Test func aStructureTakesBackTheCalmGive() {
+        let base = TuningValues()
+        var ambience = Ambience(seed: 5)
+        var calm = ambience.frame
+        for _ in 0..<(60 * 20) {
+            calm = ambience.step(dt: 0.05, calm: 0.9, topSpeed: 0.08, lit: 0.2, base: base)
+        }
+        #expect(calm.calm == 1 && calm.formationGive > 0.5)
+        #expect(calm.formationPull(structure: 0) == calm.formationPull)
+        let whole = calm.formationWander * calm.formationTemper * 4
+        #expect(abs(calm.formationPull(structure: 1) - whole) <= 1e-5 * whole)
+        var hard = Ambience(seed: 5)
+        let frame = hard.step(dt: 0.05, calm: 0.1, topSpeed: 0.08, lit: 0.2, base: base)
+        #expect(frame.formationPull(structure: 1) == frame.formationPull)
+    }
+
     /// Under its lit share a calm frame is pushed wider and brightened slowly, never at once;
     /// over it the push eases off; music that isn't calm gets none.
     @Test func aSparseCalmFrameIsSpreadAndBrightenedSlowly() {

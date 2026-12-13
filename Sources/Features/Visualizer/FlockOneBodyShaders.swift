@@ -112,6 +112,9 @@ enum FlockOneBodyShaders {
         // How far a particle on an element is kept out of the calm haze's drift, which would
         // move the field round the formations apart from them.
         constant float oneBodyHazeHold = 0.8;
+        // The share of the lattice's and the columns' far-side loss that goes at full
+        // firmness (ADR 0291).
+        constant float oneBodyFirmNear = 0.7;
 
         // What an element of the formations, at `key` (where it is on the grid and the way
         // along it), does at the time `t`: x what its pull is multiplied by, swelling and
@@ -155,6 +158,18 @@ enum FlockOneBodyShaders {
                 * tangent;
             near += f * close * min(element.x, 1.0);
             weights += f;
+        }
+
+        // A particle's motion across a line of the lattice or a column `across` from it, in
+        // the formations' frame, damped at `drag` per second by its nearness (ADR 0291), which
+        // keeps a calm line thin. Kept apart from `oneBodyElementPull`, which the sheets and
+        // the rings share, so their code compiles as it did.
+        static float3 oneBodyElementDrag(float3 across, float3 tangent, float3 v, float drag,
+                                         float spacing, float lever) {
+            if (drag <= 0.0) return float3(0.0);
+            float close = oneBodyNear(length(across),
+                                      oneBodyElementReach * spacing / oneBodyReach);
+            return -lever * close * drag * (v - dot(v, tangent) * tangent);
         }
 
         // The formations of `formationPull` as one body with the flock: in a frame tilted
@@ -204,6 +219,11 @@ enum FlockOneBodyShaders {
             float3 off = local - spacing * cell;
             float stream = 0.5 * u.motion.y;
             float stiff = M.z * present;
+            // The lattice and the columns lose less on the far side by a calm showing's
+            // structure (ADR 0291); `stiff` exactly at none. Their unevenness eases on the
+            // CPU (`FormationMeasures.Eased.firmness`): eased here, apart from `uneven`, it
+            // moved the sheets' rounding at no firmness.
+            float firmStiff = mix(stiff, M.z, oneBodyFirmNear * u.formFirm.x);
             float3 pull = float3(0.0);
             float near = 0.0;
             float weights = 0.0;
@@ -229,8 +249,10 @@ enum FlockOneBodyShaders {
                 float3 element = oneBodyElement(key, t, uneven, phase);
                 float3 moved = spacing * oneBodyBunch * uneven
                     * organicWave3(key * 0.5 + phase, 0.25 * t);
-                oneBodyElementPull(form.y, (off - moved) * keep, along, element, vl, stiff,
+                oneBodyElementPull(form.y, (off - moved) * keep, along, element, vl, firmStiff,
                                    stream, spacing, lever, pull, near, weights);
+                pull += oneBodyElementDrag((off - moved) * keep, along, vl, u.formFirm.y, spacing,
+                                           lever);
             }
             if (u.form.z > 0.0) {
                 // Rings about the axis, stacked along it, driven round by the circulation. They
@@ -255,8 +277,10 @@ enum FlockOneBodyShaders {
                 float3 moved = spacing * oneBodyBunch * uneven
                     * organicWave3(key * 0.5 + phase, 0.25 * t);
                 oneBodyElementPull(form.w, float3(0.0, off.yz - moved.yz), float3(1, 0, 0),
-                                   element, vl, stiff, stream, spacing, lever, pull, near,
+                                   element, vl, firmStiff, stream, spacing, lever, pull, near,
                                    weights);
+                pull += oneBodyElementDrag(float3(0.0, off.yz - moved.yz), float3(1, 0, 0), vl,
+                                           u.formFirm.z, spacing, lever);
             }
             float close = near / max(weights, 1e-6);
             FormationBody body;
