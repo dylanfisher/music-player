@@ -83,7 +83,9 @@ enum FlockFountainShaders {
             float power = clamp(drawn.x * (0.55 + 0.6 * drive + 0.15 * u.oneBody.y), 0.0, 1.6);
             float grown = smoothstep(0.1, 0.9, u.fountain.x);
             float t = u.shapeParams.x;
-            float3 q = local / R - fountainCore;
+            // The core stands off the form's place, which the organic treatment moves
+            // (ADR 0287).
+            float3 q = (local - R * u.organicF.xyz) / R - fountainCore;
             float x = q.x;
             float ax = abs(x);
             float side = x >= 0.0 ? 1.0 : -1.0;
@@ -209,8 +211,11 @@ enum FlockFountainShaders {
                     * (r - wall) * p / r;
             }
             hold.top = max(hold.top, share * flow.top * (held ? 1.0 : flow.near));
-            // Light on dark: the field away from the structure goes nearly black.
-            float lit = 0.04 + flow.lit + 0.8 * flow.jet + 3.0 * flow.knot;
+            // Light on dark: the field away from the structure goes nearly black. Under the
+            // organic treatment, which dims the free flock itself, the dark rises to whole
+            // (ADR 0287), as `organicLight` raises its own dimming, or the two would multiply.
+            float dark = mix(0.04, 1.0, saturate(5.0 * u.organicA.x));
+            float lit = dark + flow.lit + 0.8 * flow.jet + 3.0 * flow.knot;
             hold.light *= mix(1.0, lit, share);
             hold.organic = max(hold.organic, share * flow.near);
             // Separation gives way as near the structure as a particle is: kept, it pushes the

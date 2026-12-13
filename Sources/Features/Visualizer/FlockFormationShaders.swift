@@ -373,6 +373,12 @@ enum FlockFormationShaders {
                 if (!held) continue;
                 hold.pull += total * share * shapeDelta(shape, kind.y, p, v, h, a, b, c, u,
                                                         normal, hold.top);
+                // Under the organic treatment a terrain's places are its form, which
+                // `organicLight` lights; uncovered, it would dim them as the free flock
+                // (ADR 0287).
+                if (steerMusic && u.organicA.x > 0.0 && (shape == 9u || shape == 10u)) {
+                    hold.organic = saturate(hold.organic + share);
+                }
                 // The places' shares sum to whole with no field in the mix.
                 placed += share;
                 if (leads) hold.normal = normal;

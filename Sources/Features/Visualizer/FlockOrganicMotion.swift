@@ -7,10 +7,11 @@ import Choreography
 /// eases to the panel's as the field comes forward, and the music moves the field's own
 /// ranges instead.
 enum FlockOrganicMotion {
-    /// How far the motion eases to the panel's: the field's prominence times the field forms'
-    /// weight in the mix, from both slots, which swap halfway through a crossfade.
+    /// How far the motion eases to the panel's: the field's prominence times the weight in the
+    /// mix of the shapes framed as field forms (ADR 0287), from both slots, which swap halfway
+    /// through a crossfade.
     static func share(_ organic: ShapeOrganic.Frame, shapes: ShapeMix) -> Float {
-        min(max(organic.a.x, 0), 1) * shapes.organicFieldWeight
+        min(max(organic.a.x, 0), 1) * shapes.organicFramedWeight
     }
 
     /// `uniforms`' steering, speeds, separation and streaks eased toward `rest`'s by `share`.

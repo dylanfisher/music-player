@@ -109,7 +109,9 @@ enum FlockMusicShaders {
                 return d.x * a + d.y * b + d.z * c;
             } else if (kind == 9u || kind == 10u) {
                 // The terrains: a place in the disc on a ring, at a height the low band
-                // ripples, or the ring's band raises, the lowest band in the middle.
+                // ripples, or the ring's band raises, the lowest band in the middle. The disc
+                // stands where the organic treatment puts the form (ADR 0287).
+                local -= R * u.organicF.xyz;
                 float ring;
                 float2 slope;
                 float height;

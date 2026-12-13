@@ -64,6 +64,8 @@ import simd
         let h = FlockShapeTests.numbers(id)
         let r = u.shapeWeights.z
         let tau = 2 * Float.pi
+        // Where the organic treatment stands a terrain (ADR 0287).
+        let stand = r * SIMD3(u.organicF.x, u.organicF.y, u.organicF.z)
         switch kind {
         case .cymatics:
             let mode = modes[min(max(Int(variant + 0.5), 0), 11)]
@@ -79,10 +81,10 @@ import simd
             return SIMD3(0, r * q.x, r * q.y)
         case .waveTerrain:
             let (at, _) = ring(SIMD2(h.x, h.y), r, rings: 12)
-            return SIMD3(terrain(at, u), at.x, at.y)
+            return SIMD3(terrain(at, u), at.x, at.y) + stand
         case .landscape:
             let (at, index) = ring(SIMD2(h.x, h.y), r, rings: 16)
-            return SIMD3(r * (-0.25 + 0.6 * bands(u)[index]), at.x, at.y)
+            return SIMD3(r * (-0.25 + 0.6 * bands(u)[index]), at.x, at.y) + stand
         case .nova:
             let z = 2 * h.x - 1
             let phi = tau * h.y
@@ -173,8 +175,9 @@ import simd
         let r = step.shapeWeights.z
         let held = FlockShapeTests.held(positions, step)
         var sum: Float = 0
+        let stand = r * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
         for position in held {
-            let at = local(position, step)
+            let at = local(position, step) - stand
             let height =
                 kind == .waveTerrain
                 ? terrain(SIMD2(at.y, at.z), step)
@@ -215,31 +218,84 @@ import simd
         return Float(inside) / Float(max(positions.count, 1))
     }
 
-    /// The jets (ADR 0283) of the longest draw, which reach past the flock's bound, stay in the
-    /// frame of the camera that frames them, clear of its edges: from 4 s, as they grow, to
-    /// 10 s in, nearly all the flock is in the frame's middle half, and by 10 s a tenth of it
-    /// is out along the axis past 1.2 shape radii.
-    @Test func theFountainJetStaysInFrame() throws {
+    /// The jets (ADR 0283) of the longest draw, which reach past the flock's bound, framed as a
+    /// field form is (ADR 0287): seen from outside, at the oblique view, from 4 s, as they grow,
+    /// to 10 s in, the core stays in the frame's middle three quarters and most of the flock in
+    /// the frame, which the jets may leave; by 10 s a tenth of the flock is out along the axis
+    /// past 1.2 shape radii from where the form stands.
+    @Test func theFountainJetIsFramedAsAFieldForm() throws {
         let seed = try FountainStills.seed(FountainStills.styles[0].1)
-        let made = try FlockShapeTests.live(.fountain, frames: 240, particles: 16_384) {
+        let made = try FlockShapeTests.live(
+            .fountain, frames: 240, particles: 16_384, organic: true
+        ) {
             $0.follow(track: OrganicStills.track("hard"), seed: seed)
+            $0.restingShapes.organic.heldView = .oblique
         }
-        var (whole, middle, out) = (Float(1), Float(1), Float(0))
+        var (whole, core, out) = (Float(1), Float(0), Float(0))
         for _ in 0..<7 {
             let step = try #require(made.lastStep)
             #expect(step.shapeKinds.y == 1)
             let positions = try made.readPositions()
             whole = min(whole, Self.inFrame(positions, step))
-            middle = min(middle, Self.inFrame(positions, step, half: 0.5))
             let r = step.shapeWeights.z
+            let stand = r * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
+            let (a, b, c) = ShapeLegibilityTests.frame(step)
+            let at = stand + r * SIMD3<Float>(0, 0.3, 0.1)
+            let clip = step.viewProjection * SIMD4(at.x * a + at.y * b + at.z * c, 1)
+            core = max(core, clip.w > 1e-4 ? max(abs(clip.x), abs(clip.y)) / clip.w : .infinity)
             out =
-                Float(positions.filter { abs(Self.local($0, step).x) > 1.2 * r }.count)
+                Float(positions.filter { abs(Self.local($0, step).x - stand.x) > 1.2 * r }.count)
                 / Float(positions.count)
             try OrganicShapeTests.step(made, frames: 60)
         }
-        print("JET IN FRAME whole \(whole) middle half \(middle) out along the axis \(out)")
+        print("JET FRAMED in frame \(whole) core at \(core) of the half frame out \(out)")
         #expect(out >= 0.1, "\(out) of the flock out along the axis")
-        #expect(whole >= 0.99 && middle >= 0.9, "\(whole) in frame, \(middle) in its middle half")
+        #expect(core <= 0.75, "the core at \(core) of the half frame")
+        #expect(whole >= 0.5, "\(whole) of the flock in frame")
+    }
+
+    /// The jet and the wave terrain take a field form's frame (ADR 0287) through every stage
+    /// that could override it: after the camera floor, the camera stands at the oblique view's
+    /// 1.5 of the grown form's radii, the jets' framing no longer pulling it back; the form
+    /// stands off the center; the flock's steering eases to the panel's by the whole
+    /// prominence; and the treatment lights the particles, against a twin whose last step has
+    /// none: the terrain's places keep their light (measured 1.7 of the twin's; 0.31 with their
+    /// cover left out, dimmed as the free flock), and the jet's free flock gains (2.4; 1.2 with
+    /// the jet's own dark kept under the treatment's dimming). 0.9 s.
+    @Test(arguments: [Formation.fountain, .waveTerrain])
+    func aFramedShapeReachesTheRenderer(_ formation: Formation) throws {
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(formation, frames: 480, particles: 4_096, organic: true) {
+                $0.restingShapes.organic.heldView = .oblique
+            }
+        }
+        made[1].steerUniforms = { $0.organicA.x = 0 }
+        for renderer in made { try OrganicShapeTests.step(renderer, frames: 1) }
+        let step = try #require(made[0].lastStep)
+        let r = step.shapeWeights.z
+        let camera = step.view.z + FlockRenderer.sphereRadius
+        let stand = simd_length(SIMD3(step.organicF.x, step.organicF.y, step.organicF.z))
+        let held = Int(step.shapeWeights.w * Float(made[0].particleCount))
+        func mean(_ lights: [SIMD4<Float>], _ range: Range<Int>) -> Float {
+            range.reduce(0) { $0 + lights[$1].x + lights[$1].y + lights[$1].z } / Float(range.count)
+        }
+        let (on, off) = (try made[0].readLights(), try made[1].readLights())
+        let free = held..<on.count
+        let heldGain = mean(on, 0..<held) / mean(off, 0..<held)
+        let freeGain = mean(on, free) / mean(off, free)
+        print(
+            "FRAMED \(formation) camera \(camera) form radius \(r) stand \(stand) light on "
+                + "held \(heldGain) free \(freeGain) steering \(step.organicD.w) of "
+                + "\(step.organicA.x)")
+        #expect(r >= 1.14 * ShapeKind.radiusShare * FlockRenderer.sphereRadius)
+        #expect(abs(camera - 1.5 * r) <= 0.1 * r, "camera \(camera), form radius \(r)")
+        #expect(stand >= 0.24, "stands \(stand) radii off")
+        #expect(step.organicA.x > 0 && abs(step.organicD.w - step.organicA.x) <= 1e-4)
+        if formation == .fountain {
+            #expect(freeGain > 1.5, "the free flock's light \(freeGain) of the twin's")
+        } else {
+            #expect(heldGain > 0.8, "the places' light \(heldGain) of the twin's")
+        }
     }
 
     /// The same measure on ribbons held to nothing, as the bound's other half.

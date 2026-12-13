@@ -284,7 +284,8 @@ enum FlockOneBodyShaders {
             float3 a = u.axis.xyz;
             float3 b = sideOf(a);
             float3 c = cross(a, b);
-            float3 local = float3(dot(p, a), dot(p, b), dot(p, c));
+            // From where the disc stands (ADR 0287), as its places are.
+            float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) - R * u.organicF.xyz;
             float r = length(local.yz);
             float2 out = local.yz / max(r, 1e-4);
             // From the disc: along the axis, and past its rim.

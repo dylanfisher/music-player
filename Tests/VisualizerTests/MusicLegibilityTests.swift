@@ -103,7 +103,7 @@ import simd
     /// Each audio-reactive shape from its framing camera at 65,536 particles: the light of
     /// the particles it holds lies on its figure, which they fill, and, but for cymatics'
     /// plate seen face-on, its near half is lit over its far; the fountain's jets
-    /// (`FlockMusicShapeTests.theFountainJetStaysInFrame`) have no places to measure against. A
+    /// (`FlockMusicShapeTests.theFountainJetIsFramedAsAFieldForm`) have no places to measure against. A
     /// soak test: six shapes of 600 drawn frames.
     @Test(.soak, arguments: FlockMusicShapeTests.shapes.filter { $0 != .fountain })
     func eachShapeReadsFromItsFramingCamera(_ formation: Formation) throws {

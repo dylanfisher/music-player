@@ -5,7 +5,8 @@
   (the owner: "go ahead and delete the old fountain"). The jet is the fountain, with no lever;
   the lever's paragraph and the lever-0 consequences below record what was built first.
   `FlockUniforms.fountain` is now a float3: x the growth, y the seconds since the kick, z the
-  balance.
+  balance. The framing paragraph below is amended by ADR 0287 (2026-12-12): the jet takes a
+  field form's frame and may leave the frame; the camera no longer pulls back with the power.
 
 ## Context
 
@@ -92,7 +93,9 @@ The fountain becomes one flow, set by where a particle is, in `FlockFountainShad
   66° off the axis at the bias's full weight and back by `1 + 0.75 ×` the drawn power
   (`CameraFraming.jets(power:)`): a long jet is seen whole, a short one is not a dot, and the
   disc shows as an ellipse. The core 0.3 shape radii off the flock's center keeps the whole off
-  the middle of the frame from most of the orbit.
+  the middle of the frame from most of the orbit. *Amended by ADR 0287:* the tilt stays; the
+  pull-back is gone, the camera stands in the form's radii as a field form's does, and a long jet
+  leaves the frame.
 
 ## Alternatives considered
 
@@ -120,7 +123,8 @@ The fountain becomes one flow, set by where a particle is, in `FlockFountainShad
   `theStreamsFlowAndReEnter(1)` (the streams' speed along the axis, 0.08 radii a second against
   its floor of 0.56) and `eachShapeReadsFromItsFramingCamera(.fountain)` (filled 0.69 against
   0.9), the fountain's row of the legibility suite. They set the lever to 0, so the old path
-  stays covered; `theFountainJetStaysInFrame` covers the jet. `eachShapeHasNoFogAndNoWhiteCore`
+  stays covered; `theFountainJetStaysInFrame` covered the jet (since ADR 0287,
+  `theFountainJetIsFramedAsAFieldForm`). `eachShapeHasNoFogAndNoWhiteCore`
   passes for the fountain: fog 0, white 0 on calm music.
 - Cost: a flow of about a dozen transcendental calls for every particle while the fountain shows
   at a lever above 0, none otherwise.

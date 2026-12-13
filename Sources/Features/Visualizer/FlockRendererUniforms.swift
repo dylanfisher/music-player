@@ -183,8 +183,7 @@ extension FlockRenderer {
             azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
         // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
         let activeFraming = CameraFraming.active(
-            shape: shape, formationPull: ambience.formationPull, organic: organic,
-            jetPower: shapeMusic.jetShape.x)
+            shape: shape, formationPull: ambience.formationPull, organic: organic)
         flowTurn = CameraFraming.turned(
             flowTurn, by: organic.turn * dt, about: look.geometry.axis)
         let framed = activeFraming.apply(

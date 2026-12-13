@@ -73,16 +73,23 @@ package struct ShapeOrganic {
             }
         }
 
-        /// The chance of each view for a form of `character`: an object is shown from inside,
-        /// among its strands or crossing the frame more often than whole; a field, from
-        /// inside or as it was.
-        static func odds(_ character: Character) -> [(View, Float)] {
-            character == .object
-                ? [
-                    (.oblique, 0.1), (.crossing, 0.2), (.along, 0.15), (.among, 0.3),
-                    (.inside, 0.25),
-                ]
-                : [(.oblique, 0.6), (.among, 0.4)]
+        /// The chance of each view for a form of `character` and `kind`: an object is shown
+        /// from inside, among its strands or crossing the frame more often than whole; a
+        /// field, from inside or as it was. A terrain is never seen down its axis, where it is
+        /// a flat map, and a jet is now and then seen end-on, its disc swirling round the core
+        /// (ADR 0287).
+        static func odds(_ character: Character, kind: ShapeKind) -> [(View, Float)] {
+            switch kind {
+            case .waveTerrain, .landscape: [(.oblique, 0.2), (.crossing, 0.35), (.inside, 0.45)]
+            case .fountain: [(.oblique, 0.25), (.crossing, 0.3), (.along, 0.15), (.inside, 0.3)]
+            default:
+                character == .object
+                    ? [
+                        (.oblique, 0.1), (.crossing, 0.2), (.along, 0.15), (.among, 0.3),
+                        (.inside, 0.25),
+                    ]
+                    : [(.oblique, 0.6), (.among, 0.4)]
+            }
         }
     }
 
@@ -348,13 +355,13 @@ package struct ShapeOrganic {
         var pick = random.next()
         view =
             heldView
-            ?? View.odds(character).first { odds in
+            ?? View.odds(character, kind: formation.shapeKind).first { odds in
                 pick -= odds.1
                 return pick < 0
             }?.0 ?? .oblique
-        // Among the strands only of a curve; inside only a field form, whose distance follows
-        // its radius: a shape of places has no inside to stand in.
-        let field = formation.shapeKind.organicField
+        // Among the strands only of a curve; inside only a form framed as a field form, whose
+        // distance follows its radius: another shape of places has no inside to stand in.
+        let field = formation.shapeKind.organicFramed
         if view == .among, !formation.shapeKind.organicAmong { view = field ? .inside : .crossing }
         if view == .inside, !field { view = .crossing }
         if field { journeySeconds = 0 }
@@ -431,7 +438,7 @@ package struct ShapeOrganic {
     mutating func advance(
         _ moment: Moment, formation: Formation, mix: ShapeMix? = nil
     ) -> Frame {
-        let field = (mix ?? ShapeMix(formation.shapeKind)).organicFieldWeight
+        let field = (mix ?? ShapeMix(formation.shapeKind)).organicFramedWeight
         let holding = field > 0
         let dt = max(moment.dt, 0)
         // Untreated until a showing has drawn its values.
@@ -488,9 +495,9 @@ package struct ShapeOrganic {
         let stood = away * value(.offCenter)
         stand = started ? stand + (stood - stand) * SongCues.share(dt, Self.viewSeconds) : stood
         guard amount > 0 else { return .legacy }
-        // Only a field form grows and stands off center, past the frame's edges, by its weight
-        // in the mix: its strands keep black between them, where a shape of places would fill
-        // the frame.
+        // Only a form framed as a field form grows and stands off center, past the frame's
+        // edges, by its weight in the mix: its strands keep black between them, where another
+        // shape of places would fill the frame.
         return Frame(
             a: SIMD4(
                 amount * value(.prominence), value(.tightShare), value(.looseness),
@@ -517,13 +524,14 @@ extension Formation {
     /// alone: the flock's own looks and the takeover, which read crisp.
     var organicCharacter: ShapeOrganic.Character? {
         switch self {
-        case .helix, .galaxy, .sphere, .torus, .columns: .object
+        // The jet and the terrains take the field forms' frame and light, their forces their
+        // own (ADR 0287).
+        case .helix, .galaxy, .sphere, .torus, .columns, .fountain, .waveTerrain, .landscape:
+            .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .torusKnot, .mobius, .tunnel, .cymatics, .waveTerrain, .landscape, .attractor,
-            .nova, .fountain, .subFlocks:
-            nil
+        case .torusKnot, .mobius, .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
@@ -531,8 +539,14 @@ extension Formation {
 
 extension ShapeMix {
     /// The weight of the field forms in the mix, 0 to 1.
-    package var organicFieldWeight: Float {
+    var organicFieldWeight: Float {
         min([first, second].reduce(0) { $0 + ($1.kind.organicField ? $1.weight : 0) }, 1)
+    }
+
+    /// The weight in the mix of the shapes framed as field forms, 0 to 1
+    /// (`ShapeKind.organicFramed`).
+    package var organicFramedWeight: Float {
+        min([first, second].reduce(0) { $0 + ($1.kind.organicFramed ? $1.weight : 0) }, 1)
     }
 }
 
@@ -560,6 +574,18 @@ extension ShapeKind {
     package var organicField: Bool {
         switch self {
         case .helix, .galaxy, .sphere, .torus: true
+        default: false
+        }
+    }
+
+    /// Whether the organic treatment frames this shape as it frames a field form (ADR 0287):
+    /// the camera in the form's radii with the floor given way, the form grown and off the
+    /// center, the flock's steering eased to the panel's. The field forms, and the fountain's
+    /// jet and the terrains, which keep their own forces: `organicField` alone takes the
+    /// shader's field path.
+    var organicFramed: Bool {
+        switch self {
+        case .helix, .galaxy, .sphere, .torus, .fountain, .waveTerrain, .landscape: true
         default: false
         }
     }
