@@ -802,6 +802,46 @@ Next:
      takeover's ease of 2 beats is about 0.5 s to half at 170 BPM; give it a floor of a second.
      The changes rule 4 already allows stay: the one-beat cuts of hard music, a drop's cut, the
      camera's moves.
+   - **Streams stop dead, measured** (part 2). On the GPU at 16,384 particles, each particle's
+     largest change of speed between two frames at 60 fps, over the frame's top speed
+     (`u.motion.y`), and how many particles pass half the top speed in one frame, with Soft
+     Speed Limits off and on. A fade is the shape's weight eased from whole to 0 over a second
+     after 10 s held (`steerUniforms`, as `rainsReEntryStartsAFewDropsAtATime` fades rain in);
+     "steady" is the second before it. Hard music is `DirectorTests.hard` with the director on
+     and the rings fixed, frames 600 to 1200.
+
+     | scenario | off: largest, over ½ | on: largest, over ½ | what makes the step |
+     |---|---|---|---|
+     | jet, fade (steady) | 1.93, 2,111 (0.95, 85) | 4.90, 4,196 (2.36, 247) | the streams' `hold.top`, 2.2 R, whole until the weight is 0; 1.93 is exactly 2.2 R down to the top in the frame it reaches 0 |
+     | field-form helix, fade (steady) | 1.00, 239 (0.75, 3) | 2.13, 695 (1.18, 21) | the field's `hold.top` the same way, in the frame the weights reach 0 |
+     | rain at full drive, steady | 1.16, 1,284 | 0.38, 0 | `falling`: a drop not of the streams' share, re-entered above the cloud, takes the cloud's branch, its top falls to the flock's, and the hard clamp cuts its speed at once; on, the ceiling eases it at 16 a second |
+     | rain at rest, fade | 0.27, 0 | 0.27, 0 | none: its streams fall under the top |
+     | attractor, fade (steady) | 0.67, 461 (0.67, 556) | 1.77, 479 (1.62, 562) | free particles beside its dense strands, thrown between the top and the lowest speed by separation (6 over ½ with it off), not the shape's top: its flow is under the top |
+     | ribbons, fade | 0.21, 0 | 0.23, 0 | none: the free flock's own steps |
+     | hard music, rings | 2.11, 1,206 | 7.18, 16,380 | off: every step over the top is a particle at the grid's edge (`r` 0.98 of the grid), whose outward speed the guard takes in one step; on: steps all through the flock, as the turn-and-speed split scales a struck particle's push by its top over the panel's, up to about 20 |
+
+     Implementation plan, one commit per cause, each with a GPU test that fails without it:
+     1. **A shape's top follows its weight.** In `shapeHold` each slot's `top` from
+        `shapeDelta` (rain's and the attractor's streams, the jet's stream share) is taken
+        times the particle's share of the slot, and the fields' too, and the whole times the
+        shapes' weight (`u.shapeLook.w`), as their pulls are. Whole on a steady shape, so its
+        picture is unchanged; over a fade the top, and the soft limits' ceiling with it, comes
+        down with the pull. Test: the jet faded out, the largest one-frame drop of a held
+        particle's speed, off and on.
+     2. **The hard clamp eases a fall of the top.** A particle over its top after the step
+        keeps the speed it had times `exp(-softCeilingRate · dt)`, the soft limits' rate past
+        their ceiling, if that is more, so a top that falls in a frame (rain's `falling`
+        branch at a re-entry, a wave dropped from the uniform's four, a Shape Share or a hold
+        that lets a particle go) brings the speed down over about a quarter second, as it does
+        with soft limits on. A particle under a steady top and a push is held at the top as
+        before. Test: driven rain, the largest one-frame drop and the count over ½, off.
+     3. **The grid's edge as a force.** A drag on the outward speed in a shell inside the
+        grid's reach, growing to the edge, so a thrown particle slows over frames there
+        instead of losing its outward speed in one step; the guard stays for what still
+        reaches the edge. Test: particles thrown at the edge, the largest one-frame drop.
+     Left, with the reason in the result: the attractor's free particles (a force's strength
+     beside a dense shape, the flock's own; rule 4 doesn't ask for it), and the split's scale
+     with soft limits on, which another branch caps at 1.
 9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
    Built already: slice 1, the riff, the pattern and the surge run live on the beat clock
