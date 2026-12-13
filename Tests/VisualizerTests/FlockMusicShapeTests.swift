@@ -592,10 +592,13 @@ import simd
 
     /// A cymatics note change, its crossfade over a beat at 120 BPM, moves the held
     /// particles' mean position under 0.01 R a frame: the wipe takes them a few at a time.
-    /// A soak test: 600 frames, then the 30 of the fade and 30 after.
-    @Test(.soak) func aCymaticsNoteChangeMovesTheFlockSmoothly() throws {
+    /// A soak test: 600 frames, then the 30 of the fade and 30 after, on the plate's places
+    /// and on the standing wave's field (ADR 0332), where the wipe hands each particle from one
+    /// note's surfaces to the other's.
+    @Test(.soak, arguments: [false, true])
+    func aCymaticsNoteChangeMovesTheFlockSmoothly(_ organic: Bool) throws {
         var fade: Float = 0
-        let renderer = try FlockShapeTests.live(.cymatics) { renderer in
+        let renderer = try FlockShapeTests.live(.cymatics, organic: organic) { renderer in
             renderer.steerUniforms = { u in
                 let pull = u.shapeWeights.x + u.shapeWeights.y
                 u.shapeKinds = SIMD4(u.shapeKinds.x, 0, u.shapeKinds.x, 5)

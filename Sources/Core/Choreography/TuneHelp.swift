@@ -632,6 +632,10 @@ extension Tune {
             "How far the music moves the edge of the flock from each showing's own softness: "
                 + "softer in a quiet stretch, harder in a loud one. The director gives calm music "
                 + "the most. 0 keeps each showing's edge as it was drawn."
+        case .cymaticsBands:
+            "How far the song's low, middle and high bands weight the three standing waves "
+                + "whose nodes cymatics gathers on, so its surfaces shift as the mix does. The "
+                + "director gives hard music the most. 0 weights the three alike."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

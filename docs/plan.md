@@ -1390,6 +1390,16 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       from, a radial force with the bound's spring answering it.
    4. **The sub-flocks as forces:** centres the flock is drawn to by its number, chasing and
       merging, with the free flock streaming between them.
+   - Result, cymatics (ADR 0332): a field form whose guide is the nearest nodal surface of a
+     standing wave in three dimensions, three box modes turned a third each, the note picking
+     the wavenumbers, the showing scaling them, the bass breathing the third, the bands
+     weighting the three by Cymatics Bands; framed whole from outside. Stills in
+     `.build/item11-12/cymatics/` (before in `forces-before/`): before, a flat cream figure of
+     strokes on a plate in the middle; after, on 02 at 12 s a body of curved walls in depth
+     round a cavity, boxy, with fur round it; at 30 s and on 06 at 30 s a larger fuzzy body
+     whose surfaces read faintly, past the frame's height (span 1.09 and 1.10, outline 0.94
+     inside), nearer the ball of fur than the target. Tightness on hard techno: occupancy
+     0.20, order under the field 0.70.
 13. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
 14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice

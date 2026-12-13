@@ -55,6 +55,8 @@ struct ParameterOrchestrator {
         var snareSpeedAllowance: Float = 0
         // The edge's swing with the music (ADR 0330).
         var edgeSwing: Float = 0
+        // Cymatics' modes weighted by the bands (ADR 0332).
+        var cymaticsBands: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -141,6 +143,7 @@ struct ParameterOrchestrator {
                 case .snareTwistPush: snareTwistPush
                 case .snareSpeedAllowance: snareSpeedAllowance
                 case .edgeSwing: edgeSwing
+                case .cymaticsBands: cymaticsBands
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -221,6 +224,7 @@ struct ParameterOrchestrator {
                 case .snareTwistPush: snareTwistPush = newValue
                 case .snareSpeedAllowance: snareSpeedAllowance = newValue
                 case .edgeSwing: edgeSwing = newValue
+                case .cymaticsBands: cymaticsBands = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -660,6 +664,12 @@ struct ParameterOrchestrator {
         // little of its softness anyway.
         Spec(
             tune: .edgeSwing, calmFactor: 1...1.25, hardFactor: 0.6...1, wanderSeconds: 140),
+        // Cymatics' modes weighted by the bands (ADR 0332), last for the same reason: whole on
+        // hard music, whose bands swing widely, and less on calm music, whose figure then
+        // changes mostly with its note.
+        Spec(
+            tune: .cymaticsBands, calmFactor: 0.6...0.9, hardFactor: 1...1.25,
+            wanderSeconds: 130),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

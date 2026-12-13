@@ -86,13 +86,14 @@ import simd
         #expect(abs(loud.high - ShapeOrganic.View.oblique.radii) < 0.01, "\(loud)")
     }
 
-    /// A torus knot or a Möbius strip is framed whole on any music and any seed (ADR 0302):
+    /// A figure read whole, the torus knot, the Möbius strip or cymatics' standing wave, is
+    /// framed whole on any music and any seed (ADR 0302, 0332):
     /// from 10 s to 60 s into a showing, calm or loud, the camera, after the floor, stands at
     /// `View.wholeRadii` of the form's radii from the flock's center, never on the calm
     /// journey into it; the form stands under a third of the object's farthest off-center;
     /// and its cover stays at 0.92 or more, so no stretch of it is let go. Fails if the
     /// journey or another view reaches the figure, or the cover is the object's own.
-    @Test(arguments: [Formation.torusKnot, .mobius])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics])
     func aFigureReadWholeIsFramedWhole(_ formation: Formation) {
         var (nearest, farthest, stand, cover) = (Float.infinity, Float(0), Float(0), Float(1))
         for seed in UInt32(1)...6 {

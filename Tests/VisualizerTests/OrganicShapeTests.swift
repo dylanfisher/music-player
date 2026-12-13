@@ -35,7 +35,7 @@ import simd
     }
 
     /// A field form under the treatment keeps every particle somewhere.
-    @Test(arguments: [Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius])
+    @Test(arguments: [Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: true)
@@ -43,14 +43,14 @@ import simd
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
     }
 
-    /// A torus knot's or a Möbius strip's showing's proportions (ADR 0302, 0304) reach the
-    /// steer kernel through the
+    /// A torus knot's, a Möbius strip's or cymatics' showing's proportions (ADR 0302, 0304,
+    /// 0332) reach the steer kernel through the
     /// treatment's frame, the Shape Proportions lever and the uniforms: pinned at a wide core
     /// and a fat tube with the director off, the uniform is the lever times the offsets shown
     /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
-    @Test(arguments: [Formation.torusKnot, .mobius])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(formation, frames: 120, particles: 4_096, organic: true) {
@@ -186,6 +186,25 @@ import simd
                 == FormBody.softness(
                     off.body.shown.softness, calm: try #require(off.direction).ambience.calm))
         #expect(try #require(on.lastStep).body.x != off.lastStep?.body.x)
+    }
+
+    /// The Cymatics Bands value (ADR 0332) reaches the steer kernel through the director: on
+    /// hard music the uniform's `dense.y` is the directed value, 0 with the panel's at 0, and
+    /// the bands' weights on the standing waves move the flock. Fails if the uniform drops the
+    /// value or the guide ignores it.
+    @Test func theCymaticsBandsReachTheKernel() throws {
+        let on = try Self.heard(.cymatics, music: "hard", frames: 120) { _ in }
+        let off = try Self.heard(.cymatics, music: "hard", frames: 120) {
+            $0.tuning[.cymaticsBands] = 0
+        }
+        let directed = DirectedTuning(base: on.tuning, direction: on.direction)
+            .float(.cymaticsBands)
+        #expect(directed > 0)
+        #expect(try #require(on.lastStep).dense.y == directed)
+        #expect(try #require(off.lastStep).dense.y == 0)
+        let apart = Self.farthest(try on.readPositions(), try off.readPositions())
+        print("CYMATICS BANDS farthest apart \(apart)")
+        #expect(apart > 1e-3, "the flock moved \(apart)")
     }
 
     /// The figure in the frame (ADR 0331) reads a field form where it stands, of its own

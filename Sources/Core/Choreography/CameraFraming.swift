@@ -269,8 +269,8 @@ extension Formation {
         case .tunnel:
             CameraFraming(axisAlignment: 1.0, distanceScale: 0.7)
         case .cymatics:
-            // Face-on, down the axis: the nodal lines are a figure in the plate's plane.
-            CameraFraming(axisAlignment: 0.9)
+            // Turned off the axis, as the sphere's: the nodal surfaces lie in depth (ADR 0332).
+            CameraFraming(axisAlignment: 0.8, axisAngle: 0.6)
         case .waveTerrain, .landscape:
             // A third of the way up from the plane: side-on, the rings' ridgelines lie on one
             // another.
@@ -350,8 +350,10 @@ extension Formation {
                 ShapeView(offAxis: 0.6, distance: 1.2),
             ]
         case .cymatics:
-            // Face-on is the figure; a view off the axis foreshortens it.
-            [ShapeView(offAxis: 0, faceOn: true), ShapeView(offAxis: 0.55, distance: 1.1)]
+            // Off the axis, so the nodal surfaces part in depth (ADR 0332).
+            [
+                ShapeView(offAxis: 0.6), ShapeView(offAxis: 0.75, side: .pi / 2, distance: 1.1),
+            ]
         case .waveTerrain, .landscape:
             // Low over the plane shows the ridgelines, which the waves move, so it needs the
             // orbit.

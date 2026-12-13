@@ -172,7 +172,10 @@ package struct ShapeMusic {
             frame.jetBend = SIMD4(body.kink, body.bend, body.bendWay, body.waves)
         }
         if kinds.contains(.waveTerrain) { frame.extra.w = low }
-        if kinds.contains(.landscape) || kinds.contains(.waveTerrain) { frame.bands = bands }
+        // Cymatics' modes are weighted by the bands (ADR 0332).
+        if kinds.contains(.landscape) || kinds.contains(.waveTerrain) || kinds.contains(.cymatics) {
+            frame.bands = bands
+        }
         if kinds.contains(.subFlocks) { frame.centers = subFlocks.centers }
         return frame
     }

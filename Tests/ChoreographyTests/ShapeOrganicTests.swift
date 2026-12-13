@@ -54,7 +54,7 @@ import Testing
     }
 
     /// The shapes held by places are left alone, so they draw as they did without it.
-    @Test(arguments: [Formation.tunnel, .nova, .subFlocks, .cymatics])
+    @Test(arguments: [Formation.tunnel, .nova, .subFlocks])
     func aShapeOfPlacesIsLeftAlone(_ formation: Formation) {
         var organic = ShapeOrganic(seed: 4)
         organic.draw(for: formation)

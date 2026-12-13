@@ -186,6 +186,67 @@ enum FlockOrganicShaders {
             return center + clamp(dot(q - center, across), -edge, edge) * across;
         }
 
+        // Cymatics' standing wave at `s`, in shape radii (ADR 0332): three modes of a box, the
+        // wavenumbers `k` along the axes turned a third each time, weighted by `w`, the last
+        // subtracted, so their nodal surfaces curve through each other in depth as a Chladni
+        // figure does on a plate. Past `organicWholeReach` the wave is held off zero, so no
+        // node lies outside the figure. `gradient` takes its slope.
+        static float organicStanding(float3 s, float3 k, float3 w, thread float3 &gradient) {
+            float3 ks[3] = {k, k.yzx, k.zxy};
+            float f = 0.0;
+            gradient = float3(0.0);
+            for (int i = 0; i < 3; i++) {
+                float3 phase = M_PI_F * ks[i] * s;
+                float3 c = cos(phase);
+                float3 sn = sin(phase);
+                float weight = i == 2 ? -w[i] : w[i];
+                f += weight * c.x * c.y * c.z;
+                gradient -= weight * M_PI_F * ks[i]
+                    * float3(sn.x * c.y * c.z, c.x * sn.y * c.z, c.x * c.y * sn.z);
+            }
+            float past = dot(s, s) - organicWholeReach * organicWholeReach;
+            if (past > 0.0) {
+                float hold = 3.0 * (w.x + w.y + w.z);
+                f += (f < 0.0 ? -hold : hold) * past;
+                gradient += (f < 0.0 ? -hold : hold) * 2.0 * s;
+            }
+            return f;
+        }
+
+        // Cymatics' point nearest `q` (ADR 0332): on a nodal surface of its standing wave,
+        // found by three Newton steps along the wave's slope, each at most a fifth of a radius.
+        // The note's mode (`shapeModes`, `variant`) sets the wavenumbers, scaled by the
+        // showing's draw and the third by its breath with the bass (`u.shapeForm`); the bands
+        // weight the three modes, low, middle and high, by the Cymatics Bands value
+        // (`u.dense.y`), all alike at 0. The guide's direction runs along the surface round
+        // the axis.
+        static float3 organicCymatics(float variant, float3 q, float R, constant FlockUniforms &u,
+                                      thread float3 &tangent) {
+            float2 mode = shapeModes[clamp(int(variant + 0.5), 0, 11)];
+            float3 k = (0.6 + 0.4 * float3(mode, 0.5 * (mode.x + mode.y))) * (1.0 + u.shapeForm.x);
+            k.z *= 1.0 + 0.5 * u.shapeForm.y;
+            float3 level = float3(0.0);
+            for (uint band = 0u; band < 16u; band++) {
+                float into = band < 4u ? 0.0 : (band < 10u ? 1.0 : 2.0);
+                level[int(into)] += shapeBand(band, u);
+            }
+            level /= float3(4.0, 6.0, 6.0);
+            float3 w = mix(float3(1.0), 0.4 + 1.2 * saturate(level), u.dense.y);
+            float3 s = q / R;
+            float3 gradient;
+            for (int step = 0; step < 3; step++) {
+                float f = organicStanding(s, k, w, gradient);
+                float3 move = f * gradient / max(dot(gradient, gradient), 1e-3);
+                s -= move * min(1.0, 0.2 / max(length(move), 1e-6));
+            }
+            organicStanding(s, k, w, gradient);
+            float3 normal = gradient / max(length(gradient), 1e-6);
+            float3 round = cross(float3(1.0, 0.0, 0.0), normal);
+            if (dot(round, round) < 1e-4) round = cross(float3(0.0, 1.0, 0.0), normal);
+            tangent = normalize(round);
+            return s * R;
+        }
+
         // The point of shape `kind`'s guide nearest `q`, in the shape's frame, and the guide's
         // direction there: a helix's strands, a galaxy's arms, a sphere's surface (its
         // direction round the axis), a torus's core ring.
@@ -252,6 +313,7 @@ enum FlockOrganicShaders {
             }
             if (kind == 2u) return organicKnot(variant, q, R, u, tangent);
             if (kind == 6u) return organicMobius(q, R, u, tangent);
+            if (kind == 8u) return organicCymatics(variant, q, R, u, tangent);
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));

@@ -396,7 +396,9 @@ extension FlockRenderer {
         uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
-        uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)
+        // Dense Light, and in its spare y the bands' weight on cymatics' standing waves
+        // (ADR 0332).
+        uniforms.dense = SIMD4(t.float(.denseLight), t.float(.cymaticsBands), 0, 0)
         return uniforms
     }
 

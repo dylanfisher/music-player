@@ -599,12 +599,12 @@ extension Formation {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .columns, .fountain,
-            .waveTerrain, .landscape:
+            .waveTerrain, .landscape, .cymatics:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
+        case .tunnel, .attractor, .nova, .subFlocks: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
@@ -646,7 +646,7 @@ extension ShapeKind {
     /// through, with no places: the kinds whose guide's nearest point is cheap to find.
     package var organicField: Bool {
         switch self {
-        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius: true
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics: true
         default: false
         }
     }
@@ -659,18 +659,19 @@ extension ShapeKind {
     var organicFramed: Bool {
         switch self {
         case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
-            .landscape:
+            .landscape, .cymatics:
             true
         default: false
         }
     }
 
     /// Whether the treatment frames this field form whole, from outside, near the center
-    /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing or the
-    /// strip's one twist, and reads as neither from inside or in part.
+    /// (ADR 0302): a figure that is named by its whole, the knot's loops crossing, the
+    /// strip's one twist or cymatics' nodal surfaces curving through each other (ADR 0332),
+    /// and reads as none of them from inside or in part.
     var organicWhole: Bool {
         switch self {
-        case .torusKnot, .mobius: true
+        case .torusKnot, .mobius, .cymatics: true
         default: false
         }
     }
