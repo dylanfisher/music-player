@@ -5,7 +5,8 @@ import Choreography
 /// unchanged up to the knee, Speed Knee times the top speed. Past it a drag takes the excess,
 /// and the excess is the ceiling's room times `tanh(z)`, z a drive the step's push raises and the
 /// drag lets decay at `rate`: a steady push settles where the old drag would have put it, bent
-/// toward the ceiling, Speed Headroom times the top speed, which nothing passes. The step
+/// toward the ceiling, which nothing passes: the top speed itself for most particles, as under
+/// the hard clamp, and up to Speed Headroom times it for the few `softCeiling` picks. The step
 /// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
 /// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
@@ -27,21 +28,26 @@ enum FlockSpeedShaders {
     /// Where a particle moving out starts to be braked toward the guard, as a share of the
     /// grid's half width: past the flock's bound, so only a thrown particle feels it.
     static let edgeBrakeStart: Float = 0.75
+    /// The share of the particles, by their own number, whose ceiling under the soft limits is
+    /// past their top speed: the rest stop at it, as under the hard clamp.
+    static let fastShare: Float = 0.25
 
     /// How far an event's top speed `tune` (Top Speed when Hit, Top Speed in a Scatter) raises
     /// the top speed, as a share of it. A hit and a scatter raise the top before the clip, so
-    /// the ceiling follows them; under the soft limits their factor is taken over the headroom,
-    /// so the ceiling they raise is where the hard clamp's top would be.
+    /// every particle's ceiling follows them; a fast one's room past the top isn't lifted
+    /// again (`softCeiling`).
     @inline(never)
-    static func lift(_ tune: Tune, _ t: some TuningReading, soft: Bool) -> Float {
-        soft ? max(t.float(tune) / t.float(.headroom), 1) - 1 : t.float(tune) - 1
-    }
+    static func lift(_ tune: Tune, _ t: some TuningReading) -> Float { t.float(tune) - 1 }
 
     /// `FlockUniforms.softSpeed` for the frame, with the panel's top speed, unmoved by the
-    /// director, in `base`.
+    /// director, in `base`, and the factor a scatter of `scatter` raises the top speed by.
     @inline(never)
-    static func uniform(_ t: some TuningReading, base: TuningValues) -> SIMD4<Float> {
-        SIMD4(t.float(.speedKnee), t.float(.forceScale), base.float(.topSpeed), 0)
+    static func uniform(_ t: some TuningReading, base: TuningValues, scatter: Float)
+        -> SIMD4<Float>
+    {
+        SIMD4(
+            t.float(.speedKnee), t.float(.forceScale), base.float(.topSpeed),
+            1 + lift(.burstSpeed, t) * scatter)
     }
 
     static let source = """
@@ -67,6 +73,19 @@ enum FlockSpeedShaders {
             return smoothstep(start, start + 0.05 * u.grid.z, r) * rate * outward;
         }
 
+        constant float softFastShare = \(fastShare);
+
+        // How far a particle may run past its top speed under the soft limits, times the top:
+        // most stop at the top itself, as under the hard clamp; the fastest `softFastShare`,
+        // picked by their own number `number`, may run up to Speed Headroom times it, fewer
+        // the further. `lifted` is what a hit and a scatter raised the top by: they raise
+        // every particle's ceiling as they raise the hard clamp's, and a fast particle's room
+        // past the unlifted top counts toward its lift, not on top of it.
+        static float softCeiling(float number, float lifted, constant FlockUniforms &u) {
+            float pick = saturate((fract(number * 5323.0) - (1.0 - softFastShare)) / softFastShare);
+            return max((1.0 + (u.limits.x - 1.0) * pick * pick) / max(lifted, 1.0), 1.0);
+        }
+
         // The force `a` split into turn and speed: its part across the velocity `v` whole,
         // its part along it scaled by the particle's top speed over the panel's, up to 1, so
         // on calm music a force bends a path as far without speeding it up as much. A top
@@ -84,9 +103,10 @@ enum FlockSpeedShaders {
 
         // The velocity a step of `dt` gives a particle moving at `v`, under the soft limits:
         // `a` the forces it splits into turn and speed, `held` those that act whole (the
-        // bound's wall, a macro-event's spring), `top` its top speed, `floorSpeed` its lowest.
+        // bound's wall, a macro-event's spring), `top` its top speed, `floorSpeed` its lowest,
+        // `ceiling` the speed nothing passes, times the top.
         static float3 softSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
-                                float dt, constant FlockUniforms &u) {
+                                float ceiling, float dt, constant FlockUniforms &u) {
             if (dt <= 0.0) return v;
             float was = length(v);
             float3 moved = v + (turnAndSpeed(v, a, top, u) + held) * dt;
@@ -96,7 +116,7 @@ enum FlockSpeedShaders {
             // The share of a steady push's change the exact decay over the step keeps.
             float share = (1.0 - keep) / (softRate * dt);
             float knee = u.softSpeed.x * top;
-            float room = max(u.limits.x * top - knee, 1e-6);
+            float room = max(ceiling * top - knee, 1e-6);
             float next = speed;
             if (speed < floorSpeed) {
                 float before = max(floorSpeed - was, 0.0);

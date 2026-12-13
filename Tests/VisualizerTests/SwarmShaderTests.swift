@@ -77,6 +77,15 @@ struct SwarmHarness {
             out[id] = densityAt(points[id].xyz, grid, u);
         }
 
+        // The soft limits' ceiling over the top speed (ADR 0294) of the particle numbered
+        // `random01(id)`, with the top lifted by `lifts[id]`.
+        kernel void probeSoftCeiling(constant FlockUniforms &u [[buffer(0)]],
+                                     constant float *lifts [[buffer(1)]],
+                                     device float4 *out [[buffer(2)]],
+                                     uint id [[thread_position_in_grid]]) {
+            out[id] = float4(softCeiling(random01(id * 7919u + 13u), lifts[id], u), 0.0, 0.0, 0.0);
+        }
+
         // Steps a particle under the soft limits (ADR 0294): from `starts[id].xyz` with a
         // steady acceleration `pushes[id].xyz`, `pushes[id].w` steps of `starts[id].w` each,
         // its top speed and lowest `limits[id].xy`.
@@ -89,7 +98,7 @@ struct SwarmHarness {
             float3 v = starts[id].xyz;
             for (uint step = 0; step < uint(pushes[id].w); step++) {
                 v = softSpeed(v, pushes[id].xyz, float3(0.0), limits[id].x, limits[id].y,
-                              starts[id].w, u);
+                              u.limits.x, starts[id].w, u);
             }
             out[id] = float4(v, length(v));
         }

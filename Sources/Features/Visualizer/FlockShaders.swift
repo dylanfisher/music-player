@@ -928,7 +928,9 @@ enum FlockShaders {
 
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
-                v = softSpeed(v, forces, held, top, floorSpeed, dt, u);
+                float lifted = (1.0 + u.hits.y * struck) * u.softSpeed.w;
+                v = softSpeed(v, forces, held, top, floorSpeed, softCeiling(stored.w, lifted, u),
+                              dt, u);
             } else {
                 v += acceleration * dt;
                 float speed = length(v);

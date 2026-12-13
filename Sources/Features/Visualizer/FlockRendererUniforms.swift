@@ -239,7 +239,7 @@ extension FlockRenderer {
         let streak = min(t.float(.streakFrames), t.float(.longestStreak))
         let topSpeed =
             t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
-            * (1 + FlockSpeedShaders.lift(.burstSpeed, t, soft: base.isOn(.softLimits)) * scatter)
+            * (1 + FlockSpeedShaders.lift(.burstSpeed, t) * scatter)
         let forces =
             base.isOn(.orbForces)
             ? SIMD4(
@@ -307,7 +307,7 @@ extension FlockRenderer {
                 direction?.whiteness ?? whiteness),
             hits: SIMD4(
                 exp(-dt / t.float(.hitSeconds)),
-                FlockSpeedShaders.lift(.hitSpeed, t, soft: base.isOn(.softLimits)),
+                FlockSpeedShaders.lift(.hitSpeed, t),
                 t.float(.hitLight),
                 t.float(.occupiedDensity)),
             form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
@@ -362,7 +362,7 @@ extension FlockRenderer {
             (organic.a, organic.b, organic.c, organic.d, organic.e, organic.f, organic.g)
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
-        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base)
+        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures
         formEased.step(measures, level: level, dt: dt)

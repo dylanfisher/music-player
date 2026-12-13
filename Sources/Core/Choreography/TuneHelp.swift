@@ -12,9 +12,10 @@ extension Tune {
                 + "to where it was last frame, or a soft, wider capsule."
         case .softLimits:
             "On, the default, a speed passes unchanged up to the speed knee, then bends toward "
-                + "the headroom times the top speed, which nothing passes, so a few pushed "
-                + "particles run past a slow bulk, and calm music slows by gentler forces. Off, "
-                + "every speed is clamped between the lowest and the top speed each frame."
+                + "a ceiling nothing passes: the top speed for most particles, and for a quarter "
+                + "of them up to the headroom times it, so a few pushed particles run past the "
+                + "bulk, and calm music slows by gentler forces. Off, every speed is clamped "
+                + "between the lowest and the top speed each frame."
         case .sceneCap:
             "Draws the particles into a smaller picture on a big screen and scales it up, which "
                 + "saves GPU time. Off, the default, every screen pixel is drawn, the crispest look."
@@ -65,8 +66,9 @@ extension Tune {
         case .lowestSpeed:
             "The slowest a particle moves. Higher keeps everything moving."
         case .headroom:
-            "With soft limits, how far past the top speed a particle may go: a strong push "
-                + "carries it toward this many times the top speed, never past it."
+            "With soft limits, how far past the top speed the fastest particles may go: a "
+                + "strong push carries a few of them toward this many times the top speed, never "
+                + "past it. The rest stop at the top speed."
         case .speedKnee:
             "With soft limits, the share of the top speed a particle reaches before pushes start "
                 + "to give way. Lower bends more of the fast particles toward the ceiling."

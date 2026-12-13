@@ -107,15 +107,31 @@ import simd
         #expect(abs(slow - dt * 0.1 / 0.45) < 1e-6, "\(slow)")
     }
 
-    /// Under the soft limits a hit's and a scatter's lift is taken over the headroom, so the
-    /// ceiling they raise is the hard clamp's top; off, the lift is the panel's. Fails without
-    /// the division.
-    @Test func anEventsLiftRaisesTheCeilingToTheHardClampsTop() {
-        var values = TuningValues()
-        values[.hitSpeed] = 8
-        values[.burstSpeed] = 1.5
-        #expect(FlockSpeedShaders.lift(.hitSpeed, values, soft: false) == 7)
-        #expect(FlockSpeedShaders.lift(.hitSpeed, values, soft: true) == 3)
-        #expect(FlockSpeedShaders.lift(.burstSpeed, values, soft: true) == 0)
+    /// Under the soft limits most particles stop at their top speed, as under the hard clamp,
+    /// and about a quarter may run past it, a few up to Speed Headroom times it (2 here). A
+    /// hit's or a scatter's lift raises every top, and a fast particle's room past the unlifted
+    /// top counts toward it: lifted 1.5 times, none runs past 2 times the unlifted top; lifted 8
+    /// times, past the lifted top. Fails with every particle's ceiling at the headroom, or with
+    /// the lift not taken out of a fast particle's room.
+    @Test func mostStopAtTheTopAndAFewMayRunToTheHeadroom() throws {
+        let count = 4096
+        func ceilings(lifted: Float) throws -> [Float] {
+            var u = uniforms()
+            let lifts = try harness.buffer([Float](repeating: lifted, count: count))
+            return try harness.vectors(count, kernel: "probeSoftCeiling") { encoder, out in
+                encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+                encoder.setBuffer(lifts, offset: 0, index: 1)
+                encoder.setBuffer(out, offset: 0, index: 2)
+            }.map(\.x).sorted()
+        }
+        let unlifted = try ceilings(lifted: 1)
+        let fast = Float(unlifted.filter { $0 > 1 }.count) / Float(count)
+        #expect(fast > 0.2 && fast < 0.3, "\(fast)")
+        #expect(unlifted[count / 2] == 1, "\(unlifted[count / 2])")
+        #expect(unlifted.last! > 1.9 && unlifted.last! <= 2 + 1e-4, "\(unlifted.last!)")
+        let scattered = try ceilings(lifted: 1.5)
+        #expect(scattered.last! * 1.5 <= 2 + 1e-4 && scattered.last! > 1.2, "\(scattered.last!)")
+        let hit = try ceilings(lifted: 8)
+        #expect(hit.allSatisfy { $0 == 1 }, "\(hit.last!)")
     }
 }

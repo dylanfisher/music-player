@@ -267,7 +267,7 @@ struct FlockUniforms {
     var formFirm = SIMD4<Float>.zero
     /// The soft speed limits (ADR 0294, `FlockSpeedShaders`), read only with them on: x the
     /// knee, as a share of the top speed; y what the steering forces are multiplied by; z the panel's top speed, which a force's part along
-    /// the velocity is scaled against; w unused.
+    /// the velocity is scaled against; w the factor a scatter raised the top speed by.
     var softSpeed = SIMD4<Float>(0.7, 0, 0, 0)
     /// The melody's path (99v-c, `FlockPathShaders`): xyz its point, w its weight under the
     /// panel's Melody path, 0 for none.
