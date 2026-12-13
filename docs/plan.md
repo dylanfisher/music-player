@@ -641,7 +641,7 @@ Next:
      - C1 implementation plan:
        - One still first: the lattice and the columns on 02 with the calm give at 0, to see
          whether the give is what washes them out.
-       - `FormationMeasures` draws a `structure` (0 to 1, leaning high) and a drag (2 to 4 /s)
+       - `FormationMeasures` draws a `structure` (0.6 to 1, even) and a drag (2 to 4 /s)
          per showing from a stream of the showing's own; the panel's formation has 0.
        - `Ambience.Frame` keeps the calm share of the formations' give apart, so the renderer
          takes it back by the structure for the lattice and the columns only.

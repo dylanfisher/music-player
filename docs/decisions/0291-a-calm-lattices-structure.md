@@ -28,12 +28,17 @@ at 12 s and 0.71 at 40 s). A change gated by the calm reaches the lattice on 03,
 
 ## Decision
 
-**A structure per showing.** `FormationMeasures` gains `structure`, 0 to 1, and `drag`, 2 to 4
-per second, drawn with the other measures but from a stream of their own, seeded by the
-showing's number (`structureSeed`), so drawing them moves none of the other measures. The
-structure is the square root of an even draw: half the showings are past 0.71, a twentieth
-under 0.22. The haze the owner sometimes liked is the low end; most showings hold their lines.
-The panel's formation, which no showing drew, has 0.
+**A structure per showing.** `FormationMeasures` gains `structure`, 0.6 to 1
+(`FormationMeasures.structures`), and `drag`, 2 to 4 per second, drawn with the other
+measures but from a stream of their own, seeded by the showing's number (`structureSeed`), so
+drawing them moves none of the other measures. The structure is drawn evenly across its
+range. The panel's formation, which no showing drew, has 0.
+
+The first two rounds drew it from 0 to 1, the square root of an even draw, so the haze the
+owner sometimes liked came round. 02 drew 0.12 and was the old haze, which is the owner's
+complaint, so a showing must not come out as haze. Stills of 02 at 12 s held at 0.4, 0.5 and
+0.6: at 0.4 the lattice is streaks, at 0.5 its lines begin to part and the columns are still
+streaks, at 0.6 both show lines. So the floor is 0.6.
 
 **What it does, by the structure** (`firm`, 0 to 1, on any music; on hard music half of it,
 below), to the lattice and the columns only:
