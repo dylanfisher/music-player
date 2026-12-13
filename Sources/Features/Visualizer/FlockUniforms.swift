@@ -291,7 +291,7 @@ struct FlockUniforms {
     /// xyz: the way the snare's sweep shoves, the camera's up signed by the sweep's way; w:
     /// unused.
     var snareShove = SIMD4<Float>.zero
-    /// The flock's whole-body pulse: x the build's pull toward the center and y its turn about
+    /// The flock's whole-body pulse: x the build's pull toward `lift` and y its turn about
     /// the line of sight (ADR 0325, `BuildRise`), 0 for none; z the breath's acceleration and
     /// w its speed, per unit of distance from the center (ADR 0327, `PulseBreath`), 0 for none.
     var pulse = SIMD4<Float>.zero
@@ -300,6 +300,9 @@ struct FlockUniforms {
     /// top speed; all 0 for none.
     var hat = SIMD4<Float>.zero
     /// The build's release at a drop (ADR 0325, `BuildRise.release`): x the acceleration out
-    /// from the center, y the speed it adds past the top speed; 0 for none; zw unused.
+    /// from `lift`, y the speed it adds past the top speed; 0 for none; zw unused.
     var release = SIMD4<Float>.zero
+    /// xyz: the center the build's rise gathers the flock to and the release throws it from,
+    /// climbing along the camera's up (ADR 0325, `BuildRise.center`); w: unused.
+    var lift = SIMD4<Float>.zero
 }

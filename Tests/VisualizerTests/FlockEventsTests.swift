@@ -669,6 +669,7 @@ import simd
         var releaseFrame: Int?
         var release: Float
         var radius: Float
+        var center: SIMD3<Float>
         var step: FlockUniforms
     }
 
@@ -701,17 +702,20 @@ import simd
         }
         commands.commit()
         commands.waitUntilCompleted()
+        let stored = try positions(made)
         return BuildRun(
             rise: rise, burstFrame: burstFrame, releaseFrame: releaseFrame, release: most,
-            radius: mean(try positions(made).map { simd_length($0) }),
+            radius: mean(stored.map { simd_length($0) }),
+            center: stored.reduce(.zero, +) / Float(stored.count),
             step: try #require(made.lastStep))
     }
 
     /// A build's rise (ADR 0325) reaches the steer pass through the director, from a map whose
     /// drop at 20 s it prepares for: half a second before the drop, the stored flock is drawn
     /// in toward its center against the same run with Build Rise 0, whose lanes are 0 and which
-    /// the kernel skips. Fails if the renderer leaves `pulse` at 0 or the kernel skips
-    /// `risePull`.
+    /// the kernel skips, and its mean has climbed along the camera's up. Fails if the renderer
+    /// leaves `pulse` at 0 or the kernel skips `risePull` (mean radius), or leaves `lift` at 0
+    /// (no climb).
     @Test func aBuildsRiseGathersTheStoredFlock() throws {
         let risen = try runBuild(rise: 1, until: Self.buildDrop - 0.5)
         let still = try runBuild(rise: 0, until: Self.buildDrop - 0.5)
@@ -720,6 +724,12 @@ import simd
         #expect(
             risen.radius < 0.9 * still.radius,
             "mean radius \(risen.radius) against \(still.radius) with Build Rise 0")
+        #expect(still.step.lift == .zero && simd_length(risen.step.lift) > 0)
+        let up = simd_normalize(SIMD3(risen.step.lift.x, risen.step.lift.y, risen.step.lift.z))
+        let climbed = simd_dot(risen.center - still.center, up)
+        #expect(
+            climbed > 0.25 * BuildRise.lift * risen.rise,
+            "climbed \(climbed) along the camera's up at a rise of \(risen.rise)")
     }
 
     /// The drop throws out what the build gathered (ADR 0325): the release starts on the

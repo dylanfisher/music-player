@@ -26,7 +26,8 @@ import Testing
 ///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
 /// - With `VISUALIZER_HIT_SPAN=<id>`: 12 frames spread evenly from `VISUALIZER_HIT_AT` to
 ///   `VISUALIZER_HIT_TO` seconds, or with neither over the strongest build's rise (ADR 0325)
-///   and a second past its peak, or for Pulse Breath two beats of a full breath (ADR 0327), every lever at its default and then with the
+///   and a second past its peak, or for Pulse Breath two beats of a full breath (ADR 0327), and
+///   the times in `VISUALIZER_HIT_EXTRA`, every lever at its default and then with the
 ///   `VISUALIZER_HIT_LEVER` value at 0, in `<id>-span.png`, `<id>-span/` and `<id>-span.txt`.
 /// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
 /// `VISUALIZER_HIT_PARTICLES` the flock's size, `VISUALIZER_HIT_FORMATION` a `Formation` the
@@ -527,7 +528,8 @@ struct HitStills {
 extension HitStills {
     /// A corpus track's span: 12 frames spread from `VISUALIZER_HIT_AT` to `VISUALIZER_HIT_TO`,
     /// or with neither from the start of the strongest build's rise to a second past its peak,
-    /// or for Pulse Breath over two beats from the first full breath after 30 s, with every
+    /// or for Pulse Breath over two beats from the first full breath after `VISUALIZER_HIT_AT`
+    /// (30 s by default) and within a minute of it, with every
     /// lever at its default and with `VISUALIZER_HIT_LEVER` at 0, and the rise or the breath at
     /// each frame.
     @Test func stripASpan() throws {
@@ -552,10 +554,13 @@ extension HitStills {
         {
             span = Int(at * Self.fps)...Int(to * Self.fps)
         } else if lever == .pulseBreath {
-            let breaths = try run(zeroed: [], strip: [features.count - 1]).fired.breaths
+            let from = Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init) ?? 30
+            let breaths = try run(
+                zeroed: [], strip: [min(Int((from + 60) * Self.fps), features.count - 1)]
+            ).fired.breaths
             let first = try #require(
-                breaths.indices.first { $0 >= Int(30 * Self.fps) && breaths[$0].x > 0.9 },
-                "no full breath in \(id)")
+                breaths.indices.first { $0 >= Int(from * Self.fps) && breaths[$0].x > 0.9 },
+                "no full breath in \(id) within a minute of \(from) s")
             span =
                 first...min(
                     first + Int(2 * breaths[first].z * Float(Self.fps)), features.count - 1)
@@ -573,9 +578,13 @@ extension HitStills {
                 curve += String(format: "  %.2f s  %.3f\n", Double(frame) / Self.fps, rises[frame])
             }
         }
-        let frames = (0..<Self.stripFrames).map {
-            span.lowerBound + (span.upperBound - span.lowerBound) * $0 / (Self.stripFrames - 1)
-        }
+        // `VISUALIZER_HIT_EXTRA`, seconds joined by commas, adds frames after the span's.
+        let extra = (Self.environment["VISUALIZER_HIT_EXTRA"] ?? "").split(separator: ",")
+            .compactMap { Double($0) }.map { min(Int($0 * Self.fps), features.count - 1) }
+        let frames =
+            (0..<Self.stripFrames).map {
+                span.lowerBound + (span.upperBound - span.lowerBound) * $0 / (Self.stripFrames - 1)
+            } + extra
         var sheet: [[DropStills.Still]] = []
         var text =
             "\(id), \(Self.particles) particles, frames \(span), \(lever.rawValue) at 0 below\n"
@@ -601,9 +610,9 @@ extension HitStills {
                 sheet,
                 title: String(
                     format:
-                        "%@ from %.2f to %.2f s, 12 frames spread evenly (ms from the first): every lever at its default (top two rows), %@ at 0 (bottom two)",
+                        "%@ from %.2f to %.2f s, 12 frames spread evenly and %d after (ms from the first): every lever at its default (top half), %@ at 0 (bottom half)",
                     id, Double(span.lowerBound) / Self.fps, Double(span.upperBound) / Self.fps,
-                    lever.rawValue)),
+                    extra.count, lever.rawValue)),
             to: out.appendingPathComponent("\(id)-span.png", isDirectory: false))
     }
 }

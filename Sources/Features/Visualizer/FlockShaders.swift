@@ -103,6 +103,7 @@ enum FlockShaders {
             float4 pulse;
             float4 hat;
             float4 release;
+            float4 lift;
         };
 
         struct Orb {
@@ -924,7 +925,10 @@ enum FlockShaders {
             // A build draws the flock in and winds it about the line of sight (ADR 0325).
             if (u.pulse.x > 0.0) acceleration += risePull(p, u);
             // At the drop it throws out what it gathered (ADR 0325).
-            if (u.release.x > 0.0) acceleration += u.release.x * p / max(length(p), 1e-4);
+            if (u.release.x > 0.0) {
+                float3 out = p - u.lift.xyz;
+                acceleration += u.release.x * out / max(length(out), 1e-4);
+            }
             // The beat's breath swings the flock out and in (ADR 0327).
             if (u.pulse.w != 0.0) acceleration += u.pulse.z * p;
             if (sparkled > 0.0) acceleration += hatJolt(identity, u);
