@@ -3,7 +3,7 @@
 extension Director {
     /// The planned event that fires this step, of `planned`, with the heard level at `level`
     /// and the map's position at `position`. An event fires when the position reaches it and
-    /// the director isn't idle. A drop timed from a rest's end waits for the music instead:
+    /// the director isn't idle; one reached while idle is skipped, and the log says so. A drop timed from a rest's end waits for the music instead:
     /// the stop's end is snapped up to a quarter beat early, and a rest of 2.7 s or more makes
     /// the director idle, so it would burst into the silence or not at all. Where the level
     /// since the drop was announced fell silent, it fires once the level is over its quietest
@@ -15,7 +15,11 @@ extension Director {
         restLevel = planned.announced != nil ? level : min(restLevel, level)
         if planned.sought { restWait = nil }
         if let fired = planned.fired {
-            guard fired.restTimed else { return isIdle ? nil : fired }
+            guard fired.restTimed else {
+                guard isIdle else { return fired }
+                noteScore(SongPlan.describe(fired, .skipped)!)
+                return nil
+            }
             restWait = fired
         }
         guard let waiting = restWait, let plan else { return nil }
@@ -26,6 +30,11 @@ extension Director {
         guard heard || late else { return nil }
         restWait = nil
         return waiting
+    }
+
+    /// Writes what became of the plan's events to the log (ADR 0312).
+    mutating func noteScore(_ text: String) {
+        note("score: " + text)
     }
 
     /// Whether a section opens for the camera this step, `entered` the section the position

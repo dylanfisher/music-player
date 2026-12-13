@@ -1318,6 +1318,17 @@ Next:
     an `expectedReading`, and the understanding report a "Reading by kind" table beside it, a
     report, not a test. No stored data changes. Not built: the rows' sections and events have
     no consumer until G; the weights await that table from the corpus run.
+
+    Result (G, first part, ADR 0312): each section's look, new or a return (the recall folded
+    in), is drawn from its own stream, `trackSeed ^ 0x0312_5EC7` and the section's start, and
+    leaves the shared stream alone, so no earlier draw changes it. The plan keeps its fired and
+    announced events by section start. A plan made again with the deep map logs each event
+    still ahead as kept, nudged (by how much) or dropped, matched by start; a drop crossed while
+    idle is skipped and logged, never fired late. Section looks of every mapped track change
+    once. No stored data changes. Left of G: roles, the gesture budget by rank, builds from
+    tension cues, the ending from `fadeStart` and `lastChord`, the lead per section (waits on
+    99v0c and `LeadVoice`), a seek easing to the sought section's planned look, `Score.lay` as a
+    value with a same-seed test, and the corpus sheet's score beside the marks.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

@@ -57,4 +57,81 @@ import Testing
                 "\(played.log.lines.suffix(6))")
         }
     }
+
+    /// `DirectorLeadInTests.fakeThenReal(fake: true)`, its fake read where `read`, with its
+    /// opening split in two at 5 s where `split`.
+    static func fakeThenReal(read: Bool, split: Bool) -> SongMap {
+        let real = DirectorLeadInTests.real
+        let parts =
+            [Part(start: 0, kind: .breakdown, intensity: 0.4)]
+            + (split ? [Part(start: 5, kind: .breakdown, intensity: 0.45)] : [])
+            + [
+                Part(start: 10, kind: .drop, intensity: 0.8, dropRank: 2),
+                Part(start: real, kind: .drop, intensity: 0.95, dropRank: 1),
+            ]
+        var map = DirectorPhraseTests.map(duration: 26, parts) {
+            DirectorPhraseTests.deep(
+                grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
+        }
+        let fake = parts.count - 2
+        map.deep?.drops =
+            read
+            ? [
+                DeepMap.DropReading(section: fake, seconds: 10, fake: 0.9),
+                DeepMap.DropReading(section: fake + 1, seconds: real, fake: 0),
+            ] : []
+        return map
+    }
+
+    /// A plan made again with the deep map says what became of each event still ahead, by its
+    /// section's start, though the deep map's sections are others: a drop it reads as a fake
+    /// is dropped, the real one kept; a grid moved by a fifth of a second nudges both. Fails
+    /// if `outcomes` matches an event by its section's index (`$0.section == event.section`):
+    /// the split moves the real drop's index onto the fake's.
+    @Test func aPlanMadeAgainSaysWhatBecameOfItsEvents() throws {
+        let unread = Self.fakeThenReal(read: false, split: false)
+        var old = SongPlan(map: unread, families: [], phraseBeats: 16)
+        for frame in Int(8 * Self.fps)..<Int(9 * Self.fps) {
+            _ = old.advance(to: Double(frame) / Self.fps, dt: Float(1 / Self.fps), leadBeats: 8)
+        }
+        let read = SongPlan(
+            map: Self.fakeThenReal(read: true, split: true), families: [], phraseBeats: 16,
+            following: old)
+        let outcomes = read.outcomes(from: old)
+        #expect(outcomes.map(\.outcome) == [.dropped, .kept])
+        #expect(SongPlan.summary(outcomes) == "drop #2 dropped, 1 kept")
+        var moved = unread
+        let grid = try #require(unread.beats)
+        moved.beats = BeatGrid(
+            firstSeconds: grid.firstSeconds + 0.2, beatSeconds: grid.beatSeconds,
+            count: grid.count, confidence: grid.confidence)
+        let nudged = SongPlan(map: moved, families: [], phraseBeats: 16, following: old)
+        let byOutcome = nudged.outcomes(from: old).map(\.outcome)
+        #expect(byOutcome.count == 2)
+        for outcome in byOutcome {
+            guard case .nudged(let by) = outcome else {
+                Issue.record("\(outcome)")
+                continue
+            }
+            #expect(abs(by - 0.2) < 1e-6)
+        }
+    }
+
+    /// A drop the position crosses while nothing is tapped fires nothing, then or once the
+    /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
+    /// note left out).
+    @Test func aDropCrossedWhileIdleIsSkipped() {
+        let map = SongPlanTests.map(
+            duration: 20,
+            [
+                Part(start: 0, kind: .main, intensity: 0.9),
+                Part(start: 6, kind: .breakdown, intensity: 0.15),
+                Part(start: 12, kind: .drop, intensity: 0.95, dropRank: 1),
+            ])
+        let run = SongPlanTests.run(seconds: 14, map: map) { time in
+            (10...12.5).contains(time) ? .untapped : DirectorTests.hard(time)
+        }
+        #expect(SongPlanTests.bursts(run).allSatisfy { $0 < 10 })
+        #expect(run.director.log.lines.contains { $0.contains("score: drop #1 skipped, idle") })
+    }
 }

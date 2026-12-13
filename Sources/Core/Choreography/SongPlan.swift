@@ -119,16 +119,17 @@ package struct SongPlan {
     private let phraseBeats: Int
     private var position: Double?
     /// The furthest the position has been since the last jump; events up to it have fired.
-    private var reached: Double?
+    private(set) var reached: Double?
     private var section = 0
-    /// The section of the event last announced, which a plan made again carries over by
-    /// section, as the events' order can change when a fake leaves them.
-    private var announcedSection: Int?
-    /// The sections of the events fired since the last jump, by this plan or an earlier plan
+    /// The start of the section of the event last announced, which a plan made again carries
+    /// over by section, as the events' order can change when a fake leaves them.
+    private var announcedSection: Double?
+    /// The starts of the sections of the events fired since the last jump, by start since a
+    /// plan made again may have other sections (ADR 0312), by this plan or an earlier plan
     /// of the track at the times it gave them, which fire no more
     /// (`init(map:families:phraseBeats:following:)`). Only a firing counts: a position that
     /// jumped past an event fired nothing, so a later plan still fires it at its new time.
-    private var firedBefore: Set<Int> = []
+    private(set) var firedBefore: Set<Double> = []
     /// The last section played into since the last jump.
     private var enteredSection: Int?
     /// The last section an earlier plan of the track with no sure bars changed the look of at
@@ -317,13 +318,15 @@ package struct SongPlan {
         if seconds > reached {
             if now != section { (step.entered, enteredSection) = (now, now) }
             step.fired = events.last {
-                $0.seconds > reached && $0.seconds <= seconds && !firedBefore.contains($0.section)
+                $0.seconds > reached && $0.seconds <= seconds
+                    && !firedBefore.contains(start(of: $0))
             }
-            if let fired = step.fired { firedBefore.insert(fired.section) }
+            if let fired = step.fired { firedBefore.insert(start(of: fired)) }
             step.fake = fakes.last {
-                $0.seconds > reached && $0.seconds <= seconds && !firedBefore.contains($0.section)
+                $0.seconds > reached && $0.seconds <= seconds
+                    && !firedBefore.contains(start(of: $0))
             }
-            if let fake = step.fake { firedBefore.insert(fake.section) }
+            if let fake = step.fake { firedBefore.insert(start(of: fake)) }
             step.phrase = phrases?.began(from: reached, to: seconds) ?? false
             step.sectionLook = sectionLooks?.indices.last { index in
                 index > lookedSection && sectionLooks![index] > reached
@@ -336,8 +339,8 @@ package struct SongPlan {
             let into = 1 - (next.seconds - seconds) / lead
             if into > 0 {
                 step.prepare = Float(into) * next.size
-                if announcedSection != next.section {
-                    announcedSection = next.section
+                if announcedSection != start(of: next) {
+                    announcedSection = start(of: next)
                     step.announced = next
                 }
             }

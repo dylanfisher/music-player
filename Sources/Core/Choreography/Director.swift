@@ -280,6 +280,9 @@ package struct Director {
         let news = plan == nil ? "map: " : plan?.map.deep == nil ? "deep map: " : "names: "
         note(news + made.summary)
         note("reading: " + made.reading.summary)
+        if let plan, let outcomes = SongPlan.summary(made.outcomes(from: plan)) {
+            noteScore(outcomes)
+        }
         plan = made
         useLayers(map)
     }
