@@ -90,7 +90,6 @@ import Testing
             { DirectorTests.ambient($0).with(melody: noise[Int($0 * Self.fps)].melody) },
             seconds: 120, perHour: Tune.melodyColor.range.upperBound)
         #expect(!used.contains(true))
-        #expect(noise.allSatisfy { Melody.standing($0.pitchClasses).confidence < Melody.clear })
         #expect(noise.allSatisfy { $0.melody.confidence < Melody.clear })
     }
 

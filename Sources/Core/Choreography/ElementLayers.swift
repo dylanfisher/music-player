@@ -4,7 +4,8 @@ import Analysis
 /// minimal techno builds one: a kick, hats and other percussion, a bass, and synths and mids.
 /// Each is found from what the live analysis already measures: the low onsets, the hi-hat
 /// tracker's rate, how high the low bands' floor stays between kicks, and the synth tracker's
-/// motif and acid sweep or a held melodic note. A layer is in once it has been heard for
+/// motif and acid sweep or the melody tracker's tune, which gives a drone or a held chord no
+/// confidence (ADR 0261). A layer is in once it has been heard for
 /// `enterSeconds` and out once it has been gone for `leaveSeconds`, and its presence eases, so
 /// one hit or a gap doesn't flicker the color. Values in, values out.
 package struct ElementLayers {
@@ -70,13 +71,14 @@ package struct ElementLayers {
         lowFloor =
             low < lowFloor
             ? low : lowFloor + (low - lowFloor) * SongCues.share(dt, Self.floorSeconds)
-        let melody = Melody.standing(features.pitchClasses).confidence
         // A mask, not an array, so a frame allocates nothing.
         let active = SIMD4<Float>(
             kickTimes.count >= Self.kicksNeeded ? 1 : 0,
             features.accents.hiHatRate >= Self.hatRate ? 1 : 0,
             low >= Self.bassLevel && lowFloor >= Self.bassFloor ? 1 : 0,
-            max(features.synth.motifConfidence, features.synth.acidResonance, melody)
+            max(
+                features.synth.motifConfidence, features.synth.acidResonance,
+                features.melody.confidence)
                 >= Self.synthLevel ? 1 : 0)
         for index in 0..<4 {
             if active[index] > 0 {

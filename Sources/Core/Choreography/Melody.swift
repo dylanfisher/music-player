@@ -13,9 +13,6 @@ package struct Melody {
         case enter, leave
     }
 
-    /// The strongest class's share over the others' mean from which the confidence rises,
-    /// and at which it is whole: noise reads about 1.5 to 2.5, a held note far over 6.
-    static let standsOut: ClosedRange<Float> = 2.5...6
     /// How fast the confidence follows, and how fast the hue glides to a new note.
     static let confidenceSeconds: Float = 0.5
     static let glideSeconds: Float = 0.3
@@ -40,23 +37,6 @@ package struct Melody {
     private var unclearFor: Float = 0
     private var usedFor: Float = 0
     private var sinceEntered = Float.infinity
-
-    /// The confidence a set of pitch classes gives: how far the strongest stands above the
-    /// mean of the other eleven. A held chord's root reads as clear here, which is why the
-    /// melody comes from the analysis's tracker instead.
-    package static func standing(_ classes: SIMD16<Float>) -> (note: Int?, confidence: Float) {
-        var strongest = 0
-        var total: Float = 0
-        for index in 0..<12 {
-            total += classes[index]
-            if classes[index] > classes[strongest] { strongest = index }
-        }
-        guard total > 0 else { return (nil, 0) }
-        let rest = (total - classes[strongest]) / 11
-        let ratio = classes[strongest] / max(rest, 1e-6)
-        let x = (ratio - standsOut.lowerBound) / (standsOut.upperBound - standsOut.lowerBound)
-        return (strongest, min(max(x, 0), 1))
-    }
 
     /// Hears a frame of `dt` with `features`, and says whether the palette should come in or
     /// go: `inUse` is whether it is in play now, `perHour` the most times an hour it may come

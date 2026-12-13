@@ -268,6 +268,24 @@ import simd
         #expect(layers.presence.x > 0.9 && layers.presence.y > 0.9, "\(layers.presence)")
     }
 
+    /// The synth layer hears the melody tracker, not the chroma: a held chord, one class far
+    /// over the rest, with no tune tracked leaves it out, and a tracked tune brings it in. Fails
+    /// with the old stand-out of the chroma (`Melody.standing(features.pitchClasses)`) in its
+    /// place.
+    @Test func aDroneIsNoSynthLayerAndATrackedTuneIs() {
+        func synth(melody: MelodyReading) -> Float {
+            var layers = ElementLayers()
+            var features = Self.features()
+            features.pitchClasses[0] = 1
+            features.pitchClasses[7] = 0.1
+            features.melody = melody
+            for _ in 0..<Int(4 / Self.step) { layers.step(features, dt: Self.step) }
+            return layers.presence.w
+        }
+        #expect(synth(melody: .none) < 0.05)
+        #expect(synth(melody: MelodyReading(key: 72, confidence: 0.8)) > 0.5)
+    }
+
     /// Orchestral music as the low onsets hear it: its timpani and basses at random gaps,
     /// about two a second, enough to count as a kick, and nothing else striking, so the
     /// track reads calm.
