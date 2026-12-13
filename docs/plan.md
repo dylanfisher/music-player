@@ -644,14 +644,16 @@ Next:
        - `FormationMeasures` draws a `structure` (0 to 1, leaning high) and a drag (2 to 4 /s)
          per showing from a stream of the showing's own; the panel's formation has 0.
        - `Ambience.Frame` keeps the calm share of the formations' give apart, so the renderer
-         restores it by `calm × structure` for the lattice and the columns only.
-       - For those two: their far-side loss eased by `calm × structure` and motion across a
-         line or a column damped at the drag by it, in `oneBodyFormation`; their unevenness
-         eased on the CPU by the look's share of them, so the sheets' code compiles as it did.
+         takes it back by the structure for the lattice and the columns only.
+       - For those two: their far-side loss eased by the structure and motion across a line or
+         a column damped at the drag by it, in `oneBodyFormation`.
        - A Calm Structure lever (Tune, panel row, help, ADR 0267 row) scales the drawn
-         structure; 0, and hard music at any value, leave the picture as it was.
-       - Tests: hard music exact at the lever's 0 and 1; structure reaches the kernel past the
-         director's calm give and tightens the lines. Stills before and after. ADR 0291.
+         structure; 0 leaves the picture as it was.
+       - Tests: exact at the lever's 0; structure reaches the kernel past the director's calm
+         give and tightens the lines. Stills before and after. ADR 0291.
+       - Round 2 (ADR 0291): no calm gate, so 02 gets it too; hard music half of it; the
+         flock's own density pull given up by the firmness, which had gathered firm lines into
+         beads on 03; no eased unevenness.
 3. **The hard look's light on the older formations:** on hard music all four are a blown-out blob
    at either lever setting.
 4. **The shapes after it:**
