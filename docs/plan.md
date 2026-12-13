@@ -1288,6 +1288,17 @@ Next:
       whip's first eighth (whip rate 3); only a jump clears trails, calm gets no hard move
       (stutter clears); jumps fire in the frame containing the beat at 60 and 120 fps (fires a
       frame late); each fails under its mutation.
+    - **Result, 99v2b.4** (9eaebb63, ADR 0316): while a shape shows, a sequence's jumps land on
+      its views (the jet, the terrains and the formations without views keep the old turns; a
+      figure read whole keeps its one distance); a sequence's jump fires on the beat the clock
+      expects; tweens run minimum-jerk with the speed carried, arrive on a beat and keep under
+      the rig's ceiling and a directed Turn ceiling (`Tune.cameraTurnCeiling`, ADR 0267 row).
+      `CameraCutsTests` pass unchanged. Wiring test `CameraRigTests.aShapesJumpsLandOnItsViews`
+      (mutation: `shotViews` returns none, fails); logic tests `aSequencesJumpsFireOnTheBeatExpected`,
+      `aTweenCarriesTheSpeedOfTheOneItCutsIn`, `aTweenKeepsUnderTheCeilingAndArrivesOnABeat`, each
+      failed under its mutation. Stills in `.build/item15/` (`sheet-<moment>.png`, before on
+      top): Caspa's Louder never cuts (its hardness reads under the cuts' threshold, before and
+      after), so the cuts were taken on Kaito's Release Your Body, the helix pinned.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the
