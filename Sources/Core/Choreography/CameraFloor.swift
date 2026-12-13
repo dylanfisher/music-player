@@ -168,7 +168,7 @@ package struct CameraFloor: Equatable {
     /// (`distance(_:fieldOfView:outside:fill:)`), drawn by `compression`, 0 to 1, toward where
     /// the flock's reach, eased over `massSeconds`, takes `DropMoves.compressFill` of the
     /// frame's half height: a drop's compression framed on the gathered mass as it is.
-    package func framed(
+    func framed(
         _ distance: Float, fieldOfView: Float, outside: Float, fill: Float? = nil,
         compression: Float
     ) -> Float {

@@ -94,7 +94,7 @@ package struct FormBody {
     package static let reach = SIMD2<Float>(0.4, 0.2)
     /// The share of a lead's aim a view from inside the flock takes, as a turn of the camera's
     /// look: the drift doesn't move such a view, so the lead's aim would show nowhere.
-    package static let insideLook: Float = 0.5
+    static let insideLook: Float = 0.5
     /// The drift's periods, in seconds, across and up, drawn once a track: two slow waves that
     /// don't repeat together, so the center is passed through, not rested in.
     static let periods: ClosedRange<Float> = 40...75

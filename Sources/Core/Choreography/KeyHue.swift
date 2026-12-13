@@ -151,5 +151,5 @@ package struct KeyHue {
     }
 
     /// A difference of hues, -0.5 to 0.5: the way round the wheel that is shorter.
-    package static func wrapped(_ gap: Float) -> Float { gap - gap.rounded() }
+    static func wrapped(_ gap: Float) -> Float { gap - gap.rounded() }
 }

@@ -123,10 +123,6 @@ extension FlockRenderer {
         orbSeconds += dt * t.float(.pathSpeed)
         huePhase += dt / t.float(.hueDriftSeconds)
         let ambience = direction?.ambience ?? self.ambience
-        if base.isOn(.cameraOrbit) {
-            cameraAngle += dt * t.float(.orbitSpeed)
-            cameraElevation = CameraCuts.wrapAngle(cameraElevation + dt * ambience.elevationSpeed)
-        }
         var look = direction?.look ?? LookFrame.undirected(base)
         var shapeParams = direction?.shapeParams ?? .zero
         var shapeMusic = direction?.shapeMusic ?? ShapeMusic.Frame()
@@ -171,55 +167,33 @@ extension FlockRenderer {
         // The takeover zooms into the field, the inside move goes into the flock, and the
         // push closes in on it (ADR 0248).
         let takeover = shape.takeover
-        let lookDistance = CameraFraming.lookDistance(t, shape: shape, organic: organic)
-        // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
-        // last camera, start over.
-        let cut = direction?.camera ?? self.cut
-        if cut.cut { (trailWeight, slowTrailsClear) = (0, true) }
-        let baseElevation = 0.29 * sin(cameraAngle * 0.7) + cameraElevation
-        let lookElevation = overhead.elevation(base: baseElevation, above: shape.above)
-        let azimuth = cameraAngle + cut.angle
-        let elevation = lookElevation + cut.elevation
-        // A field form's views stand in its own radii, and the floor gives way to them.
-        let formDistance = CameraFraming.formDistance(
-            look: lookDistance,
-            formRadius: organic.formRadius(sphereRadius: Self.sphereRadius),
-            radii: organic.formRadii, follow: organic.follow)
-        let rawCamera = FlockCamera(
-            azimuth: azimuth, elevation: elevation, distance: formDistance * cut.distance)
-        // Soften shape framing with the formation's own pull when a calm haze loosens the shape.
-        let activeFraming = CameraFraming.active(
-            shape: shape, formationPull: ambience.formationPull, organic: organic)
-        flowTurn = CameraFraming.turned(
-            flowTurn, by: organic.turn * dt, about: look.geometry.axis)
-        let framed = activeFraming.apply(
-            to: rawCamera, azimuth: azimuth, elevation: elevation, axis: look.geometry.axis,
-            turn: flowTurn)
-        // The camera stays outside the flock where the frame measures as fog, unless the
-        // formation is seen from inside, a takeover zooms into its field or a field form's
-        // view stands in its radii; a drop's compression is framed on the gathered mass.
         cameraFloor.follow(flockReach, dt: dt)
         cameraFloor.heed(fog: measuredFog, calm: ambience.calm, dt: dt)
+        var camera = CameraRig.Inputs()
+        camera.dt = dt
+        camera.orbits = base.isOn(.cameraOrbit)
+        camera.orbitSpeed = t.float(.orbitSpeed)
+        camera.elevationSpeed = ambience.elevationSpeed
+        (camera.shape, camera.organic, camera.axis) = (shape, organic, look.geometry.axis)
+        camera.lookDistance = CameraFraming.lookDistance(t, shape: shape, organic: organic)
+        camera.move = direction?.camera ?? self.cut
+        (camera.formationPull, camera.calm) = (ambience.formationPull, ambience.calm)
+        camera.floor = cameraFloor
         let shownBody = body.step(toward: direction?.body ?? .neutral, dt: dt)
-        let outside = CameraFloor.outside(shape, organic: organic)
-        let floored = cameraFloor.framed(
-            framed.distance, fieldOfView: t.float(.fieldOfView), outside: outside,
-            fill: cameraFloor.fill(
-                nearer: shownBody.nearer, calm: ambience.calm, hardness: shownBody.hardness),
-            compression: direction?.compression ?? 0)
-        let distance = eyeDistance ?? floored
-        let camera = FlockCamera(orientation: framed.orientation, distance: distance)
-        cameraAlong = simd_dot(camera.back, FlockSpace.formationAxis(look.geometry.axis))
-        // The camera's own matrix, which the shading's and the glints' ways read, and the
-        // frame's, shifted by the aim as far as the camera is outside the flock, so a view
-        // from inside isn't pushed sideways by the drift.
-        let unaimed = camera.viewProjection(
-            fieldOfView: t.float(.fieldOfView) * (1 - t.float(.cameraPunch) * kick * beat),
-            aspect: Float(width) / Float(max(height, 1)))
-        // A lead voice's aim turns a view from inside by part of it (`FormBody.insideLook`).
-        let aimed = outside + (1 - outside) * shownBody.held * FormBody.insideLook
-        let aim = shownBody.aim * aimed + (direction?.compressionAim ?? .zero)
-        let viewProjection = Self.aimed(unaimed, at: aim)
+        camera.body = shownBody
+        camera.compression = direction?.compression ?? 0
+        camera.compressionAim = direction?.compressionAim ?? .zero
+        camera.fieldOfView = t.float(.fieldOfView)
+        camera.punch = t.float(.cameraPunch) * kick * beat
+        camera.eyeDistance = eyeDistance
+        camera.aspect = Float(width) / Float(max(height, 1))
+        let pose = rig.step(camera)
+        // A cut moves the camera in one frame (ADR 0250); the scene's trails, drawn from the
+        // last camera, start over.
+        if pose.cut { (trailWeight, slowTrailsClear) = (0, true) }
+        cameraAlong = simd_dot(
+            pose.camera.back, FlockSpace.formationAxis(look.geometry.axis))
+        let viewProjection = Self.aimed(pose.viewProjection, at: pose.aim)
         project(viewProjection, width: Float(width), height: Float(height))
         let level = features.isTapped ? min(max(features.level, 0), 1) : 0
         // Spread loosens the flock into a field; a burst's scatter spreads it as far while
@@ -277,12 +251,12 @@ extension FlockRenderer {
                             t.float(.beatPulse) * kick * look.strobe,
                             most: direction?.pumpMost ?? .infinity) * beat)
                     * (direction?.light ?? 1) * occupancyLight
-                    * CameraFloor.light(look: framed.distance, floored: floored)
+                    * CameraFloor.light(look: pose.framedDistance, floored: pose.floored)
                     * organic.nearLight, streak,
                 t.float(.heat), t.float(.coreWhite)),
             view: SIMD4(
-                sceneWidth, sceneHeight, floored - Self.sphereRadius,
-                floored + 1.2 * Self.sphereRadius),
+                sceneWidth, sceneHeight, pose.floored - Self.sphereRadius,
+                pose.floored + 1.2 * Self.sphereRadius),
             orbForce: forces,
             orbShape: SIMD4(
                 t.float(.orbShell), t.float(.orbReach), Float(orbs.orbs.count),
@@ -401,12 +375,12 @@ extension FlockRenderer {
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)
         // Its spare lane takes the older formations' light (ADR 0298).
-        uniforms.shapeLight = SIMD4(Self.shapeLightWay(camera), t.float(.formationLight))
+        uniforms.shapeLight = SIMD4(Self.shapeLightWay(pose.camera), t.float(.formationLight))
         uniforms.body = SIMD4(
-            FormBody.softness(shownBody.softness, calm: ambience.calm), aim.x, aim.y, 0)
+            FormBody.softness(shownBody.softness, calm: ambience.calm), pose.aim.x, pose.aim.y, 0)
         var parts = shownBody
         parts.apart = Self.partsApart(
-            shownBody.apart, outside: outside, cells: shape.cells, spread: base.float(.spread),
+            shownBody.apart, outside: pose.outside, cells: shape.cells, spread: base.float(.spread),
             compression: direction?.compression ?? 0)
         let centers = FormBody.centers(parts).map { $0 * uniforms.reach.x }
         uniforms.parts = (
@@ -414,8 +388,8 @@ extension FlockRenderer {
             SIMD4(centers[2], FormBody.scale(parts))
         )
         Self.encodeMingle(&uniforms, direction?.mingle ?? .none)
-        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: unaimed)
-        uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
+        uniforms.notes = Self.notes(direction?.glints ?? .zero, viewProjection: pose.viewProjection)
+        uniforms.noteShape = SIMD4(Self.lookWay(pose.viewProjection), Self.noteReach)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)

@@ -298,7 +298,7 @@ package struct ShapeOrganic {
         /// Where a field form's view puts the camera, in the form's radii from the flock's
         /// center, and how much the camera's distance follows it, 0 to 1, in place of the
         /// look's and the camera floor's (`CameraFraming.formDistance`).
-        package var formRadii: Float = 1
+        var formRadii: Float = 1
         package var follow: Float = 0
         /// How fast the camera turns about the form's axis with its flow, in radians a
         /// second, signed (`CameraFraming.turned`).
@@ -315,7 +315,7 @@ package struct ShapeOrganic {
         static let mostNearLight: Float = 2.5
 
         /// The field form's radius in world units in a flock of `sphereRadius`.
-        package func formRadius(sphereRadius: Float) -> Float {
+        func formRadius(sphereRadius: Float) -> Float {
             ShapeKind.radiusShare * sphereRadius * size
         }
 

@@ -61,7 +61,7 @@ package struct CameraFraming: Equatable {
             .mixed(with: downTheAxis, organic.alongAxis)
     }
 
-    package static func formDistance(
+    static func formDistance(
         look: Float, formRadius: Float, radii: Float, follow: Float
     ) -> Float {
         look + (formRadius * radii - look) * min(max(follow, 0), 1)

@@ -33,3 +33,11 @@ extension FlockRenderer {
             .viewProjection(fieldOfView: fieldOfView, aspect: aspect)
     }
 }
+
+extension FlockRenderer {
+    /// The orbit's elevation, which a test sets to look at a shape from a set height.
+    var cameraElevation: Float {
+        get { rig.orbitElevation }
+        set { rig.orbitElevation = newValue }
+    }
+}

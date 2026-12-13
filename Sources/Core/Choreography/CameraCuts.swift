@@ -180,7 +180,7 @@ package struct CameraCuts {
     }
 
     /// Wraps an angle in radians into `(-π, π]`.
-    package static func wrapAngle(_ angle: Float) -> Float {
+    static func wrapAngle(_ angle: Float) -> Float {
         var wrapped = angle.truncatingRemainder(dividingBy: 2 * .pi)
         if wrapped > .pi { wrapped -= 2 * .pi }
         if wrapped <= -.pi { wrapped += 2 * .pi }
