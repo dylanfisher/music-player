@@ -21,6 +21,15 @@ enum FlockSpeedShaders {
     /// a hit's lift, eases down to it, a second.
     static let ceilingRate: Float = 16
 
+    /// How far an event's top speed `tune` (Top Speed when Hit, Top Speed in a Scatter) raises
+    /// the top speed, as a share of it. A hit and a scatter raise the top before the clip, so
+    /// the ceiling follows them; under the soft limits their factor is taken over the headroom,
+    /// so the ceiling they raise is where the hard clamp's top would be.
+    @inline(never)
+    static func lift(_ tune: Tune, _ t: some TuningReading, soft: Bool) -> Float {
+        soft ? max(t.float(tune) / t.float(.headroom), 1) - 1 : t.float(tune) - 1
+    }
+
     /// `FlockUniforms.softSpeed` for the frame, with the panel's top speed, unmoved by the
     /// director, in `base`.
     @inline(never)

@@ -239,7 +239,7 @@ extension FlockRenderer {
         let streak = min(t.float(.streakFrames), t.float(.longestStreak))
         let topSpeed =
             t.float(.topSpeed) * (1 + t.float(.levelPace) * level)
-            * (1 + (t.float(.burstSpeed) - 1) * scatter)
+            * (1 + FlockSpeedShaders.lift(.burstSpeed, t, soft: base.isOn(.softLimits)) * scatter)
         let forces =
             base.isOn(.orbForces)
             ? SIMD4(
@@ -306,7 +306,9 @@ extension FlockRenderer {
                 t.float(.headroom), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? whiteness),
             hits: SIMD4(
-                exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
+                exp(-dt / t.float(.hitSeconds)),
+                FlockSpeedShaders.lift(.hitSpeed, t, soft: base.isOn(.softLimits)),
+                t.float(.hitLight),
                 t.float(.occupiedDensity)),
             form: SIMD4(shape.sheets, shape.lattice, shape.rings, shape.columns) * pull,
             fold: SIMD4(

@@ -103,4 +103,16 @@ import simd
         #expect(abs(fast - dt) < 1e-6, "\(fast)")
         #expect(abs(slow - dt * 0.1 / 0.45) < 1e-6, "\(slow)")
     }
+
+    /// Under the soft limits a hit's and a scatter's lift is taken over the headroom, so the
+    /// ceiling they raise is the hard clamp's top; off, the lift is the panel's. Fails without
+    /// the division.
+    @Test func anEventsLiftRaisesTheCeilingToTheHardClampsTop() {
+        var values = TuningValues()
+        values[.hitSpeed] = 8
+        values[.burstSpeed] = 1.5
+        #expect(FlockSpeedShaders.lift(.hitSpeed, values, soft: false) == 7)
+        #expect(FlockSpeedShaders.lift(.hitSpeed, values, soft: true) == 3)
+        #expect(FlockSpeedShaders.lift(.burstSpeed, values, soft: true) == 0)
+    }
 }

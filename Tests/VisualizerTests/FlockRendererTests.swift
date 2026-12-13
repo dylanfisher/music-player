@@ -235,6 +235,41 @@ import simd
         #expect(weak < 0.8 * whole, "\(weak) against \(whole)")
     }
 
+    /// Under the soft limits, with the forces weakened as calm music weakens them, the flock's
+    /// 95th-percentile speed stays within Speed Headroom times the top speed; then a kick's
+    /// shock carries a few particles past twice the median, not the whole flock (ADR 0294).
+    /// Fails with a hit's lift dropped from the top before the clip.
+    @Test func calmStaysUnderTheCeilingAndAFewStillRun() throws {
+        var tuning = TuningValues()
+        tuning[.softLimits] = 1
+        tuning[.forceScale] = 0.3
+        tuning[.speedSpread] = 0
+        let made = try renderer(tuning)
+        func speeds(_ features: [LiveFeatures]) throws -> [Float] {
+            let commands = try #require(made.makeCommandBuffer())
+            for heard in features { made.encodeStep(features: heard, dt: 1.0 / 60, on: commands) }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try made.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }.sorted()
+        }
+        let calm = try speeds(Array(repeating: Self.quiet, count: 120))
+        let ceiling = Float(tuning[.headroom] * tuning[.topSpeed])
+        let p95 = calm[calm.count * 95 / 100]
+        #expect(p95 <= ceiling + 1e-3, "\(p95) against \(ceiling)")
+        let kick = LiveFeatures(
+            bands: SIMD16(repeating: 0.6), level: 0.6, onsets: SIMD3(1, 0, 0), isTapped: true)
+        let quietTapped = LiveFeatures(
+            bands: SIMD16(repeating: 0.1), level: 0.1, onsets: .zero, isTapped: true)
+        // Five frames on, as the shock's shell crosses the flock; a hit's lift takes the few it
+        // struck past the bulk's ceiling.
+        _ = try speeds(Array(repeating: quietTapped, count: 10) + [kick])
+        let struck = try speeds(Array(repeating: quietTapped, count: 5))
+        let median = struck[struck.count / 2]
+        let running = Float(struck.filter { $0 > 2 * median }.count) / Float(struck.count)
+        #expect(struck.last! > ceiling, "\(struck.last!)")
+        #expect(running > 0.002 && running < 0.25, "\(running) past \(2 * median)")
+    }
+
     @Test func aRebuildDrawsTheNewCount() throws {
         let renderer = try renderer()
         try renderer.rebuild(capacity: 1024)
