@@ -195,9 +195,8 @@ package struct ShapeOrganic {
         /// again.
         case strands
         /// A coil's radius in shape radii and its turns along its length, signed by the hand:
-        /// through 0 the strands run straight and the coil turns the other way. Nothing reads
-        /// these four or the clumping yet: they are drawn now so a seed's draws, the other
-        /// values', stay in the same order when the coil family starts reading them.
+        /// through 0 the strands run straight and the coil turns the other way. The helix
+        /// reads these four and the clumping as the coil family (ADR 0335).
         case coilRadius, coilTurns
         /// The loop each strand winds round itself, its radius in shape radii and its loops
         /// along the length: a coil of coils.
@@ -274,12 +273,12 @@ package struct ShapeOrganic {
         /// x the focus plane's offset toward the camera in shape radii, y the depth dimming, z how far in
         /// the camera has come, 0 outside to 1 among the strands; w a helix's strand count.
         package var e = SIMD4<Float>.zero
-        /// xyz where the form stands from the flock's center, in shape radii; w the clumping,
-        /// which nothing reads yet (`Knob.coilRadius`).
+        /// xyz where the form stands from the flock's center, in shape radii; w the clumping
+        /// of a coiled helix's beads (ADR 0335).
         package var f = SIMD4<Float>.zero
         /// A coil's windings: x the coil's radius in shape radii, y its turns along the
         /// length, signed by the hand; z each strand's loop radius, w its loops along the
-        /// length. Nothing reads them yet (`Knob.coilRadius`).
+        /// length: the helix's coil family (ADR 0335).
         package var g = SIMD4<Float>.zero
         /// A terrain's plate bent in 3D (ADR 0289, `TerrainBend.bend`): x the bend, y its way
         /// across the plate, z the saddle, w the twist; 0 is the flat plate.
@@ -485,6 +484,9 @@ package struct ShapeOrganic {
             case .shed: base * (1 - 0.7 * calm)
             case .coverage: base + 0.25 * (moment.intensity - 0.5) + wandered
             case .bassPull: base * moment.bass
+            // The bass opens a coil's loops; the intensity clumps its beads (ADR 0335).
+            case .loopRadius: base * (0.6 + 0.8 * moment.bass) + wandered
+            case .clumping: base * (0.5 + moment.intensity) + wandered
             case .size, .offCenter: base
             // A lead voice leans the cover toward its note and holds it from wandering.
             case .lean: base + wandered + (moment.lean - (base + wandered)) * moment.leanPull

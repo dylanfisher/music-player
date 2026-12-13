@@ -88,7 +88,7 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera + edges + forces
+        ] + structured + older + proportioned + camera + edges + forces + bodies
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
@@ -163,6 +163,16 @@ struct Note17Stills {
     static let forces = [
         ("standing", Formation.cymatics), ("nova", .nova), ("flocks", .subFlocks),
     ].flatMap { name, formation in
+        [("calm", calm), ("hard", hard)].map { label, track in
+            Shot(
+                name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])
+        }
+    }
+
+    /// The coil family on the helix (ADR 0335) and the thrown body on the sphere (ADR 0334,
+    /// with `bodyThrow=1` in `VISUALIZER_NOTE17_TUNE`) on each track.
+    static let bodies = [("coil", Formation.helix), ("thrown", .sphere)].flatMap {
+        name, formation in
         [("calm", calm), ("hard", hard)].map { label, track in
             Shot(
                 name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])

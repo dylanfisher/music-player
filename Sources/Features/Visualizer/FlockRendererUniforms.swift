@@ -364,6 +364,10 @@ extension FlockRenderer {
         uniforms.terrainWave.z = t.float(.terrainPulls) * organic.waves.z
         // A showing's proportions (ADR 0302), as much as the panel's lever lets through.
         uniforms.shapeForm = t.float(.shapeProportions) * organic.form
+        // The coil family's coil, loops and beads (ADR 0335), 0 the old helix.
+        uniforms.organicG.x *= t.float(.shapeProportions)
+        uniforms.organicG.z *= t.float(.shapeProportions)
+        uniforms.organicF.w *= t.float(.shapeProportions)
         // And the attractor's flow (ADR 0303).
         uniforms.shapeForm.z = t.float(.shapeProportions) * shapeMusic.attractor.x
         uniforms.shapeForm.w = t.float(.shapeProportions) * shapeMusic.attractor.y

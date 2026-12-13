@@ -75,6 +75,8 @@ enum FlockOrganicShaders {
         constant float organicTop = 1.2;
         // What a held particle's light gains, less 1, with the camera among the strands.
         constant float organicAmongLight = 8.0;
+        // A coiled helix's beads along its length (ADR 0335).
+        constant float organicBeads = 12.0;
 
         // A particle's own numbers for the treatment, by its identity.
         static float organicNumber(uint id, uint which) {
@@ -281,6 +283,27 @@ enum FlockOrganicShaders {
             return guide;
         }
 
+        // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
+        // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
+        // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
+        // `G.z` shape radii, each strand's loops at a phase of its own (`k`).
+        static float3 organicCoilAt(float t, float start, float r, float k, float twist,
+                                    float R, float4 G, thread float3 &slope) {
+            float angle = start + twist * t;
+            float3 radial = float3(0.0, cos(angle), sin(angle));
+            float3 round = float3(0.0, -sin(angle), cos(angle));
+            float coilWave = G.y * shapeTau / (2.2 * R);
+            float phi = coilWave * t;
+            float3 axis = G.x * R * float3(0.0, cos(phi), sin(phi));
+            float loopWave = G.w * shapeTau / (2.2 * R);
+            float psi = loopWave * t + 2.1 * k;
+            float3 loop = G.z * R * (cos(psi) * radial + sin(psi) * round);
+            slope = float3(1.0, 0.0, 0.0) + G.x * R * coilWave * float3(0.0, -sin(phi), cos(phi))
+                + r * twist * round
+                + G.z * R * (loopWave + twist) * (cos(psi) * round - sin(psi) * radial);
+            return float3(t, 0.0, 0.0) + axis + r * radial + loop;
+        }
+
         // The point of shape `kind`'s guide nearest `q`, in the shape's frame, and the guide's
         // direction there: a helix's strands, a galaxy's arms, a sphere's surface (its
         // direction round the axis), a torus's core ring.
@@ -307,6 +330,10 @@ enum FlockOrganicShaders {
                 tangent = float3(1.0, 0.0, 0.0);
                 float first = 0.32 * R * (1.0 + 0.2 * sin(0.7));
                 float firstGirth = 0.5 + fract(0.3);
+                // The coil family (ADR 0335): the strands wound round a coil and looped round
+                // themselves, from the showing's draw; with neither, the old helix.
+                float4 G = u.organicG;
+                bool coiled = G.x > 0.0 || G.z > 0.0;
                 for (int k = 0; k < count; k++) {
                     float angle = shapeTau * float(k) / S + base;
                     float r = 0.32 * R * (1.0 + 0.2 * sin(2.3 * float(k) + 0.7));
@@ -316,12 +343,21 @@ enum FlockOrganicShaders {
                         thick = mix(firstGirth, thick, saturate(fraction));
                     }
                     float3 at = float3(x, r * cos(angle), r * sin(angle));
+                    float3 slope = float3(1.0, -r * sin(angle) * twist, r * cos(angle) * twist);
+                    if (coiled) {
+                        float start = shapeTau * float(k) / S + P.x;
+                        at = organicCoilAt(x, start, r, float(k), twist, R, G, slope);
+                        // One Gauss-Newton step along the strand, at most 0.3 of a radius.
+                        float t = x - clamp(dot(at - q, slope) / max(dot(slope, slope), 1e-6),
+                                            -0.3 * R, 0.3 * R);
+                        t = clamp(t, -1.1 * R, 1.1 * R);
+                        at = organicCoilAt(t, start, r, float(k), twist, R, G, slope);
+                    }
                     float d = distance(q, at);
                     if (d < best) {
                         best = d;
                         guide = at;
-                        tangent = normalize(float3(1.0, -r * sin(angle) * twist,
-                                                   r * cos(angle) * twist));
+                        tangent = normalize(slope);
                         girth = thick;
                     }
                 }
@@ -449,6 +485,13 @@ enum FlockOrganicShaders {
             float along = dot(v, tangent);
             force += tangent * (carry - along) * strength * 0.1 * inFlesh;
             force += cross(tangent, n) * strength * organicSwirl * d * inFlesh;
+            // A coiled helix's beads (ADR 0335): a wave along its length that gathers the flock
+            // at its nodes, which travel with the cover, by the showing's clumping.
+            if (u.organicF.w > 0.0 && (steerOneField ? steerFieldKind : kind) == 1u) {
+                float wave = organicBeads * shapeTau / (2.2 * R);
+                float phase = wave * local.x - 2.0 * D.y;
+                force -= tangent * strength * inFlesh * u.organicF.w * sin(phase) / wave;
+            }
             // Held, a particle is slowed toward the field's own motion, so it streams with the
             // form rather than streaking across it.
             force -= (v - tangent * along) * organicDrag * max(inFlesh, 0.5 * inWide);

@@ -71,6 +71,42 @@ import simd
         #expect(apart > 1e-3, "the flock moved \(apart)")
     }
 
+    /// The coil family (ADR 0335) reaches the steer kernel through the treatment's frame, the
+    /// Shape Proportions lever and the uniforms: the helix's coil radius, loop radius and
+    /// clumping are the lever times the showing's (within 1e-6), its turns and loops kept, all
+    /// three 0 at the lever's 0; and the coil alone and the beads alone each move the flock.
+    /// Fails if the uniforms drop the lever, or the helix's guide ignores the coil or the field
+    /// the beads.
+    @Test func aCoilsDrawReachesTheKernel() throws {
+        let made = try [0, 0.37, 1].map { lever in
+            try FlockShapeTests.live(.helix, frames: 120, particles: 4_096, organic: true) {
+                $0.tuning[.shapeProportions] = lever
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        let (coil, beads) = (steps[2].organicG, steps[2].organicF.w)
+        #expect(coil.x > 0.1 && coil.w >= 3, "the coil shown \(coil)")
+        #expect(abs(steps[1].organicG.x - 0.37 * coil.x) <= 1e-6)
+        #expect(abs(steps[1].organicG.z - 0.37 * coil.z) <= 1e-6)
+        #expect(abs(steps[1].organicF.w - 0.37 * beads) <= 1e-6)
+        #expect(steps[0].organicG.x == 0 && steps[0].organicG.z == 0)
+        #expect(steps[0].organicF.w == 0)
+        #expect(steps[0].organicG.y == coil.y && steps[0].organicG.w == coil.w)
+        // The coil alone and the beads alone each move the flock, the other held off in the
+        // steer pass's uniforms.
+        let held = try [(true, false), (false, false), (false, true)].map { coiled, beaded in
+            try FlockShapeTests.live(.helix, frames: 120, particles: 4_096, organic: true) {
+                $0.steerUniforms = { u in
+                    if !coiled { (u.organicG.x, u.organicG.z) = (0, 0) }
+                    if !beaded { u.organicF.w = 0 }
+                }
+            }.readPositions()
+        }
+        let wound = Self.farthest(held[0], held[1])
+        let clumped = Self.farthest(held[2], held[1])
+        #expect(wound > 1e-3 && clumped > 1e-3, "the coil moved \(wound), the beads \(clumped)")
+    }
+
     /// The Form and Field lever (ADR 0282) reaches the steer kernel: with the director on, which
     /// can override any tune, the steer pass's uniforms carry the panel's value, and the
     /// kernel moves a field form's flock and a terrain's free particles differently at 0 and
