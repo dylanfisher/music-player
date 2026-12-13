@@ -196,4 +196,31 @@ import simd
         }
         #expect(largest < 0.005, "the parts moved \(largest) in a frame")
     }
+
+    /// The edge swings with the music (ADR 0330): a quiet stretch pushes the edge softer and
+    /// a loud one harder, each eased over seconds, not in a frame; Edge Swing scales the push
+    /// on a showing's softness, and at 0 leaves it to the bit.
+    @Test func theEdgeSwingsWithTheMusic() {
+        var body = FormBody(seed: 3)
+        body.draw()
+        let dt: Float = 1.0 / 60
+        var largestStep: Float = 0
+        var last = body.advance(dt: dt, intensity: 0.1).swing
+        for _ in 0..<(60 * 8) {
+            let swing = body.advance(dt: dt, intensity: 0.1).swing
+            largestStep = max(largestStep, abs(swing - last))
+            last = swing
+        }
+        #expect(last > 0.6, "a quiet stretch pushed the edge \(last)")
+        for _ in 0..<(60 * 16) {
+            let swing = body.advance(dt: dt, intensity: 0.95).swing
+            largestStep = max(largestStep, abs(swing - last))
+            last = swing
+        }
+        #expect(last < -0.6, "a loud stretch pushed the edge \(last)")
+        #expect(largestStep < 0.02, "the push stepped \(largestStep) in a frame")
+        #expect(FormBody.swung(0.3, swing: 1, by: 1) > 0.3)
+        #expect(FormBody.swung(0.3, swing: -1, by: 0.5) < 0.3)
+        #expect(FormBody.swung(0.3, swing: 1, by: 0) == 0.3)
+    }
 }

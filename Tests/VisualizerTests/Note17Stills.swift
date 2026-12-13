@@ -20,6 +20,8 @@ import simd
 /// `VISUALIZER_NOTE17_VIEW` holds every showing's view (`ShapeOrganic.View`'s case name), but
 /// a shot's own. The terrain-bend shots pin the terrain's bend (ADR 0289) at 0, a third, two
 /// thirds and nearly all of its range, from outside, and the last from inside.
+/// `VISUALIZER_NOTE17_TUNE` (comma-separated `name=value`, `Tune`'s raw names) sets panel values
+/// before the first frame, so a value at 0 gives a slice's before.
 /// `VISUALIZER_NOTE17_STRUCTURES` (comma-separated, 0 to 1, or `drawn`) renders each shot once
 /// at each structure held for every showing of a lattice or columns (ADR 0291), and
 /// `sheet-<track>.png` puts those shots' frames together for each track. With
@@ -85,7 +87,7 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera
+        ] + structured + older + proportioned + camera + edges
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
@@ -151,6 +153,20 @@ struct Note17Stills {
         }
     }
 
+    /// The flock's bound with no formation, for its edge (ADR 0330).
+    static let edges = [("calm", calm), ("hard", hard)].map { label, track in
+        Shot(name: "edge-\(label)", formation: .ribbons, track: track, seconds: [12, 30])
+    }
+
+    /// The panel values `VISUALIZER_NOTE17_TUNE` sets.
+    static func tuned() throws -> [(Tune, Double)] {
+        try (environment["VISUALIZER_NOTE17_TUNE"] ?? "").split(separator: ",").map { pair in
+            let parts = pair.split(separator: "=").map(String.init)
+            let tune = try #require(Tune(rawValue: parts[0]), "no value \(parts[0])")
+            return (tune, try #require(Double(parts[1])))
+        }
+    }
+
     /// The structures `VISUALIZER_NOTE17_STRUCTURES` holds, nil for the drawn one; the drawn
     /// one alone without it.
     static let structures: [Float?] =
@@ -213,6 +229,7 @@ struct Note17Stills {
             render.renderer.restingShapes.organic.heldView = view
         }
         render.renderer.restingShapes.organic.terrain.pinned = shot.pin
+        for (tune, value) in try Self.tuned() { render.renderer.tuning[tune] = value }
         render.renderer.formEased.heldStructure = structure
         let frames = Dictionary(
             uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })

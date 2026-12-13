@@ -628,6 +628,10 @@ extension Tune {
                 + "galaxy are: warm toward the light and cool away, dimmer off the middle of the "
                 + "flock, and topping out where they crowd. The director raises it on hard music, "
                 + "where their mixed hues added up to gray. 0 leaves their light as it was."
+        case .edgeSwing:
+            "How far the music moves the edge of the flock from each showing's own softness: "
+                + "softer in a quiet stretch, harder in a loud one. The director gives calm music "
+                + "the most. 0 keeps each showing's edge as it was drawn."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

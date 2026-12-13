@@ -33,6 +33,10 @@ package struct FormBody {
         /// How hard a showing's edge is, one less its drawn `softness`, for the camera floor's
         /// fill on music that isn't calm; 0 with no showing, so the floor keeps the whole ball.
         package var hardness: Float = 0
+        /// How the music pushes the edge from the showing's softness (ADR 0330): 1 for a quiet
+        /// stretch, which softens it, to -1 for a loud one, which hardens it; 0 with no
+        /// director. Edge Swing scales it (`swung`).
+        package var swing: Float = 0
         /// How far apart the flock's parts are, 0 for one bound to 1 for its parts apart
         /// (`centers`), and how many parts, 2 to 3, eased, so the particles move between
         /// parts a few at a time.
@@ -81,6 +85,7 @@ package struct FormBody {
             shown.nearer += (target.nearer - shown.nearer) * showing
             shown.softness += (target.softness - shown.softness) * showing
             shown.hardness += (target.hardness - shown.hardness) * showing
+            shown.swing += (target.swing - shown.swing) * SongCues.share(dt, 1 / Self.rate)
             shown.held += (target.held - shown.held) * SongCues.share(dt, 1 / Self.rate)
             FormBody.ease(&shown, toward: target, by: showing)
             return shown
@@ -110,6 +115,24 @@ package struct FormBody {
     /// The softness the bound takes of a showing's `softness` on music `calm`, 0 to 1.
     package static func softness(_ softness: Float, calm: Float) -> Float {
         softness * (notCalmSoftness + (1 - notCalmSoftness) * min(max(calm, 0), 1))
+    }
+
+    /// The most Edge Swing at 1 moves a showing's softness either way (ADR 0330), and how long
+    /// the music's push on it takes to ease: a stretch, not a beat.
+    static let swingReach: Float = 0.5
+    static let swingSeconds: Float = 2
+
+    /// The music's push on the edge at the director's `intensity`, 0 to 1 within the track:
+    /// softer under the middle, harder over it.
+    static func swing(intensity: Float) -> Float {
+        min(max(1 - 2 * intensity, -1), 1)
+    }
+
+    /// A showing's `softness` moved by the music's `swing` as far as Edge Swing, `by`, 0 to 1,
+    /// lets it; at 0 the softness itself.
+    package static func swung(_ softness: Float, swing: Float, by edgeSwing: Float) -> Float {
+        guard edgeSwing != 0 else { return softness }
+        return min(max(softness + edgeSwing * swingReach * swing, 0), 1)
     }
 
     /// How long a showing's nearness and softness take, so the camera glides to its distance
@@ -243,10 +266,13 @@ package struct FormBody {
         return Self.reach * SIMD2(sin(turn.x), sin(turn.y))
     }
 
-    /// Steps the drift and the eases `dt` and returns the frame.
-    package mutating func advance(dt: Float) -> Frame {
+    /// Steps the drift and the eases `dt`, the music's push on the edge toward the director's
+    /// `intensity`, and returns the frame.
+    package mutating func advance(dt: Float, intensity: Float = 0.5) -> Frame {
         let dt = max(dt, 0)
         seconds += dt
+        shown.swing +=
+            (Self.swing(intensity: intensity) - shown.swing) * SongCues.share(dt, Self.swingSeconds)
         shown.aim = aim(at: seconds)
         let showing = SongCues.share(dt, Self.showingSeconds)
         shown.nearer += (drawn.nearer - shown.nearer) * showing

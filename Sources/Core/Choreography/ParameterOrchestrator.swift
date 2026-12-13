@@ -53,6 +53,8 @@ struct ParameterOrchestrator {
         var formationLight: Float = 0
         var snareTwistPush: Float = 0
         var snareSpeedAllowance: Float = 0
+        // The edge's swing with the music (ADR 0330).
+        var edgeSwing: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -138,6 +140,7 @@ struct ParameterOrchestrator {
                 case .formationLight: formationLight
                 case .snareTwistPush: snareTwistPush
                 case .snareSpeedAllowance: snareSpeedAllowance
+                case .edgeSwing: edgeSwing
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -217,6 +220,7 @@ struct ParameterOrchestrator {
                 case .formationLight: formationLight = newValue
                 case .snareTwistPush: snareTwistPush = newValue
                 case .snareSpeedAllowance: snareSpeedAllowance = newValue
+                case .edgeSwing: edgeSwing = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -651,6 +655,11 @@ struct ParameterOrchestrator {
         // calmest music. Only the calm path rolls.
         Spec(
             tune: .cameraRollCeiling, calmFactor: 0.6...1, hardFactor: 1...1.2, wanderSeconds: 170),
+        // The edge's swing with the music (ADR 0330), last for the same reason: whole on calm
+        // music, whose soft edges the owner likes, and less on hard music, whose bound takes
+        // little of its softness anyway.
+        Spec(
+            tune: .edgeSwing, calmFactor: 1...1.25, hardFactor: 0.6...1, wanderSeconds: 140),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

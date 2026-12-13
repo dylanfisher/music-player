@@ -162,6 +162,32 @@ import simd
         #expect(try on.readLights() != off.readLights())
     }
 
+    /// The Edge Swing (ADR 0330) reaches the bound's softness through the director, the
+    /// renderer's follow and the calm share: on hard music the kernel's `body.x` is the
+    /// showing's softness moved by the music's push as far as the directed value, and with
+    /// the panel's value at 0 it is the drawn softness to the bit.
+    @Test func theEdgeSwingReachesTheBound() throws {
+        let on = try Self.heard(.lattice, music: "hard", frames: 240) { _ in }
+        let off = try Self.heard(.lattice, music: "hard", frames: 240) {
+            $0.tuning[.edgeSwing] = 0
+        }
+        let directed = DirectedTuning(base: on.tuning, direction: on.direction)
+            .float(.edgeSwing)
+        let calm = try #require(on.direction).ambience.calm
+        let shown = on.body.shown
+        #expect(directed > 0)
+        #expect(abs(shown.swing) > 0.05, "the music pushed the edge \(shown.swing)")
+        #expect(
+            try #require(on.lastStep).body.x
+                == FormBody.softness(
+                    FormBody.swung(shown.softness, swing: shown.swing, by: directed), calm: calm))
+        #expect(
+            try #require(off.lastStep).body.x
+                == FormBody.softness(
+                    off.body.shown.softness, calm: try #require(off.direction).ambience.calm))
+        #expect(try #require(on.lastStep).body.x != off.lastStep?.body.x)
+    }
+
     /// A showing's structure (ADR 0291) reaches the steer kernel past the director's calm
     /// give, and tightens the lattice's lines. With the director on, over calm music, a
     /// structure held at 1 sends the lattice the ambience's structured pull, its give taken
