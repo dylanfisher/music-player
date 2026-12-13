@@ -13,7 +13,7 @@ where it was drawn, whatever the music does, and no panel value moves it, agains
 
 ## Decision
 
-**Edge Swing** (Look, 0 to 1, default 0.8; ADR 0267 row): the music moves the edge about the
+**Edge Swing** (Look, 0 to 1, default 0 since the amendment below; ADR 0267 row): the music moves the edge about the
 showing's drawn softness. `FormBody` eases a push from the director's intensity, which runs 0
 to 1 within the track, over 2 s: `1 - 2 × intensity`, so a quiet stretch pushes the edge softer
 (up to +1) and a loud one harder (down to -1). The renderer's follow eases it over a second
@@ -45,3 +45,13 @@ bit.
   takes 0.4 of any softness, so the swing does not read on a still. It is a slow change, for a
   quiet stretch against a loud one, and would show over a whole track.
 - The swing adds no GPU work: it moves an existing uniform.
+
+## Amendment, 2026-12-13: default 0
+
+At 0.8 the swing softened every calm look's edge all the time: the push is absolute, and on a
+steady calm track the director's intensity sits low, so the push stays near +1. That thinned the
+cells look's clumps against the shells' (`CellsClumpTests`, medians on the primary Mac cells
+0.2675 and shells 0.1568 without the swing, 0.2378 and 0.1867 with it; on mbp2021 0.2256 and
+0.1988, under the test's ratio of 1.25), and the stills showed the swing barely. Its default is
+now 0, so the director's factors multiply 0; the lever, its panel row, help and orchestrator
+spec stay. A swing measured against the music's own level is a later slice (the plan, item 11).

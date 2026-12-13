@@ -10,11 +10,18 @@ import Testing
 /// diverges between calm and hard music, and flows through `FlockEvents`.
 @Suite(.largeStack) struct OrchestratorTests {
     static let fps = 60.0
+    /// The panel's values with every orchestrated lever up: Edge Swing's default is 0, which
+    /// gives the director nothing to move (ADR 0330).
+    static let panel: TuningValues = {
+        var base = TuningValues()
+        base[.edgeSwing] = 0.8
+        return base
+    }()
 
     @Test func tenMinuteCalmAndHardRunsMoveAllOrchestratedValuesSmoothly() {
         func run(hard: Bool) -> [Direction] {
             var director = Director(seed: hard ? 7 : 3)
-            let base = TuningValues()
+            let base = Self.panel
             var shaping = AudioShaping()
             let dt = Float(1 / Self.fps)
             var out: [Direction] = []
@@ -50,7 +57,7 @@ import Testing
 
         let calm = run(hard: false)
         let hard = run(hard: true)
-        let base = TuningValues()
+        let base = Self.panel
         // Both runs start right from the panel's values and move every orchestrated parameter.
         for spec in ParameterOrchestrator.specs {
             let span = Float(spec.tune.range.upperBound - spec.tune.range.lowerBound)

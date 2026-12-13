@@ -1354,6 +1354,17 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
       hard) times half that push to the drawn softness before the calm share is taken. At 0
       `u.body.x` is the old softness to the bit. Tests: the push follows the intensity (logic),
       and the directed value reaches `u.body.x` through the director and the follow (wiring).
+      Result (ADR 0330): built, and its default is now 0, with the lever, its panel row and
+      its orchestrator spec kept. At 0.8 it softened every calm look's edge all the time, since
+      the push is absolute and a steady calm track's intensity sits low, which thinned the
+      cells' clumps: `CellsClumpTests` medians on this Mac were cells 0.2675 and shells 0.1568
+      at 69908f22 and 0.2378 and 0.1867 with the swing (mbp2021: 0.2256 and 0.1988, under the
+      1.25 ratio). The stills showed the swing barely (`.build/item11-12/edge-after/`).
+      - **Follow-up, a swing measured against the music's own level:** the push taken from
+        the intensity against its level over 30 s, with a dead band, so music that holds its
+        level leaves the edge alone. Tried in
+        `.build/item11-12/edge-relative-swing.patch`: cells 0.2721 and shells 0.1980, not yet
+        the old figures, since the director's intensity drifts on steady features too.
    2. **Place off centre for a form framed from outside:** a field form seen from its oblique
       or crossing view takes the aim's drift as the ball does, by Form Drift (Look, 0 to 1);
       inside and among views stay unaimed. At 0 the projection is the old one.

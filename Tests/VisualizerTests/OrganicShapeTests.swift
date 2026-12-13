@@ -169,7 +169,9 @@ import simd
     /// showing's softness moved by the music's push as far as the directed value, and with
     /// the panel's value at 0 it is the drawn softness to the bit.
     @Test func theEdgeSwingReachesTheBound() throws {
-        let on = try Self.heard(.lattice, music: "hard", frames: 240) { _ in }
+        let on = try Self.heard(.lattice, music: "hard", frames: 240) {
+            $0.tuning[.edgeSwing] = 0.8
+        }
         let off = try Self.heard(.lattice, music: "hard", frames: 240) {
             $0.tuning[.edgeSwing] = 0
         }
