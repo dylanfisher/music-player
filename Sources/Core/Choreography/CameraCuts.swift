@@ -84,6 +84,8 @@ package struct CameraCuts {
         case nudgeAndFlip
         /// Clean jump on beat 1 of every 4-beat bar.
         case everyFourBeats
+        /// A jump on beat 1 and an arrival from beat 3 that lands on the next bar's jump.
+        case jumpEase
     }
 
     /// An active beat-locked jump sequence.
@@ -365,7 +367,7 @@ package struct CameraCuts {
         let lengthIndex = min(
             Int(random.next() * Float(Self.sequenceLengths.count)),
             Self.sequenceLengths.count - 1)
-        let pattern: Pattern = random.next() < 0.55 ? .nudgeAndFlip : .everyFourBeats
+        let pattern = CameraPattern.drawn(random.next())
         let sign: Float = random.next() < 0.5 ? 1 : -1
         let nudgeAngle =
             Self.nudgeAngleRange.lowerBound
@@ -379,23 +381,33 @@ package struct CameraCuts {
             sign: sign, nudgeAngle: nudgeAngle, nudgeElevation: nudgeElevation)
     }
 
+    /// The step of the sequence's pattern (`CameraPattern`) on its beat.
     private mutating func applySequenceBeat(_ sequence: Sequence, moment: Moment) {
-        let beatInBar = sequence.beatIndex % 4
+        let row = CameraPattern.row(sequence.pattern)
+        let step = row.step(sequence.beatIndex)
         let views = moment.formation.shotViews
-        if !views.isEmpty {
-            // A shape shows: the bar's first jump and the flip land on its views, the nudges
-            // between are jump cuts from there, which the pattern asks for.
-            guard sequence.pattern == .nudgeAndFlip || beatInBar == 0 else { return }
-            let nudge = sequence.pattern == .nudgeAndFlip && (1...2).contains(beatInBar)
-            let flip = sequence.pattern == .nudgeAndFlip && beatInBar == 3
-            cut(to: views, moment: moment, jumpCut: nudge, turning: flip ? Self.flipTurn : 0)
+        if step == .ease {
+            startRotation(
+                views, moment: moment, beats: Float(row.beatsToNext(after: sequence.beatIndex)))
             return
         }
-        switch sequence.pattern {
-        case .nudgeAndFlip:
+        if !views.isEmpty {
+            // A shape shows: the steps land on its views, a nudge is a jump cut from there,
+            // which the pattern asks for.
+            guard step != .rest else { return }
+            cut(
+                to: views, moment: moment, jumpCut: step == .nudge,
+                turning: step == .flip ? Self.flipTurn : 0)
+            return
+        }
+        switch step {
+        case .rest, .ease:
+            return
+        case .lead, .nudge, .flip:
             frame.cut = true
             sinceCut = 0
-            if beatInBar < 3 {
+            tween = nil
+            if step != .flip {
                 frame.angle = Self.wrapAngle(frame.angle + sequence.sign * sequence.nudgeAngle)
                 frame.elevation = Self.wrapAngle(
                     frame.elevation + sequence.sign * sequence.nudgeElevation)
@@ -409,10 +421,10 @@ package struct CameraCuts {
                     Self.distances.lowerBound
                     + (Self.distances.upperBound - Self.distances.lowerBound) * random.next()
             }
-        case .everyFourBeats:
-            guard beatInBar == 0 else { return }
+        case .jump:
             frame.cut = true
             sinceCut = 0
+            tween = nil
             let turn = (1 + random.next()) / 3 * 2 * .pi
             frame.angle = Self.wrapAngle(frame.angle + (random.next() < 0.5 ? turn : -turn))
             frame.elevation = (random.next() * 2 - 1) * Self.maxElevation
@@ -429,6 +441,7 @@ package struct CameraCuts {
     ) {
         let drawn = drawShot(views, moment: moment, jumpCut: jumpCut, turning: turning)
         (frame.angle, frame.elevation) = Self.angles(drawn, axis: moment.axis)
+        tween = nil
         frame.cut = true
         sinceCut = 0
         cutDistance = drawn.distance

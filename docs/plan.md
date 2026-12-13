@@ -1470,6 +1470,15 @@ Next:
       closes from 0.838 to 0.730, and lets go to 0.814 by 194 s; the stills
       (`sheet-push.png`) show the helix nearer over 184 to 192 s, the drop's look at 193 to
       195 s unchanged.
+    - **Result, 99v2c, first part** (ADR 0319): `CameraPattern`, the sequences' patterns as
+      rows of steps a beat with their odds; the two old ones reproduce their frames
+      (`CameraCutsTests` unchanged), and a jump-and-ease row is new. `CameraPatternTests`: the
+      table draws each row by its odds (mutation: the row left out); jump and ease jumps on
+      each bar's first beat and eases the two beats to the next, with views and without
+      (mutations: the ease a rest; the ease a beat long). Waiting: the audition keys (an
+      AGENTS.md clause), the riff row (99v-b's confidence), the backbeat (a sure downbeat's
+      parity), the build row (an anchor to the drop); creep, stutter and the fill need no
+      one and are next.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the
