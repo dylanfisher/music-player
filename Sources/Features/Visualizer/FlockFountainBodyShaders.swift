@@ -23,11 +23,13 @@ enum FlockFountainBodyShaders {
 
         // ADR 0283's flow with the body, and what the body adds: how far the particle is
         // covered by the structure, for its light and its separation, which `near` no longer
-        // says once the entrainment widens it; and the rate a free particle eases to the flow
-        // at, by `near`.
+        // says once the entrainment widens it; the cover under the organic treatment, the
+        // light's nearness widened as `near` is, or the cell's lit ring; and the rate a free
+        // particle eases to the flow at, by `near`.
         struct FountainBodyFlow {
             FountainFlow flow;
             float cover;
+            float litCover;
             float rate;
         };
 
@@ -66,6 +68,8 @@ enum FlockFountainBodyShaders {
             bodied.flow.near = max(1.0 / (1.0 + wide * wide), e * envelope);
             float ring = saturate(e) * exp(-2.0 * s * s) * envelope;
             bodied.cover = max(bodied.cover, ring);
+            float wideLit = wide * fountainReach / fountainLitReach;
+            bodied.litCover = max(1.0 / (1.0 + wideLit * wideLit), ring);
             bodied.rate = fountainFreeRate + fountainEntrainRate * e;
             bodied.flow.out = normalize(mix(bodied.flow.out,
                                             float3(side * toward.x, toward.y * out), ring)
@@ -193,6 +197,7 @@ enum FlockFountainBodyShaders {
             bodied.flow.knot = hit * bump * inChannel;
             bodied.flow.top = R * 1.3 * max(speed * burst, 0.6);
             bodied.cover = bodied.flow.near;
+            bodied.litCover = bodied.flow.lit;
             bodied.rate = fountainFreeRate;
             fountainEntrain(bodied, q, R, reach, speed, side, out, d, e, t, inJet, core, sum);
             bodied.flow.velocity.yz += slope * bodied.flow.velocity.x;
@@ -225,7 +230,11 @@ enum FlockFountainBodyShaders {
             float dark = mix(0.04, 1.0, saturate(5.0 * u.organicA.x));
             float lit = dark + flow.lit + 0.8 * flow.jet + 3.0 * flow.knot;
             hold.light *= mix(1.0, lit, share);
-            hold.organic = max(hold.organic, share * bodied.cover);
+            // Under the treatment the cover eases to the light's nearness, as
+            // `fountainAround`'s does, or the flock the cell gathers round the jet is lit as a
+            // haze (ADR 0287).
+            float cover = mix(bodied.cover, bodied.litCover, saturate(5.0 * u.organicA.x));
+            hold.organic = max(hold.organic, share * cover);
             hold.bound = max(hold.bound, share * (held ? 1.0 : bodied.cover));
             hold.normal = normalize(mix(hold.normal, frame * flow.out, share) + 1e-4);
             return hold;
