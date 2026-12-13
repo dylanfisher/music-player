@@ -117,6 +117,23 @@ import Testing
         }
     }
 
+    /// The score is a value of its map, reading and seed (ADR 0313): laid twice from one seed it
+    /// is the same score; from another, every section draws its look from another stream,
+    /// while its times, roots and events stay the map's. Fails if `Score.stream(seed:start:)`
+    /// leaves the seed out (the streams alike), or draws its key from
+    /// `SystemRandomNumberGenerator` (two scores of one seed differ).
+    @Test func aScoreIsLaidTheSameFromTheSameSeed() {
+        let map = Self.fakeThenReal(read: true, split: true)
+        let reading = TrackReading(map: map, families: [.house])
+        let laid = Score.lay(map: map, reading: reading, seed: 7)
+        #expect(laid == Score.lay(map: map, reading: reading, seed: 7))
+        let other = Score.lay(map: map, reading: reading, seed: 8)
+        #expect(zip(laid.streams, other.streams).allSatisfy { $0 != $1 })
+        #expect(laid.starts == other.starts && laid.looks == other.looks)
+        #expect(laid.roots == other.roots && laid.events == other.events)
+        #expect(laid.looks != nil && laid.events.count == 1 && laid.fakes.count == 1)
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).

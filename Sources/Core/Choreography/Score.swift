@@ -1,0 +1,93 @@
+import Analysis
+import Foundation
+
+/// The score (99v0e, ADR 0313): the whole track laid out before it plays, from its map, what
+/// kind of music it is and the track's seed. Where each section starts and changes its look,
+/// the stream its look is drawn from, the earlier section it returns to, and the events
+/// planned and the fakes that fire nothing. Laid once per map, a value: the same map, reading
+/// and seed lay the same score, on any machine and whatever was played or sought before. A
+/// section's look itself is drawn from its stream at its look time, since it reads the look
+/// on screen then (the formation it avoids, the free flock's band, the cast).
+struct Score: Equatable {
+    /// Each section's beat-aligned start: its first beat on or after its start, never early.
+    let starts: [Double]
+    /// Where each section's look changes on sure bars (`SongPlan.looks(at:deep:)`); nil where
+    /// the deep map's bars aren't sure, and a look changes where a section is entered.
+    let looks: [Double]?
+    /// Each section's root, the earlier section whose look it brings back
+    /// (`SongPlan.roots(of:at:deep:)`).
+    let roots: [Int?]
+    /// The seed of each section's stream: the track's and the section's start alone (ADR 0312).
+    let streams: [UInt32]
+    /// The planned events, in order, and the drops the deep map reads as fakes.
+    let events: [SongPlan.Event]
+    let fakes: [SongPlan.Event]
+
+    /// The salt of a section's stream (ADR 0312).
+    static let sectionSalt: UInt32 = 0x0312_5EC7
+
+    /// The seed of the stream of the section starting at `start`, of a track seeded `seed`.
+    static func stream(seed: UInt32, start: Double) -> UInt32 {
+        let key = UInt32(truncatingIfNeeded: Int((start * 1000).rounded())) &* 0x9E37_79B9
+        return seed ^ sectionSalt ^ key
+    }
+
+    /// The score of `map`, read as `reading`, for a track seeded `seed`.
+    static func lay(map: SongMap, reading: TrackReading, seed: UInt32) -> Score {
+        let sections = map.sections
+        let grid = map.beats
+        let starts = sections.indices.map { index in
+            index == 0
+                ? sections[index].startSeconds
+                : SongPlan.beatOnOrAfter(sections[index].startSeconds, in: grid)
+        }
+        let looks = SongPlan.Phrases(map.deep?.bars).map { _ in
+            SongPlan.looks(at: starts, deep: map.deep)
+        }
+        let (events, fakes) = Self.events(of: map)
+        let roots = SongPlan.roots(of: sections, at: looks ?? starts, deep: map.deep)
+        return Score(
+            starts: starts, looks: looks, roots: roots,
+            streams: sections.map { stream(seed: seed, start: $0.startSeconds) },
+            events: events, fakes: fakes)
+    }
+
+    /// The events of `map`: its drops by rank, or a track's largest rises where it has no drop
+    /// the deep map doesn't read as a fake; and apart, the fakes, sure from `leastFake`.
+    static func events(of map: SongMap) -> (events: [SongPlan.Event], fakes: [SongPlan.Event]) {
+        typealias Event = SongPlan.Event
+        let sections = map.sections
+        let readings = map.deep?.drops ?? []
+        func reading(_ index: Int) -> DeepMap.DropReading? {
+            readings.first { $0.section == index }
+        }
+        func isFake(_ index: Int) -> Bool {
+            sections[index].dropRank != nil && (reading(index)?.fake ?? 0) >= SongPlan.leastFake
+        }
+        // A track whose drops are all fakes swells as one with none does.
+        let hasDrops = sections.indices.contains { sections[$0].dropRank != nil && !isFake($0) }
+        let planned = sections.indices.compactMap { index -> Event? in
+            let section = sections[index]
+            let at = SongPlan.beatOnOrAfter(section.startSeconds, in: map.beats)
+            if let rank = section.dropRank {
+                let stop = SongPlan.stop(at: at, in: map.deep)
+                // A real drop after a fake builds up from what came before the fake: the track
+                // pulled back into it.
+                let before = (0..<index).last { !isFake($0) }.map { sections[$0] }
+                let buildUp = SongPlan.BuildUp(before: before, drop: section, stop: stop)
+                return Event(
+                    kind: .drop(rank: rank), seconds: SongPlan.dropSeconds(of: section, map: map),
+                    section: index, size: rank == 1 ? 1 : SongPlan.lesserSize, buildUp: buildUp,
+                    takesOver: SongPlan.takesOver(after: buildUp, drop: section, deep: map.deep),
+                    restTimed: stop != nil, reading: reading(index))
+            }
+            if !hasDrops, let rank = section.arrivalRank, rank <= SongPlan.swellRanks {
+                return Event(
+                    kind: .arrival(rank: rank), seconds: at,
+                    section: index, size: rank == 1 ? 1 : SongPlan.lesserSize)
+            }
+            return nil
+        }
+        return (planned.filter { !isFake($0.section) }, planned.filter { isFake($0.section) })
+    }
+}

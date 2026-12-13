@@ -1329,6 +1329,15 @@ Next:
     tension cues, the ending from `fadeStart` and `lastChord`, the lead per section (waits on
     99v0c and `LeadVoice`), a seek easing to the sought section's planned look, `Score.lay` as a
     value with a same-seed test, and the corpus sheet's score beside the marks.
+
+    Implementation plan (G, the rest, 2026-12-13), a commit a part, in this order: 1.
+    `Score.lay`, the section times, looks' streams, roots, events and fakes laid as one value
+    from the map, the reading and the seed (ADR 0313); 2. a role per section, its place in the
+    arc and its part in the kind's row (ADR 0313); 3. the gesture budget by rank and surprise
+    (ADR 0314); 4. a build prepared from its riser, roll or filter sweep (ADR 0314); 5. the
+    ending from `fadeStart` and `lastChord`, the wind-down eased (ADR 0340); 6. a seek easing
+    to the sought section's look once the position settles (ADR 0340). Left: the lead voice per
+    section (waits on `LeadVoice`) and the corpus sheet's score beside the marks.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

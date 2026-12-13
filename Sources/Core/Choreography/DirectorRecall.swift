@@ -21,16 +21,11 @@ struct LookRecall {
 }
 
 extension Director {
-    /// The salt of a section's stream (ADR 0312).
-    static let sectionSalt: UInt32 = 0x0312_5EC7
-
-    /// The stream section `index`'s look is drawn from (99v0e, ADR 0312): the track's seed and
-    /// the section's start alone, so no other draw before it, no seek and no plan made again
-    /// changes what it draws.
+    /// The stream section `index`'s look is drawn from (99v0e, ADR 0312), as the score laid
+    /// it: the track's seed and the section's start alone, so no other draw before it, no seek
+    /// and no plan made again changes what it draws.
     func sectionStream(_ index: Int) -> SeededRandom {
-        let start = plan.map { $0.map.sections[index].startSeconds } ?? 0
-        let key = UInt32(truncatingIfNeeded: Int((start * 1000).rounded())) &* 0x9E37_79B9
-        return SeededRandom(seed: trackSeed ^ Self.sectionSalt ^ key)
+        SeededRandom(seed: plan?.score.streams[index] ?? Score.stream(seed: trackSeed, start: 0))
     }
 
     /// Changes the look at section `index`'s look time over `seconds`, from the section's own

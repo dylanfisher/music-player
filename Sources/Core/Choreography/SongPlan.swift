@@ -89,11 +89,13 @@ package struct SongPlan {
     static let fadeShare: Float = 0.5
 
     package let map: SongMap
-    package let events: [Event]
+    /// The whole track laid out from the map, the reading and the track's seed (ADR 0313).
+    let score: Score
+    package var events: [Event] { score.events }
     /// The drops the deep map reads as fakes, sure from `leastFake`, which fire nothing of a
     /// drop's (99v-a): not in `events`, so nothing prepares for them, gathers into them or
     /// counts them as the next drop.
-    let fakes: [Event]
+    var fakes: [Event] { score.fakes }
     /// The section the strongest material is held for: the largest drop's, or the largest
     /// arrival's.
     let topSection: Int?
@@ -109,11 +111,11 @@ package struct SongPlan {
     package let phrases: Phrases?
     /// Where each section's look changes on sure bars: its start, or the deep map's change
     /// of letter within `snapSeconds` of it, which is the bar the change falls in.
-    let sectionLooks: [Double]?
+    var sectionLooks: [Double]? { score.looks }
     /// Each section's root, the earlier section whose look it brings back (`roots(of:at:deep:)`).
-    let roots: [Int?]
+    var roots: [Int?] { score.roots }
     /// Each section's beat-aligned start (first beat on or after `startSeconds`, never early).
-    private let sectionStarts: [Double]
+    private var sectionStarts: [Double] { score.starts }
     /// Added to the grid's beat index, so the largest event's beat starts a phrase.
     private let beatOffset: Int
     private let phraseBeats: Int
@@ -156,54 +158,20 @@ package struct SongPlan {
     /// first part, it goes on from where that one played: the beat count keeps its offset, so
     /// nothing counted in beats jumps; a phrase or event begins where the position next
     /// crosses one, none fires for a time already passed, and an event that fired at its old
-    /// time doesn't fire again at its new one.
-    init(map: SongMap, families: [GenreFamily], phraseBeats: Int, following old: SongPlan? = nil) {
+    /// time doesn't fire again at its new one. `seed` is the track's, which the score's
+    /// sections draw their looks from.
+    init(
+        map: SongMap, families: [GenreFamily], phraseBeats: Int, seed: UInt32 = 1,
+        following old: SongPlan? = nil
+    ) {
         self.phraseBeats = phraseBeats
         self.map = map
         phrases = Phrases(map.deep?.bars)
         let sections = map.sections
         let grid = map.beats
-        let aligned = sections.indices.map { index in
-            index == 0
-                ? sections[index].startSeconds
-                : Self.beatOnOrAfter(sections[index].startSeconds, in: grid)
-        }
-        sectionStarts = aligned
-        sectionLooks = phrases.map { _ in Self.looks(at: aligned, deep: map.deep) }
-        roots = Self.roots(of: sections, at: sectionLooks ?? aligned, deep: map.deep)
-        let readings = map.deep?.drops ?? []
-        func reading(_ index: Int) -> DeepMap.DropReading? {
-            readings.first { $0.section == index }
-        }
-        func isFake(_ index: Int) -> Bool {
-            sections[index].dropRank != nil && (reading(index)?.fake ?? 0) >= Self.leastFake
-        }
-        // A track whose drops are all fakes swells as one with none does.
-        let hasDrops = sections.indices.contains { sections[$0].dropRank != nil && !isFake($0) }
-        let planned = sections.indices.compactMap { index -> Event? in
-            let section = sections[index]
-            let at = Self.beatOnOrAfter(section.startSeconds, in: grid)
-            if let rank = section.dropRank {
-                let stop = Self.stop(at: at, in: map.deep)
-                // A real drop after a fake builds up from what came before the fake: the track
-                // pulled back into it.
-                let before = (0..<index).last { !isFake($0) }.map { sections[$0] }
-                let buildUp = BuildUp(before: before, drop: section, stop: stop)
-                return Event(
-                    kind: .drop(rank: rank), seconds: Self.dropSeconds(of: section, map: map),
-                    section: index, size: rank == 1 ? 1 : Self.lesserSize, buildUp: buildUp,
-                    takesOver: Self.takesOver(after: buildUp, drop: section, deep: map.deep),
-                    restTimed: stop != nil, reading: reading(index))
-            }
-            if !hasDrops, let rank = section.arrivalRank, rank <= Self.swellRanks {
-                return Event(
-                    kind: .arrival(rank: rank), seconds: at,
-                    section: index, size: rank == 1 ? 1 : Self.lesserSize)
-            }
-            return nil
-        }
-        events = planned.filter { !isFake($0.section) }
-        fakes = planned.filter { isFake($0.section) }
+        reading = TrackReading(map: map, families: families)
+        score = Score.lay(map: map, reading: reading, seed: seed)
+        let events = score.events
         let top = events.first { $0.size == 1 }
         topSection = top?.section
         if let old {
@@ -233,9 +201,8 @@ package struct SongPlan {
         } else {
             fadesOut = false
         }
-        self.reading = TrackReading(map: map, families: families)
         dropLed =
-            families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || self.reading.dropLed
+            families.contains { $0.prior.drops >= GenreFamily.dropLedPrior } || reading.dropLed
         range = map.mixRange
         let character = map.character
         traits = TrackCharacter.Traits(

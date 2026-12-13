@@ -276,7 +276,7 @@ package struct Director {
     package mutating func useMap(_ map: SongMap) {
         let made = SongPlan(
             map: map, families: character.families, phraseBeats: tunedPhraseBeats,
-            following: plan)
+            seed: trackSeed, following: plan)
         let news = plan == nil ? "map: " : plan?.map.deep == nil ? "deep map: " : "names: "
         note(news + made.summary)
         note("reading: " + made.reading.summary)
