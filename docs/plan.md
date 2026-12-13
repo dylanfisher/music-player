@@ -1215,6 +1215,56 @@ Next:
     gate), 99v0d (reading by kind), 99v0e (the score).
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
+    - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The
+      parts in order; each slice is logic with a test per behaviour and a named mutation, except
+      where it changes the look, which takes one round of `Note17Stills` into `.build/item15/`
+      with a before sheet and one wiring test. Sway (rule 17 removed it) and `FormBody.aim`, a
+      shift after the projection, stay outside the rig; the depth cue's range and the eye's
+      distance come from it.
+      1. **99v2a.1, the rig.** `CameraRig` (`Choreography/CameraRig.swift`) owns the orbit's
+         angle and elevation, the overhead way and the flow turn the renderer kept, and makes the
+         pose from them and its inputs: the move frame (`CameraCuts.Frame`), the look's distance,
+         the framing (ADR 0256) and the field forms' distance (ADR 0287), the floor (a
+         `CameraFloor` value the renderer feeds from the GPU), the body's aim, the compression's
+         aim and the beat's punch on the field of view. The renderer makes one call. Test: a
+         copy of the old inline sum against the rig over a grid of inputs, matrices equal.
+      2. **99v2a.2, the pose's new values.** A look-at point, a roll and a lens hold (the
+         distance moves and the field of view follows, so the subject keeps its size), each 0
+         by default; `FlockCamera` gains `target` and `roll` and is bit for bit today's at 0.
+         The rig emits the eye's distance from the center and the depth cue's range, which
+         `view.zw` and the floor's light read. Tests: zeros are the old matrix; each value acts;
+         the depth range follows the eye.
+      3. **99v2a.3, one view, no fights.** A director-side run through the rig: every frame
+         that isn't a cut moves the eye, the aim and the field of view by less than a bound,
+         across shot changes, a track change and a seek; the same seed gives the same poses.
+      4. **99v2b.1, shots.** `CameraShot`: a subject (the formation; the focus figure and the
+         lead orb when 99u2's figure reaches the camera), a size (far, full, close, inside) and
+         an angle about the formation's axis, from the shape's `Formation.views` while one
+         shows (rule 16). The next shot differs by 30° or a size unless a jump cut is asked.
+      5. **99v2b.2, moves.** `CameraMove`: jump, whip, arrival, rotation, stutter, push, pull,
+         roll, pass through, hold and drift as rows of curve, length and trails. Eased moves
+         run a minimum-jerk curve that starts at the speed the last one left (rule 4). Tests:
+         no jump in speed along a chain; a jump clears the trails, an ease and a stutter don't;
+         a whip does most of its turn in its first eighth.
+      6. **99v2b.3, timing.** A move is scheduled on the beat the clock expects: a jump on the
+         frame that contains the beat (`timeToBeat <= dt`), an arrival ends on it, at 60 and
+         120 frames a second.
+      7. **99v2b.4, wired.** `CameraCuts`' jumps land on shots, so a shape's jumps land on its
+         views and keep the 30° rule; its tweens run the moves' curve. Ceilings on the turn's
+         and roll's speed over a bar as directed values (Tune, TuneHelp, panel, ADR 0267 rows).
+         Stills and a wiring test. The look's `inside`, `push` and `above` weights become shots
+         here or in 99v2d.
+      8. **99v2c, patterns as data** (after 99v2b): steps of move, length and size over a
+         phrase with a form over bars; the two patterns that exist as rows with their frames
+         kept; the build, the backbeat (a sure downbeat only), the riff (once 99v-b's driver
+         reports a confidence); counts fold by powers of two; the audition keys `k` and `x` and
+         a marks file, which needs an AGENTS.md clause from the owner.
+      9. **99v2d, medium and calm:** `CameraTier` from `LookDirector.calmLooks` and `hardCuts`
+         per section with hysteresis; medium gets rotations and arrivals, jumps only at a
+         section's start; calm one continuous path of legs 5 to 30 s whose speed carries through
+         the waypoints; the dip to dark only if the owner keeps it.
+      10. **99v2e, the camera's score**, after 99v0e (not built): `CameraPlan` from the score's
+          sections, `moment.cameraMove` slots and returns.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
