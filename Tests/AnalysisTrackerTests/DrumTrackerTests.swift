@@ -59,6 +59,29 @@ import Testing
         #expect(readings.allSatisfy { $0.1.snareConfidence <= DrumTracker.snareTrust })
     }
 
+    /// The picture's generated bar (`HitBar`), 8 s of it: each snare alone on 2 and 4 is heard
+    /// as a snare and never as a kick, though its body and noise reach into the kick's band
+    /// (item 10: 12 of 53 kick waves fired on snares), and each kick is still heard.
+    @Test func aSnareAloneIsNoKick() {
+        let seconds = 8.0
+        let rate = Int(TrackerAudio.rateHz)
+        let samples = (0..<Int(seconds) * rate).map { Float(HitBar.sample($0, rateHz: rate)) }
+        let readings = Self.readings(samples)
+        func heard(_ drum: HitBar.Drum, _ sure: (DrumReading) -> Float) -> Int {
+            HitBar.times(of: drum, after: 1, seconds: seconds).filter { at in
+                readings.contains {
+                    (0...0.04).contains($0.seconds - at) && sure($0.1) >= DrumReading.heard
+                }
+            }.count
+        }
+        let snares = HitBar.times(of: .snare, after: 1, seconds: seconds).count
+        let kicks = HitBar.times(of: .kick, after: 1, seconds: seconds).count
+        let kicksOnSnares = heard(.snare) { $0.kickConfidence }
+        #expect(kicksOnSnares == 0, "\(kicksOnSnares) of \(snares) snares heard as kicks")
+        #expect(heard(.kick) { $0.kickConfidence } >= kicks - 1)
+        #expect(heard(.snare) { $0.snareConfidence } >= snares - 1)
+    }
+
     /// The groove's first 16 s, read once a display frame as the live tap delivers them, at
     /// 60 and 30 frames a second: every hit the hop-by-hop run finds is still there when read.
     @Test(arguments: [735, 1470]) func eachHitIsHeldUntilItIsRead(chunk: Int) {

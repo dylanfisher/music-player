@@ -69,41 +69,22 @@ struct HitStills {
         for tune in allTunes where !on.contains(tune) { tuning[tune] = tune.range.lowerBound }
     }
 
-    /// A drum track at 120 BPM with every hit's time known: a bar of sixteenths with the kick on
-    /// 1, 3 and the and of 3 (off the grid's beat), the snare on 2 and 4, hats on the other
-    /// eighths, so every eighth has one hit and no two kinds land together.
+    /// The generated drum track (`HitBar`), with its hits by `HitResponse.Kind`.
     enum Synthetic {
-        static let sixteenth = 0.125
-        static let bar: [Int: HitResponse.Kind] = [
-            0: .kick, 2: .hat, 4: .snare, 6: .hat, 8: .kick, 10: .kick, 12: .snare, 14: .hat,
-        ]
+        static let sixteenth = HitBar.sixteenth
         static let seconds = 32
         /// Hits before this are left out of the figures: the beat clock locks after 10 onsets.
         static let settleSeconds = 4.0
         static let rateHz = 44_100
+        static let drums: [(HitResponse.Kind, HitBar.Drum)] = [
+            (.kick, .kick), (.snare, .snare), (.hat, .hat),
+        ]
 
         static func hits(after: Double = settleSeconds) -> [HitResponse.Kind: [Double]] {
-            var hits: [HitResponse.Kind: [Double]] = [:]
-            for step in 0..<Int(Double(seconds) / sixteenth) {
-                guard let kind = bar[step % 16] else { continue }
-                let at = Double(step) * sixteenth
-                if at >= after { hits[kind, default: []].append(at) }
-            }
-            return hits
-        }
-
-        /// The latest `kind` hit at or before sixteenth `step`, in sixteenths back.
-        static func since(_ kind: HitResponse.Kind, step: Int) -> Int? {
-            (0..<16).first { back in step - back >= 0 && bar[(step - back) % 16] == kind }
-        }
-
-        /// White noise from the frame alone, so both channels hear the same, -1 to 1.
-        static func noise(_ frame: Int) -> Double {
-            var hash = UInt64(bitPattern: Int64(frame)) &* 0x9E37_79B9_7F4A_7C15
-            hash ^= hash >> 31
-            hash &*= 0xBF58_476D_1CE4_E5B9
-            hash ^= hash >> 29
-            return Double(Int64(bitPattern: hash)) / Double(Int64.max)
+            Dictionary(
+                uniqueKeysWithValues: drums.map {
+                    ($0.0, HitBar.times(of: $0.1, after: after, seconds: Double(seconds)))
+                })
         }
 
         /// The track as FLAC in `folder`.
@@ -112,26 +93,7 @@ struct HitStills {
             try makeEncoded(
                 at: url, sampleRateHz: rateHz, bitsPerSample: 24, frames: rateHz * seconds
             ) { frame, _ in
-                let t = Double(frame) / Double(rateHz)
-                let step = Int(t / sixteenth)
-                func after(_ kind: HitResponse.Kind) -> Double? {
-                    since(kind, step: step).map { t - Double(step - $0) * sixteenth }
-                }
-                let noise = Self.noise(frame)
-                var value = 0.0
-                if let k = after(.kick) {
-                    let phase = 2 * .pi * (50 * k + 100 * (1 - exp(-30 * k)) / 30)
-                    value += 0.7 * sin(phase) * exp(-12 * k)
-                }
-                if let s = after(.snare) {
-                    value +=
-                        0.35 * noise * exp(-20 * s) + 0.25 * sin(2 * .pi * 190 * s) * exp(-25 * s)
-                }
-                if let h = after(.hat) {
-                    // The noise's first difference, its highs.
-                    value += 0.2 * (noise - Self.noise(frame - 1)) * exp(-70 * h)
-                }
-                return Int32(max(-1, min(1, value)) * Double((1 << 23) - 1))
+                Int32(HitBar.sample(frame, rateHz: rateHz) * Double((1 << 23) - 1))
             }
             return url
         }

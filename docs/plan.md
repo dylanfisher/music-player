@@ -962,6 +962,30 @@ Next:
    The draw, splat, raster and tone passes move no particle from where it is now; the camera
    punch and the aim's shift of the projection are camera moves and stay. No physics version
    yet: the owner decides.
+
+   Slice 2, the snare (ADR 0296), implementation plan:
+   - **The tracker's fault:** a snare struck alone reaches into the kick's band (its body and
+     noise leak below 150 Hz), and `shapeOfAKick` let any low rise through whose noise gained
+     twice the harmonics, a rule meant for a snare landing with a kick. A low rise is now a
+     kick by that rule only if the lows gain more than the snare's body above them (150 to
+     600 Hz). A test on the picture's generated bar (`HitBar`, shared with `HitStills`): no
+     kick heard on a snare, every kick and snare still heard.
+   - **`HeardSnare`** (Choreography): a snare the tracker hears at `DrumReading.heard`, nothing
+     from the grid or a mid onset alone, each the other sense from the last. Its size is
+     Snare Twist times the director's `kick`, given way and held off a burst or comet as the
+     kick's wave is (rule 8), into `Direction.snareTwist`, signed by the sense.
+   - **`SnareTwist`** (Visualizer) and `FlockWaveShaders.snareTwist`: a thin front that sweeps
+     along the formations' axis, faster than the kick's wave, turning what it passes about the
+     axis by a few degrees and back to its speed as it leaves (the kick's bipolar profile,
+     tangential), with a glow on the band it turns. One twist at a time; one uniform lane at
+     the end of `FlockUniforms` (the twist's angle times Snare Twist Push, its front, its glow
+     and Snare Speed Allowance).
+   - Values: Snare Twist (0.8, driver-owned like Kick Wave), Snare Twist Push and Snare Speed
+     Allowance (1 and 1, directed specs appended last): Tune, TuneHelp, panel, ADR 0267 rows.
+   - Tests: the tracker test; `HeardSnareTests` (a heard snare fires with alternating sense, an
+     unsure or repeated reading doesn't, a burst holds it); one wiring test (a director-heard
+     snare turns the stored flock about the axis, Snare Twist 0 is exact). `HitStills` counts
+     snare twists, and gains a corpus-track table and the snare lever.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

@@ -56,7 +56,8 @@ package struct DrumTracker {
     /// A struck bass note's harmonics rise from 300 Hz to 1 kHz with its lows, a kick's thud
     /// barely: a low rise is a kick only if the power gained there is under this share of the
     /// power gained in the lows (−10 dB), or if a snare's noise gains at least `snareShare`
-    /// of it, so the rise there is the snare's.
+    /// of it, so the rise there is the snare's, and the lows gain more than the snare's body
+    /// above them: a snare struck alone reaches into the lows too, but its body outgains them.
     static let harmonicsHz = 300.0...1000.0
     static let harmonicShare: Float = 0.1
     static let snareShare: Float = 2
@@ -249,8 +250,9 @@ package struct DrumTracker {
     }
 
     /// Whether the power gained over the last `riseHops` is a kick's: nearly all in the lows,
-    /// or with a snare's noise gaining as much as the harmonics. Each bin's gain counts on
-    /// its own, so a new note's partials count while the last note's fade.
+    /// or with a snare's noise gaining as much as the harmonics and the lows more than the
+    /// body over them. Each bin's gain counts on its own, so a new note's partials count while
+    /// the last note's fade.
     private mutating func shapeOfAKick(_ spectrum: UnsafeBufferPointer<Float>) -> Bool {
         let width = burstBins.upperBound
         let newest = powerNewest
@@ -267,8 +269,10 @@ package struct DrumTracker {
         let low = gain(kickBins)
         let harmonics = gain(harmonicBins)
         let noise = gain(burstBins)
+        let body = gain(kickBins.upperBound..<bodyBins.upperBound)
         for bin in 0..<width { powers[newest * width + bin] = spectrum[bin] }
-        return harmonics <= low * Self.harmonicShare || noise >= harmonics * Self.snareShare
+        return harmonics <= low * Self.harmonicShare
+            || (noise >= harmonics * Self.snareShare && body <= low)
     }
 
     /// The rise over `riseHops` of how far the summed power of `bins` stands over its median
