@@ -102,6 +102,9 @@ package struct Direction: Equatable {
     package var shock: Float = 0
     /// The size of a kick wave to start this frame, 0 for none (ADR 0286).
     package var kickWave: Float = 0
+    /// The melody's path (99v-c, `MelodyPath`): xyz its point in the flock's radii, w its
+    /// weight before the panel's Melody path, 0 for none.
+    package var melodyPath = SIMD4<Float>.zero
     /// Whether `burst` starts its shock and scatter in the flock: not on a drop whose
     /// shockwave's front is its shock, nor on a morph's, whose form the scatter would throw
     /// apart (`DropMove`).

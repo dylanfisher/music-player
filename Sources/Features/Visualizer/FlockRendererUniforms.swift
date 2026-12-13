@@ -383,6 +383,11 @@ extension FlockRenderer {
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
             pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
             hardness: direction == nil ? 0 : director.shown.hardness)
+        // The melody's path (99v-c) as far as the panel lets it, none with the director off.
+        let path = direction?.melodyPath ?? .zero
+        uniforms.melodyPath = SIMD4(
+            path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
+            path.w * base.float(.melodyPath))
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)

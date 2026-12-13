@@ -268,4 +268,7 @@ struct FlockUniforms {
     /// knee, as a share of the top speed; y what the steering forces are multiplied by; z the panel's top speed, which a force's part along
     /// the velocity is scaled against; w unused.
     var softSpeed = SIMD4<Float>(0.7, 0, 0, 0)
+    /// The melody's path (99v-c, `FlockPathShaders`): xyz its point, w its weight under the
+    /// panel's Melody path, 0 for none.
+    var melodyPath = SIMD4<Float>.zero
 }

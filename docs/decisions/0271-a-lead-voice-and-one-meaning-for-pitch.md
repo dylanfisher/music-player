@@ -670,7 +670,32 @@ The order is piano, motif, melody, riff, sweep, key, layers, accents, surge, tim
   the picture are the old ones: a test pins the director's frames over hard music and a
   wandering melody to values recorded before the rows came, and `Director` stayed 5,552 bytes.
 
-How often each leads on the corpus is not measured yet: the director over the 30 tracks' cached
+**The riff's own value** (the next slice). The riff leads with `RiffSteps`: the melody's key
+taken at each change of its figure (`RiffReading.changed`), first once the figure may lead,
+then held. Its shape lean, orbs' height and hue read that key, so they step at the riff's
+changes and stand still between (rule 13), where the melody's key moves with every note of the
+figure. A change is known only once its sixteenth ends: on a scripted figure moving a whole tone
+every 16 beats at 150 BPM the key stepped 0.12 to 0.13 s after each move. No tune of its own.
+
+**The melody's path.** Not a driver but a value the place's lead moves: a point inside the
+flock, its height the lead's key among its recent notes (`LeadChannels.side`), circling the
+middle once in 24 s, which 4% of the particles, by their number, are pulled toward by a spring
+(12/s²) in the steer pass, each toward its own place in a ball of 0.3 radii round it, so they
+gather as a loose cloud, never a line (rule 17; organic, not drawn). Its weight is the place's
+pull, so it follows only a pitched lead (the piano, the motif, the melody) and eases out with
+none; Melody path scales it, 0 by default until its stills are judged, and at 0 the steer pass
+never calls it. One uniform lane at the struct's end.
+
+**Why the sweep and the surge never lead**, measured with the trackers' corpus run's lead
+columns (`VISUALIZER_TRACKERS`) on TMA3, the track ADR 0261 names for sweeps: the sweep sits at
+its cap, 0.4, on 15.3% of hops and never over it; 23% of hops read over half its cap, which
+is how often it would lead if the driver scaled it to the floor, and ADR 0261 found that rate
+on steady chords as much as on sweeps. The cause is the analysis's cap, set on purpose, not a
+floor or a scale in the driver, so neither moved. The surge needs the riff to have led a second
+before (0% of TMA3's hops), a beat grid for the pattern (TMA3 has none) and a kick confidence
+the kick's own cap holds at 0.4: it is barred three ways, two of them in the analysis.
+
+How often each leads on the whole corpus is not measured yet: the director over the 30 tracks' cached
 features did not finish in ten minutes at a load of 50, and a run of `./scripts/visualizer-corpus
 timeline` after this change makes new caches, since the analysis's sources changed. ADR 0261's
 figures say what to expect: the riff finds a figure on under 1% of hops, and the sweep and the

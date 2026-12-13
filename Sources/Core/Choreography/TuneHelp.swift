@@ -399,6 +399,12 @@ extension Tune {
             "A kick excites the cells around its orb and the excitement spreads through the "
                 + "dense parts as a lit front that stops at a gap, then rests before it can "
                 + "pass again. 0 draws none."
+        case .melodyPath:
+            "How hard a few percent of the particles gather in a loose cloud round the note "
+                + "of the part that leads where the form sits (the piano, the synth's motif or "
+                + "the melody): higher as the note rises, circling the flock slowly, so a tune "
+                + "draws its notes out through it. Needs the director and Lead voice; with no "
+                + "such lead it eases out. 0 gathers none, as before."
         case .kickWave:
             "On each kick the drums tracker hears, a front crosses the whole flock from its "
                 + "center, pushing what it passes outward with a lit band at its front, deeper on "

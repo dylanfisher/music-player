@@ -67,6 +67,7 @@ extension Director {
         direction.body.aim *= direction.ambience.aim
         direction.body.aim = leadChannels.place.mixed(direction.body.aim, leadChannels.aim)
         direction.body.held = leadChannels.place.pull
+        direction.melodyPath = MelodyPath.target(leadChannels, seconds: trackSeconds)
         mingle(&direction, look, dt: dt, beat: beat, loud: loud, base: base)
     }
 
