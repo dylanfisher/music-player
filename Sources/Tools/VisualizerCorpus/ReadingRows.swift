@@ -210,9 +210,8 @@ struct ReadingRow: Sendable {
         return points.isEmpty ? "no lead voices (99u2); no hue lead" : nil
     }
 
-    /// A reading this confident is drawn; the snare's whole is 0.5, so a hit needs less.
+    /// A reading this confident is drawn; a drum hit at `DrumReading.heard`.
     static let confident: Float = 0.5
-    static let hit: Float = 0.25
     /// The melody's keys drawn, C2 to C7, bottom to top.
     static let keys: ClosedRange<Float> = 36...96
 
@@ -248,7 +247,7 @@ struct ReadingRow: Sendable {
         ]
         let lane = canvas.height / 3
         for (index, (confidence, color)) in lanes.enumerated() {
-            for hop in track.trackers where hop.drums[keyPath: confidence] >= hit {
+            for hop in track.trackers where hop.drums[keyPath: confidence] >= DrumReading.heard {
                 canvas.tick(
                     hop.seconds, color, from: CGFloat(index) * lane + 1,
                     to: CGFloat(index + 1) * lane - 1)

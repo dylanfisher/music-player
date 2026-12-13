@@ -660,7 +660,20 @@ Next:
 9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
 10. **The pulse, the drums and the build made to read:** a renderer question, since those levers
-   show nothing on a still.
+   show nothing on a still. Research:
+   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/item10-pulse-drums-build.md`.
+   Slice 0, measure first, implementation plan:
+   - `HitResponse` in `VisualizerCorpus`: a hit reads if `MotionCurve`'s m peaks within −30 to
+     +100 ms of it at 1.5 times the median of the quiet around it; the share of kicks, snares
+     and hats that read, against as many random times as the null. Logic tests only.
+   - Hits from the trackers at one `DrumReading.heard` (0.25), which the reading sheet's drum
+     lane uses too; the full corpus run writes `hits.txt` and adds the reads to its figures.
+   - `HitStills` (opt-in, `VISUALIZER_HIT_STILLS`): a generated kick, snare and hat track at
+     known times through the renderer at 300k, one beat lever on at a time, the table in
+     `ablation.txt`; a 12-frame strip of consecutive frames around a kick, levers on and off;
+     the same strip for a corpus track by id.
+   - No change to the picture; the stale `picture-full.txt` baseline is the orchestrator's to
+     rerun.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

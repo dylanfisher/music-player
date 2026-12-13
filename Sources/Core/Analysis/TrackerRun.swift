@@ -50,7 +50,7 @@ package final class TrackerRun {
     /// How far before a hop's `seconds` the middle of the melody's window is, and where the
     /// drums' flux peaks for a hit.
     var melodyLagSeconds: Double { Double(StruckNotes.points / 2) / rateHz }
-    var drumLagSeconds: Double { Double(LiveAnalyzer.points / 4) / rateHz }
+    package var drumLagSeconds: Double { Double(LiveAnalyzer.points / 4) / rateHz }
 
     /// Keeps the features an analyzer gave after its next hop.
     func record(_ features: LiveFeatures) {

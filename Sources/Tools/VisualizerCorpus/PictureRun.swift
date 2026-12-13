@@ -61,13 +61,15 @@ struct PictureRun {
         var null: PictureFollowsMusic?
         var jumps: [Double]
         var descriptors: PictureDescriptors?
+        /// The per-hit figure of each kind the run was given hits of.
+        var hits: [(HitResponse.Kind, HitResponse.Figure)] = []
     }
 
     /// The run's figures against its own director's `causes`, the onsets of the features it
-    /// rendered, and another track's as the null.
+    /// rendered, and another track's as the null; with the drums' `hits`, their per-hit figure.
     func finish(
         causes: [Cause], onsets: (curve: [Float], starts: [Int]),
-        null: (curve: [Float], starts: [Int])?
+        null: (curve: [Float], starts: [Int])?, hits: [HitResponse.Kind: [Double]] = [:]
     ) -> Result {
         let minutes = max(curve.seconds / 60, 1e-6)
         let flicker = FlickerTest.run(flashes.flashes(), causes: causes)
@@ -102,6 +104,24 @@ struct PictureRun {
         if !pumped.isEmpty {
             figures[.pumpShare] = pumped.reduce(0) { $0 + $1.share } / Double(pumped.count)
         }
+        let hitFigures = HitResponse.Kind.allCases.compactMap { kind in
+            hits[kind].map {
+                (
+                    kind,
+                    HitResponse.figure($0, motion: curve.motion, framesPerSecond: framesPerSecond)
+                )
+            }
+        }
+        for (kind, figure) in hitFigures where figure.hits > 0 {
+            let (reads, margin): (Scorecard.Figure, Scorecard.Figure?) =
+                switch kind {
+                case .kick: (.kickReads, .kickReadsMargin)
+                case .snare: (.snareReads, .snareReadsMargin)
+                case .hat: (.hatReads, nil)
+                }
+            figures[reads] = figure.reads
+            if let margin { figures[margin] = figure.reads - figure.nullReads }
+        }
         if !fog.isEmpty { figures[.fog] = fog.reduce(0, +) / Double(fog.count) }
         figures.merge(empty.figures) { $1 }
         if !gpuMilliseconds.isEmpty {
@@ -113,7 +133,7 @@ struct PictureRun {
         if let mean { row.merge(Scorecard.row(mean)) { $1 } }
         return Result(
             row: row, flicker: flicker, follows: follows, null: nullFollows, jumps: jumps,
-            descriptors: mean)
+            descriptors: mean, hits: hitFigures)
     }
 
     /// m(t) and the mean light, a line a frame, for the strips' charts and a reader.

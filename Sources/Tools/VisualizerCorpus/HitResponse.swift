@@ -1,0 +1,128 @@
+import Analysis
+import Choreography
+import Foundation
+
+/// Whether the picture answers each drum hit (plan item 10): a hit reads if the motion curve m(t)
+/// peaks just after it, well over the quiet around it. Judged per kind against as many random
+/// times as the null, so it can't be won by making everything pulse; a band and an alarm, as
+/// `PictureFollowsMusic` is, never a target.
+struct HitResponse {
+    enum Kind: String, CaseIterable {
+        case kick, snare, hat
+    }
+
+    /// The seconds from the hit the peak is looked for in, and the ones it reads in: a picture
+    /// later than its sound by more than about 75 ms, plus a display frame, is seen late.
+    static let search = -0.03...0.12
+    static let onTime = -0.03...0.1
+    /// The quiet a hit's peak is measured against, before the hit and after its answer.
+    static let quiet = [-0.4 ... -0.1, 0.3...0.6]
+    /// A hit reads with its peak this many times the quiet's median.
+    static let readsOver: Float = 1.5
+    /// The null's seed, so a run's figure repeats.
+    static let nullSeed: UInt32 = 10
+
+    /// The picture's answer to one hit.
+    struct Answer: Equatable {
+        var seconds: Double
+        /// The peak of m in `search` over the quiet's median.
+        var response: Float
+        /// The peak's seconds after the hit.
+        var lag: Double
+        var reads: Bool
+    }
+
+    /// The figure of one kind's hits.
+    struct Figure: Equatable {
+        var hits: Int
+        var reads: Double
+        var medianResponse: Float
+        /// The median lag of the hits that read, nil for none.
+        var medianLag: Double?
+        /// The share of as many random times that read.
+        var nullReads: Double
+    }
+
+    /// The answer to a hit at `seconds` in `motion`, whose entry `i` is the frame at
+    /// `(i + 1) / framesPerSecond`, as `MotionCurve` adds them; nil when its windows run off the
+    /// curve.
+    static func answer(at seconds: Double, motion: [Float], framesPerSecond: Double) -> Answer? {
+        func frames(_ span: ClosedRange<Double>) -> ClosedRange<Int>? {
+            let low = Int(((seconds + span.lowerBound) * framesPerSecond).rounded(.up)) - 1
+            let high = Int(((seconds + span.upperBound) * framesPerSecond).rounded(.down)) - 1
+            guard low >= 0, high < motion.count, low <= high else { return nil }
+            return low...high
+        }
+        guard let searched = frames(search) else { return nil }
+        var quietValues: [Float] = []
+        for span in quiet {
+            guard let range = frames(span) else { return nil }
+            quietValues += motion[range]
+        }
+        let peak = searched.max { motion[$0] < motion[$1] }!
+        let median = MotionCurve.median(quietValues)
+        let response = motion[peak] > 0 ? motion[peak] / max(median, 1e-9) : 0
+        let lag = Double(peak + 1) / framesPerSecond - seconds
+        return Answer(
+            seconds: seconds, response: response, lag: lag,
+            reads: response >= readsOver && lag >= onTime.lowerBound - 1e-9
+                && lag <= onTime.upperBound + 1e-9)
+    }
+
+    /// The answers to `hits` that fit on the curve.
+    static func answers(_ hits: [Double], motion: [Float], framesPerSecond: Double) -> [Answer] {
+        hits.compactMap { answer(at: $0, motion: motion, framesPerSecond: framesPerSecond) }
+    }
+
+    /// The figure of `hits` in `motion`, the null as many random times between the first hit
+    /// that fits on the curve and the last.
+    static func figure(_ hits: [Double], motion: [Float], framesPerSecond: Double) -> Figure {
+        let answers = answers(hits, motion: motion, framesPerSecond: framesPerSecond)
+        var random = SeededRandom(seed: nullSeed)
+        let fitted = answers.map(\.seconds)
+        let span = (fitted.min() ?? 0)...(fitted.max() ?? 0)
+        let null = answers.indices.map { _ in
+            span.lowerBound + Double(random.next()) * (span.upperBound - span.lowerBound)
+        }
+        let nullAnswers = Self.answers(null, motion: motion, framesPerSecond: framesPerSecond)
+        func share(_ of: [Answer]) -> Double {
+            of.isEmpty ? 0 : Double(of.filter(\.reads).count) / Double(of.count)
+        }
+        let lags = answers.filter(\.reads).map(\.lag).sorted()
+        return Figure(
+            hits: answers.count, reads: share(answers),
+            medianResponse: MotionCurve.median(answers.map(\.response)),
+            medianLag: lags.isEmpty ? nil : lags[lags.count / 2], nullReads: share(nullAnswers))
+    }
+
+    /// The hits of each kind the trackers heard at `DrumReading.heard` or more, at the seconds
+    /// they sounded: the hop's less the drums' `lagSeconds` and the kind's lateness.
+    static func hits(_ hops: [TrackerHop], lagSeconds: Double) -> [Kind: [Double]] {
+        var hits: [Kind: [Double]] = [:]
+        for hop in hops {
+            let drums = hop.drums
+            let at = hop.seconds - lagSeconds
+            if drums.kickConfidence >= DrumReading.heard { hits[.kick, default: []].append(at) }
+            if drums.snareConfidence >= DrumReading.heard {
+                hits[.snare, default: []].append(at - Double(drums.snareLateSeconds))
+            }
+            if drums.hatConfidence >= DrumReading.heard {
+                hits[.hat, default: []].append(at - Double(drums.hatLateSeconds))
+            }
+        }
+        return hits
+    }
+
+    /// The figure of each kind as a table, a line a kind.
+    static func text(_ figures: [(Kind, Figure)]) -> String {
+        var text = "kind   hits  reads  null  median response  median lag (ms)\n"
+        for (kind, figure) in figures {
+            text += String(
+                format: "%@ %4d  %5.2f  %4.2f  %15.2f  %@\n",
+                kind.rawValue.padding(toLength: 6, withPad: " ", startingAt: 0), figure.hits,
+                figure.reads, figure.nullReads, figure.medianResponse,
+                figure.medianLag.map { String(format: "%+.0f", $0 * 1000) } ?? "-")
+        }
+        return text
+    }
+}

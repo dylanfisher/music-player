@@ -11,8 +11,12 @@ package struct DrumReading: Sendable, Equatable {
     package var hatConfidence: Float
     /// How long before this hop the snare and the hat struck: each is reported once it is
     /// sure, the kick at once.
-    var snareLateSeconds: Float = 0
-    var hatLateSeconds: Float = 0
+    package var snareLateSeconds: Float = 0
+    package var hatLateSeconds: Float = 0
+
+    /// A hit this sure is heard as one: the reading sheet's lane and the picture's per-hit
+    /// figure count it. The snare's most is 0.5, so a hit needs less.
+    package static let heard: Float = 0.25
 
     package static let none = DrumReading(
         kick: 0, snare: 0, hat: 0, kickConfidence: 0, snareConfidence: 0, hatConfidence: 0)

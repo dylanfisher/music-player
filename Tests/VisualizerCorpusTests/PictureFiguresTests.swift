@@ -102,6 +102,67 @@ struct PictureFiguresTests {
         #expect(follows.peak - null.peak > 0.5)
     }
 
+    /// A curve of 0.01 with one peak of 0.05 at `seconds`.
+    static func peaked(at seconds: Double, frames: Int = 240) -> [Float] {
+        var motion = [Float](repeating: 0.01, count: frames)
+        motion[Int((seconds * fps).rounded()) - 1] = 0.05
+        return motion
+    }
+
+    /// A hit reads if m peaks 50 ms after it, not 110 ms after it (in the search, past the
+    /// budget) or 200 ms after it, and not on a flat curve. Fails with the `onTime` check taken
+    /// out of `HitResponse.answer`'s `reads`.
+    @Test func aHitReadsWhenThePictureAnswersItInTime() throws {
+        let hit = 2.0
+        let read = try #require(
+            HitResponse.answer(
+                at: hit, motion: Self.peaked(at: hit + 3 / Self.fps), framesPerSecond: Self.fps))
+        #expect(read.reads)
+        #expect(abs(read.response - 5) < 1e-4)
+        #expect(abs(read.lag - 3 / Self.fps) < 1e-9)
+        for late in [0.11, 0.2] {
+            let answer = try #require(
+                HitResponse.answer(
+                    at: hit, motion: Self.peaked(at: hit + late), framesPerSecond: Self.fps))
+            #expect(!answer.reads)
+        }
+        let flat = [Float](repeating: 0.01, count: 240)
+        #expect(
+            HitResponse.answer(at: hit, motion: flat, framesPerSecond: Self.fps)?.reads == false)
+        #expect(HitResponse.answer(at: 0.2, motion: flat, framesPerSecond: Self.fps) == nil)
+    }
+
+    /// Hits that m answers every time read in full; as many random times read far less. Fails
+    /// with the null drawn at the hits' own times.
+    @Test func theNullOfRandomTimesReadsLessThanTheHits() {
+        let p = Self.pulses(delay: 3)
+        let hits = stride(from: 30, to: 1190, by: 30).map { Double($0 + 1) / Self.fps }
+        let figure = HitResponse.figure(hits, motion: p.motion, framesPerSecond: Self.fps)
+        #expect(figure.reads == 1)
+        #expect(figure.nullReads < 0.4)
+        #expect(abs((figure.medianLag ?? 0) - 3 / Self.fps) < 1e-9)
+    }
+
+    /// The trackers' hits are the readings at `DrumReading.heard` or more, at their sound: the
+    /// snare's lateness taken off. Fails with the snare's `snareLateSeconds` left on.
+    @Test func theTrackersHitsAreTheHeardOnesAtTheirSound() {
+        func hop(_ seconds: Double, _ drums: DrumReading) -> TrackerHop {
+            TrackerHop(seconds: seconds, melody: .none, sweep: .none, drums: drums)
+        }
+        var kick = DrumReading.none
+        kick.kickConfidence = 0.3
+        var faint = DrumReading.none
+        faint.kickConfidence = 0.2
+        var snare = DrumReading.none
+        snare.snareConfidence = 0.4
+        snare.snareLateSeconds = 0.025
+        let hits = HitResponse.hits(
+            [hop(1, kick), hop(1.5, faint), hop(2, snare)], lagSeconds: 0.005)
+        #expect(hits[.kick] == [0.995])
+        #expect(abs((hits[.snare]?.first ?? 0) - 1.97) < 1e-6)
+        #expect(hits[.hat] == nil)
+    }
+
     /// RGBA floats, `width` by `height`, from `color(x, y)`.
     static func pixels(_ width: Int, _ height: Int, _ color: (Int, Int) -> SIMD3<Float>) -> [Float]
     {

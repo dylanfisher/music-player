@@ -8,7 +8,8 @@ import Foundation
 /// The full depth of a corpus run (ADR 0273): the track's whole length at 2 million particles,
 /// every frame drawn and its light grid read back, for the flicker test, the motion curve, the
 /// picture following the music against another track's onsets, the descriptors every couple of
-/// seconds, and the GPU's time. Results in `<id>/full/` under the results folder.
+/// seconds, the GPU's time, and the picture's answer to each drum hit the trackers hear
+/// (`HitResponse`, in `hits.txt`). Results in `<id>/full/` under the results folder.
 enum CorpusFull {
     static let particles = 2_000_000
     static let framesPerSecond = 60.0
@@ -55,7 +56,14 @@ enum CorpusFull {
         let nullOnsets = null.map {
             PictureFollowsMusic.onsets(CorpusRender.heard($0, framesPerSecond: framesPerSecond))
         }
-        let finished = picture.finish(causes: result.causes, onsets: onsets, null: nullOnsets)
+        // A render lane's track is its identity file, with no music to hear the drums in.
+        var hits: [HitResponse.Kind: [Double]] = [:]
+        if loaded.file.pathExtension != "json" {
+            let drums = try ReadingRun.drums(of: loaded.file, beats: loaded.cache.map.beats)
+            hits = HitResponse.hits(drums.hops, lagSeconds: drums.lagSeconds)
+        }
+        let finished = picture.finish(
+            causes: result.causes, onsets: onsets, null: nullOnsets, hits: hits)
         func write(_ name: String, _ text: String) throws {
             try text.write(
                 to: folder.appendingPathComponent(name, isDirectory: false), atomically: true,
@@ -67,6 +75,7 @@ enum CorpusFull {
         try write("timeline.tsv", result.recorder.rows.joined(separator: "\n") + "\n")
         try write("render-log.txt", result.log.joined(separator: "\n") + "\n")
         try write("picture.txt", summary(finished, seconds: result.seconds))
+        if !finished.hits.isEmpty { try write("hits.txt", HitResponse.text(finished.hits)) }
         return Result(
             picture: finished, seconds: result.seconds,
             renderSeconds: Date().timeIntervalSince(started))
@@ -124,6 +133,10 @@ enum CorpusFull {
                 format:
                     "the null (another track's onsets): r %.3f at %+.0f ms; onsets moved %.2f, peaks on an onset %.2f\n",
                 null.peak, null.lag * 1000, null.onsetsMoved, null.movesOnset)
+        }
+        if !result.hits.isEmpty {
+            text += "\nthe picture's answer to each drum hit (null: as many random times):\n"
+            text += HitResponse.text(result.hits)
         }
         return text
     }

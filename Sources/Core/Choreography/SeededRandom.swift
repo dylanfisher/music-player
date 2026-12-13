@@ -4,7 +4,7 @@ package struct SeededRandom {
     private let seed: UInt32
     private var drawn: UInt32 = 0
 
-    init(seed: UInt32) {
+    package init(seed: UInt32) {
         self.seed = seed
     }
 

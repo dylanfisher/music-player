@@ -58,13 +58,20 @@ enum ReadingRun {
 
     /// The trackers over `file`, the riff and the drums' pattern counted on `beats`.
     static func trackers(of file: URL, beats: BeatGrid?) throws -> [TrackerHop] {
+        try drums(of: file, beats: beats).hops
+    }
+
+    /// The trackers over `file`, and how far before a hop's seconds its drum hits sound.
+    static func drums(of file: URL, beats: BeatGrid?) throws
+        -> (hops: [TrackerHop], lagSeconds: Double)
+    {
         let source = try TrackFeatures(url: file)
         var run: TrackerRun?
         try source.readMono { mono, rateHz in
             if run == nil { run = TrackerRun(rateHz: rateHz) }
             run?.add(mono)
         }
-        return run?.finish(beats: beats) ?? []
+        return (run?.finish(beats: beats) ?? [], run?.drumLagSeconds ?? 0)
     }
 
     /// Each track's report and times, as `reading.txt` holds them.

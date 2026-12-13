@@ -45,6 +45,12 @@ extension Scorecard {
         Definition(figure: .movesOnset, side: .picture, band: always(nil)),
         Definition(figure: .followsMargin, side: .picture, band: always(0...1)),
         Definition(figure: .onsetsMovedMargin, side: .picture, band: always(nil)),
+        // Plan item 10's per-hit figure, reported only until its bands are set on evidence.
+        Definition(figure: .kickReads, side: .picture, band: always(nil)),
+        Definition(figure: .snareReads, side: .picture, band: always(nil)),
+        Definition(figure: .hatReads, side: .picture, band: always(nil)),
+        Definition(figure: .kickReadsMargin, side: .picture, band: always(nil)),
+        Definition(figure: .snareReadsMargin, side: .picture, band: always(nil)),
         Definition(figure: .gpuMean, side: .picture, band: always(0...8.33)),
         Definition(figure: .gpuWorst, side: .picture, band: always(nil)),
         Definition(figure: .secondsToForm, side: .picture, gap: "99u", band: always(nil)),

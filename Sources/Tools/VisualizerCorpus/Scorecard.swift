@@ -54,6 +54,11 @@ enum Scorecard {
         case movesOnset = "moves on onset share"
         case followsMargin = "follows r over null"
         case onsetsMovedMargin = "onsets moved over null"
+        case kickReads = "kicks read share"
+        case snareReads = "snares read share"
+        case hatReads = "hats read share"
+        case kickReadsMargin = "kicks read over null"
+        case snareReadsMargin = "snares read over null"
         case colorfulness
         case entropy = "entropy (bits)"
         case edges = "edge share"
