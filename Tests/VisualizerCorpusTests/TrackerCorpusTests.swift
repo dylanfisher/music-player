@@ -51,6 +51,7 @@ struct TrackerFigures {
     static let header =
         "track                       mel%  key p10/50/p90 | riff% fig chg(%)  | sweep% runs"
         + " | bpm   kick hat snare /bar  snare on-beat/and  4otf% cycle"
+        + " | lead: riff% sweep@cap% max  4otfC max surges"
     var id: String
     var hops: [TrackerHop]
     var beats: BeatGrid?
@@ -103,7 +104,21 @@ struct TrackerFigures {
             Self.share(riffs.count, of: hops.count), Self.mode(riffs.map(\.riff.figureBeats)),
             Self.mode(changes.map(\.riff.changeBeats)), Self.share(changes.count, of: hops.count),
             Self.share(sweeps.filter { $0 }.count, of: hops.count), runs)
-        return text + " | " + drums
+        return text + " | " + drums + " | " + leads
+    }
+
+    /// What the lead voice's riff, sweep and surge rows would read (ADR 0271): the share of
+    /// hops the riff is at `TrackerRun.leading`, the share the sweep sits at its cap
+    /// (`SweepReading.trust`) and its highest, the four on the floor's highest confidence,
+    /// and how many surges came, each of which needs the riff to have led a second before.
+    var leads: String {
+        let riff = hops.filter { $0.riff.figureConfidence >= TrackerRun.leading }.count
+        let capped = hops.filter { $0.sweep.confidence >= SweepReading.trust - 1e-4 }.count
+        let sweep = hops.map(\.sweep.confidence).max() ?? 0
+        let four = hops.map(\.pattern.fourOnTheFloorConfidence).max() ?? 0
+        return String(
+            format: "%5.1f %5.1f %4.2f %4.2f %3d", Self.share(riff, of: hops.count),
+            Self.share(capped, of: hops.count), sweep, four, hops.filter(\.surge).count)
     }
 
     /// Hits a bar of four of the grid's beats, where the snares land in the beat, and how
