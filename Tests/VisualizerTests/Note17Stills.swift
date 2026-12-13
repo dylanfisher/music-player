@@ -88,7 +88,7 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned + camera + edges
+        ] + structured + older + proportioned + camera + edges + forces
 
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
@@ -157,6 +157,16 @@ struct Note17Stills {
     /// The flock's bound with no formation, for its edge (ADR 0330).
     static let edges = [("calm", calm), ("hard", hard)].map { label, track in
         Shot(name: "edge-\(label)", formation: .ribbons, track: track, seconds: [12, 30])
+    }
+
+    /// Cymatics, the nova and the sub-flocks as forces (ADR 0332 on) on each track.
+    static let forces = [
+        ("standing", Formation.cymatics), ("nova", .nova), ("flocks", .subFlocks),
+    ].flatMap { name, formation in
+        [("calm", calm), ("hard", hard)].map { label, track in
+            Shot(
+                name: "\(name)-\(label)", formation: formation, track: track, seconds: [12, 30])
+        }
     }
 
     /// The panel values `VISUALIZER_NOTE17_TUNE` sets.
