@@ -46,7 +46,8 @@ struct FlockUniforms {
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
     /// with the nearest pixel, 0 to filter it; w unused.
     var draw: SIMD4<Float>
-    /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
+    /// x: the soft limits' ceiling as a share of the top speed (Speed Headroom, ADR 0294), y: 1
+    /// for soft limits, 0 for a hard clamp,
     /// z: the seconds a velocity streak spans, w: how far toward white every particle goes.
     var limits: SIMD4<Float>
     /// What an event's hit does to a particle (ADR 0246): x: the share of it left after this
@@ -266,4 +267,7 @@ struct FlockUniforms {
     /// across the columns, per second, w the share of the flock's density pull given up. All 0
     /// leaves them as they were.
     var formFirm = SIMD4<Float>.zero
+    /// The soft speed limits (ADR 0294, `FlockSpeedShaders`), read only with them on: x the
+    /// knee, as a share of the top speed; y, z and w unused.
+    var softSpeed = SIMD4<Float>(0.7, 0, 0, 0)
 }

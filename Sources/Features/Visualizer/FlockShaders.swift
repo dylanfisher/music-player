@@ -95,6 +95,7 @@ enum FlockShaders {
             float4 terrainBend;
             float4 terrainWave;
             float4 formFirm;
+            float4 softSpeed;
         };
 
         struct Orb {
@@ -638,7 +639,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -912,24 +913,15 @@ enum FlockShaders {
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w;
 
-            float speed = length(v);
-            bool soft = u.limits.y > 0.5;
-            if (soft && speed > 1e-6) {
-                // Soft limits: a drag that grows with the speed past the top, and a push that
-                // grows with the shortfall below the lowest, so a change of either limit eases
-                // the flock to it instead of rescaling every velocity in one frame.
-                if (speed > top) acceleration -= u.limits.x * (speed - top) * v / speed;
-                else if (speed < floorSpeed) acceleration += u.limits.x * (floorSpeed - speed) * v / speed;
+            if (u.limits.y > 0.5) {
+                v = softSpeed(v, acceleration, top, floorSpeed, dt, u);
+            } else {
+                v += acceleration * dt;
+                float speed = length(v);
+                if (speed > top) v *= top / speed;
+                else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
+                                                              : float3(0, 0, floorSpeed);
             }
-            v += acceleration * dt;
-            speed = length(v);
-            if (soft) {
-                // Only a guard against a runaway step; the drag keeps speeds far below it.
-                float guard = 4.0 * top;
-                if (speed > guard) v *= guard / speed;
-            } else if (speed > top) v *= top / speed;
-            else if (speed < floorSpeed) v = speed > 1e-6 ? v * (floorSpeed / speed)
-                                                          : float3(0, 0, floorSpeed);
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);

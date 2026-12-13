@@ -76,6 +76,22 @@ struct SwarmHarness {
                                  uint id [[thread_position_in_grid]]) {
             out[id] = densityAt(points[id].xyz, grid, u);
         }
+
+        // Steps a particle under the soft limits (ADR 0294): from `starts[id].xyz` with a
+        // steady acceleration `pushes[id].xyz`, `pushes[id].w` steps of `starts[id].w` each,
+        // its top speed and lowest `limits[id].xy`.
+        kernel void probeSoftSpeed(constant FlockUniforms &u [[buffer(0)]],
+                                   constant float4 *starts [[buffer(1)]],
+                                   constant float4 *pushes [[buffer(2)]],
+                                   constant float4 *limits [[buffer(3)]],
+                                   device float4 *out [[buffer(4)]],
+                                   uint id [[thread_position_in_grid]]) {
+            float3 v = starts[id].xyz;
+            for (uint step = 0; step < uint(pushes[id].w); step++) {
+                v = softSpeed(v, pushes[id].xyz, limits[id].x, limits[id].y, starts[id].w, u);
+            }
+            out[id] = float4(v, length(v));
+        }
         """
 
     init() throws {

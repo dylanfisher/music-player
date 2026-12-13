@@ -723,6 +723,41 @@ Next:
      steer kernel.
    - **A new ADR:** the clip, the floor, the turn/speed split, and calm coming from the forces
      through the force scale. Speed limit drag's row in ADR 0267 is replaced by Headroom's.
+
+   Implementation plan (ADR 0294). Every slice changes only the soft path: with Soft Speed
+   Limits off, the default until slice 5, the kernel, the director's top speed and every
+   exact-match test are what they were, bit for bit (rule 2).
+   1. **The clip and the floor.** In the steer kernel's soft path, past the knee (Speed Knee ×
+      top) a drag whose rate grows to no end at the ceiling (Headroom × top) takes the excess
+      speed, integrated exactly over the step with the rate at the step's start, so a steady
+      push settles at the same speed at any frame rate and the curve bends smoothly to the
+      ceiling. A particle already past the ceiling, after the top speed fell, eases down to it.
+      Under the lowest speed the shortfall eases away at the same rate, so a particle dips
+      under the floor instead of being lifted to it. Speed Limit Drag and the 4× guard go;
+      Headroom (1 to 4, default 2) and Speed Knee (0.3 to 0.95, default 0.7) are panel values
+      the orchestrator moves, with their help and ADR 0267 rows. Tests: the rewritten
+      `softLimitsChangeTheSpeedGradually`, a steady push's speed at 30, 60 and 120 fps.
+   2. **Turn and speed.** On the soft path a force's part along the velocity is scaled by the
+      particle's top speed over the panel's, and its part across is kept whole; the bound's
+      wall and a macro-event's spring stay whole. Test: a push across the velocity turns a
+      slow flock as far as a fast one's, a push along it speeds the slow one less.
+   3. **Calm from the forces.** Force Scale, a `Direction` value with its panel row, which the
+      director moves by the pace (calm slowing and the ambience's), the build, the swell and
+      the wind-down; with soft limits on, those terms keep a third of their cut on the top
+      speed and give the rest to the force scale. The kernel's soft path multiplies every
+      steering force but the wall, the macro spring and the events by it; a field form eases
+      it to the panel's with the rest of its motion. Tests: the director's split, calm music's
+      95th-percentile speed within Headroom × top with the forces weakened, and one wiring
+      test that Headroom and Force Scale reach the kernel through the orchestrator, the
+      pacing, `DirectedTuning` and the field form's ease.
+   4. **Events keep their lift, a few can run.** A hit and a scatter raise the top before the
+      clip, so the ceiling follows them; with soft limits on their lift is taken over the
+      headroom, so a hit's ceiling is the hard clamp's. Test: a local push on calm music carries
+      a few particles past twice the median speed.
+   5. **On by default.** Soft Speed Limits on, its help rewritten, the hard clamp the off
+      setting; retune what reads speed (the speed and ember palettes, tracer fire, White Hot,
+      streak length, Trails End at Speed, the base top speed); re-record the seed-pinned share
+      tests and note it in the ADR. Only once 1 to 4 pass.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
    An audit found four more places where the picture changes in one frame. One commit each, each

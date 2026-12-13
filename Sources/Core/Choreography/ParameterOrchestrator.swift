@@ -83,6 +83,9 @@ struct ParameterOrchestrator {
         var mingleChurn: Float = 0
         var mingleLoose: Float = 0
         var mingleEdge: Float = 0
+        // The soft speed limits (ADR 0294).
+        var headroom: Float = 0
+        var speedKnee: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -154,6 +157,8 @@ struct ParameterOrchestrator {
                 case .mingleChurn: mingleChurn
                 case .mingleLoose: mingleLoose
                 case .mingleEdge: mingleEdge
+                case .headroom: headroom
+                case .speedKnee: speedKnee
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -226,6 +231,8 @@ struct ParameterOrchestrator {
                 case .mingleChurn: mingleChurn = newValue
                 case .mingleLoose: mingleLoose = newValue
                 case .mingleEdge: mingleEdge = newValue
+                case .headroom: headroom = newValue
+                case .speedKnee: speedKnee = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -593,6 +600,15 @@ struct ParameterOrchestrator {
         Spec(
             tune: .kickSpeedAllowance, calmFactor: 0.6...1,
             hardFactor: 0.85...1, breakLift: -0.2, wanderSeconds: 120),
+        // The soft speed limits' clip (ADR 0294), last for the same reason: hard music and a
+        // drop get more room past the top speed, calm music and a break less, so a calm
+        // track's few fast particles stay a few; the knee only wanders.
+        Spec(
+            tune: .headroom, calmFactor: 0.8...1.1, hardFactor: 0.95...1.25, dropLift: 0.15,
+            breakLift: -0.1, wanderSeconds: 130),
+        Spec(
+            tune: .speedKnee, calmFactor: 0.95...1.1, hardFactor: 0.85...1.05,
+            wanderSeconds: 140),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

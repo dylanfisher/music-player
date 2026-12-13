@@ -303,7 +303,7 @@ extension FlockRenderer {
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
                 base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
             limits: SIMD4(
-                t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
+                t.float(.headroom), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? whiteness),
             hits: SIMD4(
                 exp(-dt / t.float(.hitSeconds)), t.float(.hitSpeed) - 1, t.float(.hitLight),
@@ -401,6 +401,7 @@ extension FlockRenderer {
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)
+        uniforms.softSpeed = FlockSpeedShaders.uniform(t)
         return uniforms
     }
 

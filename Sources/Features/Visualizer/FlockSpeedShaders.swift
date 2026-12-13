@@ -1,0 +1,63 @@
+import Choreography
+
+/// The soft speed limits in Metal (ADR 0294), the steer kernel's path with Soft Speed Limits on;
+/// off, the hard clamp holds every speed between the lowest and the top speed. A speed passes
+/// unchanged up to the knee, Speed Knee times the top speed. Past it a drag takes the excess,
+/// and the excess is the ceiling's room times `tanh(z)`, z a drive the step's push raises and the
+/// drag lets decay at `rate`: a steady push settles where the old drag would have put it, bent
+/// toward the ceiling, Speed Headroom times the top speed, which nothing passes. The step
+/// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
+/// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
+/// the floor and comes back rather than being lifted to it at once.
+enum FlockSpeedShaders {
+    /// How fast the drive past the knee decays, a second: the old drag's default.
+    static let rate: Float = 8
+    /// How fast a speed past the ceiling, left there by a fall of the top speed or the end of
+    /// a hit's lift, eases down to it, a second.
+    static let ceilingRate: Float = 16
+
+    /// `FlockUniforms.softSpeed` for the frame.
+    @inline(never)
+    static func uniform(_ t: some TuningReading) -> SIMD4<Float> {
+        SIMD4(t.float(.speedKnee), 0, 0, 0)
+    }
+
+    static let source = """
+        constant float softRate = \(rate);
+        constant float softCeilingRate = \(ceilingRate);
+
+        // The velocity a step of `dt` with acceleration `a` gives a particle moving at `v`,
+        // under the soft limits: `top` its top speed, `floorSpeed` its lowest.
+        static float3 softSpeed(float3 v, float3 a, float top, float floorSpeed, float dt,
+                                constant FlockUniforms &u) {
+            if (dt <= 0.0) return v;
+            float was = length(v);
+            float3 moved = v + a * dt;
+            float speed = length(moved);
+            float3 way = speed > 1e-6 ? moved / speed : float3(0, 0, 1);
+            float keep = exp(-softRate * dt);
+            // The share of a steady push's change the exact decay over the step keeps.
+            float share = (1.0 - keep) / (softRate * dt);
+            float knee = u.softSpeed.x * top;
+            float room = max(u.limits.x * top - knee, 1e-6);
+            float next = speed;
+            if (speed < floorSpeed) {
+                float before = max(floorSpeed - was, 0.0);
+                next = floorSpeed - (before * keep + (floorSpeed - speed - before) * share);
+            } else if (speed > knee) {
+                float before = max(was - knee, 0.0);
+                float pushed = speed - knee - before;
+                if (before >= room) {
+                    // Past the ceiling, the excess eases away and no push adds to it.
+                    next = knee + room + (before - room) * exp(-softCeilingRate * dt)
+                        + min(pushed, 0.0);
+                } else {
+                    float drive = atanh(before / room) * keep + pushed / room * share;
+                    next = knee + room * (drive > 0.0 ? tanh(drive) : drive);
+                }
+            }
+            return way * max(next, 0.0);
+        }
+
+        """
+}

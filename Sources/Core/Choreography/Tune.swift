@@ -13,7 +13,7 @@ package enum Tune: String, CaseIterable {
     case audio, audioSmoothing
     // The flock.
     case alignment, cohesion, separation, crowdDensity, flowStrength, flowSpeed, flowScale
-    case centerPull, boundPull, topSpeed, lowestSpeed, speedDrag, levelPace, speedSpread
+    case centerPull, boundPull, topSpeed, lowestSpeed, headroom, speedKnee, levelPace, speedSpread
     // The swarm's own physics (ADR 0259).
     case swarmJitter, slimeTrails, cellEscape, cellBranch, cellExplode, speciesLife, speciesBands
     case planetGravity
@@ -195,8 +195,10 @@ package enum Tune: String, CaseIterable {
         case .boundPull: Self.number("Bounding pull", .flock, 0...30, 8)
         case .topSpeed: Self.number("Top speed", .flock, 0.05...2, 0.45, "u/s")
         case .lowestSpeed: Self.number("Lowest speed", .flock, 0...1, 0.15, "u/s")
-        // How fast the soft limits pull a particle's speed back within them.
-        case .speedDrag: Self.number("Speed limit drag", .flock, 0.5...20, 7.83, "1/s")
+        // The soft limits' ceiling and the speed their clip starts bending at, each times the
+        // top speed (ADR 0294).
+        case .headroom: Self.number("Speed headroom", .flock, 1...4, 2, "×")
+        case .speedKnee: Self.number("Speed knee", .flock, 0.3...0.95, 0.7, "×")
         case .levelPace: Self.number("Level raises top speed", .flock, 0...3, 0.4, "×")
         case .speedSpread: Self.number("Speed spread", .flock, 0...1.5, 0.65)
         // The swarm's own physics (ADR 0259), each 0 for none and then free: noise against the

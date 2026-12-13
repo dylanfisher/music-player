@@ -63,8 +63,12 @@ extension Tune {
             "The fastest a particle moves. Higher makes the whole picture faster."
         case .lowestSpeed:
             "The slowest a particle moves. Higher keeps everything moving."
-        case .speedDrag:
-            "With soft limits, how quickly a particle past a limit comes back within it."
+        case .headroom:
+            "With soft limits, how far past the top speed a particle may go: a strong push "
+                + "carries it toward this many times the top speed, never past it."
+        case .speedKnee:
+            "With soft limits, the share of the top speed a particle reaches before pushes start "
+                + "to give way. Lower bends more of the fast particles toward the ceiling."
         case .levelPace:
             "How much the music's loudness raises the top speed."
         case .speedSpread:

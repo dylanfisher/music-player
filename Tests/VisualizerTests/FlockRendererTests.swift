@@ -152,14 +152,17 @@ import simd
         }
     }
 
-    /// Lowering the top speed eases the flock down to it with soft limits, where the hard
-    /// clamp rescales every velocity in one step.
+    /// Lowering the top speed eases the flock down to the soft limits' ceiling, Speed Headroom
+    /// times it, where the hard clamp rescales every velocity in one step; half a second on,
+    /// no particle is past the ceiling (ADR 0294).
     @Test func softLimitsChangeTheSpeedGradually() throws {
-        func meanSpeed(soft: Bool) throws -> Float {
+        func speeds(soft: Bool, after steps: Int) throws -> [Float] {
             var tuning = TuningValues()
             tuning[.softLimits] = soft ? 1 : 0
-            // A cell that bursts is a hit, which raises the top speed past the clamp.
+            // A cell that bursts is a hit, which raises the top speed past the clamp, and the
+            // speed spread gives each particle a top speed of its own.
             tuning[.cellExplode] = 0
+            tuning[.speedSpread] = 0
             let renderer = try renderer(tuning)
             let commands = try #require(renderer.makeCommandBuffer())
             for _ in 0..<120 {
@@ -170,14 +173,19 @@ import simd
             renderer.tuning[.topSpeed] = 0.1
             renderer.tuning[.lowestSpeed] = 0
             let next = try #require(renderer.makeCommandBuffer())
-            renderer.encodeStep(features: Self.quiet, dt: 1.0 / 120, on: next)
+            for _ in 0..<steps {
+                renderer.encodeStep(features: Self.quiet, dt: 1.0 / 120, on: next)
+            }
             next.commit()
             next.waitUntilCompleted()
-            let speeds = try renderer.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
-            return speeds.reduce(0, +) / Float(speeds.count)
+            return try renderer.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
         }
-        #expect(try meanSpeed(soft: false) <= 0.1 + 1e-4)
-        #expect(try meanSpeed(soft: true) > 0.2)
+        func mean(_ speeds: [Float]) -> Float { speeds.reduce(0, +) / Float(speeds.count) }
+        let ceiling = 0.1 * Float(Tune.headroom.defaultValue)
+        #expect(try mean(speeds(soft: false, after: 1)) <= 0.1 + 1e-4)
+        #expect(try mean(speeds(soft: true, after: 1)) > ceiling)
+        let settled = try speeds(soft: true, after: 60)
+        #expect(settled.max()! <= ceiling + 1e-3, "\(settled.max()!)")
     }
 
     @Test func aRebuildDrawsTheNewCount() throws {
