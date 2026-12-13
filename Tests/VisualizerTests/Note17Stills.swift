@@ -43,10 +43,15 @@ struct Note17Stills {
         Shot(name: "terrain-calm", formation: .waveTerrain, track: calm, seconds: [12, 40]),
         Shot(name: "terrain-hard", formation: .waveTerrain, track: hard, seconds: [12, 30]),
         Shot(name: "helix-hard", formation: .helix, track: hard, seconds: [12, 30]),
+        // Half a second apart, so the jet's flow can be followed (ADR 0290).
+        Shot(name: "jet-hard-run", formation: .fountain, track: hard, seconds: [20, 20.5, 21]),
     ]
 
+    /// A shot's file at `seconds`, with the tenth where it isn't whole.
     static func file(_ shot: Shot, _ seconds: Double) -> String {
-        String(format: "%@-%02.0fs.png", shot.name, seconds)
+        seconds == seconds.rounded()
+            ? String(format: "%@-%02.0fs.png", shot.name, seconds)
+            : String(format: "%@-%04.1fs.png", shot.name, seconds)
     }
 
     @Test func writeTheStills() throws {
@@ -102,7 +107,7 @@ struct Note17Stills {
             var row: [DropStills.Still] = []
             for seconds in shot.seconds {
                 let name = Self.file(shot, seconds)
-                let label = String(format: "%@ %.0f s", shot.name, seconds)
+                let label = String(format: "%@ %g s", shot.name, seconds)
                 if let before, let image = try Self.read(before.appendingPathComponent(name)) {
                     row.append(DropStills.Still(label: "before " + label, image: image))
                 }
