@@ -78,7 +78,7 @@ import Testing
         var organic = ShapeOrganic.Frame.legacy
         organic.a.x = 0.7
         #expect(FlockOrganicMotion.share(organic, shapes: ShapeMix(.helix)) == 0.7)
-        #expect(FlockOrganicMotion.share(organic, shapes: ShapeMix(.torusKnot)) == 0)
+        #expect(FlockOrganicMotion.share(organic, shapes: ShapeMix(.tunnel)) == 0)
         #expect(FlockOrganicMotion.share(.legacy, shapes: ShapeMix(.helix)) == 0)
     }
 }
