@@ -18,9 +18,10 @@ import Testing
 ///   `kick-average.tsv`, and a strip of 12 consecutive frames around a kick, the levers on and
 ///   off, in `strip.png` and `strip/`.
 /// - With `VISUALIZER_HIT_TRACK=<id>`: the same strip around the first kick the trackers hear
-///   at or after `VISUALIZER_HIT_AT` seconds (default 30), in `<id>-strip.png` and
-///   `<id>-strip/`.
-/// `VISUALIZER_HIT_PARTICLES` sets the flock's size.
+///   at or after `VISUALIZER_HIT_AT` seconds (default 30), the levers on, on with the kick's
+///   pushes at 0 (ADR 0292) and off, in `<id>-strip.png` and `<id>-strip/`.
+/// `VISUALIZER_HIT_PARTICLES` sets the flock's size, and `VISUALIZER_HIT_FORMATION` a
+/// `Formation` the panel holds.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_HIT_STILLS"] != nil),
     .serialized, .largeStack)
@@ -140,10 +141,18 @@ struct HitStills {
     /// the frames `strip` names read back.
     static func run(
         _ features: [LiveFeatures], map: SongMap?, track: VisualizedTrack, seed: UInt32,
-        on: [Tune], strip: ClosedRange<Int>? = nil, drawsAll: Bool = true
+        on: [Tune], pushes: Bool = true, strip: ClosedRange<Int>? = nil, drawsAll: Bool = true
     ) throws -> (motion: MotionCurve, strip: [(Int, [Float])], fired: Fired) {
         let render = try CorpusRender(particles: particles, track: track, seed: seed, map: map)
         configure(&render.renderer.tuning, on: on)
+        if !pushes {
+            (render.renderer.tuning[.kickWavePush], render.renderer.tuning[.thumpPush]) = (0, 0)
+        }
+        if let name = environment["VISUALIZER_HIT_FORMATION"] {
+            let formation = try #require(Formation(rawValue: name), "no formation \(name)")
+            render.renderer.tuning[.formation] = Double(
+                Formation.allCases.firstIndex(of: formation)!)
+        }
         var curve = MotionCurve(framesPerSecond: fps)
         var frames: [(Int, [Float])] = []
         var fired = Fired()
@@ -354,10 +363,12 @@ struct HitStills {
         let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
         let strip = Self.stripRange(kick)
         var sheet: [[DropStills.Still]] = []
-        for (name, on) in [("on", Self.allTunes), ("off", [])] {
+        for (name, on, pushes) in [
+            ("on", Self.allTunes, true), ("no push", Self.allTunes, false), ("off", [], true),
+        ] {
             let result = try Self.run(
                 features, map: loaded.cache.map, track: loaded.identity, seed: loaded.seed, on: on,
-                strip: strip, drawsAll: false)
+                pushes: pushes, strip: strip, drawsAll: false)
             sheet += try Self.rows(
                 result.strip, hit: kick, name: name,
                 folder: out.appendingPathComponent("\(id)-strip", isDirectory: true))
@@ -367,7 +378,7 @@ struct HitStills {
                 sheet,
                 title: String(
                     format:
-                        "%@ kick at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), off (bottom two)",
+                        "%@ kick at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), on with no kick push (middle two), off (bottom two)",
                     id, kick)),
             to: out.appendingPathComponent("\(id)-strip.png", isDirectory: false))
     }
