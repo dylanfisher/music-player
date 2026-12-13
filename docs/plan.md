@@ -551,6 +551,19 @@ Next:
    - **The white splotches:** stills at headroom 1, 3.2 and 8 say whether it is the accents or
      plain density at the flock's cap; then the bright-area ceiling (99t6's unbuilt slice 3) or
      a softer dense plateau.
+     Implementation plan (the softer plateau, ADR 0285):
+     - A Dense Light tune, 0 to 1, default 1, read through the director's values into a new
+       `dense` uniform; at 0 the tone pass takes no taps and is today's to the bit.
+     - In both tone passes, for a pixel over the knee, the mean brightest channel at eight points
+       1.5% of the frame's height away (scene and tiles); where that mean passes the knee by more
+       than the flock's room, the pixel's light over the knee is scaled by room over that excess
+       (to the strength's power) before the roll-off, so a dense core's streaks land on the
+       curve's slope, not its cap. Its least channel, the white, comes down more than its colour,
+       so the core keeps its hue. Sparks and thin lines, with dark surroundings, are untouched.
+     - A probe test of the tone (exact at 0, dense pixels lower and keeping their order at 1)
+       and one wiring test that the tune reaches the tone pass from the panel.
+     - Stills before and after at headroom 1, 3.2 and 8: the jet's calm and hard cores, a dense
+       ribbon, the helix and the sphere; the share of pixels within 5% of the cap.
    - **Item 10, the pulse, the drums and the build**, ahead of the shapes below.
    - **S1, the jet and the terrains take the helix's frame:** the close camera, the size and
      place off centre, the coherent steering and the organic light that `ShapeKind.organicField`

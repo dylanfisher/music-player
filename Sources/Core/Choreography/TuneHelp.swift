@@ -573,6 +573,10 @@ extension Tune {
                 + "light may reach: their peak is the headroom less this, never under the "
                 + "flock's own peak, two over the knee, and never past the headroom. Where a "
                 + "hit lights a wide area it keeps the flock's peak. No effect on an SDR screen."
+        case .denseLight:
+            "How far a dense core of the flock is brought down from the brightest white so "
+                + "its streaks, gradients and color show instead of a flat white patch. Sparks, "
+                + "lines and small hits keep their peak; 0 leaves the light as it was."
         }
     }
 }

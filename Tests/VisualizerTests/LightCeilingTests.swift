@@ -258,12 +258,14 @@ import Testing
     }
 
     /// A pixel for `toneLight`: the scene's light, the part of its mean channel hits added,
-    /// the orbs' light and how far the accent is held to the flock's curve.
+    /// the orbs' light, how far the accent is held to the flock's curve and the light around
+    /// it for Dense Light.
     struct Toned {
         var sampled: SIMD3<Float>
         var accent: Float = 0
         var orbs: SIMD3<Float> = .zero
         var held: Float = 0
+        var around: Float = 0
     }
 
     /// The tone pass before the HDR accents (99t6): the orbs' light added to the scene's
@@ -297,19 +299,21 @@ import Testing
                               constant FlockUniforms &u [[buffer(1)]],
                               device float4 *out [[buffer(2)]],
                               uint id [[thread_position_in_grid]]) {
-            float4 scene = in[2u * id];
-            float4 orbs = in[2u * id + 1u];
-            out[2u * id] = float4(toneLight(scene.xyz, scene.w, orbs.w, orbs.xyz, u), 0.0);
+            float4 scene = in[3u * id];
+            float4 orbs = in[3u * id + 1u];
+            float around = in[3u * id + 2u].x;
+            out[2u * id] = float4(toneLight(scene.xyz, scene.w, orbs.w, orbs.xyz, around, u),
+                                  0.0);
             out[2u * id + 1u] = float4(oldToneLight(scene.xyz, orbs.xyz, u), 0.0);
         }
         """
 
-    /// Each pixel through `toneLight` at `headroom`, with the panel's knee and accent margin
-    /// and the tint at `tint`, as the accents' library draws it, and through the old tone pass,
-    /// which the library without the accents keeps: (new, old).
+    /// Each pixel through `toneLight` at `headroom`, with the panel's knee and accent margin,
+    /// the tint at `tint` and Dense Light at `dense`, as the accents' library draws it, and
+    /// through the old tone pass, which the library without the accents keeps: (new, old).
     static func toned(
         _ pixels: [Toned], headroom: Float, tint: Float = 0,
-        margin: Float = Float(Tune.accentMargin.defaultValue)
+        margin: Float = Float(Tune.accentMargin.defaultValue), dense: Float = 0
     ) throws -> [(new: SIMD3<Float>, old: SIMD3<Float>)] {
         let device = try FlockRenderer.systemDevice()
         let library = try device.makeLibrary(
@@ -324,8 +328,9 @@ import Testing
             1, 1)
         uniforms.tint.z = tint
         uniforms.raster.z = margin
+        uniforms.dense.x = dense
         let values = pixels.flatMap {
-            [SIMD4($0.sampled, $0.accent), SIMD4($0.orbs, $0.held)]
+            [SIMD4($0.sampled, $0.accent), SIMD4($0.orbs, $0.held), SIMD4($0.around, 0, 0, 0)]
         }
         let input = try #require(
             device.makeBuffer(
@@ -390,6 +395,47 @@ import Testing
                 let accented = try Self.toned(Self.everyPixel, headroom: headroom, tint: tint)
                 #expect(accented.allSatisfy { $0.new == $0.old }, "at \(headroom), \(tint)")
             }
+        }
+    }
+
+    /// Dense Light (ADR 0285) at 0 is the tone with no light around any pixel, to the bit,
+    /// however bright the light around it. At 1, a blue core's pixels, with the light around
+    /// them far over the knee, come under the old plateau and the flock's cap, keep their order
+    /// a clear step apart and stay bluer than the old tone left them, and at HDR headrooms
+    /// above SDR white; a spark with dark surroundings and light under the knee are as they
+    /// were. Fails with the gain left at 1 (`float gain = 1.0;` in `denser`) or with the white
+    /// scaled as the color (`denseWhite` 1).
+    @Test func denseLightBringsACoreUnderTheCapAndLeavesASparkAlone() throws {
+        let blue = SIMD3<Float>(0.2, 0.5, 1)
+        for headroom: Float in [1, 3.2, 8] {
+            let around = Self.everyPixel.map { pixel -> Toned in
+                var dense = pixel
+                dense.around = 1e3
+                return dense
+            }
+            let off = try Self.toned(Self.everyPixel, headroom: headroom, tint: 1, dense: 0)
+            let offAround = try Self.toned(around, headroom: headroom, tint: 1, dense: 0)
+            #expect(zip(off, offAround).allSatisfy { $0.new == $1.new }, "at \(headroom)")
+
+            let knee = FlockRenderer.knee(headroom: headroom, share: Float(Tune.knee.defaultValue))
+            let cap = min(headroom, knee + FlockRenderer.highlightRoom)
+            let levels: [Float] = [8, 16, 32]
+            let core = levels.map { Toned(sampled: blue * $0, around: 16) }
+            let spark = Toned(sampled: blue * 32, around: 0.1)
+            let dim = Toned(sampled: blue * (0.9 * knee), around: 16)
+            let on = try Self.toned(core + [spark, dim], headroom: headroom, dense: 1)
+            let plain = try Self.toned(core + [spark, dim], headroom: headroom, dense: 0)
+            let tops = on.prefix(3).map { $0.new.max() }
+            for (index, top) in tops.enumerated() {
+                #expect(
+                    top < plain[index].new.max() - 0.05 * (cap - knee), "\(tops) at \(headroom)")
+                #expect(top < cap - 0.02 * (cap - knee), "\(tops) at \(headroom)")
+                let saturation = { (light: SIMD3<Float>) in light.min() / light.max() }
+                #expect(saturation(on[index].new) < saturation(plain[index].new) - 0.01)
+            }
+            #expect(tops[0] + 0.02 * (cap - knee) < tops[1] && tops[1] < tops[2], "\(tops)")
+            if headroom > 3 { #expect(tops[0] > 1, "\(tops) at \(headroom)") }
+            #expect(on[3].new == plain[3].new && on[4].new == plain[4].new, "at \(headroom)")
         }
     }
 
@@ -723,6 +769,49 @@ import Testing
         let frames = try Self.struck(every: 64, headroom: 1, second: 8)
         #expect(frames[0].brightest <= 1, "the screen's: \(frames[0])")
         #expect(frames[1].brightest > cap + 0.02, "the second tone's: \(frames[1])")
+    }
+
+    /// Dense Light reaches the tone pass from the panel (ADR 0285): a dense flock, several
+    /// particles a pixel, drawn twice from one state, at Dense Light's default and at 0. At the
+    /// default its densest pixels come down and none goes up; a pixel under the knee is as it
+    /// was, to the bit. Fails with the uniform left unset (`uniforms.dense` at zero).
+    @Test func denseLightReachesTheTonePass() throws {
+        let renderer = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: 262_144)
+        renderer.tuning[.director] = 0
+        renderer.tuning.silenceSwarm()
+        let target = try renderer.makeTarget(width: 240, height: 160)
+        let steps = try #require(renderer.makeCommandBuffer())
+        for _ in 0..<60 {
+            renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
+        }
+        steps.commit()
+        func frame(_ dense: Double) throws -> [Float] {
+            renderer.tuning[.denseLight] = dense
+            let commands = try #require(renderer.makeCommandBuffer())
+            renderer.encodeFrame(
+                into: target, features: FlockRendererTests.loud, dt: 0, headroom: 1,
+                on: commands)
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try renderer.pixels(of: target)
+        }
+        let off = try frame(0)
+        let on = try frame(Tune.denseLight.defaultValue)
+        let knee = FlockRenderer.knee(headroom: 1, share: Float(Tune.knee.defaultValue))
+        var (lowered, raised, under, movedUnder) = (0, 0, 0, 0)
+        for pixel in stride(from: 0, to: off.count, by: 4) {
+            let before = max(off[pixel], off[pixel + 1], off[pixel + 2])
+            let after = max(on[pixel], on[pixel + 1], on[pixel + 2])
+            if after < before - 0.01 { lowered += 1 }
+            if after > before + 1e-3 { raised += 1 }
+            if before < knee {
+                under += 1
+                if on[pixel..<pixel + 3] != off[pixel..<pixel + 3] { movedUnder += 1 }
+            }
+        }
+        #expect(lowered > 50 && raised == 0, "\(lowered) lowered, \(raised) raised")
+        #expect(under > 1000 && movedUnder == 0, "\(movedUnder) of \(under) under the knee moved")
     }
 
     /// No pixel passes the headroom, with the panel's margin and with none, but by a float's

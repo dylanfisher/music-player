@@ -33,6 +33,14 @@ extension FlockRenderer {
     static let accentReach: Float = 0.02
     static let accentHeld: ClosedRange<Float> = 0.3...0.6
 
+    /// How far from a pixel, as a share of the frame's height, the last pass measures the light
+    /// around it for Dense Light (ADR 0285): a bright area wider than about twice this is a
+    /// dense core and is brought toward the knee; a spark or a line, narrower, keeps its peak.
+    static let denseReach: Float = 0.015
+    /// The power of Dense Light's gain that a dense pixel's white, its least channel, is
+    /// scaled by, against the gain itself for its color: under 1 keeps more of its hue.
+    static let denseWhite: Float = 0.25
+
     /// How much brighter a core is at the top of a field takeover's beat pulse (ADR 0257).
     static let fieldPulse: Float = 2
 
@@ -378,6 +386,7 @@ extension FlockRenderer {
         uniforms.noteShape = SIMD4(Self.lookWay(unaimed), Self.noteReach)
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
+        uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)
         return uniforms
     }
 

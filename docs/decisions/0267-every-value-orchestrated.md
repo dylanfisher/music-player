@@ -70,6 +70,7 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `hueDriftSeconds`, `heatColor`, `trailCooling`, `depthHue`, `densityRamp`, `keyColor`, `timbreColor`, `elementColor` | Color | Fixed user color-mix depth & drift clock | Panel preference | Static | User aesthetic preference scales |
 | `orbitSpeed`, `cameraDistance`, `fieldOfView` | Camera | `Director` + `Ambience` + `LookShape` + `CameraCuts` + `IdleSleep` | Full range | Wanderer + cut/ease | — |
 | `knee`, `whiteCeiling` | Scene | Fixed tone-curve & HDR highlight ceiling | `0.691`, `0.10` | Static | Display HDR headroom safety & white ceiling |
+| `denseLight` | Scene | Read through the director's values (no driver yet); the dense cores' tone (ADR 0285) | `1` | Static | Display tone calibration |
 
 ## Consequences
 

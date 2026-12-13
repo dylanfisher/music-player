@@ -410,9 +410,10 @@ extension FlockShaders {
 
         // In the accents' library, `sampled`, the scene's light, and the orbs' light mapped to
         // the display, at the headroom and knee in u.tone, up to the accents' curve.
-        // `accentLight` is the part of `sampled`'s mean channel that hits added.
+        // `accentLight` is the part of `sampled`'s mean channel that hits added, `around` the
+        // light around the pixel for Dense Light (`denseAround`), 0 for none.
         static TonedParts tonedParts(float3 sampled, float accentLight, float3 orbLight,
-                                     constant FlockUniforms &u) {
+                                     float around, constant FlockUniforms &u) {
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
@@ -470,6 +471,22 @@ extension FlockShaders {
                 }
                 brightest = max(light.r, max(light.g, light.b));
             }
+            // A dense core brought toward the knee (ADR 0285), the accents with the flock's
+            // light, each keeping its share.
+            if (around > 0.0) {
+                float3 sum = accents ? light + accent : light;
+                float3 dense = denser(sum, around, knee, headroom, u.dense.x);
+                if (any(dense != sum)) {
+                    if (accents) {
+                        float share = (accent.r + accent.g + accent.b) / (sum.r + sum.g + sum.b);
+                        accent = dense * share;
+                        light = dense * (1.0 - share);
+                    } else {
+                        light = dense;
+                    }
+                    brightest = max(light.r, max(light.g, light.b));
+                }
+            }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
             TonedParts parts = {light, accent, accents};
             return parts;
@@ -478,8 +495,8 @@ extension FlockShaders {
         // `tonedParts` run through the accents' curve, `held` how far it is held to the flock's
         // curve (`accentHeld`).
         static float3 toneLight(float3 sampled, float accentLight, float held, float3 orbLight,
-                                constant FlockUniforms &u) {
-            TonedParts parts = tonedParts(sampled, accentLight, orbLight, u);
+                                float around, constant FlockUniforms &u) {
+            TonedParts parts = tonedParts(sampled, accentLight, orbLight, around, u);
             if (!parts.accents) return parts.light;
             return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
         }
@@ -621,11 +638,19 @@ extension FlockShaders {
             }
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
+            // The light around a pixel over the knee, for Dense Light (ADR 0285).
+            float around = 0.0;
+            if (u.dense.x > 0.0) {
+                float3 lit = sampled + orbLight;
+                if (max(lit.r, max(lit.g, lit.b)) > u.tone.y) {
+                    around = denseAround(pixel, at, scene, tiled, u) * u.ceiling.y;
+                }
+            }
         #if \(accentMacro)
             accentLight = min(accentLight, 60000.0);
             // As the scene's light, brought down by the ceiling and the dark trails.
             float scaled = accentLight * (u.ceiling.y * (1.0 - min(trailed.w, 1.0)));
-            TonedParts parts = tonedParts(sampled, scaled, orbLight, u);
+            TonedParts parts = tonedParts(sampled, scaled, orbLight, around, u);
             float3 light = parts.light;
             if (parts.accents) {
                 // Where accent light lies, how far the area around it holds it to the flock's
@@ -661,6 +686,11 @@ extension FlockShaders {
                 float3 ramp = mix(float3(0.45, 0.2, 1.0), float3(1.0, 0.5, 0.1), t);
                 float kept = max(light.r, max(light.g, light.b));
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
+                brightest = max(light.r, max(light.g, light.b));
+            }
+            // A dense core brought toward the knee (ADR 0285).
+            if (around > 0.0) {
+                light = denser(light, around, knee, headroom, u.dense.x);
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
