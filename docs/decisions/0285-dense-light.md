@@ -1,0 +1,58 @@
+# 0285. Dense light: a dense core keeps its streaks and hue under the cap
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+
+## Context
+
+The owner's seventeenth note, on an XDR screen: dense areas of the flock turn into flat, hard-edged
+white splotches. The diagnosis (`note17-white-splotches.md`) and the stills after it showed it is not
+the HDR accents: the jet's cores are the same flat white at headroom 1, where the accents are compiled
+out, and at headroom 3.2 and 8 under 0.04% of the frame passes the flock's cap. It is additive
+density. A pixel's light grows with the particles that overlap it, and the flock's roll-off
+(`rolledOff`) reaches 95% of its cap three rooms over the knee: at headroom 1 a brightest channel of
+about 1.5, at 3 or more about 6. A dense core of 10 to 50 maps to one value, a plateau whose edge is
+as hard as the density's. The hard look's wash makes it white too. The light ceiling doesn't see it,
+since it acts only past 10% of the frame near white.
+
+A softer curve alone can't fix it. Any curve that stays under a fixed cap has a few rooms of usable
+range, and a core spans tens of them. At headroom 1 the room is 0.31. Bringing the whole picture
+down (the note's bright-area ceiling) dims everything to save a blob of 3%.
+
+## Decision
+
+A Dense Light tune, 0 to 1, default 1, in the panel's scene section, read through the director's
+values into the `dense` uniform. In both tone passes, for a pixel whose light is over the knee:
+
+- `denseAround` measures the light around it, the mean brightest channel at the eight points of the
+  accents' ring, `denseReach` (1.5% of the frame's height) away: one pixel each in the lines' tiles,
+  the mean of four in the scene. It is a measure that sets a gain, not a blur: the pixel's own light
+  is scaled, never mixed with its neighbors'.
+- `denser`: where that light passes the knee by more than the flock's room, the pixel's light over
+  the knee is scaled by the room over that excess, to the power of the strength. A core's pixels
+  then lie around the knee plus one room, each by its own share of the light around it, where the
+  roll-off still has slope, so its streaks and gradients show. At headroom 3 or more that is about
+  2.3, above SDR white; the brightest streaks still reach near the cap.
+- Its least channel, the white in it, is scaled by the gain to the power `denseWhite` (0.25), its
+  color by the gain itself, so the core keeps its hue: a blue core goes to blue-white, not white.
+- Light under the knee is unchanged, and so is a pixel whose surroundings are darker than the knee
+  plus a room: a spark, a line or a small hit keeps its peak. With the accents on, the hit's light
+  is scaled with the flock's, each keeping its share, before each goes on its own curve.
+
+At 0 the fragment takes no taps and the tone is the old one to the bit.
+
+The wash and a hit's ×4 are left alone: the gain keeps whatever hue the particles bring, and a
+change there would move every formation's light, not only the dense ones.
+
+## Consequences
+
+- The tone pass reads eight more texels for each pixel over the knee. GPU ms on the lane's matrix,
+  2M particles at 3456×2234, this Mac under other builders' load (load 21 to 51): tone pass mean
+  0.44 off, 0.65 on calm; 0.97 off, 0.52 on hard, inside the noise of a loaded Mac.
+- Fewer pixels near white means the light ceiling brings the picture down less, so a frame whose
+  ceiling had acted is brighter overall (the sphere on hard music).
+- The gain sets a dense area's level by its own surroundings, so a gradient wider than about twice
+  `denseReach` inside one dense area flattens: two dark vortices in a dense ribbon fog at headroom 1
+  mostly fill in. A log term on the light around, so the level still rises a little with density,
+  would keep them; not built.
+- Stills: `DenseLightStills`, opt-in with `VISUALIZER_DENSE_STILLS=<folder>`.
