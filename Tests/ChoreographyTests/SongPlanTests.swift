@@ -194,6 +194,97 @@ import Testing
         }
     }
 
+    /// A stored map that comes into an untagged hard track while its first look still eases
+    /// aims that look at the map's character (ADR 0300): still one change, on most seeds
+    /// another formation than the neutral guess's, and the same whether the map comes 0.1 s
+    /// or 0.25 s in, since it is the opening made again. Fails if `openTrack` keeps no
+    /// `opening` (the look stays the guess's), or if `reaimOpening` makes a change of its own
+    /// (`changeLook(.track, …)` for `looks.reaim`: two changes).
+    @Test func aMapInTheFirstLooksEaseAimsIt() {
+        var (same, moved) = (0, 0)
+        let seeds = 1...4 as ClosedRange<UInt32>
+        for seed in seeds {
+            let early = Self.run(
+                seconds: 0.3, map: Self.dropMap, mapAt: 0.1, seed: seed,
+                source: DirectorTests.hard)
+            let late = Self.run(
+                seconds: 0.3, map: Self.dropMap, mapAt: 0.25, seed: seed,
+                source: DirectorTests.hard)
+            #expect(early.director.looks.changes == 1 && late.director.looks.changes == 1)
+            let (guessed, aimed) = (early.looks[0], early.looks.last!)
+            if aimed.formation != guessed.formation { moved += 1 }
+            if aimed == late.looks.last! { same += 1 }
+        }
+        #expect(same >= 3, "\(same) of \(seeds.count)")
+        #expect(moved >= 2, "\(moved) of \(seeds.count)")
+    }
+
+    /// The map comes 1.5 s in, well into the first look's ease, and aims it elsewhere: no
+    /// directed value moves faster in a frame than the director's own limit, nor any share of
+    /// the look's shape faster than a smoothstep over a beat. Fails if `LookDirector.reaim`
+    /// eases from the change's start (`fromShape = shape` left out): a share steps 0.28 in a
+    /// frame, back to where the change began.
+    @Test func aimingTheFirstLookMovesNothingInAFrame() {
+        let run = Self.run(
+            seconds: 1.7, map: Self.dropMap, mapAt: 1.5, source: DirectorTests.hard)
+        let at = Int(1.5 * Self.fps)
+        #expect(run.looks[at - 1].formation != run.looks.last!.formation)
+        #expect(run.director.looks.changes == 1)
+        let window = Array(run.frames[(at - 2)...])
+        let dt = Float(1 / Self.fps)
+        for tune in Tune.allCases where window[0].direction.value(of: tune) != nil {
+            let steepest = DirectorTests.steepest(tune, window)
+            #expect(
+                max(steepest.outside, steepest.within) <= DirectorTests.smoothest * dt,
+                "\(tune.rawValue) stepped \(max(steepest.outside, steepest.within) / dt) spans a second"
+            )
+        }
+        // Nor does the look's shape: no formation's or camera's share steps further in a frame
+        // than a smoothstep over a beat would.
+        let shares: [KeyPath<LookShape, Float>] = [
+            \.sheets, \.lattice, \.rings, \.columns, \.mirror, \.takeover, \.inside, \.within,
+            \.push, \.above, \.cells,
+        ]
+        var steepest: Float = 0
+        for (last, frame) in zip(window, window.dropFirst()) {
+            for share in shares {
+                let (now, was) = (frame.direction.look.shape, last.direction.look.shape)
+                steepest = max(steepest, abs(now[keyPath: share] - was[keyPath: share]))
+            }
+        }
+        #expect(steepest <= 1.5 * dt / Float(Self.beat), "\(steepest)")
+    }
+
+    /// A map that comes once the first look has eased changes nothing at once: the look is
+    /// the one before it, and no change is noted. Fails if `reaimOpening` aims the look
+    /// whenever it is the first change (`looks.progress < 1` left out of its guard).
+    @Test func aMapAfterTheFirstLooksEaseChangesNothingAtOnce() {
+        let run = Self.run(
+            seconds: 5.7, map: Self.dropMap, mapAt: 5.5, source: DirectorTests.hard)
+        let at = Int(5.5 * Self.fps)
+        #expect(run.looks[at - 1] == run.looks.last!)
+        #expect(!run.director.log.lines.contains { $0.contains("first look aimed") })
+    }
+
+    /// With no map a track's first look is picked as before ADR 0300: these are the picks of
+    /// six seeds made at 9a46a4fd, a quarter of a second in. Fails if the
+    /// opening draws more of the director's draws than before (one `random.next()` in
+    /// `openTrack` before the change).
+    @Test func withNoMapTheFirstLookIsPickedAsBefore() {
+        var picked: [String] = []
+        for seed in 1...6 as ClosedRange<UInt32> {
+            let run = Self.run(seconds: 0.25, map: nil, seed: seed, source: DirectorTests.hard)
+            picked.append(run.looks.last!.description)
+        }
+        #expect(picked == Self.unmappedOpenings)
+    }
+
+    static let unmappedOpenings = [
+        "mirror, heading, power, push, 5 orbs solid", "rings, complement, power, push, 4 orbs ring",
+        "rings, hues, even, above, 3 orbs line", "sheets, heading, even, above, 3 orbs line",
+        "helix, heading, power, above, 3 orbs line", "helix, hues, even, push, 4 orbs ring",
+    ]
+
     /// A map whose grid sits 0.4 of a beat from the live clock's, handed over 6 s in, eases
     /// the clock to it (ADR 0299): its phase moves less than a hundredth of a beat a frame past
     /// its beat, and by two bars on its beat is the grid's. Fails if the plan's first step is

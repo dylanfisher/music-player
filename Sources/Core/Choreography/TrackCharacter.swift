@@ -166,6 +166,12 @@ package struct TrackCharacter {
         isMeasured = prior != nil
     }
 
+    /// What the traits come to with the map's character `mapped`: `mapShare` of it, the rest
+    /// the tags' guess.
+    func withMap(_ mapped: Traits) -> Traits {
+        (prior ?? mapped).mixed(with: mapped, Self.mapShare)
+    }
+
     /// Steps `dt` with what the sound gave and the fast intensity, at a beat `beatSeconds`
     /// long, slowing the motion by up to `slowing` of its pace. While `isIdle` the measure
     /// holds. `mapped`, the map's character, leads the traits instead of the sound.
@@ -181,8 +187,8 @@ package struct TrackCharacter {
         }
         if heard.span?.isFinite == false { heard.span = nil }
         if let mapped {
-            let target = (prior ?? mapped).mixed(with: mapped, Self.mapShare)
-            traits = traits.mixed(with: target, SongCues.share(dt, Self.mappedSeconds))
+            traits = traits.mixed(
+                with: withMap(mapped), SongCues.share(dt, Self.mappedSeconds))
         }
         if !isIdle {
             heardSeconds += dt

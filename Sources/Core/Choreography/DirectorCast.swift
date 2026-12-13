@@ -30,8 +30,7 @@ extension Director {
         if planning, let plan {
             let source: TrackCast.Source = plan.map.deep == nil ? .map : .deepMap
             guard source != cast.source, cast.source != .deepMap else { return }
-            let traits = (character.prior ?? plan.traits).mixed(
-                with: plan.traits, TrackCharacter.mapShare)
+            let traits = character.withMap(plan.traits)
             let key = plan.map.deep.flatMap { TrackCast.mainKey($0.keys) }
             drawCast(
                 TrackCast(seed: cast.seed, traits: traits, source: source, key: key, last: cast),

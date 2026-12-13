@@ -78,7 +78,9 @@ package struct Director {
     /// Single table-driven orchestrator moving the remaining flock, orb, spread, and event tunes
     /// (ADR 0267).
     private(set) var orchestrator = ParameterOrchestrator(seed: 1)
-    private var pendingTrackLook = false
+    var pendingTrackLook = false
+    /// The track's first look as it was made, while a map may still re-aim it (ADR 0300).
+    var opening: Opening?
     /// The palette the melody's took over from, to go back to.
     var beforeMelody = Palette.hues
     /// The plan from the song's map, once the app hands it over, for this track only.
@@ -246,7 +248,7 @@ package struct Director {
         character.start(track)
         contrast.startTrack()
         sleep.trackChanged(seed: seed, hadTrack: seconds > 0)
-        pendingTrackLook = true
+        (pendingTrackLook, opening) = (true, nil)
         trackSeconds = 0
         (phraseAt, phraseSeconds) = (0, 0)
         restartMelody()
@@ -628,12 +630,7 @@ package struct Director {
         // Calm music eases between looks over two bars, hard music over half of one.
         let lookEase = Float(Self.barBeats) * beat * (1 + traits.calm) * (1 - 0.5 * hardCut)
         stepCast(planning: planning)
-        if pendingTrackLook {
-            pendingTrackLook = false
-            let trackEase = Float(Self.barBeats) * beat * (2 + traits.calm)
-            changeLook(.track, over: trackEase, base: base, takeover: false)
-            event = event ?? .look(looks.look.formation)
-        }
+        openTrack(planning: planning, beat: beat, calm: traits.calm, base: base, event: &event)
         // With the map a look changes where a section starts, unless the drop that opens it
         // changes it, or a takeover holds the picture; then a phrase within the section
         // changes it.

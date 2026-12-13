@@ -1266,6 +1266,20 @@ Next:
     first look at once as now and let a map within its ease re-aim the same change (the look's
     target, not a second change), so those tests hold. ADR 0300 is withdrawn with it.
 
+    Result (B, second design, ADR 0300): the first look is picked at once, as before, and the
+    director keeps its looks and draws from just before it. A map that comes while that look
+    still eases, and before any other change, makes the same `.track` change again from them
+    with the map's character (`TrackCharacter.withMap`), measured, and `LookDirector.reaim` aims
+    the easing change at it: one change, eased from where the shape is over the rest of the ease
+    or a beat. The palette, orbs, arrangement and geometry keep the first pick's, since a
+    palette mid-mix and the discrete axes would jump. A map after the ease changes nothing at
+    once; a map at the first step opens as before (the brief's five tests pass untouched). Four
+    tests in `SongPlanTests`, each with its mutation. No stored data changes. Not done here:
+    re-aiming the palette, which would need a third palette in the mix.
+
+    Slice C waits on the owner: whether the map is made ahead with the visualizer's window
+    closed, and the length cap on a track mapped ahead. Nothing of it is built.
+
     Result (D, ADR 0301): the map keeps its low peaks (`SongMap.lowPeaks`, 10 ms
     steps, about 3 kB for 10 minutes), Music Understanding is asked for its rhythm in the same
     session as its instruments, and its steady spans are stored (`SongMap.beatSpans`) only where

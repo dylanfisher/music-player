@@ -425,6 +425,31 @@ package struct LookDirector {
         return look
     }
 
+    /// Aims the change easing now at `picked`'s look instead (ADR 0300): `picked` is this
+    /// director as it was before the change, which made the change again. It stays one
+    /// change, its count and reason the same: the shape eases from where it is now to the new
+    /// look over what is left of the ease, or `shortest` if that is longer, so nothing jumps
+    /// even near the ease's end. The palette, still easing to the first pick's, keeps it,
+    /// since two palettes are all the picture mixes; and the orbs, their arrangement and the
+    /// geometry stay as the change drew them, since they don't ease. Only while a change
+    /// eases: with it done this would start another.
+    mutating func reaim(
+        at picked: LookDirector, shortest: Float, random: inout SeededRandom
+    ) {
+        let left = max((1 - progress) * seconds, shortest)
+        let was = look.formation
+        fromShape = shape
+        var next = picked.look
+        (next.arrangement, next.orbs, next.palette) = (look.arrangement, look.orbs, look.palette)
+        look = next
+        outsideCast = picked.outsideCast
+        if look.formation == .cells && was != .cells {
+            cells.draw(&random, jump: cells.presence == 0)
+        }
+        progress = 0
+        seconds = left
+    }
+
     /// A new track: the formations' measures draw from `seed`.
     mutating func reseed(_ seed: UInt32) {
         measuring = SeededRandom(seed: seed ^ Self.measuringSeed)

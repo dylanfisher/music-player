@@ -14,15 +14,8 @@ extension Director {
         outside: Bool = false, massed: Bool = false, mingle: Bool = false,
         recalling: Look? = nil
     ) -> Bool {
-        var next = looks
+        var next = picker(looks, measured: character.isMeasured, base: base)
         var draws = random
-        next.ambient = ambience.variety
-        next.measured = character.isMeasured
-        next.mood = swarm.frame.mood
-        next.steerReady = steerReady
-        // With the switch off the director is the live one, which knows no length.
-        next.trackLength =
-            base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
         next.change(
             reason, traits: character.traits, fixed: LookFrame.fixedLook(base), over: seconds,
             takeover: takeover ?? (heldBack ? false : nil), among: among,
@@ -41,6 +34,20 @@ extension Director {
         let outside = looks.outsideCast ? ", outside the cast" : ""
         note("look: \(looks.look.description)\(mingled), \(reason.rawValue)\(outside)")
         return true
+    }
+
+    /// `looks` told what the director knows now for a change: the ambience, whether the
+    /// character is `measured`, the mood, the kernels compiled and the track's length.
+    func picker(_ looks: LookDirector, measured: Bool, base: TuningValues) -> LookDirector {
+        var next = looks
+        next.ambient = ambience.variety
+        next.measured = measured
+        next.mood = swarm.frame.mood
+        next.steerReady = steerReady
+        // With the switch off the director is the live one, which knows no length.
+        next.trackLength =
+            base.isOn(.planFromMap) ? plan.map { Float($0.map.durationSeconds) } : nil
+        return next
     }
 
     /// Takes the panel's fixed axes over `seconds` where they differ from the look's.
