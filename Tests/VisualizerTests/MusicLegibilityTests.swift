@@ -188,17 +188,7 @@ import simd
         }
         let pixels = try made.pixels(of: target)
         let fog = Fog.of(pixels: pixels, width: 1920, height: 1080)
-        let grid = try FrameGrid(
-            device: made.device, columns: LightGrid.columns, rows: LightGrid.rows,
-            lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
-            pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
-            imageHeight: PictureDescriptors.height)
-        let cells = try grid.makeGridBuffer()
-        let read = try #require(made.makeCommandBuffer())
-        grid.encodeGrid(of: target, into: cells, on: read)
-        read.commit()
-        read.waitUntilCompleted()
-        let shares = grid.cells(cells)
+        let shares = try Self.shares(of: target, made)
         print(
             String(
                 format: "FOG %@ %@ fog %.3f luma white %.4f pastel %.4f white/lit %.4f",
@@ -211,6 +201,24 @@ import simd
                 to: stills.appendingPathComponent("fog-\(formation)-\(hard ? "hard" : "calm").png"))
         }
         return (fog, shares.white, shares.lumaWhite, shares.lit, shares.pastel)
+    }
+
+    /// The white, luma white, lit and washed-out shares of `target`, as `FrameGrid` counts
+    /// them for the light grid.
+    static func shares(of target: MTLTexture, _ made: FlockRenderer) throws -> (
+        luminance: [Float], lit: Float, white: Float, lumaWhite: Float, pastel: Float
+    ) {
+        let grid = try FrameGrid(
+            device: made.device, columns: LightGrid.columns, rows: LightGrid.rows,
+            lit: LightGrid.litLuminance, nearWhite: LightCeiling.nearWhite,
+            pastel: LightGrid.pastelChannel, imageWidth: PictureDescriptors.width,
+            imageHeight: PictureDescriptors.height)
+        let cells = try grid.makeGridBuffer()
+        let read = try #require(made.makeCommandBuffer())
+        grid.encodeGrid(of: target, into: cells, on: read)
+        read.commit()
+        read.waitUntilCompleted()
+        return grid.cells(cells)
     }
 
     /// How far a shape's washed-out share may pass the sphere's. Over five seeds every shape's

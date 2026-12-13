@@ -23,7 +23,9 @@ import Testing
 /// at each structure held for every showing of a lattice or columns (ADR 0291), and
 /// `sheet-<track>.png` puts those shots' frames together for each track. With
 /// `VISUALIZER_NOTE17_BEFORE` naming an earlier run's folder, `sheet.png` puts each of its
-/// frames beside this run's.
+/// frames beside this run's. `stats.tsv` gets a line a frame: its fog figure, its white, luma
+/// white, lit and washed-out shares as `FrameGrid` counts them, and the light ceiling's
+/// exposure.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -35,6 +37,8 @@ struct Note17Stills {
     static let hard = "06-caspa-louder"
     /// The director hears 02 as not calm; 03 is calm (ADR 0291).
     static let ambient = "03-tma3-incandescent"
+    /// A second hard track, for the older formations' light.
+    static let harder = "25-kaito-release-your-body"
 
     /// A formation on a track and the seconds its frames are taken at.
     struct Shot {
@@ -77,7 +81,7 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured
+        ] + structured + older
 
     /// The lattice and the columns on each track (ADR 0291).
     static let structured = [Formation.lattice, .columns].flatMap { formation in
@@ -87,6 +91,16 @@ struct Note17Stills {
                     name: "\(formation.rawValue)-\(label)", formation: formation, track: track,
                     seconds: seconds)
             }
+    }
+
+    /// The four older formations on two hard tracks, for their light on hard music: each
+    /// frame's fog figure and white shares go to `stats.tsv`.
+    static let older = [Formation.lattice, .sheets, .rings, .columns].flatMap { formation in
+        [("06", hard, [12.0, 30]), ("25", harder, [40.0])].map { label, track, seconds in
+            Shot(
+                name: "\(formation.rawValue)-\(label)", formation: formation, track: track,
+                seconds: seconds)
+        }
     }
 
     /// The structures `VISUALIZER_NOTE17_STRUCTURES` holds, nil for the drawn one; the drawn
@@ -160,10 +174,16 @@ struct Note17Stills {
             draws: { frames[$0] != nil }, holds: { frames[$0] != nil },
             onHeld: { frame, _ in
                 let seconds = try #require(frames[frame])
-                try FlockClipTests.writePNG(
-                    try render.pixels(),
-                    to: folder.appendingPathComponent(
-                        Self.file(shot, seconds, structure: structure)))
+                let pixels = try render.pixels()
+                let name = Self.file(shot, seconds, structure: structure)
+                try FlockClipTests.writePNG(pixels, to: folder.appendingPathComponent(name))
+                let shares = try MusicLegibilityTests.shares(of: render.target, render.renderer)
+                let line = String(
+                    format: "%@\t%.3f\t%.4f\t%.4f\t%.4f\t%.4f\t%.3f\n", name,
+                    Fog.of(pixels: pixels, width: 1920, height: 1080), shares.white,
+                    shares.lumaWhite, shares.lit, shares.pastel,
+                    render.renderer.ceilingFrame.picture)
+                try Self.append(line, to: folder.appendingPathComponent("stats.tsv"))
             })
         print(
             "NOTE17 \(shot.name)\(Self.tag(structure)) seed \(loaded.seed)"
@@ -230,6 +250,18 @@ struct Note17Stills {
                 title: "Note 17: jet and wave terrain on \(Self.calm) and \(Self.hard)"
                     + ", the helix on \(Self.hard); the terrain's bends pinned"),
             to: folder.appendingPathComponent("sheet.png", isDirectory: false))
+    }
+
+    /// `line` added to the end of `url`, which starts with a header if it is new.
+    static func append(_ line: String, to url: URL) throws {
+        if !FileManager.default.fileExists(atPath: url.path) {
+            try "frame\tfog\twhite\tluma white\tlit\tpastel\texposure\n".write(
+                to: url, atomically: true, encoding: .utf8)
+        }
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(line.utf8))
     }
 
     /// The PNG at `url`, scaled for a sheet, or nil if there is none.

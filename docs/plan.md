@@ -656,6 +656,26 @@ Next:
          beads on 03; no eased unevenness.
 3. **The hard look's light on the older formations:** on hard music all four are a blown-out blob
    at either lever setting.
+   Implementation plan:
+   - Stills first, of 61eb5606, with `Note17Stills`' new shots of the four on 06 at 12 and 30 s
+     and on 25 at 40 s, and `stats.tsv` (fog, white, luma white, lit and washed-out shares, the
+     ceiling's exposure). What they show: no white plateau left (dense light), but the masses
+     lose their hue. On 06 at 12 s the layers' near-gray kick (`tint.w` 0.49) turns the dense,
+     bright lower half pastel (washed-out 0.09 sheets, 0.08 rings, against the helix's 0.02);
+     on 25 the complement palette's two opposite hues, a particle each, add up to gray on every
+     dense line, and the hits' wash whitens what is left. Every particle of a formation is lit
+     on an element, so the sum of mixed hues covers the frame; the field forms keep hue because
+     `organicLight` tones each held particle warm or cool by its side to the light, dims it off
+     a focus plane and caps a crowded stretch's light.
+   - The fix, in the light: a Formation Light value (Look, 0 to 1), moved by the orchestrator
+     (more on hard music, little on calm), into the spare `shapeLight.w`. By it the formations'
+     particles are toned as the field forms' are, warm toward the light and cool away, by
+     where they lie across the formation and the face of their element, so neighbours share a
+     hue and a dense line keeps it; dimmed off a focus plane at the flock's center; and their
+     light capped where they crowd past their settling density. At 0 the light is the old one
+     to the bit.
+   - One wiring test (the value reaches the kernel through the director and moves the lights,
+     not the positions); stills after, same shots, before and after on one sheet. ADR 0298.
 4. **The shapes after it:**
    - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
      from here): a shape's defining quantities are continuous, drawn per showing from the seed
