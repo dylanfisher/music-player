@@ -50,59 +50,95 @@ package struct TerrainBend {
     static let wanderDepth: Float = 0.25
     static let wanderPeriods: ClosedRange<Float> = 12...40
 
+    /// The values, behind one reference: the director's debug frames hold many copies of the
+    /// shapes' state, and inline they took 7 KB more of the deepest chain, past a test thread's
+    /// 512 KB stack (ADR 0288). Copied before a write while shared, so it stays a value.
+    private final class State {
+        var pinned: Draw?
+        var random: SeededRandom
+        var drawn = Draw.flat
+        /// The bend's wander: its period in seconds and its phase.
+        var wander = SIMD2<Float>(20, 0)
+        var seconds: Float = 0
+        /// The values shown, eased, and the bass's breath.
+        var shown = Draw.flat
+        var breathing: Float = 0
+
+        init(random: SeededRandom) {
+            self.random = random
+        }
+
+        func copy() -> State {
+            let copy = State(random: random)
+            (copy.pinned, copy.drawn, copy.wander) = (pinned, drawn, wander)
+            (copy.seconds, copy.shown, copy.breathing) = (seconds, shown, breathing)
+            return copy
+        }
+    }
+    private var state: State
+
+    /// The state, copied first if another value shares it.
+    private mutating func owned() -> State {
+        if !isKnownUniquelyReferenced(&state) { state = state.copy() }
+        return state
+    }
+
     /// A pinned draw every showing takes in place of its own, the music and the wander left
     /// out, for stills of one bend.
-    var pinned: Draw?
-    private var random: SeededRandom
-    private(set) var drawn = Draw.flat
-    /// The bend's wander: its period in seconds and its phase.
-    private var wander = SIMD2<Float>(20, 0)
-    private var seconds: Float = 0
-    /// The values shown, eased, and the bass's breath.
-    private(set) var shown = Draw.flat
-    private var breathing: Float = 0
+    var pinned: Draw? {
+        get { state.pinned }
+        set { owned().pinned = newValue }
+    }
+    /// The showing's draw and the values shown.
+    var drawn: Draw { state.drawn }
+    var shown: Draw { state.shown }
 
     init(seed: UInt32 = 1) {
-        random = SeededRandom(seed: seed ^ 0x0289_7E44)
+        state = State(random: SeededRandom(seed: seed ^ 0x0289_7E44))
     }
 
     /// A new track: the stream its showings draw from, of its own so the treatment's other
     /// draws keep their order. What shows keeps its draw.
     mutating func reseed(_ seed: UInt32) {
-        random = SeededRandom(seed: seed ^ 0x0289_7E44)
+        owned().random = SeededRandom(seed: seed ^ 0x0289_7E44)
     }
 
     /// A new showing of a terrain.
     mutating func draw() {
+        let state = owned()
         func within(_ range: ClosedRange<Float>) -> Float {
-            range.lowerBound + random.next() * (range.upperBound - range.lowerBound)
+            range.lowerBound + state.random.next() * (range.upperBound - range.lowerBound)
         }
-        drawn = Draw(
+        state.drawn = Draw(
             bend: within(Self.bends), way: within(0...(2 * .pi)), drift: within(Self.drifts),
             saddle: within(Self.saddles), twist: within(Self.twists),
             waves: within(Self.waveScales), wavelength: within(Self.wavelengths))
-        wander = SIMD2(within(Self.wanderPeriods), within(0...(2 * .pi)))
-        seconds = 0
+        state.wander = SIMD2(within(Self.wanderPeriods), within(0...(2 * .pi)))
+        state.seconds = 0
         // The way across starts where the last showing left it, so the plate doesn't turn in
         // a frame.
-        drawn.way = shown.way
+        state.drawn.way = state.shown.way
     }
 
     /// Steps the values a frame: `intensity`, `build` and `bass` 0 to 1.
     mutating func advance(dt: Float, intensity: Float, build: Float, bass: Float) {
         guard dt > 0 else { return }
-        seconds += dt
-        let target = pinned ?? drawn
+        let state = owned()
+        state.seconds += dt
+        let pinned = state.pinned
+        let target = pinned ?? state.drawn
         var bend = target.bend
         if pinned == nil {
             let span = Self.bends.upperBound - Self.bends.lowerBound
             bend +=
                 span
-                * (Self.wanderDepth * sin(2 * .pi * seconds / wander.x + wander.y)
+                * (Self.wanderDepth
+                    * sin(2 * .pi * state.seconds / state.wander.x + state.wander.y)
                     + 0.3 * (intensity - 0.5) + 0.25 * build)
             bend = min(max(bend, Self.bends.lowerBound), Self.bends.upperBound)
         }
         let share = SongCues.share(dt, Self.easeSeconds)
+        var shown = state.shown
         shown.bend += (bend - shown.bend) * share
         shown.saddle += (target.saddle - shown.saddle) * share
         shown.twist += (target.twist - shown.twist) * share
@@ -112,17 +148,18 @@ package struct TerrainBend {
         if let pinned {
             shown.way += (pinned.way - shown.way) * share
         } else {
-            shown.way = (shown.way + drawn.drift * (1 + intensity) * dt)
+            shown.way = (shown.way + state.drawn.drift * (1 + intensity) * dt)
                 .truncatingRemainder(dividingBy: 2 * .pi)
         }
+        state.shown = shown
         let breath = pinned == nil ? Self.breath * bass : 0
-        breathing += (breath - breathing) * SongCues.share(dt, Self.breathSeconds)
+        state.breathing += (breath - state.breathing) * SongCues.share(dt, Self.breathSeconds)
     }
 
     /// For the shader: x the bend with the bass's breath, y its way across the plate, z the
     /// saddle, w the twist.
     var bend: SIMD4<Float> {
-        SIMD4(min(shown.bend + breathing, Self.most), shown.way, shown.saddle, shown.twist)
+        SIMD4(min(shown.bend + state.breathing, Self.most), shown.way, shown.saddle, shown.twist)
     }
 
     /// For the shader: what the wave terrain's old waves' height (x) and how many there are

@@ -71,6 +71,12 @@ velocities and lights, by digest, as before this record.
 
 - Two uniforms, `terrainBend` and `terrainWave` (+32 bytes); the Swift mirrors
   `FlockMusicShapeTests.place` and `offTerrain` take the bend.
+- `TerrainBend` keeps its values behind one reference, copied before a write while shared.
+  Held inline, it grew the director's debug frames by 7 KB along `Director.step`, `onBeat`
+  and `driveShapes` (each copy of the shapes' state carries it), and
+  `SwarmPhysicsTests.theDirectorReleasesAnIntroMacroEventWithItsOwnSingleBurst` overflowed its
+  512 KB test thread (ADR 0288). Boxed, `Director.step` grew by 192 bytes and `driveShapes` by
+  160, from the treatment's frame's two new vectors.
 - With the director off and the treatment on, as the panel runs, a fixed terrain now draws a
   bend as it draws the treatment: the perf lane's `landscape` state draws one, so its picture
   digest and its timing row move.
