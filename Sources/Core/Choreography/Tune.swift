@@ -48,7 +48,8 @@ package enum Tune: String, CaseIterable {
     case formationPull, shapeShare, formAndField, calmStructure, formationLight, edgeSwing,
         cymaticsBands,
         jetEntrainment, jetGirth, jetKink, jetBillows,
-        terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions
+        terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls, shapeProportions,
+        bodyThrow
     case selfStir, orbPairing, orbFade,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -426,6 +427,8 @@ package enum Tune: String, CaseIterable {
         case .terrainPulls: Self.number("Terrain pulls", .look, 0...1, 1)
         // How far a showing's drawn proportions move a shape from its old ones (ADR 0302).
         case .shapeProportions: Self.number("Shape proportions", .look, 0...1, 1)
+        // How far a kick throws the flock's bound and squashes it along the throw (ADR 0334).
+        case .bodyThrow: Self.number("Body throw", .look, 0...1, 0)
         // What each showing's drawn structure of a calm lattice and calm columns is
         // multiplied by (ADR 0291).
         case .calmStructure: Self.number("Calm structure", .look, 0...1, 1)

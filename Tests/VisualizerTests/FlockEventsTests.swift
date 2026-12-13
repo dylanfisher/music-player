@@ -524,6 +524,63 @@ import simd
         #expect(allowed.speeds.max() ?? 0 > top * 1.05, "\(allowed.speeds.max() ?? 0) at \(top)")
     }
 
+    /// A kick throws the body (ADR 0334): its centre goes out across the view, the bound
+    /// squashed along the way, and springs back to rest within a few periods; at Body Throw 0
+    /// it is the old bound exactly. Fails if the spring leaves out its pull back, or the squash
+    /// its reach.
+    @Test func aKickThrowsTheBodyAndItSpringsBack() {
+        func run(lever: Float) -> [SIMD4<Float>] {
+            var body = ThrownBody()
+            return (0..<300).map { frame in
+                body.uniforms(
+                    dt: Self.step, onset: frame == 10 ? 0.34 : 0, hardness: 1, lever: lever,
+                    reach: 2, right: SIMD3(1, 0, 0), up: SIMD3(0, 1, 0)
+                ).thrown
+            }
+        }
+        let thrown = run(lever: 1)
+        func out(_ v: SIMD4<Float>) -> SIMD3<Float> { SIMD3(v.x, v.y, v.z) }
+        let farthest = thrown.max { simd_length(out($0)) < simd_length(out($1)) } ?? .zero
+        #expect(simd_length(out(farthest)) > 0.5 * ThrownBody.throwReach * 2)
+        #expect(simd_length(out(farthest)) <= ThrownBody.mostReach * 2 + 1e-4)
+        #expect(farthest.w < 1 - 0.5 * ThrownBody.squashDepth, "squash \(farthest.w)")
+        #expect(abs(farthest.z) < 1e-6, "thrown across the view")
+        let rest = thrown[299]
+        #expect(simd_length(out(rest)) < 0.01 * 2 && rest.w > 0.99, "\(rest)")
+        #expect(run(lever: 0).allSatisfy { $0 == SIMD4(0, 0, 0, 1) })
+    }
+
+    /// Body Throw reaches the steer pass (ADR 0334): a kick moves the stored flock's centre
+    /// along the throw, and at 0 the step's bound is the old one. Fails if the steer pass
+    /// leaves out `u.thrown`.
+    @Test func aThrownBodyMovesTheStoredFlock() throws {
+        func run(_ lever: Double) throws -> (FlockRenderer, SIMD3<Float>) {
+            let made = try renderer()
+            made.tuning[.kickHardness] = 1
+            made.tuning[.bodyThrow] = lever
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<44 {
+                let kick = LiveFeatures(
+                    bands: SIMD16(repeating: 0.8), level: 0.8,
+                    onsets: SIMD3(frame == 30 ? 1 : 0, 0, 0), isTapped: true)
+                made.encodeStep(features: kick, dt: Self.step, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let all = try positions(made)
+            return (made, all.reduce(.zero, +) / Float(all.count))
+        }
+        let (on, moved) = try run(1)
+        let (off, still) = try run(0)
+        let thrown = try #require(on.lastStep).thrown
+        let out = SIMD3(thrown.x, thrown.y, thrown.z)
+        #expect(thrown.w < 1)
+        #expect(try #require(off.lastStep).thrown == SIMD4(0, 0, 0, 1))
+        let way = simd_normalize(out)
+        let shift = simd_dot(moved - still, way)
+        #expect(shift > 0.01 * simd_length(out), "moved \(shift) along \(thrown)")
+    }
+
     /// The kick's thump is a force: a kick moves the stored flock out from the center, and at
     /// Thump Push 0 it moves bit for bit as at Thump 0 (rule 2). Fails if the steer pass
     /// leaves out `u.kick.y`, or `KickPush` leaves out Thump Push.

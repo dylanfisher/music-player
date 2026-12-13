@@ -105,6 +105,8 @@ enum FlockShaders {
             float4 release;
             float4 lift;
             float4 breath;
+            float4 thrown;
+            float4 thrownPull;
         };
 
         struct Orb {
@@ -136,6 +138,23 @@ enum FlockShaders {
         // a share of the reach, and how much of its pull it gives up.
         constant float boundSoftStart = 0.35;
         constant float boundSoftPull = 0.7;
+
+        // The thrown body's bound (ADR 0334): an ellipsoid squashed by `thrown.w` along the way
+        // to its centre and stretched across it, its volume kept. `r` takes the distance from
+        // the centre in the sphere's measure, and `from` the way the wall pushes back at that
+        // length, so the bound's spring reads both as it reads a sphere's.
+        static void thrownBound(float4 thrown, thread float3 &from, thread float &r) {
+            float out = length(thrown.xyz);
+            if (out < 1e-6) return;
+            float3 axis = thrown.xyz / out;
+            float squash = thrown.w;
+            float along = dot(from, axis);
+            float3 across = from - along * axis;
+            float wide = sqrt(squash);
+            r = length(along / squash * axis + across * wide);
+            float3 slope = along / (squash * squash) * axis + across * squash;
+            from = r * slope / max(length(slope), 1e-6);
+        }
 
         static uint hash(uint x) {
             x ^= x >> 16; x *= 0x7feb352du;
@@ -815,7 +834,8 @@ enum FlockShaders {
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
             // so the flock thins out over a wider shell instead of stopping at a wall.
             // Split into parts, a particle keeps to its own part's bound, by its own number.
-            float3 from = p;
+            // A kick throws the bound's centre and squashes it along the throw (ADR 0334).
+            float3 from = p - u.thrown.xyz;
             float boundScale = 1.0;
             if (u.parts[0].w > 0.0) {
                 uint part = min(uint(fract(stored.w * 3571.0) * u.parts[1].w), 2u);
@@ -823,6 +843,7 @@ enum FlockShaders {
                 boundScale = u.parts[2].w;
             }
             float r = length(from);
+            if (u.thrown.w < 1.0) thrownBound(u.thrown, from, r);
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             if (r > wall) {
@@ -920,6 +941,9 @@ enum FlockShaders {
             float4 kicked = wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
+            // The thrown body's centre's acceleration, so the flock goes with its bound
+            // (ADR 0334).
+            kicked += u.thrownPull;
             // The snare's sweep shoves what its front passes across (ADR 0296).
             float4 swept = snareSweep(p, u);
             acceleration += kicked.xyz + swept.xyz;

@@ -238,6 +238,7 @@ final class FlockRenderer {
     /// The last step that moved the flock, which a velocity streak spans.
     var streakSeconds: Float = 1.0 / 60
     var kickPush = KickPush()
+    var thrownBody = ThrownBody()
     var snareSweep = SnareSweep()
     var hatSparkle = HatSparkle()
     var huePhase: Float = 0

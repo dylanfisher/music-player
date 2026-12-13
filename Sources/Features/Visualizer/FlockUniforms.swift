@@ -308,4 +308,10 @@ struct FlockUniforms {
     /// The beat's breath (ADR 0327, `PulseBreath.uniform`): x its front's place as a share of
     /// the reach, y its size there, z its light, w its pull toward it; all 0 for none.
     var breath = SIMD4<Float>.zero
+    /// The thrown body (ADR 0334, `ThrownBody.uniform`): xyz the bound's centre, w its squash
+    /// along the way to it, 1 for none; (0, 0, 0, 1) is the old bound exactly.
+    var thrown = SIMD4<Float>(0, 0, 0, 1)
+    /// xyz: the thrown body's centre's acceleration, which every particle takes; w: its speed,
+    /// of which the kick's allowance may pass the top speed; 0 for none.
+    var thrownPull = SIMD4<Float>.zero
 }

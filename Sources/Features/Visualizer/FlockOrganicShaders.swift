@@ -376,7 +376,10 @@ enum FlockOrganicShaders {
             float4 B = u.organicB;
             float4 C = u.organicC;
             float4 D = u.organicD;
-            float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) - R * u.organicF.xyz;
+            // The form goes where a kick throws the bound (ADR 0334), so it and its flock move
+            // as one body.
+            float3 from = p - u.thrown.xyz;
+            float3 local = float3(dot(from, a), dot(from, b), dot(from, c)) - R * u.organicF.xyz;
             float3 x = local / R;
             float3 warp = R * B.z * organicWave3(x * B.w, D.z);
             float3 tangent;

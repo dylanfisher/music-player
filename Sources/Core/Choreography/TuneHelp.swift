@@ -619,6 +619,10 @@ extension Tune {
                 + "its own shape: the knot's tube and the strip's width, which the bass and hard "
                 + "music swell, and the attractor's flow, whose wings the intensity opens. 0 keeps "
                 + "the old shapes."
+        case .bodyThrow:
+            "How far each kick throws the flock as a body across the view: it springs back, "
+                + "flattening along the throw at the far end and rounding again, the form inside "
+                + "going with it. 0 keeps the flock where it is."
         case .calmStructure:
             "How firmly a lattice or columns keep their lines: each showing draws a structure "
                 + "from loose lines to crisp ones, hard music half of it, and this scales it. Higher pulls them stiffer, damps motion across "

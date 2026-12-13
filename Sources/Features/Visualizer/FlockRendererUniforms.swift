@@ -314,6 +314,9 @@ extension FlockRenderer {
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
         uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
+        (uniforms.thrown, uniforms.thrownPull) = thrownBody.uniforms(
+            dt: dt, onset: beat, hardness: kick, lever: t.float(.bodyThrow),
+            reach: uniforms.reach.x, right: pose.camera.right, up: pose.camera.up)
         (uniforms.snare, uniforms.snareTravel, uniforms.snareShove) = snareSweep.uniform(
             tuning: t, camera: pose.camera)
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
