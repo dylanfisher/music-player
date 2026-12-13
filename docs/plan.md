@@ -1400,6 +1400,21 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
      whose surfaces read faintly, past the frame's height (span 1.09 and 1.10, outline 0.94
      inside), nearer the ball of fur than the target. Tightness on hard techno: occupancy
      0.20, order under the field 0.70.
+   - The nova, not landed: as a field form (a shell the timer moves, then three nested shells,
+     wells twice as wide, the shell at rest up to 0.72 of a radius) it passed the tightness
+     bound (occupancy 0.11 to 0.13) but collapsed the flock on hard techno: occupancy fell under
+     5% in over a tenth of the samples, decaying between bursts while the prominence stood near
+     1, which the sphere (0.13) and the knot (0.16) don't. Its stills (`.build/item11-12/nova/`,
+     the patch beside them) drew a small glassy shell, near black on 06 at 30 s. Its known
+     issue stays.
+   - Result, the sub-flocks (ADR 0333): a field form whose guide is the nearest point on the
+     surface of the nearest of the six chasing balls, wells twice a curve's width; the loop and
+     the balls drawn per showing, the balls breathing with the bass; framed whole from
+     outside. Stills in `.build/item11-12/subflocks/`: before, three to five small cream or
+     colored dots on grain; after, on both tracks a cluster of large furry balls in depth,
+     overlapping, hollows showing, warm and cool by side, on 06 at 30 s filling most of the
+     frame (span 0.97, outline 0.98 inside). Tightness on hard techno: occupancy 0.14, order
+     under the field 0.85.
 13. **99u3's third slice**, only if the owner sees mud in a mingle in motion.
 14. **The rest of 99v0:** 99v0b (knowing a track as it starts, the beat clock's eased handover),
     99v0c2's grid stored after an onset phase check, 99v0c3 (the labels in the map, the voice

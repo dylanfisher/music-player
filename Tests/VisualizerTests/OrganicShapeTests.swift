@@ -35,7 +35,9 @@ import simd
     }
 
     /// A field form under the treatment keeps every particle somewhere.
-    @Test(arguments: [Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics])
+    @Test(arguments: [
+        Formation.helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .cymatics, .subFlocks,
+    ])
     func aFieldFormDrawsFinite(_ formation: Formation) throws {
         let made = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: true)
@@ -50,7 +52,7 @@ import simd
     /// (a product on the CPU, within 1e-6), 0 at the lever's 0, and the flock stands elsewhere
     /// at the lever's 1 than at its 0. Fails if the uniform drops the lever or the shape's guide
     /// ignores it.
-    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics])
+    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics, .subFlocks])
     func aShowingsProportionsReachTheKernel(_ formation: Formation) throws {
         let made = try [0, 0.37, 1].map { lever in
             try FlockShapeTests.live(formation, frames: 120, particles: 4_096, organic: true) {

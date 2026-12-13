@@ -247,6 +247,40 @@ enum FlockOrganicShaders {
             return s * R;
         }
 
+        // The sub-flocks' point nearest `q` (ADR 0333): on the surface of the nearest of the
+        // six balls chasing round their loop (`u.shapeCenters`), its wells twice a curve's
+        // width, so each ball is a body. Left to flock inside a ball, where separation gives
+        // way to the field, the flock would collapse. The loop and the
+        // balls are the old ones times the showing's ring and girth with its breath
+        // (`u.shapeForm`), each ball moved in to stay within `organicWholeReach`. The guide's
+        // direction is round the axis.
+        static float3 organicSubFlocks(float3 q, float R, constant FlockUniforms &u,
+                                       thread float3 &tangent, thread float &girth) {
+            girth = 2.0;
+            float best = 1e9;
+            float3 guide = q;
+            float3 center = float3(0.0);
+            for (int slot = 0; slot < 6; slot++) {
+                float4 ball = u.shapeCenters[slot];
+                float radius = min(R * ball.w * (1.0 + u.shapeForm.y), organicWholeReach * R);
+                float3 at = R * ball.xyz * (1.0 + u.shapeForm.x);
+                float far = length(at);
+                float most = organicWholeReach * R - radius;
+                if (far > most) at *= most / max(far, 1e-6);
+                float3 off = q - at;
+                float d = length(off);
+                float gap = d - radius;
+                if (gap < best) {
+                    best = gap;
+                    center = at;
+                    guide = at + off * (radius / max(d, 1e-6));
+                }
+            }
+            float3 round = cross(float3(1.0, 0.0, 0.0), center);
+            tangent = length(round) > 1e-3 * R ? normalize(round) : float3(0.0, 1.0, 0.0);
+            return guide;
+        }
+
         // The point of shape `kind`'s guide nearest `q`, in the shape's frame, and the guide's
         // direction there: a helix's strands, a galaxy's arms, a sphere's surface (its
         // direction round the axis), a torus's core ring.
@@ -314,6 +348,7 @@ enum FlockOrganicShaders {
             if (kind == 2u) return organicKnot(variant, q, R, u, tangent);
             if (kind == 6u) return organicMobius(q, R, u, tangent);
             if (kind == 8u) return organicCymatics(variant, q, R, u, tangent);
+            if (kind == 14u) return organicSubFlocks(q, R, u, tangent, girth);
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));

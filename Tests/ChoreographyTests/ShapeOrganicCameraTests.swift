@@ -93,7 +93,9 @@ import simd
     /// journey into it; the form stands under a third of the object's farthest off-center;
     /// and its cover stays at 0.92 or more, so no stretch of it is let go. Fails if the
     /// journey or another view reaches the figure, or the cover is the object's own.
-    @Test(arguments: [Formation.torusKnot, .mobius, .cymatics])
+    @Test(arguments: [
+        Formation.torusKnot, .mobius, .cymatics, .subFlocks,
+    ])
     func aFigureReadWholeIsFramedWhole(_ formation: Formation) {
         var (nearest, farthest, stand, cover) = (Float.infinity, Float(0), Float(0), Float(1))
         for seed in UInt32(1)...6 {
