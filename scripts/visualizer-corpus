@@ -54,6 +54,9 @@
 #                                                sound layers, SoundAnalysis's voice read over
 #                                                each copy and the stored Music Understanding
 #                                                results, read only, in layer-events.md (ADR 0279)
+#   ./scripts/visualizer-corpus vocal [id...]    the voice detector against the owner's sung spans
+#                                                in vocal-spans.tsv beside the copies, read only,
+#                                                in vocal.md (ADR 0323)
 #   ./scripts/visualizer-corpus lane [id...]     each track's cached features, map and identity, and
 #                                                the next track's, in .build/visualizer-corpus/lane/
 #   ./scripts/visualizer-corpus remote <host> sheets|full <id...>
@@ -75,7 +78,7 @@ cd "$(dirname "$0")/.."
 
 usage() {
   echo "usage: ./scripts/visualizer-corpus check | copy | timeline [id...] | baseline [id...]" \
-    "| reading [id...] | survey [id...] | understanding [id...] | layers [id...]" \
+    "| reading [id...] | survey [id...] | understanding [id...] | layers [id...] | vocal [id...]" \
     "| sheets [id...] | full [id...] | prevalence [id...] | clips <list> [folder] | picture-baseline sheets|full [id...]" \
     "| controls [id...] | lane [id...] | remote <host> sheets|full <id...>" >&2
   exit 2
@@ -113,7 +116,7 @@ case "${1-}" in
       chmod a-w "$copy"
     done <.build/visualizer-corpus/copy-list.tsv
     ;;
-  timeline | baseline | reading | lane | survey | layers)
+  timeline | baseline | reading | lane | survey | layers | vocal)
     mode=$1
     shift
     corpus "$mode" "$@"

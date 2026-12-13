@@ -33,6 +33,9 @@ import Testing
 /// - `layers`: the voice, drum and bass events of each track's sound layers (ADR 0279), in
 ///   `layer-events.md`: the voice from `SoundAnalysis` over each copy, read only, and all three
 ///   from the Music Understanding results an `understanding` run stored, where there are any.
+/// - `vocal`: the voice detector against the owner's sung spans (99w2c, ADR 0323), from
+///   `vocal-spans.tsv` in the corpus folder and each listed track's cached features, read only,
+///   in `vocal.md`; with `VISUALIZER_CORPUS_TRACKS`, only those of the listed tracks.
 ///
 /// `VISUALIZER_CORPUS_TRACKS` names ids, comma-separated, for some tracks only;
 /// `VISUALIZER_CORPUS_FOLDER` another corpus folder. A missing track fails the run.
@@ -64,9 +67,10 @@ struct CorpusRunTests {
         case "survey": try survey(tracks)
         case "understanding": try await understanding(manifest, tracks)
         case "layers": try await layers(tracks)
+        case "vocal": try vocal(manifest, Self.environment["VISUALIZER_CORPUS_TRACKS"])
         default:
             Issue.record(
-                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey, understanding or layers, not \(mode)"
+                "VISUALIZER_CORPUS is check, copy, timeline, baseline, reading, lane, survey, understanding, layers or vocal, not \(mode)"
             )
         }
     }
@@ -143,6 +147,37 @@ struct CorpusRunTests {
                 format: "visualizer corpus: the survey of %d tracks in %.0f s, in %@",
                 surveys.count, Date().timeIntervalSince(started),
                 Self.results.appendingPathComponent("director-survey.md").path))
+    }
+
+    /// The voice detector over the tracks `vocal-spans.tsv` lists, or those of them `asked`
+    /// names, against their spans, in `vocal.md`. A missing table fails the run.
+    func vocal(_ manifest: CorpusManifest, _ asked: String?) throws {
+        let table = Self.folder.appendingPathComponent(VocalMeasure.fileName)
+        guard let text = try? String(contentsOf: table, encoding: .utf8) else {
+            throw CorpusError.unreadable(table.path)
+        }
+        let spans = try VocalMeasure.spans(text)
+        let wanted = asked.flatMap {
+            $0.isEmpty ? nil : Set($0.split(separator: ",").map(String.init))
+        }
+        let ids = spans.keys.sorted().filter { wanted?.contains($0) ?? true }
+        let hash = try FeatureCache.sourceHash()
+        var rows: [(id: String, figures: VocalMeasure.Figures)] = []
+        for track in try manifest.tracks(ids) {
+            let loaded = try CorpusRun.load(track, folder: Self.folder, hash: hash)
+            rows.append(
+                (
+                    track.id,
+                    VocalMeasure.figures(
+                        loaded.cache.features.map(\.vocal.confidence),
+                        framesPerSecond: CorpusRun.framesPerSecond, spans: spans[track.id] ?? [])
+                ))
+        }
+        let report = Self.results.appendingPathComponent("vocal.md")
+        try VocalMeasure.report(
+            rows, commit: Self.environment["VISUALIZER_CORPUS_COMMIT"] ?? "unknown"
+        ).write(to: report, atomically: true, encoding: .utf8)
+        print("visualizer corpus: the voice over \(rows.count) tracks in \(report.path)")
     }
 
     static let understandingSources = ["sounds", "music", "compare"]
