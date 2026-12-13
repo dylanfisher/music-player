@@ -84,8 +84,6 @@ that phase's Result line, and delete its line here.
 - **The Beethoven marks** (optional) are on the quartet's third movement, `2-07 … III.
   Presto`, and the corpus has the first, `2-05`. Say whether to add the Presto to the corpus,
   or mark the first movement.
-- **`mbp2026` to macOS 27** (optional). 99v0c2 runs Music Understanding, which needs macOS 27.
-  Until the owner updates `mbp2026` (26.7.3 on 2026-12-11), its runs go to `mbp2021` (27.2).
 
 ### Hardware checkpoints
 
@@ -521,9 +519,41 @@ In flight:
 
 Next:
 
-2. **Part boundary** (now): the owner looks at the running app (the jet, form and field, the
-   older formations, HDR accents, the window opening); the full gate on a quiet Mac with the
-   owner's app closed; a fresh orchestrator session.
+2. **The part boundary's results** (2026-12-12, at 8f66e6a9):
+   - **The full gate** ran end to end on a quiet Mac for the first time. Every step passed but
+     `test`, on two tests. `DecodeCheckTests.aFileThatStopsDecodingPartwayIsDamaged` fails alone
+     too, since `mbp2026` went to macOS 27.2.1 that day: being fixed.
+     `MusicReadingTests.theFrameworkRunsOnAGeneratedTrack` read 12.9 s against its 5 s bound in
+     the gate and passes alone; it first ran on this Mac that day (Music Understanding needs
+     macOS 27).
+   - **`mbp2026` is on macOS 27** (the owner, 2026-12-12): Music Understanding runs may use
+     either Mac.
+   - **The owner's seventeenth note**, on the running app (word for word in
+     `/Users/dylanfisher/projects/music-player/.build/orchestrator/specs/organic-shapes-spec.md`):
+     helix, galaxy, sphere and rings are good, and the window opens at once. The jet is "too
+     small, stuck in sphere" and needs "big and exciting emergent behavior, like the helix". The
+     wave terrain "looks like a drawing on top of a field of static", too small, and should wrap,
+     curve and fill the view. The lattice and the columns are washed out, too 2D and too alike,
+     and want more structure on ambient music too. Dense areas clip to bright splotches on the
+     XDR screen. Decided: the old fountain goes, and item 10 moves ahead of the shape work.
+   The work from it, in order. Research:
+   `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/note17-shapes.md`,
+   `note17-white-splotches.md` and `item10-pulse-drums-build.md` beside it.
+   - **A0, the old fountain deleted**, with its two tests and the Fountain Jet lever (building).
+   - **The white splotches:** stills at headroom 1, 3.2 and 8 say whether it is the accents or
+     plain density at the flock's cap; then the bright-area ceiling (99t6's unbuilt slice 3) or
+     a softer dense plateau.
+   - **Item 10, the pulse, the drums and the build**, ahead of the shapes below.
+   - **S1, the jet and the terrains take the helix's frame:** the close camera, the size and
+     place off centre, the coherent steering and the organic light that `ShapeKind.organicField`
+     gives the helix. They may leave the frame, as the helix does.
+   - **B1, the terrain bends:** a continuous bend up to a nearly closed tube, a saddle or bowl
+     term, a twist; the free flock follows the surface.
+   - **A1, the jet's body:** the whole flock entrained, girth and turbulence, kink and bend,
+     billowing lobes.
+   - **C1 to C3, the lattice and the columns:** a drawn structure that keeps its pull on calm
+     music with cross-element damping; off-axis views, a depth cue and two scales; the columns
+     as pillars, off the square grid, so the two stop looking alike.
 3. **The hard look's light on the older formations:** on hard music all four are a blown-out blob
    at either lever setting.
 4. **The shapes after it:**
