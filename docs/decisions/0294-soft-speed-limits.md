@@ -1,7 +1,7 @@
 # 0294. Soft speed limits relative to the top speed
 
 - **Date:** 2026-12-12
-- **Status:** accepted; slice 5 turned it on by default
+- **Status:** accepted; off by default (slice 5 turned it on, its fix round off again)
 
 ## Context
 
@@ -15,15 +15,16 @@ the top speed, up to the guard: ambient tracks and fields ran too fast with soft
 
 ## Decision
 
-Soft Speed Limits is on by default. Off keeps the hard clamp, for comparison: every change is
-on the soft path, so with it off the kernel and the director's top speed are as before, bit for
-bit (rule 2).
+Soft Speed Limits is off by default (slice 5's fix round, below). Off keeps the hard clamp:
+every change is on the soft path, so with it off the kernel and the director's top speed are as
+before, bit for bit (rule 2).
 
 **The clip** (`FlockSpeedShaders.softSpeed`). A speed passes unchanged up to the knee, Speed
 Knee × top. Past it the excess is the ceiling's room times `tanh(z)`, room = (Speed Headroom −
 Speed Knee) × top, where z is a drive the step's push past the knee raises (over the room) and
 which decays at `rate`, 8 a second, the old drag's default. A steady push settles where the old
-drag would have put it, bent toward the ceiling, Headroom × top, which nothing passes. The decay
+drag would have put it, bent toward the ceiling, which nothing passes: the top itself for most
+particles, and Headroom × top at most for a few (`softCeiling`, slice 5's fix round). The decay
 is integrated exactly over the step (the share `(1 − e^(−rate·dt)) / (rate·dt)` of the push
 stays), so a steady push settles at the same speed at any frame rate: 30, 60 and 120 fps agree to
 1e-3 in `SoftSpeedTests`. A particle past the ceiling, left there by a fall of the top speed or
@@ -58,10 +59,9 @@ speed and the flow speed keep the pace as before: the floor stays under the top 
 the flow speed is how fast the field changes, not a push.
 
 **Events keep their lift** (`FlockSpeedShaders.lift`). Top Speed when Hit and Top Speed in a
-Scatter still raise the top before the clip, so the ceiling follows them. With soft limits on
-their factor is taken over the headroom, so the ceiling a hit raises is where the hard clamp's
-top was (Top Speed when Hit 8 at Headroom 2 raises the top fourfold, the ceiling to 8 × top).
-The panel defaults are unchanged, so the off picture is too. A shock on a calm flock with the
+Scatter still raise the top before the clip, so the ceiling follows them, by the hard clamp's
+factor: a fast particle's room past the unlifted top counts toward the lift, not on top of it,
+so a hit raises every ceiling to where the hard clamp's top is. The panel defaults are unchanged, so the off picture is too. A shock on a calm flock with the
 forces at 0.3 carries about 2% of the particles past twice the median, the rest well under the
 ceiling (`calmStaysUnderTheCeilingAndAFewStillRun`).
 
@@ -70,7 +70,7 @@ ceiling (`calmStaysUnderTheCeilingAndAFewStillRun`).
 | value | range | default | director |
 |---|---|---|---|
 | Speed Headroom | 1–4× | 2 | orchestrated: calm 0.8–1.1×, hard 0.95–1.25×, drop +0.15, break −0.1, 130 s wander |
-| Speed Knee | 0.3–0.95× | 0.8 | orchestrated: calm 0.95–1.1×, hard 0.85–1.05×, 140 s wander |
+| Speed Knee | 0.3–0.95× | 0.9 | orchestrated: calm 0.95–1.1×, hard 0.85–1.05×, 140 s wander |
 | Force Scale | 0.05–2× | 1 | `CalmForces`: two thirds of the calm terms' stops, soft limits only |
 
 The two orchestrated specs are appended last, so every older value keeps its seeded phase.
@@ -147,6 +147,84 @@ against none's 0.978, the bound 0.2 below it), and the slime gathers it a little
 clamp a flock at its top speed turned the whole of such a push into a turn; under the soft
 limits its part along the velocity changes the speed instead.
 
+## Slice 5, fix round: most stop at the top, and off by default
+
+Measured at the phase tip 40695122 plus this round, with soft limits on, against off (this
+Mac). Under loud forces the soft path let the whole flock run past its top speed: in
+`aCirclingNoiseDisordersTheFlockWithoutSpreadingIt` the median speed was 1.29 to 1.36 times the
+top, against 1.00 clamped, so the noise turned the faster flock less (order 0.865 against
+0.703 off), and in `theSlimeGathersTheFlockIntoVeins` the 95th percentile was 1.11 against 1.00.
+The last round's reading, that the soft path turns a push's along part into speed instead of
+a turn, didn't hold up: letting a braking push act whole near the ceiling, where `tanh` had
+damped it, changed neither test (order 0.866, veins 0.708). On hard techno a hit's lift, taken
+over the headroom, gave the bulk half the hard clamp's lift, which with the bulk's lower speed
+left the forms tighter.
+
+The ceiling is now each particle's own (`softCeiling`): the top speed for three quarters of
+them, as under the hard clamp, and for the rest, picked by their own number, up to Speed
+Headroom times the unlifted top, along the square of how far into that quarter each is, so the
+fastest are fewest. The events' lift is the hard clamp's for every particle (the division by
+the headroom is gone), and a fast particle's room past the unlifted top counts toward the lift:
+the kernel divides it by the hit's factor and the scatter's (`FlockUniforms.softSpeed.w`).
+Speed Knee goes from 0.8 to 0.9, which took the bulk's bleed below the top from 10% to 2% of
+the occupancy. A fast share of 0.25 with Speed Knee 0.8 left the forms 2 to 11% tight and the
+sphere 10% collapsed; with 0.9 and the lift still divided, 2 to 10% tight; with the lift
+undivided, within 2%. `mostStopAtTheTopAndAFewMayRunToTheHeadroom` holds the share, the
+headroom and the lift's division.
+
+`hardTechnoStaysTightWithoutCollapsing`, occupancy (framed) and order, on (this round) and off,
+and on's speeds over the frame's top at the end (median, 95th percentile, fastest):
+
+| formation | on | off | on's speeds |
+|---|---|---|---|
+| attractor | 0.224, 0.665 | 0.223, 0.665 | 0.63, 1.80, 2.75 |
+| cells | 0.200, 0.935 | 0.200, 0.935 | 1.51, 1.73, 2.45 |
+| columns | 0.222, 0.475 | 0.222, 0.474 | 0.89, 1.60, 2.85 |
+| cymatics | 0.242, 0.594 | 0.241, 0.594 | 1.06, 1.81, 2.77 |
+| director | 0.205, 0.604 | 0.206, 0.603 | 1.43, 2.34, 3.38 |
+| field | 0.229, 0.624 | 0.228, 0.624 | 1.37, 2.05, 3.28 |
+| lattice | 0.270, 0.432 | 0.271, 0.432 | 0.86, 1.56, 2.70 |
+| mirror | 0.250, 0.532 | 0.250, 0.531 | 1.31, 1.90, 3.07 |
+| nova (known issue) | 0.344, 0.647 | 0.341, 0.648 | 1.00, 1.78, 3.10 |
+| ribbons | 0.226, 0.652 | 0.225, 0.653 | 1.20, 2.02, 3.29 |
+| rings | 0.290, 0.670 | 0.288, 0.668 | 1.52, 2.20, 3.74 |
+| sheets | 0.235, 0.593 | 0.235, 0.593 | 1.19, 1.82, 2.84 |
+| shells | 0.212, 0.595 | 0.212, 0.596 | 1.15, 2.05, 3.49 |
+| subFlocks | 0.240, 0.664 | 0.238, 0.663 | 1.04, 1.79, 3.43 |
+| torusKnot | 0.235, 0.604 | 0.235, 0.603 | 0.99, 1.73, 3.50 |
+| tunnel | 0.268, 0.596 | 0.269, 0.593 | 1.05, 1.77, 2.81 |
+| vortex | 0.258, 0.698 | 0.254, 0.697 | 1.26, 1.86, 3.10 |
+| galaxy (field form) | 0.174 | 0.176 | 2.25, 3.02, 4.03 |
+| helix (field form) | 0.158 | 0.160 | 2.16, 3.14, 6.10 |
+| sphere (field form) | 0.129 | 0.130 | 1.41, 3.36, 5.65 |
+| torus (field form) | 0.150 | 0.151 | 1.36, 3.33, 5.79 |
+
+Off, the speeds are within a few hundredths of on's (lattice 0.86, 1.57, 2.64; sphere 1.38,
+3.26, 5.71): on hard music the speed spread and the hits already spread the speeds.
+
+With soft limits on, the six claims the soak found failing at slice 5: the circling noise
+(order 0.732 against none's 0.972, the bound 0.2 below it) and the slime (0.701 against 0.95
+× 0.740) pass; the cymatics plate from its framing camera is filled 0.90, passing its 0.9
+floor (0.91 off); the sphere under hard techno is 0.129 and passes its collapse bound; the
+sphere's kernel steps as the fields-only one within its bound on this Mac (velocities 3.5e-6
+on, 1.3e-6 off, the bound 5e-6). Explicit `fma` and `precise::` functions in `softSpeed`
+changed that figure by nothing: both kernels already take the one `softSpeed`, and the
+difference enters before it, in the sphere's own arithmetic (ADR 0251), whose part along the
+velocity the hard clamp erases and the soft path keeps. The M1, where it read 5.8e-6, is still
+to be measured. `theLitShareHoldsOnACalmSignal` still fails: the banks' contrast is 0.797
+against the even haze's 0.795, the margin 0.04 (off 0.92 against 0.855). Keeping the haze's
+wind out of the force scale, since its speed already carries the flock's pace, changed it by
+nothing (0.803 against 0.799). So the default is off again.
+
+The range of speeds on calm music is still the hard clamp's. Over the frame's top, the run's
+median, 95th percentile and fastest, every 2 s: Breathe 1.23, 2.15, 3.22 on, 1.23, 2.20, 3.16
+off; Louder 1.18, 2.05, 3.01 on, 1.15, 2.05, 2.96 off; Wormhole 0.95, 1.55, 2.83 on, 0.94,
+1.58, 2.79 off. On calm music the ceiling seldom binds: the speed spread and the floor set the
+speeds, so a higher ceiling for a few changes little. Letting the fast quarter keep the whole
+force where calm music weakens it moved Breathe the other way (1.18, 2.14, 3.11), and was
+dropped. The stills (`.build/item6-soft/round3/`) match the hard clamp's, a few more long
+streaks on Breathe's sphere.
+
 ## Consequences
 
 - With soft limits on, the director's top speed on calm music is higher than with them off
@@ -160,4 +238,5 @@ limits its part along the velocity changes the speed instead.
   to 0.342, sheets 0.235 to 0.317, columns 0.236 to 0.316, against 0.3) and its order fell
   from about 0.6 to about 0.3 (lattice 0.28, cymatics 0.28, shells 0.29, under the 0.3 band).
   The field forms held (helix 0.208, torus 0.193, galaxy 0.220). The cap fixed it.
-- The `.soak` suites that read the steer kernel run with the default, now on.
+- The `.soak` suites that read the steer kernel run with the default, off again after slice 5's
+  fix round; the soft path's figures above were measured with it switched on.

@@ -873,17 +873,23 @@ Next:
    was the turn/speed split, which on hard music, where the top is above the panel's,
    strengthened every force's part along the velocity up to twofold; a 25% lower top speed, a
    lower headroom or knee, or no `CalmForces` didn't bring it back. The split's scale is capped
-   at 1, and Speed Knee goes from 0.7 to 0.8 for the sphere's floor (0.119 to 0.122). With ON,
-   every formation is inside its bounds, its order the hard clamp's (lattice 0.375, 0.248
-   uncapped; 0.228, 0.430 capped; 0.271, 0.432 off; table in ADR 0294). With the cap the speeds
-   over the frame's top are the hard clamp's within a few hundredths, so nothing that reads
-   speed is retuned and the base Top Speed stays 0.45. `aCalmTrackMovesSlowerAndAHardOneDoesnt`
-   reads the top speed times the force scale. Still short: the cymatics plate seen from its
-   framing camera is filled 0.89 against 0.9 (0.91 off), and the flock's range of speeds over
-   the top is no wider than the hard clamp's (95th percentile 2.06 on, 2.17 off, on Breathe);
-   the circling noise disorders the flock less (order 0.865 against 0.778 at most) and the
-   slime gathers it a little less (0.707 against 0.699), both failing their tests. The slow
-   trails, the haze's wind and the banks read the top speed times the force scale.
+   at 1. `aCalmTrackMovesSlowerAndAHardOneDoesnt` reads the top speed times the force scale,
+   and the slow trails, the haze's wind and the banks read the top speed times the force scale.
+
+   Result (slice 5, fix round): off by default again, the retune kept for the soft path. Under
+   loud forces the soft path let the whole flock run past its top speed (median 1.3 times it,
+   against 1.0 clamped), so the circling noise turned it less and the slime gathered it less,
+   and a hit's lift, taken over the headroom, gave the bulk half the hard clamp's, which left
+   hard techno's forms 15 to 20% tighter. Now most particles' ceiling is their top speed, as
+   under the hard clamp, and a quarter, by their own number, may run up to Speed Headroom
+   times the unlifted top, fewer the further; the events' lift is the hard clamp's again;
+   Speed Knee is 0.9. With soft limits on, every formation's occupancy is the hard clamp's
+   within 2% (table in ADR 0294), and five of the six claims that failed pass with their bounds
+   as they were. Still short: on a calm signal the lit share's banks don't stand out from an
+   even haze (`theLitShareHoldsOnACalmSignal`: contrast 0.797 against 0.795, the margin 0.04),
+   so the default stays off; and the range of speeds on calm music is the hard clamp's (median,
+   95th percentile and fastest over the frame's top 1.23, 2.15, 3.22 on, 1.23, 2.20, 3.16 off,
+   on Breathe), so the slice's aim, a slow bulk with a visible fast few, is not met.
 7. **Nothing jumps in a frame** (the owner, 2026-12-12, after the fountain's teleport; rule 4).
    Parts 1 and 4 landed (02e4a921, b925eed5); parts 2 and 3 follow item 6.
    An audit found four more places where the picture changes in one frame. One commit each, each
