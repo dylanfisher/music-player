@@ -55,7 +55,7 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `spreadDensity`, `spreadSeparation`, `spreadFlowScale`, `spreadFlowSpeed` | Events | `ParameterOrchestrator` | `0.65–1.75×` + section lifts | `118–155 s` wander | — |
 | `shockKick`, `shockSpeed`, `shockWidth`, `shockReach`, `minorShocks`, `chainLightning`, `rippleSpeed`, `hitLight`, `hitWhite`, `hitSpeed`, `hitSeconds`, `beatPulse`, `cameraPunch`, `thump`, `burstKick`, `burstSeconds`, `burstSpeed`, `eventAim`, `cometKick`, `cometRadius`, `cometWake`, `cometSeconds`, `cometGlow` | Events | `ParameterOrchestrator` via `DirectedTuning` (`FlockEvents`, `FlockRendererUniforms`, `ChainLightning`) | `0.5–1.65×` + section lifts | `92–175 s` wander | — |
 | `kickRipples` | Events | Fixed panel toggle/weight | `0.5` | Static | User weight toggle (`0` = instantaneous) |
-| `kickWave` | Events | `Director` (`KickWave.size`: × `direction.kick`, given way to a takeover, macro-event, field or drop move) | `0–1` × kick | Follows the drive and hardness | — (ADR 0286) |
+| `kickWave` | Events | Scaled internally by `direction.kick` (`KickWave.size`, given way to a takeover, macro-event, field or drop move) | `0.6` | `0–1` × `direction.kick` | Base kick wave strength, as `kickHardness` (ADR 0286) |
 | `kickWaveSpeed`, `kickWaveWidth` | Events | Fixed panel values | `3.5` radii/s, `0.4` radii | Static | The wave's shape, set from clips in item 10's retune (ADR 0286) |
 | `kickHardness` | Events | Scaled internally by `direction.kick` | `1.5` | `1.5–1.0×` × `direction.kick` | Base kick intensity scale |
 | `occupiedDensity`, `spreadLight`, `cometDrag` | Events | Fixed panel values | `0.25`, `1.5`, `0.35` | Static | Occupancy detector threshold & brightness conservation law |

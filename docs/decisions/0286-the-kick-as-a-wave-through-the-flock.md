@@ -35,8 +35,10 @@ the low onset itself.
 track, a hard kick is about 0.46 and the off-beat kick about 0.29 at the default 0.6; calm music
 gives nearly none. It is times one less the share a takeover, a macro-event, a field or a drop's
 closing move holds, as the drop's lead-in is (`stepLeadIn`), and none starts on a burst or comet or
-within `CameraCuts.afterBurstBeats` of a burst (rule 8). The panel's marker shows the size the
-director would give.
+within `CameraCuts.afterBurstBeats` of a burst (rule 8). The panel's value itself carries no
+marker: like Kick Hardness, it is scaled inside by `direction.kick`. A marker of the scaled size
+would start away from the panel's value and jump with the give-way, against rule 4's checks
+(`DirectorTests.driftedValuesStayInTheirRangesAndNeverJump`).
 
 **Shock plumbing, no new uniform.** A wave is a shock flagged in its unused `shape.w`, from the
 flock's centre jittered by `eventAim`. It takes a free slot or a wave's own, never another shock's
@@ -64,7 +66,7 @@ hit's top speed a little. A wave crosses the whole body, and a beat may not move
 quarter of the frame's light (ADR 0248).
 
 **Values.** `kickWave` 0 to 1, default 0.6; `kickWaveSpeed` 1 to 8 radii a second, 3.5;
-`kickWaveWidth` 0.1 to 1 radii, 0.4. Kick Wave is the director's through `KickWave.size`. Speed and
+`kickWaveWidth` 0.1 to 1 radii, 0.4. Kick Wave is scaled by the director's kick. Speed and
 width stay at the panel's: they are the wave's shape, the size already follows the music, and a
 wander would make the same kick look different from bar to bar; item 10's retune (slice 6) sets
 them from clips.
@@ -99,5 +101,6 @@ them from clips.
   picture's.
 - The kick-keyed levers (pump, punch, thump, cuts) still follow the grid pulse; moving them to the
   tracker's kicks is a later slice's question.
-- Seed-pinned director tests are unaffected: the wave changes no draw, only the steer pass.
+- The wave changes no director draw, only the steer pass, so seed-pinned director tests are
+  unaffected.
 - The steer kernel changed, so the soak runs on `mbp2021` before landing.

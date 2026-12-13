@@ -79,7 +79,6 @@ extension Director {
             dropMoves.closing)
         let size = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
-        direction.kickWaveStrength = size
         let calmed =
             direction.burst > 0 || direction.comet > 0
             || sinceBurst < CameraCuts.afterBurstBeats * beat
