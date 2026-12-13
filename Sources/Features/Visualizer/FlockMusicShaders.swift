@@ -57,7 +57,15 @@ enum FlockMusicShaders {
         }
 
         // The attractor's field at `q`, in its own coordinates, for variant 0 Lorenz, 1 Aizawa.
-        static float3 shapeAttractor(float variant, float3 q) {
+        // A showing's Lorenz flow (ADR 0303) takes its ρ and σ as offsets in `form`, z and w;
+        // at 0 the textbook flow's own line runs, so it rounds as it did.
+        static float3 shapeAttractor(float variant, float3 q, float4 form) {
+            if (variant < 0.5 && (form.z != 0.0 || form.w != 0.0)) {
+                float sigma = 10.0 + form.w;
+                float rho = 28.0 + form.z;
+                return float3(sigma * (q.y - q.x), q.x * (rho - q.z) - q.y,
+                              q.x * q.y - (8.0 / 3.0) * q.z);
+            }
             if (variant < 0.5) {
                 return float3(10.0 * (q.y - q.x), q.x * (28.0 - q.z) - q.y,
                               q.x * q.y - (8.0 / 3.0) * q.z);
@@ -71,7 +79,13 @@ enum FlockMusicShaders {
 
         // Each attractor's scale, its coordinates per radius, and the center it is moved to,
         // its third coordinate along the axis.
-        static float4 shapeAttractorFrame(float variant) {
+        // A showing's Lorenz flow scales by its ρ and centers 3 under it, so its figure keeps
+        // its size in the shape's radius as the wings open.
+        static float4 shapeAttractorFrame(float variant, float4 form) {
+            if (variant < 0.5 && form.z != 0.0) {
+                float rho = 28.0 + form.z;
+                return float4(rho, 0.0, 0.0, rho - 3.0);
+            }
             if (variant < 0.5) return float4(28.0, 0.0, 0.0, 25.0);
             return float4(1.6, 0.0, 0.0, 0.7);
         }
@@ -168,9 +182,9 @@ enum FlockMusicShaders {
                 // The attractor: the velocity steered along its field at the flows' speed,
                 // even along it, so its slow parts don't crowd to white, and a soft spring
                 // back inside 1.15 radii, past the farthest of its loops.
-                float4 frame = shapeAttractorFrame(variant);
+                float4 frame = shapeAttractorFrame(variant, u.shapeForm);
                 float3 q = float3(local.y, local.z, local.x) * (frame.x / R) + frame.yzw;
-                float3 field = shapeAttractor(variant, q);
+                float3 field = shapeAttractor(variant, q, u.shapeForm);
                 float3 along = float3(field.z, field.x, field.y);
                 along /= max(length(along), 1e-4);
                 float3 t = along.x * a + along.y * b + along.z * c;

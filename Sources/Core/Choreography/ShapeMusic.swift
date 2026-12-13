@@ -22,6 +22,8 @@ package struct ShapeMusic {
         package var jetShape = SIMD4<Float>.zero
         package var jetBody = SIMD4<Float>.zero
         package var jetBend = SIMD4<Float>.zero
+        /// The attractor's flow (ADR 0303, `LorenzForm.offsets`): x ρ less 28, y σ less 10.
+        package var attractor = SIMD2<Float>.zero
 
         package init() {}
     }
@@ -69,10 +71,14 @@ package struct ShapeMusic {
     /// The fountain's showings' forces, and whether it showed in the last frame.
     private(set) var fountainJets: FountainJets
     private var fountainShown = false
+    /// The attractor's showings' flow, and whether it showed in the last frame.
+    var lorenz: LorenzForm
+    private var attractorShown = false
 
     init(seed: UInt32 = 1) {
         subFlocks = SubFlocks(seed: seed)
         fountainJets = FountainJets(seed: seed)
+        lorenz = LorenzForm(seed: seed)
     }
 
     /// A new track: the sub-flocks' loop reseeds once none shows, as a shape's variant does,
@@ -80,6 +86,7 @@ package struct ShapeMusic {
     /// shows would jump.
     mutating func reseed(_ seed: UInt32, showing: Bool) {
         fountainJets.reseed(seed)
+        lorenz.reseed(seed)
         guard !showing else { return }
         subFlocks = SubFlocks(seed: seed)
     }
@@ -144,12 +151,18 @@ package struct ShapeMusic {
             if fountain, !fountainShown { fountainJets.draw() }
             fountainShown = fountain
             if fountain { fountainJets.advance(dt: dt) }
+            // And the attractor its flow.
+            let attractor = kinds.contains(.attractor)
+            if attractor, !attractorShown { lorenz.draw() }
+            attractorShown = attractor
+            lorenz.advance(dt: dt, intensity: moment.intensity, build: moment.build)
         }
         subFlocks.advance(
             dt: dt, drive: moment.drive, busy: moment.arrangement, barBegan: moment.barBegan)
         var frame = Frame()
         if kinds.contains(.nova) { frame.extra.x = nova }
         if kinds.contains(.attractor) || kinds.contains(.fountain) { frame.extra.y = speed }
+        if kinds.contains(.attractor) { frame.attractor = lorenz.offsets }
         if kinds.contains(.fountain) {
             frame.extra.z = streams
             frame.jets = SIMD3(jetGrowth, sinceKick, fountainJets.drawn.balance)

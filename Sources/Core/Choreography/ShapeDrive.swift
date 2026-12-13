@@ -126,7 +126,7 @@ package struct ShapeDrive {
     /// Seconds since the last variant crossfade started, which a melody's note waits a beat
     /// after.
     private var sinceFade = Float.infinity
-    private(set) var music: ShapeMusic
+    var music: ShapeMusic
     /// The organic treatment's values, drawn per showing from a seed of their own, so the
     /// variants' draws stay as they were (ADR 0276).
     var organic: ShapeOrganic

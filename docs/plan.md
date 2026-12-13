@@ -733,7 +733,16 @@ Next:
        a broad warm band across the frame, little of the knot; at 30 s a dim even fur with no
        structure, worse than before for reading a knot. The wiring test
        `aKnotsProportionsReachTheKernel` fails with the guide's core and tube read as the old
-       constants (farthest apart 0.0 against 0.69).
+       constants (farthest apart 0.0 against 0.69). `hardTechnoStaysTightWithoutCollapsing` with the knot held:
+       occupancy 0.170, order under the field form 0.84.
+     - Result, attractor (ADR 0303): σ and ρ drawn per showing and moved by the intensity and
+       the build. Stills in `.build/item4/attractor/`: before and after are nearly the same
+       frames on both tracks, a small bright figure in the middle on grain (on 02 a disc of
+       one wing at 12 s and the two wings as a V at 30 s; on 06 the same, coloured). The drawn
+       flow does not read: the figure keeps its size by design, and what makes it a diagram
+       is its framing and light, which this slice left (ADR 0303's alternatives). The wiring
+       test `anAttractorsFlowReachesTheKernel` fails with the field reading the textbook flow
+       (farthest apart 0.0 against 0.74).
 5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
    alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of

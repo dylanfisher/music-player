@@ -37,8 +37,11 @@ import simd
             let (settle, steps) = (20_000, 400_000)
             let every = max(2 * steps / max(count, 1), 1)
             for index in 0..<(settle + steps) {
-                let half = at + 0.001 * r * FlockMusicShapeTests.flow(variant, at, r: r)
-                at += 0.002 * r * FlockMusicShapeTests.flow(variant, half, r: r)
+                let half =
+                    at + 0.001 * r
+                    * FlockMusicShapeTests.flow(variant, at, r: r, form: step.shapeForm)
+                at +=
+                    0.002 * r * FlockMusicShapeTests.flow(variant, half, r: r, form: step.shapeForm)
                 if index >= settle, (index - settle) % every == 0 { points.append(world(at)) }
             }
             return points

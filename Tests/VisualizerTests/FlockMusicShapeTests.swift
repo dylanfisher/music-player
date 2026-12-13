@@ -169,14 +169,18 @@ import simd
         return SIMD3(height, across.x, across.y)
     }
 
-    /// The shader's attractor field at `local`, in the frame of the axis, as a unit way.
-    static func flow(_ variant: Float, _ local: SIMD3<Float>, r: Float) -> SIMD3<Float> {
+    /// The shader's attractor field at `local`, in the frame of the axis, as a unit way, for
+    /// the showing's flow in `form` (`FlockUniforms.shapeForm`, ADR 0303).
+    static func flow(
+        _ variant: Float, _ local: SIMD3<Float>, r: Float, form: SIMD4<Float> = .zero
+    ) -> SIMD3<Float> {
+        let (rho, sigma) = (28 + form.z, 10 + form.w)
         let frame: SIMD4<Float> =
-            variant < 0.5 ? [28, 0, 0, 25] : [1.6, 0, 0, 0.7]
+            variant < 0.5 ? [rho, 0, 0, rho - 3] : [1.6, 0, 0, 0.7]
         let q = SIMD3(local.y, local.z, local.x) * (frame.x / r) + SIMD3(frame.y, frame.z, frame.w)
         let f: SIMD3<Float>
         if variant < 0.5 {
-            f = SIMD3(10 * (q.y - q.x), q.x * (28 - q.z) - q.y, q.x * q.y - 8 / 3 * q.z)
+            f = SIMD3(sigma * (q.y - q.x), q.x * (rho - q.z) - q.y, q.x * q.y - 8 / 3 * q.z)
         } else {
             let zb = q.z - 0.7
             f = SIMD3(
@@ -478,6 +482,31 @@ import simd
         #expect(moved > 0.02, "the held particles moved \(moved) radii")
     }
 
+    /// An attractor showing's flow (ADR 0303) reaches the steer kernel through `ShapeMusic`'s
+    /// frame, the Shape Proportions lever and the uniforms: pinned at a wide, fast flow with the
+    /// director off, the uniform's ρ and σ are the lever times the offsets shown (a product on
+    /// the CPU, within 1e-6), 0 at the lever's 0, and the flock moves elsewhere at the lever's
+    /// 1 than at its 0. Fails if the uniform drops the lever or the field ignores it.
+    @Test func anAttractorsFlowReachesTheKernel() throws {
+        let made = try [0, 0.37, 1].map { lever in
+            try FlockShapeTests.live(.attractor, frames: 120, particles: 4_096) {
+                $0.restingShapes.music.lorenz.pinned = .init(sigma: 13, rho: 38)
+                $0.tuning[.shapeProportions] = lever
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        let shown = made[2].restingShapes.music.lorenz.offsets
+        #expect(shown.x > 3 && shown.y > 1, "the offsets shown \(shown)")
+        for (step, lever) in zip(steps, [Float(0), 0.37, 1]) {
+            #expect(abs(step.shapeForm.z - lever * shown.x) <= 1e-6, "\(lever)")
+            #expect(abs(step.shapeForm.w - lever * shown.y) <= 1e-6, "\(lever)")
+        }
+        let apart = OrganicShapeTests.farthest(
+            try made[0].readPositions(), try made[2].readPositions())
+        print("ATTRACTOR FLOW farthest apart \(apart)")
+        #expect(apart > 1e-3, "the flock moved \(apart)")
+    }
+
     /// A terrain showing pinned flat, with today's waves, draws bit for bit as one whose
     /// levers are all at 0 (ADR 0289): the bend's whole path, eased, through the treatment's
     /// frame and the levers, leaves the old picture exactly (and, by digest, the picture
@@ -543,7 +572,8 @@ import simd
             for (position, velocity) in zip(held, velocities) {
                 let at = Self.local(position, step)
                 let v = Self.local(velocity, step)
-                cosine += simd_dot(simd_normalize(v), Self.flow(step.shapeKinds.y, at, r: r))
+                cosine += simd_dot(
+                    simd_normalize(v), Self.flow(step.shapeKinds.y, at, r: r, form: step.shapeForm))
                 if simd_length(at) < 1.2 * r { inside += 1 }
             }
             cosine /= Float(held.count)
