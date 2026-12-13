@@ -14,17 +14,21 @@ enum DeepMapBuilder {
     static let meterForStructure: Float = 0.5
 
     /// The deep map of a track whose map has `sections`, on `grid`, the grid at the track's
-    /// tempo. `sectionsFrom` makes sections with more boundaries, and confirmed ones, as
+    /// tempo, and `offGrid` sure its beats aren't in the music (`BeatGrid.Found`).
+    /// `sectionsFrom` makes sections with more boundaries, and confirmed ones, as
     /// `SectionFinder.sections` takes them.
     static func build(
-        _ input: DeepMapInput, grid: BeatGrid?, doubledByMids: Float, sections: [SongSection],
+        _ input: DeepMapInput, grid: BeatGrid?, doubledByMids: Float, offGrid: Float,
+        sections: [SongSection],
         frames: MomentFinder.Frames, durationSeconds: Double,
         sectionsFrom: ([Double], [Double]) -> [SongSection]
     ) -> DeepMap {
         let frameSeconds = frames.frameSeconds
         let accents = grid.map { BarFinder.accents($0, input, frameSeconds: frameSeconds) }
         var bars = grid.flatMap { grid in
-            accents.flatMap { BarFinder.bars(grid, $0, doubledByMids: doubledByMids) }
+            accents.flatMap {
+                BarFinder.bars(grid, $0, doubledByMids: doubledByMids, offGrid: offGrid)
+            }
         }
         let tempoSpans = BarFinder.tempoSpans(
             input, reference: grid?.bpm, durationSeconds: durationSeconds)

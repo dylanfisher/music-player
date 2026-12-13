@@ -238,7 +238,7 @@ final class SongMapBuilder {
         deep.bands = bandMeans
         let deepMap = DeepMapBuilder.build(
             deep, grid: found.tempo?.ending(by: durationSeconds),
-            doubledByMids: found.doubledByMids, sections: sections,
+            doubledByMids: found.doubledByMids, offGrid: found.offGrid, sections: sections,
             frames: MomentFinder.Frames(
                 level: level, low: low, intensity: intensity, onsetRate: onsetRate,
                 bands: bandMeans, frameSeconds: SongMap.frameSeconds),

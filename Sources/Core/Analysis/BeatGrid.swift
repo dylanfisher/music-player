@@ -102,6 +102,9 @@ package struct BeatGrid: Sendable, Equatable, Codable {
         /// How sure the snares, in the mids or the highs, are that the tempo is twice the felt
         /// grid's, 0 to 1.
         var doubledByMids: Float
+        /// How sure the mid and high peaks are that `tempo`'s beats aren't in the music, 0 to
+        /// 1: a compound meter's 8ths on two thirds of its beats, too fast to be the grid.
+        var offGrid: Float = 0
     }
 
     /// The grids of the low and mid bands' flux, one value a hop `hopSeconds` apart from
@@ -148,7 +151,9 @@ package struct BeatGrid: Sendable, Equatable, Codable {
             {
                 return Found(felt: grid, tempo: eighths, doubledByMids: doubled.confidence)
             }
-            return Found(felt: grid, tempo: grid, doubledByMids: doubled.confidence)
+            return Found(
+                felt: grid, tempo: grid, doubledByMids: doubled.confidence,
+                offGrid: compound.confidence)
         }
         let both = zip(low.times + mid.times, low.strengths + mid.strengths).sorted { $0.0 < $1.0 }
         let times = both.map(\.0)

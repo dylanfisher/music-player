@@ -178,12 +178,10 @@ import Testing
         #expect(map.deep?.bars?.beatsPerBar == 3, "\(Self.describe(map))")
     }
 
-    /// A 6/8 at 150 8ths a minute: a kick on 1, a snare on 4, a hat on every 8th and chords
-    /// changing each bar. The kick falls once a bar, so the low band reads a dotted 8th at
-    /// 100, four to the bar, a beat that isn't in the music (ADR 0274); the hats fall on
-    /// two thirds of it, so the bars are on the 8ths, six to the bar, from the kick.
-    @Test func aSixEightHasBarsOfSixOnItsEighths() throws {
-        let eighth = 60 / 150.0
+    /// 30 s of a 6/8 at `eighthBPM` 8ths a minute: a kick on 1, a snare on 4, a hat on every
+    /// 8th and chords changing each bar.
+    static func sixEight(eighthBPM: Double) -> SongAudio {
+        let eighth = 60 / eighthBPM
         let seconds = 30.0
         var audio = SongAudio(seconds: seconds)
         let chords: [[Double]] = [[220, 277.2, 329.6], [196, 246.9, 293.7]]
@@ -198,13 +196,30 @@ import Testing
             }
             bar += 1
         }
-        let map = audio.map
+        return audio
+    }
+
+    /// A 6/8 at 150 8ths: the kick falls once a bar, so the low band reads a dotted 8th at
+    /// 100, four to the bar, a beat that isn't in the music (ADR 0295); the hats fall on two
+    /// thirds of it, so the bars are on the 8ths, six to the bar, from the kick.
+    @Test func aSixEightHasBarsOfSixOnItsEighths() throws {
+        let map = Self.sixEight(eighthBPM: 150).map
         let bars = try #require(map.deep?.bars, "\(Self.describe(map))")
         #expect(abs(bars.grid.bpm - 150) < 1, "\(Self.describe(map))")
         #expect(bars.beatsPerBar == 6, "\(Self.describe(map))")
         let downbeat = bars.grid.seconds(ofBeat: bars.firstDownbeat)
-        let offBy = downbeat.truncatingRemainder(dividingBy: 6 * eighth)
-        #expect(min(offBy, 6 * eighth - offBy) < 0.05, "\(Self.describe(map))")
+        let bar = 6 * 60 / 150.0
+        let offBy = downbeat.truncatingRemainder(dividingBy: bar)
+        #expect(min(offBy, bar - offBy) < 0.05, "\(Self.describe(map))")
+    }
+
+    /// A 6/8 at 200 8ths: the 8th is past the fastest beat, so the bars stay on the dotted 8th
+    /// the low band reads, four to the bar, whose beats aren't in the music: the meter is
+    /// unsure, and the sections aren't placed from what repeats.
+    @Test func aSixEightTooFastForItsEighthsHasAnUnsureMeter() throws {
+        let map = Self.sixEight(eighthBPM: 200).map
+        let bars = try #require(map.deep?.bars, "\(Self.describe(map))")
+        #expect(bars.meterConfidence < DeepMapBuilder.meterForStructure, "\(Self.describe(map))")
     }
 
     /// Hand-built accents for 64 bars of four: a kick on every beat, alike, and a snare on 2

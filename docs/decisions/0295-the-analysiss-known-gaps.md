@@ -40,9 +40,30 @@ straight places. The reading is over the whole grid, not in windows as the doubl
 mix from a 6/8 into a 4/4 is not handled. An 8th over 180 BPM can't be the grid; that 6/8 keeps
 the dotted 8th (below).
 
+### A meter on beats that aren't in the music is unsure
+
+The meter's confidence (ADR 0274) is how far the chosen fold's own spread stands over each other
+meter's, ramped to 1 by 0.05: it says whether the accents repeat at the bar's length, and
+nothing of whether the grid's beats are the music's. A 6/8 at 200 8ths a minute has its 8th
+past the fastest beat (180), so `thirds` reads it (1.00) and the 8th grid isn't fitted: the
+bars stay on the low band's dotted 8th at 133, four to the bar, and read a meter of 1.00.
+
+`BeatGrid.Found.offGrid` carries the compound evidence that the grid didn't take, and
+`BarFinder.bars` multiplies the meter's confidence by one less it. The bars' length is still
+right, so they are kept, but the meter falls under the 0.5 that places sections from what
+repeats (`DeepMapBuilder.meterForStructure`) and that the director's phrases need
+(`Phrases.leastMeter`). The stored map keeps its shape; only the value changes. The dotted
+quarter, a third of the 8th's tempo, would be a beat in the music, but its bar of two isn't a
+meter `Bars` holds (3, 4 or 6), so it isn't tried.
+
+The confidence stays a threshold on power, not a probability: no corpus track is in another
+meter than four, so there is nothing to calibrate it against.
+
 ## Consequences
 
 - Tests: `DeepMapTests.aSixEightHasBarsOfSixOnItsEighths` (fails with the compound branch
   taken out: bars of four at 100), `BeatGridTests.aShuffleKeepsItsBeat` (fails when 5/3 counts
   for the compound: the shuffle at 110 is regridded to 165).
+- `DeepMapTests.aSixEightTooFastForItsEighthsHasAnUnsureMeter` fails without the factor
+  (meter 1.00 at 133 BPM, four to the bar).
 - The corpus has no 6/8, so its bars should not move; the orchestrator's remap says so.

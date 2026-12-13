@@ -96,8 +96,11 @@ enum BarFinder {
     }
 
     /// The bars of `grid`, or nil for a grid too short to hold two phrases' worth of
-    /// evidence. `doubledByMids` is the grid's own evidence for its tempo.
-    static func bars(_ grid: BeatGrid, _ accents: Accents, doubledByMids: Float) -> DeepMap.Bars? {
+    /// evidence. `doubledByMids` is the grid's own evidence for its tempo, `offGrid` how sure
+    /// the music is that the grid's beats aren't its own.
+    static func bars(
+        _ grid: BeatGrid, _ accents: Accents, doubledByMids: Float, offGrid: Float = 0
+    ) -> DeepMap.Bars? {
         guard grid.count >= 16 else { return nil }
         let z = [
             standardized(accents.kick), standardized(accents.snare),
@@ -173,6 +176,9 @@ enum BarFinder {
             meterSure = min(
                 meterSure, DeepMath.clamp((own - theirs) / max(own, leastMeterSpread)))
         }
+        // Folds of beats that aren't in the music, a 6/8's dotted 8ths, say how long its bar is
+        // and nothing of its meter.
+        meterSure *= 1 - offGrid
 
         let snare = (0..<bestMeter).map { place in
             meanOf(accents.snare, from: phase + place, step: bestMeter)
