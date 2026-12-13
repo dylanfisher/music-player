@@ -299,13 +299,33 @@ enum FlockOneBodyShaders {
         constant float oneBodyFocus = 1.0;
         constant float oneBodyLitCrowd = 1.5;
 
+        // What the layers' gray share is multiplied by in `formationGray`: half the color gone
+        // to their gray counts as all of it, as the stills on 06 at 12 s showed (`tint.w`
+        // 0.49, the lower half pastel).
+        constant float oneBodyGrayLayers = 2.0;
+
+        // How far a formation particle's color is being grayed, 0 to 1, from what the frame's
+        // color already says (ADR 0298): the layers' near-gray kick, by the share of the color
+        // it takes (`1 − tint.w`), doubled; a palette of opposite hues a particle each, the
+        // complement or the triad, whose hues add up to gray on a dense element; and the hit's
+        // wash toward white, by how struck the particle is, `struck`. A vivid palette of one
+        // family with no hit gives 0.
+        static float formationGray(float struck, constant FlockUniforms &u) {
+            float layered = saturate(oneBodyGrayLayers * (1.0 - u.tint.w));
+            float from = (u.palette.x == 7.0 || u.palette.x == 8.0) ? 1.0 - u.palette.z : 0.0;
+            float to = (u.palette.y == 7.0 || u.palette.y == 8.0) ? u.palette.z : 0.0;
+            return saturate(max(max(layered, from + to), struck * u.flock.w));
+        }
+
         // A formation particle at `p` lit as the field forms are, by the Formation Light value
-        // `u.shapeLight.w` (ADR 0298): toned warm toward the light and cool away by where it
-        // lies across the flock, so its neighbours share its hue and a dense element keeps it
-        // instead of adding its particles' mixed hues up to gray; dimmed off a focus plane
-        // through the flock's center, so the near and far layers part; and topping out where
-        // it crowds, `crowd` its density against the settling density.
-        static float3 formationLit(float3 light, float3 p, float depth, float crowd,
+        // `u.shapeLight.w` and by how far its color is being grayed, `gray` (ADR 0298): toned
+        // warm toward the light and cool away by where it lies across the flock, at its own
+        // brightest channel, so its neighbours share its hue, a dense element keeps it instead
+        // of adding its particles' mixed hues up to gray, and no channel passes the old
+        // light's brightest; dimmed off a focus plane through the flock's center, so the near
+        // and far layers part; and topping out where it crowds, `crowd` its density against
+        // the settling density. A vivid frame, `gray` 0, keeps its light as it was.
+        static float3 formationLit(float3 light, float3 p, float depth, float crowd, float gray,
                                    constant FlockUniforms &u) {
             float R = u.bounds.x;
             float3 view = u.noteShape.xyz;
@@ -313,13 +333,13 @@ enum FlockOneBodyShaders {
             float side = dot(p, aside / max(length(aside), 1e-4)) / R;
             float3 tone = mix(float3(0.25, 0.5, 1.0), float3(1.0, 0.52, 0.2),
                               smoothstep(-0.7, 0.7, side));
-            float3 luma = float3(0.2126, 0.7152, 0.0722);
-            float3 toned = tone * (dot(light, luma) / dot(tone, luma));
+            float brightest = max(light.r, max(light.g, light.b));
+            float3 toned = tone * (brightest / max(tone.r, max(tone.g, tone.b)));
             float off = (depth - u.viewProjection[3].w) / (oneBodyFocus * R);
             float soft = 1.0 / (1.0 + off * off);
             float top = min(1.0, oneBodyLitCrowd / max(crowd, 1e-3));
             float3 lit = mix(light, toned, oneBodyToneShare) * soft * top;
-            return mix(light, lit, u.shapeLight.w);
+            return mix(light, lit, u.shapeLight.w * gray);
         }
 
         // The steer kernel's lights, the formations' relit by `formationLit`, in a pass of its
@@ -335,7 +355,9 @@ enum FlockOneBodyShaders {
             float3 p = positions[id].xyz;
             float depth = (u.viewProjection * float4(p, 1.0)).w;
             half4 light = lights[id];
-            float3 lit = formationLit(float3(light.rgb), p, depth, velocities[id].w / u.steer.z, u);
+            float gray = formationGray(float(light.a), u);
+            float3 lit = formationLit(float3(light.rgb), p, depth, velocities[id].w / u.steer.z,
+                                      gray, u);
             lights[id] = half4(half3(lit), light.a);
         }
 

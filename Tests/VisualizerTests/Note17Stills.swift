@@ -22,8 +22,8 @@ import Testing
 /// `VISUALIZER_NOTE17_STRUCTURES` (comma-separated, 0 to 1, or `drawn`) renders each shot once
 /// at each structure held for every showing of a lattice or columns (ADR 0291), and
 /// `sheet-<track>.png` puts those shots' frames together for each track. With
-/// `VISUALIZER_NOTE17_BEFORE` naming an earlier run's folder, `sheet.png` puts each of its
-/// frames beside this run's. `stats.tsv` gets a line a frame: its fog figure, its white, luma
+/// `VISUALIZER_NOTE17_BEFORE` naming earlier runs' folders (comma-separated), `sheet.png` puts
+/// each of their frames, labelled by folder, beside this run's. `stats.tsv` gets a line a frame: its fog figure, its white, luma
 /// white, lit and washed-out shares as `FrameGrid` counts them, and the light ceiling's
 /// exposure.
 @Suite(
@@ -217,9 +217,8 @@ struct Note17Stills {
 
     /// `sheet.png`: a row a shot, each frame of the earlier run beside this run's.
     func writeSheet(in folder: URL) throws {
-        let before = Self.environment["VISUALIZER_NOTE17_BEFORE"].map {
-            URL(fileURLWithPath: $0, isDirectory: true)
-        }
+        let befores = (Self.environment["VISUALIZER_NOTE17_BEFORE"] ?? "")
+            .split(separator: ",").map { URL(fileURLWithPath: String($0), isDirectory: true) }
         var rows: [[DropStills.Still]] = []
         // The pinned bends share a row.
         var pinnedRow: Int?
@@ -228,11 +227,17 @@ struct Note17Stills {
             for seconds in shot.seconds {
                 let name = Self.file(shot, seconds)
                 let label = String(format: "%@ %g s", shot.name, seconds)
-                if let before, let image = try Self.read(before.appendingPathComponent(name)) {
-                    row.append(DropStills.Still(label: "before " + label, image: image))
+                for before in befores {
+                    if let image = try Self.read(before.appendingPathComponent(name)) {
+                        row.append(
+                            DropStills.Still(
+                                label: before.lastPathComponent + " " + label, image: image))
+                    }
                 }
                 if let image = try Self.read(folder.appendingPathComponent(name)) {
-                    row.append(DropStills.Still(label: "after " + label, image: image))
+                    row.append(
+                        DropStills.Still(
+                            label: folder.lastPathComponent + " " + label, image: image))
                 }
             }
             if row.isEmpty { continue }
