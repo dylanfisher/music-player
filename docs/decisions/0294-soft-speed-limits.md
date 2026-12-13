@@ -88,5 +88,11 @@ setting, the hard clamp, is the default and the first-run picture is unchanged.
   setting only.
 - The steer kernel's soft path costs a few more instructions a particle (an `atanh`, a `tanh`
   and two `exp`); the off path is unchanged.
+- Measured with the toggle on (a local flip of the default, this Mac, load about 25),
+  `hardTechnoStaysTightWithoutCollapsing` fails in 10 of 22 formations: every free formation's
+  occupancy rises by 0.06 to 0.1 (vortex 0.254 to 0.323, rings 0.288 to 0.321, lattice 0.259
+  to 0.342, sheets 0.235 to 0.317, columns 0.236 to 0.316, against 0.3) and its order falls
+  from about 0.6 to about 0.3 (lattice 0.28, cymatics 0.28, shells 0.29, under the 0.3 band).
+  The field forms hold (helix 0.208, torus 0.193, galaxy 0.220). Slice 5 starts from this.
 - The `.soak` suites that read the steer kernel run with the default, off, so they are
   unchanged until slice 5.
