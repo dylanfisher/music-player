@@ -456,6 +456,10 @@ extension Tune {
             "Over a build toward a drop, the flock draws in to its center and winds faster and "
                 + "faster about the line of sight, and at the drop it is let go. Only where the "
                 + "music is not calm. 0 leaves a build as it was."
+        case .hatSparkle:
+            "On each hat the drums tracker hears, a scattered share of the flock jumps a little "
+                + "way, each particle its own way, and back, lit as it goes. Larger on hard "
+                + "music, near nothing on calm. 0 jolts none."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:

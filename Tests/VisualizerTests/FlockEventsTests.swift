@@ -694,6 +694,69 @@ import simd
             "mean radius \(risen.radius) against \(still.radius) with Build Rise 0")
     }
 
+    /// A director-heard hat's sparkle (ADR 0326) jolts a scattered share of the stored flock:
+    /// at the middle of the jolt about `HatSparkle.share` of the particles have moved over a
+    /// quarter of its most from the run with Hat Sparkle 0, which matches the run with no hat
+    /// exactly. Fails if the renderer leaves `hat` at 0 or the kernel skips `hatJolt`.
+    @Test func aHeardHatsSparkleJoltsAShareOfTheStoredFlock() throws {
+        let hat = DrumReading(
+            kick: 0, snare: 0, hat: 0.8, kickConfidence: 0, snareConfidence: 0,
+            hatConfidence: 0.7)
+        // Quiet first, then a low pulse on each beat of 0.5 s, so the director's kick is up,
+        // as for the snare, with a hat on each off-beat.
+        let quietFrames = 180
+        let beatFrames = 30
+        func features(_ frame: Int, hats: Bool) -> LiveFeatures {
+            guard frame >= quietFrames else {
+                return LiveFeatures(
+                    bands: SIMD16(repeating: 0.05), level: 0.05, onsets: .zero, isTapped: true)
+            }
+            let kick = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
+            var bands = SIMD16<Float>(repeating: 0.5)
+            for band in 0..<5 { bands[band] = 0.6 + 0.3 * kick }
+            var made = LiveFeatures(
+                bands: bands, level: 0.8, onsets: SIMD3(kick, 0, 0), isTapped: true)
+            if hats, frame % beatFrames == beatFrames / 2 { made.drums = hat }
+            return made
+        }
+        // Into the jolt to its farthest, half its length.
+        let after = Int((HatSparkle.seconds / 2 / Self.step).rounded())
+        func run(_ strength: Double, hats: Bool = true, frames: Int? = nil) throws -> (
+            first: Int?, size: Float, positions: [SIMD3<Float>], step: FlockUniforms
+        ) {
+            let made = try renderer()
+            made.tuning[.director] = 1
+            made.tuning[.hatSparkle] = strength
+            var (first, size): (Int?, Float) = (nil, 0)
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<(frames ?? 1200) {
+                made.encodeStep(features: features(frame, hats: hats), dt: Self.step, on: commands)
+                if first == nil, let started = made.direction?.hatSparkle, started > 0.05 {
+                    (first, size) = (frame, started)
+                }
+                if frames == nil, let first, frame >= first + after { break }
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return (first, size, try positions(made), try #require(made.lastStep))
+        }
+        let sparkled = try run(1)
+        let first = try #require(sparkled.first, "no sparkle started")
+        let frames = first + after + 1
+        let still = try run(0, frames: frames)
+        #expect(still.first == nil && still.step.hat == .zero)
+        #expect(still.positions == (try run(1, hats: false, frames: frames)).positions)
+        #expect(sparkled.step.hat.z > 0, "the sparkle had ended")
+        let most = HatSparkle.shift * FlockSpace.sphereRadius * sparkled.size
+        let moved = zip(sparkled.positions, still.positions).filter {
+            simd_length($0 - $1) > 0.25 * most
+        }
+        let share = Float(moved.count) / Float(still.positions.count)
+        #expect(
+            share > 0.5 * HatSparkle.share && share < 1.5 * HatSparkle.share,
+            "\(share) of the flock moved over a quarter of \(most)")
+    }
+
     @Test func theDirectorRunsOnlyWhileItsOn() throws {
         let renderer = try renderer()
         try step(renderer, 2)

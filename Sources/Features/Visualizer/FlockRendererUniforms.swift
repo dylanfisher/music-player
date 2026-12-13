@@ -140,6 +140,7 @@ extension FlockRenderer {
             lean: direction?.stereoPan ?? .zero, along: cameraRight)
         events.advance(dt: dt, tuning: t)
         snareSweep.advance(dt: dt)
+        hatSparkle.advance(dt: dt)
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1
@@ -160,6 +161,7 @@ extension FlockRenderer {
             events.startShake(size: direction.field.shake)
             events.startWave(size: direction.kickWave)
             snareSweep.start(size: direction.snareTwist)
+            hatSparkle.start(size: direction.hatSparkle)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
@@ -316,6 +318,7 @@ extension FlockRenderer {
             tuning: t, camera: pose.camera)
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
         uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
+        uniforms.hat = hatSparkle.uniform(dt: dt)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =

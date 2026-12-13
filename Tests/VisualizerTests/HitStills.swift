@@ -16,11 +16,12 @@ import Testing
 ///   every beat lever at its default, once with all of them off, and once for each lever alone;
 ///   each run's per-hit figure (`HitResponse`), in the measure's window and a wider one, in
 ///   `ablation.txt`, the mean m around a hit in `<kind>-average.tsv`, and a strip of 12
-///   consecutive frames around a hit, the levers on, on with Snare Twist 0 and off, in
-///   `strip.png` and `strip/`; then the own read of each kind (ADR 0328).
+///   consecutive frames around a hit, the levers on, on with the hit's own answer at 0 (Snare
+///   Twist, or Hat Sparkle for a hat, or `VISUALIZER_HIT_LEVER`) and off, in `strip.png` and
+///   `strip/`; then the own read of each kind (ADR 0328).
 /// - With `VISUALIZER_HIT_TRACK=<id>`: the same strip around the first hit the trackers hear
 ///   at or after `VISUALIZER_HIT_AT` seconds (default 30), the levers on, on with the kick's
-///   pushes at 0 (ADR 0292) or for a snare Snare Twist 0 (ADR 0296), and off, in
+///   pushes at 0 (ADR 0292) or for a snare or a hat its answer at 0, and off, in
 ///   `<id>-<kind>-strip.png` and `<id>-strip/`; with `VISUALIZER_HIT_SECONDS=<n>`, the first n
 ///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
 /// - With `VISUALIZER_HIT_SPAN=<id>`: 12 frames spread evenly from `VISUALIZER_HIT_AT` to
@@ -66,11 +67,19 @@ struct HitStills {
         Lever(name: "camera cuts", tunes: [.cameraCuts]),
         Lever(name: "kick wave alone", tunes: [.kickWave]),
         Lever(name: "snare twist alone", tunes: [.snareTwist]),
+        Lever(name: "hat sparkle alone", tunes: [.hatSparkle]),
     ]
     /// Each kind's answers, off in its run for the own read (ADR 0328).
     static let answers: [(HitResponse.Kind, [Tune])] = [
         (.kick, [.kickWave, .thump, .beatPulse, .cameraPunch]), (.snare, [.snareTwist]),
+        (.hat, [.hatSparkle]),
     ]
+    /// The value at 0 in a strip's middle rows: `VISUALIZER_HIT_LEVER`, else the strip's
+    /// kind's answer.
+    static var middleLever: Tune {
+        environment["VISUALIZER_HIT_LEVER"].flatMap(Tune.init)
+            ?? (stripKind == .hat ? .hatSparkle : .snareTwist)
+    }
     static var allTunes: [Tune] {
         var seen: [Tune] = []
         for tune in levers.flatMap(\.tunes) where !seen.contains(tune) { seen.append(tune) }
@@ -149,6 +158,7 @@ struct HitStills {
                 if direction.kickWave > 0 { fired.waveSizes.append(direction.kickWave) }
                 if direction.snareTwist != 0 { fired.twists.append(seconds) }
                 if direction.snareTwist != 0 { fired.twistSizes.append(abs(direction.snareTwist)) }
+                if direction.hatSparkle > 0 { fired.sparkles.append(seconds) }
                 let pulse = direction.lowOnset ?? 0
                 if pulse == 1, lastPulse < 1 { fired.pulses.append(seconds) }
                 lastPulse = pulse
@@ -165,6 +175,8 @@ struct HitStills {
         /// The sizes the waves and the sweeps started at, the sweeps' unsigned.
         var waveSizes: [Float] = []
         var twistSizes: [Float] = []
+        /// The times the hat's sparkle started (ADR 0326).
+        var sparkles: [Double] = []
         /// Each frame's rise (ADR 0325).
         var rises: [Float] = []
 
@@ -306,9 +318,11 @@ struct HitStills {
         }
         let hitAt = try #require(hits[Self.stripKind]?.first { $0 >= 10 })
         let strip = Self.stripRange(hitAt)
-        let untwisted = Self.allTunes.filter { $0 != .snareTwist }
+        let middle = Self.middleLever
         var runs: [(String, [Tune])] = [
-            ("all on (defaults)", Self.allTunes), ("all on, no twist", untwisted), ("all off", []),
+            ("all on (defaults)", Self.allTunes),
+            ("all on, no \(middle.rawValue)", Self.allTunes.filter { $0 != middle }),
+            ("all off", []),
         ]
         // `VISUALIZER_HIT_LEVERS`, names joined by commas, keeps only those levers alone.
         let kept = Self.environment["VISUALIZER_HIT_LEVERS"]?.split(separator: ",").map(String.init)
@@ -364,8 +378,8 @@ struct HitStills {
             if stripped {
                 sheet += try Self.rows(
                     result.strip, hit: hitAt,
-                    name: ["all on (defaults)": "on", "all on, no twist": "no twist"][name]
-                        ?? "off",
+                    name: name == runs[0].0
+                        ? "on" : name == runs[1].0 ? "no \(middle.rawValue)" : "off",
                     folder: out.appendingPathComponent("strip", isDirectory: true))
             }
         }
@@ -382,8 +396,8 @@ struct HitStills {
                 sheet,
                 title: String(
                     format:
-                        "%@ at %.3f s, 12 frames at 60 fps: every beat lever on (top two rows), on with Snare Twist 0 (middle two), all off (bottom two)",
-                    Self.stripKind.rawValue.capitalized, hitAt)),
+                        "%@ at %.3f s, 12 frames at 60 fps: every beat lever on (top two rows), on with %@ 0 (middle two), all off (bottom two)",
+                    Self.stripKind.rawValue.capitalized, hitAt, middle.rawValue)),
             to: out.appendingPathComponent("strip.png", isDirectory: false))
         print(text)
     }
@@ -423,6 +437,7 @@ struct HitStills {
         "\nall on, waves started: \(Fired.landings(fired.waves, hits, offBeat: offBeat))"
             + "\nall on, low pulses (pump, punch, thump): \(Fired.landings(fired.pulses, hits, offBeat: offBeat))"
             + "\nall on, snare sweeps started: \(Fired.landings(fired.twists, hits, offBeat: offBeat))"
+            + "\nall on, hat sparkles started: \(Fired.landings(fired.sparkles, hits, offBeat: offBeat))"
             + String(
                 format: "\nall on, median size: waves %.2f, sweeps %.2f\n",
                 fired.waveSizes.sorted().dropFirst(fired.waveSizes.count / 2).first ?? 0,
@@ -451,9 +466,11 @@ struct HitStills {
         var sheet: [[DropStills.Still]] = []
         var lines: [(String, String)] = []
         var fired = ""
-        let untwisted = Self.allTunes.filter { $0 != .snareTwist }
+        let lever = Self.middleLever
         let (middle, middleOn, pushes) =
-            kind == .snare ? ("no twist", untwisted, true) : ("no push", Self.allTunes, false)
+            kind == .kick
+            ? ("no push", Self.allTunes, false)
+            : ("no \(lever.rawValue)", Self.allTunes.filter { $0 != lever }, true)
         for (name, on, pushes) in [
             ("on", Self.allTunes, true), (middle, middleOn, pushes), ("off", [], true),
         ] {
@@ -500,7 +517,7 @@ struct HitStills {
                 title: String(
                     format:
                         "%@ %@ at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), on with %@ (middle two), off (bottom two)",
-                    id, kind.rawValue, hit, kind == .snare ? "Snare Twist 0" : "no kick push")),
+                    id, kind.rawValue, hit, kind == .kick ? "no kick push" : "\(lever.rawValue) 0")),
             to: out.appendingPathComponent("\(id)-\(kind.rawValue)-strip.png", isDirectory: false))
     }
 }

@@ -101,6 +101,7 @@ enum FlockShaders {
             float4 snareTravel;
             float4 snareShove;
             float4 pulse;
+            float4 hat;
         };
 
         struct Orb {
@@ -644,7 +645,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -857,6 +858,9 @@ enum FlockShaders {
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
             float glow = max(waveGlow(p, u), snareGlow(p, u));
+            // A hat jolts a scattered share and lights it (ADR 0326).
+            float sparkled = hatShare(identity, u);
+            if (sparkled > 0.0) glow = max(glow, u.hat.z);
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
@@ -918,6 +922,7 @@ enum FlockShaders {
             acceleration += kicked.xyz + swept.xyz;
             // A build draws the flock in and winds it about the line of sight (ADR 0325).
             if (u.pulse.x > 0.0) acceleration += risePull(p, u);
+            if (sparkled > 0.0) acceleration += hatJolt(identity, u);
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
@@ -933,6 +938,7 @@ enum FlockShaders {
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
+            if (sparkled > 0.0) top += u.hat.w;
 
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);

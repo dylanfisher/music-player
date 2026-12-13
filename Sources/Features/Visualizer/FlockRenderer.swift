@@ -239,6 +239,7 @@ final class FlockRenderer {
     var streakSeconds: Float = 1.0 / 60
     var kickPush = KickPush()
     var snareSweep = SnareSweep()
+    var hatSparkle = HatSparkle()
     var huePhase: Float = 0
     /// The camera's one rig, which owns the orbit (ADR 0315).
     var rig = CameraRig()

@@ -294,4 +294,8 @@ struct FlockUniforms {
     /// The flock's whole-body pulse: x the build's pull toward the center and y its turn about
     /// the line of sight (ADR 0325, `BuildRise`), 0 for none; zw unused.
     var pulse = SIMD4<Float>.zero
+    /// The hat's sparkle (ADR 0326, `HatSparkle.uniform`): x the acceleration along a jolted
+    /// particle's own way, y which share it jolts, z its light, w the speed it adds past the
+    /// top speed; all 0 for none.
+    var hat = SIMD4<Float>.zero
 }

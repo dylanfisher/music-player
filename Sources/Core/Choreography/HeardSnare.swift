@@ -25,7 +25,7 @@ struct HeardSnare {
 }
 
 extension Director {
-    /// The kick's wave and the snare's sweep on `direction`, after every stage that can hold the
+    /// The kick's wave, the snare's sweep and the hat's sparkle on `direction`, after every stage that can hold the
     /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), and given
     /// way to a takeover, a macro-event, a field or a drop's move as the lead-in is. The sweep
     /// is signed by its sense. Out of line, so `step`'s frame stays small.
@@ -41,10 +41,17 @@ extension Director {
         let kickSize = KickWave.size(
             strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
         direction.kickWave = kickFires && !calmed ? kickSize : 0
-        let sense = heardSnare.step(drums: features.isTapped ? features.drums : .none, dt: dt)
+        let drums = features.isTapped ? features.drums : .none
+        let sense = heardSnare.step(drums: drums, dt: dt)
         let snareSize = KickWave.size(
             strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
         direction.snareTwist = sense.map { calmed ? 0 : $0 * snareSize } ?? 0
+        let hat = heardHat.step(drums: drums, dt: dt)
+        direction.hatSparkle =
+            hat && !calmed
+            ? KickWave.size(
+                strength: base.float(.hatSparkle), kick: direction.kick, giveWay: giveWay)
+            : 0
     }
 
     /// The share of the flock a takeover, a macro-event, a field or a drop's move holds, which
