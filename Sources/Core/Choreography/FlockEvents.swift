@@ -309,8 +309,6 @@ package struct FlockEvents {
     static let waveDepth: Float = 0.15
     /// How far a wave's front goes from its start, in the flock's radii: past the bound.
     static let waveReach: Float = 1.4
-    /// How many widths behind its start a wave's front begins.
-    static let waveLead: Float = 2
     /// How far a wave of size 1 lights what it passes, a share of a shock's: it passes the
     /// whole flock, and a beat may not move more than a quarter of the frame's light (ADR 0248).
     static let waveLight: Float = 0.12
@@ -321,7 +319,7 @@ package struct FlockEvents {
     private static func wave(_ shock: RunningShock) -> Shock {
         let depth = waveDepth * FlockSpace.sphereRadius * shock.size
         return Shock(
-            center: SIMD4(shock.center, shock.speed * shock.age - waveLead * shock.width),
+            center: SIMD4(shock.center, shock.speed * shock.age),
             shape: SIMD4(depth * shock.speed / shock.width, shock.width, waveLight * shock.size, 1))
     }
 
@@ -343,9 +341,9 @@ package struct FlockEvents {
             let radius = FlockSpace.sphereRadius
             shock.speed = tuning.float(.kickWaveSpeed) * radius
             shock.width = tuning.float(.kickWaveWidth) * radius
-            // From `waveLead` widths inside its start to as far past its reach, so it takes
-            // up and leaves every particle at rest.
-            shock.life = (Self.waveReach * radius + 2 * Self.waveLead * shock.width) / shock.speed
+            // From its start, so the flock answers the kick at once, to two widths past its
+            // reach, where its tail has left every particle.
+            shock.life = (Self.waveReach * radius + 2 * shock.width) / shock.speed
             return shock
         }
         shock.speed = tuning.float(.shockSpeed)
