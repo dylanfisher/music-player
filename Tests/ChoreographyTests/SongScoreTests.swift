@@ -207,6 +207,86 @@ import Testing
         #expect(SongPlan(map: Self.threeDrops, families: [], phraseBeats: 16).topSection == 3)
     }
 
+    /// A breakdown, a build from 20 s and the drop at 30 s, with sure bars, and a riser at 21 s
+    /// where `riser`.
+    static func built(riser: Bool) -> SongMap {
+        var map = DirectorPhraseTests.map(
+            duration: 40,
+            [
+                Part(start: 0, kind: .main, intensity: 0.8),
+                Part(start: 10, kind: .breakdown, intensity: 0.2),
+                Part(start: 20, kind: .build, intensity: 0.5),
+                Part(start: 30, kind: .drop, intensity: 0.95, dropRank: 1),
+            ]
+        ) {
+            DirectorPhraseTests.deep(
+                grid: $0.beats!, phraseFirstBar: 0, downbeat: 0.9, sections: $0.sections)
+        }
+        map.deep?.moments =
+            riser
+            ? [DeepMap.Moment(kind: .riser, seconds: 21, endSeconds: 29, confidence: 0.8)] : []
+        return map
+    }
+
+    /// A build is prepared from its riser: the preparation rises from 0 at the riser to the
+    /// drop, a little each frame, where without one it waits for the last 8 beats. Fails if
+    /// `lead` leaves the cue out (no preparation at 22 s).
+    @Test func aBuildRisesFromItsRiser() {
+        func prepared(_ map: SongMap) -> [(Double, Float)] {
+            var plan = SongPlan(map: map, families: [], phraseBeats: 16)
+            return (0..<Int(30 * Self.fps)).map { frame in
+                let time = Double(frame) / Self.fps
+                return (time, plan.advance(to: time, dt: Float(1 / Self.fps), leadBeats: 8).prepare)
+            }
+        }
+        let cued = prepared(Self.built(riser: true))
+        let plain = prepared(Self.built(riser: false))
+        #expect(cued.filter { $0.0 <= 21 }.allSatisfy { $0.1 == 0 })
+        #expect(cued.first { $0.0 >= 22 }!.1 > 0 && plain.first { $0.0 >= 22 }!.1 == 0)
+        #expect(cued.last!.1 > 0.95)
+        for (last, next) in zip(cued, cued.dropFirst()) {
+            #expect(next.1 >= last.1 && next.1 - last.1 < 0.01, "\(next.0)")
+        }
+    }
+
+    /// What the score changes eases: across the section change into the build and a plan made
+    /// again with the deep map's riser mid-build, which moves the preparation's start to it,
+    /// 5.5 s back, no value the panel tunes steps faster than the director's fastest, nor the
+    /// preparation more than its beat-long ease allows. Fails if the director takes
+    /// `planned.prepare` as its build at once (`build.value = build.target`).
+    @Test func whatTheScoreChangesEasesAcrossASectionAndAPlanMadeAgain() {
+        var first = Self.built(riser: false)
+        first.deep = nil
+        var director = Director()
+        director.startTrack(nil, seed: 3)
+        director.useMap(first)
+        var frames: [DirectorTests.Frame] = []
+        var preparation: [Float] = []
+        for frame in 0..<Int(29 * Self.fps) {
+            let time = Double(frame) / Self.fps
+            if frame == Int(24 * Self.fps) { director.useMap(Self.built(riser: true)) }
+            let direction = director.step(
+                features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / Self.fps),
+                base: TuningValues(), position: time)
+            guard time >= 18 else { continue }
+            frames.append(
+                DirectorTests.Frame(
+                    time: time, direction: direction, beats: 0, beatBegan: false, phraseBeats: 16))
+            preparation.append(director.preparation)
+        }
+        let dt = Float(1 / Self.fps)
+        for tune in Tune.allCases where frames[0].direction.value(of: tune) != nil {
+            let steepest = DirectorTests.steepest(tune, frames)
+            #expect(
+                max(steepest.outside, steepest.within) <= DirectorTests.smoothest * dt, "\(tune)")
+        }
+        #expect(preparation.last! > 0.3)
+        let beat = Float(SongPlanTests.beat)
+        for (last, next) in zip(preparation, preparation.dropFirst()) {
+            #expect(abs(next - last) <= dt / beat + 1e-4)
+        }
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).

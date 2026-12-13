@@ -32,6 +32,9 @@ package struct SongPlan {
         /// For a drop, what the deep map reads of it (`DeepMap.DropReading`): its build, its
         /// stop and how sure it is a fake.
         var reading: DeepMap.DropReading? = nil
+        /// For a drop, the riser, roll or filter sweep its preparation starts from, where the
+        /// deep map hears one before it (`Score.cue(before:after:in:)`).
+        var cue: Double? = nil
 
         var isDrop: Bool { if case .drop = kind { true } else { false } }
 
@@ -244,9 +247,12 @@ package struct SongPlan {
         beats * (map.beats?.beatSeconds ?? 1)
     }
 
-    /// The preparation's length before `event`, for a lead of `leadBeats`.
+    /// The preparation's length before `event`, for a lead of `leadBeats`, or from its tension
+    /// cue where that comes earlier: the build rises from the cue to the drop.
     func lead(_ event: Event, leadBeats: Float) -> Double {
-        seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1))
+        max(
+            seconds(ofBeats: Double(leadBeats) * (dropLed && event.isDrop ? 2 : 1)),
+            event.cue.map { event.seconds - $0 } ?? 0)
     }
 
     /// Whether the section `index` opens with a drop, a fake one too, whose look it keeps.

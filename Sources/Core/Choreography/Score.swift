@@ -86,7 +86,10 @@ struct Score: Equatable {
                     kind: .drop(rank: rank), seconds: SongPlan.dropSeconds(of: section, map: map),
                     section: index, size: rank == 1 ? 1 : SongPlan.lesserSize, buildUp: buildUp,
                     takesOver: SongPlan.takesOver(after: buildUp, drop: section, deep: map.deep),
-                    restTimed: stop != nil, reading: reading(index))
+                    restTimed: stop != nil, reading: reading(index),
+                    cue: cue(
+                        before: SongPlan.dropSeconds(of: section, map: map),
+                        after: index > 0 ? sections[index - 1].startSeconds : 0, in: map))
             }
             if !hasDrops, let rank = section.arrivalRank, rank <= SongPlan.swellRanks {
                 return Event(
@@ -98,4 +101,21 @@ struct Score: Equatable {
         return (planned.filter { !isFake($0.section) }, planned.filter { isFake($0.section) })
     }
 
+    /// The kinds of moment a build's tension is heard in.
+    static let tensions: [DeepMap.Moment.Kind] = [.riser, .roll, .filterSweep]
+    /// How sure the deep map must be of a tension cue, and how far before its drop one may
+    /// start the build.
+    static let leastCue: Float = 0.5
+    static let longestBuildBeats = 32.0
+
+    /// The earliest riser, roll or filter sweep of `map`'s deep map, sure from `leastCue`,
+    /// before the drop at `seconds`, after `after` (the start of the section before it) and
+    /// within `longestBuildBeats`; nil with none.
+    static func cue(before seconds: Double, after: Double, in map: SongMap) -> Double? {
+        let longest = longestBuildBeats * (map.beats?.beatSeconds ?? 1)
+        return (map.deep?.moments ?? []).filter { moment in
+            tensions.contains(moment.kind) && moment.confidence >= leastCue
+                && moment.seconds >= max(after, seconds - longest) && moment.seconds < seconds
+        }.map(\.seconds).min()
+    }
 }
