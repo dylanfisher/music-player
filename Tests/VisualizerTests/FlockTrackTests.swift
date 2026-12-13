@@ -127,8 +127,8 @@ struct FlockTrackTests {
         /// A rendered run's particle speeds every 2 s: the spread from the 10th to the 90th
         /// percentile over the median (ADR 0266).
         var speedSpreads: [Float] = []
-        /// Its median, 95th-percentile and top speeds over the director's top speed then
-        /// (ADR 0294).
+        /// Its median, 95th-percentile and top speeds over the frame's top speed then, the
+        /// share the palettes, the light and the heat read (ADR 0294).
         var speedsOverTop: [SIMD3<Float>] = []
         /// The showings of shapes, with their seconds to form and formed (99u).
         var showings = TimelineRecorder(framesPerSecond: FlockTrackTests.fps)
@@ -262,7 +262,7 @@ struct FlockTrackTests {
                             / max(median, 1e-5))
                     run.speedsOverTop.append(
                         SIMD3(median, speeds[speeds.count * 95 / 100], speeds.last ?? 0)
-                            / max(direction.topSpeed, 1e-5))
+                            / max(try #require(renderer.lastStep).motion.y, 1e-5))
                 }
             } else {
                 direction = director.step(
