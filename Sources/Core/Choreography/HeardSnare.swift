@@ -1,0 +1,51 @@
+import Analysis
+
+/// Whether a snare sounded this step, as the drums tracker hears it (ADR 0296): the one source
+/// the snare's twist answers. Only a snare the tracker is sure of counts, never a grid beat or a
+/// mid onset alone, since a voice or a guitar rises in the mids too. Each heard snare turns the
+/// other way from the last, so the flock twists and untwists over a backbeat.
+struct HeardSnare {
+    /// A snare within this of the last is the same one read again: a frame with no new samples
+    /// still holds the last call's hits. The tracker's own wait between snares.
+    static let refractorySeconds = Float(DrumTracker.refractorySeconds)
+
+    private var sinceSnare = Float.infinity
+    private var sense: Float = -1
+
+    /// The sense of the twist a snare in `drums` starts, 1 or -1, nil for no snare heard.
+    mutating func step(drums: DrumReading, dt: Float) -> Float? {
+        if dt > 0 { sinceSnare += dt }
+        guard drums.snare > 0, drums.snareConfidence >= DrumReading.heard,
+            sinceSnare >= Self.refractorySeconds
+        else { return nil }
+        sinceSnare = 0
+        sense = -sense
+        return sense
+    }
+}
+
+extension Director {
+    /// The kick's wave and the snare's twist on `direction`, after every stage that can hold the
+    /// flock: none within `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), and given
+    /// way to a takeover, a macro-event, a field or a drop's move as the lead-in is. The twist
+    /// is signed by its sense. Out of line, so `step`'s frame stays small.
+    @inline(never)
+    mutating func stepDrumWaves(
+        _ direction: inout Direction, kickFires: Bool, features: LiveFeatures, beat: Float,
+        dt: Float, base: TuningValues
+    ) {
+        let giveWay = max(
+            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
+            dropMoves.closing)
+        let calmed =
+            direction.burst > 0 || direction.comet > 0
+            || sinceBurst < CameraCuts.afterBurstBeats * beat
+        let kickSize = KickWave.size(
+            strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
+        direction.kickWave = kickFires && !calmed ? kickSize : 0
+        let sense = heardSnare.step(drums: features.isTapped ? features.drums : .none, dt: dt)
+        let snareSize = KickWave.size(
+            strength: base.float(.snareTwist), kick: direction.kick, giveWay: giveWay)
+        direction.snareTwist = sense.map { calmed ? 0 : $0 * snareSize } ?? 0
+    }
+}

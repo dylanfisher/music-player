@@ -14,14 +14,18 @@ import Testing
 /// - With no track named: a generated kick, snare and hat track at known times, through the
 ///   renderer as a corpus run draws a track, at 300k particles and 1920 by 1080, once with
 ///   every beat lever at its default, once with all of them off, and once for each lever alone;
-///   each run's per-hit figure (`HitResponse`) in `ablation.txt`, the mean m around a kick in
-///   `kick-average.tsv`, and a strip of 12 consecutive frames around a kick, the levers on and
-///   off, in `strip.png` and `strip/`.
-/// - With `VISUALIZER_HIT_TRACK=<id>`: the same strip around the first kick the trackers hear
+///   each run's per-hit figure (`HitResponse`), in the measure's window and a wider one, in
+///   `ablation.txt`, the mean m around a hit in `<kind>-average.tsv`, and a strip of 12
+///   consecutive frames around a hit, the levers on, on with Snare Twist 0 and off, in
+///   `strip.png` and `strip/`.
+/// - With `VISUALIZER_HIT_TRACK=<id>`: the same strip around the first hit the trackers hear
 ///   at or after `VISUALIZER_HIT_AT` seconds (default 30), the levers on, on with the kick's
-///   pushes at 0 (ADR 0292) and off, in `<id>-strip.png` and `<id>-strip/`.
-/// `VISUALIZER_HIT_PARTICLES` sets the flock's size, and `VISUALIZER_HIT_FORMATION` a
-/// `Formation` the panel holds.
+///   pushes at 0 (ADR 0292) or for a snare Snare Twist 0 (ADR 0296), and off, in
+///   `<id>-<kind>-strip.png` and `<id>-strip/`; with `VISUALIZER_HIT_SECONDS=<n>`, the first n
+///   seconds drawn whole and the table of the trackers' hits in `<id>-table.txt`.
+/// `VISUALIZER_HIT_KIND` (kick, snare or hat) sets the hit the strips are around,
+/// `VISUALIZER_HIT_PARTICLES` the flock's size, and `VISUALIZER_HIT_FORMATION` a `Formation`
+/// the panel holds.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_HIT_STILLS"] != nil),
     .serialized, .largeStack)
@@ -57,6 +61,7 @@ struct HitStills {
         Lever(name: "chain lightning", tunes: [.chainLightning]),
         Lever(name: "camera cuts", tunes: [.cameraCuts]),
         Lever(name: "kick wave alone", tunes: [.kickWave]),
+        Lever(name: "snare twist alone", tunes: [.snareTwist]),
     ]
     static var allTunes: [Tune] {
         var seen: [Tune] = []
@@ -130,6 +135,7 @@ struct HitStills {
                 guard let direction = render.renderer.direction else { return }
                 let seconds = Double(frame) / fps
                 if direction.kickWave > 0 { fired.waves.append(seconds) }
+                if direction.snareTwist != 0 { fired.twists.append(seconds) }
                 let pulse = direction.lowOnset ?? 0
                 if pulse == 1, lastPulse < 1 { fired.pulses.append(seconds) }
                 lastPulse = pulse
@@ -137,20 +143,22 @@ struct HitStills {
         return (curve, frames, fired)
     }
 
-    /// The times the kick's wave started and the director's low pulse fired (ADR 0286).
+    /// The times the kick's wave started, the director's low pulse fired (ADR 0286) and the
+    /// snare's twist started (ADR 0296).
     struct Fired {
         var waves: [Double] = []
         var pulses: [Double] = []
+        var twists: [Double] = []
 
-        /// How many of `times`, after the settle, land from 10 ms before to 50 ms after a kick,
-        /// the off-beat kick, a snare or a hat, and how many on none.
-        static func landings(_ times: [Double], _ hits: [HitResponse.Kind: [Double]]) -> String {
-            let times = times.filter { $0 >= Synthetic.settleSeconds - 0.05 }
+        /// How many of `times` from `after` land from 10 ms before to 50 ms after a kick, one
+        /// of `offBeat`, a snare or a hat, and how many on none.
+        static func landings(
+            _ times: [Double], _ hits: [HitResponse.Kind: [Double]], offBeat: [Double],
+            after: Double = Synthetic.settleSeconds
+        ) -> String {
+            let times = times.filter { $0 >= after - 0.05 }
             func on(_ at: [Double]) -> Int {
                 times.filter { time in at.contains { (-0.01...0.05).contains(time - $0) } }.count
-            }
-            let offBeat = (hits[.kick] ?? []).filter {
-                Int(($0 / Synthetic.sixteenth).rounded()) % 16 == 10
             }
             let landed = on(hits.values.flatMap { $0 })
             return String(
@@ -192,6 +200,57 @@ struct HitStills {
         return first...(first + stripFrames - 1)
     }
 
+    /// The hit kind the strips are around: `VISUALIZER_HIT_KIND`, the kick by default.
+    static var stripKind: HitResponse.Kind {
+        environment["VISUALIZER_HIT_KIND"].flatMap(HitResponse.Kind.init) ?? .kick
+    }
+
+    /// A wider window than the measure's own, for answers that build over frames, as a force
+    /// does (ADR 0296): the fronts of the kick's wave and the snare's twist take 150 to 250 ms
+    /// to cross the flock's bulk.
+    static let wideOnTime = -0.03...0.25
+
+    static let tableHeader =
+        "lever                     kick  off-beat kick  snare   hat   null  kick resp  kick lag  m median  seconds\n"
+
+    /// A line of the table for one run's `motion`: the share of each kind of `hits` that reads
+    /// within `onTime`, with `offBeat` as its own column (none for "-"), from `settle` seconds.
+    static func line(
+        _ name: String, motion: [Float], hits: [HitResponse.Kind: [Double]], offBeat: [Double],
+        settle: Double, onTime: ClosedRange<Double>, seconds: Double
+    ) -> String {
+        func figure(_ at: [Double]) -> HitResponse.Figure {
+            HitResponse.figure(at, motion: motion, framesPerSecond: fps, onTime: onTime)
+        }
+        let kick = figure(hits[.kick] ?? [])
+        let settled = Array(motion.dropFirst(Int(settle * fps)))
+        return String(
+            format: "%@ %5.2f  %@  %5.2f  %5.2f  %5.2f  %9.2f  %@  %8.5f  %7.1f\n",
+            name.padding(toLength: 24, withPad: " ", startingAt: 0), kick.reads,
+            (offBeat.isEmpty ? "-" : String(format: "%.2f", figure(offBeat).reads))
+                .leftPadded(13),
+            figure(hits[.snare] ?? []).reads, figure(hits[.hat] ?? []).reads, kick.nullReads,
+            kick.medianResponse,
+            (kick.medianLag.map { String(format: "%+.0f ms", $0 * 1000) } ?? "-")
+                .padding(toLength: 8, withPad: " ", startingAt: 0),
+            MotionCurve.median(settled), seconds)
+    }
+
+    /// The two tables, the measure's window and the wide one, from each run's lines.
+    static func tables(_ lines: [(String, String)]) -> String {
+        "\nreads within −30 to +100 ms (the measure's):\n" + tableHeader
+            + lines.map(\.0).joined()
+            + String(
+                format: "\nreads within %+.0f to %+.0f ms (wide, for forces):\n",
+                wideOnTime.lowerBound * 1000, wideOnTime.upperBound * 1000) + tableHeader
+            + lines.map(\.1).joined()
+    }
+
+    static let readsNote =
+        "\nreads: the share of hits whose m peaks in the window at 1.5× the quiet's median; "
+        + "null: as many random times (kicks'); kick resp: the kicks' median peak over the quiet; "
+        + "kick lag: the median peak's lag of the kicks that read.\n"
+
     @Test func measureTheLevers() throws {
         guard Self.environment["VISUALIZER_HIT_TRACK"] == nil else { return }
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
@@ -227,12 +286,18 @@ struct HitStills {
                 kind.rawValue, matched, known.count, found.count,
                 lags.isEmpty ? "-" : String(format: "%+.1f ms", lags[lags.count / 2] * 1000))
         }
-        let kickAt = try #require(hits[.kick]?.first { $0 >= 10 })
-        let strip = Self.stripRange(kickAt)
-        var runs: [(String, [Tune])] = [("all on (defaults)", Self.allTunes), ("all off", [])]
+        let hitAt = try #require(hits[Self.stripKind]?.first { $0 >= 10 })
+        let strip = Self.stripRange(hitAt)
+        let untwisted = Self.allTunes.filter { $0 != .snareTwist }
+        var runs: [(String, [Tune])] = [
+            ("all on (defaults)", Self.allTunes), ("all on, no twist", untwisted), ("all off", []),
+        ]
         runs += Self.levers.map { ($0.name, $0.tunes) }
-        text +=
-            "\nlever                     kick  off-beat kick  snare   hat   null  kick resp  kick lag  m median  seconds\n"
+        // The and of 3, which a pulse on the grid's beats misses.
+        let offBeat = (hits[.kick] ?? []).filter {
+            Int(($0 / Synthetic.sixteenth).rounded()) % 16 == 10
+        }
+        var lines: [(String, String)] = []
         var average =
             "lever\t"
             + (-6...18).map { String(format: "%+.0f", Double($0) / Self.fps * 1000) }
@@ -241,37 +306,28 @@ struct HitStills {
         var fired = ""
         for (name, on) in runs {
             let started = Date()
-            let stripped = name == "all on (defaults)" || name == "all off"
+            let stripped = runs.prefix(3).contains { $0.0 == name }
             let result = try Self.run(
                 features, map: cache.map, track: track, seed: 7, on: on,
                 strip: stripped ? strip : nil)
             let motion = result.motion.motion
-            let figures = Dictionary(
-                uniqueKeysWithValues: HitResponse.Kind.allCases.map {
-                    (
-                        $0,
-                        HitResponse.figure(
-                            hits[$0] ?? [], motion: motion, framesPerSecond: Self.fps)
-                    )
-                })
-            let kick = figures[.kick]!
-            // The and of 3, which a pulse on the grid's beats misses.
-            let offBeat = HitResponse.figure(
-                (hits[.kick] ?? []).filter {
-                    Int(($0 / Synthetic.sixteenth).rounded()) % 16 == 10
-                }, motion: motion, framesPerSecond: Self.fps)
+            let seconds = Date().timeIntervalSince(started)
+            lines.append(
+                (
+                    Self.line(
+                        name, motion: motion, hits: hits, offBeat: offBeat,
+                        settle: Synthetic.settleSeconds, onTime: HitResponse.onTime,
+                        seconds: seconds),
+                    Self.line(
+                        name, motion: motion, hits: hits, offBeat: offBeat,
+                        settle: Synthetic.settleSeconds, onTime: Self.wideOnTime,
+                        seconds: seconds)
+                ))
+            // The mean m around a strip's hit, over the quiet's median, a column a frame.
             let settled = Array(motion.dropFirst(Int(Synthetic.settleSeconds * Self.fps)))
-            text += String(
-                format: "%@ %5.2f  %13.2f  %5.2f  %5.2f  %5.2f  %9.2f  %@  %8.5f  %7.1f\n",
-                name.padding(toLength: 24, withPad: " ", startingAt: 0), kick.reads, offBeat.reads,
-                figures[.snare]!.reads, figures[.hat]!.reads, kick.nullReads, kick.medianResponse,
-                (kick.medianLag.map { String(format: "%+.0f ms", $0 * 1000) } ?? "-")
-                    .padding(toLength: 8, withPad: " ", startingAt: 0),
-                MotionCurve.median(settled), Date().timeIntervalSince(started))
-            // The mean m around a kick, over the quiet's median, a column a frame.
             let median = max(MotionCurve.median(settled), 1e-9)
             let columns = (-6...18).map { offset -> String in
-                let values = (hits[.kick] ?? []).compactMap { at -> Float? in
+                let values = (hits[Self.stripKind] ?? []).compactMap { at -> Float? in
                     let index = Int((at * Self.fps).rounded(.up)) - 1 + offset
                     return motion.indices.contains(index) ? motion[index] : nil
                 }
@@ -281,36 +337,46 @@ struct HitStills {
             let line: String = name + "\t" + columns.joined(separator: "\t")
             average += line + "\n"
             if name == "all on (defaults)" {
-                fired =
-                    "\nall on, waves started: \(Fired.landings(result.fired.waves, hits))"
-                    + "\nall on, low pulses (pump, punch, thump): \(Fired.landings(result.fired.pulses, hits))\n"
+                fired = Self.firedText(result.fired, hits: hits, offBeat: offBeat)
             }
             if stripped {
                 sheet += try Self.rows(
-                    result.strip, hit: kickAt, name: name == "all off" ? "off" : "on",
+                    result.strip, hit: hitAt,
+                    name: ["all on (defaults)": "on", "all on, no twist": "no twist"][name]
+                        ?? "off",
                     folder: out.appendingPathComponent("strip", isDirectory: true))
             }
         }
-        text += fired
-        text +=
-            "\nreads: the share of hits whose m peaks −30 to +100 ms after them at 1.5× the quiet's median; "
-            + "null: as many random times (kicks'); kick resp: the kicks' median peak over the quiet; "
-            + "kick lag: the median peak's lag of the kicks that read.\n"
+        text += Self.tables(lines) + fired + Self.readsNote
         try text.write(
             to: out.appendingPathComponent("ablation.txt"), atomically: true, encoding: .utf8)
         try average.write(
-            to: out.appendingPathComponent("kick-average.tsv"), atomically: true, encoding: .utf8)
+            to: out.appendingPathComponent("\(Self.stripKind.rawValue)-average.tsv"),
+            atomically: true, encoding: .utf8)
         try StillImage.writePNG(
             try DropStills().sheet(
                 sheet,
                 title: String(
                     format:
-                        "Kick at %.3f s, 12 frames at 60 fps: every beat lever on (top two rows), all off (bottom two)",
-                    kickAt)),
+                        "%@ at %.3f s, 12 frames at 60 fps: every beat lever on (top two rows), on with Snare Twist 0 (middle two), all off (bottom two)",
+                    Self.stripKind.rawValue.capitalized, hitAt)),
             to: out.appendingPathComponent("strip.png", isDirectory: false))
         print(text)
     }
 
+    /// Where the kick's waves, the low pulses and the snare's twists of a run with every lever
+    /// on landed.
+    static func firedText(
+        _ fired: Fired, hits: [HitResponse.Kind: [Double]], offBeat: [Double]
+    ) -> String {
+        "\nall on, waves started: \(Fired.landings(fired.waves, hits, offBeat: offBeat))"
+            + "\nall on, low pulses (pump, punch, thump): \(Fired.landings(fired.pulses, hits, offBeat: offBeat))"
+            + "\nall on, snare twists started: \(Fired.landings(fired.twists, hits, offBeat: offBeat))\n"
+    }
+
+    /// A corpus track: the strip around the first hit of `VISUALIZER_HIT_KIND` the trackers
+    /// hear at or after `VISUALIZER_HIT_AT` seconds; with `VISUALIZER_HIT_SECONDS`, the first
+    /// that many seconds drawn whole, and the table of the trackers' hits in `<id>-table.txt`.
     @Test func stripACorpusTrack() throws {
         guard let id = Self.environment["VISUALIZER_HIT_TRACK"] else { return }
         let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
@@ -319,29 +385,74 @@ struct HitStills {
         let loaded = try CorpusRenderTests.load(track, hash: try FeatureCache.sourceHash())
         let from = Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init) ?? 30
         let drums = try ReadingRun.drums(of: loaded.file, beats: loaded.cache.map.beats)
-        let kick = try #require(
-            HitResponse.hits(drums.hops, lagSeconds: drums.lagSeconds)[.kick]?.first { $0 >= from },
-            "no kick heard at or after \(from) s")
-        let features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
-        let strip = Self.stripRange(kick)
+        let hits = HitResponse.hits(drums.hops, lagSeconds: drums.lagSeconds)
+        let kind = Self.stripKind
+        let hit = try #require(
+            hits[kind]?.first { $0 >= from }, "no \(kind.rawValue) heard at or after \(from) s")
+        var features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
+        let tableSeconds = Self.environment["VISUALIZER_HIT_SECONDS"].flatMap(Double.init)
+        if let tableSeconds { features = Array(features.prefix(Int(tableSeconds * Self.fps))) }
+        let strip = Self.stripRange(hit)
         var sheet: [[DropStills.Still]] = []
+        var lines: [(String, String)] = []
+        var fired = ""
+        let untwisted = Self.allTunes.filter { $0 != .snareTwist }
+        let (middle, middleOn, pushes) =
+            kind == .snare ? ("no twist", untwisted, true) : ("no push", Self.allTunes, false)
         for (name, on, pushes) in [
-            ("on", Self.allTunes, true), ("no push", Self.allTunes, false), ("off", [], true),
+            ("on", Self.allTunes, true), (middle, middleOn, pushes), ("off", [], true),
         ] {
+            let started = Date()
             let result = try Self.run(
                 features, map: loaded.cache.map, track: loaded.identity, seed: loaded.seed, on: on,
-                pushes: pushes, strip: strip, drawsAll: false)
+                pushes: pushes, strip: strip, drawsAll: tableSeconds != nil)
             sheet += try Self.rows(
-                result.strip, hit: kick, name: name,
+                result.strip, hit: hit, name: name,
                 folder: out.appendingPathComponent("\(id)-strip", isDirectory: true))
+            guard tableSeconds != nil else { continue }
+            let motion = result.motion.motion
+            let seconds = Date().timeIntervalSince(started)
+            lines.append(
+                (
+                    Self.line(
+                        name, motion: motion, hits: hits, offBeat: [],
+                        settle: Synthetic.settleSeconds, onTime: HitResponse.onTime,
+                        seconds: seconds),
+                    Self.line(
+                        name, motion: motion, hits: hits, offBeat: [],
+                        settle: Synthetic.settleSeconds, onTime: Self.wideOnTime,
+                        seconds: seconds)
+                ))
+            if name == "on" { fired = Self.firedText(result.fired, hits: hits, offBeat: []) }
+        }
+        if let tableSeconds {
+            let counts = HitResponse.Kind.allCases.map {
+                "\((hits[$0] ?? []).filter { $0 < tableSeconds }.count) \($0.rawValue)s"
+            }
+            let text =
+                String(
+                    format: "%@, %d particles, the first %.0f s; the trackers heard %@\n", id,
+                    Self.particles, tableSeconds, counts.joined(separator: ", "))
+                + Self.tables(lines) + fired + Self.readsNote
+            try text.write(
+                to: out.appendingPathComponent("\(id)-table.txt"), atomically: true,
+                encoding: .utf8)
+            print(text)
         }
         try StillImage.writePNG(
             try DropStills().sheet(
                 sheet,
                 title: String(
                     format:
-                        "%@ kick at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), on with no kick push (middle two), off (bottom two)",
-                    id, kick)),
-            to: out.appendingPathComponent("\(id)-strip.png", isDirectory: false))
+                        "%@ %@ at %.3f s, 12 frames at 60 fps: beat levers on (top two rows), on with %@ (middle two), off (bottom two)",
+                    id, kind.rawValue, hit, kind == .snare ? "Snare Twist 0" : "no kick push")),
+            to: out.appendingPathComponent("\(id)-\(kind.rawValue)-strip.png", isDirectory: false))
+    }
+}
+
+extension String {
+    /// The string right-aligned in `width` characters.
+    fileprivate func leftPadded(_ width: Int) -> String {
+        String(repeating: " ", count: max(0, width - count)) + self
     }
 }

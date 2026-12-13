@@ -51,6 +51,8 @@ struct ParameterOrchestrator {
         var kickSpeedAllowance: Float = 0
         // The older formations' light (ADR 0298).
         var formationLight: Float = 0
+        var snareTwistPush: Float = 0
+        var snareSpeedAllowance: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -130,6 +132,8 @@ struct ParameterOrchestrator {
                 case .thumpPush: thumpPush
                 case .kickSpeedAllowance: kickSpeedAllowance
                 case .formationLight: formationLight
+                case .snareTwistPush: snareTwistPush
+                case .snareSpeedAllowance: snareSpeedAllowance
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -205,6 +209,8 @@ struct ParameterOrchestrator {
                 case .thumpPush: thumpPush = newValue
                 case .kickSpeedAllowance: kickSpeedAllowance = newValue
                 case .formationLight: formationLight = newValue
+                case .snareTwistPush: snareTwistPush = newValue
+                case .snareSpeedAllowance: snareSpeedAllowance = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -619,6 +625,15 @@ struct ParameterOrchestrator {
         Spec(
             tune: .formationLight, calmFactor: 0.25...0.5, hardFactor: 1...1.25,
             wanderSeconds: 150, fullCharacter: true),
+        // The snare's twist (ADR 0296), last for the same reason: as the kick's wave's push,
+        // a little lighter, and its allowance lowered only.
+        Spec(
+            tune: .snareTwistPush, calmFactor: 0.55...1.05,
+            hardFactor: 0.8...1.45, buildLift: 0.12, dropLift: 0.25, breakLift: -0.2,
+            wanderSeconds: 104),
+        Spec(
+            tune: .snareSpeedAllowance, calmFactor: 0.6...1,
+            hardFactor: 0.85...1, breakLift: -0.2, wanderSeconds: 126),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

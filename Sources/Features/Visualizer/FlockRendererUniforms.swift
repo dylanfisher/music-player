@@ -142,6 +142,7 @@ extension FlockRenderer {
             count: direction.map { Int($0.orbCount.rounded()) }, arrangement: look.arrangement,
             pairing: look.pairing, atOnce: look.orbsAtOnce)
         events.advance(dt: dt, tuning: t)
+        snareTwist.advance(dt: dt)
         // The kick's hardness, from the panel and, with the director on, the intensity.
         let kick = base.float(.kickHardness) * (direction?.kick ?? 1)
         let minor = direction?.shockScale ?? 1
@@ -161,6 +162,7 @@ extension FlockRenderer {
             events.startPart(size: direction.field.part)
             events.startShake(size: direction.field.shake)
             events.startWave(size: direction.kickWave)
+            snareTwist.start(size: direction.snareTwist)
         }
         // The low orb's onset, eased over the attack, brightens the picture and narrows the
         // field of view a little.
@@ -343,6 +345,7 @@ extension FlockRenderer {
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
         uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
+        uniforms.snare = snareTwist.uniform(tuning: t)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =

@@ -27,6 +27,7 @@ package enum Tune: String, CaseIterable {
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
     case kickWavePush, thumpPush, kickSpeedAllowance
+    case snareTwist, snareTwistPush, snareSpeedAllowance
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -276,6 +277,11 @@ package enum Tune: String, CaseIterable {
         case .kickWavePush: Self.number("Kick wave push", .events, 0...4, 1, "×")
         case .thumpPush: Self.number("Thump push", .events, 0...4, 1, "×")
         case .kickSpeedAllowance: Self.number("Kick speed allowance", .events, 0...1, 1)
+        // A snare the drums tracker hears sends a thin front along the form's axis that turns
+        // what it passes about the axis and back (ADR 0296); 0 sends none, as before.
+        case .snareTwist: Self.number("Snare twist", .events, 0...1, 0.8)
+        case .snareTwistPush: Self.number("Snare twist push", .events, 0...4, 1, "×")
+        case .snareSpeedAllowance: Self.number("Snare speed allowance", .events, 0...1, 1)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.

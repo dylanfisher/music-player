@@ -97,6 +97,7 @@ enum FlockShaders {
             float4 softSpeed;
             float4 melodyPath;
             float4 shapeForm;
+            float4 snare;
         };
 
         struct Orb {
@@ -640,7 +641,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareTwist.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -852,7 +853,7 @@ enum FlockShaders {
             float3 steering = acceleration;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
-            float glow = waveGlow(p, u);
+            float glow = max(waveGlow(p, u), snareGlow(p, u));
             for (uint index = 0; index < shockCount; index++) {
                 Shock shock = shocks[index];
                 if (shock.shape.z <= 0.0 || shock.shape.w > 0.0) continue;
@@ -909,7 +910,9 @@ enum FlockShaders {
             float4 kicked = wavePush(p, u);
             kicked.xyz += u.kick.y * p;
             kicked.w += abs(u.kick.z) * length(p);
-            acceleration += kicked.xyz;
+            // The snare's twist turns what its fronts pass about the axis (ADR 0296).
+            float4 twisted = snareTwist(p, u);
+            acceleration += kicked.xyz + twisted.xyz;
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
@@ -924,7 +927,7 @@ enum FlockShaders {
             if (mingling(u)) top *= own.forces.x;
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
-            top = max(top, hold.top) + u.kick.w * kicked.w;
+            top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * twisted.w;
 
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);

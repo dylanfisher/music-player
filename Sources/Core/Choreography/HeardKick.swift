@@ -68,7 +68,7 @@ struct HeardKick {
     }
 }
 
-/// The size of a kick's wave (ADR 0286).
+/// The size of a kick's wave (ADR 0286), and of a snare's twist (ADR 0296).
 enum KickWave {
     /// The panel's `strength` times the director's `kick`, which follows the drive and the
     /// hardness and is small on calm music, given way to what holds the flock, `giveWay` 0 to
@@ -102,23 +102,5 @@ extension Director {
             if locked { direction.lowOnset = beatKick }
         }
         return heard.fires(gridPulse: locked ? kicked : lowRose)
-    }
-
-    /// The kick's wave on `direction`, after every stage that can hold the flock: none within
-    /// `CameraCuts.afterBurstBeats` of a burst or comet (rule 8), and given way to a takeover,
-    /// a macro-event, a field or a drop's move as the lead-in is.
-    @inline(never)
-    mutating func stepKickWave(
-        _ direction: inout Direction, fires: Bool, beat: Float, base: TuningValues
-    ) {
-        let giveWay = max(
-            direction.look.shape.takeover, direction.macro.weight, direction.field.weight,
-            dropMoves.closing)
-        let size = KickWave.size(
-            strength: base.float(.kickWave), kick: direction.kick, giveWay: giveWay)
-        let calmed =
-            direction.burst > 0 || direction.comet > 0
-            || sinceBurst < CameraCuts.afterBurstBeats * beat
-        direction.kickWave = fires && !calmed ? size : 0
     }
 }

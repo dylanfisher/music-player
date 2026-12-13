@@ -11,10 +11,14 @@ struct HitResponse {
         case kick, snare, hat
     }
 
-    /// The seconds from the hit the peak is looked for in, and the ones it reads in: a picture
-    /// later than its sound by more than about 75 ms, plus a display frame, is seen late.
-    static let search = -0.03...0.12
+    /// The seconds from the hit it reads in, and the ones the peak is looked for in, a little
+    /// past them: a picture later than its sound by more than about 75 ms, plus a display
+    /// frame, is seen late. A caller may widen `onTime` to see an answer that builds over
+    /// frames, as a force does (ADR 0296); the figures in the corpus run keep it.
     static let onTime = -0.03...0.1
+    static func search(_ onTime: ClosedRange<Double>) -> ClosedRange<Double> {
+        onTime.lowerBound...(onTime.upperBound + 0.02)
+    }
     /// The quiet a hit's peak is measured against, before the hit and after its answer.
     static let quiet = [-0.4 ... -0.1, 0.3...0.6]
     /// A hit reads with its peak this many times the quiet's median.
@@ -45,15 +49,18 @@ struct HitResponse {
 
     /// The answer to a hit at `seconds` in `motion`, whose entry `i` is the frame at
     /// `(i + 1) / framesPerSecond`, as `MotionCurve` adds them; nil when its windows run off the
-    /// curve.
-    static func answer(at seconds: Double, motion: [Float], framesPerSecond: Double) -> Answer? {
+    /// curve. A hit reads with its peak within `onTime`.
+    static func answer(
+        at seconds: Double, motion: [Float], framesPerSecond: Double,
+        onTime: ClosedRange<Double> = onTime
+    ) -> Answer? {
         func frames(_ span: ClosedRange<Double>) -> ClosedRange<Int>? {
             let low = Int(((seconds + span.lowerBound) * framesPerSecond).rounded(.up)) - 1
             let high = Int(((seconds + span.upperBound) * framesPerSecond).rounded(.down)) - 1
             guard low >= 0, high < motion.count, low <= high else { return nil }
             return low...high
         }
-        guard let searched = frames(search) else { return nil }
+        guard let searched = frames(search(onTime)) else { return nil }
         var quietValues: [Float] = []
         for span in quiet {
             guard let range = frames(span) else { return nil }
@@ -70,21 +77,31 @@ struct HitResponse {
     }
 
     /// The answers to `hits` that fit on the curve.
-    static func answers(_ hits: [Double], motion: [Float], framesPerSecond: Double) -> [Answer] {
-        hits.compactMap { answer(at: $0, motion: motion, framesPerSecond: framesPerSecond) }
+    static func answers(
+        _ hits: [Double], motion: [Float], framesPerSecond: Double,
+        onTime: ClosedRange<Double> = onTime
+    ) -> [Answer] {
+        hits.compactMap {
+            answer(at: $0, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
+        }
     }
 
     /// The figure of `hits` in `motion`, the null as many random times between the first hit
-    /// that fits on the curve and the last.
-    static func figure(_ hits: [Double], motion: [Float], framesPerSecond: Double) -> Figure {
-        let answers = answers(hits, motion: motion, framesPerSecond: framesPerSecond)
+    /// that fits on the curve and the last, each read within `onTime`.
+    static func figure(
+        _ hits: [Double], motion: [Float], framesPerSecond: Double,
+        onTime: ClosedRange<Double> = onTime
+    ) -> Figure {
+        let answers = answers(
+            hits, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
         var random = SeededRandom(seed: nullSeed)
         let fitted = answers.map(\.seconds)
         let span = (fitted.min() ?? 0)...(fitted.max() ?? 0)
         let null = answers.indices.map { _ in
             span.lowerBound + Double(random.next()) * (span.upperBound - span.lowerBound)
         }
-        let nullAnswers = Self.answers(null, motion: motion, framesPerSecond: framesPerSecond)
+        let nullAnswers = Self.answers(
+            null, motion: motion, framesPerSecond: framesPerSecond, onTime: onTime)
         func share(_ of: [Answer]) -> Double {
             of.isEmpty ? 0 : Double(of.filter(\.reads).count) / Double(of.count)
         }
