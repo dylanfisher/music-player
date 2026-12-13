@@ -585,6 +585,21 @@ Next:
        jet and the wave terrain; `Note17Stills` on corpus tracks; ADR 0287.
    - **B1, the terrain bends:** a continuous bend up to a nearly closed tube, a saddle or bowl
      term, a twist; the free flock follows the surface.
+     Implementation plan:
+     - `TerrainBend` in Choreography, a value type the organic treatment owns, drawn per
+       terrain showing from a stream of its own: the bend 0 to 1.7π, its way across the plate
+       (drifting), a saddle or bowl −1 to 1, a twist either hand to 0.8π, the waves' height
+       (0.5 to 1.45 of today's) and wavelength (0.5 to 1.3 radii). Each eases; the bend
+       wanders over 12 to 40 s, grows with the intensity and breathes with the bass.
+       `ShapeOrganic.Frame` carries it as two vectors, the legacy frame the neutral values.
+     - Two uniforms, `terrainBend` and `terrainWave`, with four panel levers (bend, saddle,
+       twist, wave range, each 1 by default) that scale the showing's draw.
+     - `FlockTerrainShaders`: the bend's map of a plate place and its normal, and its inverse
+       for the free flock. Both terrains, which share the plate, bend their places;
+       `oneBodyAround` gathers and streams the free flock about the bent sheet, round the tube
+       as the bend closes. At bend 0 and twist 0 the old code runs untouched.
+     - The Swift mirrors (`place`, `offTerrain`) take the bend; one wiring test; Note17Stills
+       gains pinned-bend shots; ADR 0289.
    - **A1, the jet's body:** the whole flock entrained, girth and turbulence, kink and bend,
      billowing lobes.
      Implementation plan:
