@@ -1243,8 +1243,8 @@ Next:
          shows (rule 16). The next shot differs by 30° or a size unless a jump cut is asked.
       5. **99v2b.2, moves.** `ShotMove` (`CameraMove` is the look's old weights): jump, whip,
          arrival, rotation, stutter, push, pull, roll, pass through, hold and drift as rows of
-         curve, length and trails. Eased moves
-         run a minimum-jerk curve that starts at the speed the last one left (rule 4). Tests:
+         curve, length and trails. Eased moves run a minimum-jerk curve that starts at the
+         speed the last one left (rule 4). Tests:
          no jump in speed along a chain; a jump clears the trails, an ease and a stutter don't;
          a whip does most of its turn in its first eighth.
       6. **99v2b.3, timing.** A move is scheduled on the beat the clock expects: a jump on the
@@ -1266,6 +1266,28 @@ Next:
          the waypoints; the dip to dark only if the owner keeps it.
       10. **99v2e, the camera's score**, after 99v0e (not built): `CameraPlan` from the score's
           sections, `moment.cameraMove` slots and returns.
+    - **Result, 99v2a.1** (bcf3cacf): `CameraRig` makes the pose; the renderer makes one call.
+      `CameraRigTests.theRigMakesTheOldPicture` holds it to a copy of the old sum, bit for bit,
+      over 1,200 frames through every input (mutation: drop the bob, fails).
+    - **Result, 99v2a.2** (c8dc85ee): `FlockCamera.target` and `roll`, the rig's lens hold, and
+      `Pose.depth`, which `view.zw` and the floor's light read; all 0 by default. Tests
+      `theCameraLooksAtItsTarget`, `aRollTurnsThePicture`, `aLensHoldKeepsTheSubjectsSize`
+      (within 1% from 1.5 to 3), `theDepthFollowsTheEye`; each fails under its named mutation.
+    - **Result, 99v2a.3** (be44f870): driven by the director over 90 s of hard music, a track
+      change and a seek, the view turned 0.63 rad in a frame that didn't cut (a return tween
+      through the framing's taper band). The rig now turns at most 12 rad/s between frames
+      that don't cut (ADR 0315). `DirectorTests.theRigsViewMovesOnlyByACut`: under 0.25 rad,
+      10% of distance, 2% of field of view and 0.02 of aim a frame, the same seed the same
+      poses (mutation: no ceiling, fails). 2.5 s under load: it steps a director for 125 s.
+    - **Result, 99v2b.1** (d66c2fb8): `CameraShot`, not yet drawn by the cuts.
+      `CameraShotTests`: a shape's shots are its views (mutation: an off-axis not the view's);
+      no cut breaks the 30-degree rule over 8 seeds of every shape and none (mutation: no
+      filter); a jump cut turns under 30°; seeded.
+    - **Result, 99v2b.2 and .3** (1c447477): `ShotMove`'s rows, curves and timing, not yet
+      wired. `ShotMoveTests`: a chain carries its speed (mutation: drop the start speed); a
+      whip's first eighth (whip rate 3); only a jump clears trails, calm gets no hard move
+      (stutter clears); jumps fire in the frame containing the beat at 60 and 120 fps (fires a
+      frame late); each fails under its mutation.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
