@@ -1272,6 +1272,17 @@ sphere 0.00 (0.00) / 0.46 (0.14) / 0.48 (0.05), rings 0.31 (0.10) / 0.46 (0.18) 
 the measure's window 0.33 / 0.63 / 0.61, null 0.55). Hat Sparkle alone reads the hats 0.85
 (mirror), 0.90 (sphere) and 0.95 (rings) in the measure's window. The own read's nulls are low where the wide
 window's are 0.6 to 0.9, and the snare's sweep no longer counts for the hats.
+
+Result (slice 5, the breath, ADR 0327): while the clock is locked and no kick is heard, eased
+over two beats, the flock's scale swings 3% out and in once a beat, most out 0.08 beat before
+it. At 6% the breath took `theLitShareHoldsOnACalmSignal` under its line 19% of the time
+(bound 10%; it passes with Pulse Breath 0), so the depth was halved, which passes. Strip on
+02-vapourspace-breathe: its first whole breath after 30 s comes only at 300 s; 12 frames over
+two beats there, Pulse Breath 1 against 0, with the camera inside a lit field, can't be told
+apart: the breath does not read on stills there. On the generated bar kicks are heard, so it is
+off. Wiring test `thePulsesBreathSwingsTheStoredFlock` (mutation: the renderer's `pulse` z and
+w at 0; it fails). Stills in `.build/item10-rest/breath/`. Open: a depth that reads without
+thinning a calm flock's lit share, and why 02's clock locks so late.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
