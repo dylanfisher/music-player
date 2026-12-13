@@ -821,6 +821,9 @@ enum FlockShaders {
                 acceleration -= walled;
                 held -= walled;
             }
+            float3 braked = gridEdgeBrake(p, v, dt, u);
+            acceleration -= braked;
+            held -= braked;
             // The calm haze (ADR 0248): layers drifting past each other square to the way
             // they stack, which moves nothing toward anything, so it spreads the flock
             // without bunching it, and a cloud's large curl, both slow.
@@ -938,7 +941,7 @@ enum FlockShaders {
             // A hit at the top speeds can carry a particle several units in a step, past the
             // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
             // the speed along it.
-            float reach = 0.98 * u.grid.z;
+            float reach = gridEdge * u.grid.z;
             float far = length(p);
             if (far > reach) {
                 float3 outward = p / far;

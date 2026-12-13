@@ -174,6 +174,43 @@ import simd
         #expect(burst[1] > calm[1] * 1.2, "\(burst) against \(calm)")
     }
 
+    /// A burst throws particles at several times the top speed toward the grid's edge, where
+    /// nothing steers them back; they slow over the frames before it, not in the one step that
+    /// reaches it (item 7, rule 4). Measured over 8,192 particles, two bursts and 1.5 s, the
+    /// largest drop of speed in one frame of a particle past 0.9 of the grid's reach, over the
+    /// top speed, with Soft Speed Limits off and on: 2.63 and 4.53 with the guard alone, 0.49
+    /// and 2.31 braked (on, the rest is the ceiling's own ease past a hit). Fails with
+    /// `gridEdgeBrake` returning 0. Under 1 s.
+    @Test(arguments: [false, true]) func aThrownParticleSlowsBeforeTheGridsEdge(_ soft: Bool)
+        throws
+    {
+        var tuning = TuningValues()
+        tuning[.softLimits] = soft ? 1 : 0
+        let renderer = try renderer(particles: 8192, tuning)
+        try step(renderer, 60)
+        var before = try renderer.readVelocities()
+        var (largest, reached) = (Float(0), 0)
+        for frame in 0..<90 {
+            try step(renderer, 1) { if frame % 45 == 0 { $0.events.startBurst(size: 1) } }
+            let top = try #require(renderer.lastStep).motion.y
+            let after = try renderer.readVelocities()
+            for (index, point) in try positions(renderer).enumerated()
+            where simd_length(point) > 0.9 * FlockSpace.gridHalfWidth {
+                let was = before[index]
+                let now = after[index]
+                let drop =
+                    simd_length(SIMD3(was.x, was.y, was.z))
+                    - simd_length(SIMD3(now.x, now.y, now.z))
+                largest = max(largest, drop / top)
+                reached += 1
+            }
+            before = after
+        }
+        print("EDGE soft \(soft): largest drop \(largest) of the top, \(reached) past 0.9")
+        #expect(reached > 0, "no particle was thrown near the edge")
+        #expect(largest <= (soft ? 3.5 : 1), "\(largest)")
+    }
+
     @Test func spreadOneFillsMoreOfTheSphereThanSpreadZero() throws {
         func occupancy(spread: Double) throws -> Float {
             var tuning = TuningValues()

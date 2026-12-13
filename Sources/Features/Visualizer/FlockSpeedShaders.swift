@@ -21,6 +21,13 @@ enum FlockSpeedShaders {
     /// a hit's lift, eases down to it, a second.
     static let ceilingRate: Float = 16
 
+    /// The steer kernel's guard, as a share of the grid's half width: a particle past it is
+    /// put back on it, with no speed outward.
+    static let gridEdge: Float = 0.98
+    /// Where a particle moving out starts to be braked toward the guard, as a share of the
+    /// grid's half width: past the flock's bound, so only a thrown particle feels it.
+    static let edgeBrakeStart: Float = 0.75
+
     /// How far an event's top speed `tune` (Top Speed when Hit, Top Speed in a Scatter) raises
     /// the top speed, as a share of it. A hit and a scatter raise the top before the clip, so
     /// the ceiling follows them; under the soft limits their factor is taken over the headroom,
@@ -40,6 +47,25 @@ enum FlockSpeedShaders {
     static let source = """
         constant float softRate = \(rate);
         constant float softCeilingRate = \(ceilingRate);
+        constant float gridEdge = \(gridEdge);
+        constant float edgeBrakeStart = \(edgeBrakeStart);
+
+        // The grid's edge as a force, which acts whole: a particle moving out past
+        // `edgeBrakeStart` is slowed at the rate that stops it at the guard, its outward speed
+        // squared over twice the distance left, so a thrown particle slows over the frames
+        // before the edge, not in the step that reaches it (rule 4). Never more than its
+        // outward speed in a step, and eased in past the start.
+        static float3 gridEdgeBrake(float3 p, float3 v, float dt, constant FlockUniforms &u) {
+            float r = length(p);
+            float start = edgeBrakeStart * u.grid.z;
+            if (r <= start || dt <= 0.0) return 0.0;
+            float3 outward = p / r;
+            float out = dot(v, outward);
+            if (out <= 0.0) return 0.0;
+            float left = max(gridEdge * u.grid.z - r, 1e-4);
+            float rate = min(out * out / (2.0 * left), out / dt);
+            return smoothstep(start, start + 0.05 * u.grid.z, r) * rate * outward;
+        }
 
         // The force `a` split into turn and speed: its part across the velocity `v` whole,
         // its part along it scaled by the particle's top speed over the panel's, so on calm
