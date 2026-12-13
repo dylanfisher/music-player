@@ -228,4 +228,29 @@ import Testing
         let choppedConfidence = chopped.beats.tempo?.confidence ?? 0
         #expect(choppedConfidence < straightConfidence)
     }
+
+    /// A shuffle at 90 and 110, a kick and a snare on alternate beats and a hat on each beat
+    /// and on its swung 8th, two thirds of the way to the next: the hats fall on thirds of
+    /// the beat, as a 6/8's 8ths fall on thirds of the dotted 8th the low band reads, but on
+    /// the same third of every beat, and the beats themselves are played, so the tempo is
+    /// the beat's.
+    @Test(arguments: [90.0, 110])
+    func aShuffleKeepsItsBeat(bpm: Double) throws {
+        let beat = 60 / bpm
+        var audio = SongAudio(seconds: Self.seconds)
+        for index in 0..<Int(Self.seconds / beat) {
+            let start = Double(index) * beat
+            if index % 2 == 0 {
+                audio.kick(at: start, gain: 0.5)
+            } else {
+                audio.snare(at: start, gain: 0.3)
+            }
+            audio.hat(at: start, gain: 0.08)
+            audio.hat(at: start + beat * 2 / 3, gain: 0.08)
+        }
+        let found = audio.beats
+        let felt = try #require(found.felt, "\(Self.describe(found))")
+        #expect(abs(felt.bpm - bpm) < 0.5, "\(Self.describe(found))")
+        #expect(found.tempo == found.felt, "\(Self.describe(found))")
+    }
 }

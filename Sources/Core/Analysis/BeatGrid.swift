@@ -113,7 +113,9 @@ package struct BeatGrid: Sendable, Equatable, Codable {
     /// on 1 and the "and" of 2, so the low band alone keeps half the tempo, while its snare on
     /// 2 and 4 falls halfway between the low band's beats. Where the felt grid's double is in
     /// range and the snare's peaks, in the mids or the highs, fill the places halfway between
-    /// its beats, as a backbeat does, the tempo is the double. Where the low band keeps no grid, as a 2-step's kick
+    /// its beats, as a backbeat does, the tempo is the double. Where the mid and high peaks
+    /// fall on two thirds of its beats, as a 6/8's 8ths do on the dotted 8th its once-a-bar
+    /// kick gives the low band, the tempo is the 8th (`thirds`). Where the low band keeps no grid, as a 2-step's kick
     /// that skips beats 2 and 4 doesn't, the low and mid peaks together are fitted.
     static func find(
         lowFlux: [Float], midFlux: [Float], highFlux: [Float], firstSeconds: Double,
@@ -136,6 +138,15 @@ package struct BeatGrid: Sendable, Equatable, Codable {
                     beatSeconds: grid.beatSeconds / 2, anchor: doubled.anchor)
             {
                 return Found(felt: grid, tempo: faster, doubledByMids: doubled.confidence)
+            }
+            let hits = own(high, against: low)
+            let compound = thirds(of: snares, hits, grid: grid)
+            if compound.confidence >= compoundConfidence,
+                let eighths = fitted(
+                    (low.times + snares.times + hits.times).sorted(),
+                    beatSeconds: grid.beatSeconds * 2 / 3, anchor: compound.anchor)
+            {
+                return Found(felt: grid, tempo: eighths, doubledByMids: doubled.confidence)
             }
             return Found(felt: grid, tempo: grid, doubledByMids: doubled.confidence)
         }
@@ -276,6 +287,59 @@ package struct BeatGrid: Sendable, Equatable, Codable {
             if confidence > best.confidence {
                 best = (confidence, grid.firstSeconds + start * grid.beatSeconds)
             }
+        }
+        return best
+    }
+
+    /// The share of the mid and high peaks' weight on a compound meter's 8ths against the
+    /// other places that goes from no evidence of it to sure evidence, the confidence from
+    /// which the grid takes its two-thirds, and how near a place, in beats of the low band's
+    /// grid, a peak is placed there.
+    static let thirdsShare: ClosedRange<Float> = 0.6...0.9
+    static let compoundConfidence: Float = 0.5
+    static let thirdsReach = 0.06
+
+    /// How sure the mid and high peaks are that the beat is two thirds of `grid`'s, and a beat
+    /// of `grid` on that faster beat. A 6/8 whose kick falls once a bar leaves the low band a
+    /// grid at a dotted 8th, four to the bar, that isn't in the music (ADR 0274): over every
+    /// two of that grid's beats its 8ths fall on 0, 2/3 and 4/3, and none on the second beat.
+    /// Each peak is placed at the nearest third or straight 16th of the two beats, within
+    /// `thirdsReach`: the weight on 2/3 and 4/3 counts for, on any other place but the first
+    /// against, the second beat among them. A shuffle's swung 8ths fall on 2/3 and 5/3 and its
+    /// second beat is played, so it scores a third; a triplet on every third of a beat, two
+    /// fifths. Both pairs of beats are tried, and the better is taken.
+    static func thirds(
+        of mids: (times: [Double], strengths: [Float]),
+        _ highs: (times: [Double], strengths: [Float]), grid: BeatGrid
+    ) -> (confidence: Float, anchor: Double) {
+        let last = grid.seconds(ofBeat: grid.count - 1)
+        var best: (confidence: Float, anchor: Double) = (0, grid.firstSeconds)
+        for first in 0..<2 {
+            let anchor = grid.seconds(ofBeat: first)
+            var onThirds: Float = 0
+            var straight: Float = 0
+            var placed = 0
+            for (time, strength) in zip(mids.times + highs.times, mids.strengths + highs.strengths)
+            where time >= grid.firstSeconds && time <= last {
+                // The place in the two beats from `anchor`, 0 to 2.
+                var beats = ((time - anchor) / grid.beatSeconds).truncatingRemainder(dividingBy: 2)
+                if beats < 0 { beats += 2 }
+                let third = (beats * 3).rounded() / 3
+                let sixteenth = (beats * 4).rounded() / 4
+                let place = abs(beats - third) < abs(beats - sixteenth) ? third : sixteenth
+                guard abs(beats - place) < thirdsReach, place > 1e-9, place < 2 - 1e-9 else {
+                    continue
+                }
+                placed += 1
+                if abs(place - 2.0 / 3) < 1e-9 || abs(place - 4.0 / 3) < 1e-9 {
+                    onThirds += strength
+                } else {
+                    straight += strength
+                }
+            }
+            guard placed >= minimumOnBeat, onThirds + straight > 0 else { continue }
+            let confidence = SongCharacter.smooth(onThirds / (onThirds + straight), thirdsShare)
+            if confidence > best.confidence { best = (confidence, anchor) }
         }
         return best
     }

@@ -998,6 +998,23 @@ Next:
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
 17. **The analysis's known gaps:** a riff that turns on beat 3, slow tracks doubled, 6/8 read as
     four, the meter's confidence.
+    - **Implementation plan** (2026-12-12, ADR 0295). Four slices, each a failing test on a
+      generated signal first, then the fix, then `AnalysisTrackerTests` and the corpus's
+      analysis suites; the corpus's bar and tempo figures are remapped by the orchestrator at
+      the end (`corpus-facts.md` Table 1 before, the same table after).
+      1. **6/8 read as four:** the low band reads a 6/8's once-a-bar kick as a dotted 8th, four
+         to the bar. Where the mid and high peaks fall on two thirds of that grid's beats, the
+         bars' grid is the 8th, and the meter's fold reads six. Test: a 6/8 at 150 8ths has
+         bars of six at 150; a shuffle keeps its beat.
+      2. **The meter's confidence:** a sure meter on a grid whose beats aren't in the music. A
+         compound meter the 8th grid can't hold (8ths over 180) keeps the dotted 8th; its
+         meter's confidence falls by the compound evidence.
+      3. **A riff that turns on beat 3:** a turn every bar at one place is the loop's start, not
+         the bar's; where the content over four bars on each side turns elsewhere (a part
+         entering), that place votes against it, so the downbeat is unsure or moves.
+      4. **Slow tracks doubled:** an open hat on every offbeat at 76 to 90 BPM reads as drum and
+         bass's snare. Reproduce, try what tells them apart; if nothing does without a
+         redesign, record what was found.
 18. **Quality round** over the corpus, then the retrospective.
 19. **Performance pass**, many agents: plan, build, review, toward 120 fps at 120 Hz full screen
     in HDR, judged on worst frames beside the mean. Then **a second pass in a fresh context**.

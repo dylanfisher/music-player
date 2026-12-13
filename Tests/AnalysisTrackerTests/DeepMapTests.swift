@@ -178,6 +178,35 @@ import Testing
         #expect(map.deep?.bars?.beatsPerBar == 3, "\(Self.describe(map))")
     }
 
+    /// A 6/8 at 150 8ths a minute: a kick on 1, a snare on 4, a hat on every 8th and chords
+    /// changing each bar. The kick falls once a bar, so the low band reads a dotted 8th at
+    /// 100, four to the bar, a beat that isn't in the music (ADR 0274); the hats fall on
+    /// two thirds of it, so the bars are on the 8ths, six to the bar, from the kick.
+    @Test func aSixEightHasBarsOfSixOnItsEighths() throws {
+        let eighth = 60 / 150.0
+        let seconds = 30.0
+        var audio = SongAudio(seconds: seconds)
+        let chords: [[Double]] = [[220, 277.2, 329.6], [196, 246.9, 293.7]]
+        var bar = 0
+        while Double(bar * 6 + 6) * eighth < seconds {
+            let start = Double(bar * 6) * eighth
+            audio.kick(at: start, gain: 0.5)
+            audio.snare(at: start + 3 * eighth, gain: 0.3)
+            for step in 0..<6 { audio.hat(at: start + Double(step) * eighth, gain: 0.08) }
+            for hz in chords[bar % 2] {
+                audio.tone(hz, from: start, to: start + 6 * eighth, gain: 0.05)
+            }
+            bar += 1
+        }
+        let map = audio.map
+        let bars = try #require(map.deep?.bars, "\(Self.describe(map))")
+        #expect(abs(bars.grid.bpm - 150) < 1, "\(Self.describe(map))")
+        #expect(bars.beatsPerBar == 6, "\(Self.describe(map))")
+        let downbeat = bars.grid.seconds(ofBeat: bars.firstDownbeat)
+        let offBy = downbeat.truncatingRemainder(dividingBy: 6 * eighth)
+        #expect(min(offBy, 6 * eighth - offBy) < 0.05, "\(Self.describe(map))")
+    }
+
     /// Hand-built accents for 64 bars of four: a kick on every beat, alike, and a snare on 2
     /// and 4, so the beats can't tell 1 from 3, and a riff of one note a beat whose four notes
     /// change every 2 bars from `turn`, the place in the bar the riff's bars start at. Every
