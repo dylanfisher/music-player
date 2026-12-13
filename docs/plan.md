@@ -1206,6 +1206,41 @@ Next:
    the quiet's median, lowering the kick's reads. The wiring test shoves the flock the front
    has passed by 83% of the shift, 99% of particles its way. Stills and tables in
    `/Users/dylanfisher/projects/music-player/.build/item10-snare/fix/`.
+
+Slices 3 to 5 and the measure, the build, the hats and the breath, implementation plan (on the
+snare's branch, ADRs 0325 to 0328). Each is a force in the steer pass, sized by the director
+from a driver-owned panel value with its help and ADR 0267 row, at 0 the old picture exactly,
+with one wiring test and one round of stills in `.build/item10-rest/`. Two uniform lanes at the
+end of `FlockUniforms`: `pulse` (the build's and the breath's) and `hat`; the size test grows
+by 32 bytes.
+- **The build that rises** (`BuildRise`): `Direction.rise`, Build Rise times the square of the
+  director's build (its `build`, or the lead-in's from a drop reading, whichever is more),
+  times one less the calm, given way to a takeover, a macro-event, a field or a drop's move,
+  so it falls to 0 at the drop's hit and the flock is let go into the drop's burst. In the
+  steer pass it gathers the flock toward its center (a pull in proportion to the distance)
+  and winds it about the line of sight (a turn that quickens), so over the build's bars the
+  body shrinks and spins faster, and at the drop springs back out. Strip: 06-caspa-louder,
+  12 frames spread over the build and past the drop, Build Rise default and 0; the generated
+  bar has no build, so its strips are a check that nothing moves there.
+- **The hats** (`HeardHat`, `HatSparkle`): a hat the tracker hears at `DrumReading.heard`,
+  sized as the snare's, starts a sparkle: a hashed share of the particles, a new share each
+  hat, is jolted a small distance each its own way and back within about a tenth of a second,
+  and glows while it moves. Scattered points over the whole body, where the kick is a ring
+  and the snare a line. One at a time; a hat during one starts none.
+- **The pulse's breath** (`PulseBreath`): while the beat clock is locked and no kick is heard
+  (`HeardKick`), eased over two beats, the flock breathes out and in once a beat, most out a
+  little before the beat, by a force in proportion to the distance from the center, so calm
+  and medium music shows the beat where the kick's thump is none. Strip: 02-vapourspace-breathe
+  over two beats, Pulse Breath default and 0.
+- **The measure's window for forces:** a force peaks 150 to 250 ms after its hit, so the −30
+  to +100 ms window undercounts it, and a wide one credits a snare's sweep to the hats after
+  it. Beside the old figures, `HitResponse` gains an own read: a hit reads as its own if m's
+  peak within −30 to +250 ms is 1.5 times the peak in the same frames of a run with that
+  kind's answer off, against as many random times the same way; the cause is the lever, not
+  the nearest hit. `HitStills` adds a run with each kind's answer off (Kick Wave, Snare Twist,
+  Hat Sparkle) and the own-read table. No bound or corpus figure changes. Logic tests.
+- **Re-measure:** the generated bar's tables (sphere, rings, the director's choice), old and own
+  reads, after the three slices.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
