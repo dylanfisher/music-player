@@ -279,7 +279,7 @@ struct FlockUniforms {
     /// the old shape exactly.
     var shapeForm = SIMD4<Float>.zero
     /// The snare's twist (ADR 0296, `SnareTwist.uniform`): x the angle it turns what it
-    /// passes, signed, y its front's place along the axis, z its band's light, w the share of
+    /// passes, signed, y its fronts' distance from the center along the axis, z their light, w the share of
     /// the speed it adds that may pass the top speed; all 0 for none.
     var snare = SIMD4<Float>.zero
 }

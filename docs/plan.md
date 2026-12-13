@@ -1159,10 +1159,10 @@ Next:
      from the grid or a mid onset alone, each the other sense from the last. Its size is
      Snare Twist times the director's `kick`, given way and held off a burst or comet as the
      kick's wave is (rule 8), into `Direction.snareTwist`, signed by the sense.
-   - **`SnareTwist`** (Visualizer) and `FlockWaveShaders.snareTwist`: a thin front that sweeps
-     along the formations' axis, faster than the kick's wave, turning what it passes about the
-     axis by a few degrees and back to its speed as it leaves (the kick's bipolar profile,
-     tangential), with a glow on the band it turns. One twist at a time; one uniform lane at
+   - **`SnareTwist`** (Visualizer, with its steer-pass function): two thin fronts that leave
+     the center one each way along the formations' axis, faster than the kick's wave, turning
+     what they pass about the axis by a few degrees and back to its speed as they leave (the
+     kick's bipolar profile, tangential), with a glow on the band they turn. One twist at a time; one uniform lane at
      the end of `FlockUniforms` (the twist's angle times Snare Twist Push, its front, its glow
      and Snare Speed Allowance).
    - Values: Snare Twist (0.8, driver-owned like Kick Wave), Snare Twist Push and Snare Speed
@@ -1171,6 +1171,19 @@ Next:
      unsure or repeated reading doesn't, a burst holds it); one wiring test (a director-heard
      snare turns the stored flock about the axis, Snare Twist 0 is exact). `HitStills` counts
      snare twists, and gains a corpus-track table and the snare lever.
+
+   Result (slice 2): on the generated bar the kick's waves on snares fall from 12 of 53 to 0 of
+   41, every kick and snare still heard; twists start on all 28 snares and on no kick. On the
+   corpus the fix barely moves the tracker (kicks within 30 ms of a heard snare: 14 Billie
+   Jean 206 to 181, 21 56 to 58, 06, 09, 12, 23 and 24 unchanged): Billie Jean's remaining false
+   kicks pass the low-led rule, not the one fixed, and are left open. At 300k, all levers on, the
+   measure's window: kick 0.45, off-beat 0.00, snare 0.81, null 0.29 (0.45, 0.00, 0.78, 0.29
+   with Snare Twist 0, the tip's figures exactly); the twist alone reads the snare 0.85 against
+   0.56 all off. A wider window (−30 to +250 ms) changes little but raises every null. The
+   wiring test turns the flock by three quarters of the twist's angle, 87% of particles its
+   way. Stills (sphere, rings, a mirror, 06): the snare can't be told from the kick, or from
+   Snare Twist 0, at sheet size; a twist about the axis is near invisible on a shape round
+   about it. Stills and tables in `/Users/dylanfisher/projects/music-player/.build/item10-snare/`.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
