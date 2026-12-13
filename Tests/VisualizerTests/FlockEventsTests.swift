@@ -438,6 +438,83 @@ import simd
             "\(count) in the band lit \(lit) against \(dark), light \(wave.shape.z)")
     }
 
+    /// A run of `settle` quiet frames, then a wave of size 1 started and `after` more, with
+    /// `values` over the defaults: the stored positions and velocities, and the last step's
+    /// uniforms. With `wave` false none starts.
+    private func waved(
+        _ values: [Tune: Double], wave: Bool = true, settle: Int = 30, after: Int = 18
+    ) throws -> (positions: [SIMD3<Float>], speeds: [Float], step: FlockUniforms) {
+        let made = try renderer()
+        for (tune, value) in values { made.tuning[tune] = value }
+        try step(made, settle)
+        try step(made, after) { if wave { $0.events.startWave(size: 1) } }
+        let speeds = try made.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
+        return (try positions(made), speeds, try #require(made.lastStep))
+    }
+
+    /// The kick's wave is a force (ADR 0292, rule 17): it moves the stored positions, outward
+    /// within its front, and at Kick Wave Push 0 the flock moves bit for bit as with no wave
+    /// (rule 2). Fails if the steer pass skips `wavePush`, or if `wavePush` leaves out
+    /// `u.kick.x`.
+    @Test func aKicksWavePushesTheStoredFlockOutward() throws {
+        let pushed = try waved([:])
+        let unpushed = try waved([.kickWavePush: 0])
+        let none = try waved([:], wave: false)
+        #expect(unpushed.positions == none.positions)
+        let wave = Shock(center: pushed.step.kickWaves.0, shape: pushed.step.kickWaves.1)
+        #expect(wave.shape.w > 0, "no wave in the uniforms")
+        let center = SIMD3(wave.center.x, wave.center.y, wave.center.z)
+        // The mean distance from the wave's start, and how many lie inside its front.
+        func reach(_ positions: [SIMD3<Float>]) -> (Float, Int) {
+            let distances = positions.map { simd_length($0 - center) }
+            return (mean(distances), distances.filter { $0 < wave.center.w }.count)
+        }
+        let (far, inside) = reach(pushed.positions)
+        let (near, held) = reach(unpushed.positions)
+        #expect(far > near * 1.03 && inside < held, "\(far) \(inside) against \(near) \(held)")
+    }
+
+    /// At Kick Speed Allowance 0 the hard clamp holds the top speed through a wave; at 1 the
+    /// speed the wave adds passes it. Fails if the steer pass raises the top speed by the
+    /// push's speed without `u.kick.w`.
+    @Test func theKickSpeedAllowanceAt0KeepsTheHardClamp() throws {
+        let clamped = try waved([.kickSpeedAllowance: 0])
+        let top = clamped.step.motion.y
+        #expect(
+            clamped.speeds.max() ?? 0 <= top * (1 + 1e-4),
+            "\(clamped.speeds.max() ?? 0) over \(top)")
+        let allowed = try waved([.kickSpeedAllowance: 1])
+        #expect(allowed.speeds.max() ?? 0 > top * 1.05, "\(allowed.speeds.max() ?? 0) at \(top)")
+    }
+
+    /// The kick's thump is a force: a kick moves the stored flock out from the center, and at
+    /// Thump Push 0 it moves bit for bit as at Thump 0 (rule 2). Fails if the steer pass
+    /// leaves out `u.kick.y`, or `KickPush` leaves out Thump Push.
+    @Test func aKicksThumpPushesTheStoredFlockOut() throws {
+        func run(_ values: [Tune: Double]) throws -> [SIMD3<Float>] {
+            let made = try renderer()
+            made.tuning[.kickHardness] = 2
+            made.tuning[.thump] = 0.3
+            for (tune, value) in values { made.tuning[tune] = value }
+            let commands = try #require(made.makeCommandBuffer())
+            for frame in 0..<36 {
+                let kick = LiveFeatures(
+                    bands: SIMD16(repeating: 0.8), level: 0.8,
+                    onsets: SIMD3(frame == 30 ? 1 : 0, 0, 0), isTapped: true)
+                made.encodeStep(features: kick, dt: Self.step, on: commands)
+            }
+            commands.commit()
+            commands.waitUntilCompleted()
+            return try positions(made)
+        }
+        func reach(_ positions: [SIMD3<Float>]) -> Float { mean(positions.map(simd_length)) }
+        let pushed = try run([:])
+        let unpushed = try run([.thumpPush: 0])
+        #expect(unpushed == (try run([.thump: 0])))
+        #expect(
+            reach(pushed) > reach(unpushed) * 1.01, "\(reach(pushed)) against \(reach(unpushed))")
+    }
+
     @Test func theDirectorRunsOnlyWhileItsOn() throws {
         let renderer = try renderer()
         try step(renderer, 2)

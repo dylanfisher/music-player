@@ -2,14 +2,6 @@ import Choreography
 import simd
 
 extension FlockRenderer {
-    /// The kick's thump, `thump` times the `kick` weight and the low orb's `beat`, held to
-    /// what keeps the farthest particle it pushes out in front of the near plane for a camera
-    /// at `distance`, which an eye on its circle is never nearer than.
-    static func thumpShare(thump: Float, kick: Float, beat: Float, distance: Float) -> Float {
-        let room = (distance - FlockCamera.nearPlane) / (particleReach * sphereRadius) - 1
-        return min(thump * kick * beat, max(room, 0))
-    }
-
     /// `viewProjection` with the flock's center moved `aim` across the frame, in frame halves,
     /// x to the right and y up (`FormBody`): a shift of the whole picture after the
     /// projection, so every particle and orb moves alike and depths are unchanged.

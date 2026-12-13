@@ -21,7 +21,6 @@ enum FlockShaders {
             float4 orbShape;
             float4 orbLook;
             float4 burst;
-            float4 lens;
             float4 tone;
             float4 flock;
             float4 draw;
@@ -90,6 +89,7 @@ enum FlockShaders {
             float4 fountainShape;
             float4 formMeasures;
             float4 kickWaves[\(FlockWaveShaders.drawn * 2)];
+            float4 kick;
             float4 fountainBody;
             float4 fountainBend;
             float4 terrainBend;
@@ -885,6 +885,13 @@ enum FlockShaders {
                 acceleration += notePush * near * aside / max(length(aside), 1e-4);
                 glow = max(glow, near);
             }
+            // The kick's waves carry what they pass outward, and its thump pushes the flock out
+            // from the center as it rises and back as it falls (ADR 0292): forces the flock's
+            // own answer. Each adds speed, of which the allowance's share passes the top speed.
+            float4 kicked = wavePush(p, u);
+            kicked.xyz += u.kick.y * p;
+            kicked.w += abs(u.kick.z) * length(p);
+            acceleration += kicked.xyz;
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.
@@ -898,7 +905,7 @@ enum FlockShaders {
             if (mingling(u)) top *= own.forces.x;
             float floorSpeed = u.motion.z * speedFactor;
             if (u.macro.x > 0.0) top *= 1.0 + 6.0 * u.macro.x * (1.0 + 2.0 * u.macroAt.w);
-            top = max(top, hold.top);
+            top = max(top, hold.top) + u.kick.w * kicked.w;
 
             float speed = length(v);
             bool soft = u.limits.y > 0.5;

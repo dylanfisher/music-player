@@ -477,7 +477,7 @@ struct FlockClipTests {
                 print(
                     String(
                         format: "visualizer strip %@ %d: thump %.3f, %@", music, place,
-                        renderer.lastStep?.draw.w ?? 0, Self.describe(pixels)))
+                        renderer.lastStep?.kick.z ?? 0, Self.describe(pixels)))
             }
             stripFrames += 1
             stripBeat = renderer.director.clock.beats

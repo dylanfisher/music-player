@@ -250,7 +250,6 @@ extension FlockRenderer {
             (t.float(.crowdDensity) + (t.float(.spreadDensity) - t.float(.crowdDensity)) * spread)
             * ambience.settle
         let drawsOrbs: Float = base.isOn(.orbDrawing) ? 1 : 0
-        let lens: Float = base.isOn(.lens) ? 1 : 0
         let geometry = look.geometry
         // Rings pull hardest of the shapes; near the clump line their pull gives, so the flock
         // spreads back before the director has to unclump it.
@@ -294,9 +293,6 @@ extension FlockRenderer {
             burst: SIMD4(
                 t.float(.ringLight) * drawsOrbs, t.float(.ringTravel), t.float(.ringWidth),
                 t.float(.ringRays)),
-            lens: SIMD4(
-                t.float(.lensStrength) * lens, t.float(.lensReach), t.float(.lensTwist) * lens,
-                Self.orbDrawnRadii),
             tone: SIMD4(
                 room, Self.knee(headroom: room, share: t.float(.knee)), scale,
                 Float(Self.splatStride(particleCount, thinning: splatThinning))),
@@ -306,12 +302,7 @@ extension FlockRenderer {
                 t.float(.hitWhite)),
             draw: SIMD4(
                 base.choice(.streaks, as: StreakMode.self).index, t.float(.spriteWidth),
-                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0,
-                // From the look's camera, never nearer than the floored one: the floor follows
-                // a count the GPU returns when it's done, and the flock's motion mustn't.
-                Self.thumpShare(
-                    thump: t.float(.thump), kick: kick, beat: beat,
-                    distance: eyeDistance ?? framed.distance)),
+                base.choice(.upscale, as: UpscaleFilter.self) == .nearest ? 1 : 0, 0),
             limits: SIMD4(
                 t.float(.speedDrag), base.isOn(.softLimits) ? 1 : 0, streakSeconds,
                 direction?.whiteness ?? whiteness),
@@ -350,6 +341,7 @@ extension FlockRenderer {
             bank: SIMD4(ambience.bank, ambience.bankScale, ambience.bankLevel, ambience.veils),
             bankWays: Self.bankWays(ambience))
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
+        uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
@@ -549,9 +541,8 @@ extension FlockRenderer {
 
     /// How far `orb`, one of `count`, draws in the last pass with `u`, in its radii: where its
     /// core, halo and burst have each fallen under their share of `orbFloor`, never past
-    /// `orbDrawnRadii`; with the lens on, all of it. An orb not drawn reaches nowhere.
+    /// `orbDrawnRadii`. An orb not drawn reaches nowhere.
     static func orbReach(_ orb: Orb, of count: Int, _ u: FlockUniforms) -> Float {
-        if u.lens.x != 0 || u.lens.z != 0 { return u.lens.w }
         let least = orbFloor / (3 * Float(max(count, 1)))
         let color = SIMD3(orb.color.x, orb.color.y, orb.color.z)
         let core = simd_mix(color, SIMD3(repeating: 1), SIMD3(repeating: u.look.w))
@@ -571,7 +562,7 @@ extension FlockRenderer {
                     u.orbLook.y + u.burst.y * age + u.burst.z * (1 + 2 * age) * ring.squareRoot())
             }
         }
-        return min(reach, u.lens.w)
+        return min(reach, Self.orbDrawnRadii)
     }
 
     /// How many of the orbs, by their `reaches`, the last pass loops over: up to the last that

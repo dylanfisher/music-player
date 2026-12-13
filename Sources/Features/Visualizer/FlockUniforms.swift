@@ -35,10 +35,6 @@ struct FlockUniforms {
     /// An onset's burst: x its peak light, y how far it travels and z its width, in orb radii,
     /// w its rays.
     var burst: SIMD4<Float>
-    /// The lens around each orb: x how far out it samples, as a share of the distance, y its
-    /// reach in orb radii, z how far it turns the sample around the orb; w: how far, in orb
-    /// radii, anything an orb draws reaches, past which the last pass skips it.
-    var lens: SIMD4<Float>
     /// x: the screen's headroom, y: the knee below which light passes unchanged, z: the
     /// scene's size over the target's, w: the splat's stride, every how many particles one is
     /// splatted.
@@ -48,8 +44,7 @@ struct FlockUniforms {
     /// takes a particle.
     var flock: SIMD4<Float>
     /// x: the `StreakMode`'s index, y: a sprite's radius in pixels, z: 1 to upscale the scene
-    /// with the nearest pixel, 0 to filter it, w: the kick's thump, the share of its distance
-    /// every particle is drawn farther from the center.
+    /// with the nearest pixel, 0 to filter it; w unused.
     var draw: SIMD4<Float>
     /// x: the drag past the speed limits, per second, y: 1 for soft limits, 0 for a hard clamp,
     /// z: the seconds a velocity streak spans, w: how far toward white every particle goes.
@@ -241,12 +236,17 @@ struct FlockUniforms {
     /// lattice's split, y the unevenness, z the stiffness, w the rings' circulation.
     var formMeasures = SIMD4<Float>(1.0 / 3, 0, 1, 0.15)
     /// The kick's waves (ADR 0286, `FlockWaveShaders.uniform`): for each, its start and its
-    /// front's radius, then its amplitude, width, light and speed; 0 for none.
+    /// front's radius, then how far it carries what it passes, its width, light and speed; 0 for
+    /// none.
     typealias KickWaves = (
         SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>, SIMD4<Float>,
         SIMD4<Float>, SIMD4<Float>
     )
     var kickWaves: KickWaves = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
+    /// The kick's pushes in the steer pass (ADR 0292, `KickPush`): x the waves' push, y the
+    /// thump's acceleration out from the center per unit of distance, z the speed it adds per
+    /// unit of distance, w the share of what they add that may pass the top speed.
+    var kick = SIMD4<Float>.zero
     /// The fountain jet's body under the panel's levers (ADR 0290, `ShapeMusic.Frame.jetBody`
     /// and `jetBend`): x the entrainment, y the girth less 1, z the churn, w the billow; and x
     /// the kink, y the bend, z the bend's way, w the kink's waves. With the first four and the

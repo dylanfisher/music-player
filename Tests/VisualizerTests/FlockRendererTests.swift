@@ -443,44 +443,8 @@ import simd
         #expect(first == second)
     }
 
-    /// With the orbs at the center and a lens that bends every pixel near the target's edge to
-    /// a sample past it, the edge is black, where a sample clamped to the edge would repeat the
-    /// edge's pixels; with no lens the same edge is lit.
-    @Test func aSampleBentOffTheSceneIsBlack() throws {
-        var tuning = TuningValues()
-        tuning[.cameraDistance] = 1.5
-        tuning[.fieldOfView] = 0.7
-        tuning[.pathRadius] = 0
-        tuning[.orbRadius] = 0.3
-        tuning[.lensStrength] = 1
-        tuning[.lensReach] = 10
-        tuning[.lensTwist] = 0
-        let width = 96
-        let height = 64
-        let border = 4
-        func edge(lens: Bool) throws -> [Float] {
-            var values = tuning
-            values[.lens] = lens ? 1 : 0
-            let pixels = try frame(
-                renderer(values), steps: 60, features: Self.quiet, headroom: 1, width: width,
-                height: height)
-            return (0..<height).flatMap { y in
-                (0..<width).compactMap { x -> Float? in
-                    guard
-                        x < border || x >= width - border || y < border || y >= height - border
-                    else { return nil }
-                    let index = (y * width + x) * 4
-                    return pixels[index] + pixels[index + 1] + pixels[index + 2]
-                }
-            }
-        }
-        #expect(try edge(lens: false).filter { $0 > 0 }.count > 10)
-        let bent = try edge(lens: true)
-        #expect(bent.allSatisfy { $0 == 0 }, "\(bent.filter { $0 > 0 }.count) edge pixels lit")
-    }
-
-    /// An orb closer than the near plane has no place on the target, so the last pass neither
-    /// draws it nor bends the picture around it; one in front of the camera has its place.
+    /// An orb closer than the near plane has no place on the target, so the last pass doesn't
+    /// draw it; one in front of the camera has its place.
     @Test func anOrbBehindTheCameraHasNoPlace() {
         let distance: Float = 1.5
         // At angle 0 the eye is on the z axis, looking at the center.
@@ -502,7 +466,6 @@ import simd
         func picture(drawing: Bool) throws -> [Float] {
             var tuning = Self.drawnOrbs
             tuning[.orbDrawing] = drawing ? 1 : 0
-            tuning[.lens] = 1
             tuning[.pathRadius] = 0
             let made = try renderer(tuning)
             made.eyeDistance = FlockCamera.nearPlane / 2
@@ -605,8 +568,8 @@ import simd
         #expect(values.particles(tier: 1) == 5_000_000)
     }
 
-    /// The kick's thump at draw time follows the hardness, with the director off giving all
-    /// of it: none at 0, twice as far at twice the hardness.
+    /// The kick's thump follows the hardness, with the director off giving all of it: none at
+    /// 0, twice the speed it adds at twice the hardness.
     @Test func theThumpFollowsTheHardness() throws {
         func thump(_ hardness: Double) throws -> Float {
             var tuning = TuningValues()
@@ -621,47 +584,12 @@ import simd
             }
             commands.commit()
             commands.waitUntilCompleted()
-            return try #require(made.lastStep).draw.w
+            return try #require(made.lastStep).kick.z
         }
         #expect(try thump(0) == 0)
         let one = try thump(1)
         #expect(one > 0)
         #expect(abs(try thump(2) - 2 * one) < 1e-5)
-    }
-
-    /// At the extremes of hardness, thump and camera distance, no particle the thump pushes
-    /// out reaches the near plane, and a far camera keeps all of the thump asked for.
-    @Test func theThumpNeverCarriesAParticleToTheCamera() throws {
-        for distance in [1.5, 2.0, 6.0] {
-            var tuning = TuningValues()
-            tuning[.cameraDistance] = distance
-            tuning[.kickHardness] = 4
-            tuning[.thump] = 0.3
-            tuning[.director] = 0
-            let made = try renderer(tuning)
-            let commands = try #require(made.makeCommandBuffer())
-            for index in 0..<4 {
-                let kick = LiveFeatures(
-                    bands: SIMD16(repeating: 1), level: 1,
-                    onsets: SIMD3(index == 3 ? 1 : 0, 0, 0), isTapped: true)
-                made.encodeStep(features: kick, dt: 1.0 / 60, on: commands)
-            }
-            commands.commit()
-            commands.waitUntilCompleted()
-            let drawn = try #require(made.lastStep).draw.w
-            let farthest = FlockRenderer.particleReach * FlockRenderer.sphereRadius * (1 + drawn)
-            #expect(
-                farthest <= Float(distance) - FlockCamera.nearPlane + 1e-5,
-                "\(farthest) at \(distance)")
-            #expect(drawn > 0)
-        }
-        // A far camera keeps all of the thump asked for; the nearest keeps a part.
-        func share(_ distance: Float) -> Float {
-            FlockRenderer.thumpShare(thump: 0.3, kick: 4, beat: 1, distance: distance)
-        }
-        #expect(share(6) == 1.2)
-        #expect(share(1.5) < 0.3 && share(1.5) > 0)
-        #expect(share(0.1) == 0)
     }
 
     /// In Sprites mode the takeover's larger sprites are drawn too, eased in by its weight.

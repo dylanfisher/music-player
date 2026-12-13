@@ -114,14 +114,8 @@ extension FlockShaders {
             Streak out;
             float4 stored = positions[id];
             float4 velocity = velocities[id];
-            // The kick's thump pushes the whole drawn flock out from the center and back, and
-            // its waves move it in and out as their fronts pass (ADR 0286).
-            float thump = 1.0 + u.draw.w;
-            float3 shift = waveShift(stored.xyz, u);
             float longer = tracerLonger(lights[id].rgb, stored.w, u);
-            float3 back =
-                (streakTail(stored.xyz, velocity, previous[id].xyz, u, longer) + shift) * thump;
-            stored.xyz = (stored.xyz + shift) * thump;
+            float3 back = streakTail(stored.xyz, velocity, previous[id].xyz, u, longer);
             float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             // A streak with one end behind the eye is clipped to `nearW`, so the tiles and the
@@ -291,11 +285,8 @@ extension FlockShaders {
             SpritePoint out;
             uint id = slots[instance];
             float4 stored = positions[id];
-            float thump = 1.0 + u.draw.w;
-            float3 shift = waveShift(stored.xyz, u);
-            float3 back =
-                (streakTail(stored.xyz, velocities[id], previous[id].xyz, u) + shift) * thump;
-            float4 head = u.viewProjection * float4((stored.xyz + shift) * thump, 1.0);
+            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u);
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             out.local = float2(0.0);
             out.length = 0.0;
@@ -537,7 +528,7 @@ extension FlockShaders {
             return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
         }
 
-        // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
+        // The scene, the orbs' cores, halos and onset bursts added, and
         // the light mapped to the display: unchanged up to the knee, then a curve with slope 1
         // at the knee that nears the headroom and never passes it. It scales by the brightest
         // channel so a highlight keeps its hue. In the accents' pipeline, on a screen with room
@@ -567,7 +558,6 @@ extension FlockShaders {
                                         u.sway.y * offset.x + u.sway.x * offset.y) + u.sway.zw;
                 pixel = clamp(floor(pixel) + 0.5, float2(0.5), u.view.xy - 0.5);
             }
-            float2 bend = float2(0.0);
             float3 orbLight = float3(0.0);
             for (uint index = 0; index < uint(u.orbShape.z); index++) {
                 Orb orb = orbs[index];
@@ -579,15 +569,6 @@ extension FlockShaders {
                 float drawn = radius * reaches[index];
                 if (r2 > drawn * drawn) continue;
                 float strength = orb.axis.w;
-                // The lens samples from farther out, so the flock near the orb looks drawn in
-                // toward it, and turns the sample a little around it. Each term is skipped
-                // where it adds nothing, for the whole frame alike: at 5K the orbs' reach
-                // covers millions of pixels.
-                if (u.lens.x != 0.0 || u.lens.z != 0.0) {
-                    float lensReach = radius * u.lens.y;
-                    float lens = strength * exp(-r2 / (lensReach * lensReach));
-                    bend += (offset * u.lens.x + float2(-offset.y, offset.x) * u.lens.z) * lens;
-                }
                 float3 core = mix(orb.color.rgb, float3(1.0), u.look.w);
                 float coreRadius = radius * u.orbLook.y;
                 orbLight += core * (u.orbLook.x * strength * exp(-r2 / (coreRadius * coreRadius)));
@@ -605,17 +586,16 @@ extension FlockShaders {
                 orbLight += core * (u.burst.x * strength * pulse * pulse * pulse * exp(-ring * ring)
                                     * (0.5 + 0.5 * rays));
             }
-            float2 at = (pixel + bend) * u.tone.z;
-            // A sample the lens bends off the scene is black: clamped to the edge, it would
-            // repeat the edge's pixels across the picture.
+            float2 at = pixel * u.tone.z;
+            // A sample off the scene is black: clamped to the edge, it would repeat the edge's
+            // pixels across the picture.
             float2 size = float2(scene.get_width(), scene.get_height());
             float3 sampled = float3(0.0);
         #if \(accentMacro)
             float accentLight = 0.0;
         #endif
             if (u.raster.x > 0.5) {
-                // The lines drawn in tiles, 1:1 with the target and never bent, since the lens
-                // is off whenever they are.
+                // The lines drawn in tiles, 1:1 with the target.
         #if \(accentMacro)
                 float4 lines = tiled.read(uint2(pixel));
                 sampled = lines.rgb;

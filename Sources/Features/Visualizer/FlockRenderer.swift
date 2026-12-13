@@ -46,11 +46,9 @@ final class FlockRenderer {
     /// The light per particle is set for a million on 2560 by 1440; fewer particles or more
     /// pixels make each brighter, so the light stays the same at any count.
     static let referencePixels: Float = 2560 * 1440
-    /// How far, in orb radii, the last pass draws an orb, its lens and its burst: past it all
+    /// How far, in orb radii, the last pass draws an orb and its burst: past it all
     /// of them are below a hundredth of the dimmest light a particle adds.
     static let orbDrawnRadii: Float = 16
-    /// How far from the center, in sphere radii, a particle can stray: the far plane's reach.
-    static let particleReach: Float = 1.2
 
     /// With the director on, the most the kick's weight scales the low onset's shocks at the
     /// default Kick Hardness: harder shocks, with the looks' attraction, packed hard techno into
@@ -237,6 +235,7 @@ final class FlockRenderer {
     var orbSeconds: Float = 0
     /// The last step that moved the flock, which a velocity streak spans.
     var streakSeconds: Float = 1.0 / 60
+    var kickPush = KickPush()
     var huePhase: Float = 0
     var cameraAngle: Float = 0
     var cameraElevation: Float = 0
@@ -948,11 +947,10 @@ final class FlockRenderer {
     var sceneSize: (width: Int, height: Int)? { scene.map { ($0.width, $0.height) } }
 
     /// Whether the rasterizer can draw into a scene with `uniforms`: on an Apple GPU, the scene
-    /// 1:1 with its target and no lens bending it, since the last pass reads each pixel once,
+    /// 1:1 with its target, since the last pass reads each pixel once,
     /// at its own place, where it clears or fades it.
     func canRaster(_ uniforms: FlockUniforms) -> Bool {
         rasterizes && lineTiles != nil && trailTiles != nil && uniforms.tone.z == 1
-            && uniforms.lens.x == 0 && uniforms.lens.z == 0
     }
 
     /// Whether a frame with `uniforms` draws by the slots: lines, sprites and trails drawn by

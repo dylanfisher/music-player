@@ -7,7 +7,7 @@ import Foundation
 /// name, which the text and the presets file use.
 package enum Tune: String, CaseIterable {
     // Diagnostics: each switch takes one suspect out of the picture.
-    case timestep, streaks, softLimits, sceneCap, upscale, trails, lens, orbForces, orbDrawing
+    case timestep, streaks, softLimits, sceneCap, upscale, trails, orbForces, orbDrawing
     case cameraOrbit, halving
     // Audio.
     case audio, audioSmoothing
@@ -25,6 +25,7 @@ package enum Tune: String, CaseIterable {
     case spread, spreadDensity, spreadSeparation, spreadFlowScale, spreadFlowSpeed
     case shockKick, shockSpeed, shockWidth, shockReach, minorShocks, chainLightning
     case kickRipples, rippleSpeed, excitationWaves, kickWave, kickWaveSpeed, kickWaveWidth
+    case kickWavePush, thumpPush, kickSpeedAllowance
     case hitLight, hitWhite, hitSpeed, hitSeconds, beatPulse, cameraPunch, kickHardness, thump
     case burstKick, burstSeconds, burstSpeed, eventAim
     case cometKick, cometDrag, cometRadius, cometWake, cometSeconds, cometGlow, occupiedDensity
@@ -52,9 +53,9 @@ package enum Tune: String, CaseIterable {
     case particles, streakFrames, longestStreak, spriteWidth, brightness, whiteHot, heat
     case trailSeconds, slowTrails, slowTrailSeconds, trailSpeed, tracerLength, tailFade
     case darkTrails, trailVariety, trailBias, slowTrailLight, slowTrailSpread
-    // The orbs' light and lens.
+    // The orbs' light.
     case coreLight, coreSize, coreWhite, haloLight, haloReach, ringLight, ringWidth, ringTravel
-    case ringRays, lensStrength, lensReach, lensTwist
+    case ringRays
     // Color.
     case baseHue, hueBand, hueDriftSeconds, hueStep, saturation
     case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
@@ -75,7 +76,7 @@ package enum Tune: String, CaseIterable {
         case look = "Look"
         case mingle = "Look Mingle"
         case particles = "Particles"
-        case orbLight = "Orb Light and Lens"
+        case orbLight = "Orb Light"
         case color = "Color"
         case camera = "Camera"
         case scene = "Scene"
@@ -170,7 +171,6 @@ package enum Tune: String, CaseIterable {
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics, false)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
         case .trails: Self.toggle("Trails", .diagnostics, false)
-        case .lens: Self.toggle("Lens", .diagnostics, false)
         case .orbForces: Self.toggle("Orbs' forces", .diagnostics)
         case .orbDrawing: Self.toggle("Draw the orbs", .diagnostics, false)
         case .cameraOrbit: Self.toggle("Camera orbit", .diagnostics)
@@ -264,6 +264,11 @@ package enum Tune: String, CaseIterable {
         case .kickWave: Self.number("Kick wave", .events, 0...1, 0.8)
         case .kickWaveSpeed: Self.number("Kick wave speed", .events, 1...8, 2, "radii/s")
         case .kickWaveWidth: Self.number("Kick wave width", .events, 0.1...1, 0.4, "radii")
+        // The kick's wave and thump are forces in the steer pass (ADR 0292): how hard each
+        // pushes, and the share of the speed they add that may pass the top speed.
+        case .kickWavePush: Self.number("Kick wave push", .events, 0...4, 1, "×")
+        case .thumpPush: Self.number("Thump push", .events, 0...4, 1, "×")
+        case .kickSpeedAllowance: Self.number("Kick speed allowance", .events, 0...1, 1)
         // A particle an event hits glows and may go faster than the top speed, both fading.
         case .hitLight: Self.number("Light when hit", .events, 0...20, 3, "×")
         // Toward white, so a hit shows where the flock is already as bright as SDR goes.
@@ -447,10 +452,6 @@ package enum Tune: String, CaseIterable {
         // How far the ring travels while the onset pulse decays.
         case .ringTravel: Self.number("Ring speed", .orbLight, 0.5...10, 6.121, "radii")
         case .ringRays: Self.number("Ring rays", .orbLight, 0...16, 3.33)
-        // How far out the lens samples, as a share of the distance.
-        case .lensStrength: Self.number("Lens strength", .orbLight, 0...1, 0.9)
-        case .lensReach: Self.number("Lens reach", .orbLight, 0.5...10, 3.904, "radii")
-        case .lensTwist: Self.number("Lens twist", .orbLight, -1...1, 0.433)
 
         // Each orb's hue a step from the last around a base hue that swings slowly within the
         // band, so the colors stay related and change over minutes.

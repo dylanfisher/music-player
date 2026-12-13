@@ -124,9 +124,9 @@ import Testing
         #expect(KickWave.size(strength: 0, kick: 0.8, giveWay: 0) == 0)
     }
 
-    /// A wave takes a free slot or a wave's own, never another shock's (rule 3); its front
-    /// never steepens past the fold. Fails if `startWave` places it as `startShock` does, or
-    /// if `wave` drops the fold cap.
+    /// A wave takes a free slot or a wave's own, never another shock's (rule 3); it carries
+    /// what it passes `waveDepth` times its size. Fails if `startWave` places it as
+    /// `startShock` does, or if `wave` leaves the size out of its depth.
     @Test func aWaveTakesOnlyAFreeSlotOrAWaves() {
         var events = FlockEvents()
         for _ in 0..<FlockEvents.shockCount { events.startShock(at: .zero, size: 1) }
@@ -137,6 +137,7 @@ import Testing
         free.startWave(size: 1)
         let waves = free.shapes.shocks.filter { $0.shape.w > 0 }
         #expect(waves.count == 2 && waves[0].shape.z > 0)
-        #expect(waves.allSatisfy { $0.shape.x <= FlockEvents.waveFold * $0.shape.y * 1.0001 })
+        let depth = FlockEvents.waveDepth * FlockSpace.sphereRadius
+        #expect(waves.map(\.shape.x) == [0.5 * depth, depth])
     }
 }

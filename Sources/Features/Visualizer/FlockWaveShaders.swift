@@ -1,15 +1,13 @@
 import Choreography
 
-/// The kick's waves in Metal (ADR 0286), read from `FlockUniforms.kickWaves`. A wave moves
-/// where a particle is drawn, as the thump does, not where it is: a front that moved the
-/// particles themselves loosened the forms they hold (the flock's forces answer a move and
-/// keep the answer), which spread hard techno's rings past their bound. Each particle is drawn
-/// moved by `-a · x · exp(-x²)` of its distance x from the front in widths: in ahead of the
-/// front and out behind it, so the band at the front is drawn dense, and the particle is drawn
-/// where it is again once the front has passed. The move rises from 0 as the front leaves its
-/// start, so the core draws in at the kick. The steer pass lights the band by the compression,
-/// a glow it keeps no hit of. With Kick Wave at 0 every wave's slot is 0, the move is 0 and the
-/// glow none, so the picture is as before.
+/// The kick's waves in Metal (ADR 0286, 0292), read from `FlockUniforms.kickWaves`. A wave is a
+/// force in the steer pass (rule 17): its front carries what it passes outward at a speed
+/// `exp(-x²)` of its distance x from the front in widths, so the push is out ahead of the front
+/// and back in behind it, and a free particle ends the wave's depth farther out at the speed it
+/// had, which the flock's own forces then answer. The push rises from 0 as the front leaves its
+/// start, so the core moves at the kick. The steer pass also lights the band at the front, a
+/// glow it keeps no hit of. With Kick Wave at 0 every wave's slot is 0, so the push and the glow
+/// are none and the flock moves as before.
 enum FlockWaveShaders {
     /// How far the front goes, in its widths, while its move rises to 1 - 1/e.
     static let rise: Float = 0.5
@@ -29,9 +27,12 @@ enum FlockWaveShaders {
     }
 
     static let source = """
-        // How far the kick's waves move where the point `p` is drawn.
-        static float3 waveShift(float3 p, constant FlockUniforms &u) {
-            float3 shift = 0.0;
+        // xyz the acceleration the kick's waves give a particle at `p`, w the speed they add
+        // to it, which the speed allowance lets past the top speed. A wave of depth D crossing
+        // at `pace` widths a second carries a particle at `K · exp(-x²)`, K = D · pace / √π,
+        // so it moves D in all; the acceleration is that speed's change as the front passes.
+        static float4 wavePush(float3 p, constant FlockUniforms &u) {
+            float4 push = 0.0;
             for (uint index = 0; index < \(drawn); index++) {
                 float4 center = u.kickWaves[2 * index];
                 float4 shape = u.kickWaves[2 * index + 1];
@@ -40,10 +41,13 @@ enum FlockWaveShaders {
                 float distance = length(offset);
                 float across = (distance - center.w) / shape.y;
                 float risen = 1.0 - exp(-center.w / (\(rise) * shape.y));
-                shift -= risen * shape.x * across * exp(-across * across) * offset
-                    / max(distance, 1e-4);
+                float pace = shape.w / shape.y;
+                float carried = u.kick.x * risen * shape.x * pace * \(1 / Float.pi.squareRoot());
+                float bump = exp(-across * across);
+                push.xyz += carried * 2.0 * across * bump * pace * offset / max(distance, 1e-4);
+                push.w += carried * bump;
             }
-            return shift;
+            return push;
         }
 
         // The light of the band the kick's waves compress at `p`, the most of any wave's: by

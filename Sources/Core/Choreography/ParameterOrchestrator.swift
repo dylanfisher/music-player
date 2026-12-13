@@ -46,6 +46,9 @@ struct ParameterOrchestrator {
         var beatPulse: Float = 0
         var cameraPunch: Float = 0
         var thump: Float = 0
+        var kickWavePush: Float = 0
+        var thumpPush: Float = 0
+        var kickSpeedAllowance: Float = 0
         var burstKick: Float = 0
         var burstSeconds: Float = 0
         var burstSpeed: Float = 0
@@ -118,6 +121,9 @@ struct ParameterOrchestrator {
                 case .beatPulse: beatPulse
                 case .cameraPunch: cameraPunch
                 case .thump: thump
+                case .kickWavePush: kickWavePush
+                case .thumpPush: thumpPush
+                case .kickSpeedAllowance: kickSpeedAllowance
                 case .burstKick: burstKick
                 case .burstSeconds: burstSeconds
                 case .burstSpeed: burstSpeed
@@ -187,6 +193,9 @@ struct ParameterOrchestrator {
                 case .beatPulse: beatPulse = newValue
                 case .cameraPunch: cameraPunch = newValue
                 case .thump: thump = newValue
+                case .kickWavePush: kickWavePush = newValue
+                case .thumpPush: thumpPush = newValue
+                case .kickSpeedAllowance: kickSpeedAllowance = newValue
                 case .burstKick: burstKick = newValue
                 case .burstSeconds: burstSeconds = newValue
                 case .burstSpeed: burstSpeed = newValue
@@ -569,6 +578,21 @@ struct ParameterOrchestrator {
         Spec(
             tune: .mingleEdge, calmFactor: 1.5...2.5, hardFactor: 0.3...0.7, wanderSeconds: 150,
             fullCharacter: true),
+        // The kick's pushes (ADR 0292), last so every
+        // older value keeps its seeded phase: harder on hard music and in a drop, as the thump and
+        // the shocks are; the allowance is at most the whole push, so the music only lowers
+        // it, most on calm music and in a break.
+        Spec(
+            tune: .kickWavePush, calmFactor: 0.6...1.1,
+            hardFactor: 0.85...1.55, buildLift: 0.15, dropLift: 0.3, breakLift: -0.2,
+            wanderSeconds: 96),
+        Spec(
+            tune: .thumpPush, calmFactor: 0.5...1.15,
+            hardFactor: 0.82...1.6, buildLift: 0.12, dropLift: 0.28, breakLift: -0.18,
+            wanderSeconds: 110),
+        Spec(
+            tune: .kickSpeedAllowance, calmFactor: 0.6...1,
+            hardFactor: 0.85...1, breakLift: -0.2, wanderSeconds: 120),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

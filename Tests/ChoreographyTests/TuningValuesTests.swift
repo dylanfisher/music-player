@@ -51,10 +51,10 @@ import Testing
         values[.sceneMegapixels] = 4.1
         values[.streaks] = Double(StreakMode.allCases.firstIndex(of: .sprites)!)
         values[.trails] = 1
-        values[.lensTwist] = -0.5
+        values[.trailBias] = -0.5
         #expect(
             values.lines == [
-                "streaks = sprites", "trails = on", "alignment = 12.35", "lensTwist = -0.5",
+                "streaks = sprites", "trails = on", "alignment = 12.35", "trailBias = -0.5",
                 "sceneMegapixels = 4.1",
             ])
         let (parsed, problems) = TuningValues.parse(values.lines.joined(separator: "\n"))

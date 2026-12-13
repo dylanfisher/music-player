@@ -151,11 +151,8 @@ extension FlockShaders {
             line.head = float2(-1.0);
             line.tail = float2(-1.0);
             float4 stored = positions[id];
-            float thump = 1.0 + u.draw.w;
-            float3 shift = waveShift(stored.xyz, u);
-            float3 back =
-                (streakTail(stored.xyz, velocities[id], previous[id].xyz, u) + shift) * thump;
-            float4 head = u.viewProjection * float4((stored.xyz + shift) * thump, 1.0);
+            float3 back = streakTail(stored.xyz, velocities[id], previous[id].xyz, u);
+            float4 head = u.viewProjection * float4(stored.xyz, 1.0);
             float4 tail = u.viewProjection * float4(back, 1.0);
             if (head.w < nearW || tail.w < nearW || all(lights[id].rgb == 0.0h)) return line;
             float2 headPixel = (head.xy / head.w * 0.5 + 0.5) * u.view.xy;

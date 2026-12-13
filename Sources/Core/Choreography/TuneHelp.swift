@@ -22,8 +22,6 @@ extension Tune {
                 + "pixels, softer; Nearest repeats them, blockier but sharp."
         case .trails:
             "Keeps a fading copy of the frames before, so particles leave trails."
-        case .lens:
-            "Bends the picture around each orb like a lens."
         case .orbForces:
             "Lets the orbs push, pull and spin the flock. Off, only the flock's own rules and "
                 + "the events move it."
@@ -150,9 +148,9 @@ extension Tune {
                 + "punch and thump; the shock stops growing at 0.75 of the onset kick. With the "
                 + "director on, intense music gets nearly all of it and quiet music nearly none."
         case .thump:
-            "How far a kick pushes every particle out from the center for a few frames, as "
-                + "drawn; the simulation isn't moved. Higher makes the whole field jump, short of "
-                + "the camera. Its kicks are the light pulse's."
+            "How far a kick pushes every particle out from the center, the farther ones more, "
+                + "and lets them back as it fades; the flock's forces answer the push. Its kicks "
+                + "are the light pulse's."
         case .burstKick:
             "How hard a burst throws the flock outward."
         case .burstSeconds:
@@ -399,14 +397,23 @@ extension Tune {
                 + "pass again. 0 draws none."
         case .kickWave:
             "On each kick the drums tracker hears, a front crosses the whole flock from its "
-                + "center, drawing in what lies ahead and letting it out behind, so a dense, lit "
-                + "band travels through the body and the form, deeper on hard music and near "
-                + "nothing on calm. Where no kick is heard it follows the beat. 0 sends none."
+                + "center, pushing what it passes outward with a lit band at its front, deeper on "
+                + "hard music and near nothing on calm. Where no kick is heard it follows the beat. 0 sends none."
         case .kickWaveSpeed:
             "How fast the kick's wave crosses the flock, in the flock's radii a second."
         case .kickWaveWidth:
             "How deep the kick's wave front is, in the flock's radii: wider moves more of the "
                 + "flock at once."
+        case .kickWavePush:
+            "How hard the kick's wave pushes the particles it passes outward, times the depth "
+                + "Kick Wave gives it. The flock's own forces pull them back after. 0 moves none."
+        case .thumpPush:
+            "How hard the kick's thump pushes the flock out from the center as it rises and "
+                + "back as it falls, times Thump. 0 moves none."
+        case .kickSpeedAllowance:
+            "How much of the speed the kick's wave and thump add may pass the top speed while "
+                + "they push. 0 keeps the top speed, so the clamp takes most of the push; 1 lets "
+                + "all of it through."
         case .coreLight:
             "How bright an orb's core is, with the orbs drawn."
         case .coreSize:
@@ -425,12 +432,6 @@ extension Tune {
             "How far an orb's onset ring travels."
         case .ringRays:
             "How many bright rays an orb's ring has."
-        case .lensStrength:
-            "How strongly the lens bends the picture, with the lens on."
-        case .lensReach:
-            "How far around an orb the lens bends."
-        case .lensTwist:
-            "How much the lens turns the picture around an orb."
         case .baseHue:
             "The hue the colors center on, around the color wheel."
         case .hueBand:
