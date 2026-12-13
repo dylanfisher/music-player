@@ -922,6 +922,18 @@ Next:
    under 0.2. `HitStills` all on reads the kick 0.45 and the off-beat kick 0.00 (0.71 and 0.43
    drawn): a push builds over frames past the measure's 100 ms. On the corpus strips the core
    fills and brightens with the pushes, but no band can be followed across 12 frames.
+
+   Result (the sway's removal, rule 17): done. The tone pass shows each pixel where it was
+   drawn; `Sway.swift`, `u.sway`, `Ambience.Frame.sway` and its wanderer, `IdleSleep`'s
+   sleeping sway, the Sway value, its help and its ADR 0267 row are gone, and ADR 0253's sway
+   is marked superseded. With the director off a frame matches the old one exactly (every value
+   of a 960×540 frame at 200k). With it on, frames differ: the wanderers after the sway's now
+   take its draws, so a seed's orbit speed and elevation drift wander otherwise.
+   `FlockRendererTests.theFrameShownIsTheSceneInPlace` checks that, with the director on over
+   calm music, every pixel lit in the scene is lit at the same pixel shown (the sway kept 95%).
+   The draw, splat, raster and tone passes move no particle from where it is now; the camera
+   punch and the aim's shift of the projection are camera moves and stay. No physics version
+   yet: the owner decides.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
