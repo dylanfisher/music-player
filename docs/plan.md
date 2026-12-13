@@ -1241,6 +1241,37 @@ by 32 bytes.
   Hat Sparkle) and the own-read table. No bound or corpus figure changes. Logic tests.
 - **Re-measure:** the generated bar's tables (sphere, rings, the director's choice), old and own
   reads, after the three slices.
+
+Result (slice 3, the build, ADR 0325): on 06-caspa-louder the director's build ramps over
+180 to 192.5 s into the drop; the rise (linear in the build, after the research's square left
+the first two thirds under a tenth) goes 0.03 to 0.53 and is 0.07 a second after the drop. Strip
+of 12 frames over 178 to 195 s, Build Rise 1 against 0: from the third frame the flock is a
+smaller, denser, rounder and brighter ball where Build Rise 0 shows a wider sphere with its edge;
+in the last two bars a tight vortex ring with a hollow core, then a compact ball, where Build
+Rise 0 is a loose cluster with tails; the drop's frames match. Two frames mid-build fill the
+frame in both, unexplained. The turn can't be seen on stills. On 06 a hold letting go at 55 s
+took the rise from 0 to 0.35 in a frame, so the rise eases. The generated bar has no build.
+Wiring test `aBuildsRiseGathersTheStoredFlock` (mutation: the renderer's `pulse` at 0; mean
+radius equal, it fails). Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/build/`,
+the two earlier rounds beside it.
+
+Result (slice 4, the hats, ADR 0326): a first round (a fifth of the flock, 0.04 radii, a light
+of 3) could not be told from Hat Sparkle 0. At 15%, 0.08 radii and a light of 10, on the
+generated bar the frames 83 to 117 ms after a hat show a fine fizz of bright points over the
+whole body (sphere, the director's mirror), unlike the snare's line or the kick's ring; it lasts
+two or three frames. Every sparkle starts 52 ms after its hat, the tracker's lateness, so none
+lands within 50 ms of it. Wiring test `aHeardHatsSparkleJoltsAShareOfTheStoredFlock`. Stills
+in `.build/item10-rest/hat-sphere/`, `hat-rings/`, `hat-director/`, the first round in
+`hat-round1/`.
+
+Result (the measure, ADR 0328): the own read, beside the old tables. Generated bar, all levers
+on, kick / snare / hat (null): the measure's window, the director's mirror 0.33 / 0.78 / 0.66
+(0.52), the sphere 0.90 / 0.67 / 0.71 (0.60); the wide window, mirror 0.33 / 0.96 / 0.37 (0.67),
+sphere 0.76 / 0.93 / 0.12 (0.86); own reads, mirror 0.12 (0.02) / 0.46 (0.21) / 0.29 (0.10),
+sphere 0.00 (0.00) / 0.46 (0.14) / 0.48 (0.05), rings 0.31 (0.10) / 0.46 (0.18) / 0.69 (0.17;
+the measure's window 0.33 / 0.63 / 0.61, null 0.55). Hat Sparkle alone reads the hats 0.85
+(mirror), 0.90 (sphere) and 0.95 (rings) in the measure's window. The own read's nulls are low where the wide
+window's are 0.6 to 0.9, and the snare's sweep no longer counts for the hats.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).
