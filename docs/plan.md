@@ -587,6 +587,21 @@ Next:
      term, a twist; the free flock follows the surface.
    - **A1, the jet's body:** the whole flock entrained, girth and turbulence, kink and bend,
      billowing lobes.
+     Implementation plan:
+     - `FountainJets` draws a body per showing, its draws appended after the side's: the
+       entrainment, the girth, the churn, the kink and its waves, the bend and its way, and
+       the billow; each wanders over 12 to 40 s, and the bend's way turns slowly.
+     - Four levers in the Look group, Jet Entrainment, Jet Girth, Jet Kink and Jet Billows, each
+       0 to 1, at 0 S1's jet: they scale the drawn values into two new uniforms,
+       `fountainBody` and `fountainBend`.
+     - In `fountainFlow`: the entrainment widens the structure's reach and the free flock's
+       rate, and adds a recirculating cell the size of the form on each side (in toward the
+       base, up the column, out at the head, back down outside); the girth widens the channel,
+       which swells along its length; the churn rolls the channel's edge into billows; the kink
+       and bend move the axis (a corkscrew and a curve, the flow following the bent axis); the
+       billow grows the lobes and spreads them. The drive and a kick move the entrainment and
+       the girth. At the uniforms' zero the flow returns S1's.
+     - ADR 0290; one wiring test; an exact-match test at the levers' zero; stills.
    - **C1 to C3, the lattice and the columns:** a drawn structure that keeps its pull on calm
      music with cross-element damping; off-axis views, a depth cue and two scales; the columns
      as pillars, off the square grid, so the two stop looking alike.
