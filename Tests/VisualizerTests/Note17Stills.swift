@@ -56,6 +56,10 @@ struct Note17Stills {
             Shot(name: "terrain-calm", formation: .waveTerrain, track: calm, seconds: [12, 40]),
             Shot(name: "terrain-hard", formation: .waveTerrain, track: hard, seconds: [12, 30]),
             Shot(name: "helix-hard", formation: .helix, track: hard, seconds: [12, 30]),
+            // The terrain's pulls beside cymatics and on the landscape (ADR 0293).
+            Shot(name: "cymatics-calm", formation: .cymatics, track: calm, seconds: [12, 40]),
+            Shot(name: "landscape-calm", formation: .landscape, track: calm, seconds: [12, 40]),
+            Shot(name: "landscape-hard", formation: .landscape, track: hard, seconds: [12, 30]),
             // Half a second apart, so the jet's flow can be followed (ADR 0290).
             Shot(name: "jet-hard-run", formation: .fountain, track: hard, seconds: [20, 20.5, 21]),
         ]
