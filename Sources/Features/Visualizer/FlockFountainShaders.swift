@@ -7,7 +7,6 @@ import Choreography
 /// axis in long collimated jets, the jets open into slow churning lobes, and from there it drifts
 /// back to the disc's rim. The Shape Share's particles follow the flow closely, the rest by how
 /// near the disc, jets and lobes they are; light goes by that nearness and by crowding.
-/// `u.fountain.x`, the Fountain Jet lever, scales all of it: at 0 nothing here runs.
 enum FlockFountainShaders {
     static let source = """
         // All in shape radii and seconds. The core's place, off the flock's center across the
@@ -58,9 +57,9 @@ enum FlockFountainShaders {
         };
 
         // How far the jets hold the frame: the fountain's share of the shapes up, at their
-        // weight, times the lever. 0 with no fountain up, or with the lever at 0.
+        // weight. 0 with no fountain up.
         static float fountainShare(constant FlockUniforms &u) {
-            if (!steerMusic || u.fountain.x <= 0.0) return 0.0;
+            if (!steerMusic) return 0.0;
             float share = 0.0;
             for (uint slot = 0; slot < 2; slot++) {
                 float2 kind = slot == 0 ? u.shapeKinds.xy : u.shapeKinds.zw;
@@ -68,21 +67,21 @@ enum FlockFountainShaders {
             }
             float total = u.shapeWeights.x + u.shapeWeights.y;
             if (share <= 0.0 || total <= 0.0) return 0.0;
-            return u.fountain.x * saturate(u.shapeLook.w) * share / total;
+            return saturate(u.shapeLook.w) * share / total;
         }
 
         // The flow at `local`, in the shape's frame, for a shape of radius `R`. The showing's
-        // drawn forces (`FountainJets.Draw`) are in `u.fountainShape` and `u.fountain.w`.
+        // drawn forces (`FountainJets.Draw`) are in `u.fountainShape` and `u.fountain.z`.
         static FountainFlow fountainFlow(float3 local, float R, constant FlockUniforms &u) {
             float4 drawn = u.fountainShape;
             float collimation = drawn.y;
             // The jets' power: the showing's, raised by the drive, as the rain's speed carries
             // it, and a little by the level. They grow out of the disc as the fountain comes in
-            // (`u.fountain.y`).
+            // (`u.fountain.x`).
             float drive = saturate((u.shapeExtra.y - \(ShapeMusic.rainSpeed))
                                    / \(ShapeMusic.rainPerDrive));
             float power = clamp(drawn.x * (0.55 + 0.6 * drive + 0.15 * u.oneBody.y), 0.0, 1.6);
-            float grown = smoothstep(0.1, 0.9, u.fountain.y);
+            float grown = smoothstep(0.1, 0.9, u.fountain.x);
             float t = u.shapeParams.x;
             float3 q = local / R - fountainCore;
             float x = q.x;
@@ -92,7 +91,7 @@ enum FlockFountainShaders {
             float2 out = q.yz / max(r, 1e-4);
             float2 round = float2(-out.y, out.x);
             // The weaker side's share of the power: down the axis where the balance is negative.
-            float balance = u.fountain.w;
+            float balance = u.fountain.z;
             float weaker = balance < 0.0 ? -1.0 : 1.0;
             float sidePower = power * (side == weaker && balance != 0.0 ? abs(balance) : 1.0);
 
@@ -118,7 +117,7 @@ enum FlockFountainShaders {
             // just behind it are sped up and those just ahead slowed, so they bunch as it
             // travels, and it is lit; it fades over a second or two. At the kick the core's
             // particles leave together.
-            float since = u.fountain.z;
+            float since = u.fountain.y;
             float hit = drive * exp(-since / 1.5);
             float zeta = (ax - 0.8 * speed * since) / 0.15;
             float bump = exp(-zeta * zeta);

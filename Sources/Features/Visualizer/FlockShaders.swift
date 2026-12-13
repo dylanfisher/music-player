@@ -85,7 +85,7 @@ enum FlockShaders {
             float4 formTo;
             float4 mingleShapes;
             float4 oneBody;
-            float4 fountain;
+            float3 fountain;
             float4 fountainShape;
             float4 formMeasures;
         };

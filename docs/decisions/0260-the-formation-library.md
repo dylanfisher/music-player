@@ -401,9 +401,10 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - The attractor flows: its particles steer toward the field's direction at an even speed
   (`shapeExtra.y`, 0.15 + 0.6 × intensity radii a second), 10 times a second at the
   shape's full weight, so they lag the flow by under 0.05 R and don't cut its loops'
-  corners. A flow's rates, and the fountain's gravity of 1.2 R/s² and drag of 0.2 a second,
-  are over the formation pull, which `shapeHold` multiplies a delta by and a flow divides
-  out, so the orchestrator's moves of the pull don't change them. Lorenz is
+  corners. A flow's rates, and the fountain's gravity of 1.2 R/s² and drag of 0.2 a second
+  (its streams are replaced by its jets,
+  [0283](0283-the-fountain-as-an-astrophysical-jet.md)), are over the formation pull, which
+  `shapeHold` multiplies a delta by and a flow divides out, so the orchestrator's moves of the pull don't change them. Lorenz is
   scaled by 28 and Aizawa by 1.6, which fits each inside 0.97 R. The type drifts on a
   section's start, 2 beats' fade, whether or not the director is busy, while there is
   another to drift to.
@@ -446,7 +447,8 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
 - Rain and the fountain re-enter: a stream particle past the floor, on the streams' slot
   by its own wipe, is set back at the top (rain) or at the mouth (fountain), and `previous`
   is rewritten with it, so its trail and streak start fresh instead of drawing a line
-  across the picture.
+  across the picture. (The fountain's mouth and wrap are replaced by its jets, which carry
+  their particles round without a jump: [0283](0283-the-fountain-as-an-astrophysical-jet.md).)
 - Sub-flocks are three to six balls on a loop; their count changes only on a bar, with
   hysteresis, and a center moves under 0.05 R a frame as two merge.
 - A nova is a shell, not an event: it fires only on a kick when it is in the mix, the

@@ -1,7 +1,11 @@
 # 0283. The fountain as an astrophysical jet
 
 - **Date:** 2026-12-12
-- **Status:** accepted
+- **Status:** accepted; the old fountain and the Fountain Jet lever are deleted, 2026-12-12
+  (the owner: "go ahead and delete the old fountain"). The jet is the fountain, with no lever;
+  the lever's paragraph and the lever-0 consequences below record what was built first.
+  `FlockUniforms.fountain` is now a float3: x the growth, y the seconds since the kick, z the
+  balance.
 
 ## Context
 

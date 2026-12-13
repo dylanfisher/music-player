@@ -229,11 +229,10 @@ struct FlockUniforms {
     /// picture exactly; y the music's level, 0 to 1; z the older formations' turn about their
     /// axis, in radians, and w their showing's number (`FormationMeasures`).
     var oneBody = SIMD4<Float>.zero
-    /// The fountain's jets (ADR 0283): x the Fountain Jet lever, 0 for the old fountain
-    /// exactly; y how far the jets have grown, 0 to 1; z the seconds since the last kick; w
-    /// the showing's balance between its sides; and its drawn power, collimation, lobe and
-    /// disc (`FountainJets.Draw`).
-    var fountain = SIMD4<Float>.zero
+    /// The fountain's jets (ADR 0283): x how far they have grown, 0 to 1; y the seconds since
+    /// the last kick; z the showing's balance between its sides; and its drawn power,
+    /// collimation, lobe and disc (`FountainJets.Draw`).
+    var fountain = SIMD3<Float>.zero
     var fountainShape = SIMD4<Float>.zero
     /// The older formations' measures under the lever (`FormationMeasures.Eased.shown`): x the
     /// lattice's split, y the unevenness, z the stiffness, w the rings' circulation.

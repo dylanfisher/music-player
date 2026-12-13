@@ -89,10 +89,6 @@ import simd
             let (rest, full) = ShapeKind.novaRadii
             return r * (rest + (full - rest) * u.shapeExtra.x) * (0.9 + 0.2 * h.z)
                 * SIMD3(z, s * cos(phi), s * sin(phi))
-        case .fountain:
-            guard h.x >= u.shapeExtra.z else { return nil }
-            let home = 0.7 * r * h.y.squareRoot() * SIMD2(cos(tau * h.w), sin(tau * h.w))
-            return SIMD3(r * (variant < 0.5 ? 0.85 : -0.9) + 0.06 * r * (h.z - 0.5), home.x, home.y)
         case .subFlocks:
             let center = centers(u)[min(Int(h.w * 6), 5)]
             let z = 2 * h.x - 1
@@ -206,27 +202,6 @@ import simd
         }
     }
 
-    /// The Fountain Jet lever (ADR 0283) reaches the steer kernel: with the director on, which
-    /// can override any tune, the steer pass's uniforms carry the panel's value, and the kernel
-    /// moves the fountain's flock differently at 0 and at 1.
-    @Test func theFountainJetLeverReachesTheKernel() throws {
-        let directed = try FlockShapeTests.live(.fountain, frames: 3, particles: 1024) {
-            $0.tuning[.director] = 1
-            $0.follow(track: OrganicStills.track("hard"), seed: 7)
-            $0.tuning[.fountainJet] = 0.37
-        }
-        #expect(try #require(directed.lastStep).fountain.x == 0.37)
-        let made = try [0.0, 1.0].map { lever in
-            try FlockShapeTests.live(.fountain, frames: 30, particles: 4_096) {
-                $0.tuning[.fountainJet] = lever
-            }
-        }
-        #expect(try #require(made[1].lastStep).shapeKinds.y == 1)
-        #expect(
-            OrganicShapeTests.farthest(try made[0].readPositions(), try made[1].readPositions())
-                > 1e-3)
-    }
-
     /// The share of `positions` that `step`'s camera puts within `half` of the frame's half
     /// width and height from its middle: 1 is the whole frame.
     static func inFrame(_ positions: [SIMD4<Float>], _ step: FlockUniforms, half: Float = 1)
@@ -247,12 +222,11 @@ import simd
         let seed = try FountainStills.seed(FountainStills.styles[0].1)
         let made = try FlockShapeTests.live(.fountain, frames: 240, particles: 16_384) {
             $0.follow(track: OrganicStills.track("hard"), seed: seed)
-            $0.tuning[.fountainJet] = 1
         }
         var (whole, middle, out) = (Float(1), Float(1), Float(0))
         for _ in 0..<7 {
             let step = try #require(made.lastStep)
-            #expect(step.fountain.x == 1 && step.shapeKinds.y == 1)
+            #expect(step.shapeKinds.y == 1)
             let positions = try made.readPositions()
             whole = min(whole, Self.inFrame(positions, step))
             middle = min(middle, Self.inFrame(positions, step, half: 0.5))
@@ -363,45 +337,31 @@ import simd
         #expect(largest < 0.01 * r, "\(largest / r) R a frame")
     }
 
-    /// Rain falls and a fountain rises and falls, their streams at the speed asked, and the
-    /// re-entry keeps the flock in the sphere after 1200 frames. A soak test.
-    @Test(.soak, arguments: [Float(0), 1])
-    func theStreamsFlowAndReEnter(_ variant: Float) throws {
+    /// Rain falls, its streams at the speed asked, and the re-entry keeps the flock in the
+    /// sphere after 1200 frames. A soak test.
+    @Test(.soak) func theStreamsFlowAndReEnter() throws {
         let renderer = try FlockShapeTests.live(.fountain, frames: 1200) { renderer in
-            // The old fountain's streams, kept while the Fountain Jet lever (ADR 0283) exists.
-            renderer.tuning[.fountainJet] = 0
-            renderer.steerUniforms = { u in u.shapeKinds.y = variant }
+            renderer.steerUniforms = { u in u.shapeKinds.y = 0 }
         }
         var step = try #require(renderer.lastStep)
-        step.shapeKinds.y = variant
+        step.shapeKinds.y = 0
         let r = step.shapeWeights.z
         let positions = FlockShapeTests.held(try renderer.readPositions(), step)
         let velocities = FlockShapeTests.held(try renderer.readVelocities(), step)
-        var (along, speed, rising, streams, inside) = (Float(0), Float(0), 0, 0, 0)
+        var (along, speed, streams, inside) = (Float(0), Float(0), 0, 0)
         for (id, (position, velocity)) in zip(positions, velocities).enumerated() {
             if simd_length(Self.local(position, step)) < 1.2 * r { inside += 1 }
             guard FlockShapeTests.numbers(UInt32(id)).x < step.shapeExtra.z else { continue }
             let axial = Self.local(velocity, step).x
             along += axial
             speed += abs(axial)
-            if axial > 0 { rising += 1 }
             streams += 1
         }
         along /= Float(streams)
         speed /= Float(streams)
-        let up = Float(rising) / Float(streams)
         let within = Float(inside) / Float(positions.count)
-        print(
-            "STREAMS \(variant) along \(along / r) speed \(speed / r) R/s up \(up) within \(within)"
-        )
-        if variant < 0.5 {
-            #expect(along < -0.5 * step.shapeExtra.y * r, "\(along)")
-        } else {
-            // A fountain's streams rise from the mouth and fall back: a share of them go up,
-            // and they move along the axis at a good part of the launch's 1.4 R a second.
-            #expect(up > 0.25 && up < 0.75, "\(up) of the streams rising")
-            #expect(speed > 0.4 * 1.4 * r, "\(speed / r) R/s")
-        }
+        print("STREAMS along \(along / r) speed \(speed / r) R/s within \(within)")
+        #expect(along < -0.5 * step.shapeExtra.y * r, "\(along)")
         #expect(within >= 0.95, "\(within)")
     }
 }

@@ -496,9 +496,10 @@ Landed on 2026-12-12, to d5c4bc65. `./scripts/check --changed` over all of it pa
 - **99v-c:** the trackers, and riff, sweep, accents and surge as rows in `LeadVoice` (the sweep
   and the surge never reach the floor on real music; the corpus figure is not taken).
 - **The fountain as a jet** (ADR 0283), on by default since b78e5d33 (the owner, 2026-12-12: "the
-  whole point was avoiding the look of what lever 0 is"). The two old-fountain soak tests are
-  pinned to lever 0. Once the owner has seen the jet, the old fountain, its tests and the lever
-  go. Compiled in, the jet's code costs the landscape's steer 0.2 ms on `mbp2021`.
+  whole point was avoiding the look of what lever 0 is"). The old fountain, the two soak tests
+  pinned to it, and the Fountain Jet lever and its test are deleted (the owner, 2026-12-12: "go ahead and delete the old
+  fountain"). Compiled in, the jet's code costs the landscape's steer 0.2 ms on `mbp2021`; not
+  measured since the deletion.
 - **Nothing jumps, parts 1 and 4** (02e4a921, b925eed5): a third shape fades before the new one
   rises, and a shape after a retie rises over a second.
 - **The pre-commit hook** (daeb5e68): the owner links it with `./scripts/setup`.
@@ -637,7 +638,7 @@ Next:
      has faded out, then rises. On screen the leftover shape dissolves, then the new one wipes in.
      Test: across a change started mid-change, no entry's weight moves more than 0.05 a frame at
      60 fps.
-   - **Streams stop dead as their shape leaves.** Rain, the attractor and the old fountain raise
+   - **Streams stop dead as their shape leaves.** Rain, the attractor and the fountain raise
      `hold.top` for their held particles at full size until the frame the shape weights reach 0
      (`shapeHold`'s early return), when the clamp cuts their speed at once and they freeze, still
      lit. The fix: scale the shape's `hold.top` by its weight, as its pull is. On screen the
@@ -648,7 +649,6 @@ Next:
      0.5, and every held particle below the bottom then moves to the top in that frame, a sheet
      appearing in the cloud. The fix: each particle starts wrapping at its own weight, by its
      number, across the fade in. On screen drops start appearing in the cloud a few at a time.
-     The old fountain's wrap (Fountain Jet at 0) stays as it is.
    - **The incoming shape's rise after an interrupted retie.** `ShapeDrive.riseRate` is 2.4 a
      second, 0 to whole in 0.42 s. Slow it to about 1 a second and update ADR 0260's line.
    - **Next, if the owner wants them:** a mingle the backstop ends (`DirectorBeats.swift`, the

@@ -4,8 +4,8 @@ import Choreography
 /// `FlockFormationShaders` puts before its own source: `shapeDelta` hands every kind from 8 up
 /// to `shapeMusicDelta`, so the wave-1 kinds and no shape at all never reach this code. Places
 /// (cymatics, the terrains, the nova, the sub-flocks, the hovering share of the streams) are
-/// springs, as wave 1's are; flows (the attractor, the streams) steer the velocity instead,
-/// and a stream that leaves the bottom re-enters at its top or its mouth (`shapeWrap`).
+/// springs, as wave 1's are; flows (the attractor, the rain) steer the velocity instead,
+/// and a stream that leaves the bottom re-enters at its top (`shapeWrap`).
 enum FlockMusicShaders {
     static let source = """
         // A flow's steering toward its velocity, per second at the shape's full weight,
@@ -13,11 +13,8 @@ enum FlockMusicShaders {
         // fastest and doesn't cut the attractor's corners into smaller loops. `shapeHold`
         // multiplies a delta by the pull, which a flow divides out (`perPull`).
         constant float shapeFlowRate = 10.0;
-        // The attractor's spring back inside, per second per radius past it, and a
-        // fountain's gravity, in radii a second squared, and drag, per second.
+        // The attractor's spring back inside, per second per radius past it.
         constant float shapeInside = 4.0;
-        constant float shapeGravity = 1.2;
-        constant float shapeDrag = 0.2;
         // The Chladni modes a cymatics variant indexes, as (n, m): the simplest first.
         constant float2 shapeModes[12] = {
             float2(1.0, 2.0), float2(1.0, 3.0), float2(2.0, 3.0), float2(1.0, 4.0),
@@ -28,11 +25,9 @@ enum FlockMusicShaders {
         // wave terrain's, and the landscape's, one a band.
         constant float shapeRings = 12.0;
         constant float shapeBandRings = 16.0;
-        // The streams' wrap, the rain's cloud and the fountain's pool, and its mouth, along the
-        // axis in radii.
+        // The rain's wrap and its cloud, along the axis in radii.
         constant float shapeBottom = -0.9;
         constant float shapeCloud = 0.85;
-        constant float shapeMouth = -0.85;
         // What the spring to a line is multiplied by, cymatics' and the terrains' rings: a
         // line has no width to hold, and the floor speed swings a particle about its place by
         // that speed over the spring's rate, past a pixel at 1080p with a surface's spring.
@@ -178,44 +173,45 @@ enum FlockMusicShaders {
                 float shell = \(ShapeKind.novaRadii.rest)
                     + \(ShapeKind.novaRadii.full - ShapeKind.novaRadii.rest) * u.shapeExtra.x;
                 target = R * shell * (0.9 + 0.2 * h.z) * n;
+            } else if (kind == 13u && variant >= 0.5) {
+                // The fountain: its jets (ADR 0283) move it, in `fountainAround`, from the
+                // normal and the top speed set here: the streams' share lit outward from the
+                // axis, with room to 2.2 radii a second, the rest across it, as rain's are.
+                if (h.x < u.shapeExtra.z) {
+                    float2 out = local.yz / max(length(local.yz), 1e-4);
+                    normal = out.x * b + out.y * c;
+                    top = 2.2 * R;
+                } else {
+                    normal = a;
+                    if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
+                }
+                return float3(0.0);
             } else if (kind == 13u) {
-                // Rain or a fountain: a share falls in streams, the rest hovers in a disc, the
-                // rain's cloud or the fountain's pool. The fountain gives way to its jets
-                // (ADR 0283) as far as their lever goes, which `fountainAround` adds.
-                float keep = variant >= 0.5 ? 1.0 - u.fountain.x : 1.0;
+                // Rain: a share falls in streams, the rest hovers in a disc, the rain's cloud.
                 float2 home = 0.7 * R * sqrt(h.y) * float2(cos(shapeTau * h.w), sin(shapeTau * h.w));
-                bool rain = variant < 0.5;
-                // A drop that leaves rain's streams as their share falls keeps falling, to
+                // A drop that leaves the streams as their share falls keeps falling, to
                 // re-enter at the top, instead of springing up through the rain to the cloud.
-                bool falling = rain && local.x < R * (shapeCloud - 0.1);
+                bool falling = local.x < R * (shapeCloud - 0.1);
                 if (h.x < u.shapeExtra.z || falling) {
-                    float speed = u.shapeExtra.y * R;
                     // Lit outward from the axis, so a stream's far side is turned from the
                     // light.
                     float2 out = local.yz / max(length(local.yz), 1e-4);
                     normal = out.x * b + out.y * c;
-                    if (rain) {
-                        // Each drop at its own speed, 0.6 to 1.4 of the rain's, so drops that
-                        // left the cloud together spread down the columns instead of falling
-                        // in bands.
-                        speed *= 0.6 + 0.8 * h.z;
-                        top = 1.2 * speed;
-                        float2 aside = 0.3 * (home - local.yz);
-                        return perPull * shapeFlowRate * (-speed * a - v) + aside.x * b
-                            + aside.y * c;
-                    }
-                    top = 2.2 * R;
-                    float3 stream = perPull * (-shapeGravity * R * a - shapeDrag * v);
-                    return keep < 1.0 ? keep * stream : stream;
+                    // Each drop at its own speed, 0.6 to 1.4 of the rain's, so drops that
+                    // left the cloud together spread down the columns instead of falling
+                    // in bands.
+                    float speed = u.shapeExtra.y * R * (0.6 + 0.8 * h.z);
+                    top = 1.2 * speed;
+                    float2 aside = 0.3 * (home - local.yz);
+                    return perPull * shapeFlowRate * (-speed * a - v) + aside.x * b
+                        + aside.y * c;
                 }
-                target = float3(R * (rain ? shapeCloud : shapeBottom) + 0.06 * R * (h.z - 0.5),
-                                home);
+                target = float3(R * shapeCloud + 0.06 * R * (h.z - 0.5), home);
                 // A weak spring, so the disc stays loose.
                 float3 d = 0.3 * (target - local);
                 normal = a;
                 if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
-                float3 pool = d.x * a + d.y * b + d.z * c;
-                return keep < 1.0 ? keep * pool : pool;
+                return d.x * a + d.y * b + d.z * c;
             } else {
                 // The sub-flocks: a place in the ball of the slot the particle keeps.
                 uint slot = min(uint(h.w * 6.0), 5u);
@@ -234,11 +230,12 @@ enum FlockMusicShaders {
             return d.x * a + d.y * b + d.z * c;
         }
 
-        // A held particle on rain or a fountain, its own wipe on the streams' slot and the
-        // shape at 0.5 or more, that has left the bottom re-enters: rain's (a stream's or a
-        // drop's still falling from one) at the top with the same place across, a fountain's
-        // stream at its mouth with its launch. True when it did, so the kernel moves its last position too, and
-        // no streak or trail draws the jump. Its identity stays: only `p` and `v` change.
+        // A held particle on rain, its own wipe on the streams' slot and the shape at 0.5 or
+        // more, that has left the bottom (a stream's or a drop's still falling from one)
+        // re-enters at the top with the same place across. True when it did, so the kernel
+        // moves its last position too, and no streak or trail draws the jump. Its identity
+        // stays: only `p` changes. The fountain's jets (ADR 0283) carry their particles round
+        // without a jump.
         static bool shapeWrap(thread float3 &p, thread float3 &v, uint id,
                               constant FlockUniforms &u) {
             if (!steerMusic) return false;
@@ -249,23 +246,12 @@ enum FlockMusicShaders {
             float onSecond = shapeSecond(h, id, u);
             if (!(onSecond < 0.5 ? first : second)) return false;
             float variant = onSecond >= 0.5 ? u.shapeKinds.w : u.shapeKinds.y;
-            if (variant >= 0.5 && h.x >= u.shapeExtra.z) return false;
-            // The jets (ADR 0283) carry their particles round without a jump.
-            if (variant >= 0.5 && u.fountain.x > 0.0) return false;
+            if (variant >= 0.5) return false;
             float R = u.shapeWeights.z;
             float3 a = u.axis.xyz;
-            float3 b = sideOf(a);
-            float3 c = cross(a, b);
             float along = dot(p, a);
             if (along >= shapeBottom * R) return false;
-            if (variant < 0.5) {
-                p += (-shapeBottom * R - along) * a;
-                return true;
-            }
-            float2 out = float2(cos(shapeTau * h.y), sin(shapeTau * h.y));
-            float2 at = 0.05 * R * sqrt(h.z) * out;
-            p = shapeMouth * R * a + at.x * b + at.y * c;
-            v = R * (1.4 + 0.3 * h.w) * a + 0.25 * R * (out.x * b + out.y * c);
+            p += (-shapeBottom * R - along) * a;
             return true;
         }
 

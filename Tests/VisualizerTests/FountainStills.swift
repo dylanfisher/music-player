@@ -8,9 +8,8 @@ import Testing
 /// Stills of the fountain's jets (ADR 0283), opt-in:
 /// `VISUALIZER_FOUNTAIN_STILLS=<folder> ./scripts/test --filter FountainStills`. The director on
 /// with the fountain held from the first frame, as `OrganicStills` draws it, 2 million particles
-/// at 1920 by 1080, the Fountain Jet lever at 1. Seed 7 over calm music 4, 12 and 20 s in and
-/// 3 s after the look changes to ribbons at 20 s, and over hard music 12 s in and 0.2 and 0.5 s
-/// after the kick at 12.17 s; then three showings' draws (`FountainJets`), each from the first
+/// at 1920 by 1080. Seed 7 over calm music 4, 12 and 20 s in and 3 s after the look changes to
+/// ribbons at 20 s, and over hard music 12 s in and 0.2 and 0.5 s after the kick at 12.17 s; then three showings' draws (`FountainJets`), each from the first
 /// seed that draws it, over hard music at 12 s and calm at 20 s. Writes each frame full size,
 /// `sheet.png`, and `clip-hard.mov`, the first 9 s of seed 7 over hard music.
 @Suite(
@@ -114,7 +113,7 @@ struct FountainStills {
         try StillImage.writePNG(
             try DropStills().sheet(
                 rows,
-                title: "Fountain jet, lever 1: seed 7 calm 4, 12, 20 s, leaving; hard 12 s, "
+                title: "Fountain jet: seed 7 calm 4, 12, 20 s, leaving; hard 12 s, "
                     + "0.2 and 0.5 s after a kick; three draws, hard 12 s and calm 20 s"),
             to: folder.appendingPathComponent("sheet.png", isDirectory: false))
     }

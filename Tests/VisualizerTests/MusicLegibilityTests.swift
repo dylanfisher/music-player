@@ -9,9 +9,9 @@ import simd
 
 /// Rule 16 for the audio-reactive shapes (ADR 0260, wave 2): each from its framing camera, as
 /// `ShapeLegibilityTests` measures wave 1's. The shapes with places are measured against the
-/// silhouette of their places; the flows against the figure their field or their flight draws:
-/// the attractor's own orbit, integrated on the CPU, and the streams' columns or arcs. A
-/// still names the shape when the held particles' light lies on that figure and fills it.
+/// silhouette of their places; the attractor against the figure its field draws, its own
+/// orbit, integrated on the CPU. A still names the shape when the held particles' light lies
+/// on that figure and fills it.
 @Suite(.serialized) struct MusicLegibilityTests {
     /// The figure the flows draw, in world space, for `step`'s shape with the particles at
     /// `positions`.
@@ -39,33 +39,6 @@ import simd
                 let half = at + 0.001 * r * FlockMusicShapeTests.flow(variant, at, r: r)
                 at += 0.002 * r * FlockMusicShapeTests.flow(variant, half, r: r)
                 if index >= settle, (index - settle) % every == 0 { points.append(world(at)) }
-            }
-            return points
-        case .fountain:
-            // Rain, held back, has no figure: its drops' heights are only where they are.
-            guard variant >= 0.5 else { return nil }
-            var points: [SIMD3<Float>] = []
-            let tau = 2 * Float.pi
-            for id in 0..<count {
-                let h = FlockShapeTests.numbers(UInt32(id))
-                if let place = FlockMusicShapeTests.place(
-                    kind, variant: variant, id: UInt32(id), step: step)
-                {
-                    points.append(world(place))
-                    continue
-                }
-                let out = SIMD2(cos(tau * h.y), sin(tau * h.y))
-                // The flight from the mouth under the shader's gravity and drag, which keep
-                // their rate whatever the formation pull, to the bottom.
-                var p = SIMD3(-0.85 * r, 0.05 * r * h.z.squareRoot() * out.x, 0)
-                p.z = 0.05 * r * h.z.squareRoot() * out.y
-                var v = SIMD3(r * (1.4 + 0.3 * h.w), 0.25 * r * out.x, 0.25 * r * out.y)
-                let dt: Float = 1.0 / 60
-                while p.x >= -0.9 * r && points.count < 40 * count {
-                    v += (SIMD3(-1.2 * r, 0, 0) - 0.2 * v) * dt
-                    p += v * dt
-                    points.append(world(p))
-                }
             }
             return points
         default:
@@ -128,9 +101,10 @@ import simd
 
     /// Each audio-reactive shape from its framing camera at 65,536 particles: the light of
     /// the particles it holds lies on its figure, which they fill, and, but for cymatics'
-    /// plate seen face-on, its near half is lit over its far. A soak test: seven shapes of
-    /// 600 drawn frames.
-    @Test(.soak, arguments: FlockMusicShapeTests.shapes)
+    /// plate seen face-on, its near half is lit over its far; the fountain's jets
+    /// (`FlockMusicShapeTests.theFountainJetStaysInFrame`) have no places to measure against. A
+    /// soak test: six shapes of 600 drawn frames.
+    @Test(.soak, arguments: FlockMusicShapeTests.shapes.filter { $0 != .fountain })
     func eachShapeReadsFromItsFramingCamera(_ formation: Formation) throws {
         // A flow takes longer to settle onto its figure than a spring to its place.
         let frames = formation == .attractor ? 1200 : 600
@@ -139,8 +113,6 @@ import simd
             // A nova bursting, the moment that names it.
             if formation == .nova { $0.steerUniforms = Self.fullNova }
             if formation == .attractor { $0.steerUniforms = Self.typicalFlow }
-            // The old fountain's figure, kept while the Fountain Jet lever (ADR 0283) exists.
-            if formation == .fountain { $0.tuning[.fountainJet] = 0 }
         }
         var step = try #require(renderer.lastStep)
         if formation == .nova { Self.fullNova(&step) }
