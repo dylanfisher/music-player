@@ -1357,6 +1357,12 @@ kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
    2. **Place off centre for a form framed from outside:** a field form seen from its oblique
       or crossing view takes the aim's drift as the ball does, by Form Drift (Look, 0 to 1);
       inside and among views stay unaimed. At 0 the projection is the old one.
+      Measured first with 12's `FigureInFrame` (`.build/item11-12/place/figure.tsv`, 02 and 06
+      at 12 and 30 or 40 s): the ball of the free flock and of the lattice sits 0.05 to 0.41
+      frame halves off centre by the aim, and the jet, terrain and helix 0.10 to 0.33 by their
+      stand, spanning 1.3 to 2.6 frame heights, larger than the frame as ADR 0276 frames them,
+      so an aim on them would only push the form out. Not built; the figures read whole near
+      the centre (the knot and the strip) are the other branch's.
    3. **To explore, each judged on stills and a clip before it is kept:** a body that is thrown
       by a kick and springs back, squashing along the throw with its volume kept (a force on
       the bound's centre, not a draw offset, rule 17); several bands inside a sphere; tracers
