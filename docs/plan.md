@@ -1306,6 +1306,10 @@ Next:
     re-analysis). Not built: the voice gate for the 99w3 detector, which waits on 99w2 and 99w3
     (item 16); the voice layer below macOS 27 was already SoundAnalysis's. The labels' worth on
     full mixes is measured by the same corpus run as D's column.
+
+    F (reading by kind) is not started: E's names are in, so it can be built next, from the
+    99v0d research note, `TrackReading` reading `SongMap.sounds` beside the tags, the character
+    and the deep map. G follows F.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The
