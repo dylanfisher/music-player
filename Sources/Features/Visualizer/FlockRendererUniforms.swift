@@ -311,7 +311,7 @@ extension FlockRenderer {
         encodeColor(&uniforms, t: t, features: features, dt: dt, height: height)
         uniforms.kick = kickPush.uniform(thump: t.float(.thump) * kick * beat, dt: dt, tuning: t)
         (uniforms.snare, uniforms.snareTravel, uniforms.snareShove) = snareSweep.uniform(
-            tuning: t, camera: camera)
+            tuning: t, camera: pose.camera)
         encodeSwarm(&uniforms, t: t, features: features, dt: dt)
         uniforms.shapeKinds = look.shape.shapes.kinds
         let shapeWeights =
