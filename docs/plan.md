@@ -1338,6 +1338,23 @@ Next:
     ending from `fadeStart` and `lastChord`, the wind-down eased (ADR 0340); 6. a seek easing
     to the sought section's look once the position settles (ADR 0340). Left: the lead voice per
     section (waits on `LeadVoice`) and the corpus sheet's score beside the marks.
+
+    Result (G, the rest, ADRs 0313, 0314, 0340): `Score.lay(map:reading:seed:)` lays each
+    section's start, look time, root and look stream, the events and fakes, the roles and the
+    ending as one `Equatable` value; `SongPlan` reads them from it and the director passes its
+    `trackSeed`. The same seed lays an equal score, another changes every stream and nothing
+    else. A section's look itself is still drawn at its look time from its stream, since it
+    reads the look on screen. Roles: an arc (opening, rising, peak, after, ending) and the part
+    the reading's top kind calls the section, logged where it is entered. The gesture budget
+    ranks events by rise, a rest before and a sure turn of key or tempo: size 1 for the first,
+    0.6 up to 3 large gestures where the kind counts drops (1 otherwise), 0.35 past that; every
+    event still fires. A build's preparation starts at a sure riser, roll or filter sweep within
+    32 beats, still 0 to 1 to the drop. The ending: a sure last chord, else a sure fade start,
+    else the old guess, else a cut; the wind-down runs from it, eased over a beat. A seek eases
+    to the sought section's look from its stream once the position has stayed half a second.
+    No stored data changes; `analysisRevision` stays 4; with no map nothing changes. Eleven
+    tests in `SongScoreTests`, each with a named mutation run. Not built: the lead voice per
+    section (waits on `LeadVoice`, 99u2) and the corpus sheet's score beside the marks.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

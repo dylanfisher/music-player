@@ -363,6 +363,44 @@ import Testing
         #expect(director.scoreFollow.wind.value > 0.4)
     }
 
+    /// A seek at 3 s to 9 s, the middle of the second section of `sections`: once the position
+    /// has settled, the look eases to that section's, drawn from its stream, so two directors
+    /// alike but for their other draws change to the same look, once, before the next
+    /// section; and the change eases, no value the panel tunes stepping faster than the
+    /// director's fastest. Fails if `followSeek` waits for no seek (`sinceSeek` left nil).
+    @Test func aSeekEasesToTheSoughtSectionsLook() {
+        for seed in 1...3 as ClosedRange<UInt32> {
+            var played = Self.played(Self.sections, seed: seed, to: 3)
+            var drawn = played
+            drawn.random = SeededRandom(seed: seed &+ 1000)
+            let changes = played.looks.changes
+            var frames: [DirectorTests.Frame] = []
+            for frame in Int(3 * Self.fps)..<Int(5.5 * Self.fps) {
+                let time = Double(frame) / Self.fps
+                let direction = played.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / Self.fps),
+                    base: TuningValues(), position: time + 6)
+                _ = drawn.step(
+                    features: DirectorTests.hard(time), occupancy: nil, dt: Float(1 / Self.fps),
+                    base: TuningValues(), position: time + 6)
+                frames.append(
+                    DirectorTests.Frame(
+                        time: time, direction: direction, beats: 0, beatBegan: false,
+                        phraseBeats: 16))
+            }
+            #expect(played.looks.changes == changes + 1, "seed \(seed)")
+            #expect(played.looks.look == drawn.looks.look, "seed \(seed)")
+            #expect(played.log.lines.contains { $0.contains("seek: the look of section 2") })
+            let dt = Float(1 / Self.fps)
+            for tune in Tune.allCases where frames[0].direction.value(of: tune) != nil {
+                let steepest = DirectorTests.steepest(tune, Array(frames.dropFirst()))
+                #expect(
+                    max(steepest.outside, steepest.within) <= DirectorTests.smoothest * dt,
+                    "seed \(seed): \(tune)")
+            }
+        }
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).

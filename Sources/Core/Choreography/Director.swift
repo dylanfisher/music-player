@@ -652,6 +652,9 @@ package struct Director {
             event = event ?? .look(looks.look.formation)
         }
         recordLook(due: lookDue, sought: planned.sought, position: mappedPosition)
+        if followSeek(planned, position: mappedPosition, over: lookEase, base: base, dt: dt) {
+            event = event ?? .look(looks.look.formation)
+        }
         let withinSection =
             traits.calm > LookDirector.calmLooks
             ? Float.infinity
