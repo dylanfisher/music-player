@@ -676,6 +676,12 @@ Next:
      to the bit.
    - One wiring test (the value reaches the kernel through the director and moves the lights,
      not the positions); stills after, same shots, before and after on one sheet. ADR 0298.
+   Result: the Formation Light (ADR 0298), in a pass of its own after the steer, since in the
+   steer kernel its code moved the sheets' light at 0. Stills in `.build/item3/after/`
+   (`sheet.png` beside `before/`): the gray masses on 06 at 12 s and on 25 turn warm on one
+   side and blue on the other, washed-out 0.090 to 0.029 (sheets) and 0.083 to 0.027 (rings)
+   on 06; on 25 the rings' core is still pale (0.040 to 0.052) and the lattice's still a dim
+   blue-gray core; where the palette was already vivid (06 at 30 s) it is duller.
 4. **The shapes after it:**
    - **Force parameters, not presets** (the owner, 2026-12-12; the rule for every shape slice
      from here): a shape's defining quantities are continuous, drawn per showing from the seed
