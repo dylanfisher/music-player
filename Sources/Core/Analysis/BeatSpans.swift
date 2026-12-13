@@ -32,9 +32,9 @@ package struct BeatSpans: Sendable, Equatable, Codable {
     /// The phase check: a span is kept where at least `leastPeaks` low peaks fall inside it,
     /// at least `leastOnBeat` of them within `BeatGrid.matchShare` of a beat of its beats, and
     /// more than `onOverOff` times as many there as halfway between them.
-    static let leastPeaks = 16
-    static let leastOnBeat = 0.3
-    static let onOverOff = 1.25
+    package static let leastPeaks = 16
+    package static let leastOnBeat = 0.3
+    package static let onOverOff = 1.25
 
     /// The spans kept, in time order.
     package var spans: [Span]

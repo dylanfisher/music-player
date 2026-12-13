@@ -142,7 +142,10 @@ struct MusicReadingTests {
 
     /// The candidate's spans, steadiness and confidence: a tempo span at half its tempo
     /// agrees and passes; another tempo, or calm, fails. On a deep grid the second span is
-    /// counted half a beat off, which the gate passes; the report says so.
+    /// counted half a beat off, which the gate passes; the report says so. With low peaks on
+    /// the first span's beats the phase check keeps that one only (ADR 0301), and the report's
+    /// kept column says 1 of 2. Fails if `kept` counts the spans that pass the gate, not
+    /// those `BeatSpans.make` keeps.
     @Test func theCandidateGridIsMeasured() {
         let reading = Self.candidateReading
         let candidate = BeatCandidate.make(reading: reading, map: Self.gridless(calm: 0.1, bpm: 60))
@@ -160,8 +163,16 @@ struct MusicReadingTests {
         var gridded = Self.map
         gridded.character.calm = 0.1
         gridded.deep?.tempoSpans = Self.gridless(calm: 0.1, bpm: 120).deep!.tempoSpans
+        let deep = gridded.deep
+        gridded = SongMap(
+            durationSeconds: gridded.durationSeconds,
+            frames: (0..<gridded.frameCount).map(gridded.frame), beats: gridded.beats,
+            sections: gridded.sections, character: gridded.character,
+            lowPeaks: (0..<100).map { Double($0) * 0.5 })
+        gridded.deep = deep
         let checked = BeatCandidate.make(reading: reading, map: gridded)
         #expect(checked.passes && checked.hasGrid)
+        #expect(checked.kept == 1)
         #expect(checked.onBeat == 0.4)
         #expect(checked.halfBeatOff == 0.6)
         let section = MusicReport.candidates([
@@ -174,8 +185,10 @@ struct MusicReadingTests {
         ])
         #expect(
             section.contains(
-                "| 02-b | 0.10 | 120.0 | 2 | 120–120 | 91% | 100% | 0.91 | yes | – | – |"),
+                "| 02-b | 0.10 | 120.0 | 2 | 120–120 | 91% | 100% | 0.91 | yes | – | – | – |"),
             "\(section)")
+        #expect(section.contains("| 40% | 60% | 1 of 2 |"), "\(section)")
+        #expect(section.contains("keeps every span on –, some on 01-a, none on –."), "\(section)")
         #expect(section.contains("Without a deep grid, 1 of 1 pass: 02-b."), "\(section)")
         #expect(section.contains("half a beat off on: 01-a."), "\(section)")
     }

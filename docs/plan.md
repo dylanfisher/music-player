@@ -1289,6 +1289,14 @@ Next:
     `analysisRevision` 3 to 4, so every stored map, and the corpus's cached maps, are made again,
     layers included. The director follows a span where the map has no grid, its own count
     between spans. The phase check's thresholds are unmeasured.
+
+    Result (D, the column): `MusicReport`'s candidate table has a "kept" column, of a passing
+    track's spans those `BeatSpans.make` keeps against the map's low peaks ("1 of 2"), and its
+    summary names the tracks where the check keeps every span, some, or none. Measuring the
+    thresholds is the corpus run on `mbp2021` at this commit, `./scripts/visualizer-corpus
+    understanding` (the maps are made again at revision 4), read in `understanding.md`'s
+    "Their beats as a candidate grid": the check should keep none or few of the spans on 17, 01
+    and 26, which sat half a beat off, and the spans of the tracks whose beats were on.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

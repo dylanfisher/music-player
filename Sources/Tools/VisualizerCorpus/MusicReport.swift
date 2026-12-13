@@ -97,9 +97,13 @@ enum MusicReport {
             + "\(BeatSpans.leastConfidence). Where the deep map has a grid (its bars', or "
             + "the felt one), on beat and half off: of the spans' beats inside it, the share "
             + "within \(Int(MusicComparison.beatTolerance * 1000)) ms of its beats and of the "
-            + "points halfway between them. Tempo and steadiness can't tell those apart.\n\n"
+            + "points halfway between them. Tempo and steadiness can't tell those apart. "
+            + "Kept: of a passing track's spans, those the phase check against the map's low "
+            + "peaks keeps, which the map stores: at least \(BeatSpans.leastPeaks) peaks in a "
+            + "span, " + percent(BeatSpans.leastOnBeat) + " of them on its beats, and over "
+            + "\(BeatSpans.onOverOff) times as many there as halfway between.\n\n"
         text += header(
-            "track|calm|their BPM|spans|span BPM|steady|tempo agrees|confidence|passes|on beat|half off"
+            "track|calm|their BPM|spans|span BPM|steady|tempo agrees|confidence|passes|on beat|half off|kept"
         )
         for c in comparisons {
             let k = c.candidate
@@ -112,6 +116,7 @@ enum MusicReport {
                 percent(k.steadiness), percent(k.agreement),
                 String(format: "%.2f", k.confidence), k.passes ? "yes" : "no",
                 percent(k.onBeat), percent(k.halfBeatOff),
+                k.kept.map { "\($0) of \(k.spans.count)" } ?? "–",
             ])
         }
         func list(_ ids: [String]) -> String {
@@ -120,6 +125,7 @@ enum MusicReport {
         let without = comparisons.filter { !$0.candidate.hasGrid }
         let with = comparisons.filter(\.candidate.hasGrid)
         let passing = with.filter(\.candidate.passes)
+        let checked = comparisons.filter { $0.candidate.kept != nil }
         text +=
             "\nWithout a deep grid, \(without.filter(\.candidate.passes).count) of "
             + "\(without.count) pass: "
@@ -127,7 +133,13 @@ enum MusicReport {
             + "\(passing.count) of \(with.count) would pass; of those, over "
             + percent(offShare) + " of the spans' beats half a beat off on: "
             + list(passing.filter { ($0.candidate.halfBeatOff ?? 0) > offShare }.map(\.id))
-            + ".\n\n"
+            + ". The phase check keeps every span on "
+            + list(checked.filter { $0.candidate.kept == $0.candidate.spans.count }.map(\.id))
+            + ", some on "
+            + list(
+                checked.filter { (1..<$0.candidate.spans.count).contains($0.candidate.kept!) }
+                    .map(\.id))
+            + ", none on " + list(checked.filter { $0.candidate.kept == 0 }.map(\.id)) + ".\n\n"
         return text
     }
 

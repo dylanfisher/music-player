@@ -26,6 +26,10 @@ struct BeatCandidate: Equatable {
     var hasGrid: Bool
     var onBeat: Double?
     var halfBeatOff: Double?
+    /// Of the spans of a candidate that passes, how many the phase check against the map's
+    /// low peaks keeps, which is what the map stores (`BeatSpans.make`, ADR 0301); nil where
+    /// it doesn't pass or the map has no low peaks.
+    var kept: Int?
 
     var passes: Bool { confidence >= BeatSpans.leastConfidence }
 
@@ -44,6 +48,12 @@ struct BeatCandidate: Equatable {
             hasGrid: reference != nil)
         if let reference {
             (candidate.onBeat, candidate.halfBeatOff) = phase(spans, against: reference)
+        }
+        if candidate.passes, let map, !map.lowPeaks.isEmpty {
+            let stored = BeatSpans.make(
+                beats: reading.beats, calm: calm, tempoSpans: map.deep?.tempoSpans ?? [],
+                lowPeaks: map.lowPeaks)
+            candidate.kept = stored?.spans.count ?? 0
         }
         return candidate
     }
