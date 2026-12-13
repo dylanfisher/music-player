@@ -22,7 +22,7 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 
 | `Tune` | Group | Today / 99t3 driver | Range of motion | Speed / rate | Fixed reason (if fixed) |
 |---|---|---|---|---|---|
-| `timestep`, `streaks`, `softLimits`, `sceneCap`, `upscale`, `trails`, `lens`, `orbForces`, `orbDrawing`, `cameraOrbit`, `halving` | Diagnostics | Fixed panel switch | Fixed toggle/choice | Static | Diagnostic isolation, render mode, quality/safety switches |
+| `timestep`, `streaks`, `softLimits`, `sceneCap`, `upscale`, `trails`, `orbForces`, `orbDrawing`, `cameraOrbit`, `halving` | Diagnostics | Fixed panel switch | Fixed toggle/choice | Static | Diagnostic isolation, render mode, quality/safety switches |
 | `audio`, `audioSmoothing` | Audio | Fixed panel config | Fixed | Static | Audio capture routing & user smoothing config |
 | `alignment` | Flock | `ParameterOrchestrator` (`0.7–2.2×` + `0.04` spanShift) + `SwarmPhysics` alignment | `0.06...1.5` | `95 s` wander, `<= 0.22` span/s | — |
 | `cohesion` | Flock | `ParameterOrchestrator` + `spread` attenuation | `0.55–1.65×` + section lifts | `110 s` wander | — |
@@ -57,6 +57,8 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `kickRipples` | Events | Fixed panel toggle/weight | `0.5` | Static | User weight toggle (`0` = instantaneous) |
 | `kickWave` | Events | Scaled internally by `direction.kick` (`KickWave.size`, given way to a takeover, macro-event, field or drop move) | `0.8` | `0–1` × `direction.kick` | Base kick wave strength, as `kickHardness` (ADR 0286) |
 | `kickWaveSpeed`, `kickWaveWidth` | Events | Fixed panel values | `2` radii/s, `0.4` radii | Static | The wave's shape, set from clips in item 10's retune (ADR 0286) |
+| `kickWavePush`, `thumpPush` | Events | `ParameterOrchestrator` via `DirectedTuning` (`KickPush`) | `1` | calm `0.6–1.1×` / `0.5–1.15×`, hard `0.85–1.55×` / `0.82–1.6×` + section lifts, `96 s` / `110 s` wander | How hard the kick's wave and thump push in the steer pass (ADR 0292) |
+| `kickSpeedAllowance` | Events | `ParameterOrchestrator` via `DirectedTuning` (`KickPush`) | `1` | calm `0.6–1×`, hard `0.85–1×`, break `−0.2`, `120 s` wander | The share of the pushes' speed that may pass the top speed, 0 the hard clamp (ADR 0292) |
 | `kickHardness` | Events | Scaled internally by `direction.kick` | `1.5` | `1.5–1.0×` × `direction.kick` | Base kick intensity scale |
 | `occupiedDensity`, `spreadLight`, `cometDrag` | Events | Fixed panel values | `0.25`, `1.5`, `0.35` | Static | Occupancy detector threshold & brightness conservation law |
 | `directorBurst`, `directorComet`, `directorShift` | Director | `ParameterOrchestrator` | `0.6–1.48×` + section lifts | `134–154 s` wander | — |
@@ -69,7 +71,7 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `particles`, `sceneCap`, `sceneMegapixels` | Scene / Particles | Fixed structural / GPU budget | User choice / GPU tier | Static | Frame-budget & buffer-rebuild constraints |
 | `streakFrames`, `trailSpeed`, `tailFade`, `slowTrails`, `slowTrailSeconds`, `darkTrails`, `whiteHot`, `heat` | Particles | `Director` + `Ambience` + `TrailGradation` | Character & wander | `Drift` / `slowDrift` | — |
 | `longestStreak`, `spriteWidth`, `brightness`, `trailSeconds`, `tracerLength`, `trailVariety`, `trailBias` | Particles | Fixed calibration / variety knobs (`brightness` scaled by `direction.light`) | Panel calibration | Static | Optical calibration & user preference |
-| `coreLight`, `coreSize`, `coreWhite`, `haloLight`, `haloReach`, `ringLight`, `ringWidth`, `ringTravel`, `ringRays`, `lensStrength`, `lensReach`, `lensTwist` | Orb Light | Fixed calibration (scaled when `orbDrawing` / `lens` enabled) | Panel calibration | Static | Optional orb/lens optical effects (off by default) |
+| `coreLight`, `coreSize`, `coreWhite`, `haloLight`, `haloReach`, `ringLight`, `ringWidth`, `ringTravel`, `ringRays` | Orb Light | Fixed calibration (scaled when `orbDrawing` enabled) | Panel calibration | Static | Optional orb light (off by default); the lens went with ADR 0292 |
 | `baseHue`, `hueBand`, `hueStep`, `saturation` | Color | `Director` + `Colorist` + `w(11..14)` + `hueJump` | Full wheel / range | Wanderer + `hueJump` | — |
 | `hueDriftSeconds`, `heatColor`, `trailCooling`, `depthHue`, `densityRamp`, `keyColor`, `timbreColor`, `elementColor` | Color | Fixed user color-mix depth & drift clock | Panel preference | Static | User aesthetic preference scales |
 | `orbitSpeed`, `cameraDistance`, `fieldOfView` | Camera | `Director` + `Ambience` + `LookShape` + `CameraCuts` + `IdleSleep` | Full range | Wanderer + cut/ease | — |

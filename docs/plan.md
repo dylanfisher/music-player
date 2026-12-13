@@ -774,7 +774,8 @@ Next:
      slower (2 radii a second), Kick Wave default 0.8.
    - `HitStills` counts the waves and pump pulses that land on kicks, off-beat kicks and snares.
 
-   Slice 1b, the kick's wave and thump as forces (the owner, 2026-12-12, rule 17), not built.
+   Slice 1b, the kick's wave and thump as forces (the owner, 2026-12-12, rule 17), built
+   (ADR 0292).
    The owner compared the drawn wave with the piano's notes: the notes read as physics, the
    wave as a lens. A spike that pushes the particles themselves "is much better". The spike is
    uncommitted in the main checkout's working tree, where the owner runs it, and saved as
@@ -822,6 +823,15 @@ Next:
      force on the whole flock in the steer pass (a drift and a turn about the view's axis that
      the flock's forces answer), its amounts directed (rule 7), judged on stills and a clip
      against the old sway. The trails then follow the particles, not the frame.
+
+   Result (slice 1b): the wave (`FlockWaveShaders.wavePush`) and the thump (`KickPush`) push in
+   the steer pass, with Kick Wave Push, Thump Push and Kick Speed Allowance directed (defaults 1,
+   the spike's); `waveShift`, the drawn thump, its near-plane cap, the fold cap, the spike's
+   toggle and the Lens are gone. Kick Wave Speed and Width stay fixed: the push grows with
+   their ratio. Hard techno's rings frame 0.288 with 345 waves (bound 0.3); every bounded fog is
+   under 0.2. `HitStills` all on reads the kick 0.45 and the off-beat kick 0.00 (0.71 and 0.43
+   drawn): a push builds over frames past the measure's 100 ms. On the corpus strips the core
+   fills and brightens with the pushes, but no band can be followed across 12 frames.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

@@ -1,7 +1,9 @@
 # 0286. The kick as a wave through the flock
 
 - **Date:** 2026-12-12
-- **Status:** accepted
+- **Status:** accepted; moving where the flock is drawn, and the two rejections of moving the
+  particles, are superseded by [0292](0292-the-kick-as-forces.md): the wave and the thump are
+  forces in the steer pass (rule 17)
 
 ## Context
 
