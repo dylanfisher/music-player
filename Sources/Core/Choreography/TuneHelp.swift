@@ -416,6 +416,11 @@ extension Tune {
             "A kick excites the cells around its orb and the excitement spreads through the "
                 + "dense parts as a lit front that stops at a gap, then rests before it can "
                 + "pass again. 0 draws none."
+        case .voiceFigure:
+            "How hard a share of the particles gathers in a loose cloud of its own while the "
+                + "analysis is sure a voice sings: higher as the voice's pitch rises, swelling "
+                + "with its syllables, shimmering with its vibrato, and dispersing in the gaps "
+                + "between phrases. Needs the director. 0 gathers none, as before."
         case .melodyPath:
             "How hard a few percent of the particles gather in a loose cloud round the note "
                 + "of the part that leads where the form sits (the piano, the synth's motif or "

@@ -380,6 +380,7 @@ extension FlockRenderer {
         uniforms.melodyPath = SIMD4(
             path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
             path.w * base.float(.melodyPath))
+        Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)

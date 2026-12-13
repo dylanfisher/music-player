@@ -107,6 +107,11 @@ package struct Direction: Equatable {
     /// The melody's path (99v-c, `MelodyPath`): xyz its point in the flock's radii, w its
     /// weight before the panel's Melody path, 0 for none.
     package var melodyPath = SIMD4<Float>.zero
+    /// The voice's figure (99w4b, `VoiceFigure`): xyz its point in the flock's radii, w its
+    /// weight before the panel's Voice figure, 0 with no voice sure.
+    package var voice = SIMD4<Float>.zero
+    /// The voice's syllable swell and vibrato shimmer, each 0 to 1.
+    package var voiceShape = SIMD2<Float>.zero
     /// The size of a snare's sweep to start this frame, signed by the way it goes, 0 for none
     /// (ADR 0296).
     package var snareTwist: Float = 0

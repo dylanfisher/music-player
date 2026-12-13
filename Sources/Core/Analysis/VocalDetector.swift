@@ -2,15 +2,15 @@ import Accelerate
 import Foundation
 
 /// Live vocal detector output for one analysis frame (ADR 0262).
-struct VocalFeatures: Sendable, Equatable {
+package struct VocalFeatures: Sendable, Equatable {
     /// Likelihood that a centered human voice is active, from 0 to 1.
-    var confidence: Float
+    package var confidence: Float
     /// Tracked vocal fundamental frequency in Hz, or 0 when no pitched voice is tracked.
-    var pitchHz: Float
+    package var pitchHz: Float
     /// Soft syllable swell pulse, from 0 to 1.
-    var syllable: Float
+    package var syllable: Float
     /// Strength of 5–7 Hz pitch vibrato, from 0 to 1.
-    var vibrato: Float
+    package var vibrato: Float
 
     static let zero = VocalFeatures(confidence: 0, pitchHz: 0, syllable: 0, vibrato: 0)
 }

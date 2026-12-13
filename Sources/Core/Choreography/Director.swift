@@ -147,6 +147,7 @@ package struct Director {
     /// The intensity's push on the spread, eased over two beats.
     private var spreadPush = Eased(0)
     var stereo = StereoVisuals()
+    var voice = VoiceFigure()
     private var loosen = Eased(0)
     private var loosenFor: Float = 0
     var accent: Float = 0
@@ -781,6 +782,7 @@ package struct Director {
         let depth = base.float(.driftDepth) * fade
         let stereoSpread = stepStereo(
             &direction, features: features, base: base, fade: fade, dt: dt)
+        stepVoice(&direction, features: features, fade: fade, dt: dt)
         func w(_ index: Int) -> Float {
             (sin(rates[index] * driftSeconds + phases[index]) + 0.5
                 * sin(rates2[index] * driftSeconds + phases2[index])) / 1.5

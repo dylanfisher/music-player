@@ -40,7 +40,7 @@ public struct LiveFeatures: Sendable, Equatable {
     /// Stereo image features (pan, width, onset bias).
     package var stereo: StereoFeatures = .zero
     /// Live vocal detector features (confidence, pitch, syllable pulse, vibrato).
-    var vocal: VocalFeatures = .zero
+    package var vocal: VocalFeatures = .zero
     /// Live hi-hat and high-frequency percussive accent features.
     public var accents: AccentFeatures = .zero
     /// Live acid filter-sweep and persistent synth motif features.

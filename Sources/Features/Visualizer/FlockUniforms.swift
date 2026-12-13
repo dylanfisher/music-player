@@ -314,4 +314,10 @@ struct FlockUniforms {
     /// xyz: the thrown body's centre's acceleration, which every particle takes; w: its speed,
     /// of which the kick's allowance may pass the top speed; 0 for none.
     var thrownPull = SIMD4<Float>.zero
+    /// The voice's figure (99w4b, `FlockVoiceShaders`): xyz its point, w its weight under the
+    /// panel's Voice figure, 0 for none.
+    var voice = SIMD4<Float>.zero
+    /// x the figure's ball radius, swollen by the syllables; y its shimmer, the share its
+    /// places breathe by; z and w unused.
+    var voiceShape = SIMD4<Float>.zero
 }
