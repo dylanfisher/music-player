@@ -1441,6 +1441,19 @@ Next:
       failed under its mutation. Stills in `.build/item15/` (`sheet-<moment>.png`, before on
       top): Caspa's Louder never cuts (its hardness reads under the cuts' threshold, before and
       after), so the cuts were taken on Kaito's Release Your Body, the helix pinned.
+    - **Result, 99v2d** (ADR 0317): `CameraTier` (calm from `calmLooks`, hard by
+      `CameraCuts.cuts`, medium otherwise) decided per section with a 0.05 band, replacing the
+      per-frame check; medium jumps to a view only at a section's start and turns 8-beat
+      rotations on phrase downbeats that arrive on a beat; calm runs `CalmPath`, legs of 5 to
+      30 s on a monotone Hermite, its angle one way per track, rolling under a directed Roll
+      ceiling (`Tune.cameraRollCeiling`, ADR 0267 row). The dip to dark waits on the owner.
+      `CameraTierTests`: the tier holds through a dip and changes at a section's start
+      (mutations: no band; deciding every frame), the calm path's waypoint speed, ceilings and
+      one way (mutations: zero tangents; no turn clamp; a sign a leg), a medium rotation's 8
+      beats and jumps only at a section's start (mutations: the gentle tween's length; a jump
+      on any downbeat), no pose jump across tier changes through the rig (mutation: the path
+      starts at the front view); each fails under its mutation. `CameraCutsTests` pass
+      unchanged.
 16. **99w2 to 99w4:** the stereo measure, the centre mask or gate, the stereo and voice visuals.
     - **Implementation plan** (2026-12-13, ADR 0320). The live stereo measure is 99w1's (pan per
       band group, width, onset bias, tested in `LiveAnalyzerTests`); what is missing is the

@@ -92,6 +92,8 @@ struct ParameterOrchestrator {
         var speedKnee: Float = 0
         // The camera's comfort ceiling (ADR 0316).
         var cameraTurnCeiling: Float = 0
+        // The calm path's roll's ceiling (ADR 0317).
+        var cameraRollCeiling: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -169,6 +171,7 @@ struct ParameterOrchestrator {
                 case .headroom: headroom
                 case .speedKnee: speedKnee
                 case .cameraTurnCeiling: cameraTurnCeiling
+                case .cameraRollCeiling: cameraRollCeiling
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -247,6 +250,7 @@ struct ParameterOrchestrator {
                 case .headroom: headroom = newValue
                 case .speedKnee: speedKnee = newValue
                 case .cameraTurnCeiling: cameraTurnCeiling = newValue
+                case .cameraRollCeiling: cameraRollCeiling = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -643,6 +647,10 @@ struct ParameterOrchestrator {
         Spec(
             tune: .cameraTurnCeiling, calmFactor: 0.5...0.8, hardFactor: 1...1.2, dropLift: 0.1,
             wanderSeconds: 160),
+        // The calm path's roll's ceiling (ADR 0317), last for the same reason: lower on the
+        // calmest music. Only the calm path rolls.
+        Spec(
+            tune: .cameraRollCeiling, calmFactor: 0.6...1, hardFactor: 1...1.2, wanderSeconds: 170),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

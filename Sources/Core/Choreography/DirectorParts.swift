@@ -219,7 +219,8 @@ extension Director {
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,
                 holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
                 formation: looks.look.formation, axis: looks.geometry.axis,
-                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling
+                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling,
+                rollCeiling: direction.orchestrated.cameraRollCeiling
             ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
     }
 }

@@ -150,7 +150,7 @@ package struct CameraRig {
             compression: inputs.compression)
         let orientation = held(framed.orientation, dt: inputs.dt, cut: move.cut)
         var camera = FlockCamera(orientation: orientation, distance: inputs.eyeDistance ?? floored)
-        (camera.target, camera.roll) = (inputs.target, inputs.roll)
+        (camera.target, camera.roll) = (inputs.target, inputs.roll + move.roll)
         var depth = floored
         if inputs.target != .zero { depth = simd_length(inputs.target + camera.back * floored) }
         let fieldOfView =

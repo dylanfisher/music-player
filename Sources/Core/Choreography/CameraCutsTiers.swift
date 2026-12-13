@@ -1,0 +1,125 @@
+import Foundation
+
+/// The camera's medium and calm tiers (99v2d, ADR 0317), beside `CameraCuts`' hard one.
+extension CameraCuts {
+    /// For a track's first seconds the tier follows the music as shown, which is still easing
+    /// from the last track's (by a share of e a 2 s, so 98% of the way after 8 s); after them
+    /// it changes only at a section's start.
+    static let settleSeconds: Float = 8
+    /// The seconds over which the move eases to rest when the calm path ends.
+    static let pathSettleSeconds: Float = 2
+
+    /// The tier for this step: the music's in a track's first `settleSeconds`; after that the
+    /// tier it was in, changed only at a section's start of the map, past the hysteresis band
+    /// (`CameraTier.next`), or on a track with no map at a phrase's downbeat.
+    mutating func decideTier(_ moment: Moment, dt: Float) -> CameraTier {
+        tierSeconds += dt
+        let heard = CameraTier(hardness: moment.hardness, calm: moment.calm)
+        guard let current = tier, tierSeconds >= Self.settleSeconds else {
+            tier = heard
+            return heard
+        }
+        if moment.sectionStart { sawSection = true }
+        if moment.sectionStart || (!sawSection && moment.downbeat) {
+            tier = current.next(hardness: moment.hardness, calm: moment.calm)
+        }
+        return tier ?? current
+    }
+
+    /// Medium music: at a section's start, a jump to a view of the shape showing on the
+    /// section's first beat (`due`), or with none an eased view change; on another phrase's
+    /// downbeat a rotation. Calm music's path runs after the tweens (`followPath`).
+    mutating func stepSofter(
+        _ tier: CameraTier, moment: Moment, blocked: Bool, cadence: Bool, due: Bool, rate: Float,
+        dt: Float
+    ) {
+        let views = moment.formation.shotViews
+        if tier != .medium || blocked || views.isEmpty { sectionJump = false }
+        guard tier == .medium else { return }
+        // The medium tier draws from its own stream (`softRandom`).
+        swap(&random, &softRandom)
+        defer { swap(&random, &softRandom) }
+        if moment.sectionStart, !blocked, !views.isEmpty || tween == nil, random.next() < rate {
+            if views.isEmpty { startGentleTween(moment) } else { sectionJump = true }
+        } else if moment.downbeat, !moment.sectionStart, !cadence, random.next() < rate {
+            startRotation(views, moment: moment)
+        } else if tween == nil, views.isEmpty {
+            let share = SongCues.share(dt, Self.cuttingSeconds)
+            cutDistance += (1 - cutDistance) * share
+            frame.elevation -= frame.elevation * share
+        }
+        if sectionJump, due {
+            sectionJump = false
+            cut(to: views, moment: moment, jumpCut: false, turning: 0)
+            tween = nil
+        }
+    }
+
+    /// A rotation (`ShotMove.Kind.rotation`): an eased turn over its beats that arrives on a
+    /// beat, to a view of the shape showing, or with none a turn of the gentle tween's size.
+    mutating func startRotation(_ views: [ShapeView], moment: Moment) {
+        let seconds = ShotMove.row(.rotation).beats * timing.beatSeconds
+        let least = Self.tweenSeconds.lowerBound
+        if views.isEmpty {
+            let turn = (0.35 + 0.5 * random.next()) * .pi * (random.next() < 0.5 ? 1 : -1)
+            startTween(
+                turn: turn, toElevation: (random.next() * 2 - 1) * Self.gentleElevation,
+                toDistance: 0.85 + 0.3 * random.next(), seconds: seconds, least: least)
+            return
+        }
+        let drawn = drawShot(views, moment: moment, jumpCut: false, turning: 0)
+        let (angle, elevation) = Self.angles(drawn, axis: moment.axis)
+        startTween(
+            turn: Self.wrapAngle(angle - frame.angle), toElevation: elevation,
+            toDistance: drawn.distance, seconds: seconds, least: least)
+        shot = drawn
+    }
+
+    /// Calm music's path: started from the frame shown and the speed it moves at, then
+    /// followed; outside calm the roll eases back to level.
+    mutating func followPath(_ tier: CameraTier, moment: Moment, dt: Float) {
+        guard tier == .calm else {
+            frame.roll -= frame.roll * SongCues.share(dt, Self.cuttingSeconds)
+            return
+        }
+        let drawing = CalmPath.Drawing(
+            calm: moment.calm, turnCeiling: moment.turnCeiling, rollCeiling: moment.rollCeiling,
+            whole: moment.formation.shapeKind.organicWhole)
+        if path == nil {
+            let speeds = tween?.velocity ?? .zero
+            paths += 1
+            path = CalmPath(
+                seed: seed ^ paths &* 0x2C1B_3C6D,
+                from: CalmPath.Point(frame.angle, frame.elevation, cutDistance, frame.roll),
+                velocity: CalmPath.Point(speeds.x, speeds.y, speeds.z, 0), drawing: drawing)
+            tween = nil
+        }
+        guard var running = path else { return }
+        let (point, velocity) = running.step(dt: dt, drawing)
+        path = running
+        pathVelocity = velocity
+        frame.angle = Self.wrapAngle(point.x)
+        (frame.elevation, cutDistance, frame.roll) = (point.y, point.z, point.w)
+    }
+
+    /// Ends the calm path, if it runs, on an eased move that starts at the path's speed and
+    /// comes to rest over `pathSettleSeconds` (rule 4).
+    mutating func leavePath() {
+        guard path != nil else { return }
+        path = nil
+        let seconds = Self.pathSettleSeconds
+        let v = pathVelocity
+        startTween(
+            turn: 0.5 * v.x * seconds, toElevation: frame.elevation + 0.5 * v.y * seconds,
+            toDistance: cutDistance + 0.5 * v.z * seconds, seconds: seconds, least: seconds,
+            speeds: SIMD3(v.x, v.y, v.z))
+    }
+}
+
+extension ShotMove {
+    /// The move's length in beats, 0 for one measured in seconds.
+    var beats: Float {
+        if case .beats(let beats) = length { return beats }
+        return 0
+    }
+}

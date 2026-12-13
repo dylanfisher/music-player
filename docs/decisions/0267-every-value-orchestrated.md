@@ -86,6 +86,7 @@ Rather than adding per-parameter ad-hoc fields and smoothing timers in `Director
 | `hueDriftSeconds`, `heatColor`, `trailCooling`, `depthHue`, `densityRamp`, `keyColor`, `timbreColor`, `elementColor` | Color | Fixed user color-mix depth & drift clock | Panel preference | Static | User aesthetic preference scales |
 | `orbitSpeed`, `cameraDistance`, `fieldOfView` | Camera | `Director` + `Ambience` + `LookShape` + `CameraCuts` + `IdleSleep` | Full range | Wanderer + cut/ease | — |
 | `cameraTurnCeiling` | Camera | `ParameterOrchestrator`, read by `CameraCuts` through the director (the comfort ceiling on the camera's turn over a bar, ADR 0316) | `0.2...6` rad/s, default `2.5`; calm `0.5–0.8×`, hard `1–1.2×`, drop `+0.1` | `160 s` wander | — |
+| `cameraRollCeiling` | Camera | `ParameterOrchestrator`, read by `CameraCuts`' calm path through the director (the ceiling on the camera's roll, ADR 0317) | `0...0.5` rad/s, default `0.06`; calm `0.6–1×`, hard `1–1.2×` | `170 s` wander | — |
 | `knee`, `whiteCeiling` | Scene | Fixed tone-curve & HDR highlight ceiling | `0.691`, `0.10` | Static | Display HDR headroom safety & white ceiling |
 | `denseLight` | Scene | Read through the director's values (no driver yet); the dense cores' tone (ADR 0285) | `1` | Static | Display tone calibration |
 

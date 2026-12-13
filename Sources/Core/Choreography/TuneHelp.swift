@@ -277,6 +277,10 @@ extension Tune {
             "The fastest the camera turns on average over a bar, in radians a second: an eased "
                 + "move that would turn faster takes longer. Cuts aren't turns and don't count. "
                 + "The director lowers it on calm music and raises it a little on hard music."
+        case .cameraRollCeiling:
+            "The fastest calm music's camera rolls about its line of sight, in radians a "
+                + "second, as its slow path tilts the picture a few degrees either way. 0 keeps "
+                + "the picture level. The director lowers it on the calmest music."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

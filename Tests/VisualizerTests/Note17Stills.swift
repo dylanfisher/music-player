@@ -88,16 +88,32 @@ struct Note17Stills {
     /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
     /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
     /// build and the cuts from 30 s; on the calm one a drift, the torus showing. Each frame a cut fires prints its time (`CAMERA CUT`).
-    static let camera = [
+    static let camera =
+        [
+            Shot(
+                name: "camera-hard", formation: .helix, track: hard,
+                seconds: [40, 44, 48, 52, 53, 53.5, 54, 54.5] + (56...66).map(Double.init)),
+            Shot(
+                name: "camera-cuts", formation: .helix, track: harder,
+                seconds: [14, 22, 29, 30.5, 31, 31.5, 32, 32.5, 33, 34, 36, 38, 40]),
+            Shot(
+                name: "camera-calm", formation: .torus, track: calm,
+                seconds: [20, 25, 30, 35, 40, 45, 50, 55, 60]),
+        ] + tiers
+
+    /// The camera's tiers (99v2d, ADR 0317) and its push across a build (ADR 0318): the calm
+    /// path on the calm track, a medium track's rotations, and the build before a drop on the
+    /// hard track, the torus or the helix showing.
+    static let tiers = [
         Shot(
-            name: "camera-hard", formation: .helix, track: hard,
-            seconds: [40, 44, 48, 52, 53, 53.5, 54, 54.5] + (56...66).map(Double.init)),
+            name: "tier-calm", formation: .torus, track: ambient,
+            seconds: stride(from: 30.0, through: 70, by: 5).map { $0 }),
         Shot(
-            name: "camera-cuts", formation: .helix, track: harder,
-            seconds: [14, 22, 29, 30.5, 31, 31.5, 32, 32.5, 33, 34, 36, 38, 40]),
+            name: "tier-medium", formation: .torus, track: calm,
+            seconds: stride(from: 20.0, through: 60, by: 1).map { $0 }),
         Shot(
-            name: "camera-calm", formation: .torus, track: calm,
-            seconds: [20, 25, 30, 35, 40, 45, 50, 55, 60]),
+            name: "push-build", formation: .helix, track: hard,
+            seconds: stride(from: 176.0, through: 196, by: 1).map { $0 }),
     ]
 
     /// The shapes drawn by their proportions (ADR 0302 to 0304) on each track.
@@ -195,6 +211,9 @@ struct Note17Stills {
         render.renderer.formEased.heldStructure = structure
         let frames = Dictionary(
             uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })
+        // The camera's tier as it changes (ADR 0317), printed as `CAMERA TIER`.
+        var tier: CameraTier?
+        var tweening = false
         _ = try render.run(
             features: CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps),
             framesPerSecond: Self.fps, last: frames.keys.max()!,
@@ -218,6 +237,23 @@ struct Note17Stills {
                 }
             },
             onStep: { frame, _ in
+                let director = render.renderer.director
+                if director.cuts.tier != tier {
+                    tier = director.cuts.tier
+                    print(
+                        String(
+                            format: "CAMERA TIER %@ %.3f s %@ hardness %.3f calm %.3f", shot.name,
+                            Double(frame) / Self.fps, "\(tier.map { "\($0)" } ?? "none")",
+                            director.shown.hardness, director.shown.calm))
+                }
+                if director.cuts.isTweening != tweening {
+                    tweening = director.cuts.isTweening
+                    print(
+                        String(
+                            format: "CAMERA TWEEN %@ %.3f s %@ angle %.3f", shot.name,
+                            Double(frame) / Self.fps, tweening ? "starts" : "ends",
+                            director.cuts.frame.angle))
+                }
                 if render.renderer.director.cuts.frame.cut {
                     print(
                         String(format: "CAMERA CUT %@ %.3f s", shot.name, Double(frame) / Self.fps))
