@@ -804,6 +804,32 @@ Next:
      camera's moves.
 9. **99v-c, the drivers:** the riff, the melody's path, the sweep and the rest as rows in
    `LeadVoice`.
+   Built already: slice 1, the riff, the pattern and the surge run live on the beat clock
+   (f6a51a4c); slice 3, the riff, sweep, accents and surge as rows (742c9434, ADR 0271). The
+   accents and the surge (slice 5) came as rows with their values then, standing down with the
+   other leads around a burst (`leadsStandDown`). Unbuilt, in this order, one commit each:
+   1. **The synth layer reads the tracker** (slice 2): `ElementLayers` takes the melody's
+      confidence from `features.melody`, so a held chord no longer raises the synth layer, and
+      `Melody.standing` goes. Test: a drone in the chroma with no tracked melody leaves the layer
+      out, a tracked one brings it in.
+   2. **The riff's own value** (slice 4): `RiffSteps` holds the melody's key at each change of
+      the riff's figure (`RiffReading.changed`), first taken once the figure leads. The riff's
+      key for the shape, the orbs' height and its hue (`PitchMap`) read it, so what the riff
+      leads steps at its changes and stands still between (rule 13), where the melody's own
+      key moves with every note. No new tune: Lead voice scales it. Tests: the held key steps
+      only at a change; the riff's shape value holds still over a figure whose notes span an
+      octave; a wiring test that the stepped key reaches the form's lean in `Direction`.
+   3. **Why the sweep and the surge never lead**: their columns in the trackers' corpus run
+      (`VISUALIZER_TRACKERS`), read only, on the tracks the notes name (TMA3, Harry Hunt,
+      Göttsching, Josh Wink). A cap or a scale in the driver is fixed; a cause in the
+      analysis is reported with its figures and left.
+   4. **The melody's path** (slice 6): a force in the steer pass that a few percent of the
+      particles gather toward, round a point the place's lead's key gives on `PitchMap`'s
+      diagonal inside the flock, with a wide, noisy core and no line (organic, not drawn).
+      Its weight is a Melody path tune (0 by default until its stills are judged) times the
+      place's pull. One uniform lane at the struct's end. Tests: at 0 the picture exact; the
+      path's particles gather nearer the point than the rest; the weight reaches the
+      uniforms through every stage that can override it.
 10. **The pulse, the drums and the build made to read:** a renderer question, since those levers
    show nothing on a still. Research:
    `/Users/dylanfisher/projects/music-player/.build/orchestrator/research/item10-pulse-drums-build.md`.
