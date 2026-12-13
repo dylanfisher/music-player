@@ -1,7 +1,7 @@
 # 0301. Music Understanding's beats stored where they are on the beat
 
 - **Date:** 2026-12-13
-- **Status:** accepted for the stored spans; the director's use of them not built
+- **Status:** accepted; the thresholds not yet measured on the corpus
 - **Amends:** ADR 0279 (its amendment "Music Understanding's beats as a candidate grid, measured
   and not stored"), ADR 0249 (the stored map)
 
@@ -41,10 +41,15 @@ discarded and made again on its next play, the layers read again with it (pre-re
 shape, no migration). The corpus's feature cache keys on the source hash, so its maps are made
 again on the next corpus run too.
 
-**Not done here:** the director taking a span as its grid where the map has none, with its own
-clock between spans. It needs `SongPlan.beat(at:)` to pick a span and the handover of ADR 0299
-into and out of each span. The thresholds of the phase check are set from first principles, not
-measured: the corpus run that measures them is the orchestrator's (the report names it).
+**The director follows a span where the map has no grid.** `SongPlan.grid(at:)` is the map's
+grid, else the span playing then, from half a beat before its first beat to half a beat after its
+last, its count going on from the spans before it; between spans the clock counts on its own.
+Into a span the clock hands over (ADR 0299), and out of one it carries the phase and tempo on.
+Sections and events still snap to the map's own grid only.
+
+**Not measured:** the phase check's thresholds are set from first principles. The corpus tool's
+candidate table doesn't yet say which spans the check keeps; that column, then
+`./scripts/visualizer-corpus understanding` on `mbp2021`, is what measures them.
 
 ## Alternatives considered
 
@@ -58,7 +63,8 @@ measured: the corpus run that measures them is the orchestrator's (the report na
 ## Consequences
 
 - `SoundLayersTests.musicUnderstandingsBeatsAreKeptOnTheBeatOnly` and
-  `SongMapTests.theMapKeepsTheKicksAsLowPeaks` hold the check and the stored peaks.
+  `SongMapTests.theMapKeepsTheKicksAsLowPeaks` hold the check and the stored peaks, and
+  `SongPlanTests.aStoredSpanIsTheGridWhereTheMapHasNone` the director following a span.
 - The cost of `.rhythm` in the session is not measured; ADR 0279's 1.5 s a minute was all six
   analyses.
 - A map is about 3 kB larger for 10 minutes.
