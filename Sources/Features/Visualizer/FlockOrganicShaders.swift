@@ -286,7 +286,7 @@ enum FlockOrganicShaders {
         // A coiled helix strand's point at `t` along the axis and its slope (ADR 0335): the
         // strand at `start` plus the twist round an axis wound `G.y` turns along the length on
         // a coil of `G.x` shape radii, at `r` from it, looped `G.w` times round itself at
-        // `G.z` shape radii, each strand's loops at a phase of its own (`k`).
+        // `G.z` shape radii, each strand's loops at a phase of its own (`k`, 0 the first's).
         static float3 organicCoilAt(float t, float start, float r, float k, float twist,
                                     float R, float4 G, thread float3 &slope) {
             float angle = start + twist * t;
@@ -338,20 +338,24 @@ enum FlockOrganicShaders {
                     float angle = shapeTau * float(k) / S + base;
                     float r = 0.32 * R * (1.0 + 0.2 * sin(2.3 * float(k) + 0.7));
                     float thick = 0.5 + fract(0.618 * float(k) + 0.3);
+                    // A coiled strand's loops at a phase of its own; a new one starts with the
+                    // first's.
+                    float looped = float(k);
                     if (k == count - 1) {
                         r = mix(first, r, saturate(fraction));
                         thick = mix(firstGirth, thick, saturate(fraction));
+                        looped *= saturate(fraction);
                     }
                     float3 at = float3(x, r * cos(angle), r * sin(angle));
                     float3 slope = float3(1.0, -r * sin(angle) * twist, r * cos(angle) * twist);
                     if (coiled) {
                         float start = shapeTau * float(k) / S + P.x;
-                        at = organicCoilAt(x, start, r, float(k), twist, R, G, slope);
+                        at = organicCoilAt(x, start, r, looped, twist, R, G, slope);
                         // One Gauss-Newton step along the strand, at most 0.3 of a radius.
                         float t = x - clamp(dot(at - q, slope) / max(dot(slope, slope), 1e-6),
                                             -0.3 * R, 0.3 * R);
                         t = clamp(t, -1.1 * R, 1.1 * R);
-                        at = organicCoilAt(t, start, r, float(k), twist, R, G, slope);
+                        at = organicCoilAt(t, start, r, looped, twist, R, G, slope);
                     }
                     float d = distance(q, at);
                     if (d < best) {
