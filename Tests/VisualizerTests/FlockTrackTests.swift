@@ -24,7 +24,8 @@ import Testing
 /// (ADR 0252). The seed is the track's, as the app gives it, or `VISUALIZER_SEED`. The
 /// file is mapped first, as the app maps it, and the director plans from the map with the
 /// track's time as the played position (ADR 0249), from `VISUALIZER_MAP_AT` seconds in, or
-/// never with `VISUALIZER_MAP_AT=none`. `VISUALIZER_FPS` runs it at another frame rate. The
+/// never with `VISUALIZER_MAP_AT=none`. `VISUALIZER_FPS` runs it at another frame rate, and
+/// `VISUALIZER_UNTIL` stops it that many seconds in. The
 /// files are the owner's, read only; nothing derived from their audio but these measures is
 /// written.
 @Suite(
@@ -35,6 +36,7 @@ struct FlockTrackTests {
     static let fps = environment["VISUALIZER_FPS"].flatMap(Double.init) ?? 120
     static let stillParticles = environment["VISUALIZER_PARTICLES"].flatMap(Int.init) ?? 300_000
     static let drawsAll = environment["VISUALIZER_DRAW"] != nil
+    static let until = environment["VISUALIZER_UNTIL"].flatMap(Double.init)
     /// A still after a change of look waits this long, so the change has eased.
     static let stillDelay = 4.0
     /// When the map is handed over, nil for never.
@@ -125,6 +127,9 @@ struct FlockTrackTests {
         /// A rendered run's particle speeds every 2 s: the spread from the 10th to the 90th
         /// percentile over the median (ADR 0266).
         var speedSpreads: [Float] = []
+        /// Its median, 95th-percentile and top speeds over the director's top speed then
+        /// (ADR 0294).
+        var speedsOverTop: [SIMD3<Float>] = []
         /// The showings of shapes, with their seconds to form and formed (99u).
         var showings = TimelineRecorder(framesPerSecond: FlockTrackTests.fps)
         /// A rendered run's held particles' distance from their places, over the radius,
@@ -234,7 +239,7 @@ struct FlockTrackTests {
             let heard =
                 try standIn.map { time < standInSeconds ? $0(time) : nil }
                 ?? source?.features(through: time)
-            guard let live = heard else { break }
+            guard let live = heard, time <= until ?? time else { break }
             if let map = run.map, frame == Int((mapAt ?? 0) * fps) + 1 { director.useMap(map) }
             let features = shaping.features(
                 live: live, mode: .live, smoothingSeconds: base[.audioSmoothing], dt: 1 / fps)
@@ -255,6 +260,9 @@ struct FlockTrackTests {
                     run.speedSpreads.append(
                         (speeds[speeds.count * 9 / 10] - speeds[speeds.count / 10])
                             / max(median, 1e-5))
+                    run.speedsOverTop.append(
+                        SIMD3(median, speeds[speeds.count * 95 / 100], speeds.last ?? 0)
+                            / max(direction.topSpeed, 1e-5))
                 }
             } else {
                 direction = director.step(
@@ -520,6 +528,15 @@ struct FlockTrackTests {
                     "speed spread (p10 to p90 over the median, every 2 s): p10 %.2f p50 %.2f p90 %.2f\n",
                 spreads[spreads.count / 10], spreads[spreads.count / 2],
                 spreads[spreads.count * 9 / 10])
+        }
+        if !run.speedsOverTop.isEmpty {
+            let mid = { (part: (SIMD3<Float>) -> Float) -> Float in
+                let sorted = run.speedsOverTop.map(part).sorted()
+                return sorted[sorted.count / 2]
+            }
+            text += String(
+                format: "speeds over the top speed (the run's median, every 2 s): median %.2f"
+                    + " p95 %.2f max %.2f\n", mid(\.x), mid(\.y), mid(\.z))
         }
         let cuts = samples.filter(\.cut).map(\.time)
         text +=
