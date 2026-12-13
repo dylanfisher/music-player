@@ -617,6 +617,21 @@ Next:
        billow grows the lobes and spreads them. The drive and a kick move the entrainment and
        the girth. At the uniforms' zero the flow returns S1's.
      - ADR 0290; one wiring test; an exact-match test at the levers' zero; stills.
+   - **B2, the terrain stops looking like a drawing:** the 12 rings' stiff places made a
+     contour map wherever the sheet faced the camera. The owner: the pattern should be 3D and
+     come from forces the music drives, not repeat cymatics.
+     Implementation plan:
+     - One cheap still each of two force fields on the sheet, beside a still of cymatics:
+       standing waves a quarter of the spectrum each, particles gathering at their nodes; and
+       wells a band each that draw particles in and raise or sink the sheet.
+     - The chosen field takes a held particle's place off its ring to where it is on the
+       sheet, moved by the field, with the sheet's own height and the bend; light from the
+       field's slope.
+     - `TerrainBend` draws the pulls per showing (0.6 to 1, last); a Terrain Pulls lever
+       scales them into the spare `terrainWave.z`; at 0 the old picture bit for bit.
+     - ADR 0293; one wiring test; a draw test; stills oblique and along on both tracks, the
+       landscape and cymatics too.
+     Result: the wells (ADR 0293). The standing waves were cymatics again, curved strokes.
    - **C1 to C3, the lattice and the columns:** a drawn structure that keeps its pull on calm
      music with cross-element damping; off-axis views, a depth cue and two scales; the columns
      as pillars, off the square grid, so the two stop looking alike.
