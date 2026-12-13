@@ -18,7 +18,10 @@ import Testing
 /// comma-separated), `VISUALIZER_NOTE17_PARTICLES` sets the count (2 million by default) and
 /// `VISUALIZER_NOTE17_VIEW` holds every showing's view (`ShapeOrganic.View`'s case name), but
 /// a shot's own. The terrain-bend shots pin the terrain's bend (ADR 0289) at 0, a third, two
-/// thirds and nearly all of its range, from outside, and the last from inside. With
+/// thirds and nearly all of its range, from outside, and the last from inside.
+/// `VISUALIZER_NOTE17_STRUCTURES` (comma-separated, 0 to 1, or `drawn`) renders each shot once
+/// at each structure held for every showing of a lattice or columns (ADR 0291), and
+/// `sheet-<track>.png` puts those shots' frames together for each track. With
 /// `VISUALIZER_NOTE17_BEFORE` naming an earlier run's folder, `sheet.png` puts each of its
 /// frames beside this run's.
 @Suite(
@@ -30,6 +33,8 @@ struct Note17Stills {
     /// A calm track and a hard one from the note's lists.
     static let calm = "02-vapourspace-breathe"
     static let hard = "06-caspa-louder"
+    /// The director hears 02 as not calm; 03 is calm (ADR 0291).
+    static let ambient = "03-tma3-incandescent"
 
     /// A formation on a track and the seconds its frames are taken at.
     struct Shot {
@@ -72,13 +77,35 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ]
+        ] + structured
+
+    /// The lattice and the columns on each track (ADR 0291).
+    static let structured = [Formation.lattice, .columns].flatMap { formation in
+        [("calm", calm, [12.0, 40]), ("hard", hard, [12, 30]), ("ambient", ambient, [12, 40])]
+            .map { label, track, seconds in
+                Shot(
+                    name: "\(formation.rawValue)-\(label)", formation: formation, track: track,
+                    seconds: seconds)
+            }
+    }
+
+    /// The structures `VISUALIZER_NOTE17_STRUCTURES` holds, nil for the drawn one; the drawn
+    /// one alone without it.
+    static let structures: [Float?] =
+        environment["VISUALIZER_NOTE17_STRUCTURES"].map {
+            $0.split(separator: ",").map { Float(String($0)) }
+        } ?? [nil]
+
+    static func tag(_ structure: Float?) -> String {
+        structure.map { String(format: "-structure%.2f", $0) } ?? ""
+    }
 
     /// A shot's file at `seconds`, with the tenth where it isn't whole.
-    static func file(_ shot: Shot, _ seconds: Double) -> String {
-        seconds == seconds.rounded()
-            ? String(format: "%@-%02.0fs.png", shot.name, seconds)
-            : String(format: "%@-%04.1fs.png", shot.name, seconds)
+    static func file(_ shot: Shot, _ seconds: Double, structure: Float? = nil) -> String {
+        let name = shot.name + tag(structure)
+        return seconds == seconds.rounded()
+            ? String(format: "%@-%02.0fs.png", name, seconds)
+            : String(format: "%@-%04.1fs.png", name, seconds)
     }
 
     @Test func writeTheStills() throws {
@@ -96,35 +123,76 @@ struct Note17Stills {
             try #require(
                 ShapeOrganic.View.allCases.first { "\($0)" == name }, "no view \(name)")
         }
-        let manifest = try CorpusManifest.load()
-        let hash = try FeatureCache.sourceHash()
         for shot in Self.shots where wanted?.contains(shot.name) ?? true {
-            let track = try #require(try manifest.tracks([shot.track]).first)
-            let loaded = try CorpusRenderTests.load(track, hash: hash)
-            let render = try CorpusRender(
-                particles: particles, track: loaded.identity, seed: loaded.seed,
-                map: loaded.cache.map)
-            render.renderer.tuning[.formation] = Double(
-                Formation.allCases.firstIndex(of: shot.formation)!)
-            if let view = shot.view ?? view {
-                render.renderer.restingShapes.organic.heldView = view
+            for structure in Self.structures {
+                try write(shot, structure: structure, view: view, particles: particles, in: folder)
             }
-            render.renderer.restingShapes.organic.terrain.pinned = shot.pin
-            let frames = Dictionary(
-                uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })
-            _ = try render.run(
-                features: CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps),
-                framesPerSecond: Self.fps, last: frames.keys.max()!,
-                draws: { frames[$0] != nil }, holds: { frames[$0] != nil },
-                onHeld: { frame, _ in
-                    let seconds = try #require(frames[frame])
-                    try FlockClipTests.writePNG(
-                        try render.pixels(),
-                        to: folder.appendingPathComponent(Self.file(shot, seconds)))
-                })
-            print("NOTE17 \(shot.name) seed \(loaded.seed) particles \(particles)")
         }
         try writeSheet(in: folder)
+        for track in [Self.calm, Self.ambient, Self.hard] {
+            try writeStructureSheet(track, in: folder)
+        }
+    }
+
+    /// The frames of `shot` at a held `structure`, or the drawn one for nil.
+    func write(
+        _ shot: Shot, structure: Float?, view: ShapeOrganic.View?, particles: Int, in folder: URL
+    ) throws {
+        let manifest = try CorpusManifest.load()
+        let hash = try FeatureCache.sourceHash()
+        let track = try #require(try manifest.tracks([shot.track]).first)
+        let loaded = try CorpusRenderTests.load(track, hash: hash)
+        let render = try CorpusRender(
+            particles: particles, track: loaded.identity, seed: loaded.seed,
+            map: loaded.cache.map)
+        render.renderer.tuning[.formation] = Double(
+            Formation.allCases.firstIndex(of: shot.formation)!)
+        if let view = shot.view ?? view {
+            render.renderer.restingShapes.organic.heldView = view
+        }
+        render.renderer.restingShapes.organic.terrain.pinned = shot.pin
+        render.renderer.formEased.heldStructure = structure
+        let frames = Dictionary(
+            uniqueKeysWithValues: shot.seconds.map { (Int(($0 * Self.fps).rounded()), $0) })
+        _ = try render.run(
+            features: CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps),
+            framesPerSecond: Self.fps, last: frames.keys.max()!,
+            draws: { frames[$0] != nil }, holds: { frames[$0] != nil },
+            onHeld: { frame, _ in
+                let seconds = try #require(frames[frame])
+                try FlockClipTests.writePNG(
+                    try render.pixels(),
+                    to: folder.appendingPathComponent(
+                        Self.file(shot, seconds, structure: structure)))
+            })
+        print(
+            "NOTE17 \(shot.name)\(Self.tag(structure)) seed \(loaded.seed)"
+                + " particles \(particles) drawn structure"
+                + " \(render.renderer.director.looks.geometry.measures.structure)")
+    }
+
+    /// `sheet-<track>.png`: a row for each of the lattice's and the columns' shots on `track`
+    /// at each structure.
+    func writeStructureSheet(_ track: String, in folder: URL) throws {
+        var rows: [[DropStills.Still]] = []
+        for shot in Self.structured where shot.track == track {
+            for structure in Self.structures {
+                var row: [DropStills.Still] = []
+                for seconds in shot.seconds {
+                    let name = Self.file(shot, seconds, structure: structure)
+                    let label = String(
+                        format: "%@%@ %g s", shot.name, Self.tag(structure), seconds)
+                    if let image = try Self.read(folder.appendingPathComponent(name)) {
+                        row.append(DropStills.Still(label: label, image: image))
+                    }
+                }
+                if !row.isEmpty { rows.append(row) }
+            }
+        }
+        guard !rows.isEmpty else { return }
+        try StillImage.writePNG(
+            try DropStills().sheet(rows, title: "Note 17: the lattice and the columns on \(track)"),
+            to: folder.appendingPathComponent("sheet-\(track).png", isDirectory: false))
     }
 
     /// `sheet.png`: a row a shot, each frame of the earlier run beside this run's.
@@ -135,7 +203,7 @@ struct Note17Stills {
         var rows: [[DropStills.Still]] = []
         // The pinned bends share a row.
         var pinnedRow: Int?
-        for shot in Self.shots {
+        for shot in Self.shots where !Self.structured.contains(where: { $0.name == shot.name }) {
             var row: [DropStills.Still] = []
             for seconds in shot.seconds {
                 let name = Self.file(shot, seconds)
