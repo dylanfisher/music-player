@@ -9,11 +9,13 @@ import Testing
 
 /// Stills of Dense Light (ADR 0285), opt-in:
 /// `VISUALIZER_DENSE_STILLS=<folder> ./scripts/test --filter DenseLightStills`, and
-/// `VISUALIZER_DENSE_MOMENTS` to draw some of the moments (comma-separated names). Each moment
+/// `VISUALIZER_DENSE_MOMENTS` to draw some of the moments (comma-separated names) and
+/// `VISUALIZER_DENSE_CEILING` to set White Ceiling (1 holds the exposure at 1). Each moment
 /// as `OrganicStills` draws it, at 2 million particles and 1920 by 1080, with Dense Light at 0
 /// and at its default: the frame at headroom 1, the second tone at 3.2 on it and at 8 on the
 /// next. Each picture is divided by the flock's cap at its headroom, so the cap is white. Writes
-/// each full size, `stats.tsv` with the share of the frame within 5% of the cap, and
+/// each full size, `stats.tsv` with the share of the frame within 5% of the cap and the light
+/// ceiling's exposure (`LightCeiling.Frame.picture`) at the frame, and
 /// `sheet.png` of every moment the folder holds, a row each.
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_DENSE_STILLS"] != nil),
@@ -59,7 +61,8 @@ struct DenseLightStills {
             }
         }
         let statsURL = folder.appendingPathComponent("stats.tsv")
-        let old = (try? String(contentsOf: statsURL, encoding: .utf8)) ?? "still\tnear cap\n"
+        let old =
+            (try? String(contentsOf: statsURL, encoding: .utf8)) ?? "still\tnear cap\texposure\n"
         try (old + stats.map { $0 + "\n" }.joined()).write(
             to: statsURL, atomically: true, encoding: .utf8)
         var rows: [[DropStills.Still]] = []
@@ -94,6 +97,7 @@ struct DenseLightStills {
         let index = Int((moment.seconds * OrganicStills.fps).rounded())
         var second: MTLTexture?
         var lines: [String] = []
+        var exposure: Float = 1
         func write(_ pixels: [Float], headroom: Float) throws {
             let cap = Self.cap(headroom)
             var shown = pixels
@@ -108,12 +112,18 @@ struct DenseLightStills {
                     shown, width: OrganicStills.width, height: OrganicStills.height),
                 to: folder.appendingPathComponent(name + ".png"))
             lines.append(
-                name + "\t" + String(format: "%.3f%%", 100 * Float(near) / Float(pixels.count / 4)))
+                name + "\t" + String(format: "%.3f%%", 100 * Float(near) / Float(pixels.count / 4))
+                    + "\t" + String(format: "%.3f", exposure))
         }
         try OrganicStills.render(
             moment.formation, music: moment.music, seed: moment.seed,
             until: Double(index + 1) / OrganicStills.fps, frames: [],
-            configure: { $0.tuning[.denseLight] = dense },
+            configure: {
+                $0.tuning[.denseLight] = dense
+                if let ceiling = ProcessInfo.processInfo.environment["VISUALIZER_DENSE_CEILING"] {
+                    $0.tuning[.whiteCeiling] = Double(ceiling)!
+                }
+            },
             frame: { _, _ in },
             drawn: { drawn, renderer, target in
                 if second == nil {
@@ -125,6 +135,7 @@ struct DenseLightStills {
                 case index - 1:
                     renderer.secondTone = (hdr, Self.headrooms[1])
                 case index:
+                    exposure = renderer.ceilingFrame.picture
                     try write(try renderer.pixels(of: target), headroom: Self.headrooms[0])
                     try write(try renderer.pixels(of: hdr), headroom: Self.headrooms[1])
                     renderer.secondTone = (hdr, Self.headrooms[2])

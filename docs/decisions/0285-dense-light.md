@@ -44,6 +44,12 @@ values into the `dense` uniform. In both tone passes, for a pixel whose light is
   plus a room: a spark, a line or a small hit keeps its peak. With the accents on, the hit's light
   is scaled with the flock's, each keeping its share, before each goes on its own curve.
 
+- The ceiling's near-white count and the focus figure's cells read each counted pixel's light as
+  Dense Light at 0 draws it: where Dense Light changed a counted pixel, the tone pass runs it
+  again without it, one pixel in sixteen at most. So Dense Light never moves the ceiling's
+  exposure or what the director reads, and everything under the knee is what it is at 0, to the
+  bit; only light over the knee is reshaped.
+
 At 0 the fragment takes no taps and the tone is the old one to the bit.
 
 The wash and a hit's ×4 are left alone: the gain keeps whatever hue the particles bring, and a
@@ -55,13 +61,17 @@ change there would move every formation's light, not only the dense ones.
   particles at 3456×2234, this Mac at load 4: the tone pass's mean, p95 and worst go from 0.91,
   1.08 and 1.74 ms to 1.03, 1.30 and 1.92 on hard music, and from 0.39, 0.49 and 1.11 to 0.48, 0.70
   and 1.64 on calm; the frame's mean 2.61 to 2.59 and 2.57 to 2.64, none over 8.33 ms.
-- Fewer pixels near white means the light ceiling brings the picture down less, so a frame whose
-  ceiling had acted is brighter overall (the sphere on hard music).
-- At first the gain set every dense area to the same level, one room over the knee, so a gradient
-  wider than about twice `denseReach` flattened: two dark vortices in a dense ribbon fog at
-  headroom 1 filled in. `denseRise` keeps the rise; at headroom 3.2 the vortices show, but at
-  headroom 1 the stills still show them mostly filled in, since the room there is 0.31 and half a
-  room a decade is a few hundredths of the screen. Likely the light ceiling adds to it: with fewer
-  pixels over its 0.9 near white, it brings the whole picture down less, lifting the vortices
-  over the knee too. Not settled.
-- Stills: `DenseLightStills`, opt-in with `VISUALIZER_DENSE_STILLS=<folder>`.
+- At first the counts read the light Dense Light drew. A dense body at 0.88 to 0.95 instead of 1
+  passed the ceiling's 0.9 near white less often, so the ceiling brought the picture down less:
+  on hard music at 12 s the ribbons' exposure was 0.98 against 0.56 at Dense Light 0, the
+  helix's 1.0 against 0.66, the sphere's 0.96 against 0.46. The whole picture came up, the two
+  dark vortices in the ribbons' dense fog at headroom 1 rose over the knee, and Dense Light
+  flattened them with the rest, and the sphere's and the helix's share within 5% of the cap
+  rose instead of falling. Counting the light without Dense Light holds the exposure equal,
+  and the vortices and the fog's gradient are back.
+- At first, too, the gain set every dense area to the same level, one room over the knee, so a
+  gradient wider than about twice `denseReach` flattened. `denseRise` keeps a denser area
+  above a thinner one.
+- Stills: `DenseLightStills`, opt-in with `VISUALIZER_DENSE_STILLS=<folder>`; its `stats.tsv`
+  gives the ceiling's exposure at each frame, and `VISUALIZER_DENSE_CEILING` sets White
+  Ceiling.

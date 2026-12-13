@@ -782,7 +782,11 @@ import Testing
     /// Dense Light reaches the tone pass from the panel (ADR 0285): a dense flock, several
     /// particles a pixel, drawn twice from one state, at Dense Light's default and at 0. At the
     /// default its densest pixels come down and none goes up; a pixel under the knee is as it
-    /// was, to the bit. Fails with the uniform left unset (`uniforms.dense` at zero).
+    /// was, to the bit. The counts the ceiling and the director read, near white and the focus
+    /// cells, are the same to the count, so over frames where the ceiling acts the exposure,
+    /// and with it every pixel under the knee, stays as at 0. Fails with the uniform left unset
+    /// (`uniforms.dense` at zero), or with the counts reading the light Dense Light drew
+    /// (`float3 counted = light;` and nothing after it).
     @Test func denseLightReachesTheTonePass() throws {
         let renderer = try FlockRenderer(
             device: FlockRenderer.systemDevice(), particleCount: 262_144)
@@ -794,18 +798,32 @@ import Testing
             renderer.encodeStep(features: FlockRendererTests.loud, dt: 1.0 / 60, on: steps)
         }
         steps.commit()
-        func frame(_ dense: Double) throws -> [Float] {
+        // The frame's pixels and the white count's counters, copied once the count is read.
+        func frame(_ dense: Double) throws -> (pixels: [Float], counts: [UInt32]) {
             renderer.tuning[.denseLight] = dense
             let commands = try #require(renderer.makeCommandBuffer())
             renderer.encodeFrame(
                 into: target, features: FlockRendererTests.loud, dt: 0, headroom: 1,
                 on: commands)
+            let read = DispatchSemaphore(value: 0)
+            let counts = Counts()
+            commands.addCompletedHandler { [whiteCount = renderer.whiteCount] _ in
+                let buffer = whiteCount.buffer.contents().bindMemory(
+                    to: UInt32.self, capacity: WhiteCount.counters)
+                counts.values = Array(
+                    UnsafeBufferPointer(start: buffer, count: WhiteCount.counters))
+                read.signal()
+            }
             commands.commit()
             commands.waitUntilCompleted()
-            return try renderer.pixels(of: target)
+            read.wait()
+            return (try renderer.pixels(of: target), counts.values)
         }
-        let off = try frame(0)
-        let on = try frame(Tune.denseLight.defaultValue)
+        let (off, offCounts) = try frame(0)
+        let (on, onCounts) = try frame(Tune.denseLight.defaultValue)
+        let slots = WhiteCount.slots
+        let whites = offCounts[slots..<2 * slots].reduce(0, +)
+        #expect(whites > 0 && offCounts == onCounts, "\(whites) near white at 0")
         let knee = FlockRenderer.knee(headroom: 1, share: Float(Tune.knee.defaultValue))
         var (lowered, raised, under, movedUnder) = (0, 0, 0, 0)
         for pixel in stride(from: 0, to: off.count, by: 4) {
@@ -820,6 +838,11 @@ import Testing
         }
         #expect(lowered > 50 && raised == 0, "\(lowered) lowered, \(raised) raised")
         #expect(under > 1000 && movedUnder == 0, "\(movedUnder) of \(under) under the knee moved")
+    }
+
+    /// The counters a command buffer's handler copied out.
+    final class Counts: @unchecked Sendable {
+        var values: [UInt32] = []
     }
 
     /// No pixel passes the headroom, with the panel's margin and with none, but by a float's

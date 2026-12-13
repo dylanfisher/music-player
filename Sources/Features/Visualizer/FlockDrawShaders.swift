@@ -406,6 +406,8 @@ extension FlockShaders {
             float3 light;
             float3 accent;
             bool accents;
+            // Whether Dense Light changed the light.
+            bool dense;
         };
 
         // In the accents' library, `sampled`, the scene's light, and the orbs' light mapped to
@@ -473,10 +475,12 @@ extension FlockShaders {
             }
             // A dense core brought toward the knee (ADR 0285), the accents with the flock's
             // light, each keeping its share.
+            bool densed = false;
             if (around > 0.0) {
                 float3 sum = accents ? light + accent : light;
                 float3 dense = denser(sum, around, knee, headroom, u.dense.x);
-                if (any(dense != sum)) {
+                densed = any(dense != sum);
+                if (densed) {
                     if (accents) {
                         float share = (accent.r + accent.g + accent.b) / (sum.r + sum.g + sum.b);
                         accent = dense * share;
@@ -488,7 +492,7 @@ extension FlockShaders {
                 }
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
-            TonedParts parts = {light, accent, accents};
+            TonedParts parts = {light, accent, accents, densed};
             return parts;
         }
 
@@ -511,6 +515,21 @@ extension FlockShaders {
             float brightest = max(sum.r, max(sum.g, sum.b));
             float lowest = max(max(parts.light.r, max(parts.light.g, parts.light.b)), u.tone.y);
             return brightest > lowest;
+        }
+
+        // `parts` run through the accents' curve where it has accents, with the hold of the
+        // area around `pixel` on `accentLight`, the hits' light, looked up only where the hold
+        // can change the pixel; the flock's light alone where it has none.
+        static float3 accentedLight(TonedParts parts, float accentLight, float2 pixel, float2 at,
+                                    texture2d<float, access::sample> scene,
+                                    texture2d<float, access::sample> tiled,
+                                    constant FlockUniforms &u) {
+            if (!parts.accents) return parts.light;
+            float held = 0.0;
+            if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
+                held = accentHeld(accentLight, pixel, at, scene, tiled, u);
+            }
+            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
         }
 
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
@@ -651,16 +670,7 @@ extension FlockShaders {
             // As the scene's light, brought down by the ceiling and the dark trails.
             float scaled = accentLight * (u.ceiling.y * (1.0 - min(trailed.w, 1.0)));
             TonedParts parts = tonedParts(sampled, scaled, orbLight, around, u);
-            float3 light = parts.light;
-            if (parts.accents) {
-                // Where accent light lies, how far the area around it holds it to the flock's
-                // curve, looked up only where the hold can change the pixel.
-                float held = 0.0;
-                if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
-                    held = accentHeld(accentLight, pixel, at, scene, tiled, u);
-                }
-                light = accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
-            }
+            float3 light = accentedLight(parts, accentLight, pixel, at, scene, tiled, u);
         #else
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
@@ -688,9 +698,14 @@ extension FlockShaders {
                 light = mix(light, ramp * kept, 0.4 * u.tint.z * t);
                 brightest = max(light.r, max(light.g, light.b));
             }
-            // A dense core brought toward the knee (ADR 0285).
+            // A dense core brought toward the knee (ADR 0285), the light before it kept for the
+            // counts.
+            float3 plain = light;
+            float plainBrightest = brightest;
+            bool densed = false;
             if (around > 0.0) {
                 light = denser(light, around, knee, headroom, u.dense.x);
+                densed = any(light != plain);
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
@@ -700,9 +715,25 @@ extension FlockShaders {
             // focusCopies counters, for the focus figure.
             uint2 place = uint2(in.position.xy);
             if (u.ceiling.z > 0.5 && place.x % whiteStride == 0u && place.y % whiteStride == 0u) {
+                // Both count the light as Dense Light at 0 draws it, so that it never moves the
+                // ceiling's exposure or the director's focus (ADR 0285).
+                float3 counted = light;
+        #if \(accentMacro)
+                if (parts.dense) {
+                    counted = accentedLight(tonedParts(sampled, scaled, orbLight, 0.0, u),
+                                            accentLight, pixel, at, scene, tiled, u);
+                }
+        #else
+                if (densed) {
+                    counted = plain;
+                    if (plainBrightest > knee) {
+                        counted *= rolledOff(plainBrightest, knee, headroom) / plainBrightest;
+                    }
+                }
+        #endif
                 uint slot = (place.x / whiteStride + place.y / whiteStride) % whiteSlots;
                 atomic_fetch_add_explicit(&whites[slot], 1u, memory_order_relaxed);
-                if (max(light.r, max(light.g, light.b)) >= nearWhite) {
+                if (max(counted.r, max(counted.g, counted.b)) >= nearWhite) {
                     atomic_fetch_add_explicit(&whites[whiteSlots + slot], 1u,
                                               memory_order_relaxed);
                 }
@@ -716,7 +747,7 @@ extension FlockShaders {
                     float2 target = max(u.view.xy / u.tone.z, 1.0);
                     uint2 cell = min(uint2(float2(place) * float2(focusCells) / target),
                                      focusCells - 1u);
-                    float luma = dot(clamp(light, 0.0, 1.0), focusLuminance);
+                    float luma = dot(clamp(counted, 0.0, 1.0), focusLuminance);
                     uint copy = (cell.y * focusCells.x + cell.x) * focusCopies
                         + (place.x / focusStride + place.y / focusStride) % focusCopies;
                     atomic_fetch_add_explicit(&whites[3u * whiteSlots + copy],
