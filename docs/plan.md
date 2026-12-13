@@ -568,6 +568,21 @@ Next:
    - **S1, the jet and the terrains take the helix's frame:** the close camera, the size and
      place off centre, the coherent steering and the organic light that `ShapeKind.organicField`
      gives the helix. They may leave the frame, as the helix does.
+     Implementation plan:
+     - `ShapeKind.organicFramed` beside `organicField` (the field forms, the fountain and the
+       terrains) and `ShapeMix.organicFramedWeight`; `ShapeOrganic.draw` and `advance` and
+       `FlockOrganicMotion.share` read it, so the camera's radii and follow, the size, the
+       stand and the coherent steering reach the jet and the terrains. `organicField` stays the
+       shader's field path; no new kernel.
+     - The fountain and the terrains get the `.object` character, with view odds of their
+       own: the terrain never along its axis, the jet now and then end-on.
+     - The stand (`organicF`) moves the terrains' places, their free flock's stream and the
+       jet's core. `CameraFraming.jets` keeps its tilt and loses its pull-back.
+     - The light's two traps: the terrains' held particles take the treatment's cover, and the
+       jet's dark baseline rises to 1 as the treatment comes in, so `organicLight` alone dims
+       the free flock.
+     - `theFountainJetStaysInFrame` becomes the field forms' framing; one wiring test for the
+       jet and the wave terrain; `Note17Stills` on corpus tracks; ADR 0287.
    - **B1, the terrain bends:** a continuous bend up to a nearly closed tube, a saddle or bowl
      term, a twist; the free flock follows the surface.
    - **A1, the jet's body:** the whole flock entrained, girth and turbulence, kink and bend,
