@@ -83,7 +83,22 @@ struct Note17Stills {
             Shot(
                 name: "terrain-tube-inside", formation: .waveTerrain, track: calm, seconds: [12],
                 pin: bent(1.65 * .pi), view: .inside)
-        ] + structured + older + proportioned
+        ] + structured + older + proportioned + camera
+
+    /// The camera's moments (99v2b, ADR 0316): on the hard track a push across the build, a
+    /// snare fill and the drop at 55 s, the helix showing; on the harder one, which cuts, the
+    /// build and the cuts from 30 s; on the calm one a drift, the torus showing. Each frame a cut fires prints its time (`CAMERA CUT`).
+    static let camera = [
+        Shot(
+            name: "camera-hard", formation: .helix, track: hard,
+            seconds: [40, 44, 48, 52, 53, 53.5, 54, 54.5] + (56...66).map(Double.init)),
+        Shot(
+            name: "camera-cuts", formation: .helix, track: harder,
+            seconds: [14, 22, 29, 30.5, 31, 31.5, 32, 32.5, 33, 34, 36, 38, 40]),
+        Shot(
+            name: "camera-calm", formation: .torus, track: calm,
+            seconds: [20, 25, 30, 35, 40, 45, 50, 55, 60]),
+    ]
 
     /// The shapes drawn by their proportions (ADR 0302 to 0304) on each track.
     static let proportioned = [
@@ -200,6 +215,12 @@ struct Note17Stills {
                     print(
                         "NOTE17 FRAME \(shot.name) \(seconds) s view"
                             + " \(render.renderer.director.shapes.organic.view) \(seen)")
+                }
+            },
+            onStep: { frame, _ in
+                if render.renderer.director.cuts.frame.cut {
+                    print(
+                        String(format: "CAMERA CUT %@ %.3f s", shot.name, Double(frame) / Self.fps))
                 }
             })
         print(

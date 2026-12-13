@@ -286,4 +286,103 @@ import Testing
         #expect(abs(after.last!.elevation) < 1e-4, "elevation held at \(after.last!.elevation)")
         #expect(Self.largestStep(after) < 0.25, "a frame snapped \(Self.largestStep(after)) rad")
     }
+
+    /// Inside a sequence a jump fires in the frame that contains the beat the clock expects,
+    /// a frame before the beat is heard, and the beat heard doesn't fire it again. Mutation:
+    /// the sequence steps on `beatBegan`, fails.
+    @Test func aSequencesJumpsFireOnTheBeatExpected() {
+        var cuts = CameraCuts(seed: 4)
+        var cutFrames: [Int] = []
+        for beat in 0..<64 {
+            for frameIndex in 0..<30 {
+                let heard = frameIndex == 0
+                let due = frameIndex == 29
+                let frame = cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        beatBegan: heard, barLine: heard && beat % 4 == 0,
+                        downbeat: heard && beat % 16 == 0, sectionStart: heard && beat % 16 == 0,
+                        hardness: 0.9, calm: 0.1, beatDue: due, barDue: due && beat % 4 == 3),
+                    rate: 1)
+                if frame.cut { cutFrames.append(frameIndex) }
+            }
+        }
+        // A sequence's first jump comes on the downbeat heard; the rest on the beat expected.
+        #expect(cutFrames.filter { $0 == 29 }.count > 4, "\(cutFrames)")
+        #expect(cutFrames.allSatisfy { $0 == 29 || $0 == 0 })
+        #expect(cutFrames.filter { $0 == 0 }.count < cutFrames.count / 2, "\(cutFrames)")
+    }
+
+    /// The elevation's speed a frame, through each frame of `frames`.
+    private static func elevationSteps(_ frames: [CameraCuts.Frame]) -> [Float] {
+        zip(frames, frames.dropFirst()).map { $1.elevation - $0.elevation }
+    }
+
+    /// A view change cut in on another starts at the speed the other left (rule 4): a new
+    /// track's return to the front view, then at once a section's tween, moves on without a
+    /// jolt. Mutation: `startTween` passes `speeds: .zero`, fails.
+    @Test func aTweenCarriesTheSpeedOfTheOneItCutsIn() throws {
+        var cuts = CameraCuts(seed: 1)
+        var frames: [CameraCuts.Frame] = []
+        var beat = 0
+        func step(began: Bool, downbeat: Bool, rate: Float = 1) {
+            frames.append(
+                cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        beatBegan: began, barLine: began && beat % 4 == 0, downbeat: downbeat,
+                        sectionStart: downbeat, hardness: 0.9, calm: 0.1),
+                    rate: rate))
+        }
+        while beat < 512, cuts.activeSequence == nil || abs(frames.last!.elevation) < 0.3 {
+            for frameIndex in 0..<30 {
+                step(began: frameIndex == 0, downbeat: frameIndex == 0 && beat % 16 == 0)
+            }
+            beat += 1
+        }
+        try #require(abs(frames.last!.elevation) >= 0.3)
+        cuts.reseed(2)
+        for _ in 0..<8 { step(began: false, downbeat: false) }
+        // A section starts that draws no sequence: a gentle tween cuts in on the return.
+        step(began: true, downbeat: true, rate: 1e-6)
+        try #require(cuts.isTweening)
+        let steps = Self.elevationSteps(Array(frames.suffix(4)))
+        let (before, after) = (steps[1], steps[2])
+        #expect(abs(before) > 0.01, "the return wasn't moving: \(before)")
+        #expect(abs(after - before) < 0.25 * abs(before), "\(before) then \(after)")
+    }
+
+    /// A view change turns at most the comfort ceiling over its busiest bar, and with the
+    /// clock's beat expected it arrives on a beat. Mutations: `startTween` drops the
+    /// ceiling's least length, fails the first; it drops `ShotMove.arriving`, the second.
+    @Test func aTweenKeepsUnderTheCeilingAndArrivesOnABeat() {
+        let dt: Float = 1 / 60
+        let (beat, ceiling, timeToBeat): (Float, Float, Float) = (0.5, 0.4, 0.2)
+        for seed in UInt32(1)...6 {
+            var cuts = CameraCuts(seed: seed)
+            var frames: [CameraCuts.Frame] = []
+            var moving = 0
+            for index in 0..<(60 * 20) {
+                let frame = cuts.step(
+                    dt: dt,
+                    moment: CameraCuts.Moment(
+                        beatBegan: index == 0, downbeat: index == 0, sectionStart: index == 0,
+                        hardness: 0.3, calm: 0.3, timeToBeat: timeToBeat, beatSeconds: beat,
+                        turnCeiling: ceiling),
+                    rate: 1)
+                if cuts.isTweening { moving = index + 1 }
+                frames.append(frame)
+            }
+            let barFrames = Int(4 * beat / dt)
+            let busiest = (0..<(frames.count - barFrames)).map { start in
+                let (a, b) = (frames[start], frames[start + barFrames])
+                return hypot(CameraCuts.wrapAngle(b.angle - a.angle), b.elevation - a.elevation)
+            }.max()!
+            #expect(busiest <= ceiling * 4 * beat + 0.02, "seed \(seed): \(busiest) rad a bar")
+            let length = Float(moving) * dt
+            let off = (length - timeToBeat).truncatingRemainder(dividingBy: beat)
+            #expect(
+                min(off, beat - off) <= dt + 1e-4, "seed \(seed): arrived \(off) s off a beat")
+        }
+    }
 }

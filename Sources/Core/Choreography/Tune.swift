@@ -64,7 +64,7 @@ package enum Tune: String, CaseIterable {
     case heatColor, trailCooling, depthHue, densityRamp, keyColor, timbreColor, elementColor
     case leadVoice, melodyPath
     // The camera.
-    case orbitSpeed, cameraDistance, fieldOfView
+    case orbitSpeed, cameraDistance, fieldOfView, cameraTurnCeiling
     // The scene and the tone curve.
     case sceneMegapixels, knee, whiteCeiling, accentMargin, denseLight
 
@@ -500,6 +500,9 @@ package enum Tune: String, CaseIterable {
         case .melodyPath: Self.number("Melody path", .color, 0...1, 0)
 
         case .orbitSpeed: Self.number("Orbit speed", .camera, 0...0.5, 0.04, "rad/s")
+        // The camera's comfort ceiling: its turn over a bar (ADR 0316).
+        case .cameraTurnCeiling:
+            Self.number("Turn ceiling", .camera, 0.2...6, 2.5, "rad/s")
         case .cameraDistance: Self.number("Camera distance", .camera, 1.5...6, 1.5, "u")
         case .fieldOfView: Self.number("Field of view", .camera, 0.2...1.5, 1.221, "rad")
 

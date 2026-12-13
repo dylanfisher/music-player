@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 /// The camera's rhythmic jump sequences, eased view tweens and pushes (ADR 0250, ADR 0256),
 /// beside the drift. Hard music runs beat-locked jump sequences across 16-, 32-, or 64-beat
@@ -13,6 +14,10 @@ import Foundation
 /// After a sequence the camera rests for the cuts it made before it draws another, longer as
 /// the track has cut more, so a track whose sequences cut on every beat rests longer than one
 /// whose cut every bar, and one that has cut little rests less.
+/// While a shape shows, a jump lands on a shot of its views (`CameraShot`, 99v2b), and inside
+/// a sequence it fires in the frame that contains the beat the clock expects; a view change
+/// eases on a minimum-jerk curve that carries the speed of the one it cuts in on, arrives on
+/// a beat and turns no faster than the comfort ceiling over a bar.
 /// Values in, values out; seeded by the track.
 package struct CameraCuts {
     /// What the renderer takes each frame: added to the orbit's azimuth and elevation (radians),
@@ -52,6 +57,21 @@ package struct CameraCuts {
         /// The track's hardness and calm, as shown.
         package var hardness: Float = 0
         package var calm: Float = 0
+        /// The shown formation and its axis, whose views a jump lands on (rule 16).
+        var formation = Formation.director
+        var axis = SIMD3<Float>(0, 1, 0)
+        /// Whether the beat the clock expects falls in this frame, and whether it starts a
+        /// bar (`ShotMove.fires`); nil while the clock expects none, when the beat heard is
+        /// the one.
+        var beatDue: Bool?
+        var barDue: Bool?
+        /// The seconds to the beat the clock expects, and a beat's length, for a move that
+        /// arrives on a beat; nil while it expects none.
+        var timeToBeat: Float?
+        var beatSeconds: Float = 0.5
+        /// The comfort ceiling on the camera's turn over a bar, in radians a second (a
+        /// directed value, `Tune.cameraTurnCeiling`).
+        var turnCeiling = Float.infinity
     }
 
     /// The rhythmic beat pattern for a hard-music jump sequence.
@@ -81,6 +101,19 @@ package struct CameraCuts {
         var toDistance: Float
         var elapsed: Float = 0
         var duration: Float
+        /// The angle's, the elevation's and the distance's speeds a second it starts at, which
+        /// the move it cut in on left (rule 4).
+        var speeds = SIMD3<Float>.zero
+
+        /// The speeds a second it has `elapsed` into it.
+        var velocity: SIMD3<Float> {
+            let s = elapsed / max(duration, 1e-4)
+            let deltas = SIMD3(deltaAngle, toElevation - fromElevation, toDistance - fromDistance)
+            return SIMD3(
+                ShotMove.minimumJerkSlope(deltas.x, at: s, speed: speeds.x * duration),
+                ShotMove.minimumJerkSlope(deltas.y, at: s, speed: speeds.y * duration),
+                ShotMove.minimumJerkSlope(deltas.z, at: s, speed: speeds.z * duration)) / duration
+        }
     }
 
     /// A jump lands no sooner than this many beats after a burst.
@@ -114,6 +147,12 @@ package struct CameraCuts {
     /// Per-beat step range for `.nudgeAndFlip` on beats 1–3.
     static let nudgeAngleRange: ClosedRange<Float> = 0.14...0.26
     static let nudgeElevationRange: ClosedRange<Float> = 0.06...0.14
+    /// The least turn of a shot's flip on a nudge-and-flip's fourth beat, to the shape's other
+    /// side, where a view lets it.
+    static let flipTurn: Float = 1
+    /// The share of the rig's turn ceiling (`CameraRig.turnCeiling`) an eased move's fastest
+    /// point stays under, so the rig never holds a move back.
+    static let rigShare: Float = 0.9
 
     package private(set) var frame = Frame()
     /// The active rhythmic jump sequence, if one is running.
@@ -138,6 +177,13 @@ package struct CameraCuts {
     /// The track's cuts a second, eased over `densitySeconds`.
     private var density: Float = 0
     static let cuttingSeconds: Float = 10
+    /// The size of the last shot a jump landed on, and its view's distance.
+    private var shot = CameraShot(offAxis: .pi / 2, around: 0)
+    /// The beat the clock expects fired a sequence's jump a frame early, so the beat heard
+    /// next doesn't fire it again.
+    private var firedEarly = false
+    /// The last moment's clock and ceiling, for a return tween started between steps.
+    private var timing = Moment()
 
     init(seed: UInt32) {
         random = Self.random(seed)
@@ -155,6 +201,7 @@ package struct CameraCuts {
         endSequence()
         restBeats = 0
         density = 0
+        shot = CameraShot(offAxis: .pi / 2, around: 0)
     }
 
     /// Ends a running sequence, easing back to the front view: on a new track, and on a seek,
@@ -209,6 +256,13 @@ package struct CameraCuts {
             || moment.preparation >= Self.preparing
         let blocked = cadence || moment.holding
 
+        timing = moment
+        let late = moment.beatBegan && !firedEarly
+        let due = moment.beatDue.map { $0 || late } ?? moment.beatBegan
+        let barDue = moment.barDue.map { $0 || (late && moment.barLine) } ?? moment.barLine
+        if moment.beatBegan { firedEarly = false }
+        if moment.beatDue == true { firedEarly = true }
+
         if blocked || !isHard { endSequence() }
         if !isHard || cadence { waiting = false }
         if moment.beatBegan, restBeats > 0 { restBeats -= 1 }
@@ -216,7 +270,7 @@ package struct CameraCuts {
 
         if !isHard {
             if moment.sectionStart, !blocked, tween == nil, random.next() < rate {
-                startGentleTween(calm: moment.calm)
+                startGentleTween(moment)
             } else if tween == nil {
                 let share = SongCues.share(dt, Self.cuttingSeconds)
                 cutDistance += (1 - cutDistance) * share
@@ -230,25 +284,25 @@ package struct CameraCuts {
             }
         } else if !blocked {
             if waiting {
-                if moment.barLine {
+                if barDue {
                     waiting = false
-                    startSequence()
+                    startSequence(moment)
                 }
             } else if var sequence = activeSequence {
-                if moment.beatBegan {
+                if due {
                     sequence.beatIndex += 1
                     if sequence.beatIndex >= sequence.totalBeats {
                         finishSequence()
                     } else {
-                        applySequenceBeat(sequence)
+                        applySequenceBeat(sequence, moment: moment)
                         activeSequence = sequence
                     }
                 }
             } else if moment.downbeat {
                 if rested, random.next() < (moment.sectionStart ? rate : 0.5 * rate) {
-                    if moment.barLine { startSequence() } else { waiting = true }
+                    if moment.barLine { startSequence(moment) } else { waiting = true }
                 } else if moment.sectionStart {
-                    startGentleTween(calm: moment.calm)
+                    startGentleTween(moment)
                 }
             }
         }
@@ -266,9 +320,9 @@ package struct CameraCuts {
         return frame
     }
 
-    private mutating func startSequence() {
+    private mutating func startSequence(_ moment: Moment) {
         let sequence = makeSequence()
-        applySequenceBeat(sequence)
+        applySequenceBeat(sequence, moment: moment)
         activeSequence = sequence
         tween = nil
     }
@@ -291,8 +345,18 @@ package struct CameraCuts {
             sign: sign, nudgeAngle: nudgeAngle, nudgeElevation: nudgeElevation)
     }
 
-    private mutating func applySequenceBeat(_ sequence: Sequence) {
+    private mutating func applySequenceBeat(_ sequence: Sequence, moment: Moment) {
         let beatInBar = sequence.beatIndex % 4
+        let views = moment.formation.shotViews
+        if !views.isEmpty {
+            // A shape shows: the bar's first jump and the flip land on its views, the nudges
+            // between are jump cuts from there, which the pattern asks for.
+            guard sequence.pattern == .nudgeAndFlip || beatInBar == 0 else { return }
+            let nudge = sequence.pattern == .nudgeAndFlip && (1...2).contains(beatInBar)
+            let flip = sequence.pattern == .nudgeAndFlip && beatInBar == 3
+            cut(to: views, moment: moment, jumpCut: nudge, turning: flip ? Self.flipTurn : 0)
+            return
+        }
         switch sequence.pattern {
         case .nudgeAndFlip:
             frame.cut = true
@@ -324,7 +388,32 @@ package struct CameraCuts {
         }
     }
 
-    private mutating func startGentleTween(calm: Float) {
+    /// Jumps to a shot of `views` drawn after the one the camera shows: its way into the
+    /// frame's angles through `CameraShot.back(axis:)`, its size into the distance. A figure
+    /// read whole keeps its one distance (ADR 0302).
+    private mutating func cut(
+        to views: [ShapeView], moment: Moment, jumpCut: Bool, turning: Float
+    ) {
+        let whole = moment.formation.shapeKind.organicWhole
+        let shown = FlockCamera(azimuth: frame.angle, elevation: frame.elevation, distance: 1)
+        let from = CameraShot(way: shown.back, axis: moment.axis, size: shot.size)
+        (shot.offAxis, shot.around) = (from.offAxis, from.around)
+        let drawn = CameraShot.next(
+            after: shot,
+            views: whole ? views.map { ShapeView(offAxis: $0.offAxis, side: $0.side) } : views,
+            axis: moment.axis, random: &random, jumpCut: jumpCut,
+            sizes: whole ? [.full] : CameraShot.cutSizes, turning: turning)
+        let way = drawn.back(axis: moment.axis)
+        frame.angle = atan2(way.x, way.z)
+        frame.elevation = asin(min(max(way.y, -1), 1))
+        frame.cut = true
+        sinceCut = 0
+        cutDistance = drawn.distance
+        shot = drawn
+    }
+
+    private mutating func startGentleTween(_ moment: Moment) {
+        let calm = moment.calm
         let gate = TrackCharacter.smooth(calm, Ambience.calmRange)
         let duration =
             (Self.tweenSeconds.lowerBound
@@ -335,27 +424,59 @@ package struct CameraCuts {
             * (1 - (1 - Self.calmTurn) * gate)
         let targetElevation = (random.next() * 2 - 1) * Self.gentleElevation
         let targetDistance: Float = 0.85 + 0.3 * random.next()
-        tween = Tween(
-            fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
-            toElevation: targetElevation, fromDistance: cutDistance, toDistance: targetDistance,
-            duration: duration)
+        startTween(
+            turn: turn, toElevation: targetElevation, toDistance: targetDistance,
+            seconds: duration,
+            least: Self.tweenSeconds.lowerBound * (1 + (Self.calmTweenStretch - 1) * gate))
     }
 
     private mutating func startReturnTween() {
         let duration = (Self.tweenSeconds.lowerBound + Self.tweenSeconds.upperBound) * 0.5
+        startTween(
+            turn: 0, toElevation: 0, toDistance: 1, seconds: duration,
+            least: Self.tweenSeconds.lowerBound)
+    }
+
+    /// Starts an eased view change from the frame shown, at the speed the running one has
+    /// (rule 4), near `seconds` long and no shorter than `least` or than the ceilings let it
+    /// turn: its fastest point under the rig's, its busiest bar under the comfort ceiling.
+    /// With the clock's beat expected, it arrives on one.
+    private mutating func startTween(
+        turn: Float, toElevation: Float, toDistance: Float, seconds: Float, least: Float
+    ) {
+        let bar = Float(Director.barBeats) * timing.beatSeconds
+        let turning = (turn * turn + pow(toElevation - frame.elevation, 2)).squareRoot()
+        let shortest = max(
+            least,
+            ShotMove.leastSeconds(
+                turn: turning, fastest: Self.rigShare * CameraRig.turnCeiling,
+                ceiling: timing.turnCeiling, bar: bar))
+        var duration = max(seconds, shortest)
+        if let timeToBeat = timing.timeToBeat {
+            duration = ShotMove.arriving(
+                duration, least: shortest, timeToBeat: timeToBeat, beat: timing.beatSeconds)
+        }
         tween = Tween(
-            fromAngle: frame.angle, deltaAngle: 0, fromElevation: frame.elevation,
-            toElevation: 0, fromDistance: cutDistance, toDistance: 1, duration: duration)
+            fromAngle: frame.angle, deltaAngle: turn, fromElevation: frame.elevation,
+            toElevation: toElevation, fromDistance: cutDistance, toDistance: toDistance,
+            duration: duration, speeds: tween?.velocity ?? .zero)
     }
 
     private mutating func advanceTween(dt: Float) {
         guard var active = tween else { return }
         active.elapsed = min(active.elapsed + dt, active.duration)
-        let progress = active.elapsed / max(active.duration, 1e-4)
-        let eased = progress * progress * (3 - 2 * progress)
-        frame.angle = Self.wrapAngle(active.fromAngle + active.deltaAngle * eased)
-        frame.elevation = active.fromElevation + (active.toElevation - active.fromElevation) * eased
-        cutDistance = active.fromDistance + (active.toDistance - active.fromDistance) * eased
+        let s = active.elapsed / max(active.duration, 1e-4)
+        let length = active.duration
+        func moved(_ delta: Float, _ speed: Float) -> Float {
+            ShotMove.moved(delta, along: .minimumJerk, at: s, speed: speed * length)
+        }
+        frame.angle = Self.wrapAngle(
+            active.fromAngle + moved(active.deltaAngle, active.speeds.x))
+        frame.elevation =
+            active.fromElevation
+            + moved(active.toElevation - active.fromElevation, active.speeds.y)
+        cutDistance =
+            active.fromDistance + moved(active.toDistance - active.fromDistance, active.speeds.z)
         tween = active.elapsed >= active.duration ? nil : active
     }
 }

@@ -90,6 +90,8 @@ struct ParameterOrchestrator {
         // The soft speed limits (ADR 0294).
         var headroom: Float = 0
         var speedKnee: Float = 0
+        // The camera's comfort ceiling (ADR 0316).
+        var cameraTurnCeiling: Float = 0
 
         subscript(_ tune: Tune) -> Float {
             get {
@@ -166,6 +168,7 @@ struct ParameterOrchestrator {
                 case .mingleEdge: mingleEdge
                 case .headroom: headroom
                 case .speedKnee: speedKnee
+                case .cameraTurnCeiling: cameraTurnCeiling
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -243,6 +246,7 @@ struct ParameterOrchestrator {
                 case .mingleEdge: mingleEdge = newValue
                 case .headroom: headroom = newValue
                 case .speedKnee: speedKnee = newValue
+                case .cameraTurnCeiling: cameraTurnCeiling = newValue
                 default: preconditionFailure("\(tune) isn't orchestrated")
                 }
             }
@@ -634,6 +638,11 @@ struct ParameterOrchestrator {
         Spec(
             tune: .snareSpeedAllowance, calmFactor: 0.6...1,
             hardFactor: 0.85...1, breakLift: -0.2, wanderSeconds: 126),
+        // The camera's comfort ceiling over a bar (ADR 0316), last for the same reason: lower
+        // on calm music, whose camera drifts, a little higher on hard music and at a drop.
+        Spec(
+            tune: .cameraTurnCeiling, calmFactor: 0.5...0.8, hardFactor: 1...1.2, dropLift: 0.1,
+            wanderSeconds: 160),
     ]
 
     /// Maps each orchestrated `Tune` back to its orchestrated value in `values`.

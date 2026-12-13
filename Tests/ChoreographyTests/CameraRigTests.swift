@@ -210,6 +210,44 @@ import simd
     }
 }
 
+extension CameraRigTests {
+    /// While a shape shows, hard music's jumps land on its views, through the rig: at every
+    /// cut the camera's angle off the tilted formation's axis, after the framing's bias and
+    /// the floor, lies within the torus's views' (0.55 to 0.75 rad, from the nearer pole).
+    /// Mutation: `Formation.shotViews` returns none,
+    /// so the jumps turn as before, fails.
+    @Test func aShapesJumpsLandOnItsViews() {
+        let axis = simd_normalize(SIMD3<Float>(0.3, 1, 0.2))
+        var cuts = CameraCuts(seed: 3)
+        var rig = CameraRig()
+        var inputs = CameraRig.Inputs()
+        (inputs.dt, inputs.orbits, inputs.axis) = (1 / 60, false, axis)
+        inputs.shape.framing = Formation.torus.cameraFraming
+        let span = Formation.torus.views.map(\.offAxis)
+        var landed = 0
+        for beat in 0..<128 {
+            for frameIndex in 0..<30 {
+                let heard = frameIndex == 0
+                inputs.move = cuts.step(
+                    dt: 1 / 60,
+                    moment: CameraCuts.Moment(
+                        beatBegan: heard, barLine: heard && beat % 4 == 0,
+                        downbeat: heard && beat % 16 == 0, sectionStart: heard && beat % 16 == 0,
+                        hardness: 0.9, calm: 0.1, formation: .torus, axis: axis),
+                    rate: 1)
+                let pose = rig.step(inputs)
+                guard pose.cut else { continue }
+                landed += 1
+                let off = acos(min(abs(simd_dot(pose.camera.back, axis)), 1))
+                #expect(
+                    off >= span.min()! - 0.02 && off <= span.max()! + 0.02,
+                    "beat \(beat): \(off) rad off the axis")
+            }
+        }
+        #expect(landed > 16, "\(landed) cuts")
+    }
+}
+
 /// The rig driven by the director: one view, which nothing makes jump but a cut.
 extension DirectorTests {
     /// The rig's poses over 90 s of hard music with a track change at 30 s and a seek at 60 s,

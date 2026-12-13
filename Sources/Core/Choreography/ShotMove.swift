@@ -87,11 +87,59 @@ struct ShotMove: Equatable {
         }
     }
 
+    /// How fast a value moving `delta` on a minimum-jerk curve from `speed` goes, `s` of the
+    /// way through, in the same units as `moved`: what a move cut in on carries.
+    static func minimumJerkSlope(_ delta: Float, at s: Float, speed: Float) -> Float {
+        let s = min(max(s, 0), 1)
+        let rest = delta - speed
+        return speed + s * s
+            * (3 * (10 * rest + 4 * speed) + s
+                * (4 * (-15 * rest - 7 * speed) + s * 5 * (6 * rest + 3 * speed)))
+    }
+
+    /// A minimum-jerk move's fastest point over its mean speed, from rest: 15/8.
+    static let minimumJerkPeak: Float = 1.875
+
+    /// The shortest a minimum-jerk move from rest turning `turn` radians may take: its fastest
+    /// point stays under `fastest` radians a second, and the bar of `bar` seconds it turns most
+    /// in turns at most `ceiling` radians a second on average (the comfort ceiling, a directed
+    /// value).
+    static func leastSeconds(turn: Float, fastest: Float, ceiling: Float, bar: Float) -> Float {
+        let turn = abs(turn)
+        let peaked = minimumJerkPeak * turn / fastest
+        guard turn > ceiling * bar else { return peaked }
+        // Longer than a bar: the busiest bar is the middle one, the share `bar / length` of
+        // the move about its middle. Halve the way to the shortest length that keeps it under.
+        func busiest(_ seconds: Float) -> Float {
+            let half = 0.5 * bar / seconds
+            return turn
+                * (moved(1, along: .minimumJerk, at: 0.5 + half, speed: 0)
+                    - moved(1, along: .minimumJerk, at: 0.5 - half, speed: 0))
+        }
+        var (low, high) = (bar, minimumJerkPeak * turn / ceiling)
+        for _ in 0..<24 {
+            let middle = 0.5 * (low + high)
+            if busiest(middle) > ceiling * bar { low = middle } else { high = middle }
+        }
+        return max(high, peaked)
+    }
+
     /// Whether a jump due on a beat `timeToBeat` seconds ahead fires in a frame of `dt`: in the
     /// frame that contains the beat, so up to a frame early and never late. A picture ahead of
     /// its sound goes unnoticed to about 188 ms, behind it only to about 75 ms.
     static func fires(timeToBeat: Float, dt: Float) -> Bool {
         timeToBeat >= 0 && timeToBeat < dt
+    }
+
+    /// The length of an eased move starting now, near `seconds` and no shorter than `least`,
+    /// that arrives on a beat: the next is `timeToBeat` ahead, then one each `beat`.
+    static func arriving(
+        _ seconds: Float, least: Float, timeToBeat: Float, beat: Float
+    ) -> Float {
+        let beats = max(
+            ((seconds - timeToBeat) / beat).rounded(), ((least - timeToBeat) / beat).rounded(.up),
+            0)
+        return timeToBeat + beats * beat
     }
 
     /// The seconds before a beat that an eased move of `seconds` starts, so that it arrives on

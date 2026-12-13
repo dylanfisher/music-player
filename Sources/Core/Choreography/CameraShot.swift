@@ -49,11 +49,18 @@ struct CameraShot: Equatable {
 
     /// The unit way from the subject to the eye, about `axis`.
     func back(axis: SIMD3<Float>) -> SIMD3<Float> {
+        let (unit, side, third) = Self.basis(axis)
+        return cos(offAxis) * unit + sin(offAxis) * (cos(around) * side + sin(around) * third)
+    }
+
+    /// The formation's axis and the two ways across it that `around` turns between.
+    fileprivate static func basis(
+        _ axis: SIMD3<Float>
+    ) -> (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>) {
         let unit = FlockSpace.formationAxis(axis)
         let other: SIMD3<Float> = abs(unit.y) < 0.9 ? SIMD3(0, 1, 0) : SIMD3(1, 0, 0)
         let side = simd_normalize(simd_cross(unit, other))
-        let third = simd_cross(unit, side)
-        return cos(offAxis) * unit + sin(offAxis) * (cos(around) * side + sin(around) * third)
+        return (unit, side, simd_cross(unit, side))
     }
 
     /// The angle between two shots' ways, in radians.
@@ -67,12 +74,14 @@ struct CameraShot: Equatable {
     }
 
     /// The next shot after `last`, drawn from `random`: one of `views`, each from its side of
-    /// where the camera is or the opposite one, at a cut size, while a shape shows; a free way
-    /// otherwise. Only shots that read as a cut are drawn, unless `jumpCut` asks for a turn
-    /// under `leastTurn` at the same size and way off the axis.
+    /// where the camera is or the opposite one, at one of `sizes`, while a shape shows; a free
+    /// way otherwise. Only shots that read as a cut are drawn, and of those the ones that turn
+    /// by `turning` or more where some do, unless `jumpCut` asks for a turn under `leastTurn`
+    /// at the same size and way off the axis.
     static func next(
         after last: CameraShot, views: [ShapeView], axis: SIMD3<Float>,
-        random: inout SeededRandom, jumpCut: Bool = false
+        random: inout SeededRandom, jumpCut: Bool = false, sizes: [Size] = cutSizes,
+        turning: Float = 0
     ) -> CameraShot {
         if jumpCut {
             var shot = last
@@ -88,14 +97,14 @@ struct CameraShot: Equatable {
                 let offAxis =
                     range.lowerBound + (range.upperBound - range.lowerBound) * random.next()
                 let around = last.around + (random.next() * 2 - 1) * .pi
-                for size in cutSizes {
+                for size in sizes {
                     candidates.append(CameraShot(size: size, offAxis: offAxis, around: around))
                 }
             }
         } else {
             for view in views {
                 for flip: Float in [0, .pi] {
-                    for size in cutSizes {
+                    for size in sizes {
                         candidates.append(
                             CameraShot(
                                 size: size, offAxis: view.offAxis,
@@ -105,9 +114,50 @@ struct CameraShot: Equatable {
                 }
             }
         }
-        // A change of size always reads, so some candidate does.
-        let reading = candidates.filter { reads($0, after: last, axis: axis) }
+        // A change of size always reads, so some candidate does; with one size, a view's
+        // other side turns by twice its way off the axis.
+        var reading = candidates.filter { reads($0, after: last, axis: axis) }
+        let turned = reading.filter { turn(last, $0, axis: axis) >= turning }
+        if !turned.isEmpty { reading = turned }
         precondition(!reading.isEmpty, "no shot reads as a cut after \(last)")
         return reading[min(Int(random.next() * Float(reading.count)), reading.count - 1)]
+    }
+}
+
+extension CameraShot {
+    /// The shot whose way back is `way` about `axis`, at `size`: `back(axis:)` undone.
+    init(way: SIMD3<Float>, axis: SIMD3<Float>, size: Size) {
+        let (unit, side, third) = Self.basis(axis)
+        let way = simd_normalize(way)
+        self.init(
+            size: size, offAxis: acos(min(max(simd_dot(way, unit), -1), 1)),
+            around: atan2(simd_dot(way, third), simd_dot(way, side)))
+    }
+}
+
+extension Formation {
+    /// The views a cut's shot lands on (99v2b): the shape's own (rule 16); none for the jet
+    /// and the terrains, whose field form's camera stands where the shape reads (ADR 0287),
+    /// so their cuts turn as before, and none for the formations with no shape of their own.
+    var shotViews: [ShapeView] {
+        switch self {
+        case .fountain, .waveTerrain, .landscape: []
+        default: views
+        }
+    }
+}
+
+extension CameraCuts.Moment {
+    /// The moment with the beat `clock` expects: due in the frame of `dt` that contains it
+    /// (`ShotMove.fires`), and a bar's when it starts one; none while the clock isn't locked.
+    func expecting(_ clock: BeatClock, dt: Float) -> Self {
+        guard clock.isLocked else { return self }
+        var moment = self
+        let timeToBeat = (1 - clock.phase) * clock.beatSeconds
+        let due = ShotMove.fires(timeToBeat: timeToBeat, dt: dt)
+        moment.timeToBeat = timeToBeat
+        moment.beatDue = due
+        moment.barDue = due && (clock.beats + 1) % Director.barBeats == 0
+        return moment
     }
 }

@@ -273,6 +273,10 @@ extension Tune {
                 + "distance on a phrase's downbeat: the chance a section's start cuts, half that "
                 + "a phrase's. Between cuts it pushes in slowly; music that doesn't cut swings in "
                 + "and out. 0 holds the camera to the drift alone."
+        case .cameraTurnCeiling:
+            "The fastest the camera turns on average over a bar, in radians a second: an eased "
+                + "move that would turn faster takes longer. Cuts aren't turns and don't count. "
+                + "The director lowers it on calm music and raises it a little on hard music."
         case .melodyColor:
             "The most times an hour the melody palette comes in: black and white with the "
                 + "few saturated streaks in the hue of the note the melody holds, once the note "

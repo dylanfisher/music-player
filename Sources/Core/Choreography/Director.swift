@@ -943,8 +943,10 @@ package struct Director {
                 sectionStart: opens(planned.entered, fired: fired),
                 burst: direction.burst > 0 || direction.comet > 0,
                 beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-                holding: holdsLook, hardness: shown.hardness, calm: shown.calm),
-            rate: base.float(.cameraCuts))
+                holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
+                formation: looks.look.formation, axis: looks.geometry.axis,
+                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling
+            ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         stepTrackers(features)
