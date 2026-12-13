@@ -927,8 +927,10 @@ Next:
    drawn; `Sway.swift`, `u.sway`, `Ambience.Frame.sway` and its wanderer, `IdleSleep`'s
    sleeping sway, the Sway value, its help and its ADR 0267 row are gone, and ADR 0253's sway
    is marked superseded. With the director off a frame matches the old one exactly (every value
-   of a 960×540 frame at 200k). With it on, frames differ: the wanderers after the sway's now
-   take its draws, so a seed's orbit speed and elevation drift wander otherwise.
+   of a 960×540 frame at 200k). The sway's wanderer still takes its seeded draws and drops
+   them, so the orbit speed and elevation drift after it wander as before: given the sway's
+   draws, they had moved `theLitShareHoldsOnACalmSignal` (contrast 0.889 against an even 0.852;
+   0.922 against 0.855 with the draws kept).
    `FlockRendererTests.theFrameShownIsTheSceneInPlace` checks that, with the director on over
    calm music, every pixel lit in the scene is lit at the same pixel shown (the sway kept 95%).
    The draw, splat, raster and tone passes move no particle from where it is now; the camera

@@ -205,7 +205,10 @@ package struct Ambience {
     private static func wanderers(_ seed: UInt32) -> ([Float], [Float], [Float], [Float]) {
         var random = SeededRandom(seed: seed ^ 0xA5A5_5A5A)
         var made: ([Float], [Float], [Float], [Float]) = ([], [], [], [])
-        for _ in Wander.allCases {
+        for value in Wander.allCases {
+            // The sway's wanderer, removed (rule 17), stood here: its four draws are taken and
+            // dropped, so every wanderer after it keeps the values a seed gave it before.
+            if value == .orbitSpeed { for _ in 0..<4 { _ = random.next() } }
             let period =
                 shortestPeriod * pow(longestPeriod / shortestPeriod, random.next())
             made.0.append(2 * .pi / period)
