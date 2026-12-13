@@ -691,9 +691,13 @@ enum FlockShaders {
 
             // Cohesion where the flock is sparser than it settles at, separation where denser;
             // a particle held to a shape gives up its separation as the shape comes in, since
-            // a thin shape can't hold the density the flock settles at.
+            // a thin shape can't hold the density the flock settles at. A firm lattice or firm
+            // columns (ADR 0291) give up both by their firmness: held to a line, the flock's
+            // pull toward its density gathered it into beads.
             ShapeHold hold = shapeHold(p, v, identity, u);
-            float pull = crowding > 0.0 ? u.steer.y : u.flock.x * (1.0 - hold.bound * u.shapeLook.x);
+            float pull = (crowding > 0.0 ? u.steer.y
+                                         : u.flock.x * (1.0 - hold.bound * u.shapeLook.x))
+                * (1.0 - u.formFirm.w);
 
             float3 steered = u.steer.x * max(1.0 + u.order.y, 0.0) * (mean - w);
             if (u.order.x > 0.0) steered += jitterOf(identity, u);

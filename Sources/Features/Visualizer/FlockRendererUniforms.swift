@@ -378,7 +378,8 @@ extension FlockRenderer {
         uniforms.terrainWave.z = t.float(.terrainPulls) * organic.waves.z
         Self.encodeStructure(
             &uniforms, eased: formEased, measures: measures, shape: shape, ambience: ambience,
-            pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure))
+            pull: t.float(.formationPull), rings: rings, lever: t.float(.calmStructure),
+            hardness: direction == nil ? 0 : director.shown.hardness)
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)
@@ -492,24 +493,21 @@ extension FlockRenderer {
             + traces(look.palette) * look.paletteShare
     }
 
-    /// A calm lattice's and calm columns' structure (ADR 0291): their pull, with less of the
-    /// calm's give and stiffer, how firmly the steer kernel holds their lines, and the
-    /// unevenness eased by the look's share of them. Out of `makeUniforms`' frame.
+    /// The lattice's and the columns' structure (ADR 0291): their pull, stiffer and with less
+    /// of a calm frame's give, and how firmly the steer kernel holds their lines. Out of
+    /// `makeUniforms`' frame.
     @inline(never)
     static func encodeStructure(
         _ uniforms: inout FlockUniforms, eased: FormationMeasures.Eased,
         measures: FormationMeasures, shape: LookShape, ambience: Ambience.Frame, pull: Float,
-        rings: Float, lever: Float
+        rings: Float, lever: Float, hardness: Float
     ) {
-        let structure = eased.structure(measures, lever: lever)
-        let firmPull = pull * ambience.formationPull(structure: structure) * rings
+        let firm = eased.structure(measures, lever: lever, hardness: hardness)
+        let firmPull = pull * ambience.formationPull(firm: firm) * rings
         uniforms.form.y = shape.lattice * firmPull
         uniforms.form.w = shape.columns * firmPull
         uniforms.formFirm = eased.firmness(
-            measures, structure: structure, calm: ambience.calm, lattice: shape.lattice,
-            columns: shape.columns)
-        uniforms.formMeasures.y *= FormationMeasures.Eased.evened(
-            firm: uniforms.formFirm.x, share: shape.lattice + shape.columns)
+            measures, firm: firm, lattice: shape.lattice, columns: shape.columns)
     }
 
     /// What the formation's pull is multiplied by: 1 away from the clump line, falling to

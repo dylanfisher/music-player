@@ -261,8 +261,9 @@ struct FlockUniforms {
     /// count across the plate (y) are multiplied by, 1 for the old waves bit for bit; z how far
     /// the song's pulls take the terrains' particles off their rings (ADR 0293), 0 for none.
     var terrainWave = TerrainBend.restWaves
-    /// How firmly a calm lattice and calm columns hold (`FormationMeasures.Eased.firmness`,
-    /// ADR 0291): x the calm's gate times the showing's structure, y and z the drag across the
-    /// lattice's lines and across the columns, per second. All 0 leaves them as they were.
+    /// How firmly the lattice and the columns hold (`FormationMeasures.Eased.firmness`, ADR
+    /// 0291): x the showing's structure, y and z the drag across the lattice's lines and
+    /// across the columns, per second, w the share of the flock's density pull given up. All 0
+    /// leaves them as they were.
     var formFirm = SIMD4<Float>.zero
 }

@@ -21,8 +21,8 @@ package struct FormationMeasures: Equatable {
     /// The showing's own number, 0 to 1, which places its waves, its tilt and the side it is
     /// strongest on; 0 for a formation no showing drew, the panel's, which has none of them.
     package var seed: Float = 0
-    /// How firmly a calm lattice and calm columns keep their lines, 0 to 1 (ADR 0291): 0 the
-    /// loose haze they had, 1 crisp lines. The panel's formation has 0.
+    /// How firmly the lattice and the columns keep their lines, 0 to 1 (ADR 0291): 0 the loose
+    /// haze they had, 1 crisp lines. The panel's formation has 0.
     package var structure: Float = 0
     /// How fast motion across a line of the lattice or a column dies away by the structure,
     /// per second.
@@ -95,31 +95,33 @@ package struct FormationMeasures: Equatable {
                 measures.stiffness * (1 + 0.3 * level), measures.circulation * (1 + level))
         }
 
-        /// The showing's structure under the panel's `lever`.
-        package func structure(_ measures: FormationMeasures, lever: Float) -> Float {
-            (heldStructure ?? measures.structure) * lever
+        /// The showing's structure under the panel's `lever`, `hardGive` of it given back as
+        /// the track's shown `hardness` crosses the director's hard cuts.
+        package func structure(
+            _ measures: FormationMeasures, lever: Float, hardness: Float
+        ) -> Float {
+            let hard = TrackCharacter.smooth(hardness, LookDirector.hardCuts)
+            return (heldStructure ?? measures.structure) * lever * (1 - Self.hardGive * hard)
         }
+        /// The share of a showing's structure hard music gives back: whole, its lattice read
+        /// as a drawn grid and its flock fell out of order.
+        static let hardGive: Float = 0.5
 
-        /// For the shader (ADR 0291): x how firm the lattice and the columns are, the calm's
-        /// gate `calm` times `structure`; y and z the drag across the lattice's lines and
-        /// across the columns, per second, by it, the music's level and each one's weight in
-        /// the look. All 0 at a structure of 0 or on music that isn't calm.
+        /// For the shader (ADR 0291): x how firm the lattice and the columns are, `firm`; y and
+        /// z the drag across the lattice's lines and across the columns, per second, by it, the
+        /// music's level and each one's weight in the look; w the share of the flock's pull
+        /// toward and away from its density given up, all of it from a third of the full
+        /// firmness, by their share of the look. All 0 at no firmness.
         package func firmness(
-            _ measures: FormationMeasures, structure: Float, calm: Float, lattice: Float,
-            columns: Float
+            _ measures: FormationMeasures, firm: Float, lattice: Float, columns: Float
         ) -> SIMD4<Float> {
-            let firm = calm * structure
             let drag = measures.drag * (0.7 + 0.6 * level) * firm
-            return SIMD4(firm, drag * lattice, drag * columns, 0)
+            let alone = min(Self.firmAlone * firm, 1) * min(lattice + columns, 1)
+            return SIMD4(firm, drag * lattice, drag * columns, alone)
         }
 
-        /// What the shown unevenness is multiplied by at `firm`, with the lattice and the
-        /// columns `share` of the look: 1 for a look of neither, so the sheets and the rings
-        /// keep theirs.
-        package static func evened(firm: Float, share: Float) -> Float {
-            1 - Self.firmEven * firm * min(share, 1)
-        }
-        /// The share of the lattice's and the columns' unevenness that goes at full firmness.
-        static let firmEven: Float = 0.6
+        /// How many times the firmness the share of the flock's density pull given up is: even
+        /// a third of it left gathered a firm line into beads.
+        static let firmAlone: Float = 3
     }
 }

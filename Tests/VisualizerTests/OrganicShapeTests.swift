@@ -99,30 +99,32 @@ import simd
         #expect(try on.readPositions() == off.readPositions())
     }
 
-    /// A showing's structure (ADR 0291) leaves hard music as it was: with the director on, the
-    /// Calm Structure lever at 0 and at 1 step the same particles bit for bit, though the
-    /// showing drew a structure.
+    /// The Calm Structure lever at 0 (ADR 0291) leaves hard music as a structure of 0 does:
+    /// with the director on, a showing that drew a structure, the lever at 0, steps the same
+    /// particles bit for bit as one held at a structure of 0 with the lever at 1, with no
+    /// firmness in the kernel.
     @Test(arguments: [Formation.lattice, .columns])
-    func structureLeavesHardMusicAsItWas(_ formation: Formation) throws {
-        let made = try [0.0, 1.0].map { lever in
-            try Self.heard(formation, music: "hard", frames: 240) {
-                $0.tuning[.calmStructure] = lever
-            }
+    func theLeverAtZeroLeavesHardMusicAsItWas(_ formation: Formation) throws {
+        let off = try Self.heard(formation, music: "hard", frames: 240) {
+            $0.tuning[.calmStructure] = 0
         }
-        #expect(made[1].director.looks.geometry.measures.structure > 0)
-        let step = try #require(made[1].lastStep)
+        let none = try Self.heard(formation, music: "hard", frames: 240) {
+            $0.formEased.heldStructure = 0
+        }
+        #expect(off.director.looks.geometry.measures.structure > 0)
+        let step = try #require(off.lastStep)
         #expect(formation == .lattice ? step.form.y > 0 : step.form.w > 0)
         #expect(step.formFirm == .zero)
-        #expect(try made[0].readPositions() == made[1].readPositions())
+        #expect(try off.readPositions() == none.readPositions())
     }
 
-    /// A calm showing's structure (ADR 0291) reaches the steer kernel past the director's
-    /// calm give, and tightens the lattice's lines. With the director on, over calm music, a
+    /// A showing's structure (ADR 0291) reaches the steer kernel past the director's calm
+    /// give, and tightens the lattice's lines. With the director on, over calm music, a
     /// structure held at 1 sends the lattice the ambience's structured pull, its give taken
-    /// back and stiffer, and the firmness the calm's gate; GPU floats, to 1e-4 of the value.
-    /// With the director off and the calm's gate set whole, the particles' median distance
-    /// from the nearest line at a structure of 1 is under 0.8 of that at 0.
-    @Test func aCalmStructureReachesTheKernelAndTightensTheLines() throws {
+    /// back and stiffer, and the whole firmness; GPU floats, to 1e-4 of the value. With the
+    /// director off, the particles' median distance from the nearest line at a structure of 1
+    /// is under 0.8 of that at 0.
+    @Test func aStructureReachesTheKernelAndTightensTheLines() throws {
         // The lattice is whole in the look by 6 s.
         let directed = try Self.heard(.lattice, music: "calm", frames: 360) {
             $0.formEased.heldStructure = 1
@@ -134,15 +136,14 @@ import simd
         #expect(ambience.calm > 0.5 && ambience.formationGive > 0)
         let pull =
             DirectedTuning(base: directed.tuning, direction: direction).float(.formationPull)
-            * direction.look.shape.lattice * ambience.formationPull(structure: 1)
+            * direction.look.shape.lattice * ambience.formationPull(firm: 1)
         #expect(abs(step.form.y - pull) <= 1e-4 * pull, "\(step.form.y) against \(pull)")
-        #expect(ambience.formationPull(structure: 1) > 2 * ambience.formationPull)
-        #expect(abs(step.formFirm.x - ambience.calm) <= 1e-4)
+        #expect(ambience.formationPull(firm: 1) > 2 * ambience.formationPull)
+        #expect(step.formFirm.x == 1)
         let spread = try [Float(0), 1].map { structure in
             let made = try FlockShapeTests.live(
                 .lattice, frames: 240, particles: Self.particles, organic: true
             ) {
-                $0.ambience.calm = 1
                 $0.formEased.heldStructure = structure
             }
             return Self.offLines(try made.readPositions(), try #require(made.lastStep))

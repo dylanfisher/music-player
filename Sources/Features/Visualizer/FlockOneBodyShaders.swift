@@ -162,7 +162,7 @@ enum FlockOneBodyShaders {
 
         // A particle's motion across a line of the lattice or a column `across` from it, in
         // the formations' frame, damped at `drag` per second by its nearness (ADR 0291), which
-        // keeps a calm line thin. Kept apart from `oneBodyElementPull`, which the sheets and
+        // keeps a firm line thin. Kept apart from `oneBodyElementPull`, which the sheets and
         // the rings share, so their code compiles as it did.
         static float3 oneBodyElementDrag(float3 across, float3 tangent, float3 v, float drag,
                                          float spacing, float lever) {
@@ -219,10 +219,9 @@ enum FlockOneBodyShaders {
             float3 off = local - spacing * cell;
             float stream = 0.5 * u.motion.y;
             float stiff = M.z * present;
-            // The lattice and the columns lose less on the far side by a calm showing's
-            // structure (ADR 0291); `stiff` exactly at none. Their unevenness eases on the
-            // CPU (`FormationMeasures.Eased.firmness`): eased here, apart from `uneven`, it
-            // moved the sheets' rounding at no firmness.
+            // The lattice and the columns lose less on the far side by a showing's
+            // structure (ADR 0291); `stiff` exactly at none, worked out from it so the sheets'
+            // code rounds as it did.
             float firmStiff = mix(stiff, M.z, oneBodyFirmNear * u.formFirm.x);
             float3 pull = float3(0.0);
             float near = 0.0;
