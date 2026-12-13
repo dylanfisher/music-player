@@ -22,6 +22,8 @@ struct Score: Equatable {
     /// The planned events, in order, and the drops the deep map reads as fakes.
     let events: [SongPlan.Event]
     let fakes: [SongPlan.Event]
+    /// Each section's role in the arc and what the track's kind calls it (`roles(of:…)`).
+    let roles: [Role]
 
     /// The salt of a section's stream (ADR 0312).
     static let sectionSalt: UInt32 = 0x0312_5EC7
@@ -49,7 +51,10 @@ struct Score: Equatable {
         return Score(
             starts: starts, looks: looks, roots: roots,
             streams: sections.map { stream(seed: seed, start: $0.startSeconds) },
-            events: events, fakes: fakes)
+            events: events, fakes: fakes,
+            roles: roles(
+                of: sections, roots: roots, top: events.first { $0.size == 1 }?.section,
+                reading: reading))
     }
 
     /// The events of `map`: its drops by rank, or a track's largest rises where it has no drop

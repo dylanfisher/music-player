@@ -134,6 +134,45 @@ import Testing
         #expect(laid.looks != nil && laid.events.count == 1 && laid.fakes.count == 1)
     }
 
+    /// Intro, build, the largest drop, breakdown, a lesser drop, outro.
+    static let arc = SongPlanTests.map(
+        duration: 60,
+        [
+            Part(start: 0, kind: .intro, intensity: 0.3),
+            Part(start: 10, kind: .build, intensity: 0.6),
+            Part(start: 20, kind: .drop, intensity: 0.95, dropRank: 1),
+            Part(start: 30, kind: .breakdown, intensity: 0.2),
+            Part(start: 40, kind: .drop, intensity: 0.9, dropRank: 2),
+            Part(start: 50, kind: .outro, intensity: 0.3),
+        ])
+
+    /// Each section's role is where it stands in the arc and what its kind's row calls it: a
+    /// dance track's build, drops and breakdown by the map's kinds, with the outro after the
+    /// top its ending; a song's sections that return, or are returned to, its refrains, one
+    /// after the first return that doesn't its bridge, the rest verses. Fails if `roles` takes
+    /// the row's parts in its order (every song section a verse), or if its arc counts the top
+    /// from the first drop rather than the largest event's section (`top` left out).
+    @Test func eachSectionHasARoleInTheArcAndItsKindsRow() {
+        let sections = Self.arc.sections
+        let roots: [Int?] = [nil, nil, nil, nil, 2, nil]
+        func roles(_ families: [GenreFamily], top: Int?) -> [String] {
+            Score.roles(
+                of: sections, roots: roots, top: top,
+                reading: TrackReading(map: Self.arc, families: families)
+            ).map(\.description)
+        }
+        #expect(
+            roles([.house], top: 2) == [
+                "opening", "rising, build", "peak, drop", "after, breakdown", "after, drop",
+                "ending",
+            ])
+        #expect(
+            roles([.rock], top: 4) == [
+                "opening, verse", "rising, verse", "rising, refrain", "rising, verse",
+                "peak, refrain", "ending, bridge",
+            ])
+    }
+
     /// A drop the position crosses while nothing is tapped fires nothing, then or once the
     /// music is back, and the log says it was skipped. Fails if `due` skips it silently (the
     /// note left out).
