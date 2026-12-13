@@ -76,4 +76,9 @@ none of the new code, and the old picture returns bit for bit
   measure; those tests run with the treatment off, whose frame has no pulls, and are
   unchanged.
 - Stills (`Note17Stills`, terrain and landscape shots, views oblique and along, into
-  `.build/note17-b2/`): see the plan's result for this slice.
+  `.build/note17-b2/`): on calm music the rings are gone and the terrain is a lit body of
+  folds and mounds; on hard music its relief reads as a surface, but faint rings still show
+  where a showing drew pulls near 0.6 of the range, because the place mixes the ring place
+  with the pulled one. Drawing the pulls nearer 1, or scaling the wells' strength in place of
+  the mix, would take the rest out.
+- `ShapeMusicTests.theTerrainsFollowTheBands` now expects the wave terrain to hear the bands.
