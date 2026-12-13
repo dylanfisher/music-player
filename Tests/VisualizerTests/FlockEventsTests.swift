@@ -815,11 +815,12 @@ import simd
     }
 
     /// The pulse's breath (ADR 0327) reaches the steer pass through the director: on a low
-    /// onset each beat of 0.5 s with no kick the tracker hears, the clock locks, and two beats
-    /// after the breath is whole the stored flock's mean distance from the center has moved from
-    /// the run with Pulse Breath 0, whose lanes are 0. Fails if the renderer leaves `pulse`'s z
-    /// and w at 0 or the kernel skips the breath.
-    @Test func thePulsesBreathSwingsTheStoredFlock() throws {
+    /// onset each beat of 0.5 s with no kick the tracker hears, the clock locks, and once the
+    /// breath is whole and its front is halfway out, the particles in the front's band are
+    /// lit brighter than the same particles in the run with Pulse Breath 0, whose lane is 0,
+    /// and the stored flock's mean distance from the center is within 2% of that run's. Fails
+    /// if the renderer leaves `breath` at 0 or the kernel skips `breathFront`.
+    @Test func thePulsesBreathLightsAFrontThroughTheStoredFlock() throws {
         let beatFrames = 30
         func features(_ frame: Int) -> LiveFeatures {
             let onset = Float(exp(-Double(frame % beatFrames) * Double(Self.step) / 0.15))
@@ -829,33 +830,48 @@ import simd
                 bands: bands, level: 0.4, onsets: SIMD3(onset, 0, 0), isTapped: true)
         }
         func run(_ strength: Double, frames: Int? = nil) throws -> (
-            whole: Int?, radius: Float, step: FlockUniforms
+            frames: Int, positions: [SIMD3<Float>], lights: [SIMD4<Float>], step: FlockUniforms
         ) {
             let made = try renderer()
             made.tuning[.director] = 1
             made.tuning[.pulseBreath] = strength
-            var whole: Int?
+            var whole = false
+            var count = 0
             let commands = try #require(made.makeCommandBuffer())
             for frame in 0..<(frames ?? 1800) {
                 made.encodeStep(features: features(frame), dt: Self.step, on: commands)
-                if whole == nil, let breath = made.direction?.breath, breath.x > 0.9 {
-                    whole = frame
-                }
-                if frames == nil, let whole, frame >= whole + 2 * beatFrames + 7 { break }
+                count = frame + 1
+                whole = whole || (made.direction?.breath.x ?? 0) > 0.9
+                let front = made.lastStep?.breath.x ?? 0
+                if frames == nil, whole, (0.45...0.6).contains(front) { break }
             }
             commands.commit()
             commands.waitUntilCompleted()
-            let radius = mean(try positions(made).map { simd_length($0) })
-            return (whole, radius, try #require(made.lastStep))
+            return (count, try positions(made), try made.readLights(), try #require(made.lastStep))
         }
         let breathing = try run(1)
-        let whole = try #require(breathing.whole, "the breath never came in whole")
-        let still = try run(0, frames: whole + 2 * beatFrames + 8)
-        #expect(still.step.pulse.z == 0 && still.step.pulse.w == 0)
-        #expect(breathing.step.pulse.w != 0)
+        #expect(breathing.frames < 1800, "the breath never came in whole")
+        let still = try run(0, frames: breathing.frames)
+        #expect(still.step.breath == .zero)
+        let lane = breathing.step.breath
+        #expect(lane.y > 0.5, "the front's size \(lane.y)")
+        let reach = breathing.step.reach.x
+        let band = breathing.positions.indices.filter {
+            abs(simd_length(breathing.positions[$0]) - lane.x * reach)
+                < 0.5 * PulseBreath.width * reach
+        }
+        func brightness(_ lights: [SIMD4<Float>]) -> Float {
+            mean(band.map { max(lights[$0].x, lights[$0].y, lights[$0].z) })
+        }
+        #expect(band.count > 100, "\(band.count) particles in the front's band")
         #expect(
-            abs(breathing.radius - still.radius) > 0.01 * still.radius,
-            "mean radius \(breathing.radius) against \(still.radius) with Pulse Breath 0")
+            brightness(breathing.lights) > 1.2 * brightness(still.lights),
+            "the band at \(brightness(breathing.lights)) against \(brightness(still.lights))")
+        let radius = mean(breathing.positions.map { simd_length($0) })
+        let stillRadius = mean(still.positions.map { simd_length($0) })
+        #expect(
+            abs(radius - stillRadius) < 0.02 * stillRadius,
+            "mean radius \(radius) against \(stillRadius) with Pulse Breath 0")
     }
 
     @Test func theDirectorRunsOnlyWhileItsOn() throws {

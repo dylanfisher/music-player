@@ -1301,6 +1301,45 @@ thinning a calm flock's lit share, and why 02's clock locks so late.
      mean radius stays. Lane `breath`; `theLitShareHoldsOnACalmSignal` alone at the default.
    - Stills in `.build/item10-rest/round2/`: 06's span 178 to 195 s and two frames past the
      drop, a second hard track's build, and the breath on 03 against Pulse Breath 0.
+
+Result (round 2 of the build, ADR 0325): on 06-caspa-louder the rise, now the square root of the
+build, is 0.17 at 178 s, 0.37 at 181 s (a fifth of the way in), 0.55 at 186 s and 0.72 at 192 s.
+Strip of 12 frames over 178 to 195 s and two at 192.6 and 192.9 s, Build Rise 1 against 0: from
+the first frame the flock is a smaller ball sitting high in the frame where Build Rise 0 shows a
+wide centered sphere, and it climbs to the top edge by 186 s, a plain difference at a glance
+through the whole build; in the last two bars a tight ring, then a compact ball, against a loose
+cluster with tails. Half a second after the drop the release reads: the flock is thrown wide
+across the whole frame, a hollow dim body, where Build Rise 0 shows a dense bright ball in its
+haze; at 0.2 s the ball streaks outward all round against tails to one side; from 1 s on the two
+match. The two frames mid-build that fill the frame do so in both.
+On 18-goldie-inner-city-life (drop at 74.5 s after a 16 s build), 56 to 77 s and two frames at
+74.7 and 75.0 s: from 61.7 s the flock is a compact ball high in the frame, climbing to its top
+edge by 65 s and drawing smaller to 73 s, where Build Rise 0 is a wide haze filling the frame,
+plainly different at a glance. The release does not read there: the drop reading has a stop
+before the hit, the lead-in's build falls to 0 in it, so the rise is 0.05 at the burst and
+the throw is near nothing; the drop's frames differ mainly in where the ball sits. Open: the
+release takes the rise at the burst's frame, as asked, not its peak over the last bar. Wiring tests
+`aBuildsRiseGathersTheStoredFlock` (now also the climb along the camera's up; mutation: the
+renderer's `lift` at 0 fails it) and `aDropThrowsOutWhatTheBuildGathered` (the release starts
+on the burst's frame at 0.67, the rise there; a beat on the stored flock's mean radius is over 1.1 times
+that with Build Release 0; mutation: the renderer's `release` at 0, radii equal, fails it).
+Stills in `/Users/dylanfisher/projects/music-player/.build/item10-rest/round2/`.
+
+Result (round 2 of the breath, ADR 0327): the scale swing is gone; once a beat a lit front
+travels out through the body, with a small pull toward it. `theLitShareHoldsOnACalmSignal`
+passes alone with Pulse Breath at its default (load 40). Strip on 03-tma3-incandescent, whose
+clock at 60 frames a second holds a whole breath over 139 to 160, 185 to 210 and 230 to 245 s:
+12 frames over two beats from 190 s, Pulse Breath 1 against 0, with the camera close inside a
+large spiral body. It does not read: the frames can't be told apart at a glance, nor full size
+at the front's middle (190.32 s); the band's glow is lost in a body already near its lit
+ceiling and seen from inside. 02's late lock: its map has no steady beat, so the clock runs on
+the live low onsets, which rise about once a second, under one a beat; a vote needs 10 in 6 s.
+At 120 frames a second (the timeline) it locks at 11, 69, 123 and 226 s; the strips step at 60
+and take every other cached frame, losing about a third of the rises, and lock first at 300 s.
+Not the lock rule, which is unchanged. Wiring test `thePulsesBreathLightsAFrontThroughTheStoredFlock`
+(the band 1.2 times brighter than with Pulse Breath 0, the mean radius within 2%; mutation: the
+kernel skipping the front, the band 0.60 against 0.60, fails it). Stills in
+`/Users/dylanfisher/projects/music-player/.build/item10-rest/round2/breath-03/`.
 11. **The rest of the form as a body** (the fourteenth note): edge hardness as a range, place off
    centre, the soft-body explorations, then the coil family.
 12. **The rest of 99u:** the second wave of formations and the legibility measures (rule 16).

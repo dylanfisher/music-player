@@ -104,6 +104,7 @@ enum FlockShaders {
             float4 hat;
             float4 release;
             float4 lift;
+            float4 breath;
         };
 
         struct Orb {
@@ -647,7 +648,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -929,8 +930,12 @@ enum FlockShaders {
                 float3 out = p - u.lift.xyz;
                 acceleration += u.release.x * out / max(length(out), 1e-4);
             }
-            // The beat's breath swings the flock out and in (ADR 0327).
-            if (u.pulse.w != 0.0) acceleration += u.pulse.z * p;
+            // The beat's breath: a soft front out through the body, lit (ADR 0327).
+            if (u.breath.y > 0.0) {
+                float4 breathed = breathFront(p, u);
+                acceleration += breathed.xyz;
+                glow = max(glow, breathed.w);
+            }
             if (sparkled > 0.0) acceleration += hatJolt(identity, u);
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
@@ -949,7 +954,6 @@ enum FlockShaders {
             top = max(top, hold.top) + u.kick.w * kicked.w + u.snare.w * swept.w;
             if (sparkled > 0.0) top += u.hat.w;
             top += u.release.y;
-            if (u.pulse.w != 0.0) top += abs(u.pulse.w) * length(p);
 
             if (u.limits.y > 0.5) {
                 float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
