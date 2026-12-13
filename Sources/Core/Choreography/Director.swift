@@ -371,7 +371,8 @@ package struct Director {
         var began =
             if let grid, let gridBeat {
                 clock.follow(
-                    beat: gridBeat, beatSeconds: Float(grid.beatSeconds), sought: planned.sought)
+                    beat: gridBeat, beatSeconds: Float(grid.beatSeconds),
+                    sought: planned.sought && !planned.first, dt: dt)
             } else {
                 clock.advance(lowOnset: onsets[0], isTapped: tapped && !isIdle, dt: dt)
             }

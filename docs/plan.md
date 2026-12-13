@@ -1248,6 +1248,15 @@ Next:
     - **G. The score (99v0e).** `SongPlan` laid out whole from the deep map and F's reading,
       each section's look from its own stream, reconciled with what is heard. Needs F, and A
       for a plan arriving mid-song.
+
+    Result (A, ADR 0299): `BeatClock.follow` hands over. A grid taken after the clock counted
+    beats, or a different grid, keeps the phase where it would have been and eases it and the
+    beat length to the grid's over 4 of its beats; the count takes the grid's numbers at once. A
+    seek and a clock that has begun no beat take the grid at once. A plan's first step was a
+    seek to the clock, so a map arriving mid-track jumped it even past the clock; it no longer
+    is. Handed a map 6 s in, 0.4 of a beat off, the director's phase moves at most 0.004 of a
+    beat a frame past its beat at 60 fps (it jumped 0.08 with the clock eased and the first step
+    a seek, up to 0.5 before). No stored data changes.
 15. **99v2a to 99v2e, the camera:** one rig, shots and moves, patterns, medium and calm, the
     camera's score (99v2e after 99v0e).
     - **Implementation plan** (2026-12-13, ADR 0315, which is the 0268 the plan reserved). The

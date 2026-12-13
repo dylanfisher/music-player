@@ -302,4 +302,105 @@ import Testing
         #expect(abs(vote.seconds - 0.468_110) < 1e-4, "\(vote.seconds)")
         #expect(abs(vote.share - 0.772_41) < 1e-3, "\(vote.share)")
     }
+
+    /// What a clock showed each frame while following a grid: its phase and beat length, and
+    /// whether a beat began.
+    struct Followed {
+        var phase: [Float] = []
+        var seconds: [Float] = []
+        var began: [Float] = []
+    }
+
+    /// Follows a grid of `grid` seconds a beat whose count is `start` at `from`, frame by frame
+    /// until `until`.
+    static func follow(
+        _ clock: inout BeatClock, grid: Float, start: Double, from: Float, until: Float
+    ) -> Followed {
+        var followed = Followed()
+        var frame = Int((from * fps).rounded())
+        while Float(frame) / fps < until {
+            let time = Float(frame) / fps
+            let beat = start + Double((time - from) / grid)
+            if clock.follow(beat: beat, beatSeconds: grid, dt: 1 / fps) {
+                followed.began.append(time)
+            }
+            followed.phase.append(clock.phase)
+            followed.seconds.append(clock.beatSeconds)
+            frame += 1
+        }
+        return followed
+    }
+
+    /// The most a frame's phase moved past what the beat length before it explains, wrapped,
+    /// and the most the beat length moved in a frame, from `phase` and `seconds` before.
+    static func steps(_ followed: Followed, phase: Float, seconds: Float) -> (
+        phase: Float, seconds: Float
+    ) {
+        var (lastPhase, lastSeconds) = (phase, seconds)
+        var most: (phase: Float, seconds: Float) = (0, 0)
+        for (phase, seconds) in zip(followed.phase, followed.seconds) {
+            var moved = phase - lastPhase
+            moved -= moved.rounded()
+            most.phase = max(most.phase, abs(moved - 1 / (fps * lastSeconds)))
+            most.seconds = max(most.seconds, abs(seconds - lastSeconds))
+            (lastPhase, lastSeconds) = (phase, seconds)
+        }
+        return most
+    }
+
+    /// A grid taken after the clock counted beats of its own, or after another grid, is
+    /// handed over (ADR 0299): the phase moves less than a hundredth of a beat a frame past
+    /// its beat, the beat length eases, no beat begins twice, and after a bar and a bit the
+    /// clock is the grid's. Fails if `follow` takes the grid at once whatever came before
+    /// (`handOver` never called): the phase jumps 0.4 of a beat and the tempo 7 ms.
+    @Test(arguments: [true, false])
+    func aGridTakenOverIsEasedIn(fromLive: Bool) {
+        var clock = BeatClock()
+        let grid: Float = 60 / 126
+        if fromLive {
+            _ = Self.run(&clock, onsets: Self.kicks(bpm: 128, beats: 14), until: 6)
+            #expect(clock.isLocked)
+        } else {
+            _ = Self.follow(&clock, grid: 60 / 128, start: 0, from: 0, until: 6)
+        }
+        let (phase, seconds) = (clock.phase, clock.beatSeconds)
+        // The grid's phase is 0.4 of a beat from the clock's.
+        let start = 10 + Double((phase + 0.6).truncatingRemainder(dividingBy: 1))
+        let followed = Self.follow(&clock, grid: grid, start: start, from: 6, until: 9)
+        let most = Self.steps(followed, phase: phase, seconds: seconds)
+        #expect(most.phase < 0.01, "\(most.phase)")
+        #expect(most.seconds < 0.001, "\(most.seconds)")
+        let gaps = zip(followed.began, followed.began.dropFirst()).map { $1 - $0 }
+        #expect(gaps.allSatisfy { $0 > grid / 2 }, "\(gaps)")
+        let last = start + Double(3 / grid) - Double(1 / (Self.fps * grid))
+        #expect(abs(clock.phase - Float(last - last.rounded(.down))) < 1e-3)
+        #expect(clock.beatSeconds == grid)
+        #expect(clock.beats == Int(last.rounded(.down)))
+    }
+
+    /// A seek takes the grid at once, and so does a clock that has begun no beat: neither has
+    /// a phase on screen to ease from. Fails if a seek hands over (`sought` left out of the
+    /// test for taking the grid at once).
+    @Test func aSeekOrAFreshClockTakesTheGridAtOnce() {
+        var fresh = BeatClock()
+        _ = fresh.follow(beat: 3.7, beatSeconds: 0.45, dt: 1 / Self.fps)
+        #expect(abs(fresh.phase - 0.7) < 1e-4 && fresh.beats == 3 && fresh.beatSeconds == 0.45)
+        var clock = BeatClock()
+        _ = Self.follow(&clock, grid: 0.5, start: 0, from: 0, until: 4)
+        let began = clock.follow(beat: 40.2, beatSeconds: 0.45, sought: true, dt: 1 / Self.fps)
+        #expect(began)
+        #expect(abs(clock.phase - 0.2) < 1e-4 && clock.beats == 40 && clock.beatSeconds == 0.45)
+    }
+
+    /// Leaving a grid for its own count, the clock carries the grid's phase and beat length
+    /// on. Fails if `advance` starts the beat over (`phase = 0`) when it leaves a grid.
+    @Test func leavingAGridCarriesThePhaseAndTheTempoOn() {
+        var clock = BeatClock()
+        let followed = Self.follow(&clock, grid: 0.45, start: 0, from: 0, until: 4.1)
+        let (phase, seconds) = (clock.phase, clock.beatSeconds)
+        _ = clock.advance(lowOnset: 0, isTapped: true, dt: 1 / Self.fps)
+        #expect(followed.phase.count > 0)
+        #expect(abs(clock.phase - phase - 1 / (Self.fps * seconds)) < 1e-4)
+        #expect(clock.beatSeconds == seconds)
+    }
 }

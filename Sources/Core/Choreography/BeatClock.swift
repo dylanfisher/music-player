@@ -75,6 +75,28 @@ package struct BeatClock {
     /// a beat and its double explain the same intervals.
     static let likelyBPM: Float = 128
     static let likelyOctaves: Float = 0.4
+    /// A handover eases the phase and the beat length over this many of the grid's beats: a
+    /// bar, so a phase off by half a beat moves at most 0.19 of a beat a beat faster or slower.
+    static let handoverBeats: Float = 4
+    /// Following, a grid whose beat differs by more than this share, or whose count moves by
+    /// more than `handoverReach` beats past what the step explains, is a different grid.
+    static let handoverTempoShare: Float = 0.01
+    static let handoverReach: Float = 0.25
+
+    /// A handover under way: the phase `offset` in beats, -0.5 to 0.5, and the beat length it
+    /// left, each eased out from `startBeat` over `handoverBeats` of the grid's.
+    struct Handover {
+        var offset: Float
+        var fromSeconds: Float
+        var startBeat: Double
+
+        /// The beat and beat length shown with the grid at `beat` with a beat of `grid`.
+        func eased(at beat: Double, grid: Float) -> (beat: Double, seconds: Float) {
+            let x = min(max(Float(beat - startBeat) / BeatClock.handoverBeats, 0), 1)
+            let left = 1 - x * x * (3 - 2 * x)
+            return (beat + Double(offset * left), grid + (fromSeconds - grid) * left)
+        }
+    }
 
     /// The beat's length in seconds.
     package private(set) var beatSeconds = defaultSeconds
@@ -100,6 +122,10 @@ package struct BeatClock {
     private var lastVote = -Float.infinity
     private var steady: Float?
     private(set) var votesTaken = 0
+    /// Following a grid: the last grid beat and beat length it was given, and the handover
+    /// under way, if any.
+    private var followed: (beat: Double, seconds: Float)?
+    private var handover: Handover?
 
     var bpm: Float { 60 / beatSeconds }
 
@@ -111,6 +137,8 @@ package struct BeatClock {
         lastLow = isTapped ? lowOnset : 0
         wasTapped = isTapped
         guard dt > 0 else { return false }
+        // Off a grid it counts on from the phase and the beat length the grid left.
+        (followed, handover) = (nil, nil)
         seconds += dt
         let silent = lastOnset.map({ seconds - $0 > Self.silentBeats * beatSeconds }) == true
         if isLocked && (!isTapped || silent) { unlock() }
@@ -132,22 +160,64 @@ package struct BeatClock {
     }
 
     /// Follows a beat grid (ADR 0249): `beat` is the beat count at the played position, with
-    /// its fraction the phase, and `beatSeconds` the grid's beat. Locked from the first beat;
-    /// says whether a beat began, as it does when the count moves on, or moves at all after a
-    /// seek, `sought`. A count lower than the last without a seek is held, so a position that
-    /// stepped back can't begin a beat twice. Before the first beat, `beat` under 0, it waits
-    /// unlocked.
-    package mutating func follow(beat: Double, beatSeconds: Float, sought: Bool = false) -> Bool {
+    /// its fraction the phase, `beatSeconds` the grid's beat, and `dt` the seconds since the
+    /// last step. Locked from the first beat; says whether a beat began, as it does when the
+    /// count moves on, or moves at all after a seek, `sought`. A count lower than the last
+    /// without a seek is held, so a position that stepped back can't begin a beat twice. Before
+    /// the first beat, `beat` under 0, it waits unlocked.
+    ///
+    /// Taking a grid after counting beats of its own, or a different grid, it hands over
+    /// (ADR 0299): the count takes the grid's numbers at once, but the phase and the beat's
+    /// length ease from where they were to the grid's over `handoverBeats`, so no beat comes
+    /// early, late or twice (rule 4). A seek, or a clock that has begun no beat, takes the grid
+    /// at once.
+    package mutating func follow(
+        beat: Double, beatSeconds grid: Float, sought: Bool = false, dt: Float = 0
+    ) -> Bool {
         guard beat >= 0 else {
             isLocked = false
+            followed = nil
+            handover = nil
             return false
         }
-        let count = Int(beat.rounded(.down))
+        let shown = !sought && (beats > 0 || isLocked)
+        let changed =
+            followed.map { last in
+                abs(grid - last.seconds) > Self.handoverTempoShare * last.seconds
+                    || abs(beat - last.beat - Double(dt / grid)) > Double(Self.handoverReach)
+            } ?? true
+        defer { followed = (beat, grid) }
+        if sought || !shown {
+            handover = nil
+        } else if changed {
+            return handOver(to: beat, grid: grid, dt: dt)
+        }
+        let eased = handover?.eased(at: beat, grid: grid) ?? (beat: beat, seconds: grid)
+        if handover.map({ beat - $0.startBeat >= Double(Self.handoverBeats) }) == true {
+            handover = nil
+        }
+        let count = Int(eased.beat.rounded(.down))
         if isLocked, !sought, count < beats { return false }
         let began = !isLocked || count > beats || (sought && count != beats)
         beats = count
-        phase = Float(beat - Double(count))
-        self.beatSeconds = beatSeconds
+        phase = Float(eased.beat - Double(count))
+        self.beatSeconds = eased.seconds
+        isLocked = true
+        return began
+    }
+
+    /// Starts a handover to the grid at `beat` from the phase and beat length now, `dt` on:
+    /// the count is the grid's from here, the phase where it would be had nothing changed.
+    /// Says whether a beat began, as it would have.
+    private mutating func handOver(to beat: Double, grid: Float, dt: Float) -> Bool {
+        let carried = phase + dt / beatSeconds
+        let began = carried >= 1
+        var offset = carried - Float(beat - beat.rounded(.down))
+        offset -= offset.rounded()
+        handover = Handover(offset: offset, fromSeconds: beatSeconds, startBeat: beat)
+        let start = beat + Double(offset)
+        beats = Int(start.rounded(.down))
+        phase = Float(start - Double(beats))
         isLocked = true
         return began
     }

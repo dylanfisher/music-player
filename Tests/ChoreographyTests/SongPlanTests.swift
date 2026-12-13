@@ -70,6 +70,9 @@ import Testing
         var looks: [Look] = []
         var preparation: [Float] = []
         var locked: [Bool] = []
+        /// The beat clock's phase and beat length each frame.
+        var phase: [Float] = []
+        var beatSeconds: [Float] = []
         var director: Director
     }
 
@@ -102,6 +105,8 @@ import Testing
             run.looks.append(director.looks.look)
             run.preparation.append(director.preparation)
             run.locked.append(director.clock.isLocked)
+            run.phase.append(director.clock.phase)
+            run.beatSeconds.append(director.clock.beatSeconds)
             beats = now
         }
         run.director = director
@@ -187,6 +192,28 @@ import Testing
                 abs(log2(frame.direction.light / last.direction.light)) < 0.05,
                 "the light jumped at \(frame.time), \(String(describing: frame.direction.event))")
         }
+    }
+
+    /// A map whose grid sits 0.4 of a beat from the live clock's, handed over 6 s in, eases
+    /// the clock to it (ADR 0299): its phase moves less than a hundredth of a beat a frame past
+    /// its beat, and by two bars on its beat is the grid's. Fails if the plan's first step is
+    /// a seek to the clock (`!planned.first` left out), or if `BeatClock.follow` takes the
+    /// grid at once (`handOver` never called): the phase jumps 0.08 of a beat in a frame.
+    @Test func aMapArrivingMidSongEasesTheBeatIn() {
+        let run = Self.run(
+            seconds: 10, map: Self.dropMap, mapAt: 6, position: { $0 + 0.4 * Self.beat },
+            source: DirectorTests.hard)
+        let at = Int(6 * Self.fps)
+        #expect(run.locked[at - 1])
+        var most: Float = 0
+        for index in at..<run.phase.count {
+            var moved = run.phase[index] - run.phase[index - 1]
+            moved -= moved.rounded()
+            most = max(most, abs(moved - Float(1 / Self.fps) / run.beatSeconds[index - 1]))
+        }
+        #expect(most < 0.01, "\(most)")
+        #expect(run.beatSeconds[at - 1] != Float(Self.beat))
+        #expect(run.beatSeconds.last == Float(Self.beat))
     }
 
     /// Played to 85 s, sought back to 70 s and played through the drop again: one burst each

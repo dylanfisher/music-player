@@ -63,6 +63,9 @@ package struct SongPlan {
         package var prepare: Float = 0
         /// Whether the position jumped, a seek or the plan's first step.
         package var sought = false
+        /// Whether this is the plan's first step, which jumped from no position: the music
+        /// didn't, so the beat clock hands over to the grid rather than jump to it (ADR 0299).
+        var first = false
     }
 
     /// The arrivals that swell, by rank, in a track with no drops.
@@ -292,6 +295,7 @@ package struct SongPlan {
             seconds >= reached - Self.jumpSeconds
         else {
             step.sought = true
+            step.first = last == nil
             announcedSection = nil
             firedBefore = []
             (enteredSection, lookedSection) = (nil, 0)
