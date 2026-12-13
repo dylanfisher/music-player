@@ -400,11 +400,19 @@ extension FlockShaders {
             return knee + room * (1.0 - exp(-(brightest - knee) / room));
         }
 
+        // A pixel's light in the accents' library before the accents' own curve: the flock's,
+        // rolled off, and the accents' part, which `accented` adds.
+        struct TonedParts {
+            float3 light;
+            float3 accent;
+            bool accents;
+        };
+
         // In the accents' library, `sampled`, the scene's light, and the orbs' light mapped to
-        // the display, at the headroom and knee in u.tone. `accentLight` is the part of `sampled`'s mean channel
-        // that hits added, `held` how far it is held to the flock's curve (`accentHeld`).
-        static float3 toneLight(float3 sampled, float accentLight, float held, float3 orbLight,
-                                constant FlockUniforms &u) {
+        // the display, at the headroom and knee in u.tone, up to the accents' curve.
+        // `accentLight` is the part of `sampled`'s mean channel that hits added.
+        static TonedParts tonedParts(float3 sampled, float accentLight, float3 orbLight,
+                                     constant FlockUniforms &u) {
             float headroom = u.tone.x;
             float knee = u.tone.y;
             float sdr = 1.0 - smoothstep(1.0, sdrHeadroomEnd, headroom);
@@ -463,8 +471,29 @@ extension FlockShaders {
                 brightest = max(light.r, max(light.g, light.b));
             }
             if (brightest > knee) light *= rolledOff(brightest, knee, headroom) / brightest;
-            if (accents) light = accented(light, accent, knee, headroom, u.raster.z, held);
-            return light;
+            TonedParts parts = {light, accent, accents};
+            return parts;
+        }
+
+        // `tonedParts` run through the accents' curve, `held` how far it is held to the flock's
+        // curve (`accentHeld`).
+        static float3 toneLight(float3 sampled, float accentLight, float held, float3 orbLight,
+                                constant FlockUniforms &u) {
+            TonedParts parts = tonedParts(sampled, accentLight, orbLight, u);
+            if (!parts.accents) return parts.light;
+            return accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
+        }
+
+        // Whether `held` changes what the accents' curve makes of `parts`: `accented` returns
+        // the sum unchanged wherever its brightest channel is at most the flock's own brightest
+        // and the knee, whatever the hold, so the eight samples `accentHeld` takes are needed
+        // only past that.
+        static bool heldMatters(TonedParts parts, constant FlockUniforms &u) {
+            if (!parts.accents) return false;
+            float3 sum = parts.light + parts.accent;
+            float brightest = max(sum.r, max(sum.g, sum.b));
+            float lowest = max(max(parts.light.r, max(parts.light.g, parts.light.b)), u.tone.y);
+            return brightest > lowest;
         }
 
         // The scene bent around each orb, the orbs' cores, halos and onset bursts added, and
@@ -593,15 +622,20 @@ extension FlockShaders {
             // The ceiling on white brings the trails down first, then the whole picture.
             sampled = (sampled + trailAdded) * u.ceiling.y * (1.0 - min(trailed.w, 1.0));
         #if \(accentMacro)
-            // Where accent light lies, how far the area around it holds it to the flock's curve.
             accentLight = min(accentLight, 60000.0);
-            float held = 0.0;
-            if (accentLight > 0.0 && accentSplit(u) > 0.0) {
-                held = accentHeld(accentLight, pixel, at, scene, tiled, u);
-            }
             // As the scene's light, brought down by the ceiling and the dark trails.
-            accentLight *= u.ceiling.y * (1.0 - min(trailed.w, 1.0));
-            float3 light = toneLight(sampled, accentLight, held, orbLight, u);
+            float scaled = accentLight * (u.ceiling.y * (1.0 - min(trailed.w, 1.0)));
+            TonedParts parts = tonedParts(sampled, scaled, orbLight, u);
+            float3 light = parts.light;
+            if (parts.accents) {
+                // Where accent light lies, how far the area around it holds it to the flock's
+                // curve, looked up only where the hold can change the pixel.
+                float held = 0.0;
+                if (accentLight > 0.0 && accentSplit(u) > 0.0 && heldMatters(parts, u)) {
+                    held = accentHeld(accentLight, pixel, at, scene, tiled, u);
+                }
+                light = accented(parts.light, parts.accent, u.tone.y, u.tone.x, u.raster.z, held);
+            }
         #else
             // Clamped below half float's largest, so an overflowed pixel maps to the headroom
             // instead of NaN.
