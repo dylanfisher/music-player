@@ -258,6 +258,7 @@ struct FlockUniforms {
     /// the saddle or bowl, w the twist; at x and w 0 the plate is flat, as before.
     var terrainBend = SIMD4<Float>.zero
     /// The wave terrain's waves (`TerrainBend.waves`): what their old height (x) and their
-    /// count across the plate (y) are multiplied by, 1 for the old waves bit for bit.
+    /// count across the plate (y) are multiplied by, 1 for the old waves bit for bit; z how far
+    /// the song's pulls take the terrains' particles off their rings (ADR 0293), 0 for none.
     var terrainWave = TerrainBend.restWaves
 }

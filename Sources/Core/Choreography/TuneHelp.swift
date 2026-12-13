@@ -556,6 +556,10 @@ extension Tune {
         case .terrainWaves:
             "How far each showing's waves on the wave terrain move from the old ones: taller "
                 + "or flatter, longer or shorter. 0 keeps the old waves."
+        case .terrainPulls:
+            "How far the wave terrain and the spectrum landscape leave their rings for the "
+                + "song's pulls: wells and columns, each fed by its own part of the spectrum, "
+                + "draw the particles in and raise or sink the sheet. 0 keeps the rings."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

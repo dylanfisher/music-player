@@ -25,10 +25,12 @@ package struct TerrainBend {
         /// What the waves' height is multiplied by, and their length in shape radii.
         var waves: Float
         var wavelength: Float
+        /// How far the song's pulls (ADR 0293) take its particles off their rings, 0 to 1.
+        var pulls: Float
 
         /// The old flat plate: what a pinned draw of no bend shows.
         static let flat = Draw(
-            bend: 0, way: 0, drift: 0, saddle: 0, twist: 0, waves: 1, wavelength: 0.8)
+            bend: 0, way: 0, drift: 0, saddle: 0, twist: 0, waves: 1, wavelength: 0.8, pulls: 0)
     }
 
     static let bends: ClosedRange<Float> = 0...(1.7 * .pi)
@@ -37,6 +39,7 @@ package struct TerrainBend {
     static let twists: ClosedRange<Float> = (-0.8 * .pi)...(0.8 * .pi)
     static let waveScales: ClosedRange<Float> = 0.5...1.45
     static let wavelengths: ClosedRange<Float> = 0.5...1.3
+    static let pullRange: ClosedRange<Float> = 0.6...1
     /// The most the bass's breath adds to the bend, in radians, and the most the bend reaches
     /// with it: short of 2π, where the plate's two ends would meet.
     static let breath: Float = 0.35
@@ -112,8 +115,10 @@ package struct TerrainBend {
         state.drawn = Draw(
             bend: within(Self.bends), way: within(0...(2 * .pi)), drift: within(Self.drifts),
             saddle: within(Self.saddles), twist: within(Self.twists),
-            waves: within(Self.waveScales), wavelength: within(Self.wavelengths))
+            waves: within(Self.waveScales), wavelength: within(Self.wavelengths), pulls: 0)
         state.wander = SIMD2(within(Self.wanderPeriods), within(0...(2 * .pi)))
+        // Drawn last, so the draws before it keep their order.
+        state.drawn.pulls = within(Self.pullRange)
         state.seconds = 0
         // The way across starts where the last showing left it, so the plate doesn't turn in
         // a frame.
@@ -144,6 +149,7 @@ package struct TerrainBend {
         shown.twist += (target.twist - shown.twist) * share
         shown.waves += (target.waves - shown.waves) * share
         shown.wavelength += (target.wavelength - shown.wavelength) * share
+        shown.pulls += (target.pulls - shown.pulls) * share
         // A pinned way is eased to; a drawn one drifts, faster on intense music.
         if let pinned {
             shown.way += (pinned.way - shown.way) * share
@@ -163,9 +169,10 @@ package struct TerrainBend {
     }
 
     /// For the shader: what the wave terrain's old waves' height (x) and how many there are
-    /// across it (y) are multiplied by, so 1 leaves each bit for bit as it was.
+    /// across it (y) are multiplied by, so 1 leaves each bit for bit as it was, and z the
+    /// song's pulls, 0 for the old rings.
     var waves: SIMD4<Float> {
-        SIMD4(shown.waves, Self.restWavelength / shown.wavelength, 0, 0)
+        SIMD4(shown.waves, Self.restWavelength / shown.wavelength, shown.pulls, 0)
     }
 
     /// The waves before any draw, the old fixed ones.

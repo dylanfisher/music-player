@@ -77,7 +77,8 @@ import simd
     }
 
     /// The landscape reads the bands, rising fast and falling slower; the wave terrain reads
-    /// the low band; neither shows in a mix without them.
+    /// the low band, and the bands for its pulls (ADR 0293); neither shows in a mix without
+    /// them.
     @Test func theTerrainsFollowTheBands() {
         var bands = SIMD16<Float>.zero
         bands[3] = 0.8
@@ -91,7 +92,8 @@ import simd
             moment.bands = SIMD16(repeating: 0.6)
         }
         #expect(abs(terrain.last!.music.extra.w - 0.6) < 0.01)
-        #expect(terrain.last!.music.bands == .zero)
+        let heard = terrain.last!.music.bands
+        #expect(abs(heard.min() - 0.6) < 0.01 && abs(heard.max() - 0.6) < 0.01)
         let (quiet, _) = Self.run(.waveTerrain, frames: 60)
         #expect(quiet.last!.music.extra.w == 0)
     }
@@ -190,6 +192,20 @@ import simd
         bend.pinned?.bend = 1.5 * .pi
         bend.advance(dt: 1.0 / 60, intensity: 0.5, build: 0, bass: 0)
         #expect(bend.bend.x > 0 && bend.bend.x < 0.01 * TerrainBend.bends.upperBound)
+    }
+
+    /// A terrain showing's pulls (ADR 0293) are drawn from the seed within their range and
+    /// shown eased: the pulls shown start at the old rings' 0 and pass half the draw within
+    /// 3 s of the 2.5 s ease, short of all of it. Fails if `draw` leaves the pulls out or
+    /// `waves` doesn't carry them.
+    @Test func aTerrainsPullsAreDrawnAndEase() {
+        var bend = TerrainBend(seed: 7)
+        bend.draw()
+        let drawn = bend.drawn
+        #expect(TerrainBend.pullRange.contains(drawn.pulls))
+        #expect(bend.waves.z == 0)
+        for _ in 0..<180 { bend.advance(dt: 1.0 / 60, intensity: 0.5, build: 0, bass: 0) }
+        #expect(bend.waves.z > 0.5 * drawn.pulls && bend.waves.z < drawn.pulls)
     }
 
     /// Rain for a calm track while rain shows, a fountain otherwise.

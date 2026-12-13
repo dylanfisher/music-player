@@ -443,6 +443,41 @@ import simd
         #expect(abs(offFlat - apart) <= 0.1, "\(offFlat) radii off the flat, \(apart) expected")
     }
 
+    /// A terrain showing's pulls (ADR 0293) reach the steer kernel through the treatment's
+    /// frame, the Terrain Pulls lever and the uniforms: pinned at full pulls with the director
+    /// off, the uniform is the lever times the pulls shown (a product on the CPU, within
+    /// 1e-6), and the held particles stand off their ring places by far past a GPU's rounding
+    /// at the lever's 1, not at its 0. Fails if the uniform drops the lever or the kernel
+    /// ignores it. 0.5 s.
+    @Test func aTerrainsPullsReachTheKernel() throws {
+        var pin = TerrainBend.Draw.flat
+        pin.pulls = 1
+        let made = try [0, 0.37, 1].map { lever in
+            try FlockShapeTests.live(.waveTerrain, frames: 120, particles: 4_096, organic: true) {
+                $0.restingShapes.organic.terrain.pinned = pin
+                $0.tuning[.terrainPulls] = lever
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        let shown = made[2].restingShapes.organic.terrain.waves.z
+        #expect(shown > 0.5, "the pulls shown \(shown)")
+        #expect(abs(steps[2].terrainWave.z - shown) <= 1e-6)
+        #expect(abs(steps[1].terrainWave.z - 0.37 * shown) <= 1e-6)
+        #expect(steps[0].terrainWave == TerrainBend.restWaves)
+        let r = steps[2].shapeWeights.z
+        let (rings, pulled) = (
+            FlockShapeTests.held(try made[0].readPositions(), steps[0]),
+            FlockShapeTests.held(try made[2].readPositions(), steps[2])
+        )
+        let moved =
+            zip(rings, pulled).reduce(Float(0)) { sum, pair in
+                let (a, b) = pair
+                return sum + simd_length(SIMD3(a.x - b.x, a.y - b.y, a.z - b.z))
+            } / (r * Float(max(rings.count, 1)))
+        print("TERRAIN PULLS the held particles moved \(moved) radii")
+        #expect(moved > 0.02, "the held particles moved \(moved) radii")
+    }
+
     /// A terrain showing pinned flat, with today's waves, draws bit for bit as one whose
     /// levers are all at 0 (ADR 0289): the bend's whole path, eased, through the treatment's
     /// frame and the levers, leaves the old picture exactly (and, by digest, the picture
@@ -453,7 +488,10 @@ import simd
                 if pinned {
                     $0.restingShapes.organic.terrain.pinned = .flat
                 } else {
-                    for tune in [Tune.terrainBend, .terrainSaddle, .terrainTwist, .terrainWaves] {
+                    for tune in [
+                        Tune.terrainBend, .terrainSaddle, .terrainTwist, .terrainWaves,
+                        .terrainPulls,
+                    ] {
                         $0.tuning[tune] = 0
                     }
                 }

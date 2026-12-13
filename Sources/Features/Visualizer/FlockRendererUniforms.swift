@@ -376,6 +376,7 @@ extension FlockRenderer {
         uniforms.terrainWave =
             TerrainBend.restWaves
             + t.float(.terrainWaves) * (organic.waves - TerrainBend.restWaves)
+        uniforms.terrainWave.z = t.float(.terrainPulls) * organic.waves.z
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)

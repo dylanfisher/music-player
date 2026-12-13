@@ -43,7 +43,7 @@ package enum Tune: String, CaseIterable {
     // The look.
     case formation, palette, brightnessLaw, cameraMove, orbArrangement, directorOrbs, trackCast
     case formationPull, shapeShare, formAndField, jetEntrainment, jetGirth, jetKink, jetBillows,
-        terrainBend, terrainSaddle, terrainTwist, terrainWaves
+        terrainBend, terrainSaddle, terrainTwist, terrainWaves, terrainPulls
     case selfStir, orbPairing, orbFade,
         monoAccents, strobe, takeoverZoom
     case takeoverSprites, cometSpin, cometSpinSeconds
@@ -393,6 +393,9 @@ package enum Tune: String, CaseIterable {
         case .terrainSaddle: Self.number("Terrain saddle or bowl", .look, 0...1, 1)
         case .terrainTwist: Self.number("Terrain twist", .look, 0...1, 1)
         case .terrainWaves: Self.number("Terrain wave range", .look, 0...1, 1)
+        // How far a terrain showing's particles leave their rings for the song's pulls
+        // (ADR 0293).
+        case .terrainPulls: Self.number("Terrain pulls", .look, 0...1, 1)
         // The share of the particles, by identity, that take a place on a shape (99u).
         case .shapeShare: Self.number("Shape share", .look, 0.1...1, 0.5)
         // The curl of the flock's own velocity fed back as a force.
