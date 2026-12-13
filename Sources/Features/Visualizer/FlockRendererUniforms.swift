@@ -401,7 +401,7 @@ extension FlockRenderer {
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)
-        uniforms.softSpeed = FlockSpeedShaders.uniform(t)
+        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base)
         return uniforms
     }
 

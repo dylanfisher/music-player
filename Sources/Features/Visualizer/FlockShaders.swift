@@ -792,12 +792,15 @@ enum FlockShaders {
             // particle's place in the shape, damped, so the flock settles into it. A drop's
             // snap, `u.macroAt.w`, stiffens it fourfold and damps it less, so the flock is in
             // place inside a beat, past it and back.
+            // The spring and the bound's wall below act whole under the soft limits.
+            float3 held = 0.0;
             if (u.macro.x > 0.0) {
                 float stiffer = 1.0 + 3.0 * u.macroAt.w;
                 acceleration *= 1.0 - 0.85 * saturate(u.macro.x);
-                acceleration += u.macro.x * (macroStiffness * stiffer * (macroTarget(stored.w, u) - p)
-                                             - macroDamping * sqrt(stiffer)
-                                                 * (1.0 - 0.55 * u.macroAt.w) * v);
+                held = u.macro.x * (macroStiffness * stiffer * (macroTarget(stored.w, u) - p)
+                                    - macroDamping * sqrt(stiffer)
+                                        * (1.0 - 0.55 * u.macroAt.w) * v);
+                acceleration += held;
             }
             acceleration -= u.orbShape.w * p;
             // The bound: a spring past the reach. A soft one starts further in and pulls less,
@@ -814,7 +817,9 @@ enum FlockShaders {
             float boundSoft = u.body.x;
             float wall = u.reach.x * boundScale * (1.0 - boundSoftStart * boundSoft);
             if (r > wall) {
-                acceleration -= u.bounds.y * (1.0 - boundSoftPull * boundSoft) * (r - wall) * from / r;
+                float3 walled = u.bounds.y * (1.0 - boundSoftPull * boundSoft) * (r - wall) * from / r;
+                acceleration -= walled;
+                held -= walled;
             }
             // The calm haze (ADR 0248): layers drifting past each other square to the way
             // they stack, which moves nothing toward anything, so it spreads the flock
@@ -914,7 +919,7 @@ enum FlockShaders {
             top = max(top, hold.top) + u.kick.w * kicked.w;
 
             if (u.limits.y > 0.5) {
-                v = softSpeed(v, acceleration, top, floorSpeed, dt, u);
+                v = softSpeed(v, acceleration - held, held, top, floorSpeed, dt, u);
             } else {
                 v += acceleration * dt;
                 float speed = length(v);

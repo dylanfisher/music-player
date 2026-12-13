@@ -86,4 +86,21 @@ import simd
         #expect(abs(second[0].w - 0.15) < 1e-3, "\(second[0].w)")
         #expect(second[1].w <= 0.2 + 1e-4, "\(second[1].w)")
     }
+
+    /// A force across the velocity turns a particle whole at any top speed; along it, it
+    /// speeds the particle up by the top speed over the panel's (0.45 here). Fails with the
+    /// scale on the whole force.
+    @Test func aForceTurnsWholeAndSpeedsUpByTheTopSpeed() throws {
+        let dt: Float = 1.0 / 60
+        func moved(_ push: SIMD3<Float>, top: Float) throws -> SIMD4<Float> {
+            try stepped([(start: 0.05, push: push, dt: dt, steps: 1)], limits: SIMD2(top, 0))[0]
+        }
+        for top: Float in [0.1, 0.45] {
+            #expect(try abs(moved(SIMD3(0, 1, 0), top: top).y - dt) < 1e-6, "top \(top)")
+        }
+        let slow = try moved(SIMD3(1, 0, 0), top: 0.1).x - 0.05
+        let fast = try moved(SIMD3(1, 0, 0), top: 0.45).x - 0.05
+        #expect(abs(fast - dt) < 1e-6, "\(fast)")
+        #expect(abs(slow - dt * 0.1 / 0.45) < 1e-6, "\(slow)")
+    }
 }

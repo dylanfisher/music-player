@@ -8,7 +8,10 @@ import Choreography
 /// toward the ceiling, Speed Headroom times the top speed, which nothing passes. The step
 /// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
 /// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
-/// the floor and comes back rather than being lifted to it at once.
+/// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
+/// part along the velocity is scaled by the particle's top speed over the panel's and its part
+/// across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
+/// without stiffening its turns.
 enum FlockSpeedShaders {
     /// How fast the drive past the knee decays, a second: the old drag's default.
     static let rate: Float = 8
@@ -16,23 +19,38 @@ enum FlockSpeedShaders {
     /// a hit's lift, eases down to it, a second.
     static let ceilingRate: Float = 16
 
-    /// `FlockUniforms.softSpeed` for the frame.
+    /// `FlockUniforms.softSpeed` for the frame, with the panel's top speed, unmoved by the
+    /// director, in `base`.
     @inline(never)
-    static func uniform(_ t: some TuningReading) -> SIMD4<Float> {
-        SIMD4(t.float(.speedKnee), 0, 0, 0)
+    static func uniform(_ t: some TuningReading, base: TuningValues) -> SIMD4<Float> {
+        SIMD4(t.float(.speedKnee), 0, base.float(.topSpeed), 0)
     }
 
     static let source = """
         constant float softRate = \(rate);
         constant float softCeilingRate = \(ceilingRate);
 
-        // The velocity a step of `dt` with acceleration `a` gives a particle moving at `v`,
-        // under the soft limits: `top` its top speed, `floorSpeed` its lowest.
-        static float3 softSpeed(float3 v, float3 a, float top, float floorSpeed, float dt,
-                                constant FlockUniforms &u) {
+        // The force `a` split into turn and speed: its part across the velocity `v` whole,
+        // its part along it scaled by the particle's top speed over the panel's, so on calm
+        // music a force bends a path as far without speeding it up as much. From rest all of
+        // it is along.
+        static float3 turnAndSpeed(float3 v, float3 a, float top, constant FlockUniforms &u) {
+            float scale = top / max(u.softSpeed.z, 1e-6);
+            float speed = length(v);
+            if (speed <= 1e-6) return scale * a;
+            float3 way = v / speed;
+            float along = dot(a, way);
+            return a + (scale - 1.0) * along * way;
+        }
+
+        // The velocity a step of `dt` gives a particle moving at `v`, under the soft limits:
+        // `a` the forces it splits into turn and speed, `held` those that act whole (the
+        // bound's wall, a macro-event's spring), `top` its top speed, `floorSpeed` its lowest.
+        static float3 softSpeed(float3 v, float3 a, float3 held, float top, float floorSpeed,
+                                float dt, constant FlockUniforms &u) {
             if (dt <= 0.0) return v;
             float was = length(v);
-            float3 moved = v + a * dt;
+            float3 moved = v + (turnAndSpeed(v, a, top, u) + held) * dt;
             float speed = length(moved);
             float3 way = speed > 1e-6 ? moved / speed : float3(0, 0, 1);
             float keep = exp(-softRate * dt);

@@ -268,6 +268,7 @@ struct FlockUniforms {
     /// leaves them as they were.
     var formFirm = SIMD4<Float>.zero
     /// The soft speed limits (ADR 0294, `FlockSpeedShaders`), read only with them on: x the
-    /// knee, as a share of the top speed; y, z and w unused.
+    /// knee, as a share of the top speed; z the panel's top speed, which a force's part along
+    /// the velocity is scaled against; y and w unused.
     var softSpeed = SIMD4<Float>(0.7, 0, 0, 0)
 }

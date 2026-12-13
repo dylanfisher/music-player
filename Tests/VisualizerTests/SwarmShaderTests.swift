@@ -88,7 +88,8 @@ struct SwarmHarness {
                                    uint id [[thread_position_in_grid]]) {
             float3 v = starts[id].xyz;
             for (uint step = 0; step < uint(pushes[id].w); step++) {
-                v = softSpeed(v, pushes[id].xyz, limits[id].x, limits[id].y, starts[id].w, u);
+                v = softSpeed(v, pushes[id].xyz, float3(0.0), limits[id].x, limits[id].y,
+                              starts[id].w, u);
             }
             out[id] = float4(v, length(v));
         }
