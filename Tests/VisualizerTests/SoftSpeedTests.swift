@@ -88,8 +88,9 @@ import simd
     }
 
     /// A force across the velocity turns a particle whole at any top speed; along it, it
-    /// speeds the particle up by the top speed over the panel's (0.45 here). Fails with the
-    /// scale on the whole force.
+    /// speeds the particle up by the top speed over the panel's (0.45 here), up to whole: a
+    /// top raised past the panel's doesn't strengthen it. Fails with the scale on the whole
+    /// force, or without its cap at 1.
     @Test func aForceTurnsWholeAndSpeedsUpByTheTopSpeed() throws {
         let dt: Float = 1.0 / 60
         func moved(_ push: SIMD3<Float>, top: Float) throws -> SIMD4<Float> {
@@ -100,7 +101,9 @@ import simd
         }
         let slow = try moved(SIMD3(1, 0, 0), top: 0.1).x - 0.05
         let fast = try moved(SIMD3(1, 0, 0), top: 0.45).x - 0.05
+        let raised = try moved(SIMD3(1, 0, 0), top: 0.9).x - 0.05
         #expect(abs(fast - dt) < 1e-6, "\(fast)")
+        #expect(abs(raised - dt) < 1e-6, "\(raised)")
         #expect(abs(slow - dt * 0.1 / 0.45) < 1e-6, "\(slow)")
     }
 

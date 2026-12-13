@@ -9,8 +9,8 @@ import Choreography
 /// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
 /// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
-/// part along the velocity is scaled by the particle's top speed over the panel's and its part
-/// across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
+/// part along the velocity is scaled by the particle's top speed over the panel's, up to 1, and
+/// its part across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
 /// without stiffening its turns. Every steering force but the bound's wall, a macro-event's
 /// spring and the events is first multiplied by Force Scale, which the director lowers for
 /// calm music (`CalmForces`).
@@ -68,11 +68,13 @@ enum FlockSpeedShaders {
         }
 
         // The force `a` split into turn and speed: its part across the velocity `v` whole,
-        // its part along it scaled by the particle's top speed over the panel's, so on calm
-        // music a force bends a path as far without speeding it up as much. From rest all of
-        // it is along.
+        // its part along it scaled by the particle's top speed over the panel's, up to 1, so
+        // on calm music a force bends a path as far without speeding it up as much. A top
+        // raised past the panel's, by hard music, a hit or a hold, raises the ceiling but
+        // doesn't strengthen the push: scaled past 1 it loosened hard techno's forms and
+        // halved their order. From rest all of it is along.
         static float3 turnAndSpeed(float3 v, float3 a, float top, constant FlockUniforms &u) {
-            float scale = top / max(u.softSpeed.z, 1e-6);
+            float scale = min(top / max(u.softSpeed.z, 1e-6), 1.0);
             float speed = length(v);
             if (speed <= 1e-6) return scale * a;
             float3 way = v / speed;

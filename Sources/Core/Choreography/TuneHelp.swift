@@ -11,9 +11,10 @@ extension Tune {
             "How each particle is drawn: a one-pixel line back along its velocity, a line back "
                 + "to where it was last frame, or a soft, wider capsule."
         case .softLimits:
-            "Off, the default, every particle's speed is clamped between the lowest and the top "
-                + "speed each frame. On, a drag slows particles past the top speed instead, and "
-                + "only a guard at four times it stops them, which looks faster and looser."
+            "On, the default, a speed passes unchanged up to the speed knee, then bends toward "
+                + "the headroom times the top speed, which nothing passes, so a few pushed "
+                + "particles run past a slow bulk, and calm music slows by gentler forces. Off, "
+                + "every speed is clamped between the lowest and the top speed each frame."
         case .sceneCap:
             "Draws the particles into a smaller picture on a big screen and scales it up, which "
                 + "saves GPU time. Off, the default, every screen pixel is drawn, the crispest look."

@@ -169,7 +169,7 @@ package enum Tune: String, CaseIterable {
         switch self {
         case .timestep: Self.choice("Timestep", .diagnostics, TimestepMode.smoothed)
         case .streaks: Self.choice("Streaks", .diagnostics, StreakMode.joined)
-        case .softLimits: Self.toggle("Soft speed limits", .diagnostics, false)
+        case .softLimits: Self.toggle("Soft speed limits", .diagnostics, true)
         case .sceneCap: Self.toggle("Cap the scene's size", .diagnostics, false)
         case .upscale: Self.choice("Upscale filter", .diagnostics, UpscaleFilter.linear)
         case .trails: Self.toggle("Trails", .diagnostics, false)
@@ -199,7 +199,7 @@ package enum Tune: String, CaseIterable {
         // The soft limits' ceiling and the speed their clip starts bending at, each times the
         // top speed (ADR 0294).
         case .headroom: Self.number("Speed headroom", .flock, 1...4, 2, "×")
-        case .speedKnee: Self.number("Speed knee", .flock, 0.3...0.95, 0.7, "×")
+        case .speedKnee: Self.number("Speed knee", .flock, 0.3...0.95, 0.8, "×")
         // What the steering forces are multiplied by with soft limits on, which calm music
         // lowers (ADR 0294).
         case .forceScale: Self.number("Force scale", .flock, 0.05...2, 1, "×")

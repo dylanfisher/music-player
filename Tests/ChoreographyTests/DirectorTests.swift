@@ -727,7 +727,9 @@ import Testing
         #expect(speeds.max()! < 0.5 * base.float(.topSpeed), "\(speeds.max()!)")
     }
 
-    /// A calm track moves at well under the pattern's pace; hard techno isn't slowed.
+    /// A calm track moves at well under the pattern's pace; hard techno isn't slowed. With soft
+    /// limits on, the default, calm slows mostly by the forces (ADR 0294), so the pace is the
+    /// top speed times the force scale.
     @Test func aCalmTrackMovesSlowerAndAHardOneDoesnt() {
         func paces(_ source: (Double) -> LiveFeatures) -> (top: Float, flow: Float, path: Float) {
             var base = TuningValues()
@@ -738,7 +740,9 @@ import Testing
             func mean(_ value: (Direction) -> Float) -> Float {
                 frames.map { value($0.direction) }.reduce(0, +) / Float(frames.count)
             }
-            return (mean(\.topSpeed), mean(\.flowSpeed), mean(\.pathSpeed))
+            return (
+                mean { $0.topSpeed * $0.forceScale }, mean(\.flowSpeed), mean(\.pathSpeed)
+            )
         }
         let ambient = paces(Self.ambient)
         let pattern = paces(Self.pattern)
