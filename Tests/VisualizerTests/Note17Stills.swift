@@ -3,6 +3,7 @@ import Foundation
 import ImageIO
 import TestSupport
 import Testing
+import simd
 
 @testable import Analysis
 @testable import Choreography
@@ -26,6 +27,7 @@ import Testing
 /// each of their frames, labelled by folder, beside this run's. `stats.tsv` gets a line a frame: its fog figure, its white, luma
 /// white, lit and washed-out shares as `FrameGrid` counts them, and the light ceiling's
 /// exposure.
+/// A knot's or a strip's frame prints what it shows of the figure (`framed`).
 @Suite(
     .enabled(if: ProcessInfo.processInfo.environment["VISUALIZER_NOTE17_STILLS"] != nil),
     .serialized, .largeStack)
@@ -194,11 +196,118 @@ struct Note17Stills {
                     shares.lumaWhite, shares.lit, shares.pastel,
                     render.renderer.ceilingFrame.picture)
                 try Self.append(line, to: folder.appendingPathComponent("stats.tsv"))
+                if let step = render.renderer.lastStep, let seen = Self.framed(step, pixels) {
+                    print(
+                        "NOTE17 FRAME \(shot.name) \(seconds) s view"
+                            + " \(render.renderer.director.shapes.organic.view) \(seen)")
+                }
             })
         print(
             "NOTE17 \(shot.name)\(Self.tag(structure)) seed \(loaded.seed)"
                 + " particles \(particles) drawn structure"
                 + " \(render.renderer.director.looks.geometry.measures.structure)")
+    }
+
+    /// The torus knot's or the Möbius strip's figure in world space, as the field's guide draws
+    /// it (`FlockOrganicShaders.organicKnot`, `organicMobius`) with the showing's proportions,
+    /// the warp left out: the knot's curve with a ring a tenth of a radius round it, the
+    /// strip's surface across its width. Nil for another shape.
+    static func figure(_ step: FlockUniforms) -> [SIMD3<Float>]? {
+        let kind = ShapeKind(rawValue: Int(step.shapeKinds.x + 0.5))
+        let r = step.shapeWeights.z
+        let form = step.shapeForm
+        let (a, b, c) = ShapeLegibilityTests.frame(step)
+        let stand = r * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
+        func world(_ local: SIMD3<Float>) -> SIMD3<Float> {
+            let at = local + stand
+            return at.x * a + at.y * b + at.z * c
+        }
+        var points: [SIMD3<Float>] = []
+        switch kind {
+        case .torusKnot:
+            let knots: [SIMD2<Float>] = [[2, 3], [3, 2], [2, 5], [3, 4], [3, 5]]
+            let knot = knots[min(max(Int(step.shapeKinds.y + 0.5), 0), 4)]
+            let core = 0.5 * r * (1 + form.x)
+            let reach = ShapeProportions.reach * r
+            let tube = min(0.22 * r * (1 + form.y), 0.85 * core, reach - core)
+            func at(_ t: Float) -> SIMD3<Float> {
+                let s = knot.y * t
+                let rho = core + tube * cos(s)
+                let turn = knot.x * t + step.shapeParams.w
+                return SIMD3(tube * sin(s), rho * cos(turn), rho * sin(turn))
+            }
+            for index in 0..<4000 {
+                let t = 2 * Float.pi * Float(index) / 4000
+                let here = at(t)
+                let slope = simd_normalize(at(t + 1e-3) - here)
+                let side = simd_normalize(simd_cross(slope, simd_normalize(here)))
+                let up = simd_cross(slope, side)
+                for ring in 0..<8 {
+                    let angle = 2 * Float.pi * Float(ring) / 8
+                    points.append(world(here + 0.1 * r * (cos(angle) * side + sin(angle) * up)))
+                }
+            }
+        case .mobius:
+            let ring = 0.55 * r * (1 + form.x)
+            let edge = min(0.2 * r * (1 + form.y), 0.9 * ring, ShapeProportions.reach * r - ring)
+            for index in 0..<1440 {
+                let angle = 2 * Float.pi * Float(index) / 1440
+                let round = SIMD2(cos(angle), sin(angle))
+                let across = SIMD3(
+                    sin(angle / 2), cos(angle / 2) * round.x, cos(angle / 2) * round.y)
+                for step in 0...20 {
+                    let share = Float(step) / 10 - 1
+                    points.append(
+                        world(SIMD3(0, ring * round.x, ring * round.y) + share * edge * across))
+                }
+            }
+        default:
+            return nil
+        }
+        return points
+    }
+
+    /// What a still shows of the knot's or the strip's figure (`figure`), on the frame
+    /// reduced to 320 by 180 by its brightest channel: `framed` the share of the figure's
+    /// points in the frame, `inside` the frame's light on its silhouette, `filled` its
+    /// silhouette's pixels lit, `lit` the frame's pixels lit (`ShapeLegibilityTests.lit`),
+    /// the fog figure, and the camera's distance from where the form stands in its radii.
+    static func framed(_ step: FlockUniforms, _ pixels: [Float]) -> String? {
+        guard let points = figure(step) else { return nil }
+        let (width, height, scale) = (320, 180, 6)
+        var light = [Float](repeating: 0, count: width * height)
+        for y in 0..<(height * scale) {
+            for x in 0..<(width * scale) {
+                let index = 4 * (y * width * scale + x)
+                light[(y / scale) * width + x / scale] +=
+                    max(pixels[index], pixels[index + 1], pixels[index + 2])
+                    / Float(scale * scale)
+            }
+        }
+        let vp = step.viewProjection
+        let inFrame = points.filter {
+            ShapeLegibilityTests.pixel($0, vp, width: width, height: height) != nil
+        }
+        let shape = ShapeLegibilityTests.mask(points, vp, grow: 1, width: width, height: height)
+        var (total, inside, pixelsOn, filled, lit) = (Float(0), Float(0), 0, 0, 0)
+        for (index, value) in light.enumerated() {
+            total += value
+            if value >= ShapeLegibilityTests.lit { lit += 1 }
+            guard shape[index] else { continue }
+            inside += value
+            pixelsOn += 1
+            if value >= ShapeLegibilityTests.lit { filled += 1 }
+        }
+        let eye = vp.inverse * SIMD4<Float>(0, 0, 1, 0)
+        let (a, b, c) = ShapeLegibilityTests.frame(step)
+        let r = step.shapeWeights.z
+        let stand = r * (step.organicF.x * a + step.organicF.y * b + step.organicF.z * c)
+        let away = simd_distance(SIMD3(eye.x, eye.y, eye.z) / eye.w, stand) / r
+        return String(
+            format: "framed %.2f inside %.2f filled %.2f lit %.3f fog %.3f camera %.2f radii",
+            Float(inFrame.count) / Float(points.count), inside / max(total, 1e-6),
+            Float(filled) / Float(max(pixelsOn, 1)), Float(lit) / Float(width * height),
+            Fog.of(pixels: pixels, width: width * scale, height: height * scale), away)
     }
 
     /// `sheet-<track>.png`: a row for each of the lattice's and the columns' shots on `track`
