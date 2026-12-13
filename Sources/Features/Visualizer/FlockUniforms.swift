@@ -320,4 +320,9 @@ struct FlockUniforms {
     /// x the figure's ball radius, swollen by the syllables; y its shimmer, the share its
     /// places breathe by; z and w unused.
     var voiceShape = SIMD4<Float>.zero
+    /// The stereo sides (ADR 0322, `FlockStereoShaders`): xyz the camera's right, w the push
+    /// at a pan of 1 under the panel's Stereo pulls the sides; all 0 for none.
+    var stereoSides = SIMD4<Float>.zero
+    /// xyz each band group's pan, low first; w the rate the sides are pulled apart at, 1/s².
+    var stereoPan = SIMD4<Float>.zero
 }

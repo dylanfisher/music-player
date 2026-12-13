@@ -196,6 +196,10 @@ extension Tune {
         case .stereoOrbs:
             "How far each group of orbs leans toward the side its bands are panned to, so a "
                 + "hard-panned sound draws the flock its way. 0 is the picture without it."
+        case .stereoSides:
+            "How hard the flock follows the stereo image: the particles of each band group "
+                + "are pushed toward the side its sound is panned to, and a wide mix pulls the "
+                + "flock's two sides apart, along the screen. 0 is the picture without it."
         case .director:
             "Lets the director move the values around the panel's, follow the song and fire "
                 + "events. Off, the picture uses the panel's values only."

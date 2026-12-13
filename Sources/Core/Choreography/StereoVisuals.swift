@@ -19,17 +19,29 @@ struct StereoVisuals: Equatable, Sendable {
     /// The spread the width adds, and each band group's lean, low first.
     private(set) var spread: Float = 0
     private(set) var pan = SIMD3<Float>.zero
+    /// The image the sides' force reads (ADR 0322), scaled by its lever: xyz each band
+    /// group's pan, eased as `pan`, w the width over `quietWidth`, eased as `spread`.
+    private(set) var sides = SIMD4<Float>.zero
 
     init() {}
 
     /// Eases toward `features`' image, scaled by `fade`, the track's start, and the levers.
     mutating func step(
-        _ features: LiveFeatures, fade: Float, spreadLever: Float, orbLever: Float, dt: Float
+        _ features: LiveFeatures, fade: Float, spreadLever: Float, orbLever: Float,
+        sidesLever: Float, dt: Float
     ) {
         let heard = features.isTapped ? fade : 0
         let wide = max(features.stereo.width - Self.quietWidth, 0) * Self.spreadPerWidth
         spread += (wide * heard * spreadLever - spread) * SongCues.share(dt, Self.spreadSeconds)
         pan += (features.stereo.pan * heard * orbLever - pan) * SongCues.share(dt, Self.panSeconds)
+        let image =
+            SIMD4(features.stereo.pan, max(features.stereo.width - Self.quietWidth, 0)) * heard
+            * sidesLever
+        sides +=
+            (image - sides)
+            * SIMD4(
+                SIMD3(repeating: SongCues.share(dt, Self.panSeconds)),
+                SongCues.share(dt, Self.spreadSeconds))
     }
 }
 
@@ -43,8 +55,9 @@ extension Director {
     ) -> Float {
         stereo.step(
             features, fade: fade, spreadLever: base.float(.stereoSpread),
-            orbLever: base.float(.stereoOrbs), dt: dt)
+            orbLever: base.float(.stereoOrbs), sidesLever: base.float(.stereoSides), dt: dt)
         direction.stereoPan = stereo.pan
+        direction.stereoSides = stereo.sides
         return stereo.spread
     }
 }

@@ -109,6 +109,8 @@ enum FlockShaders {
             float4 thrownPull;
             float4 voice;
             float4 voiceShape;
+            float4 stereoSides;
+            float4 stereoPan;
         };
 
         struct Orb {
@@ -652,7 +654,7 @@ enum FlockShaders {
             return slope * (6.0 * t * (1.0 - t) / (0.5 * k));
         }
 
-        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
+        \(FlockFormationShaders.source)\(SwarmShaders.source)\(FlockWaveShaders.source)\(FlockSpeedShaders.source)\(FlockPathShaders.source)\(FlockVoiceShaders.source)\(FlockStereoShaders.source)\(SnareSweep.source)\(BuildRise.source)\(HatSparkle.source)\(PulseBreath.source)\(ThrownBody.source)// Steers each particle by what the grid holds around it and by the orbs, then moves
         // it. Alignment turns it toward its cell's mean velocity; along the density gradient it
         // moves toward the crowd where the flock is sparse and away where it's dense; the flow
         // stirs it; a weak spring keeps the flock centered and the sphere pulls it back once
@@ -937,6 +939,7 @@ enum FlockShaders {
             if (sparkled > 0.0) acceleration += hatJolt(identity, u);
             if (u.melodyPath.w > 0.0) acceleration += melodyPathPull(p, identity, u);
             if (u.voice.w > 0.0) acceleration += voicePull(p, identity, u);
+            if (u.stereoSides.w > 0.0) acceleration += stereoPull(p, identity, u);
             float struck = max(float(lights[id].a) * u.hits.x, saturate(hit));
             // A hit raises this particle's top speed, so what an event throws flies far
             // under the hard clamp too, and eases back as the hit fades.

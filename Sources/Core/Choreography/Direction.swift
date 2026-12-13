@@ -54,6 +54,9 @@ package struct Direction: Equatable {
     package var orbCount: Float
     /// Each band group's lean toward the side it is panned to, low first, -1 to 1 (ADR 0320).
     package var stereoPan = SIMD3<Float>.zero
+    /// The stereo image the sides' force reads (ADR 0322): xyz each band group's pan, w the
+    /// width over a usual master's, eased, scaled by the panel's Stereo pulls the sides.
+    package var stereoSides = SIMD4<Float>.zero
     /// The director's orchestrated values for the remaining musical, orb, spread, and event
     /// parameters (ADR 0267).
     var orchestrated = ParameterOrchestrator.Values()

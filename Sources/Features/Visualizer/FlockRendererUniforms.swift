@@ -381,6 +381,7 @@ extension FlockRenderer {
             path.x * Self.sphereRadius, path.y * Self.sphereRadius, path.z * Self.sphereRadius,
             path.w * base.float(.melodyPath))
         Self.encodeVoice(&uniforms, direction, lever: base.float(.voiceFigure))
+        Self.encodeStereoSides(&uniforms, direction, right: cameraRight)
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)
