@@ -598,6 +598,49 @@ import simd
         #expect(largest < 0.01 * r, "\(largest / r) R a frame")
     }
 
+    /// Rain fading in over a second, its weight eased from 0 as `ShapeDrive` eases a change of
+    /// look, after 1 s of the flock at none of it, at 16,384 particles: its streams start to re-enter at the top a
+    /// few drops at a time, each particle from its own weight (rule 4), not every held particle
+    /// below the bottom in the frame the weight passes 0.5. A re-entry is a rise along the axis
+    /// of over a shape radius in one frame; across the fade in and a second after it, no frame
+    /// has more than 1% of the flock re-enter (measured: 3.3% in one frame before, 0.2% after).
+    @Test func rainsReEntryStartsAFewDropsAtATime() throws {
+        var fade: Float = 0
+        let particles = 16_384
+        let renderer = try FlockShapeTests.live(.fountain, frames: 60, particles: particles) {
+            renderer in
+            renderer.steerUniforms = { u in
+                u.shapeKinds.y = 0
+                u.shapeWeights.x *= fade
+                u.shapeWeights.y *= fade
+                u.shapeLook.x *= fade
+                u.shapeLook.w *= fade
+            }
+        }
+        var before = try renderer.readPositions()
+        var (largest, at) = (0, 0)
+        for frame in 1...120 {
+            let t = min(Float(frame) / 60, 1)
+            fade = t * t * (3 - 2 * t)
+            try autoreleasepool {
+                let commands = try #require(renderer.makeCommandBuffer())
+                renderer.encodeStep(features: .untapped, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+            let step = try #require(renderer.lastStep)
+            let r = step.shapeWeights.z
+            let after = try renderer.readPositions()
+            let wrapped = zip(before, after).count { was, now in
+                Self.local(now, step).x - Self.local(was, step).x > r
+            }
+            if wrapped > largest { (largest, at) = (wrapped, frame) }
+            before = after
+        }
+        print("REENTRY at most \(largest) in frame \(at)")
+        #expect(largest <= particles / 100, "\(largest) in frame \(at)")
+    }
+
     /// Rain falls, its streams at the speed asked, and the re-entry keeps the flock in the
     /// sphere after 1200 frames. A soak test.
     @Test(.soak) func theStreamsFlowAndReEnter() throws {

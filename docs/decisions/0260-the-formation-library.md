@@ -449,6 +449,10 @@ particles' light inside the silhouette; filled: the silhouette lit; depth: near 
   is rewritten with it, so its trail and streak start fresh instead of drawing a line
   across the picture. (The fountain's mouth and wrap are replaced by its jets, which carry
   their particles round without a jump: [0283](0283-the-fountain-as-an-astrophysical-jet.md).)
+  Each particle starts re-entering when the shape's weight passes its own, 0.1 to 0.9 by a
+  number of its own, so across a fade in drops appear in the cloud a few at a time, under
+  0.2% of the flock a frame (amended 2026-12-12: from a weight of 0.5 for all, every held
+  particle below the bottom, 5% of the flock, moved to the top in one frame, rule 4).
 - Sub-flocks are three to six balls on a loop; their count changes only on a bar, with
   hysteresis, and a center moves under 0.05 R a frame as two merge.
 - A nova is a shell, not an event: it fires only on a kick when it is in the mix, the

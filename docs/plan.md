@@ -732,8 +732,19 @@ Next:
      0.5, and every held particle below the bottom then moves to the top in that frame, a sheet
      appearing in the cloud. The fix: each particle starts wrapping at its own weight, by its
      number, across the fade in. On screen drops start appearing in the cloud a few at a time.
+     Implementation plan: `shapeWrap` gates each particle on `0.1 + 0.8 * random01(id * 7u +
+     203u)`, a number of its own apart from `shapeNumbers`'s; a test fades rain in over a second
+     on the GPU and counts the particles that rise over a shape radius in a frame;
+     `NoJumpStills` draws eight frames round the weight's 0.5, before and after.
+     Result: built. At 65,536 particles the most that re-enter in one frame of the fade in fell
+     from 3,190 (5% of the flock, the frame the weight passed 0.5) to 139 (0.2%), near the
+     steady rain's 40 to 70. On the stills the bright sheet that appeared at the top of the
+     cloud at a weight of 0.51 is gone; the cloud fills a few drops at a time. Each move is
+     still a jump of 1.8 radii for its particle (rule 17), kept as the plan says.
    - **The incoming shape's rise after an interrupted retie.** `ShapeDrive.riseRate` is 2.4 a
      second, 0 to whole in 0.42 s. Slow it to about 1 a second and update ADR 0260's line.
+     Result: already landed in b925eed5 (`riseRate` 1, ADR 0260's line amended, a test in
+     `FlockShapeTests`); nothing left to build.
    - **Next, if the owner wants them:** a mingle the backstop ends (`DirectorBeats.swift`, the
      band at its cap) moves every particle from its side's forces and shape to the blend's in a
      frame; fade the side ratios out over the unmingle's beat and note it in ADR 0281. The field

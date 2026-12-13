@@ -249,18 +249,21 @@ enum FlockMusicShaders {
             return d.x * a + d.y * b + d.z * c;
         }
 
-        // A held particle on rain, its own wipe on the streams' slot and the shape at 0.5 or
-        // more, that has left the bottom (a stream's or a drop's still falling from one)
-        // re-enters at the top with the same place across. True when it did, so the kernel
-        // moves its last position too, and no streak or trail draws the jump. Its identity
-        // stays: only `p` changes. The fountain's jets (ADR 0283) carry their particles round
-        // without a jump.
+        // A held particle on rain, its own wipe on the streams' slot and the shape past the
+        // particle's own weight, that has left the bottom (a stream's or a drop's still falling
+        // from one) re-enters at the top with the same place across. True when it did, so the
+        // kernel moves its last position too, and no streak or trail draws the jump. Its
+        // identity stays: only `p` changes. Each particle's weight, 0.1 to 0.9 by its own
+        // number, spreads the start across the fade in, so drops appear in the cloud a few at
+        // a time and not as a sheet in one frame (rule 4); a fade out stops them the same way.
+        // The fountain's jets (ADR 0283) carry their particles round without a jump.
         static bool shapeWrap(thread float3 &p, thread float3 &v, uint id,
                               constant FlockUniforms &u) {
             if (!steerMusic) return false;
             bool first = uint(u.shapeKinds.x + 0.5) == 13u;
             bool second = uint(u.shapeKinds.z + 0.5) == 13u;
-            if ((!first && !second) || u.shapeLook.w < 0.5) return false;
+            if (!first && !second) return false;
+            if (u.shapeLook.w < 0.1 + 0.8 * random01(id * 7u + 203u)) return false;
             float4 h = shapeNumbers(id);
             float onSecond = shapeSecond(h, id, u);
             if (!(onSecond < 0.5 ? first : second)) return false;

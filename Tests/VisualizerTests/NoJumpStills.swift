@@ -155,6 +155,36 @@ struct NoJumpStills {
             title: "Helix to torus knot, then galaxy half a bar on: frames \(at - 3) to \(at + 2)")
     }
 
+    /// Ribbons for 6 s, then rain from the panel (the fountain's variant 0, as
+    /// `MusicLegibilityTests.rainStreaksDown` shows it): eight consecutive frames from three
+    /// before the frame its weight passes 0.5, where every held particle below the bottom used
+    /// to re-enter at the top at once (`shapeWrap`).
+    @Test func rainsReEntryAcrossItsFadeIn() throws {
+        let switchAt = 360
+        let fountain = Float(ShapeKind.fountain.rawValue)
+        var crossed: Int?
+        var kept: [(label: String, pixels: [Float])] = []
+        try Self.render(.ribbons, frames: switchAt + 180) { index, step, renderer, pixels in
+            if index == switchAt - 1 {
+                Self.fix(renderer, .fountain)
+                renderer.steerUniforms = { u in
+                    if u.shapeKinds.x == fountain { u.shapeKinds.y = 0 }
+                    if u.shapeKinds.z == fountain { u.shapeKinds.w = 0 }
+                }
+            }
+            guard index >= switchAt else { return }
+            if crossed == nil, step.shapeLook.w >= 0.5 { crossed = index }
+            if let at = crossed, index > at + 4 { return }
+            kept.append((String(format: "%d weight %.2f", index, step.shapeLook.w), try pixels()))
+            if crossed == nil { kept = Array(kept.suffix(3)) }
+        }
+        let at = try #require(crossed, "rain's weight never passed 0.5")
+        print("NoJumpStills: rain's weight passed 0.5 at frame \(at)")
+        try Self.write(
+            kept, name: "rain-reentry",
+            title: "Ribbons to rain at 6 s: frames \(at - 3) to \(at + 4), weight passing 0.5")
+    }
+
     /// A torus knot's first retie after 4 s, interrupted by a change to a galaxy from the
     /// panel: the galaxy waits for the retie to finish, then rises (`ShapeDrive.riseRate`).
     /// Sixteen frames 0.1 s apart from the galaxy's first frame with weight.
