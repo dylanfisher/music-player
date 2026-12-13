@@ -253,4 +253,11 @@ struct FlockUniforms {
     /// kink and bend 0 the jet is ADR 0287's exactly.
     var fountainBody = SIMD4<Float>.zero
     var fountainBend = SIMD4<Float>.zero
+    /// A terrain's plate bent in 3D (ADR 0289, `ShapeOrganic.Frame.bend`) under the panel's
+    /// levers: x the angle its diameter turns through, y the way across the plate it bends, z
+    /// the saddle or bowl, w the twist; at x and w 0 the plate is flat, as before.
+    var terrainBend = SIMD4<Float>.zero
+    /// The wave terrain's waves (`TerrainBend.waves`): what their old height (x) and their
+    /// count across the plate (y) are multiplied by, 1 for the old waves bit for bit.
+    var terrainWave = TerrainBend.restWaves
 }

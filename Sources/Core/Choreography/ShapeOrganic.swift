@@ -247,6 +247,11 @@ package struct ShapeOrganic {
         /// length, signed by the hand; z each strand's loop radius, w its loops along the
         /// length. Nothing reads them yet (`Knob.coilRadius`).
         package var g = SIMD4<Float>.zero
+        /// A terrain's plate bent in 3D (ADR 0289, `TerrainBend.bend`): x the bend, y its way
+        /// across the plate, z the saddle, w the twist; 0 is the flat plate.
+        package var bend = SIMD4<Float>.zero
+        /// The wave terrain's waves (`TerrainBend.waves`), the old fixed ones untreated.
+        package var waves = TerrainBend.restWaves
         /// What the shape's radius is multiplied by.
         package var size: Float = 1
         /// What the camera's distance is multiplied by, and how far its framing turns to look
@@ -289,6 +294,8 @@ package struct ShapeOrganic {
         var kicked = false
         /// The low bands' mean, 0 to 1.
         var bass: Float = 0
+        /// How far a build has risen, 0 to 1.
+        var build: Float = 0
         /// The cover's lean a lead voice gives, -1 to 1, and how far it takes the lean in
         /// place of the draw and the wander, 0 to 1 (`LeadChannels`).
         var lean: Float = 0
@@ -336,16 +343,20 @@ package struct ShapeOrganic {
     private var travel = 0.0
     private var warp = 0.0
     private var shed: Float = 0
+    /// A terrain's bend, drawn per showing from a stream of its own (ADR 0289).
+    var terrain: TerrainBend
 
     init(seed: UInt32 = 1) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
+        terrain = TerrainBend(seed: seed)
     }
 
     /// A new track: the next showing draws from `seed`.
     mutating func reseed(_ seed: UInt32) {
         random = SeededRandom(seed: seed ^ 0x0274_0C61)
         journey = CameraFraming.Journey(seed: seed)
+        terrain.reseed(seed)
     }
 
     /// Draws a showing's values for `formation` from the seed; the values shown ease to them.
@@ -374,6 +385,7 @@ package struct ShapeOrganic {
         let across = (1 - height * height).squareRoot()
         away = SIMD3(across * cos(turn), across * sin(turn), height)
         drawValues(for: formation.shapeKind)
+        if [.waveTerrain, .landscape].contains(formation.shapeKind) { terrain.draw() }
     }
 
     private mutating func drawValues(for kind: ShapeKind) {
@@ -475,6 +487,8 @@ package struct ShapeOrganic {
         warp = (warp + Double(0.5 * value(.travel) * (1 - 0.6 * moment.calm) * dt))
             .truncatingRemainder(dividingBy: 2 * .pi)
         shed = moment.kicked ? 1 : shed * exp(-dt / Self.shedSeconds)
+        terrain.advance(
+            dt: dt, intensity: moment.intensity, build: moment.build, bass: moment.bass)
         let aimed = view.camera
         let aim = SIMD2(aimed.distance, aimed.axis)
         camera = started ? camera + (aim - camera) * SongCues.share(dt, Self.viewSeconds) : aim
@@ -513,6 +527,8 @@ package struct ShapeOrganic {
                 value(.strands)),
             f: SIMD4(field * amount * stand, value(.clumping)),
             g: SIMD4(value(.coilRadius), value(.coilTurns), value(.loopRadius), value(.loops)),
+            bend: amount * terrain.bend,
+            waves: TerrainBend.restWaves + amount * (terrain.waves - TerrainBend.restWaves),
             size: 1 + field * amount * (value(.size) - 1),
             distance: 1 + amount * (camera.x - 1), alongAxis: amount * camera.y,
             formRadii: formRadii, follow: amount * fieldShare, turn: amount * turn)

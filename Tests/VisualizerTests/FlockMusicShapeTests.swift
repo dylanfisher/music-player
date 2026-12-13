@@ -81,10 +81,10 @@ import simd
             return SIMD3(0, r * q.x, r * q.y)
         case .waveTerrain:
             let (at, _) = ring(SIMD2(h.x, h.y), r, rings: 12)
-            return SIMD3(terrain(at, u), at.x, at.y) + stand
+            return bent(at, terrain(at, u), u) + stand
         case .landscape:
             let (at, index) = ring(SIMD2(h.x, h.y), r, rings: 16)
-            return SIMD3(r * (-0.25 + 0.6 * bands(u)[index]), at.x, at.y) + stand
+            return bent(at, r * (-0.25 + 0.6 * bands(u)[index]), u) + stand
         case .nova:
             let z = 2 * h.x - 1
             let phi = tau * h.y
@@ -107,10 +107,66 @@ import simd
     /// The wave terrain's height at `at` across the axis.
     static func terrain(_ at: SIMD2<Float>, _ u: FlockUniforms) -> Float {
         let r = u.shapeWeights.z
-        let a = r * (0.06 + 0.22 * u.shapeExtra.w)
-        let k = 2 * Float.pi / (0.8 * r)
+        let a = r * (0.06 + 0.22 * u.shapeExtra.w) * u.terrainWave.x
+        let k = 2 * Float.pi / (0.8 * r) * u.terrainWave.y
         return a
             * (sin(k * at.x - u.shapeParams.x) + 0.6 * sin(0.7 * k * at.y + 1.3 * u.shapeParams.x))
+    }
+
+    /// The shader's `terrainSinc`, `terrainSag` and `terrainWays`.
+    static func sinc(_ x: Float) -> Float { abs(x) < 1e-4 ? 1 : sin(x) / x }
+    static func sag(_ theta: Float, _ w: Float) -> Float {
+        theta < 1e-3 ? w * theta / 12 : 2 * w / theta * (1 - sinc(0.5 * theta))
+    }
+    static func ways(_ u: FlockUniforms) -> (SIMD2<Float>, SIMD2<Float>) {
+        let e1 = SIMD2(cos(u.terrainBend.y), sin(u.terrainBend.y))
+        return (e1, SIMD2(-e1.y, e1.x))
+    }
+
+    /// A Swift mirror of the shader's `terrainBent` (ADR 0289): the terrain's place at `at`
+    /// across the axis and `height` along it, on the plate `u` bends, in the plate's frame.
+    static func bent(_ at: SIMD2<Float>, _ height: Float, _ u: FlockUniforms) -> SIMD3<Float> {
+        let b = u.terrainBend
+        guard b.x != 0 || b.w != 0 else { return SIMD3(height, at.x, at.y) }
+        let w = u.shapeWeights.z
+        let (e1, e2) = ways(u)
+        let (pu, pv) = (simd_dot(at, e1), simd_dot(at, e2))
+        let k = b.x / (2 * w)
+        let h = height + 0.5 * b.z * k * pv * pv
+        let a = k * pu
+        let along = pu * sinc(a) - h * sin(a)
+        let up = pu * sin(0.5 * a) * sinc(0.5 * a) + h * cos(a) - sag(b.x, w)
+        let t = b.w * pv / (2 * w)
+        let x = cos(t) * along - sin(t) * up
+        let across = x * e1 + pv * e2
+        return SIMD3(sin(t) * along + cos(t) * up, across.x, across.y)
+    }
+
+    /// A Swift mirror of the shader's `terrainUnbent`'s point: `q`, in the plate's frame,
+    /// unbent, as its height from the bent sheet and its place across the axis on the flat
+    /// plate.
+    static func unbent(_ q: SIMD3<Float>, _ u: FlockUniforms) -> SIMD3<Float> {
+        let b = u.terrainBend
+        guard b.x != 0 || b.w != 0 else { return q }
+        let w = u.shapeWeights.z
+        let (e1, e2) = ways(u)
+        let yz = SIMD2(q.y, q.z)
+        let pv = simd_dot(yz, e2)
+        let t = b.w * pv / (2 * w)
+        let qu = simd_dot(yz, e1)
+        let pu = cos(t) * qu + sin(t) * q.x
+        let pn = -sin(t) * qu + cos(t) * q.x + sag(b.x, w)
+        let k = b.x / (2 * w)
+        var (height, along): (Float, Float)
+        if k < 1e-3 {
+            (height, along) = (pn - 0.5 * k * pu * pu, pu)
+        } else {
+            let rho = 1 / k
+            (height, along) = (rho - simd_length(SIMD2(pu, rho - pn)), rho * atan2(pu, rho - pn))
+        }
+        height -= 0.5 * b.z * k * pv * pv
+        let across = along * e1 + pv * e2
+        return SIMD3(height, across.x, across.y)
     }
 
     /// The shader's attractor field at `local`, in the frame of the axis, as a unit way.
@@ -177,7 +233,7 @@ import simd
         var sum: Float = 0
         let stand = r * SIMD3(step.organicF.x, step.organicF.y, step.organicF.z)
         for position in held {
-            let at = local(position, step) - stand
+            let at = unbent(local(position, step) - stand, step)
             let height =
                 kind == .waveTerrain
                 ? terrain(SIMD2(at.y, at.z), step)
@@ -333,6 +389,75 @@ import simd
         print("JET ENTRAINED the free flock moved \(moved) on average")
         #expect(moved > 1e-3, "the free flock moved \(moved)")
         #expect(entrained.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
+    /// A terrain showing's bend (ADR 0289) reaches the steer kernel through every stage that
+    /// could override it: the treatment's frame and its fade in, the panel's levers (the saddle
+    /// at half) and the uniforms. Pinned at a curl past a half-pipe, twisted, with the director
+    /// off and the treatment on, both terrains' held particles sit on the bent places the
+    /// Swift mirror gives (measured 0.02 of a radius off for each), and they are off the flat
+    /// plate's places by what the mirror's bent places are, on average (0.22 radii for the
+    /// wave terrain, 0.24 for the landscape; at 0 the flat places would hold them).
+    /// The uniforms are the bend shown times the levers, to a GPU float's tolerance of 1e-4.
+    /// The rings' unevenness is off, which the mirror leaves out. 1 s.
+    @Test(arguments: [Formation.waveTerrain, .landscape])
+    func aTerrainsBendReachesTheKernel(_ formation: Formation) throws {
+        var pin = TerrainBend.Draw.flat
+        (pin.bend, pin.way, pin.saddle, pin.twist) = (1.2 * .pi, 0.7, 0.8, 0.3 * .pi)
+        let made = try FlockShapeTests.live(
+            formation, frames: 600, particles: 16_384, organic: true
+        ) {
+            $0.restingShapes.organic.terrain.pinned = pin
+            $0.tuning[.formAndField] = 0
+            $0.tuning[.terrainSaddle] = 0.5
+        }
+        let step = try #require(made.lastStep)
+        let shown = made.restingShapes.organic.terrain.bend * SIMD4(1, 1, 0.5, 1)
+        #expect(simd_reduce_max(simd_abs(step.terrainBend - shown)) <= 1e-4)
+        #expect(step.terrainBend.x >= 0.95 * pin.bend, "the bend \(step.terrainBend.x)")
+        let r = step.shapeWeights.z
+        let kind = formation.shapeKind
+        var flat = step
+        flat.terrainBend = .zero
+        let positions = try made.readPositions()
+        var (onBent, offFlat, apart, count) = (Float(0), Float(0), Float(0), 0)
+        for (id, position) in FlockShapeTests.held(positions, step).enumerated() {
+            guard let bent = Self.place(kind, variant: 0, id: UInt32(id), step: step),
+                let even = Self.place(kind, variant: 0, id: UInt32(id), step: flat)
+            else { continue }
+            let at = Self.local(position, step)
+            onBent += simd_distance(at, bent)
+            offFlat += simd_distance(at, even)
+            apart += simd_distance(bent, even)
+            count += 1
+        }
+        let scale = 1 / (r * Float(max(count, 1)))
+        (onBent, offFlat, apart) = (onBent * scale, offFlat * scale, apart * scale)
+        print("TERRAIN BEND \(formation) on bent \(onBent) off flat \(offFlat) apart \(apart)")
+        #expect(onBent <= 0.1, "\(onBent) radii off the bent places")
+        #expect(offFlat >= 0.15, "\(offFlat) radii off the flat places")
+        #expect(abs(offFlat - apart) <= 0.1, "\(offFlat) radii off the flat, \(apart) expected")
+    }
+
+    /// A terrain showing pinned flat, with today's waves, draws bit for bit as one whose
+    /// levers are all at 0 (ADR 0289): the bend's whole path, eased, through the treatment's
+    /// frame and the levers, leaves the old picture exactly (and, by digest, the picture
+    /// before the bend was built). 0.4 s.
+    @Test func aFlatTerrainShowingIsTheOldPicture() throws {
+        let made = try [true, false].map { pinned in
+            try FlockShapeTests.live(.waveTerrain, frames: 120, particles: 4_096, organic: true) {
+                if pinned {
+                    $0.restingShapes.organic.terrain.pinned = .flat
+                } else {
+                    for tune in [Tune.terrainBend, .terrainSaddle, .terrainTwist, .terrainWaves] {
+                        $0.tuning[tune] = 0
+                    }
+                }
+            }
+        }
+        let steps = try made.map { try #require($0.lastStep) }
+        #expect(steps[0].terrainBend == .zero && steps[0].terrainWave == TerrainBend.restWaves)
+        #expect(try made[0].readPositions() == made[1].readPositions())
     }
 
     /// The same measure on ribbons held to nothing, as the bound's other half.

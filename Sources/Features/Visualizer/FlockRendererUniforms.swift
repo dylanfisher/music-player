@@ -375,6 +375,15 @@ extension FlockRenderer {
         uniforms.oneBody = SIMD4(
             t.float(.formAndField), level, formEased.turned, measures.seed)
         uniforms.formMeasures = formEased.shown(measures)
+        // A terrain showing's bend and waves (ADR 0289), as much of each as the panel's levers
+        // let through: at 0 the flat plate and the old waves.
+        uniforms.terrainBend =
+            organic.bend
+            * SIMD4(
+                t.float(.terrainBend), 1, t.float(.terrainSaddle), t.float(.terrainTwist))
+        uniforms.terrainWave =
+            TerrainBend.restWaves
+            + t.float(.terrainWaves) * (organic.waves - TerrainBend.restWaves)
         uniforms.fountain = shapeMusic.jets
         uniforms.fountainShape = shapeMusic.jetShape
         Self.encodeJetBody(&uniforms, shapeMusic, t: t)

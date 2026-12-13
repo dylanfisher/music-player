@@ -71,7 +71,7 @@ enum FlockFormationShaders {
             return smoothstep(0.0, 1.0, over);
         }
 
-        \(FlockOrganicShaders.waves)\(FlockOneBodyShaders.source)\(FlockOneBodyShaders.formations)
+        \(FlockOrganicShaders.waves)\(FlockOneBodyShaders.source)\(FlockTerrainShaders.source)\(FlockOneBodyShaders.formations)
         // The pull of the geometric formations (ADR 0248), each a spring toward its own shape
         // at its weight in `u.form`, all in the frame of the axis `a`, `b`, `c`: sheets, planes
         // square to the axis; a lattice of lines along all three, each particle drawn to one;

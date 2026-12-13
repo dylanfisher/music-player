@@ -92,6 +92,8 @@ enum FlockShaders {
             float4 kickWaves[\(FlockWaveShaders.drawn * 2)];
             float4 fountainBody;
             float4 fountainBend;
+            float4 terrainBend;
+            float4 terrainWave;
         };
 
         struct Orb {

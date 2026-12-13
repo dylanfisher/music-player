@@ -542,6 +542,19 @@ extension Tune {
         case .jetBillows:
             "How large the fountain jet's lobes grow and how far they spread before they "
                 + "fall back. 0 keeps them small."
+        case .terrainBend:
+            "How far the wave terrain and the spectrum landscape curl in 3D. Each showing draws "
+                + "its own bend, from a flat sheet through a trough to a nearly closed tube, "
+                + "which the music opens and breathes. 0 keeps the sheet flat."
+        case .terrainSaddle:
+            "How much of a showing's second curve the terrains take, across the bend: a bowl "
+                + "one way, a saddle the other. 0 bends them one way only."
+        case .terrainTwist:
+            "How much of a showing's twist the terrains take, so a curled sheet spirals along "
+                + "its length. 0 leaves it untwisted."
+        case .terrainWaves:
+            "How far each showing's waves on the wave terrain move from the old ones: taller "
+                + "or flatter, longer or shorter. 0 keeps the old waves."
         case .selfStir:
             "Feeds the swirl of the flock's own motion back into it, so vortices grow where it "
                 + "is dense and fast. Higher makes more of them."

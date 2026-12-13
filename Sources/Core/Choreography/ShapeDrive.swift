@@ -248,7 +248,8 @@ package struct ShapeDrive {
             organic: organic.advance(
                 ShapeOrganic.Moment(
                     dt: dt, intensity: moment.intensity, calm: moment.calm,
-                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands), lean: moment.lean,
+                    kicked: moment.kicked, bass: Orbs.lowMean(moment.bands), build: moment.build,
+                    lean: moment.lean,
                     leanPull: moment.leanPull),
                 formation: moment.formation, mix: shown),
             body: body.advance(dt: dt))

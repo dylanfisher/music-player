@@ -169,6 +169,29 @@ import simd
         }
     }
 
+    /// A terrain showing's bend (ADR 0289) is drawn from the track's seed over its whole
+    /// range, as a force, not a preset: of 200 seeds, a share near each one's odds curls past
+    /// a half-pipe (0.41) and a share stays under a quarter turn's trough (0.29); the same seed
+    /// draws the same; and the bend shown eases to a new draw, never snapping to it. Fails if
+    /// `TerrainBend.reseed` ignores the seed or the bend is shown as drawn.
+    @Test func aTerrainsBendIsDrawnFromTheSeedAndEases() {
+        func drawn(_ seed: UInt32) -> TerrainBend {
+            var bend = TerrainBend(seed: seed)
+            bend.draw()
+            return bend
+        }
+        let bends = (1...200).map { drawn(UInt32($0)).drawn.bend }
+        let curled = Float(bends.filter { $0 > .pi }.count) / Float(bends.count)
+        let flat = Float(bends.filter { $0 < 0.5 * .pi }.count) / Float(bends.count)
+        #expect(curled >= 0.3 && flat >= 0.2, "\(curled) curled, \(flat) nearly flat")
+        #expect(drawn(7).drawn == drawn(7).drawn)
+        var bend = TerrainBend()
+        bend.pinned = .flat
+        bend.pinned?.bend = 1.5 * .pi
+        bend.advance(dt: 1.0 / 60, intensity: 0.5, build: 0, bass: 0)
+        #expect(bend.bend.x > 0 && bend.bend.x < 0.01 * TerrainBend.bends.upperBound)
+    }
+
     /// Rain for a calm track while rain shows, a fountain otherwise.
     @Test func calmMusicGetsRain() {
         let calm = Self.run(.fountain, frames: 2) { _, moment in moment.calm = 0.8 }.drive

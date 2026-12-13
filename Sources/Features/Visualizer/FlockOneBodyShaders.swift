@@ -287,8 +287,10 @@ enum FlockOneBodyShaders {
 
         // A free particle near a terrain (ADR 0282), which holds none of it: streamed round
         // the axis along its rings and gathered toward its disc by its nearness, lit by it,
-        // and kept out of the calm haze's drift as near as it is. Any other shape leaves
-        // `hold` as it is.
+        // and kept out of the calm haze's drift as near as it is. A bent plate (ADR 0289)
+        // gathers it to the bent sheet, and as it curls the stream turns from round the axis
+        // to across the bend, so in a tube the field streams round through it. Any other shape
+        // leaves `hold` as it is.
         static ShapeHold oneBodyAround(float3 p, float3 v, ShapeHold hold,
                                        constant FlockUniforms &u) {
             if (!steerMusic || u.oneBody.x <= 0.0) return hold;
@@ -304,6 +306,21 @@ enum FlockOneBodyShaders {
             float3 c = cross(a, b);
             // From where the disc stands (ADR 0287), as its places are.
             float3 local = float3(dot(p, a), dot(p, b), dot(p, c)) - R * u.organicF.xyz;
+            if (terrainBends(u)) {
+                // Its own lines, apart from the flat plate's below: shared, they compile to
+                // other roundings and the flat plate's field no longer draws bit for bit.
+                float d;
+                float3 n;
+                float3 tangent;
+                terrainAround(local, R, u, d, n, tangent);
+                float3 force = oneBodyStreamForce(float3(dot(v, a), dot(v, b), dot(v, c)), n,
+                                                  tangent, d, 1.0, R, weight, u);
+                float near = oneBodyNear(d, R) * saturate(u.shapeLook.w);
+                hold.pull = force.x * a + force.y * b + force.z * c;
+                hold.light = mix(1.0, 0.3 + 0.9 * near, u.oneBody.x);
+                hold.organic = near;
+                return hold;
+            }
             float r = length(local.yz);
             float2 out = local.yz / max(r, 1e-4);
             // From the disc: along the axis, and past its rim.

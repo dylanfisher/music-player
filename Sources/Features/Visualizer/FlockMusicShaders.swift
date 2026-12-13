@@ -110,7 +110,8 @@ enum FlockMusicShaders {
             } else if (kind == 9u || kind == 10u) {
                 // The terrains: a place in the disc on a ring, at a height the low band
                 // ripples, or the ring's band raises, the lowest band in the middle. The disc
-                // stands where the organic treatment puts the form (ADR 0287).
+                // stands where the organic treatment puts the form (ADR 0287) and bends as its
+                // showing draws (ADR 0289); the wave terrain's waves are its showing's too.
                 local -= R * u.organicF.xyz;
                 float ring;
                 float2 slope;
@@ -118,8 +119,8 @@ enum FlockMusicShaders {
                 float2 at;
                 if (kind == 9u) {
                     at = shapeRing(h.xy, R, shapeRings, ring);
-                    float A = R * (0.06 + 0.22 * u.shapeExtra.w);
-                    float k = shapeTau / (0.8 * R);
+                    float A = R * (0.06 + 0.22 * u.shapeExtra.w) * u.terrainWave.x;
+                    float k = shapeTau / (0.8 * R) * u.terrainWave.y;
                     float along = k * at.x - u.shapeParams.x;
                     float across = 0.7 * k * at.y + 1.3 * u.shapeParams.x;
                     height = A * (sin(along) + 0.6 * sin(across));
@@ -138,6 +139,13 @@ enum FlockMusicShaders {
                     ? oneBodyRing(at, height, ring, kind == 9u ? shapeRings : shapeBandRings, h,
                                   R, u)
                     : 1.0;
+                if (terrainBends(u)) {
+                    float3 place = terrainBent(at, height, slope, R, u, n);
+                    normal = n.x * a + n.y * b + n.z * c;
+                    if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
+                    float3 d = spring * shapeLineSpring * (place - local);
+                    return d.x * a + d.y * b + d.z * c;
+                }
                 n = normalize(float3(1.0, -slope));
                 normal = n.x * a + n.y * b + n.z * c;
                 if (dot(normal, u.noteShape.xyz) > 0.0) normal = -normal;
