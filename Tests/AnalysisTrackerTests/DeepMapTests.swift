@@ -359,6 +359,42 @@ import Testing
         #expect(bars.downbeatConfidence >= 0.3, "downbeat \(bars.downbeatConfidence)")
     }
 
+    /// Hand-built accents for 64 bars of a loop of four chords, each held a bar from `turn`,
+    /// over a kick alike on every beat and a snare on the second and fourth, so the beats
+    /// can't tell the first from the third, and with `entering`, a part entering and leaving
+    /// every 8 bars on the bar's first beat, the second of the grid, as in
+    /// `theBandsTurningFindTheDownbeat`.
+    static func loopAccents(turn: Int, entering: Bool) -> BarFinder.Accents {
+        let chords = [0, 5, 7, 3]
+        return handAccents(
+            meter: 4, bars: 64, kick: { _ in 0.5 }, snare: [0.8, 0.1, 0.8, 0.1],
+            content: { beat in
+                let chord = chords[(beat + 4 - turn) / 4 % 4]
+                var chroma = [Float](repeating: 0, count: 12)
+                for note in [0, 4, 7] { chroma[(chord + note) % 12] = 1 / Float(3).squareRoot() }
+                return (chroma, bands(entered: entering && (beat + 31) / 32 % 2 == 1))
+            })
+    }
+
+    /// The loop turning on beat 3 under a part entering on beat 1: the chords' turn every bar
+    /// is where the loop starts, not the bar (ADR 0295), and the content over four bars says
+    /// beat 1, so beat 3 is not a sure downbeat.
+    @Test func aLoopTurningOnBeatThreeIsNoSureDownbeat() throws {
+        let bars = try Self.bars(Self.loopAccents(turn: 3, entering: true))
+        #expect(
+            bars.firstDownbeat != 3 || bars.downbeatConfidence < 0.3,
+            "downbeat \(bars.firstDownbeat) at \(bars.downbeatConfidence)")
+    }
+
+    /// The loop turning on beat 1, with a part entering there or nothing entering at all: the
+    /// downbeat is beat 1, as sure as the loop alone makes it.
+    @Test(arguments: [true, false])
+    func aLoopTurningOnTheOneIsASureDownbeat(entering: Bool) throws {
+        let bars = try Self.bars(Self.loopAccents(turn: 1, entering: entering))
+        #expect(bars.firstDownbeat == 1, "downbeat \(bars.downbeatConfidence)")
+        #expect(bars.downbeatConfidence >= 0.3, "downbeat \(bars.downbeatConfidence)")
+    }
+
     /// In 3, a kick that ties beats 1 and 2, and a part entering and leaving every 8 bars on
     /// beat 2: the bar's change says which.
     @Test func theBarsChangeFindsTheDownbeatInThree() throws {

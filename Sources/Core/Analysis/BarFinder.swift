@@ -133,22 +133,32 @@ enum BarFinder {
         let windowBeats = agreementBars * bestMeter
         let windowStarts = Array(
             stride(from: 0, through: grid.count - windowBeats, by: windowBeats))
-        let peaks = changePeaks(barChange(accents, meter: bestMeter), meter: bestMeter)
-        // The windows the bar's change votes in: those with turns enough that one alone
-        // doesn't decide them.
-        let turnWindows = windowStarts.filter { start in
-            peaks[start..<(start + windowBeats)].filter { $0 > 0 }.count >= leastWindowTurns
+        // The bar's change; and where it turns at one place of nearly every bar, which is where
+        // a loop starts and not always the bar, the change over `loopBars` on each side too,
+        // which holds the whole loop and turns where a part enters or leaves.
+        var changes = [changePeaks(barChange(accents, meter: bestMeter), meter: bestMeter)]
+        if isLoop(changes[0], meter: bestMeter) {
+            changes.append(
+                changePeaks(
+                    barChange(accents, meter: bestMeter, bars: loopBars), meter: bestMeter))
         }
-        let barChange = turnWindows.isEmpty ? nil : standardized(peaks)
-        let accent =
-            barChange.map { zip(beatAccent, $0).map { $0 + barChangeWeight * $1 } } ?? beatAccent
-        let (phase, margin) = bestPhase(accent[...], meter: bestMeter)
         // How many windows of the track agree on the downbeat, read from the beats' accents
-        // alone and from the bar's change alone, and the lesser of the two: two kinds of
-        // evidence that agree make a downbeat sure, and one that outweighs the other doesn't.
-        // A window where one kind sets no place apart doesn't count for it.
+        // alone and from each change alone, and the least of them: kinds of evidence that
+        // agree make a downbeat sure, and one that outweighs another doesn't. A change votes
+        // only in the windows with turns enough that one alone doesn't decide them, and a
+        // window where one kind sets no place apart doesn't count for it.
+        var accent = beatAccent
         var votes = [(beatAccent, windowStarts)]
-        if let barChange { votes.append((barChange, turnWindows)) }
+        for peaks in changes {
+            let turnWindows = windowStarts.filter { start in
+                peaks[start..<(start + windowBeats)].filter { $0 > 0 }.count >= leastWindowTurns
+            }
+            guard !turnWindows.isEmpty else { continue }
+            let change = standardized(peaks)
+            accent = zip(accent, change).map { $0 + barChangeWeight * $1 }
+            votes.append((change, turnWindows))
+        }
+        let (phase, margin) = bestPhase(accent[...], meter: bestMeter)
         let agreement = votes.map { evidence, starts in
             var agree = 0
             var windows = 0
@@ -195,19 +205,39 @@ enum BarFinder {
             halfTimeFeel: halfTime)
     }
 
-    /// Each beat's change of content, the distance between the mean of the bar before it and
-    /// of the bar after it, over the pitch classes (each beat's of length 1, so two chords
+    /// The bars the change of content is also read over, on each side, where the bar's own
+    /// change is a loop's (`isLoop`): a loop of one, two or four bars changes nothing over
+    /// four. Over the corpus as the only span it left fewer downbeats sure (ADR 0274), so it
+    /// is read only for a loop.
+    static let loopBars = 4
+    /// The share of bars with a turn of their change at one place from which that change is a
+    /// loop's.
+    static let loopShare: Float = 0.75
+
+    /// Whether `peaks`, the bar's change's, turn at one place of the bar in at least
+    /// `loopShare` of the bars.
+    static func isLoop(_ peaks: [Float], meter: Int) -> Bool {
+        let bars = peaks.count / meter
+        guard bars > 0 else { return false }
+        var places = [Int](repeating: 0, count: meter)
+        for (beat, peak) in peaks.enumerated() where peak > 0 { places[beat % meter] += 1 }
+        return Float(places.max() ?? 0) >= loopShare * Float(bars)
+    }
+
+    /// Each beat's change of content, the distance between the mean of the `bars` bars before
+    /// it and of those after it, over the pitch classes (each beat's of length 1, so two chords
     /// that share no note are 1.4 apart) and the bands (0 to 1 over 70 dB, so a part 7 dB
-    /// louder in 4 of the 16 is 0.2). The beats within a bar of either end read 0. A NaN in
+    /// louder in 4 of the 16 is 0.2). The beats within `bars` bars of either end read 0. A NaN in
     /// the content makes every beat's distance after it NaN, which `changePeaks` keeps no
     /// peak of.
-    static func barChange(_ accents: Accents, meter: Int) -> [Float] {
+    static func barChange(_ accents: Accents, meter: Int, bars: Int = 1) -> [Float] {
+        let span = meter * bars
         let count = accents.chroma.count
         precondition(
             accents.bands.count == count,
             "\(accents.bands.count) beats of bands for \(count) of pitch classes")
         var change = [Float](repeating: 0, count: count)
-        guard count > 2 * meter else { return change }
+        guard count > 2 * span else { return change }
         let bandCount = accents.bands[0].count
         let dimensions = 12 + bandCount
         // Running sums of the features, so each beat's two bars cost one subtraction each; in
@@ -224,18 +254,18 @@ enum BarFinder {
                     sums[row + 12 + band] + Double(accents.bands[beat][band])
             }
         }
-        for beat in meter..<(count - meter) {
+        for beat in span..<(count - span) {
             var distance = 0.0
             for dimension in 0..<dimensions {
                 let before =
                     sums[beat * dimensions + dimension]
-                    - sums[(beat - meter) * dimensions + dimension]
+                    - sums[(beat - span) * dimensions + dimension]
                 let after =
-                    sums[(beat + meter) * dimensions + dimension]
+                    sums[(beat + span) * dimensions + dimension]
                     - sums[beat * dimensions + dimension]
                 distance += (after - before) * (after - before)
             }
-            change[beat] = Float(distance.squareRoot()) / Float(meter)
+            change[beat] = Float(distance.squareRoot()) / Float(span)
         }
         return change
     }

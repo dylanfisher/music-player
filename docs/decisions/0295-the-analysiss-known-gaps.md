@@ -59,6 +59,28 @@ meter `Bars` holds (3, 4 or 6), so it isn't tried.
 The confidence stays a threshold on power, not a probability: no corpus track is in another
 meter than four, so there is nothing to calibrate it against.
 
+### A loop's turn every bar doesn't decide the downbeat alone
+
+ADR 0274's downbeat counts where the bar's content turns, read over one bar on each side. A
+loop of chords each held a bar from beat 3, over a kick alike on every beat and a snare on 2
+and 4, puts a turn on beat 3 of every bar, and the downbeat read beat 3, sure (0.5, the
+beats' half of the agreement being their default where they set no place apart). A turn every
+bar says where the loop starts, which is the bar's start only most of the time. ADR 0274 tried
+reading the change over four bars on each side instead, which holds a whole loop of one, two or
+four bars and turns only where a part enters or leaves: it read the riff right, and over the
+corpus it left fewer downbeats sure.
+
+So the four-bar reading is added, not swapped in, and only for a loop: where at least 3 bars
+of 4 have the one-bar change's turn at one place (`BarFinder.isLoop`), the change over
+`loopBars` (4) on each side is a third vote beside the beats' accents and the one-bar change,
+with the same rule (a window votes with 2 turns or more, and the agreement is the least of the
+votes). Where a part enters on beat 1 every 8 bars under the loop on beat 3, the two changes
+disagree and the downbeat is unsure (0.00). Where the part enters on the loop's own turn, or
+nothing enters, the loop's reading stands. The vote doesn't move the downbeat to beat 1: one
+turn every 8 bars against one every bar is no evidence for a place, only against the loop's.
+A loop with nothing entering stays as sure and as wrong as before: nothing in the content tells
+a loop on 3 from chords on 1.
+
 ## Consequences
 
 - Tests: `DeepMapTests.aSixEightHasBarsOfSixOnItsEighths` (fails with the compound branch
@@ -66,4 +88,9 @@ meter than four, so there is nothing to calibrate it against.
   for the compound: the shuffle at 110 is regridded to 165).
 - `DeepMapTests.aSixEightTooFastForItsEighthsHasAnUnsureMeter` fails without the factor
   (meter 1.00 at 133 BPM, four to the bar).
-- The corpus has no 6/8, so its bars should not move; the orchestrator's remap says so.
+- `DeepMapTests.aLoopTurningOnBeatThreeIsNoSureDownbeat` fails without the loop's four-bar
+  vote (beat 3 at 0.50); `aLoopTurningOnTheOneIsASureDownbeat` fails with the four-bar
+  reading as the only change, ADR 0274's tried version (nothing entering: 0.00).
+- The corpus has no 6/8, so its bars should not move by the first two parts. The loop's vote
+  can lower a corpus downbeat where chords turn on one place every bar and a part enters on
+  another; the orchestrator's remap of the corpus says which.
