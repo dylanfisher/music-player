@@ -50,7 +50,7 @@ package struct Director {
     /// all of them (ADR 0284).
     package var steerReady: Set<SteerKernel>?
     /// The camera's cuts and pushes, and the melody's note and palette (ADR 0250).
-    private(set) var cuts = CameraCuts(seed: 1)
+    var cuts = CameraCuts(seed: 1)
     package var melody = Melody()
     /// The riff, the drums' pattern and the surge, counted on the beat clock (99v-c).
     var trackers = BeatTrackers()
@@ -935,18 +935,10 @@ package struct Director {
             strobe: 1 + base.float(.strobe) * shownCut, orbsAtOnce: orbsAtOnce)
         direction.pumpMost = Direction.pumpMost(calm: shown.calm)
         orbsAtOnce = false
-        direction.camera = cuts.step(
-            dt: dt,
-            moment: CameraCuts.Moment(
-                beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
-                downbeat: phrased || opens(planned.entered, fired: fired),
-                sectionStart: opens(planned.entered, fired: fired),
-                burst: direction.burst > 0 || direction.comet > 0,
-                beatsSinceBurst: sinceBurst / beat, preparation: build.value,
-                holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
-                formation: looks.look.formation, axis: looks.geometry.axis,
-                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling
-            ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
+        stepCuts(
+            &direction, dt: dt, began: began,
+            downbeat: phrased || opens(planned.entered, fired: fired),
+            sectionStart: opens(planned.entered, fired: fired), beat: beat, base: base)
         if direction.camera.cut { note("camera cut") }
         followMelody(features, dt: dt, base: base)
         stepTrackers(features)

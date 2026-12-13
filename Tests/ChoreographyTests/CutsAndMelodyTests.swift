@@ -187,6 +187,15 @@ import Testing
         return frames
     }
 
+    /// The beat a cut or a start at `index` falls on: the frame's own beat heard, or the beat
+    /// the clock expects in the frame after (ADR 0316: a jump fires in the frame that contains
+    /// its beat, a frame early at worst), with whether it was early; nil off a beat.
+    static func beat(_ frames: [CutFrame], _ index: Int) -> (beats: Int, early: Bool)? {
+        if frames[index].beatBegan { return (frames[index].beats, false) }
+        guard index + 1 < frames.count, frames[index + 1].beatBegan else { return nil }
+        return (frames[index + 1].beats, true)
+    }
+
     /// Whether a frame before `index`, back to the bar line before its own, holds `test`.
     static func sinceLastBar(_ frames: [CutFrame], _ index: Int, _ test: (CutFrame) -> Bool)
         -> Bool
@@ -196,22 +205,24 @@ import Testing
     }
 
     /// Hard music runs beat-locked rhythmic jump sequences; calm music never does instant jumps,
-    /// and with cuts off nothing moves. A cut lands only on a beat, and a sequence starts on a
-    /// phrase's downbeat, or, drawn while a look held, on the first bar line after the hold.
+    /// and with cuts off nothing moves. A cut lands only on a beat, heard or a frame before it
+    /// as the clock expects it, and a sequence starts on a phrase's downbeat, or, drawn while a
+    /// look held, on the first bar line after the hold.
     @Test func cutsLandOnlyOnBeatsAndNeverWhenCalm() {
         let hard = Self.cutFrames(seconds: 300, seed: 1)
-        let cuts = hard.filter(\.cut)
+        let cuts = hard.indices.filter { hard[$0].cut }
         #expect(cuts.count >= 4, "\(cuts.count) cuts")
-        for cut in cuts {
-            #expect(cut.beatBegan, "a cut off the beat at \(cut.time) s")
+        for index in cuts {
+            #expect(Self.beat(hard, index) != nil, "a cut off the beat at \(hard[index].time) s")
         }
         var afterHold = 0
         for (index, frame) in hard.enumerated() where frame.started {
-            let onPhrase = frame.beats % frame.phraseBeats == 0 && !frame.holding
-            let held = frame.beats % 4 == 0 && Self.sinceLastBar(hard, index, \.holding)
+            let beats = Self.beat(hard, index)?.beats ?? -1
+            let onPhrase = beats % frame.phraseBeats == 0 && !frame.holding
+            let held = beats % 4 == 0 && Self.sinceLastBar(hard, index, \.holding)
             if held && !onPhrase { afterHold += 1 }
             #expect(
-                frame.beatBegan && (onPhrase || held),
+                Self.beat(hard, index) != nil && (onPhrase || held),
                 "a sequence started at beat \(frame.beats), \(frame.time) s")
         }
         #expect(afterHold > 0, "no sequence waited out a hold")
@@ -238,17 +249,20 @@ import Testing
         for seed in UInt32(1)...2 {
             let frames = Self.cutFrames(seconds: 200, seed: seed, map: map)
             for (index, frame) in frames.enumerated() where frame.started {
+                let beat = Self.beat(frames, index)
                 #expect(
-                    frame.beatBegan && frame.beats % 4 == 0,
+                    beat.map { $0.beats % 4 == 0 } == true,
                     "seed \(seed): a sequence started at beat \(frame.beats), \(frame.time) s")
                 let window = frames[..<index].reversed().prefix {
                     $0.beats >= frame.beats - 16
                 }
                 if window.contains(where: \.sectionStart) { fromSections += 1 }
             }
-            for frame in frames where frame.cut {
+            for (index, frame) in frames.enumerated() where frame.cut {
+                // A cut a frame early counts its beat before the clock does.
+                let early = Self.beat(frames, index)?.early == true
                 #expect(
-                    frame.offBar == 0,
+                    frame.offBar.map { ($0 + (early ? 1 : 0)) % 4 } == 0,
                     "seed \(seed): a cut \(frame.offBar ?? -1) beats off the bar at \(frame.time) s"
                 )
             }

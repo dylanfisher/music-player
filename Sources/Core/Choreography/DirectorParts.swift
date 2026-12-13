@@ -201,4 +201,25 @@ extension Director {
         if let text = excited.note { note(text) }
         direction.field = excited.frame
     }
+
+    /// Steps the camera's cuts (ADR 0250, 0316) on the shown formation and the beat the clock
+    /// expects, and writes their frame to `direction`. Out of `step`'s frame, whose stack a
+    /// debug build fills.
+    @inline(never)
+    mutating func stepCuts(
+        _ direction: inout Direction, dt: Float, began: Bool, downbeat: Bool, sectionStart: Bool,
+        beat: Float, base: TuningValues
+    ) {
+        direction.camera = cuts.step(
+            dt: dt,
+            moment: CameraCuts.Moment(
+                beatBegan: began, barLine: began && clock.beats % Self.barBeats == 0,
+                downbeat: downbeat, sectionStart: sectionStart,
+                burst: direction.burst > 0 || direction.comet > 0,
+                beatsSinceBurst: sinceBurst / beat, preparation: build.value,
+                holding: holdsLook, hardness: shown.hardness, calm: shown.calm,
+                formation: looks.look.formation, axis: looks.geometry.axis,
+                beatSeconds: beat, turnCeiling: direction.orchestrated.cameraTurnCeiling
+            ).expecting(clock, dt: dt), rate: base.float(.cameraCuts))
+    }
 }
