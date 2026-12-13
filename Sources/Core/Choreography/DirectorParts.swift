@@ -91,7 +91,7 @@ extension Director {
         static let tunes: [Tune] = [
             .spread, .topSpeed, .pathSpeed, .orbAttraction, .orbSpin, .flowStrength, .flowScale,
             .streakFrames, .cameraDistance, .fieldOfView, .orbitSpeed, .hueBand, .hueStep,
-            .saturation, .baseHue,
+            .saturation, .baseHue, .forceScale,
         ]
         /// The values the comeback moves faster (ADR 0247).
         static let comebackValues: Set<Tune> = [.topSpeed, .spread]
@@ -136,6 +136,7 @@ extension Director {
             switch tune {
             case .spread: direction.spread = value
             case .topSpeed: direction.topSpeed = value
+            case .forceScale: direction.forceScale = value
             case .pathSpeed: direction.pathSpeed = value
             case .orbAttraction: direction.orbAttraction = value
             case .orbSpin: direction.orbSpin = value

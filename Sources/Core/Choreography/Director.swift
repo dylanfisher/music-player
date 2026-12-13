@@ -805,6 +805,12 @@ package struct Director {
                 * pace * (1 - Self.buildSlow * build.value) * exp2(Self.swellSpeed * swell)
                 * (1 - Self.windDownSpeed * wind)
                 * exp2(DynamicContrast.surgeSpeedStops * contrastFrame.surge))
+        if base.isOn(.softLimits) {
+            CalmForces.apply(
+                &direction,
+                calming: pace * (1 - Self.buildSlow * build.value) * exp2(Self.swellSpeed * swell)
+                    * (1 - Self.windDownSpeed * wind), base: base)
+        }
         direction.lowestSpeed = clamped(.lowestSpeed, base.float(.lowestSpeed) * pace)
         let spreadScale = 1 + fade * ((0.65 + 0.9 * shown.calm) - 1)
         direction.speedSpread = clamped(.speedSpread, orchestratedNow.speedSpread * spreadScale)

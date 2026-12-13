@@ -14,6 +14,8 @@ package struct Direction: Equatable {
     package var spread: Float
     package var topSpeed: Float
     package var lowestSpeed: Float
+    /// What the steering forces are multiplied by with soft limits on (ADR 0294).
+    package var forceScale: Float
     package var speedSpread: Float
     package var flowSpeed: Float
     package var pathSpeed: Float
@@ -125,6 +127,7 @@ package struct Direction: Equatable {
         spread = base.float(.spread)
         topSpeed = base.float(.topSpeed)
         lowestSpeed = base.float(.lowestSpeed)
+        forceScale = base.float(.forceScale)
         speedSpread = base.float(.speedSpread)
         flowSpeed = base.float(.flowSpeed)
         pathSpeed = base.float(.pathSpeed)
@@ -167,6 +170,7 @@ package struct Direction: Equatable {
         case .spread: spread
         case .topSpeed: topSpeed
         case .lowestSpeed: lowestSpeed
+        case .forceScale: forceScale
         case .speedSpread: speedSpread
         case .flowSpeed: flowSpeed
         case .pathSpeed: pathSpeed

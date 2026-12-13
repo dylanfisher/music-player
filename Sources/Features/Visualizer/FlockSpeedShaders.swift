@@ -11,7 +11,9 @@ import Choreography
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
 /// part along the velocity is scaled by the particle's top speed over the panel's and its part
 /// across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
-/// without stiffening its turns.
+/// without stiffening its turns. Every steering force but the bound's wall, a macro-event's
+/// spring and the events is first multiplied by Force Scale, which the director lowers for
+/// calm music (`CalmForces`).
 enum FlockSpeedShaders {
     /// How fast the drive past the knee decays, a second: the old drag's default.
     static let rate: Float = 8
@@ -23,7 +25,7 @@ enum FlockSpeedShaders {
     /// director, in `base`.
     @inline(never)
     static func uniform(_ t: some TuningReading, base: TuningValues) -> SIMD4<Float> {
-        SIMD4(t.float(.speedKnee), 0, base.float(.topSpeed), 0)
+        SIMD4(t.float(.speedKnee), t.float(.forceScale), base.float(.topSpeed), 0)
     }
 
     static let source = """

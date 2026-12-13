@@ -267,7 +267,7 @@ import Testing
         let dt = Float(1 / Self.fps)
         let moved = Tune.allCases.filter { Direction(base: base).value(of: $0) != nil }
         // Speed Spread is among the specs and the director's own values both.
-        #expect(moved.count == 33 + ParameterOrchestrator.specs.count)
+        #expect(moved.count == 34 + ParameterOrchestrator.specs.count)
         let trailsOff = frames.allSatisfy { $0.direction.ambience.trailLevel == 0 }
         for tune in moved {
             let range = tune.range
@@ -287,10 +287,12 @@ import Testing
             #expect(
                 steepest.within <= limit * dt,
                 "\(tune.rawValue) stepped \(steepest.within / dt) spans a second in a comeback")
-            // And everything moved, but what only the calm moves: the pattern isn't calm.
+            // And everything moved, but what only the calm moves: the pattern isn't calm. The
+            // force scale moves only with soft limits on (ADR 0294).
             // On some seeds the trail level stays at its floor of 0 all through, and what
             // follows the level alone holds still.
             if tune != .lowestSpeed && tune != .flowSpeed && tune != .darkTrails
+                && tune != .forceScale
                 && !(trailsOff && Self.trailLevelRows.contains(tune))
             {
                 #expect(
@@ -747,6 +749,28 @@ import Testing
         let base = TuningValues()
         #expect(hard.flow >= 0.98 * base.float(.flowSpeed), "\(hard)")
         #expect(hard.top >= pattern.top, "\(hard) against \(pattern)")
+    }
+
+    /// With soft limits on, a calm track's slowing goes mostly to the force scale and the top
+    /// speed keeps a third of its cut (ADR 0294); off, the force scale stays the panel's. Fails
+    /// without `CalmForces.apply`.
+    @Test func withSoftLimitsCalmWeakensTheForcesMoreThanTheTop() {
+        func calm(soft: Bool) -> (top: Float, forces: [Float]) {
+            var base = TuningValues()
+            base[.driftDepth] = 0
+            base[.softLimits] = soft ? 1 : 0
+            let frames = Self.run(seconds: 25, base: base, source: Self.ambient).filter {
+                $0.time > 20
+            }
+            let tops = frames.map(\.direction.topSpeed)
+            return (tops.reduce(0, +) / Float(tops.count), frames.map(\.direction.forceScale))
+        }
+        let off = calm(soft: false)
+        let on = calm(soft: true)
+        #expect(off.forces.allSatisfy { $0 == 1 }, "\(off.forces.min()!)")
+        let forces = on.forces.reduce(0, +) / Float(on.forces.count)
+        #expect(forces < 0.7, "\(forces)")
+        #expect(on.top > 1.3 * off.top, "\(on.top) against \(off.top)")
     }
 
     /// Back from the pattern's breakdown, the light rises and the spread falls within a beat.

@@ -24,6 +24,7 @@ enum FlockOrganicMotion {
         uniforms.steer.y = eased(uniforms.steer.y, .cohesion)
         uniforms.motion.y = eased(uniforms.motion.y, .topSpeed)
         uniforms.motion.z = min(eased(uniforms.motion.z, .lowestSpeed), uniforms.motion.y)
+        uniforms.softSpeed.y = eased(uniforms.softSpeed.y, .forceScale)
         uniforms.flock.x = eased(uniforms.flock.x, .separation)
         uniforms.flock.y = eased(uniforms.flock.y, .flowScale)
         uniforms.macroAt.y = eased(uniforms.macroAt.y, .speedSpread)

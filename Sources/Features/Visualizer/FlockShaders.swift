@@ -843,6 +843,9 @@ enum FlockShaders {
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
+            // What steers it, which the force scale weakens under the soft limits; the events
+            // below keep their strength.
+            float3 steering = acceleration;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
             float glow = waveGlow(p, u);
@@ -919,7 +922,8 @@ enum FlockShaders {
             top = max(top, hold.top) + u.kick.w * kicked.w;
 
             if (u.limits.y > 0.5) {
-                v = softSpeed(v, acceleration - held, held, top, floorSpeed, dt, u);
+                float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
+                v = softSpeed(v, forces, held, top, floorSpeed, dt, u);
             } else {
                 v += acceleration * dt;
                 float speed = length(v);

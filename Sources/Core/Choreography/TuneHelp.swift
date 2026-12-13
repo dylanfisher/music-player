@@ -69,6 +69,10 @@ extension Tune {
         case .speedKnee:
             "With soft limits, the share of the top speed a particle reaches before pushes start "
                 + "to give way. Lower bends more of the fast particles toward the ceiling."
+        case .forceScale:
+            "With soft limits, what every steering force is multiplied by. The director lowers "
+                + "it for calm music, so the flock slows by moving more gently; the bound's wall "
+                + "and the events keep their strength."
         case .levelPace:
             "How much the music's loudness raises the top speed."
         case .speedSpread:

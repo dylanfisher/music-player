@@ -188,6 +188,53 @@ import simd
         #expect(settled.max()! <= ceiling + 1e-3, "\(settled.max()!)")
     }
 
+    /// Speed Headroom and Force Scale reach the steer kernel from the director, through its
+    /// orchestrator and pacing, `DirectedTuning` and a field form's ease (ADR 0294); and the
+    /// kernel reads the force scale: at its least the flock, from rest, gathers less speed.
+    /// Fails with either uniform taken from the panel, or the kernel's scale dropped.
+    @Test func headroomAndForceScaleReachTheKernel() throws {
+        var tuning = TuningValues()
+        tuning[.softLimits] = 1
+        let made = try FlockRenderer(
+            device: FlockRenderer.systemDevice(), particleCount: Self.particles)
+        made.tuning = tuning
+        var shaping = AudioShaping()
+        // Past 20 s, so the calm has set in: the frames' uniforms alone, with no step run.
+        var step: FlockUniforms?
+        for index in 0..<1260 {
+            let features = shaping.features(
+                live: DirectorTests.ambient(Double(index) / 60), mode: .live,
+                smoothingSeconds: tuning[.audioSmoothing], dt: 1.0 / 60)
+            step = made.makeUniforms(features, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+        }
+        let uniforms = try #require(step)
+        let direction = try #require(made.direction)
+        let share = uniforms.organicD.w
+        func eased(_ tune: Tune) -> Float {
+            let value = direction.value(of: tune)!
+            return value + (tuning.float(tune) - value) * share
+        }
+        #expect(uniforms.limits.x == direction.value(of: .headroom)!)
+        #expect(direction.value(of: .headroom)! != tuning.float(.headroom))
+        #expect(
+            abs(uniforms.softSpeed.y - eased(.forceScale)) < 1e-6, "\(uniforms.softSpeed.y)")
+        #expect(direction.forceScale < 0.9, "\(direction.forceScale)")
+        func meanSpeed(forces: Double) throws -> Float {
+            var values = tuning
+            values[.forceScale] = forces
+            let renderer = try renderer(values)
+            let commands = try #require(renderer.makeCommandBuffer())
+            for _ in 0..<30 { renderer.encodeStep(features: Self.loud, dt: 1.0 / 60, on: commands) }
+            commands.commit()
+            commands.waitUntilCompleted()
+            let speeds = try renderer.readVelocities().map { simd_length(SIMD3($0.x, $0.y, $0.z)) }
+            return speeds.reduce(0, +) / Float(speeds.count)
+        }
+        let weak = try meanSpeed(forces: 0.05)
+        let whole = try meanSpeed(forces: 1)
+        #expect(weak < 0.8 * whole, "\(weak) against \(whole)")
+    }
+
     @Test func aRebuildDrawsTheNewCount() throws {
         let renderer = try renderer()
         try renderer.rebuild(capacity: 1024)

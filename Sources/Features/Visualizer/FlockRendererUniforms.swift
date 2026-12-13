@@ -360,6 +360,7 @@ extension FlockRenderer {
             (organic.a, organic.b, organic.c, organic.d, organic.e, organic.f, organic.g)
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
+        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures
         formEased.step(measures, level: level, dt: dt)
@@ -401,7 +402,6 @@ extension FlockRenderer {
         // A limit of the screen, not a look: the director leaves it where the panel has it.
         uniforms.raster.z = base.float(.accentMargin)
         uniforms.dense = SIMD4(t.float(.denseLight), 0, 0, 0)
-        uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base)
         return uniforms
     }
 
