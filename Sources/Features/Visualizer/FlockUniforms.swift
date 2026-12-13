@@ -273,7 +273,9 @@ struct FlockUniforms {
     /// panel's Melody path, 0 for none.
     var melodyPath = SIMD4<Float>.zero
     /// A showing's proportions (ADR 0302, `ShapeOrganic.Frame.form`) under the Shape
-    /// Proportions lever: x the torus knot's core radius and y its tube, each as a share of
-    /// the old less 1; zw unused. All 0 is the old shape exactly.
+    /// Proportions lever: x the torus knot's core radius or the Möbius strip's ring (ADR 0304)
+    /// and y the knot's tube or the strip's width, each as a share of
+    /// the old less 1; z the attractor's ρ less 28 and w its σ less 10 (ADR 0303). All 0 is
+    /// the old shape exactly.
     var shapeForm = SIMD4<Float>.zero
 }

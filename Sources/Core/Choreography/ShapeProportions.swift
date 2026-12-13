@@ -1,6 +1,7 @@
 import simd
 
-/// A showing's proportions (ADR 0302): the torus knot's core radius and tube, each a value on a
+/// A showing's proportions (ADR 0302, 0304): the torus knot's core radius and tube, and the
+/// Möbius strip's ring and width, each a value on a
 /// range drawn from the track's seed as the showing comes in, not a constant. The music moves
 /// them within the showing: the girth breathes with the bass and opens with the intensity on
 /// hard music, a looser hold, and the ring wanders slowly. Every value eases, so nothing snaps.
@@ -9,9 +10,9 @@ import simd
 struct ShapeProportions {
     /// A showing's values, each over the old constant.
     struct Draw: Equatable {
-        /// The core's radius: the torus knot's torus.
+        /// The core's radius: the torus knot's torus, the strip's center circle.
         var ring: Float
-        /// The tube's radius about the core.
+        /// The knot's tube about the core, the strip's half width.
         var girth: Float
 
         /// The old proportions.
@@ -19,10 +20,14 @@ struct ShapeProportions {
     }
 
     /// The kinds that draw proportions.
-    static let kinds: Set<ShapeKind> = [.torusKnot]
+    static let kinds: Set<ShapeKind> = [.torusKnot, .mobius]
 
     static func rings(_ kind: ShapeKind) -> ClosedRange<Float> { 0.8...1.2 }
-    static func girths(_ kind: ShapeKind) -> ClosedRange<Float> { 0.7...1.5 }
+    /// The strip widens further than the tube: a narrow strip is too thin to shade near and far
+    /// (ADR 0260's Möbius known issue).
+    static func girths(_ kind: ShapeKind) -> ClosedRange<Float> {
+        kind == .mobius ? 0.7...1.8 : 0.7...1.5
+    }
     /// The most the bass's breath and the hard music's opening add to the girth, as shares.
     static let breath: Float = 0.3
     static let opening: Float = 0.35

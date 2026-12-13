@@ -162,6 +162,24 @@ enum FlockOrganicShaders {
             return guide;
         }
 
+        // The Möbius strip's point nearest `q` (ADR 0304): on the center circle at `q`'s angle
+        // about the axis, then across the strip, which turns half a turn about the circle in
+        // one turn about the axis, clamped to its half width; the strip's places turn so with
+        // the spin. Its ring and width are the old ones times the showing's proportions,
+        // `u.shapeForm`. The guide's direction is round the axis.
+        static float3 organicMobius(float3 q, float R, constant FlockUniforms &u,
+                                    thread float3 &tangent) {
+            float angle = atan2(q.z, q.y);
+            float2 round = float2(cos(angle), sin(angle));
+            float ring = 0.55 * R * (1.0 + u.shapeForm.x);
+            float edge = min(0.2 * R * (1.0 + u.shapeForm.y), 0.9 * ring);
+            float twist = 0.5 * angle;
+            float3 across = float3(sin(twist), cos(twist) * round.x, cos(twist) * round.y);
+            float3 center = float3(0.0, ring * round.x, ring * round.y);
+            tangent = float3(0.0, -round.y, round.x);
+            return center + clamp(dot(q - center, across), -edge, edge) * across;
+        }
+
         // The point of shape `kind`'s guide nearest `q`, in the shape's frame, and the guide's
         // direction there: a helix's strands, a galaxy's arms, a sphere's surface (its
         // direction round the axis), a torus's core ring.
@@ -227,6 +245,7 @@ enum FlockOrganicShaders {
                 return out * radius;
             }
             if (kind == 2u) return organicKnot(variant, q, R, u, tangent);
+            if (kind == 6u) return organicMobius(q, R, u, tangent);
             float angle = atan2(q.z, q.y);
             tangent = float3(0.0, -sin(angle), cos(angle));
             return float3(0.0, 0.55 * R * cos(angle), 0.55 * R * sin(angle));

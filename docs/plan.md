@@ -742,7 +742,21 @@ Next:
        flow does not read: the figure keeps its size by design, and what makes it a diagram
        is its framing and light, which this slice left (ADR 0303's alternatives). The wiring
        test `anAttractorsFlowReachesTheKernel` fails with the field reading the textbook flow
-       (farthest apart 0.0 against 0.74).
+       (farthest apart 0.0 against 0.74). `hardTechnoStaysTightWithoutCollapsing` with the attractor held:
+       occupancy 0.223, order 0.66.
+     - Result, Möbius (ADR 0304): a field form whose guide is the strip's nearest point, its
+       ring and width drawn per showing. Stills in `.build/item4/mobius/`. Before: a small
+       flat cream band in the middle on grain. After, on 02 at 12 s, close: a broad lit
+       surface that folds over itself round a dark gap, warm on its near side and cool
+       beyond, the twist readable in depth, though bright and furry; at 30 s a thin bright
+       vertical seam with a haze to its right, the strip not read. On 06 at 12 s a pale
+       surface fills the frame, near white, with little structure; at 30 s a dim haze with
+       one faint streak, worse than before for reading a strip. The wiring test
+       `aShowingsProportionsReachTheKernel(.mobius)` fails with the guide's ring and width
+       read as the old constants (farthest apart 0.0 against 0.20). The framing-camera known
+       issue stays: `ShapeLegibilityTests` measures the strip untreated, by its places.
+       `hardTechnoStaysTightWithoutCollapsing` with the strip held: occupancy 0.138, order
+       under the field form 0.86.
 5. **`SongStripViewTests.theLayersReachTheLanesAfterTheMap`** fails in a whole run and passes
    alone, at low load too: find the ordering it depends on.
 6. **Soft speed limits, on by default** (the owner, 2026-12-12): particles get a wider range of

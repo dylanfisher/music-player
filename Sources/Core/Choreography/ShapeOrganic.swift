@@ -348,7 +348,7 @@ package struct ShapeOrganic {
     private var shed: Float = 0
     /// A terrain's bend, drawn per showing from a stream of its own (ADR 0289).
     var terrain: TerrainBend
-    /// A torus knot's proportions, drawn per showing from a stream of their own (ADR 0302).
+    /// A torus knot's or a Möbius strip's proportions, drawn per showing from a stream of their own (ADR 0302).
     var proportions: ShapeProportions
 
     init(seed: UInt32 = 1) {
@@ -553,13 +553,13 @@ extension Formation {
         switch self {
         // The jet and the terrains take the field forms' frame and light, their forces their
         // own (ADR 0287).
-        case .helix, .torusKnot, .galaxy, .sphere, .torus, .columns, .fountain, .waveTerrain,
-            .landscape:
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .columns, .fountain,
+            .waveTerrain, .landscape:
             .object
         case .sheets, .lattice, .rings: .field
         // The shapes held by places, whose places the treatment would only loosen or empty,
         // until each has a field of its own.
-        case .mobius, .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
+        case .tunnel, .cymatics, .attractor, .nova, .subFlocks: nil
         case .director, .ribbons, .field, .vortex, .shells, .cells, .mirror, .takeover: nil
         }
     }
@@ -601,7 +601,7 @@ extension ShapeKind {
     /// through, with no places: the kinds whose guide's nearest point is cheap to find.
     package var organicField: Bool {
         switch self {
-        case .helix, .torusKnot, .galaxy, .sphere, .torus: true
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius: true
         default: false
         }
     }
@@ -613,7 +613,8 @@ extension ShapeKind {
     /// shader's field path.
     var organicFramed: Bool {
         switch self {
-        case .helix, .torusKnot, .galaxy, .sphere, .torus, .fountain, .waveTerrain, .landscape:
+        case .helix, .torusKnot, .galaxy, .sphere, .torus, .mobius, .fountain, .waveTerrain,
+            .landscape:
             true
         default: false
         }
