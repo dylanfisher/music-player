@@ -344,6 +344,8 @@ extension FlockRenderer {
             (organic.a, organic.b, organic.c, organic.d, organic.e, organic.f, organic.g)
         let fieldShare = FlockOrganicMotion.share(organic, shapes: look.shape.shapes)
         uniforms.organicD.w = fieldShare
+        uniforms.breath = pulseBreath.uniform(
+            breath: direction?.breath ?? .zero, giveWay: fieldShare, dt: dt)
         uniforms.softSpeed = FlockSpeedShaders.uniform(t, base: base, scatter: scatter)
         FlockOrganicMotion.ease(&uniforms, toward: base, by: fieldShare)
         let measures = look.geometry.measures
@@ -463,7 +465,6 @@ extension FlockRenderer {
     ) {
         let rise = BuildRise.uniform(rise: direction?.rise ?? 0)
         uniforms.pulse = SIMD4(rise.x, rise.y, 0, 0)
-        uniforms.breath = pulseBreath.uniform(breath: direction?.breath ?? .zero, dt: dt)
         uniforms.hat = hatSparkle.uniform(dt: dt)
         uniforms.release = BuildRise.release(direction?.release ?? 0)
         uniforms.lift = BuildRise.center(

@@ -32,6 +32,12 @@ per unit of distance, which the steer pass adds to the speed allowed past the to
 (`|p · rate|`), so the swell isn't clipped. z and w are unused. With no breath and nothing
 left to settle, the lane is 0 and the steer pass adds nothing.
 
+The renderer gives the swell way to the share of the flock a field form holds
+(`FlockOrganicMotion.share`): a swell from the world's center fights a form's own framing. On
+the phase tip with the tunnel framed as a field form, the breath took
+`FlockRendererTests.hardTechnoStaysTightWithoutCollapsing`'s tunnel occupancy from 0.121 to
+0.1195, under its 0.12 line; given way, it is 0.122.
+
 The director's side is ADR 0327's, unchanged: Pulse Breath while the clock is locked and no
 kick is heard, eased over 2 beats, given way to what holds the flock.
 

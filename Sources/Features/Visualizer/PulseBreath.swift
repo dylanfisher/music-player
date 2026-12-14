@@ -37,12 +37,14 @@ struct PulseBreath {
     private var lastRate: Float = 0
 
     /// The lanes for `breath` (`Direction.breath`, its size, phase and beat) over a step of
-    /// `dt` seconds: x the acceleration out from the center per unit of distance, so a free
+    /// `dt` seconds, given way to the share of the flock a field form holds, `giveWay`
+    /// (`FlockOrganicMotion.share`): a swell from the world's center fights a form's own
+    /// framing, and a tunnel seen from inside lost a hundredth of the frame to it: x the acceleration out from the center per unit of distance, so a free
     /// particle follows the swell exactly, y the swell's rate over the step per unit of
     /// distance, for the speed it adds past the top speed; z and w unused. All 0 with no
     /// breath, which the steer pass skips.
-    mutating func uniform(breath: SIMD3<Float>, dt: Float) -> SIMD4<Float> {
-        let swelled = Self.swelled(breath)
+    mutating func uniform(breath: SIMD3<Float>, giveWay: Float, dt: Float) -> SIMD4<Float> {
+        let swelled = Self.swelled(breath) * (1 - min(max(giveWay, 0), 1))
         guard dt > 0, swelled > 0 || last > 0 || lastRate != 0 else { return .zero }
         let rate = (swelled - last) / dt
         let pushed = (rate - lastRate) / dt
