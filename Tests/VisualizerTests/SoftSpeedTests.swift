@@ -1,3 +1,4 @@
+import Foundation
 import TestSupport
 import Testing
 import simd
@@ -11,25 +12,28 @@ import simd
 
     init() throws { harness = try SwarmHarness() }
 
-    /// The uniforms with Speed Headroom 2 and Speed Knee 0.7.
+    /// The uniforms with Speed Headroom 2, Speed Knee 0.7 and the force scale at 1, so the
+    /// flock's pace is its top speed.
     func uniforms() -> FlockUniforms {
         var uniforms = harness.uniforms()
         uniforms.limits.x = 2
         uniforms.softSpeed.x = 0.7
+        uniforms.softSpeed.y = 1
         return uniforms
     }
 
     /// Each particle's velocity after `steps` steps of `dt` from `start` along x, pushed by
-    /// `push`, with its top speed and lowest at `limits`.
+    /// `push`, with its top speed and lowest at `limits` and its ceiling `ceiling` times the
+    /// top, or Speed Headroom at 0.
     func stepped(
         _ particles: [(start: Float, push: SIMD3<Float>, dt: Float, steps: Int)],
-        limits: SIMD2<Float>, uniforms: FlockUniforms? = nil
+        limits: SIMD2<Float>, ceiling: Float = 0, uniforms: FlockUniforms? = nil
     ) throws -> [SIMD4<Float>] {
         var u = uniforms ?? self.uniforms()
         let starts = try harness.buffer(particles.map { SIMD4($0.start, 0, 0, $0.dt) })
         let pushes = try harness.buffer(particles.map { SIMD4($0.push, Float($0.steps)) })
         let bounds = try harness.buffer(
-            particles.map { _ in SIMD4<Float>(limits.x, limits.y, 0, 0) })
+            particles.map { _ in SIMD4<Float>(limits.x, limits.y, ceiling, 0) })
         return try harness.vectors(particles.count, kernel: "probeSoftSpeed") { encoder, out in
             encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
             encoder.setBuffer(starts, offset: 0, index: 1)
@@ -53,7 +57,12 @@ import simd
                 )
             }
         }
-        let speeds = try stepped(particles, limits: SIMD2(0.45, 0)).map(\.w)
+        // Force Scale 2, the pace at the ceiling, so the drive decays at `softRate`: at 1 the
+        // ceiling is twice the pace, the drive decays at an eighth of it, and pushes of 10 and
+        // 100 both settle on the ceiling to the float (ADR 0294).
+        var paced = uniforms()
+        paced.softSpeed.y = 2
+        let speeds = try stepped(particles, limits: SIMD2(0.45, 0), uniforms: paced).map(\.w)
         for (index, push) in pushes.enumerated() {
             let settled = Array(speeds[(index * rates.count)..<((index + 1) * rates.count)])
             let spread = (settled.max()! - settled.min()!) / settled.max()!
@@ -134,5 +143,119 @@ import simd
         #expect(scattered.last! * 1.5 <= 2 + 1e-4 && scattered.last! > 1.2, "\(scattered.last!)")
         let hit = try ceilings(lifted: 8)
         #expect(hit.allSatisfy { $0 == 1 }, "\(hit.last!)")
+    }
+
+    /// The bulk's ceiling is the flock's pace, Force Scale times the top, so calm music, which
+    /// lowers the force scale, slows the bulk; the fast few still run up to Speed Headroom times
+    /// the top, spread evenly between. Fails with the bulk's ceiling the top (`pace` at 1 in
+    /// `softCeiling`), or with the fast ceilings along the square of their pick.
+    @Test func theBulkStopsAtThePaceAndTheFewSpreadToTheHeadroom() throws {
+        let count = 4096
+        var u = uniforms()
+        u.softSpeed.y = 0.5
+        let lifts = try harness.buffer([Float](repeating: 1, count: count))
+        let ceilings = try harness.vectors(count, kernel: "probeSoftCeiling") { encoder, out in
+            encoder.setBytes(&u, length: MemoryLayout<FlockUniforms>.stride, index: 0)
+            encoder.setBuffer(lifts, offset: 0, index: 1)
+            encoder.setBuffer(out, offset: 0, index: 2)
+        }.map(\.x).sorted()
+        #expect(ceilings[count / 2] == 0.5, "\(ceilings[count / 2])")
+        #expect(ceilings.last! > 1.9 && ceilings.last! <= 2 + 1e-4, "\(ceilings.last!)")
+        // Evenly from 0.5 to 2, the fast eighth's lowest is about 1.25; along the square, 0.875.
+        let fastest = ceilings[count * 7 / 8]
+        #expect(fastest > 1.15 && fastest < 1.35, "\(fastest)")
+    }
+
+    /// A fast particle keeps a hit's speed longer than one of the bulk: from the same speed
+    /// past the knee, with no push, a quarter of a second on, one whose ceiling is twice the
+    /// pace keeps more than twice the excess. Fails with every particle's drive decaying at
+    /// `softRate` (the cube of pace over ceiling taken as 1): the bulk's `tanh` then keeps more.
+    @Test func aFastParticleKeepsItsSpeedLongerThanTheBulk() throws {
+        let top: Float = 0.45
+        let knee = 0.7 * top
+        let speeds = try [Float(1), 2].map { ceiling in
+            try stepped(
+                [(start: 0.42, push: .zero, dt: 1.0 / 60, steps: 15)], limits: SIMD2(top, 0),
+                ceiling: ceiling)[0].w
+        }
+        #expect(speeds[1] - knee > 2 * (speeds[0] - knee), "\(speeds)")
+    }
+
+    /// A quiet flock of 2048 with the director off and soft limits on, Force Scale `forces`,
+    /// `configure` setting the rest of the panel, stepped `frames` frames with `adjust` on
+    /// each frame's uniforms.
+    static func flock(
+        forces: Double, frames: Int, configure: (FlockRenderer) -> Void = { _ in },
+        adjust: (inout FlockUniforms) -> Void = { _ in }
+    ) throws -> FlockRenderer {
+        let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 2048)
+        made.restingShapes.organic.isOn = false
+        made.tuning[.director] = 0
+        made.tuning.silenceSwarm()
+        made.tuning[.softLimits] = 1
+        made.tuning[.forceScale] = forces
+        configure(made)
+        try step(made, frames: frames, adjust: adjust)
+        return made
+    }
+
+    /// Steps `made` `frames` quiet frames as the app steps it, `adjust` on each one's uniforms.
+    static func step(
+        _ made: FlockRenderer, frames: Int, adjust: (inout FlockUniforms) -> Void = { _ in }
+    ) throws {
+        for _ in 0..<frames {
+            try autoreleasepool {
+                let commands = try #require(made.makeCommandBuffer())
+                var uniforms = made.makeUniforms(
+                    .untapped, dt: 1.0 / 60, headroom: 1, width: 64, height: 64)
+                adjust(&uniforms)
+                made.encodeStep(&uniforms, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+        }
+    }
+
+    /// The bound's band (ADR 0346) acts whole whatever the force scale: a flock run fast by
+    /// its lowest speed, which the force scale leaves alone, against a weak bound piles on the
+    /// grid's guard with the hard wall, and with the band stays off it at Force Scale 0.05
+    /// too. Measured 0.97 and 0; with the band under the force scale (`held -= banded` dropped
+    /// in the steer kernel), 0.97 and 0.17, and it fails.
+    @Test func theBandActsWholeWhateverTheForceScale() throws {
+        func piled(band: Float) throws -> Float {
+            let made = try Self.flock(forces: 0.05, frames: 240) {
+                $0.tuning[.topSpeed] = 2
+                $0.tuning[.lowestSpeed] = 1
+                $0.tuning[.boundPull] = 1
+            } adjust: {
+                $0.body.w = band
+            }
+            return try CorpusPrevalence.guardShare(made)
+        }
+        let wall = try piled(band: 0)
+        let band = try piled(band: 1)
+        #expect(wall > 0.1, "with the wall \(wall) at the guard")
+        #expect(band < 0.04, "with the band \(band) at the guard")
+    }
+
+    /// A shape's pull is not weakened by the force scale: the helix, settled at Force Scale 1,
+    /// holds its particles about as near their places for two seconds at 0.1, against the
+    /// lowest speed, which the force scale leaves alone. Fails with the formations' and
+    /// shapes' pulls under the force scale (`formed` left in `scaled` in the steer kernel),
+    /// which left a calm haze's banks no brighter than an even haze's. Measured 0.052 R and
+    /// 0.044 R; with that, 0.052 R and 0.106 R.
+    @Test func aShapesPullIsNotWeakenedByTheForceScale() throws {
+        func off(forces: Double) throws -> Float {
+            let made = try Self.flock(forces: 1, frames: 300) {
+                $0.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .helix)!)
+            }
+            made.tuning[.forceScale] = forces
+            try Self.step(made, frames: 120)
+            let step = try #require(made.lastStep)
+            return FlockShapeTests.offShape(try made.readPositions(), step) / step.shapeWeights.z
+        }
+        let whole = try off(forces: 1)
+        let calm = try off(forces: 0.1)
+        #expect(calm < 1.25 * whole, "\(calm) R against \(whole) R")
     }
 }

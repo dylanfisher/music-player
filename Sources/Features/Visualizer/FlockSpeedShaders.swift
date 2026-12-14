@@ -2,21 +2,24 @@ import Choreography
 
 /// The soft speed limits in Metal (ADR 0294), the steer kernel's path with Soft Speed Limits on;
 /// off, the hard clamp holds every speed between the lowest and the top speed. A speed passes
-/// unchanged up to the knee, Speed Knee times the top speed. Past it a drag takes the excess,
-/// and the excess is the ceiling's room times `tanh(z)`, z a drive the step's push raises and the
-/// drag lets decay at `rate`: a steady push settles where the old drag would have put it, bent
-/// toward the ceiling, which nothing passes: the top speed itself for most particles, as under
-/// the hard clamp, and up to Speed Headroom times it for the few `softCeiling` picks. The step
+/// unchanged up to the knee, Speed Knee times the flock's pace (the top speed times Force
+/// Scale). Past it a drag takes the excess, and the excess is the ceiling's room times `tanh(z)`,
+/// z a drive the step's push raises and the drag lets decay: a steady push settles where the old
+/// drag would have put it, bent toward the ceiling, which nothing passes: the pace for most
+/// particles, and up to Speed Headroom times the top for the few `softCeiling` picks, whose
+/// drive decays slower the higher their ceiling, so they keep a hit's speed longer. The step
 /// integrates the decay exactly, so the speed a push settles at is the same at any frame rate.
 /// Under the lowest speed the shortfall eases away at the same rate, so a particle dips under
 /// the floor and comes back rather than being lifted to it at once. Before the clip, a force's
 /// part along the velocity is scaled by the particle's top speed over the panel's, up to 1, and
 /// its part across is kept whole (`turnAndSpeed`), so a lower top speed slows the flock's speeding up
-/// without stiffening its turns. Every steering force but the bound's wall, a macro-event's
-/// spring and the events is first multiplied by Force Scale, which the director lowers for
-/// calm music (`CalmForces`).
+/// without stiffening its turns. Every steering force but the bound's wall and band, a
+/// macro-event's spring, the haze's wind, the formations' and shapes' pulls and the events is
+/// first multiplied by Force Scale, which the director lowers for calm music (`CalmForces`).
 enum FlockSpeedShaders {
-    /// How fast the drive past the knee decays, a second: the old drag's default.
+    /// How fast the drive past the knee decays, a second, for a particle whose ceiling is the
+    /// pace: the old drag's default. A higher ceiling decays at this times the cube of the pace
+    /// over it.
     static let rate: Float = 8
     /// How fast a speed past the ceiling, left there by a fall of the top speed or the end of
     /// a hit's lift, eases down to it, a second.
@@ -29,7 +32,7 @@ enum FlockSpeedShaders {
     /// grid's half width: past the flock's bound, so only a thrown particle feels it.
     static let edgeBrakeStart: Float = 0.75
     /// The share of the particles, by their own number, whose ceiling under the soft limits is
-    /// past their top speed: the rest stop at it, as under the hard clamp.
+    /// past the flock's pace: the rest stop at it.
     static let fastShare: Float = 0.25
 
     /// How far an event's top speed `tune` (Top Speed when Hit, Top Speed in a Scatter) raises
@@ -71,6 +74,18 @@ enum FlockSpeedShaders {
             float left = max(gridEdge * u.grid.z - r, 1e-4);
             float rate = min(out * out / (2.0 * left), out / dt);
             return smoothstep(start, start + 0.05 * u.grid.z, r) * rate * outward;
+        }
+
+        // A hit at the top speeds can carry a particle several units in a step, past the
+        // grid, where nothing steers it back: it stops at the grid's edge instead, keeping the
+        // speed along it.
+        static void stopAtTheGuard(thread float3 &p, thread float3 &v, constant FlockUniforms &u) {
+            float reach = gridEdge * u.grid.z;
+            float far = length(p);
+            if (far <= reach) return;
+            float3 outward = p / far;
+            p = outward * reach;
+            v -= max(dot(v, outward), 0.0) * outward;
         }
 
         // The bound: a spring past the wall at `r`, `from` the bound's centre, softer by
@@ -121,15 +136,16 @@ enum FlockSpeedShaders {
 
         constant float softFastShare = \(fastShare);
 
-        // How far a particle may run past its top speed under the soft limits, times the top:
-        // most stop at the top itself, as under the hard clamp; the fastest `softFastShare`,
-        // picked by their own number `number`, may run up to Speed Headroom times it, fewer
-        // the further. `lifted` is what a hit and a scatter raised the top by: they raise
+        // How far a particle may run under the soft limits, times the top: most stop at the
+        // flock's pace, the top times Force Scale, so calm music, which lowers the force
+        // scale, slows the bulk; the fastest `softFastShare`, picked by their own number
+        // `number`, run up to Speed Headroom times the top, spread evenly. `lifted` is what a hit and a scatter raised the top by: they raise
         // every particle's ceiling as they raise the hard clamp's, and a fast particle's room
         // past the unlifted top counts toward its lift, not on top of it.
         static float softCeiling(float number, float lifted, constant FlockUniforms &u) {
+            float pace = u.softSpeed.y;
             float pick = saturate((fract(number * 5323.0) - (1.0 - softFastShare)) / softFastShare);
-            return max((1.0 + (u.limits.x - 1.0) * pick * pick) / max(lifted, 1.0), 1.0);
+            return max((pace + (u.limits.x - pace) * pick) / max(lifted, 1.0), pace);
         }
 
         // The force `a` split into turn and speed: its part across the velocity `v` whole,
@@ -161,13 +177,19 @@ enum FlockSpeedShaders {
             float keep = exp(-softRate * dt);
             // The share of a steady push's change the exact decay over the step keeps.
             float share = (1.0 - keep) / (softRate * dt);
-            float knee = u.softSpeed.x * top;
+            float knee = u.softSpeed.x * u.softSpeed.y * top;
             float room = max(ceiling * top - knee, 1e-6);
             float next = speed;
             if (speed < floorSpeed) {
                 float before = max(floorSpeed - was, 0.0);
                 next = floorSpeed - (before * keep + (floorSpeed - speed - before) * share);
             } else if (speed > knee) {
+                // A fast particle's drive decays slower, so a hit carries it longer: the
+                // square left hard music's fast few under the cube's (ADR 0294).
+                float pace = u.softSpeed.y / max(ceiling, 1e-6);
+                float coast = softRate * pace * pace * pace;
+                keep = exp(-coast * dt);
+                share = (1.0 - keep) / (coast * dt);
                 float before = max(was - knee, 0.0);
                 float pushed = speed - knee - before;
                 if (before >= room) {

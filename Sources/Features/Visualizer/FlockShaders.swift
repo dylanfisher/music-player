@@ -800,9 +800,12 @@ enum FlockShaders {
             float3 acceleration = back * steered * shapeGiving(hold, u);
             // What the formations' light is multiplied by, and their cover from the haze.
             float2 formBody = float2(1.0, 0.0);
-            acceleration += formationPull(p, v, pick, density / settle, u,
-                                          mingling(u) ? u.form * own.form : u.form, formBody);
-            acceleration += mingling(u) ? own.shape * hold.pull : hold.pull;
+            // The formations' and shapes' pulls, which the force scale leaves whole: weakened,
+            // a calm haze's banks no longer stood out from an even one (ADR 0294).
+            float3 formed = formationPull(p, v, pick, density / settle, u,
+                                          mingling(u) ? u.form * own.form : u.form, formBody)
+                + (mingling(u) ? own.shape * hold.pull : hold.pull);
+            acceleration += formed;
             // A macro-event takes over: the other steering gives way to a spring to the
             // particle's place in the shape, damped, so the flock settles into it. A drop's
             // snap, `u.macroAt.w`, stiffens it fourfold and damps it less, so the flock is in
@@ -812,6 +815,7 @@ enum FlockShaders {
             if (u.macro.x > 0.0) {
                 float stiffer = 1.0 + 3.0 * u.macroAt.w;
                 acceleration *= 1.0 - 0.85 * saturate(u.macro.x);
+                formed *= 1.0 - 0.85 * saturate(u.macro.x);
                 held = u.macro.x * (macroStiffness * stiffer * (macroTarget(stored.w, u) - p)
                                     - macroDamping * sqrt(stiffer)
                                         * (1.0 - 0.55 * u.macroAt.w) * v);
@@ -837,6 +841,9 @@ enum FlockShaders {
             float3 braked = gridEdgeBrake(p, v, dt, u);
             acceleration -= braked;
             held -= braked;
+            // What steers it, which the force scale weakens under the soft limits; the haze's
+            // wind, whose speed is the flock's pace already, and the events keep their strength.
+            float3 steering = acceleration;
             // The calm haze (ADR 0248): layers drifting past each other square to the way
             // they stack, which moves nothing toward anything, so it spreads the flock
             // without bunching it, and a cloud's large curl, both slow.
@@ -859,9 +866,6 @@ enum FlockShaders {
             // and drags along it what its head and wake pass, the wake fading toward its end.
             // Either is a hit, which the particle keeps in its light's alpha, fading.
             float hit = glowed;
-            // What steers it, which the force scale weakens under the soft limits; the events
-            // below keep their strength.
-            float3 steering = acceleration;
             // A kick's wave, which moves where the particle is drawn, lights the band it
             // compresses (ADR 0286).
             float glow = max(waveGlow(p, u), snareGlow(p, u));
@@ -952,7 +956,8 @@ enum FlockShaders {
                                       boundScale, stored.w, dt, u); // last of the forces
             acceleration -= banded; held -= banded;
             if (u.limits.y > 0.5) {
-                float3 forces = (steering - held) * u.softSpeed.y + (acceleration - steering);
+                float3 scaled = steering - held - banded - formed;
+                float3 forces = scaled * u.softSpeed.y + acceleration - scaled - held;
                 float lifted = (1.0 + u.hits.y * struck) * u.softSpeed.w;
                 v = softSpeed(v, forces, held, top, floorSpeed, softCeiling(stored.w, lifted, u),
                               dt, u);
@@ -966,16 +971,7 @@ enum FlockShaders {
             p += v * dt;
             // A stream that re-entered moves its last position too, so nothing draws the jump.
             if (hold.bound > 0.0 && shapeWrap(p, v, identity, u)) previous[id] = float4(p, stored.w);
-            // A hit at the top speeds can carry a particle several units in a step, past the
-            // grid, where nothing steers it back: it stops at the grid's edge instead, keeping
-            // the speed along it.
-            float reach = gridEdge * u.grid.z;
-            float far = length(p);
-            if (far > reach) {
-                float3 outward = p / far;
-                p = outward * reach;
-                v -= max(dot(v, outward), 0.0) * outward;
-            }
+            stopAtTheGuard(p, v, u);
             positions[id] = float4(p, stored.w);
             velocities[id] = float4(v, density);
             // Its light, worked out once here rather than at each vertex that draws it.
