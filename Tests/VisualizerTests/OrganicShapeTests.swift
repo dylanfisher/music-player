@@ -90,11 +90,10 @@ import simd
     /// columns and the rings are the old ones to the bit (ADR 0353, 0354): the renderer drops
     /// the pillars' or hoops' kind, which has no places, so the steer pass sees no shape, the
     /// old pull is whole, and the field form's proportions reach nothing it draws, with the
-    /// older treatment off, or on while the pillars wait (on, the pinned proportions reach the
-    /// uniforms, as they did before the field forms, and no guide reads them). The hoops have
-    /// passed their stills, so the treated rings are their hoops. Fails if the kind or its
-    /// proportions reach the kernel untreated or while the field form waits.
-    @Test(arguments: [(Formation.columns, false), (.columns, true), (.rings, false)])
+    /// older treatment off or on (on, the pinned proportions reach the uniforms, as they did
+    /// before the field forms, and no guide reads them). Fails if the kind or its proportions
+    /// reach the kernel untreated or while the field form waits.
+    @Test(arguments: [Formation.columns, .rings], [false, true])
     func columnsAndRingsWithNoFieldAreTheOldOnes(_ formation: Formation, _ treated: Bool) throws {
         let made = try [1.0, 0].map { value in
             try FlockShapeTests.live(formation, frames: 120, particles: Self.particles) {
@@ -259,11 +258,10 @@ import simd
 
     /// The older formations draw bit for bit the same with the treatment on or off: untuned,
     /// it loosened them past their own tests, and run only with the shapes' kernel it switched
-    /// in a frame as a shape of the library came or went. The columns' pillars (ADR 0353),
-    /// which replace them under the treatment, are held back as while they await their stills:
-    /// this is the older treatment alone. The rings are their hoops under the treatment (ADR
-    /// 0354), so they are no longer an older formation here.
-    @Test(arguments: [Formation.sheets, .lattice, .columns])
+    /// in a frame as a shape of the library came or went. The columns' pillars and the rings'
+    /// hoops (ADR 0353, 0354), which replace them under the treatment, are held back as while
+    /// they await their stills: this is the older treatment alone.
+    @Test(arguments: [Formation.sheets, .lattice, .rings, .columns])
     func anOlderFormationIsTheSameOnOrOff(_ formation: Formation) throws {
         let on = try FlockShapeTests.live(
             formation, frames: 240, particles: Self.particles, organic: true

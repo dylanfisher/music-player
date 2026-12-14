@@ -83,7 +83,7 @@ import Testing
         }
         var lowest: Float = 1
         for seed in UInt32(1)...8 {
-            for formation in [Formation.mirror, .tunnel, .rings, .nova] {
+            for formation in [Formation.mirror, .tunnel, .nova] {
                 lowest = min(lowest, prominences(formation, seed: seed, hardness: 0.5).min()!)
                 #expect(
                     prominences(formation, seed: seed, hardness: 0.25)

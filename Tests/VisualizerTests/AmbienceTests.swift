@@ -137,15 +137,12 @@ import simd
     /// black for a quarter of an hour, the director keeps the frame lit, and the push is what
     /// keeps it: with no haze and no lit share asked for it falls short. Lit, the frame isn't
     /// even, like static: its contrast sits between that of a haze with no banks and that of
-    /// the clumped frame with no haze. The rings are pinned untreated, as "Powder Fog" showed
-    /// them: under the organic treatment they are the hoops (ADR 0354), a figure framed whole
-    /// on black, whose free flock the treatment darkens.
+    /// the clumped frame with no haze.
     @Test(.soak) func theLitShareHoldsOnACalmSignal() throws {
         func run(_ base: TuningValues) throws -> (lit: [Float], contrast: [Float]) {
             let renderer = try FlockRenderer(
                 device: FlockRenderer.systemDevice(), particleCount: 150_000)
             renderer.tuning = base
-            renderer.restingShapes.organic.isOn = false
             renderer.follow(
                 track: VisualizedTrack(title: "Haze", artist: nil, genre: "Ambient"), seed: 3)
             var shaping = AudioShaping()

@@ -1658,8 +1658,10 @@ and `field-after/`.
        way and wobbling, so they pass through each other in depth; tilts and radii drawn per
        showing, the radii breathing with the bass.
      - Framed whole from outside, 0.7 rad off the axis.
-     - Untreated, the old rings, to the bit. The hoops waited for the owner's stills; he
-       passed them on calm and hard at 12 s.
+     - Untreated, the old rings, to the bit; while the hoops await their stills the
+       director's rings show as before. The owner passed the stills at 12 s, but the hoops
+       stay waiting: shown, the calm lit-share soak test's median falls from 0.79 to 0.47
+       (bound 0.75), as every field form forced into that run falls short (ADR 0354).
      - Stills in `.build/item11-12/columns-rings/rings/`: before, a stacked striped ball on
        black; after, on hard at 12 s two hoops of two sizes crossing in depth, warm and cool.
    - Result, a hard track's quiet stretch holds a field form present (ADR 0359): on 06 at

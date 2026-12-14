@@ -45,8 +45,9 @@ y lanes: no new lane.
 **In the rebuilt forms' kernel**, beside the other rebuilt guides, so no other kernel changes.
 
 **The hoops await the owner's stills** (`ShapeOrganic.awaitingStills`), as the pillars do: the
-director's rings keep their older treatment and show as they did. The owner passed them on calm
-and hard music at 12 s, and the hoops have left the list.
+director's rings keep their older treatment and show as they did. The owner passed their stills
+on calm and hard music at 12 s, but they stay on the list: shown, they fail
+`AmbienceGPUTests.theLitShareHoldsOnACalmSignal` (soak), which is held to the rings.
 
 ## Alternatives considered
 
@@ -59,14 +60,19 @@ and hard music at 12 s, and the hoops have left the list.
   off it a quarter turn round. A cut's shots take none of them (`shotViews`).
 - The pillars' tests now take the rings too: `theColumnsAndRingsGiveWayToTheirFields` (wiring)
   and `columnsAndRingsWithNoFieldAreTheOldOnes` (exactness, untreated and while waiting).
-  `anOlderFormationIsTheSameOnOrOff` held the hoops back as it does the pillars. Once the hoops
-  passed, the rings left its list and the treated case of the exactness test, which take the
-  older treatment only while a field form waits: treated, the rings are their hoops.
-- `AmbienceGPUTests.theLitShareHoldsOnACalmSignal` (soak), held to the rings as "Powder Fog"
-  showed them, pins the treatment off. With the hoops shown its lit share measured a median of
-  0.47 against its 0.75 bound: a figure framed whole on black, whose free flock the treatment
-  darkens, as every field form framed whole leaves black round it. With the hoops waiting, or
-  the treatment off, it passes.
+  `anOlderFormationIsTheSameOnOrOff` holds the hoops back as it does the pillars.
+- **The calm lit share.** On that soak test's calm signal, with the push whole (fill 1), the
+  lit share's median is 0.47 with the hoops shown against its 0.75 bound, and 0.79 with them
+  held back. The lit share counts particles in the frame's cells, not light, so the
+  treatment's darkening of the free flock plays no part: lit back whole, the median stayed
+  0.47. The flock gathers on the figure (contrast 1.83 against 0.91), which no push undoes:
+  the field form's prominence is the treatment's, not the formations' pull the push gives
+  way. The ball's place in the frame is the same either way. With the prominence at 0 the
+  median is 0.72; only with the camera's framing let go as well, 0.78, which is the old
+  rings. The other field forms fall short there too, forced into that run (the mirror 0.74,
+  the helix 0.69, the tunnel 0.51, the sphere 0.50, the nova 0.48), out of sight only
+  because its formation is the rings. The hoops wait until a calm frame's lit share and a
+  field form framed whole are reconciled for every form.
 - Stills in `.build/item11-12/columns-rings/rings/`. On hard music at 12 s two hoops of two
   sizes cross in depth, lit warm and cool; on hard at 30 s on 06, as for the mirror and the
   pillars, the frame is a dim haze.
