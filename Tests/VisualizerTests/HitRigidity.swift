@@ -1,0 +1,217 @@
+import Foundation
+import Testing
+import simd
+
+@testable import Analysis
+@testable import Choreography
+@testable import Visualizer
+@testable import VisualizerCorpus
+
+/// How rigidly an answer to a hit moves the flock (ADR 0370), opt-in:
+/// `VISUALIZER_HIT_STILLS=<folder> VISUALIZER_HIT_RIGID=<bar or a corpus id>
+/// VISUALIZER_RIGID_EVENT=<event> ./scripts/test --filter HitStills`. Two runs of the generated
+/// bar or the track, every lever at its default, step alike up to the frame before the first
+/// event at or after `VISUALIZER_HIT_AT` seconds (10 on the bar, 30 on a track); from there the
+/// second runs with the event's answer at 0. A particle's displacement is where it is in the
+/// first run less where it is in the second, the answer's own move. At each frame of the strip
+/// the table gives its size, the share of it a translation of the whole flock explains, and
+/// the share the best affine map of where the particles were before the event explains, which
+/// a shear, a skew, a scale or a turn of the whole body holds whole: 1 is a body moving as one
+/// sheet, near 0 particles moved each their own way. The frames of both runs are in
+/// `<id>-<event>.png`, the table in `<id>-<event>-rigid.txt`. `VISUALIZER_RIGID_FRAMES`, frames
+/// after the event joined by commas, sets the strip's frames.
+extension HitStills {
+    /// An answer whose move is measured: the values that make it, at 0 in the second run, and
+    /// whether it starts in a step of `direction`, given whether it did in the step before.
+    struct RigidEvent: Sendable {
+        var tunes: [Tune]
+        var starts: @Sendable (Direction) -> Bool
+    }
+
+    static let rigidEvents: [String: RigidEvent] = [
+        "snare": RigidEvent(tunes: [.snareTwist]) { $0.snareTwist != 0 },
+        "kick": RigidEvent(tunes: [.kickWave, .thump]) { $0.kickWave > 0 },
+        "hat": RigidEvent(tunes: [.hatSparkle]) { $0.hatSparkle > 0 },
+        "release": RigidEvent(tunes: [.buildRelease]) { $0.release > 0 },
+        "rise": RigidEvent(tunes: [.buildRise]) { $0.rise > 0.01 },
+        "breath": RigidEvent(tunes: [.pulseBreath]) { $0.breath.x > 0.01 },
+        "burst": RigidEvent(tunes: [.burstKick]) { $0.burst > 0 && $0.burstShock },
+    ]
+
+    /// The strip's frames after the event: about 0, 17, 33, 50, 67, 100, 150, 250 and 400 ms.
+    static var rigidFrames: [Int] {
+        environment["VISUALIZER_RIGID_FRAMES"].map {
+            $0.split(separator: ",").compactMap { Int($0) }
+        } ?? [0, 1, 2, 3, 4, 6, 9, 15, 24]
+    }
+
+    @Test func measureAnAnswersRigidity() throws {
+        guard let id = Self.environment["VISUALIZER_HIT_RIGID"] else { return }
+        let name = Self.environment["VISUALIZER_RIGID_EVENT"] ?? "snare"
+        let event = try #require(Self.rigidEvents[name], "no event \(name)")
+        let out = URL(fileURLWithPath: try #require(Self.environment["VISUALIZER_HIT_STILLS"]))
+        try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        let features: [LiveFeatures]
+        let map: SongMap?
+        let track: VisualizedTrack
+        let seed: UInt32
+        if id == "bar" {
+            let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
+                "visualizer-rigid-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: temporary, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: temporary) }
+            let cache = try FeatureCache.decode(
+                try Synthetic.make(in: temporary), framesPerSecond: Self.fps)
+            features = CorpusRender.heard(cache, framesPerSecond: Self.fps)
+            (map, seed) = (cache.map, 7)
+            track = VisualizedTrack(title: "Hits", artist: "Test", genre: "Techno")
+        } else {
+            let entry = try #require(try CorpusManifest.load().tracks([id]).first)
+            let loaded = try CorpusRenderTests.load(entry, hash: try FeatureCache.sourceHash())
+            features = CorpusRender.heard(loaded.cache, framesPerSecond: Self.fps)
+            (map, track, seed) = (loaded.cache.map, loaded.identity, loaded.seed)
+        }
+        let from =
+            Self.environment["VISUALIZER_HIT_AT"].flatMap(Double.init) ?? (id == "bar" ? 10 : 30)
+        // Every frame is drawn and waited for, so the director hears the GPU's counts at the
+        // same frames in each run and the runs step alike. A first run finds the event's
+        // first frame.
+        var start: Int?
+        var before = true
+        let probe = try CorpusRender(
+            particles: Self.particles, track: track, seed: seed, map: map)
+        _ = try probe.run(
+            features: features, framesPerSecond: Self.fps, last: Int((from + 20) * Self.fps),
+            draws: { _ in true }, holds: { _ in true },
+            onStep: { frame, _ in
+                guard start == nil, let direction = probe.renderer.direction else { return }
+                let now = event.starts(direction)
+                if now, !before, Double(frame) / Self.fps >= from { start = frame }
+                before = now
+            })
+        let first = try #require(start, "no \(name) within 20 s of \(from) s")
+        let frames = [first - 1] + Self.rigidFrames.map { first + $0 }
+        let last = frames.max()! + 1
+        // The two runs: positions and pictures at the strip's frames.
+        func run(off: Bool) throws -> (positions: [[SIMD3<Float>]], strip: [(Int, [Float])]) {
+            let render = try CorpusRender(
+                particles: Self.particles, track: track, seed: seed, map: map)
+            var positions: [[SIMD3<Float>]] = []
+            var strip: [(Int, [Float])] = []
+            var started = false
+            _ = try render.run(
+                features: features, framesPerSecond: Self.fps, last: last,
+                draws: { _ in true }, holds: { _ in true },
+                onHeld: { frame, _ in
+                    guard frames.contains(frame) else { return }
+                    positions.append(
+                        try render.renderer.readPositions().map { SIMD3($0.x, $0.y, $0.z) })
+                    strip.append((frame, try render.pixels()))
+                },
+                onStep: { frame, _ in
+                    if frame == first, let direction = render.renderer.direction {
+                        started = event.starts(direction)
+                    }
+                    if off, frame == first - 1 {
+                        for tune in event.tunes { render.renderer.tuning[tune] = 0 }
+                    }
+                })
+            #expect(off || started, "the \(name) did not start at frame \(first) again")
+            return (positions, strip)
+        }
+        let on = try run(off: false)
+        let without = try run(off: true)
+        let hit = Double(first) / Self.fps
+        let alike = zip(on.positions[0], without.positions[0]).allSatisfy { $0 == $1 }
+        var text = String(
+            format:
+                "%@, %@ at %.3f s (frame %d), %d particles; the runs alike before it: %@\nms     rms move  translation  affine\n",
+            id, name, hit, first, Self.particles, alike ? "yes" : "no")
+        for index in 1..<frames.count {
+            let moves = zip(on.positions[index], without.positions[index]).map { $0 - $1 }
+            let figure = Self.rigidity(moves, at: on.positions[0])
+            text += String(
+                format: "%+4.0f  %9.4f  %11.2f  %6.2f\n",
+                (Double(frames[index]) / Self.fps - hit) * 1000, figure.rms, figure.translation,
+                figure.affine)
+        }
+        try text.write(
+            to: out.appendingPathComponent("\(id)-\(name)-rigid.txt"), atomically: true,
+            encoding: .utf8)
+        print(text)
+        let folder = out.appendingPathComponent("\(id)-\(name)-strip", isDirectory: true)
+        let rows =
+            try Self.rows(Array(on.strip.dropFirst()), hit: hit, name: "on", folder: folder)
+            .flatMap { $0 }
+        let offRows = try Self.rows(
+            Array(without.strip.dropFirst()), hit: hit, name: "no \(name)", folder: folder
+        ).flatMap { $0 }
+        try StillImage.writePNG(
+            try DropStills().sheet(
+                [rows, offRows],
+                title: String(
+                    format:
+                        "%@ %@ at %.3f s: every lever at its default (top), its answer at 0 (bottom)",
+                    id, name, hit)),
+            to: out.appendingPathComponent("\(id)-\(name).png", isDirectory: false))
+    }
+
+    /// The size of `moves` in radii, and the shares of their summed squares that the mean move
+    /// and the best affine map of `places` explain, by least squares.
+    static func rigidity(_ moves: [SIMD3<Float>], at places: [SIMD3<Float>]) -> (
+        rms: Double, translation: Double, affine: Double
+    ) {
+        let count = Double(moves.count)
+        var total = 0.0
+        var mean = SIMD3<Double>.zero
+        // The normal equations: XᵀX over [x y z 1], and XᵀD for each of the move's axes.
+        var gram = [[Double]](repeating: [Double](repeating: 0, count: 4), count: 4)
+        var cross = [[Double]](repeating: [Double](repeating: 0, count: 3), count: 4)
+        for (move, place) in zip(moves, places) {
+            let d = SIMD3<Double>(move)
+            let x = [Double(place.x), Double(place.y), Double(place.z), 1]
+            total += simd_length_squared(d)
+            mean += d
+            for row in 0..<4 {
+                for column in 0..<4 { gram[row][column] += x[row] * x[column] }
+                for axis in 0..<3 { cross[row][axis] += x[row] * d[axis] }
+            }
+        }
+        mean /= count
+        let coefficients = solve(gram, cross)
+        var residual = 0.0
+        for (move, place) in zip(moves, places) {
+            let x = [Double(place.x), Double(place.y), Double(place.z), 1]
+            for axis in 0..<3 {
+                let fit = (0..<4).reduce(0.0) { $0 + x[$1] * coefficients[$1][axis] }
+                let off = Double(move[axis]) - fit
+                residual += off * off
+            }
+        }
+        let radius = Double(FlockSpace.sphereRadius)
+        guard total > 0 else { return (0, 0, 0) }
+        return (
+            (total / count).squareRoot() / radius, count * simd_length_squared(mean) / total,
+            1 - residual / total
+        )
+    }
+
+    /// `a` ⋅ result = `b`, by Gaussian elimination with partial pivoting.
+    private static func solve(_ a: [[Double]], _ b: [[Double]]) -> [[Double]] {
+        var a = a
+        var b = b
+        let n = a.count
+        for column in 0..<n {
+            let pivot = (column..<n).max { abs(a[$0][column]) < abs(a[$1][column]) }!
+            a.swapAt(column, pivot)
+            b.swapAt(column, pivot)
+            for row in 0..<n where row != column {
+                let factor = a[row][column] / a[column][column]
+                for k in column..<n { a[row][k] -= factor * a[column][k] }
+                for k in 0..<b[row].count { b[row][k] -= factor * b[column][k] }
+            }
+        }
+        return (0..<n).map { row in b[row].map { $0 / a[row][row] } }
+    }
+}
