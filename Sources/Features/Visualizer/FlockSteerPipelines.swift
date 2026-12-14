@@ -50,6 +50,22 @@ final class FlockSteerPipelines: @unchecked Sendable {
     /// The kernels whose pipelines are ready.
     var ready: Set<SteerKernel> { lock.withLock { readyKernels } }
 
+    /// The kernels the director may count on (ADR 0363): those ready, and a pinned kernel that
+    /// failed while the rebuilt forms' kernel with every guide, with its mingle's code or not
+    /// as the pinned one, is ready, since `FlockPipelines.steer(for:)` steps with that one in
+    /// its place. Without it a lone form whose pinned kernel failed would never be picked.
+    var usable: Set<SteerKernel> {
+        lock.withLock {
+            readyKernels.union(
+                slots.compactMap { kernel, slot in
+                    guard case .failed = slot, kernel.pinned != nil,
+                        readyKernels.contains(SteerKernel(kernel.variant, mingle: kernel.mingle))
+                    else { return nil }
+                    return kernel
+                })
+        }
+    }
+
     /// Whether every kernel is ready: none compiling, none failed.
     var isComplete: Bool { lock.withLock { readyKernels.count == SteerKernel.all.count } }
 

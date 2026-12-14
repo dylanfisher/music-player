@@ -397,6 +397,38 @@ import Testing
         #expect(pipelines.steer(for: step) === rebuilt)
     }
 
+    /// A pinned kernel that failed alone, with the rebuilt forms' kernel with every guide
+    /// ready, leaves its form to the director (ADR 0363): the director is told it is usable, so
+    /// a lone tunnel's kernels are all there, though the pinned one stays out of `ready`. With
+    /// the rebuilt forms' kernel failed too it is not. Fails with the renderer telling the
+    /// director `ready`.
+    @Test func aFailedPinnedKernelLeavesItsFormToTheRebuiltOne() throws {
+        let device = try FlockRenderer.systemDevice()
+        let plain = try FlockPipelines.forDevice(device).steerPipeline
+        let failing = SteerKernel(.rebuilt, pinned: .walls)
+        func pipelines(failing failed: Set<SteerKernel>) throws -> FlockPipelines {
+            try FlockPipelines(
+                device: device,
+                steers: .alongside { _, _, _ in
+                    { kernel, done in
+                        done(
+                            failed.contains(kernel)
+                                ? .failure(VisualizerError(description: "no")) : .success(plain))
+                    }
+                })
+        }
+        let alone = try pipelines(failing: [failing])
+        #expect(!alone.steers.ready.contains(failing))
+        let renderer = try FlockRenderer(device: device, particleCount: 1024, pipelines: alone)
+        try OrganicShapeTests.step(renderer, frames: 2)
+        let told = try #require(renderer.director.steerReady)
+        #expect(told == SteerKernel.all)
+        #expect(SteerKernel.needed([.tunnel, .none], mingle: true).isSubset(of: told))
+        let both = try pipelines(failing: [failing, SteerKernel(.rebuilt)])
+        #expect(!both.steers.usable.contains(failing))
+        #expect(both.steers.usable.contains(SteerKernel(.rebuilt, mingle: true, pinned: .walls)))
+    }
+
     /// The text of the line shown in the window in place of the flock.
     private static func line(in window: NSWindow?) -> String? {
         (window?.contentView?.subviews.first as? NSTextField)?.stringValue

@@ -86,7 +86,7 @@ extension FlockRenderer {
             }
             director.cameraAlong = cameraAlong
             director.speciesAllowed = device.supportsFamily(.apple1)
-            director.steerReady = pipelines.steers.ready
+            director.steerReady = pipelines.steers.usable
             direction = director.step(
                 features: heard, occupancy: occupancy, lit: litShare, dt: dt, base: base,
                 focus: whiteCount.newFocus(), position: songPosition?.seconds,

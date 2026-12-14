@@ -68,9 +68,10 @@ are those of before, to the bit.
   digests of every other lane state are unchanged.
 - Four more steer kernels: 22 to 26, all in stage two, compiled alongside after the flock draws
   from the second library already compiled for the rebuilt forms' kernel. Stage one is unchanged.
-- If a pinned kernel fails and the kernel with every guide is ready, the director still never
-  picks the lone form, whose `needed` names the pinned kernel; a look the panel fixes draws it on
-  the kernel with every guide.
+- If a pinned kernel fails and the kernel with every guide is ready, with or without the
+  mingle's code as the pinned one, the renderer tells the director the pinned kernel is usable
+  (`FlockSteerPipelines.usable`), since its frames step on the kernel with every guide: the lone
+  form is still picked. `ready` itself leaves the failed kernel out.
 - Proof: `OrganicShapeTests.aPinnedKernelStepsAsTheRebuiltOne` holds each pinned kernel to the
   kernel with every guide, to the sphere's fade step (fails with each pinned to the other's
   guide); `theKernelSwitchIsInvisibleInAFade` fades the tunnel's places into the mirror and into
@@ -78,4 +79,8 @@ are those of before, to the bit.
   `DirectorLookTests.aLoneTunnelOrMirrorNeedsItsPinnedKernel` (fails with `kernel` pinning a mix
   to the first form); `onlyAFieldFormRunsTheKernelWithTheFields` covers every pair of kinds;
   `VisualizerWindowTests.theWallsStepOnTheRebuiltKernelUntilTheirPinnedOneIsReady` covers the
-  fallback.
+  fallback, and `aFailedPinnedKernelLeavesItsFormToTheRebuiltOne` the director's readiness with
+  one pinned kernel failed (fails with the renderer telling the director `ready`).
+  `aPinnedKernelStepsLoudMusicAsTheRebuiltOne` steps both forms over hard techno with the panel
+  at its defaults and the breath, the snare's shear, the hat, the rise and the release on (fails
+  with the breath compiled out of the pinned kernels alone, which the quiet test misses).

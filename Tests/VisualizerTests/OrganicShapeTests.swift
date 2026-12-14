@@ -736,6 +736,69 @@ import simd
         #expect(lights <= Self.lightRounding, "\(apart)")
     }
 
+    /// A lone mirror and a lone tunnel over loud music step on the kernel pinned to their
+    /// guide as on the rebuilt forms' kernel with every guide, to the same bound as
+    /// `aPinnedKernelStepsAsTheRebuiltOne` (ADR 0363), so no audio-driven term is missing
+    /// from the pinned one: hard techno's live features with the panel at its defaults (the
+    /// level, the kick's hits and thump, the bass, the beat), and the breath's swell, the
+    /// snare's shear, the hat's jolt, the build's rise and the drop's throw set on, which the
+    /// director's score would. The breath compiled out of the pinned kernels alone fails it.
+    @Test(arguments: [Formation.mirror, .tunnel])
+    func aPinnedKernelStepsLoudMusicAsTheRebuiltOne(_ formation: Formation) throws {
+        let form: ShapeKind = formation == .mirror ? .mirror : .walls
+        let source = OrganicStills.source("hard")
+        let made = try (0..<2).map { _ in
+            let made = try FlockRenderer(device: FlockRenderer.systemDevice(), particleCount: 4_096)
+            made.restingShapes.organic.isOn = true
+            made.restingShapes.organic.showsAwaiting = true
+            made.tuning[.director] = 0
+            made.tuning[.formation] = Double(Formation.allCases.firstIndex(of: formation)!)
+            made.steerUniforms = { u in
+                u.breath = SIMD4(0.8, 0.4, 0, 0)
+                (u.snare, u.snareWay, u.snareAxis) = (
+                    SIMD4(1.5, 0.6, 0.3, 0.5), SIMD4(1, 0, 0, 0), SIMD4(0, 1, 0, 0)
+                )
+                u.hat = SIMD4(2, 0.4, 0.3, 0.5)
+                (u.pulse, u.lift) = (SIMD4(0.6, 0.3, 0, 0), SIMD4(0, 0.2, 0, 0))
+                u.release = SIMD4(1, 0.5, 0, 0)
+            }
+            return made
+        }
+        var shaping = (0..<2).map { _ in AudioShaping() }
+        func step(_ frame: Int) throws {
+            for (index, renderer) in made.enumerated() {
+                let commands = try #require(renderer.makeCommandBuffer())
+                let features = shaping[index].features(
+                    live: source(Double(frame) / 60), mode: .live,
+                    smoothingSeconds: renderer.tuning[.audioSmoothing], dt: 1.0 / 60)
+                renderer.encodeStep(features: features, dt: 1.0 / 60, on: commands)
+                commands.commit()
+                commands.waitUntilCompleted()
+            }
+        }
+        for frame in 0..<60 { try step(frame) }
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(try made[0].readVelocities() == made[1].readVelocities())
+        made[0].steerKernel = { pipelines, _ in pipelines.pinnedSteerPipeline(form) }
+        made[1].steerKernel = { pipelines, _ in pipelines.rebuiltSteerPipeline }
+        try step(60)
+        let u = try #require(made[0].lastStep)
+        #expect(u.shapeKinds.x == Float(form.rawValue) && u.organicA.x > 0)
+        // The music's own: the kick's hits and thump (the rest are set above, past `lastStep`).
+        #expect(u.kick.x > 0 && u.hits.x > 0 && u.kick.y != 0)
+        #expect(pipelines.steer(for: u) === pipelines.pinnedSteerPipeline(form))
+        let (now, other) = (try made[0].readVelocities(), try made[1].readVelocities())
+        let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
+        let (worst, mean) = (Self.farthest(now, other), Self.meanApart(now, other))
+        let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
+        let apart = "positions \(positions), velocities \(worst), mean \(mean), lights \(lights)"
+        #expect(
+            positions <= Self.sphereFadeStep.worst && worst <= Self.sphereFadeStep.worst, "\(apart)"
+        )
+        #expect(mean <= Self.sphereFadeStep.mean, "\(apart)")
+        #expect(lights <= Self.lightRounding, "\(apart)")
+    }
+
     /// Steps the two renderers once and expects their particles alike to the rounding.
     static func expectStepAlike(
         _ made: [FlockRenderer],
