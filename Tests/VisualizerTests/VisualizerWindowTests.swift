@@ -309,9 +309,10 @@ import Testing
         #expect(compiles.value == SteerKernel.all.count - 1)
     }
 
-    /// The rebuilt forms' kernel and its mingle twin (ADR 0351, 0352) share one library: when
-    /// it doesn't compile, it is tried once, reported once, and both kernels stay failed.
-    /// Fails if each kernel compiles the source again or reports the failure itself.
+    /// The rebuilt forms' kernels, with every guide or pinned to one, and their mingle twins
+    /// (ADR 0351, 0352, 0363) share one library: when it doesn't compile, it is tried once,
+    /// reported once, and every one of them stays failed. Fails if each kernel compiles the
+    /// source again or reports the failure itself.
     @Test func theRebuiltLibraryCompilesOnceForBothKernels() throws {
         let device = try FlockRenderer.systemDevice()
         let plain = try FlockPipelines.forDevice(device).steerPipeline
@@ -325,7 +326,11 @@ import Testing
                 kernel.variant == .rebuilt ? rebuilt(kernel, done) : done(.success(plain))
             },
             report: { _ in reports.add() })
-        let both: Set = [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]
+        let both = SteerKernel.all.filter { $0.variant == .rebuilt }
+        #expect(
+            both.isSuperset(of: [
+                SteerKernel(.rebuilt, pinned: .mirror), SteerKernel(.rebuilt, pinned: .walls),
+            ]))
         let until = Date().addingTimeInterval(20)
         while reports.value == 0 && Date() < until { Thread.sleep(forTimeInterval: 0.05) }
         Thread.sleep(forTimeInterval: 0.2)
@@ -361,6 +366,35 @@ import Testing
         #expect(!pipelines.steers.ready.contains(SteerKernel(.rebuilt)))
         let positions = try renderer.readPositions()
         #expect(positions.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.z.isFinite })
+    }
+
+    /// With the walls' pinned kernel not ready and the rebuilt forms' kernel with every guide
+    /// ready, the walls step on that one, which steps them as theirs does to the rounding
+    /// (ADR 0363). Fails with `steer(for:)` not falling back from a pinned kernel.
+    @Test func theWallsStepOnTheRebuiltKernelUntilTheirPinnedOneIsReady() throws {
+        let device = try FlockRenderer.systemDevice()
+        let pipelines = try FlockPipelines(
+            device: device,
+            steers: .alongside { device, library, source in
+                let compile = FlockSteerPipelines.compiler(
+                    device: device, library: library, source: source)
+                return { kernel, done in
+                    if kernel.pinned == nil { compile(kernel, done) }
+                }
+            })
+        let until = Date().addingTimeInterval(60)
+        while pipelines.rebuiltSteerPipeline == nil && Date() < until {
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        let rebuilt = try #require(pipelines.rebuiltSteerPipeline)
+        let renderer = try FlockRenderer(device: device, particleCount: 1024, pipelines: pipelines)
+        renderer.tuning[.director] = 0
+        renderer.tuning[.formation] = Double(Formation.allCases.firstIndex(of: .tunnel)!)
+        try OrganicShapeTests.step(renderer, frames: 120)
+        let step = try #require(renderer.lastStep)
+        #expect(step.shapeKinds.x == Float(ShapeKind.walls.rawValue))
+        #expect(pipelines.pinnedSteerPipeline(.walls) == nil)
+        #expect(pipelines.steer(for: step) === rebuilt)
     }
 
     /// The text of the line shown in the window in place of the flock.

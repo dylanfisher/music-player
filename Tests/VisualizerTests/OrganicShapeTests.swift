@@ -48,15 +48,15 @@ import simd
     }
 
     /// Under the treatment the tunnel is its walls (ADR 0352): the steer pass takes the walls'
-    /// kind in the tunnel's place, on the rebuilt forms' kernel. Fails if the renderer keeps the
-    /// rings' kind under the treatment.
+    /// kind in the tunnel's place, on the rebuilt forms' kernel pinned to them (ADR 0363).
+    /// Fails if the renderer keeps the rings' kind under the treatment.
     @Test func theTunnelIsItsWallsUnderTheTreatment() throws {
         let made = try FlockShapeTests.live(.tunnel, frames: 120, particles: 4_096, organic: true)
         let step = try #require(made.lastStep)
         #expect(step.organicA.x > 0)
         #expect(step.shapeKinds.x == Float(ShapeKind.walls.rawValue))
         let pipelines = try FlockPipelines.forDevice(made.device)
-        #expect(pipelines.steer(for: step) === pipelines.rebuiltSteerPipeline)
+        #expect(pipelines.steer(for: step) === pipelines.pinnedSteerPipeline(.walls))
     }
 
     /// A field form under the treatment keeps every particle somewhere.
@@ -536,9 +536,15 @@ import simd
                     let landscape = [first, second].allSatisfy { $0 == .landscape || $0 == .none }
                     let rebuilt =
                         field && [first, second].contains { [.mirror, .walls].contains($0) }
+                    // Alone, with no audio-reactive kind or shape of places beside it, on the
+                    // kernel pinned to it (ADR 0363).
+                    let pinned = [ShapeKind.mirror, .walls].first {
+                        rebuilt && !music && !places && alone($0)
+                    }
                     let expected =
                         rebuilt
-                        ? pipelines.rebuiltSteerPipeline
+                        ? pinned.map { pipelines.pinnedSteerPipeline($0) }
+                            ?? pipelines.rebuiltSteerPipeline
                         : music
                             ? (field
                                 ? pipelines.musicFieldSteerPipeline
@@ -699,6 +705,37 @@ import simd
         try Self.expectStepAlike(made)
     }
 
+    /// The mirror's planes and the tunnel's walls alone step on the rebuilt forms' kernel
+    /// pinned to their guide as on the one with every guide, from the same particles, to the
+    /// sphere's fade step (ADR 0363): with the other guides, the audio-reactive kinds' code
+    /// and the places' compiled out the compiler orders their arithmetic otherwise, as it does
+    /// the sphere's. Measured one step at 4,096 on an M5 Max: positions 6.1e-8 and 8.9e-8,
+    /// velocities 3.7e-6 and 4.9e-6, lights 9.8e-4 and 3.1e-5, mirror and walls. Each pinned
+    /// to the other's guide fails it.
+    @Test(arguments: [Formation.mirror, .tunnel])
+    func aPinnedKernelStepsAsTheRebuiltOne(_ formation: Formation) throws {
+        let form: ShapeKind = formation == .mirror ? .mirror : .walls
+        let made = try (0..<2).map { _ in
+            try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true)
+        }
+        let u = try #require(made[0].lastStep)
+        let pipelines = try FlockPipelines.forDevice(made[0].device)
+        #expect(pipelines.steer(for: u) === pipelines.pinnedSteerPipeline(form))
+        made[0].steerKernel = { pipelines, _ in pipelines.pinnedSteerPipeline(form) }
+        made[1].steerKernel = { pipelines, _ in pipelines.rebuiltSteerPipeline }
+        for renderer in made { try Self.step(renderer, frames: 1) }
+        let (now, other) = (try made[0].readVelocities(), try made[1].readVelocities())
+        let positions = Self.farthest(try made[0].readPositions(), try made[1].readPositions())
+        let (worst, mean) = (Self.farthest(now, other), Self.meanApart(now, other))
+        let lights = Self.farthest(try made[0].readLights(), try made[1].readLights())
+        let apart = "positions \(positions), velocities \(worst), mean \(mean), lights \(lights)"
+        #expect(
+            positions <= Self.sphereFadeStep.worst && worst <= Self.sphereFadeStep.worst, "\(apart)"
+        )
+        #expect(mean <= Self.sphereFadeStep.mean, "\(apart)")
+        #expect(lights <= Self.lightRounding, "\(apart)")
+    }
+
     /// Steps the two renderers once and expects their particles alike to the rounding.
     static func expectStepAlike(
         _ made: [FlockRenderer],
@@ -739,16 +776,23 @@ import simd
     /// against the audio-reactive kernel, the tunnel dropped from its slot once out, as
     /// `ShapeMix` drops it, so the landscape's own kernel is picked, held to the rounding up
     /// to that kernel's first step (8.9e-8 on the M5 Max); past it the flocks part, up to
-    /// 1.8e-4 at worst 20 frames on, the mean 7e-9.
-    @Test(arguments: [Formation.helix, .sphere, .torusKnot, .landscape])
+    /// 1.8e-4 at worst 20 frames on, the mean 7e-9. The mirror's planes and the tunnel's walls
+    /// fade in the same way against the rebuilt forms' kernel with every guide, alone on the
+    /// kernel pinned to them (ADR 0363), held to the sphere's fade step up to its first step:
+    /// 1.2e-5 and 7.7e-7 at worst on an M5 Max, the mean 1.1e-8 and 6.3e-9; before it, the
+    /// tunnel's places on the shapes' kernel and the mix on the rebuilt one, 0 apart.
+    @Test(arguments: [Formation.helix, .sphere, .torusKnot, .landscape, .mirror, .tunnel])
     func theKernelSwitchIsInvisibleInAFade(_ formation: Formation) throws {
         let field: ShapeKind =
             switch formation {
             case .sphere: .sphere
             case .torusKnot: .torusKnot
             case .landscape: .landscape
+            case .mirror: .mirror
+            case .tunnel: .walls
             default: .helix
             }
+        let rebuilt = [ShapeKind.mirror, .walls].contains(field)
         let made = try (0..<2).map { _ in
             try FlockShapeTests.live(formation, frames: 30, particles: 4_096, organic: true)
         }
@@ -770,7 +814,9 @@ import simd
         }
         let general = field == .landscape
         made[1].steerKernel = { pipelines, _ in
-            general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline
+            rebuilt
+                ? pipelines.rebuiltSteerPipeline
+                : general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline
         }
         made[0].steerKernel = { pipelines, u in
             let picked = pipelines.steer(for: u)
@@ -789,20 +835,24 @@ import simd
                 knot >= 1
                 ? pipelines.shapeSteerPipeline
                 : knot > 0
-                    ? (general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline)
-                    : field == .landscape
-                        ? pipelines.landscapeSteerPipeline
-                        : field == .sphere
-                            ? pipelines.sphereSteerPipeline
-                            : field == .torusKnot
-                                ? pipelines.knotSteerPipeline : pipelines.helixSteerPipeline
+                    ? (rebuilt
+                        ? pipelines.rebuiltSteerPipeline
+                        : general ? pipelines.musicSteerPipeline : pipelines.fieldSteerPipeline)
+                    : rebuilt
+                        ? pipelines.pinnedSteerPipeline(field)
+                        : field == .landscape
+                            ? pipelines.landscapeSteerPipeline
+                            : field == .sphere
+                                ? pipelines.sphereSteerPipeline
+                                : field == .torusKnot
+                                    ? pipelines.knotSteerPipeline : pipelines.helixSteerPipeline
             #expect(clock.picked === expected, "frame \(frame): knot at \(knot)")
             clock.frame += 1
             let now = try made[0].readVelocities()
             let apart = Self.farthest(now, try made[1].readVelocities())
-            if field == .sphere || field == .torusKnot {
-                // Up to the sphere's or the knot's kernel's first step, from the same particles;
-                // past it the two flocks part as any rounding grows.
+            if field == .sphere || field == .torusKnot || rebuilt {
+                // Up to the sphere's, the knot's or the pinned kernel's first step, from the
+                // same particles; past it the two flocks part as any rounding grows.
                 if frame <= alone {
                     let mean = Self.meanApart(now, try made[1].readVelocities())
                     #expect(

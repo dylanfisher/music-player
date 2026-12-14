@@ -6,7 +6,7 @@ import Metal
 private let logger = moduleLogger()
 
 /// The steer kernel's pipelines, one a `SteerKernel` (ADR 0284): the plain one, compiled before
-/// the flock draws, and the other nineteen, compiled alongside through Metal's asynchronous
+/// the flock draws, and the others, compiled alongside through Metal's asynchronous
 /// compiles, each filling its slot when it is done. A frame takes the ready one or hears that it
 /// isn't ready, and never waits on a compile; the director picks only what `ready` holds. A
 /// kernel that doesn't compile is logged as an error once and stays out of `ready` for good, as
@@ -76,15 +76,17 @@ final class FlockSteerPipelines: @unchecked Sendable {
         }
         if case .failure(let error) = made, !(error is ReportedWithAnother) {
             report(
-                "the steer kernel \(kernel.variant)\(kernel.mingle ? " with a mingle" : "") "
+                "the steer kernel \(kernel.variant)\(kernel.pinned.map { " pinned to \($0)" } ?? "")"
+                    + "\(kernel.mingle ? " with a mingle" : "") "
                     + "didn't compile, so the director never picks what needs it: \(error)")
         }
     }
 
     /// Compiles a kernel from `library` through Metal's asynchronous calls, which hand the
     /// compile to the system's compiler service, several at once, off every thread of the app.
-    /// The rebuilt forms' kernels (ADR 0351, 0352), the kernel and its mingle twin, come from
-    /// `source` compiled again, with their macro, into a library of their own, once for both.
+    /// The rebuilt forms' kernels (ADR 0351, 0352, 0363), with every guide or pinned to one,
+    /// and their mingle twins, come from `source` compiled again, with their macro, into a
+    /// library of their own, once for all of them.
     static func compiler(device: MTLDevice, library: MTLLibrary, source: String) -> Compile {
         let library = UncheckedLibrary(library: library)
         let rebuilt = SharedLibrary { made in

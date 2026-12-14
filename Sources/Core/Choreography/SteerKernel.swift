@@ -20,17 +20,27 @@ package struct SteerKernel: Hashable, Sendable {
     package var variant: Variant
     /// With a mingle's code (ADR 0281), the variant's twin.
     package var mingle = false
+    /// For the rebuilt forms' kernel, the one form of `pinnedForms` it is compiled for, with
+    /// that form's guide alone and without the audio-reactive kinds' and the places' code
+    /// (ADR 0363); nil for the kernel with all of them.
+    package var pinned: ShapeKind?
 
-    package init(_ variant: Variant, mingle: Bool = false) {
+    package init(_ variant: Variant, mingle: Bool = false, pinned: ShapeKind? = nil) {
         self.variant = variant
         self.mingle = mingle
+        self.pinned = pinned
     }
+
+    /// The forms rebuilt as fields with a rebuilt forms' kernel of their own, pinned to their
+    /// guide (ADR 0363). A form shown alone steps on its own; beside another form, or a
+    /// rebuilt form not here, on the rebuilt forms' kernel with every guide.
+    static let pinnedForms: [ShapeKind] = [.mirror, .walls]
 
     /// Every kernel, in the order the renderer compiles them: the plain one, then the twin
     /// of the plain one, which a mingle between two free looks needs, then each class of
     /// formation's kernels from a free look's, with its twin: wave 1's shapes of places, the
     /// field forms alone, a field form beside a shape of places, the audio-reactive shapes,
-    /// and those beside a field form.
+    /// those beside a field form, the rebuilt forms, and each pinned to one of them.
     package static let ordered: [SteerKernel] =
         [SteerKernel(.plain), SteerKernel(.plain, mingle: true)]
         + [
@@ -38,6 +48,9 @@ package struct SteerKernel: Hashable, Sendable {
             .musicField, .rebuilt,
         ]
         .flatMap { [SteerKernel($0), SteerKernel($0, mingle: true)] }
+        + pinnedForms.flatMap {
+            [SteerKernel(.rebuilt, pinned: $0), SteerKernel(.rebuilt, mingle: true, pinned: $0)]
+        }
     package static let all = Set(ordered)
 
     /// The variant for the shader's shape kinds and weights, as the uniforms carry them, with
@@ -72,6 +85,23 @@ package struct SteerKernel: Hashable, Sendable {
         return alone(.torusKnot) ? .knot : .fieldOnly
     }
 
+    /// The kernel for the uniforms' shapes, as `variant` reads them, with a mingle's code or
+    /// not: the rebuilt forms' kernel pinned to a form of `pinnedForms` where that form is the
+    /// only field form in either slot, no audio-reactive kind is in either and no shape of
+    /// places is up, so the code it leaves out never runs (ADR 0363).
+    package static func kernel(
+        kinds: SIMD4<Float>, weights: SIMD2<Float>, field: Bool, mingle: Bool
+    ) -> SteerKernel {
+        let variant = variant(kinds: kinds, weights: weights, field: field)
+        guard variant == .rebuilt, !isMusic(kinds.x), !isMusic(kinds.z),
+            !holdsPlaces(kinds.x, weight: weights.x), !holdsPlaces(kinds.z, weight: weights.y)
+        else { return SteerKernel(variant, mingle: mingle) }
+        let form = pinnedForms.first {
+            !isField(kinds.x, other: $0) && !isField(kinds.z, other: $0)
+        }
+        return SteerKernel(variant, mingle: mingle, pinned: form)
+    }
+
     /// Every kernel a flock may step with while its shapes are among `kinds`, in either slot
     /// at any weight, with the field forms' prominence over 0 or not, each kind as it shows
     /// then (`ShapeKind.shown`, the tunnel as its walls under the treatment), and with `mingle`,
@@ -92,10 +122,12 @@ package struct SteerKernel: Hashable, Sendable {
                         let kinds = SIMD4(
                             Float((shownX ?? .none).rawValue), 0, Float((shownZ ?? .none).rawValue),
                             0)
-                        let variant = Self.variant(
-                            kinds: kinds, weights: weights * up, field: field)
-                        needed.insert(SteerKernel(variant))
-                        if mingle { needed.insert(SteerKernel(variant, mingle: true)) }
+                        for twin in mingle ? [false, true] : [false] {
+                            needed.insert(
+                                kernel(
+                                    kinds: kinds, weights: weights * up, field: field,
+                                    mingle: twin))
+                        }
                     }
                 }
             }

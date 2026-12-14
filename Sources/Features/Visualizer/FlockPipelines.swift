@@ -374,6 +374,11 @@ final class FlockPipelines: @unchecked Sendable {
 
     /// The function constants of `kernel`'s variant.
     static func steerConstants(_ kernel: SteerKernel) -> MTLFunctionConstantValues {
+        if let form = kernel.pinned {
+            return steerConstants(
+                shapes: true, music: false, field: true, places: false, kind: form,
+                mingle: kernel.mingle)
+        }
         let (shapes, music, field, places, kind): (Bool, Bool, Bool, Bool, ShapeKind?) =
             switch kernel.variant {
             case .plain: (false, false, false, true, nil)
@@ -393,15 +398,18 @@ final class FlockPipelines: @unchecked Sendable {
             mingle: kernel.mingle)
     }
 
-    /// The steer kernel for the uniforms `u`, `SteerKernel.variant`'s for its shapes and the
+    /// The steer kernel for the uniforms `u`, `SteerKernel.kernel`'s for its shapes and the
     /// field forms' prominence, or nil while it compiles or if it didn't (ADR 0284). While a
     /// mingle runs, that one's twin with the mingle's code: the director starts a mingle at its
-    /// share 0 and ends it at 1, where it changes nothing, so the switch is invisible.
+    /// share 0 and ends it at 1, where it changes nothing, so the switch is invisible. A pinned
+    /// kernel not ready gives way to the rebuilt forms' kernel with every guide (ADR 0363).
     func steer(for u: FlockUniforms) -> MTLComputePipelineState? {
-        let variant = SteerKernel.variant(
+        let kernel = SteerKernel.kernel(
             kinds: u.shapeKinds, weights: SIMD2(u.shapeWeights.x, u.shapeWeights.y),
-            field: u.organicA.x > 0)
-        return steers.pipeline(SteerKernel(variant, mingle: u.mingle.y > 0))
+            field: u.organicA.x > 0, mingle: u.mingle.y > 0)
+        guard kernel.pinned != nil else { return steers.pipeline(kernel) }
+        return steers.pipeline(kernel)
+            ?? steers.pipeline(SteerKernel(kernel.variant, mingle: kernel.mingle))
     }
 
     /// `steer(for:)`'s kernel, or while it compiles the plain one, with which the frame steps
@@ -429,4 +437,8 @@ final class FlockPipelines: @unchecked Sendable {
         steers.pipeline(SteerKernel(.landscape))
     }
     var rebuiltSteerPipeline: MTLComputePipelineState? { steers.pipeline(SteerKernel(.rebuilt)) }
+    /// The rebuilt forms' kernel pinned to `form` (ADR 0363).
+    func pinnedSteerPipeline(_ form: ShapeKind) -> MTLComputePipelineState? {
+        steers.pipeline(SteerKernel(.rebuilt, pinned: form))
+    }
 }

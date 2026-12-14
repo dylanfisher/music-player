@@ -228,15 +228,14 @@ extension DirectorTests {
     /// twins still compile doesn't mingle, and once the shape of places' kernels are ready
     /// it is picked from the next changes, the field forms and the audio-reactive shapes,
     /// whose kernels still compile, still not. The tunnel is that shape: its places on the
-    /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352), which
-    /// readies the mirror's planes too (ADR 0351).
+    /// shapes' kernel, its walls under the treatment on the rebuilt forms' (ADR 0352, 0363),
+    /// which ready the mirror's planes too (ADR 0351).
     @Test func theDirectorPicksOnlyWhatsCompiled() {
         let stageOne: Set = [SteerKernel(.plain)]
         let places = stageOne.union([
             SteerKernel(.plain, mingle: true), SteerKernel(.shapes),
-            SteerKernel(.shapes, mingle: true), SteerKernel(.rebuilt),
-            SteerKernel(.rebuilt, mingle: true),
-        ])
+            SteerKernel(.shapes, mingle: true),
+        ]).union(Self.rebuiltKernels)
         var placed = 0
         for seed in UInt32(0)..<20 {
             let picks = Self.readyPicks(seed: seed) { $0 < 20 ? stageOne : places }
@@ -282,23 +281,33 @@ extension DirectorTests {
     }
 
     /// The kernels a tunnel look may need are those of what it shows: under the treatment its
-    /// walls, on the rebuilt forms' kernel (ADR 0352), with the mingle its twin too, as the
-    /// mirror's planes need it (ADR 0351). Mutation: `needed` taking the raw kind.
-    @Test func aTunnelNeedsTheRebuiltKernel() {
-        for kind in [ShapeKind.tunnel, .mirror] {
-            #expect(
-                SteerKernel.needed([kind, .none], mingle: false).contains(SteerKernel(.rebuilt)))
+    /// walls, alone on the rebuilt forms' kernel pinned to them (ADR 0352, 0363), with the
+    /// mingle its twin too, as the mirror's planes need theirs (ADR 0351); a change between
+    /// the two, both up at once, needs the rebuilt forms' kernel with every guide. Mutations:
+    /// `needed` taking the raw kind; `kernel` pinning a mix to the first form.
+    @Test func aLoneTunnelOrMirrorNeedsItsPinnedKernel() {
+        for (kind, form) in [(ShapeKind.tunnel, ShapeKind.walls), (.mirror, .mirror)] {
+            let pinned = SteerKernel(.rebuilt, pinned: form)
+            let alone = SteerKernel.needed([kind, .none], mingle: false)
+            #expect(alone.contains(pinned) && !alone.contains(SteerKernel(.rebuilt)), "\(alone)")
             let twins = SteerKernel.needed([kind, .none], mingle: true)
             #expect(
-                twins.isSuperset(of: [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]))
+                twins.isSuperset(of: [pinned, SteerKernel(.rebuilt, mingle: true, pinned: form)]))
         }
+        let mix = SteerKernel.needed([.tunnel, .mirror], mingle: true)
+        #expect(
+            mix.isSuperset(of: [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]),
+            "\(mix)")
     }
 
-    /// With the rebuilt forms' kernel still compiling or failed, and its twin, no tunnel or
-    /// mirror look is picked, whose treatment would draw its walls or planes on it; with every
-    /// kernel ready both are.
+    /// Every rebuilt forms' kernel, with every guide or pinned to one, and their twins.
+    static let rebuiltKernels = SteerKernel.all.filter { $0.variant == .rebuilt }
+
+    /// With the rebuilt forms' kernels still compiling or failed, and their twins, no tunnel
+    /// or mirror look is picked, whose treatment would draw its walls or planes on them; with
+    /// every kernel ready both are.
     @Test func noTunnelOrMirrorWithoutTheRebuiltKernel() {
-        let rebuilt: Set = [SteerKernel(.rebuilt), SteerKernel(.rebuilt, mingle: true)]
+        let rebuilt = Self.rebuiltKernels
         var picked = 0
         for seed in UInt32(0)..<40 {
             let picks = Self.readyPicks(seed: seed) { _ in SteerKernel.all.subtracting(rebuilt) }
