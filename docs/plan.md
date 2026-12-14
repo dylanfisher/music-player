@@ -516,8 +516,10 @@ Status at ca3a8aef, from `git log d5c4bc65..HEAD`, ADRs 0285 to 0344 and each it
    knot and the strip whole (362cd37e); cymatics (ADR 0332) and the sub-flocks (ADR 0333) landed
    under item 12. Left: the bands drop, the landscape's 16 rings, the mirror's planes, and the
    survey's easy uniforms. The attractor's stills barely changed.
-5. **`SongStripViewTests` ordering failure: not verified.** The test is still in
-   `Tests/VisualizerTests/SongStripViewTests.swift` and no commit since d5c4bc65 names it.
+5. **`SongStripViewTests` ordering failure: not reproduced.** The suite passed ten runs alone
+   and two whole `VisualizerTests` runs (load 55 to 64 on 18 cores). The likeliest cause is
+   `theLayersReachTheLanesAfterTheMap`'s two 0.5 s polling loops waiting on the follower's
+   unstructured main-actor tasks, which a loaded Mac can overrun; it shares no static state.
 6. **Soft speed limits: built, off by default** (ADR 0294, 519edfb5 to 9962fb06; 40ac124a turned
    them off). The fix round left them off, and the 2026-12-14 round widened the range of speeds
    and, with the coast on a hit or calm music (c330e2f7), passes the five claims that failed;
